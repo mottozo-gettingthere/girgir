@@ -1,0 +1,10 @@
+{
+  "appId": "app.girgir",
+  "appName": "Girgir",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  }
+}

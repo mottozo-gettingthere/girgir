@@ -2245,6 +2245,8 @@ function initResume() {
 function goLive() {
   rememberChannel();
   channelUp = true;
+  /* The Android app starts its call service on this (android-app/native.js). */
+  document.dispatchEvent(new CustomEvent('girgir:channel', { detail: { up: true } }));
   armGuard();
   if (extras.length) afterGroupChange();
   else renderGroup();
@@ -3089,6 +3091,7 @@ function armGuard() {
 
 function disarmGuard() {
   channelUp = false;
+  document.dispatchEvent(new CustomEvent('girgir:channel', { detail: { up: false } }));
   if (guardArmed) {
     guardArmed = false;
     /* Take the placeholder back off, so the next back press leaves as usual.
@@ -4470,7 +4473,9 @@ if (navigator.mediaDevices && 'ondevicechange' in navigator.mediaDevices) {
 /* A code travels as a link to this app with the code in the fragment. The
    fragment never leaves the phone in a request, so no server - GitHub's
    included - sees it; only the chat app it was sent through does. */
-const APP_URL = new URL('./', location.href).href;
+/* Inside the Android app the page lives at an address only that phone can
+   open, so links use the public one (set by android-app/native.js). */
+const APP_URL = window.GIRGIR_PUBLIC_URL || new URL('./', location.href).href;
 
 /* The sender's name rides along after a ~, so the invite can say who it is
    from. It is shown as plain text only, after the same cleaning as a name
@@ -4651,6 +4656,9 @@ function takeFromUrl(href) {
 
 ui.btnLandHome.onclick = () => { show('setup'); setPill('idle', 'IDLE'); };
 
+/* The Android app hands over links it is opened with while running. */
+window.girgirTakeUrl = takeFromUrl;
+
 /* ---------------- Girgir, the Wi-Fi version ---------------- */
 
 /* Girgir 5G leans on Girgir for the moments mobile data is gone: both phones
@@ -4716,8 +4724,10 @@ function renderBackup() {
     } else {
       title.textContent = 'Offline mode ready';
       sub.textContent = 'For when mobile data drops.';
+      btn.textContent = 'Open';
+      btn.onclick = () => window.open(WIFI_URL, '_blank', 'noopener');
     }
-    btn.hidden = state === 'ready';
+    btn.hidden = state === 'ready' && onInvite;
     /* The one case nothing can detect, so a person can say so. */
     if (close) close.hidden = !(state === 'install' && !onInvite);
   });
