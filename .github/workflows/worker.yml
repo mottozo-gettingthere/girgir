@@ -2,10 +2,11 @@
 # Cloudflare. Needs these repository secrets (Settings -> Secrets and
 # variables -> Actions); see turn-worker/README.md:
 #   CLOUDFLARE_API_TOKEN   a token from the "Edit Cloudflare Workers" template
-#   CLOUDFLARE_ACCOUNT_ID  the account ID shown in the Cloudflare dashboard
+#   CLOUDFLARE_ACCOUNT_ID  optional: the account ID (needed only if the token
+#                          can reach more than one account)
 #   TURN_KEY_ID            optional: the relay's TURN key ID
 #   TURN_KEY_API_TOKEN     optional: the relay's TURN key API token
-# Without the first two it does nothing.
+# Without the token it does nothing.
 name: Worker
 
 on:
@@ -33,11 +34,11 @@ jobs:
           TURN_KEY_ID: ${{ secrets.TURN_KEY_ID }}
           TURN_KEY_API_TOKEN: ${{ secrets.TURN_KEY_API_TOKEN }}
         run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
             echo "deploy=yes" >> "$GITHUB_OUTPUT"
           else
             echo "deploy=no" >> "$GITHUB_OUTPUT"
-            echo "::notice::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to deploy the Worker (turn-worker/README.md)."
+            echo "::notice::Add the CLOUDFLARE_API_TOKEN secret to deploy the Worker (turn-worker/README.md)."
           fi
           if [ -n "$TURN_KEY_ID" ] && [ -n "$TURN_KEY_API_TOKEN" ]; then
             echo "turn=yes" >> "$GITHUB_OUTPUT"
