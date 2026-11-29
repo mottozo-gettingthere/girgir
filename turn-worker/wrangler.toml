@@ -1,6 +1,7 @@
-# Girgir 5G relay credentials. Deploy with:  npx wrangler deploy
-# Then set the two secrets:  npx wrangler secret put TURN_KEY_ID
-#                            npx wrangler secret put TURN_KEY_API_TOKEN
+# Girgir 5G relay credentials and meeting point.
+# Deployed by .github/workflows/worker.yml, or by hand with:  npx wrangler deploy
+# Then set the two relay secrets:  npx wrangler secret put TURN_KEY_ID
+#                                  npx wrangler secret put TURN_KEY_API_TOKEN
 name = "girgir-turn"
 main = "worker.js"
 compatibility_date = "2025-06-01"
@@ -9,6 +10,16 @@ workers_dev = true
 # To serve it from a test subdomain of your own domain instead of
 # *.workers.dev, uncomment and fill in (the domain must be on this account):
 # routes = [{ pattern = "girgir-test.example.com", custom_domain = true }]
+
+# The meeting point: one small room per pairing. SQLite-backed Durable
+# Objects are included in the Workers Free plan.
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
 
 [vars]
 # Extra page origins allowed besides GitHub Pages, comma-separated.

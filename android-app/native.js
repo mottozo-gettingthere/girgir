@@ -25,7 +25,8 @@
 
   const inCell = /\/cell\/(index\.html)?$/.test(location.pathname);
   const cellUrl = inCell ? './' : 'cell/';
-  const hasCode = url => /#E1[OA][DZP]/.test(String(url || ''));
+  /* A two-way code (E1...) or a one-link invite (P1...). */
+  const hasCode = url => /#(E1[OA][DZP]|P1[A-Za-z0-9_-]{22})/.test(String(url || ''));
   const hashOf = url => String(url).slice(String(url).indexOf('#'));
 
   try {
