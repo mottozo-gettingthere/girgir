@@ -34,10 +34,92 @@ outside the lanes below, stop and ask the owner first.
 chat message or PR. Tokens go only into GitHub repository secrets, the
 Worker's secrets, or the session's secure credential form.
 
+## Working with the owner
+
+- Ask about five important questions inline at the end of a reply, about
+  the objective, whenever it helps.
+- They want the experience seamless and intuitive, with no clutter, and
+  easy on the battery. Write for non-developers: plain steps, no jargon.
+- Testing is with family for now; monetizing comes later (Play Store,
+  TestFlight, a private repository). Keep the app ID `app.girgir` unless
+  they decide otherwise before the Play Store.
+- Merge a PR only when they say so ("merge it"). PRs are opened as drafts;
+  mark one ready before merging.
+
 ## Where things are
 
-- `/` Girgir (Wi-Fi mode), `/cell/` Girgir 5G, `android-app/` the Android
-  app with both modes, `turn-worker/` the Cloudflare Worker (relay and
-  meeting point). See `README.md` and each folder's README.
-- The Worker is live at `https://girgir-turn.mottozo.workers.dev`
-  (`RELAY_ENDPOINT` in `cell/app.js`).
+- `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 58).
+- `/cell/` Girgir 5G, the mobile data version, a separate web app on the
+  same origin: `cell/app.js` (`APP_VERSION`, now 3, shown "5G 0.03"),
+  `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
+  `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
+- `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
+  both modes. `scripts/build-www.mjs` copies the site into `www/` and loads
+  `native.js` first on both pages. `android/` and `ios/` are the native
+  projects. See `android-app/README.md`.
+- `turn-worker/` the Cloudflare Worker: TURN relay credentials (POST /) and
+  the meeting point (WebSocket /room/<id>, Durable Object `Room`).
+- `.github/workflows/`: `android.yml` (APK on every change; release when
+  signed), `worker.yml` (deploys the Worker when `CLOUDFLARE_API_TOKEN` is a
+  repository secret; it is not set, deploys are done from a session).
+- `README.md` has the version history; `FINDINGS.md` the 2026 pairing
+  investigation.
+
+## State (end of November 2026)
+
+**Girgir 5G pairing.** With the Worker, an invite is one link
+(`#P1<22-char secret>~Name`); the other phone taps Join and its answer goes
+through the meeting point (AES-GCM sealed notes; room and key derived from
+the secret). The pairing then relinks the same call by itself after network
+changes: the inviting phone re-offers (10, 10, 20, 30, then 60 s apart),
+the other asks once per outage, and a call down 5 minutes ends on both
+phones. The meeting point socket closes while a call is up (opens again on
+a drop or 9 s of heartbeat silence); End also goes over the call. Without
+the Worker or internet, the old two-way codes (`E1O…`/`E1A…`) still work.
+
+**Worker.** Live at `https://girgir-turn.mottozo.workers.dev`, with the
+TURN key `girgir-test` stored as its secrets. Allowed origins: GitHub Pages,
+`https://localhost` (Android app), `capacitor://localhost` (iOS app).
+Deployed from a session with wrangler 4.160.1:
+`cd turn-worker && CLOUDFLARE_API_TOKEN=proxy-injected npx wrangler@4.160.1 deploy`.
+The real token (`girgir-deploy`, expires 27 February 2027) is a network
+secret of the owner's cloud environment "girgir" and is injected by the
+proxy; never ask for it in chat. That environment also allows
+`girgir-turn.mottozo.workers.dev` and `mottozo-gettingthere.github.io`.
+
+**Android app.** Builds on GitHub. Not yet installable: the owner still has
+to add `ANDROID_KEYSTORE_B64` and `ANDROID_KEYSTORE_PASSWORD` (steps in
+`android-app/README.md`); until then builds are unsigned check builds and no
+release is published. The app updates itself from the latest release
+(`UpdaterPlugin` + `native.js`; version code = 100 + build number). Not yet
+run on a real phone.
+
+**iPhone/iPad app.** `android-app/ios`, opened with `npm run ios` on the
+owner's Mac (Xcode installed). Never built yet. Unknown: whether the call
+survives a locked screen; CallKit is the next step if not.
+
+**Next, as discussed with the owner:**
+- Android: phones finding each other on Wi-Fi or a hotspot with no internet
+  (local discovery), so a call relinks offline too.
+- Results of the first real-phone tests (one-link invites, relinking,
+  End, the 5-minute give-up).
+- Signing key, then the first family install; later Play Store/TestFlight.
+
+## Testing without phones
+
+- Serve the repo with `python3 -m http.server 8777` and run the Worker
+  locally with `npx wrangler dev --var EXTRA_ORIGINS:http://localhost:8777`;
+  point a page at it with `window.GIRGIR_ENDPOINT = 'http://localhost:8787'`
+  in a Playwright init script.
+- Two Playwright browser contexts act as two phones
+  (`--use-fake-ui-for-media-stream --use-fake-device-for-media-stream`).
+  `cell/app.js` is one closure; to reach its variables in a test, route the
+  script and append `window.__t = s => eval(s);` before the final `})();`.
+- An outage: `iptables -I INPUT -p udp ! --sport 53 ! --dport 53 -j DROP`
+  (and `-D` to undo) cuts the voice path but not the meeting point.
+- The app shim: a mock `window.Capacitor` (`isNativePlatform`,
+  `getPlatform`, `nativePromise`, `addListener`) in an init script, against
+  `android-app/www` served after `node scripts/build-www.mjs`.
+- The Android SDK cannot be downloaded in the cloud container; GitHub's
+  check build is the compile test. Xcode builds happen on the owner's Mac.
