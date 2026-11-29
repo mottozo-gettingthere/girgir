@@ -65,8 +65,8 @@ From then on, every change to this folder on `main` deploys by itself.
   use that address in step 6.
 - **A rate limit.** In your domain's **Security → WAF → Rate limiting
   rules**, limit the Worker's address to about 60 requests a minute per IP.
-  The Worker only answers pages from GitHub Pages and the Android app, but a
-  script can fake that header.
+  The Worker only answers pages from GitHub Pages and the apps (Android and
+  iPhone/iPad), but a script can fake that header.
 
 ## Checking it
 

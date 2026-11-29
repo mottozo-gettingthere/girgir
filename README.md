@@ -422,18 +422,25 @@ fault in the code from a fault in that one phone. Test with Android 2 first.
 Version 12's updater predates the fix in 13 that made it replace the files, and
 its update message was reported as refusing to go away. Both are back.
 
-## Girgir for Android (one app, both modes)
+## Girgir as an app (Android, iPhone and iPad)
 
-`android-app/` packs this site's Wi-Fi mode and Girgir 5G into one Android
-app. It adds a call service that keeps a channel up in the background and
-with the screen off, which a web page cannot do. GitHub builds it on every
-change and publishes it at
-`https://github.com/mottozo-gettingthere/girgir/releases/latest/download/Girgir.apk`
-for installing outside the Play Store. The one-time signing key setup,
-installing, and how it works are in
+`android-app/` packs this site's Wi-Fi mode and Girgir 5G into one app.
+
+- **Android:** a call service keeps a channel up in the background and with
+  the screen off, which a web page cannot do. GitHub builds it on every
+  change and, once the signing key is in the repository secrets, publishes
+  it at
+  `https://github.com/mottozo-gettingthere/girgir/releases/latest/download/Girgir.apk`
+  for installing outside the Play Store. The installed app updates itself
+  from those releases (one confirm tap in Android's dialog).
+- **iPhone and iPad:** the same project, built and installed from Xcode on a
+  Mac (`npm run ios`); a free Apple ID gives 7-day installs. TestFlight
+  (paid account) is the later route for family testers.
+
+Setup, installing and how it works are in
 [android-app/README.md](android-app/README.md). The pages carry two small
-hooks for it that do nothing on the website: they announce when a channel
-goes up or down, and invite links can use the public address.
+hooks for the apps that do nothing on the website: they announce when a
+channel goes up or down, and invite links can use the public address.
 
 ## Girgir 5G, the mobile data version
 

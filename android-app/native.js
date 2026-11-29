@@ -1,4 +1,4 @@
-/* Girgir as an Android app: both modes in one app.
+/* Girgir as an app (Android, and iPhone/iPad from Xcode): both modes in one app.
 
    Loaded first on both pages (Wi-Fi mode at /, 5G mode at /cell/) when they
    are packed into the app by scripts/build-www.mjs. Outside the app it does
@@ -19,6 +19,10 @@
   const cap = window.Capacitor;
   if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform()) return;
   const call = (plugin, method, options) => cap.nativePromise(plugin, method, options || {});
+  /* The call service and the updater are Android's. On iPhone and iPad the
+     app comes from Xcode or TestFlight, and keeps going in the background
+     through its audio background mode instead. */
+  const android = typeof cap.getPlatform === 'function' && cap.getPlatform() === 'android';
 
   window.GIRGIR_NATIVE = true;
   window.GIRGIR_PUBLIC_URL = 'https://mottozo-gettingthere.github.io/girgir/cell/';
@@ -84,7 +88,7 @@
 
   /* The call service follows the channel. */
   let up = false;
-  const service = on => call('CallService', on ? 'start' : 'stop', {
+  const service = on => !android ? Promise.resolve() : call('CallService', on ? 'start' : 'stop', {
     text: inCell ? 'In a call over mobile data' : 'In a call over Wi-Fi'
   }).catch(() => {});
   document.addEventListener('girgir:channel', ev => {
@@ -232,6 +236,8 @@
       else if (d && d.status === 'cancelled') offerUpdate();
     });
   } catch (e) {}
-  setTimeout(checkUpdate, 5000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkUpdate, 1500); });
+  if (android) {
+    setTimeout(checkUpdate, 5000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkUpdate, 1500); });
+  }
 })();
