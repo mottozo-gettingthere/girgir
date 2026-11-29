@@ -142,14 +142,57 @@ cd android-app && npm ci && npm run sync && npx cap open android
 
 Then press Run in Android Studio.
 
+## iPhone and iPad (Xcode on a Mac, for testing)
+
+The same project builds an iPhone and iPad app (`ios/`). With a free Apple ID
+it installs on your own devices from Xcode; it then works for 7 days, after
+which you run it from Xcode again. It does not update itself: pull the
+latest code and press Run again.
+
+**Once, on the Mac:**
+1. Install **Node.js** (the LTS installer from nodejs.org), if `node -v` in
+   Terminal does not already print a version.
+2. In Terminal:
+
+   ```
+   git clone https://github.com/mottozo-gettingthere/girgir.git
+   cd girgir/android-app
+   npm ci
+   npm run ios
+   ```
+
+   The last line packs both modes into the app and opens it in Xcode.
+3. In Xcode, click **App** at the top of the left column, then the **App**
+   target, then **Signing & Capabilities**. Tick *Automatically manage
+   signing* and pick your **Team** (your Apple ID; *Add an Account…* if it
+   is not there). If Xcode says the bundle identifier `app.girgir` is not
+   available, change it to something of your own, such as
+   `app.girgir.yourname`.
+4. Plug in the iPhone or iPad and pick it at the top of the window.
+5. On the device, the first time: **Settings → Privacy & Security →
+   Developer Mode** on (it restarts).
+6. Press **Run** (▶). The first time, the device also asks you to trust the
+   developer: **Settings → General → VPN & Device Management** → your Apple
+   ID → **Trust**.
+
+**Later, to update:** in Terminal, `cd girgir && git pull && cd android-app &&
+npm ci && npm run ios`, then **Run** in Xcode.
+
+**What differs from Android:**
+- No call service: iOS keeps the call going in the background through the
+  app's *audio* background mode instead. Whether a web view's microphone
+  keeps running in the background has not been tested yet; if the call
+  drops when the screen locks, the next step is CallKit.
+- No updater: Xcode (or later TestFlight) installs updates.
+- Invite links open in Safari (the web version) rather than the app.
+- It asks for the microphone, the camera (QR codes only) and the local
+  network (talking to the other phone on the same Wi-Fi or hotspot).
+
 ## Not yet
 
-- **iPhone.** The same project can produce an iOS app with `npx cap add ios`
-  on a Mac with Xcode, and Xcode can install it on your own iPhone with a
-  free Apple ID; the app then has to be reinstalled every 7 days. Giving it
-  to others needs TestFlight, which needs the paid Apple Developer account.
-  iOS also needs its own way to keep calls running in the background
-  (CallKit or a background audio mode), which is still to be built.
+- **iPhone and iPad on TestFlight.** Needs the paid Apple Developer account
+  ($99 a year). Then GitHub can build and upload each version, and testers
+  get updates automatically through the TestFlight app.
 - **Play Store.** Needs a Google Play developer account ($25, one-time).
   Internal testing then gives up to 100 testers a Play link with automatic
   updates.

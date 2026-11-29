@@ -27,8 +27,9 @@
 
 import { DurableObject } from 'cloudflare:workers';
 
-/* GitHub Pages, and the Android app (its pages are served as https://localhost). */
-const ALLOWED_ORIGINS = ['https://mottozo-gettingthere.github.io', 'https://localhost'];
+/* GitHub Pages, and the apps: Android serves its pages as https://localhost,
+   iPhone and iPad as capacitor://localhost. */
+const ALLOWED_ORIGINS = ['https://mottozo-gettingthere.github.io', 'https://localhost', 'capacitor://localhost'];
 const TTL_SECONDS = 6 * 3600;
 const CF_TURN = 'https://rtc.live.cloudflare.com/v1/turn/keys/';
 
