@@ -35,8 +35,16 @@ Each build is published on GitHub. The newest build is always at:
    `mottozo-gettingthere.github.io`. Without this, invite links open in the
    browser, which also works.
 
-To update, open the same link again and install over the old version. It
-keeps your name.
+**Updates come by themselves.** Girgir checks for a newer build now and then
+(at most every 6 hours, never during a call), downloads it quietly, and shows
+a small *A new Girgir is ready* bar. Tap **Update**, then **Update** again in
+Android's dialog, then **Open**. The first time, Android first asks you to
+allow Girgir to install its updates: switch it on, come back, tap **Update**
+again. Your name and settings stay. (Android asks to confirm every update of
+an app from outside the Play Store; only the Play Store can update silently.)
+
+You can also update by hand: open the link above again and install over the
+old version.
 
 Play Protect may warn that the app is from an unknown developer. That is
 normal for apps installed outside the Play Store. Tap **More details →
@@ -116,6 +124,12 @@ The Java side is in `android/app/src/main/java/app/girgir/`:
 - `CallServicePlugin`: lets the page start and stop the service.
 - `MainActivity`: keeps the WebView running in the background while a call
   is up.
+- `UpdaterPlugin`: downloads a newer release's APK and hands it to Android's
+  installer. It accepts only APKs from this repository's releases, only
+  Girgir itself, and only a newer version code; Android refuses one signed
+  with a different key. `native.js` finds the release (GitHub's
+  `releases/latest`; the version code is 100 + the build number at the end
+  of the tag) and shows the bar.
 
 ### Building on a computer
 

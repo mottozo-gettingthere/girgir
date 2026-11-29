@@ -92,6 +92,9 @@
     if (want === up) return;
     up = want;
     service(want);
+    /* Never offer an update in the middle of a call. */
+    if (want) hideBar();
+    else setTimeout(offerUpdate, 1500);
   });
   window.addEventListener('pagehide', () => { if (up) { up = false; service(false); } });
 
@@ -118,4 +121,117 @@
       else stay();
     }).catch(() => { if (navigator.onLine !== false) go(''); else stay(); });
   }
+  /* Updates. Now and then (at most every 6 hours, never during a call) the
+     app looks at its GitHub releases. When a newer build is out it downloads
+     it quietly, then offers it in a small bar. Update hands it to Android,
+     which asks to confirm (and the first time, to allow Girgir to install
+     its updates). Android keeps the name and settings. */
+  const LATEST = 'https://api.github.com/repos/mottozo-gettingthere/girgir/releases/latest';
+  const CHECK_EVERY_MS = 6 * 3600 * 1000;
+  const CHECKED_KEY = 'girgir-update-checked';
+  const READY_KEY = 'girgir-update-ready';
+  const LATER_KEY = 'girgir-update-later';
+  let checking = false, bar = null;
+
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    drop(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+  const readyUpdate = () => { try { return JSON.parse(store.get(READY_KEY) || 'null'); } catch (e) { return null; } };
+
+  function hideBar() { if (bar) bar.hidden = true; }
+
+  function showBar(text, label, onTap) {
+    if (!document.body) return;
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.setAttribute('role', 'status');
+      bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));' +
+        'z-index:9999;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:14px;' +
+        'background:#121a1e;color:#e6efed;border:1px solid #4fb6a3;box-shadow:0 8px 28px rgba(0,0,0,.45);' +
+        'font:14px/1.35 system-ui,-apple-system,sans-serif';
+      const msg = document.createElement('span');
+      msg.style.flex = '1';
+      const go = document.createElement('button');
+      go.style.cssText = 'border:0;border-radius:10px;padding:9px 14px;background:#4fb6a3;color:#06110f;font:600 14px system-ui,sans-serif';
+      const later = document.createElement('button');
+      later.textContent = '×';
+      later.setAttribute('aria-label', 'Later');
+      later.style.cssText = 'border:0;background:none;color:#9fb3ae;font:22px/1 system-ui,sans-serif;padding:4px 6px';
+      later.onclick = () => { hideBar(); try { sessionStorage.setItem(LATER_KEY, '1'); } catch (e) {} };
+      bar.append(msg, go, later);
+      document.body.appendChild(bar);
+    }
+    bar.firstChild.textContent = text;
+    bar.children[1].textContent = label;
+    bar.children[1].onclick = onTap;
+    bar.hidden = false;
+  }
+
+  function offerUpdate() {
+    const r = readyUpdate();
+    let later = false;
+    try { later = sessionStorage.getItem(LATER_KEY) === '1'; } catch (e) {}
+    if (!r || up || later) { hideBar(); return; }
+    showBar('A new Girgir is ready' + (r.name ? ' (' + r.name + ')' : '') + '.', 'Update', installUpdate);
+  }
+
+  async function installUpdate() {
+    if (up) return;
+    try {
+      const r = await call('Updater', 'install');
+      if (r && r.status === 'needs-permission') {
+        showBar('Allow Girgir to install its updates, then come back and tap Update.', 'Update', installUpdate);
+      } else {
+        showBar('Installing… Android asks you to confirm.', 'Update', installUpdate);
+      }
+    } catch (e) {
+      /* The download is gone (cleared cache): fetch it again next time. */
+      store.drop(READY_KEY);
+      store.drop(CHECKED_KEY);
+      hideBar();
+      checkUpdate();
+    }
+  }
+
+  async function checkUpdate() {
+    if (checking || up || navigator.onLine === false) return;
+    const last = Number(store.get(CHECKED_KEY)) || 0;
+    if (Date.now() - last < CHECK_EVERY_MS) { offerUpdate(); return; }
+    checking = true;
+    try {
+      const info = await call('Updater', 'info');
+      const have = Number(info && info.versionCode) || 0;
+      const r = readyUpdate();
+      if (r && r.code <= have) store.drop(READY_KEY);
+      const res = await fetch(LATEST, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+      if (!res.ok) return;
+      const rel = await res.json();
+      store.set(CHECKED_KEY, String(Date.now()));
+      const m = /^android-(.+)-(\d+)$/.exec(String(rel.tag_name || ''));
+      const code = m ? 100 + Number(m[2]) : 0;
+      const asset = (rel.assets || []).find(a => a && a.name === 'Girgir.apk');
+      if (!asset || code <= have) return;
+      const ready = readyUpdate();
+      if (!ready || ready.code < code) {
+        const got = await call('Updater', 'download', { url: String(asset.browser_download_url) });
+        store.set(READY_KEY, JSON.stringify({ code: Number(got.versionCode) || code, name: m[1] }));
+      }
+    } catch (e) {
+      /* Offline, rate limited or no release yet: try again later. */
+    } finally {
+      checking = false;
+    }
+    offerUpdate();
+  }
+
+  try {
+    cap.addListener('Updater', 'updateStatus', d => {
+      if (d && d.status === 'failed') showBar('The update did not install. Try again later.', 'Retry', installUpdate);
+      else if (d && d.status === 'cancelled') offerUpdate();
+    });
+  } catch (e) {}
+  setTimeout(checkUpdate, 5000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkUpdate, 1500); });
 })();
