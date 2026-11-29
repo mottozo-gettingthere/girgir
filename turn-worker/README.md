@@ -96,12 +96,13 @@ Delete the Worker, or the deploy token, in the dashboard. Delete or roll the
 TURN key to stop the relay. Without the Worker, the app goes back to two-way
 codes and direct routes only.
 
-## Not verified against the live service
+## Live
 
-The meeting point was tested with Cloudflare's own local runtime (`wrangler
-dev`). The relay was written without access to Cloudflare's documentation
-and has not been run against the live API. It calls
-`POST https://rtc.live.cloudflare.com/v1/turn/keys/<id>/credentials/generate-ice-servers`
-with `{"ttl": 21600}` and accepts either a list or a single object as the
-answer. If the check above returns a `502`, check that endpoint against
-Cloudflare's current TURN documentation.
+Deployed at `https://girgir-turn.mottozo.workers.dev` with the TURN key
+`girgir-test`. Checked live: the relay hands out TURN credentials
+(`turn:` and `turns:` on ports 3478, 5349, 443 and 80), a foreign origin gets
+`403`, and the meeting point keeps, forwards and replays notes, answers
+`ping` and refuses a foreign origin or a malformed room.
+
+Girgir's pieces on Cloudflare are only this Worker (with its Durable Object
+`Room`) and that TURN key. See the primary rule in `CLAUDE.md`.

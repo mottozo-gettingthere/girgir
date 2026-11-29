@@ -370,7 +370,8 @@ as usual. The code is still based on version 12. Twenty-two things have been add
     down, the other one asks it to, and a phone back online after a gap
     relinks at once. The pill says *RELINKING*; only after 45 seconds does
     the drop bar offer offline mode or a new invite, and relinking carries
-    on underneath. *End* on one phone ends it on the other too.
+    on underneath. A call still down after 30 minutes ends, on both
+    phones, and says so. *End* on one phone ends it on the other too.
   - **No internet, same Wi-Fi.** Losing the internet no longer warns while
     the call is still up: two phones on the same Wi-Fi or hotspot talk
     directly and carry on.
@@ -381,8 +382,9 @@ as usual. The code is still based on version 12. Twenty-two things have been add
     forwarded to a third phone cannot take over a pairing. The voice never
     goes there.
 
-  Without the Worker, or without internet, invites fall back to the two-way
-  codes as before. The Worker now deploys from GitHub Actions
+  The Worker is live at `https://girgir-turn.mottozo.workers.dev`, with the
+  relay's TURN key, and set in `RELAY_ENDPOINT`. Without the Worker, or
+  without internet, invites fall back to the two-way codes as before. The Worker now deploys from GitHub Actions
   (`.github/workflows/worker.yml`) once its Cloudflare secrets are added, and
   it also allows the Android app's pages (`https://localhost`).
 
@@ -393,8 +395,9 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   reaching the other phone; and the two-way codes without the Worker. With
   all UDP blocked for 50 s (voice path gone, meeting point still up), both
   phones showed *RELINKING* with no drop bar and relinked on their own the
-  moment it came back. Not tested on phones or against the live Cloudflare
-  service.
+  moment it came back; with the 30 minutes run out, both ended with a
+  message. The live Worker was checked separately (relay credentials, the
+  meeting point's rooms, foreign origins refused). Not tested on phones.
 
 `diag.html` is deliberately *not* reverted. It is a separate page, not part of
 the app, and it is the only instrument that can tell a broken scanner from a

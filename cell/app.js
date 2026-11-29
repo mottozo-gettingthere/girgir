@@ -50,7 +50,7 @@ const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY];
    neither: direct links only, and invites that need a reply sent back. The
    credentials live in the Worker, never in this file. GIRGIR_ENDPOINT lets a
    local test point it elsewhere. */
-const RELAY_ENDPOINT = window.GIRGIR_ENDPOINT || '';
+const RELAY_ENDPOINT = window.GIRGIR_ENDPOINT || 'https://girgir-turn.mottozo.workers.dev';
 const CACHE_PREFIX = 'girgir5g-';
 
 const ui = {
@@ -1765,6 +1765,10 @@ const MEET_RETRY_MS = [1000, 2000, 5000, 10000, 20000, 30000];
 /* How long a lost call keeps relinking quietly before the drop bar offers
    the other ways to keep talking. It keeps relinking after that too. */
 const PAIR_PATIENCE_MS = 45000;
+/* A call that has been down this long ends, on both phones if the other one
+   can still hear it, rather than holding the microphone and the call
+   notification forever. */
+const PAIR_GIVE_UP_MS = 30 * 60 * 1000;
 /* A nudge (please re-offer) older than this is history, not a request. */
 const NUDGE_FRESH_MS = 120000;
 let pair = null;
@@ -1975,11 +1979,18 @@ function pairClose(sayBye) {
 }
 
 /* While the call is down and the pairing stands, keep trying: the phone that
-   made the invite re-offers, the other one asks it to. */
+   made the invite re-offers, the other one asks it to. Up to a point. */
 setInterval(() => {
   const p = pair;
   if (!p || p.closed || !p.since || !pc) return;
-  if (pc.connectionState === 'connected' || recovering) return;
+  if (pc.connectionState === 'connected') { p.downSince = 0; return; }
+  if (!p.downSince) p.downSince = Date.now();
+  if (p.linked && Date.now() - p.downSince > PAIR_GIVE_UP_MS) {
+    toast('Could not reach ' + (peerName || 'them') + ' for 30 minutes. The call has ended.', 8000);
+    hangUp();
+    return;
+  }
+  if (recovering) return;
   if (Date.now() - p.since < 12000) return;
   if (!p.open && !(dc && dc.readyState === 'open')) return;
   attemptRecovery(true);
@@ -5130,7 +5141,8 @@ const DROP_TEXT = () => (navigator.onLine === false
    only that at first. If it is still down after a while, the drop bar offers
    the other ways to keep talking, and relinking carries on underneath. */
 const PAIR_WAIT_TEXT = () => 'Lost ' + (peerName || 'them') + ' for now. The call comes back by itself ' +
-  'as soon as you both have signal. Together with no internet? Switch to offline mode.';
+  'as soon as you both have signal (it keeps trying for 30 minutes). Together with no internet? ' +
+  'Switch to offline mode.';
 
 function referToWifi(text, now) {
   if (ui.views.live.hidden && ui.views.code.hidden) return;
