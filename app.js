@@ -2121,6 +2121,8 @@ function initResume() {
 function goLive() {
   rememberChannel();
   channelUp = true;
+  /* The Android app starts its call service on this (android-app/native.js). */
+  document.dispatchEvent(new CustomEvent('girgir:channel', { detail: { up: true } }));
   armGuard();
   if (extras.length) afterGroupChange();
   else renderGroup();
@@ -2964,6 +2966,7 @@ function armGuard() {
 
 function disarmGuard() {
   channelUp = false;
+  document.dispatchEvent(new CustomEvent('girgir:channel', { detail: { up: false } }));
   if (guardArmed) {
     guardArmed = false;
     /* Take the placeholder back off, so the next back press leaves as usual.

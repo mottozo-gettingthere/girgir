@@ -354,6 +354,60 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **One-link invites, and calls that come back by themselves** (Girgir 5G
+  0.03). Two things made the 5G version hard work: every invite needed a
+  reply sent back, and a call that dropped because a phone changed network
+  (Wi-Fi to mobile data, a tunnel, a dead spot) was gone for good, since the
+  phones renegotiate over the call itself. Both now go through a *meeting
+  point* in the Worker (`turn-worker/`):
+  - **One link.** The invite is a short link with a random secret
+    (`#P1…~Bea`). The other phone opens it and taps *Join*; its answer goes
+    to the meeting point, and the inviting phone picks it up there. No reply,
+    no *Paste reply*, and no two-minute limit.
+  - **Relinking by itself.** The pairing stays until someone taps *End*.
+    When the call drops, the phones meet there again and relink on the same
+    call: the inviting phone re-offers every 10 seconds while the call is
+    down, the other one asks it to, and a phone back online after a gap
+    relinks at once. The pill says *RELINKING*; only after 30 seconds does
+    the drop bar offer offline mode or a new invite, and relinking carries
+    on underneath. A call still down after 5 minutes ends, on both phones,
+    and says so. *End* on one phone ends it on the other at once.
+  - **Easy on the battery.** The meeting point socket is open only while
+    it has a job: an invite waiting (closed after 15 minutes unopened) or
+    a call down. Once a call has been up for 15 seconds it closes, and it
+    reopens when the call drops or the other phone goes quiet for 9
+    seconds; notes left meanwhile wait in the room. While open it pings
+    every 45 seconds. Relink tries are spaced out (10, 10, 20, 30, then
+    every 60 seconds), the inviting phone sets the pace and the other asks
+    once per outage, and a phone with no network at all does not try.
+  - **No internet, same Wi-Fi.** Losing the internet no longer warns while
+    the call is still up: two phones on the same Wi-Fi or hotspot talk
+    directly and carry on.
+  - **Private.** The room number and the key that seals every note are
+    derived from the secret in the link, so the Worker never sees the
+    secret, cannot read a note (AES-GCM), keeps only the latest note from
+    each side and forgets the room a day after the last one. A link
+    forwarded to a third phone cannot take over a pairing. The voice never
+    goes there.
+
+  The Worker is live at `https://girgir-turn.mottozo.workers.dev`, with the
+  relay's TURN key, and set in `RELAY_ENDPOINT`. Without the Worker, or
+  without internet, invites fall back to the two-way codes as before. The Worker now deploys from GitHub Actions
+  (`.github/workflows/worker.yml`) once its Cloudflare secrets are added, and
+  it also allows the Android app's pages (`https://localhost`).
+
+  Tested in headless Chrome with two browser profiles and the Worker in
+  Cloudflare's local runtime: invite link, Join, linked in about 0.3 s with
+  nothing sent back; renegotiation through the meeting point with the call's
+  own channel dead; the meeting point socket reconnecting by itself; End
+  reaching the other phone; and the two-way codes without the Worker. With
+  all UDP blocked for 50 s (voice path gone, meeting point still up), both
+  phones showed *RELINKING* with no drop bar and relinked on their own the
+  moment it came back, after 5 relink tries; with the 5 minutes run out,
+  both ended with a message. With both sockets asleep during a call, End
+  reached the other phone over the call in about 60 ms. The live Worker was checked separately (relay credentials, the
+  meeting point's rooms, foreign origins refused). Not tested on phones.
+
 `diag.html` is deliberately *not* reverted. It is a separate page, not part of
 the app, and it is the only instrument that can tell a broken scanner from a
 broken network - which is still unsettled. `/v12/` also stays, as an untouched
@@ -368,12 +422,30 @@ fault in the code from a fault in that one phone. Test with Android 2 first.
 Version 12's updater predates the fix in 13 that made it replace the files, and
 its update message was reported as refusing to go away. Both are back.
 
+## Girgir for Android (one app, both modes)
+
+`android-app/` packs this site's Wi-Fi mode and Girgir 5G into one Android
+app. It adds a call service that keeps a channel up in the background and
+with the screen off, which a web page cannot do. GitHub builds it on every
+change and publishes it at
+`https://github.com/mottozo-gettingthere/girgir/releases/latest/download/Girgir.apk`
+for installing outside the Play Store. The one-time signing key setup,
+installing, and how it works are in
+[android-app/README.md](android-app/README.md). The pages carry two small
+hooks for it that do nothing on the website: they announce when a channel
+goes up or down, and invite links can use the public address.
+
 ## Girgir 5G, the mobile data version
 
 A separate app at **`/cell/`**
 (`https://mottozo-gettingthere.github.io/girgir/cell/`), installed on its own
 and shown with a 5G badge on its icon. Girgir stays exactly what it was: Wi-Fi
 or a hotspot, no internet. Girgir 5G is for when the phones are apart.
+
+**One link.** With the Worker's meeting point set up, the invite is a short
+link and the other phone only taps *Join*: nothing is sent back, and the
+pairing then relinks by itself whenever the call drops (see *One-link
+invites* above). Without it, pairing works as below.
 
 **Pairing by message.** One phone taps *Invite someone*, then *Send invite*,
 and picks WhatsApp, AirDrop, Bluetooth or anything else in the share sheet.

@@ -2,10 +2,11 @@
    Audio and control still run phone to phone over WebRTC, but over any
    internet path: 4G, 5G or Wi-Fi. A public STUN server tells each phone its
    outside address, and an optional TURN relay carries the voice when a mobile
-   network will not let the phones reach each other. Pairing is the same
-   two-step exchange as Girgir's, but the codes travel as links through the
-   phone's share sheet - WhatsApp, AirDrop, Bluetooth - so the phones can be
-   anywhere. No Girgir server is involved.
+   network will not let the phones reach each other. Invites travel as links
+   through the phone's share sheet - WhatsApp, AirDrop, Bluetooth - so the
+   phones can be anywhere. With the Worker's meeting point an invite is one
+   link with nothing sent back, and a dropped call relinks by itself; without
+   it, pairing is the same two-step exchange as Girgir's.
 
    When the link drops for good, or the phone loses its data, the app sends
    people to Girgir, the Wi-Fi version, which needs no internet at all. */
@@ -24,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 2;
+const APP_VERSION = 3;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -43,10 +44,13 @@ const WIFI_OK_KEY = 'girgir5g-wifi-ok';
 const WIFI_INSTALLED_KEY = 'girgir-installed';
 const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY];
 
-/* The relay: a small Cloudflare Worker (turn-worker/ in this repository)
-   that hands out TURN credentials good for a few hours. Empty means no relay,
-   only direct links. The credentials live in the Worker, never in this file. */
-const RELAY_ENDPOINT = '';
+/* The Worker: a small Cloudflare Worker (turn-worker/ in this repository)
+   that hands out TURN relay credentials good for a few hours, and is the
+   meeting point for one-link invites and relinking by itself. Empty means
+   neither: direct links only, and invites that need a reply sent back. The
+   credentials live in the Worker, never in this file. GIRGIR_ENDPOINT lets a
+   local test point it elsewhere. */
+const RELAY_ENDPOINT = window.GIRGIR_ENDPOINT || 'https://girgir-turn.mottozo.workers.dev';
 const CACHE_PREFIX = 'girgir5g-';
 
 const ui = {
@@ -1109,9 +1113,12 @@ function wireChannel(channel) {
     }
     else if (m.t === 'roster') { takeRoster(m); }
     else if (m.t === 'lv') { takeLevels(m); }
-    else if (m.t === 'reoffer') { takeReoffer(m.sdp); }
+    else if (m.t === 'reoffer') { takeReoffer(m.sdp, m.gen | 0); }
     else if (m.t === 'ask-reoffer') { attemptRecovery(true); }
-    else if (m.t === 'reanswer') { takeReanswer(m.sdp); }
+    else if (m.t === 'reanswer') { takeReanswer(m.sdp, m.gen | 0); }
+    else if (m.t === 'end') {
+      if (pairLive()) { toast((peerName || 'They') + ' ended the call', 5000); hangUp(true); return; }
+    }
     else if (m.t === 'bye') {
       toast((peerName || 'They') + ' are re-pairing - tap Join channel', 8000);
     }
@@ -1286,11 +1293,14 @@ function showNet(a, b) {
    channel forces a fresh pairing, and a code cannot be reused for that - it
    carries one session's ICE credentials and DTLS fingerprint. */
 async function relink() {
-  if (pc && dc && dc.readyState === 'open') {
+  if (pc && ((dc && dc.readyState === 'open') || (pairLive() && pair.since))) {
     setPill('pairing', 'RELINKING');
     recovering = false;
     if (amOfferer) await attemptRecovery(true);
-    else sendCtl({ t: 'ask-reoffer' });
+    else {
+      sendCtl({ t: 'ask-reoffer' });
+      if (pairLive()) meetSend(pair, { t: 'nudge' });
+    }
     return;
   }
 
@@ -1305,6 +1315,7 @@ function teardownPeer() {
   lastHeard = 0;
   clearTimeout(recoverTimer);
   recovering = false;
+  offerGen = answeredGen = 0;
   if (dc) { try { dc.close(); } catch (e) {} dc = null; }
   if (pc) { try { pc.close(); } catch (e) {} pc = null; }
   remoteStream = null;
@@ -1469,7 +1480,9 @@ async function attemptRecovery(force) {
   if (!pc || recovering) return;
   if (!force && pc.connectionState === 'connected') return;
 
-  if (!dc || dc.readyState !== 'open') {
+  /* With a pairing, the meeting point carries the renegotiation when the
+     call itself cannot. */
+  if ((!dc || dc.readyState !== 'open') && !pairLive()) {
     if (primaryLeftGroup()) return;
     /* Nothing left to renegotiate over. Rather than asking for a decision,
        this phone goes on standby by itself - see standby() for why that is
@@ -1477,8 +1490,13 @@ async function attemptRecovery(force) {
     referToWifi(DROP_TEXT());
     return;
   }
-  /* Only one side may re-offer, or the two offers collide. */
-  if (!amOfferer) return;
+  /* Only one side may re-offer, or the two offers collide. The other one
+     asks for it through the meeting point, in case the offering phone has
+     not noticed the drop yet. */
+  if (!amOfferer) {
+    if (pairLive() && pair.since) meetSend(pair, { t: 'nudge' });
+    return;
+  }
 
   recovering = true;
   setPill('pairing', 'RELINKING');
@@ -1491,7 +1509,10 @@ async function attemptRecovery(force) {
     try { pc.setConfiguration(iceConfig()); } catch (e) { /* keep the old set */ }
     await pc.setLocalDescription(await pc.createOffer({ iceRestart: true }));
     await gatheringDone();
-    sendCtl({ t: 'reoffer', sdp: localOnly(pc.localDescription.sdp) });
+    const gen = ++offerGen;
+    const sdp = localOnly(pc.localDescription.sdp);
+    sendCtl({ t: 'reoffer', sdp, gen });
+    if (pairLive()) { pair.lastOffer = Date.now(); meetSend(pair, { t: 'offer', gen, sdp }); }
     /* If no reply comes back the flag would latch and block every later
        attempt, including the one that notices the peer has gone. */
     setTimeout(() => {
@@ -1503,8 +1524,12 @@ async function attemptRecovery(force) {
   }
 }
 
-async function takeReoffer(sdp) {
+async function takeReoffer(sdp, gen) {
   if (!pc) return;
+  if (gen) {
+    if (gen <= answeredGen) return;
+    answeredGen = gen;
+  }
   recovering = true;
   setPill('pairing', 'RELINKING');
   try {
@@ -1513,7 +1538,9 @@ async function takeReoffer(sdp) {
     await pc.setRemoteDescription({ type: 'offer', sdp: localOnly(sdp) });
     await pc.setLocalDescription(await pc.createAnswer());
     await gatheringDone();
-    sendCtl({ t: 'reanswer', sdp: localOnly(pc.localDescription.sdp) });
+    const answer = localOnly(pc.localDescription.sdp);
+    sendCtl({ t: 'reanswer', sdp: answer, gen });
+    if (gen && pairLive()) meetSend(pair, { t: 'answer', gen, sdp: answer });
   } catch (e) {
     toast('Could not relink by itself - tap Relink', 6000);
   }
@@ -1521,8 +1548,11 @@ async function takeReoffer(sdp) {
   settlePill();
 }
 
-async function takeReanswer(sdp) {
+async function takeReanswer(sdp, gen) {
   if (!pc) return;
+  /* The same answer can come twice, and an old one can come late. */
+  if (gen && gen !== offerGen) return;
+  if (pc.signalingState !== 'have-local-offer') return;
   try { await pc.setRemoteDescription({ type: 'answer', sdp: localOnly(sdp) }); }
   catch (e) { toast('Could not relink by itself - tap Relink', 6000); }
   recovering = false;
@@ -1638,6 +1668,7 @@ function newPeer() {
       setPill('linked', 'LINKED');
       goLive();
     } else if (s === 'failed' || s === 'disconnected') {
+      if (pair) { pair.upSince = 0; meetWake(pair); }
       setPill('lost', s === 'failed' ? 'LOST' : 'DROPPED');
       scheduleRecovery();
       /* A blip heals itself over the data channel. One that lasts, or a
@@ -1713,13 +1744,382 @@ function gatheringDone(timeout = GATHER_MS) {
   });
 }
 
+/* ---------------- one-link pairing ---------------- */
+
+/* With the meeting point (turn-worker/), an invite is one short link and
+   nothing has to be sent back: the phone that opens it leaves its answer at
+   the meeting point and the inviting phone picks it up there. The pairing
+   then stays. Whenever the call drops because a phone changed network (Wi-Fi
+   to mobile data, a tunnel, a dead spot), the two phones meet there again and
+   relink by themselves, on the same call, with nothing to tap.
+
+   The link carries a random secret. The room number and the key every note
+   is sealed with are both derived from it, so the meeting point never sees
+   the secret, cannot read a note, and keeps only the latest one from each
+   side. The voice never goes there. Without the Worker, or without internet,
+   invites fall back to the two-way codes. */
+const PAIR_TAG = 'P1';
+const PAIR_RE = /(?<![A-Za-z0-9_-])P1[A-Za-z0-9_-]{22}(?![A-Za-z0-9_-])/;
+const MEET_URL = RELAY_ENDPOINT
+  ? RELAY_ENDPOINT.replace(/^http/i, 'ws').replace(/\/+$/, '') + '/room/' : '';
+const MEET_OPEN_MS = 6000;
+/* While the socket is open it pings now and then, so a dead one is noticed.
+   It is open only while it has a job: an invite waiting, or a call down. */
+const MEET_PING_MS = 45000;
+const MEET_PONG_MS = 8000;
+const MEET_RETRY_MS = [1000, 2000, 5000, 10000, 20000, 30000];
+/* How long a lost call keeps relinking quietly before the drop bar offers
+   the other ways to keep talking. It keeps relinking after that too. */
+const PAIR_PATIENCE_MS = 30000;
+/* Energy. Relinking costs the phone its radio, the microphone and the call
+   notification, so it is kept short and spaced out:
+   - a call down this long ends, on both phones if the other one can still
+     hear it. Tunnels, lifts and dead spots are usually over well within it;
+   - tries are spaced further apart as the outage goes on;
+   - an invite nobody opens closes after a while. */
+const PAIR_GIVE_UP_MS = 5 * 60 * 1000;
+const PAIR_GIVE_UP_TEXT = '5 minutes';
+const RELINK_GAPS_MS = [10000, 10000, 20000, 30000, 60000];
+const INVITE_OPEN_MS = 15 * 60 * 1000;
+/* Once the call has been up this long, the meeting point socket closes until
+   the call drops again. */
+const MEET_IDLE_AFTER_MS = 15000;
+/* Heartbeats come every 4 seconds; this long without one wakes the socket. */
+const MEET_QUIET_MS = 9000;
+/* A nudge (please re-offer) older than this is history, not a request. */
+const NUDGE_FRESH_MS = 120000;
+let pair = null;
+/* Every offer carries a number, so one that arrives twice (over the call and
+   through the meeting point) is answered once, and a stale answer is left. */
+let offerGen = 0, answeredGen = 0;
+
+function isPairCode(code) { return /^P1[A-Za-z0-9_-]{22}$/.test(String(code || '')); }
+function isInviteCode(code) { return isPairCode(code) || String(code).charAt(2) === 'O'; }
+function isReplyCode(code) { return !isPairCode(code) && String(code).charAt(2) === 'A'; }
+function pairLive() { return !!(pair && !pair.closed); }
+function meetReady() { return !!MEET_URL && navigator.onLine !== false && !!(window.crypto && crypto.subtle); }
+
+async function sha256(text) {
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+}
+
+async function pairKeys(secret) {
+  const room = Array.from((await sha256('girgir-room|' + secret)).slice(0, 16),
+    b => b.toString(16).padStart(2, '0')).join('');
+  const key = await crypto.subtle.importKey('raw', await sha256('girgir-key|' + secret),
+    'AES-GCM', false, ['encrypt', 'decrypt']);
+  return { room, key };
+}
+
+async function seal(p, obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, p.key,
+    new TextEncoder().encode(JSON.stringify(obj))));
+  const out = new Uint8Array(12 + ct.length);
+  out.set(iv);
+  out.set(ct, 12);
+  return b64u(out);
+}
+
+async function unseal(p, text) {
+  try {
+    const bytes = unb64u(text);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, p.key, bytes.slice(12));
+    return JSON.parse(new TextDecoder().decode(plain));
+  } catch (e) { return null; }
+}
+
+/* side: 'O' made the invite, 'A' opened it. Resolves once connected. */
+async function startPair(side, secret) {
+  pairClose(false);
+  const s = secret || b64u(crypto.getRandomValues(new Uint8Array(16)));
+  const k = await pairKeys(s);
+  const p = {
+    secret: s, side, room: k.room, key: k.key, who: b64u(crypto.getRandomValues(new Uint8Array(6))),
+    ws: null, open: false, closed: false, tries: 0, queued: '',
+    retryTimer: 0, pingTimer: 0, pongTimer: 0, referTimer: 0,
+    peer: '', since: 0, linked: false, onOffer: null, firstOffer: null,
+    made: Date.now(), idle: false, upSince: 0, downSince: 0, nextTry: 0, relinks: 0
+  };
+  pair = p;
+  await meetConnect(p);
+  return p;
+}
+
+function meetConnect(p) {
+  return new Promise((resolve, reject) => {
+    if (p.closed) { reject(new Error('closed')); return; }
+    clearTimeout(p.retryTimer);
+    meetDetach(p);
+    let ws;
+    try { ws = new WebSocket(MEET_URL + p.room + '?side=' + p.side); }
+    catch (e) { meetLost(p); reject(e); return; }
+    p.ws = ws;
+    const t = setTimeout(() => {
+      if (p.ws === ws && !p.open) { meetDetach(p); meetLost(p); }
+      reject(new Error('timeout'));
+    }, MEET_OPEN_MS);
+    ws.onopen = () => {
+      clearTimeout(t);
+      if (p.ws !== ws) return;
+      p.open = true;
+      p.tries = 0;
+      if (p.queued) { try { ws.send(p.queued); p.queued = ''; } catch (e) {} }
+      p.pingTimer = setInterval(() => meetPing(p, ws), MEET_PING_MS);
+      resolve();
+      meetReopened(p);
+    };
+    ws.onmessage = ev => {
+      if (p.ws !== ws) return;
+      if (ev.data === 'pong') { clearTimeout(p.pongTimer); return; }
+      takeNote(p, String(ev.data));
+    };
+    ws.onclose = () => {
+      clearTimeout(t);
+      reject(new Error('closed'));
+      if (p.ws === ws) { meetDetach(p); meetLost(p); }
+    };
+  });
+}
+
+/* A socket on a network the phone has left can sit there looking open, so
+   each ping expects its pong. */
+function meetPing(p, ws) {
+  if (p.ws !== ws || !p.open) return;
+  try { ws.send('ping'); } catch (e) { /* closing */ }
+  clearTimeout(p.pongTimer);
+  p.pongTimer = setTimeout(() => {
+    if (p.ws === ws) { meetDetach(p); meetLost(p); }
+  }, MEET_PONG_MS);
+}
+
+function meetDetach(p) {
+  clearInterval(p.pingTimer);
+  clearTimeout(p.pongTimer);
+  p.open = false;
+  const ws = p.ws;
+  p.ws = null;
+  if (ws) {
+    ws.onopen = ws.onmessage = ws.onclose = null;
+    try { ws.close(); } catch (e) { /* already closed */ }
+  }
+}
+
+function meetLost(p) {
+  if (p.closed || p.ws || p.idle) return;
+  clearTimeout(p.retryTimer);
+  const wait = MEET_RETRY_MS[Math.min(p.tries, MEET_RETRY_MS.length - 1)];
+  p.tries++;
+  p.retryTimer = setTimeout(() => meetConnect(p).catch(() => {}), wait);
+}
+
+/* Back at the meeting point after a gap: the network may have changed under
+   the call, so a call that is not up relinks now rather than at the next
+   check. */
+function meetReopened(p) {
+  if (p.since && pc && pc.connectionState !== 'connected') {
+    setTimeout(() => attemptRecovery(true), 300);
+  }
+}
+
+function meetNow() {
+  if (!pairLive() || pair.open || pair.ws || pair.idle) return;
+  pair.tries = 0;
+  meetConnect(pair).catch(() => {});
+}
+
+/* The call is up and carries everything itself: let the socket go. Notes
+   left meanwhile wait in the room and arrive when it reopens. */
+function meetSleep(p) {
+  if (p.idle || p.closed) return;
+  p.idle = true;
+  clearTimeout(p.retryTimer);
+  meetDetach(p);
+}
+
+function meetWake(p) {
+  if (!p || p.closed || !p.idle) return;
+  p.idle = false;
+  meetNow();
+}
+
+async function meetSend(p, obj) {
+  if (!p || p.closed) return;
+  obj.who = p.who;
+  obj.at = Date.now();
+  const note = await seal(p, obj);
+  if (p.closed) return;
+  /* Something was just said: keep listening a while for the answer. */
+  p.upSince = Date.now();
+  if (p.open && p.ws) {
+    try { p.ws.send(note); return; } catch (e) { /* fall through */ }
+  }
+  /* The room keeps only the latest note from each side, so only the latest
+     waits here too. */
+  p.queued = note;
+  p.idle = false;
+  meetNow();
+}
+
+async function takeNote(p, text) {
+  const m = await unseal(p, text);
+  if (!m || p.closed || pair !== p || m.who === p.who) return;
+  /* A link forwarded to a third phone must not take over the pairing. */
+  if (p.peer && m.who !== p.peer) return;
+  if (m.t === 'offer' && p.side === 'A' && typeof m.sdp === 'string') {
+    const gen = m.gen | 0;
+    if (p.onOffer) { p.peer = m.who; p.onOffer(m); return; }
+    if (!p.since) { p.firstOffer = m; return; }
+    if (pc) takeReoffer(m.sdp, gen);
+  }
+  else if (m.t === 'answer' && p.side === 'O' && typeof m.sdp === 'string') {
+    if ((m.gen | 0) !== offerGen || !pc || pc.signalingState !== 'have-local-offer') return;
+    if (!p.since) {
+      p.peer = m.who;
+      p.since = Date.now();
+      if (m.name) { peerName = cleanName(m.name); updateNames(); }
+      applyAnswer(m.sdp);
+    } else {
+      takeReanswer(m.sdp, m.gen | 0);
+    }
+  }
+  else if (m.t === 'nudge' && p.side === 'O' && p.since) {
+    /* A request right after an offer of its own is already answered. */
+    if (Date.now() - (m.at || 0) < NUDGE_FRESH_MS && Date.now() - (p.lastOffer || 0) > 8000) attemptRecovery(true);
+  }
+  else if ((m.t === 'bye' || m.t === 'end') && p.since) {
+    toast((peerName || 'They') + ' ended the call', 5000);
+    hangUp(true);
+  }
+}
+
+function pairClose(sayBye) {
+  const p = pair;
+  if (!p) return;
+  pair = null;
+  p.closed = true;
+  clearTimeout(p.retryTimer);
+  clearTimeout(p.referTimer);
+  const ws = p.ws, open = p.open;
+  clearInterval(p.pingTimer);
+  clearTimeout(p.pongTimer);
+  p.ws = null;
+  if (!ws) return;
+  ws.onopen = ws.onmessage = ws.onclose = null;
+  if (sayBye && open) {
+    seal(p, { t: 'bye', who: p.who, at: Date.now() })
+      .then(n => { try { ws.send(n); } catch (e) {} })
+      .finally(() => setTimeout(() => { try { ws.close(); } catch (e) {} }, 400));
+  } else {
+    try { ws.close(); } catch (e) { /* already closed */ }
+  }
+}
+
+/* The pairing's clock, every 5 seconds:
+   - call up: the meeting point socket goes to sleep after a moment;
+   - call down: the socket wakes, and the phone that made the invite
+     re-offers (the other one asks it to), spaced out more and more, until
+     the call is back or has been down too long;
+   - invite not opened for a long time: it closes. */
+setInterval(() => {
+  const p = pair;
+  if (!p || p.closed) return;
+  const now = Date.now();
+  if (!p.since) {
+    if (amOfferer && !ui.views.code.hidden && now - p.made > INVITE_OPEN_MS) {
+      toast('Nobody opened the invite for 15 minutes, so it has closed. Make a new one when you are ready.', 8000);
+      hangUp(true);
+    }
+    return;
+  }
+  if (!pc) return;
+  if (pc.connectionState === 'connected') {
+    p.downSince = 0;
+    p.relinks = 0;
+    p.nextTry = 0;
+    if (!p.upSince) p.upSince = now;
+    /* Connected but gone quiet: the other phone may already be relinking,
+       so listen at the meeting point until it is heard again. */
+    const quiet = !lastHeard || now - lastHeard > MEET_QUIET_MS;
+    if (quiet) meetWake(p);
+    else if (!p.idle && now - p.upSince > MEET_IDLE_AFTER_MS && !p.queued && !recovering &&
+        pc.signalingState === 'stable') meetSleep(p);
+    return;
+  }
+  p.upSince = 0;
+  meetWake(p);
+  if (!p.downSince) p.downSince = now;
+  if (p.linked && now - p.downSince > PAIR_GIVE_UP_MS) {
+    toast('Could not reach ' + (peerName || 'them') + ' for ' + PAIR_GIVE_UP_TEXT + '. The call has ended.', 8000);
+    hangUp();
+    return;
+  }
+  if (recovering || now - p.since < 12000 || now < p.nextTry) return;
+  /* No way to reach the other phone right now: nothing to spend energy on. */
+  if (!p.open && !(dc && dc.readyState === 'open')) return;
+  /* The inviting phone sets the pace; the other asks once per outage. */
+  if (!amOfferer && p.relinks > 0) return;
+  p.nextTry = now + RELINK_GAPS_MS[Math.min(p.relinks, RELINK_GAPS_MS.length - 1)];
+  p.relinks++;
+  attemptRecovery(true);
+}, 5000);
+
+/* The phone that opened a one-link invite. */
+async function joinPair(code) {
+  amOfferer = false;
+  ui.camWrap.hidden = true;
+  ui.pasteBox.hidden = true;
+  ui.scanStep.textContent = 'CONNECTING';
+  ui.scanHint.textContent = 'Reaching their phone…';
+  show('scan');
+  setPill('pairing', 'PAIRING');
+  let p;
+  try {
+    if (!meetReady()) throw new Error('offline');
+    p = await startPair('A', code.slice(PAIR_TAG.length));
+  } catch (e) {
+    pairClose(false);
+    throw new Error(navigator.onLine === false
+      ? 'No internet on this phone. Together? Use offline mode instead.'
+      : 'Could not reach their invite. Check your signal and open the link again.');
+  }
+  const offer = p.firstOffer || await new Promise((resolve, reject) => {
+    p.onOffer = resolve;
+    setTimeout(() => reject(new Error('That invite has closed. Ask them for a new one.')), 12000);
+  }).catch(e => { pairClose(false); throw e; });
+  p.onOffer = null;
+  p.peer = offer.who;
+  if (offer.name && !peerName) peerName = cleanName(offer.name);
+  await refreshRelay();
+  newPeer();
+  pc.ondatachannel = ev => wireChannel(ev.channel);
+  await pc.setRemoteDescription({ type: 'offer', sdp: localOnly(offer.sdp) });
+  micStream.getTracks().forEach(t => pc.addTrack(t, micStream));
+  preferOpus();
+  await pc.setLocalDescription(await pc.createAnswer());
+  await gatheringDone();
+  answeredGen = offer.gen | 0;
+  p.since = Date.now();
+  await meetSend(p, { t: 'answer', gen: answeredGen, sdp: localOnly(pc.localDescription.sdp), name: myName });
+  ui.scanHint.textContent = 'Linking up…';
+  scheduleMicRelease();
+  /* Their phone may be asleep in another app; it picks the answer up when
+     it wakes. Say so rather than look stuck. */
+  setTimeout(() => {
+    if (pair === p && pc && pc.connectionState !== 'connected' && !ui.views.scan.hidden) {
+      ui.scanHint.textContent = 'Waiting for ' + (peerName || 'their phone') +
+        '… If Girgir 5G is closed on their phone, ask them to open it.';
+    }
+  }, 15000);
+}
+
 /* ---------------- pairing flow ---------------- */
 
 /* Hosting is symmetric: this phone shows an offer and watches for a code at
    the same time, so both ends can do exactly this and still link up. That is
    what makes standby work - neither phone has to be told which one is
    hosting, and nothing has to be pressed in between. */
-async function host(step, hint) {
+async function host(step, hint, oneLinkHint) {
   try {
     await ensureMic();
   } catch (e) {
@@ -1728,6 +2128,7 @@ async function host(step, hint) {
   }
   await refreshRelay();
   teardownPeer();
+  pairClose(false);
   setPill('pairing', 'PAIRING');
   amOfferer = true;
   newPeer();
@@ -1736,7 +2137,19 @@ async function host(step, hint) {
   preferOpus();
   await pc.setLocalDescription(await pc.createOffer({ offerToReceiveAudio: true }));
   await gatheringDone();
-  standbyCode = await packDesc('O', pc.localDescription.sdp);
+  /* One link when the meeting point answers; the two-way codes otherwise. */
+  let code = '';
+  if (meetReady()) {
+    try {
+      const p = await startPair('O');
+      offerGen = 1;
+      await meetSend(p, { t: 'offer', gen: 1, sdp: localOnly(pc.localDescription.sdp), name: myName });
+      if (pair === p) code = PAIR_TAG + p.secret;
+    } catch (e) { pairClose(false); }
+  }
+  if (!code) code = await packDesc('O', pc.localDescription.sdp);
+  else hint = oneLinkHint || hint;
+  standbyCode = code;
   showCode(standbyCode, step, hint, 'Scan their code',
     () => openScanner(step, 'Scan the code the other phone shows.', takeStandby, '', true),
     takeStandby, standbyFilter);
@@ -1748,7 +2161,8 @@ async function host(step, hint) {
 
 function createChannel() {
   return host('INVITE',
-    'Send this to them by WhatsApp, AirDrop, Bluetooth or anything else. When their reply comes back, open it.');
+    'Send this to them by WhatsApp, AirDrop, Bluetooth or anything else. When their reply comes back, open it.',
+    'Send this to them by WhatsApp, AirDrop, Bluetooth or anything else. You link up as soon as they open it.');
 }
 
 /* A page that has been closed takes its code with it: the ICE credentials and
@@ -1758,7 +2172,8 @@ function createChannel() {
    point the phones at each other and nothing else happens by hand. */
 function standby() {
   return host('NEW INVITE',
-    'Send this fresh invite. If they sent you one too, just paste or open theirs instead.');
+    'Send this fresh invite. If they sent you one too, just paste or open theirs instead.',
+    'Send this fresh invite. You link up as soon as they open it. If they sent you one too, just open theirs instead.');
 }
 
 /* Both phones see the other's offer, so they need the same rule for who gives
@@ -1766,14 +2181,16 @@ function standby() {
    codes carry random ICE credentials, so they can never tie. */
 function standbyFilter(code) {
   if (!standbyCode || code === standbyCode) return false;
-  if (code.charAt(2) === 'A') return true;
+  if (isReplyCode(code)) return true;
   return code > standbyCode;
 }
 
 async function takeStandby(code) {
-  if (String(code).charAt(2) === 'A') return takeAnswer(code);
+  if (isReplyCode(code)) return takeAnswer(code);
   /* Giving way: drop this phone's own offer and answer theirs instead. */
   teardownPeer();
+  pairClose(false);
+  if (isPairCode(code)) return joinPair(code);
   return takeOffer(code);
 }
 
@@ -1792,11 +2209,13 @@ async function joinWith(code) {
     throw new Error('Microphone blocked. Allow it in site settings.');
   }
   setPill('pairing', 'PAIRING');
+  if (isPairCode(code)) return joinPair(code);
   return takeOffer(code);
 }
 
 async function takeOffer(code) {
   amOfferer = false;
+  pairClose(false);
   const { role, sdp } = await unpackDesc(code);
   if (role !== 'O') throw new Error('That is a reply, not an invite. Open the invite from "Create channel".');
   await refreshRelay();
@@ -1816,8 +2235,13 @@ async function takeOffer(code) {
 async function takeAnswer(code) {
   const { role, sdp } = await unpackDesc(code);
   if (role !== 'A') throw new Error('That is an invite, not a reply. Paste the reply they sent back.');
+  return applyAnswer(sdp);
+}
+
+async function applyAnswer(sdp) {
   /* The reply can be caught from either screen, so show the same thing on
      both rather than leaving the code screen sitting there. */
+  stopScanner();
   ui.camWrap.hidden = true;
   ui.pasteBox.hidden = true;
   ui.scanStep.textContent = 'CONNECTING';
@@ -1844,7 +2268,8 @@ function showCode(code, step, hint, nextLabel, onNext, watchHandler, watchFilter
   ui.codeText.value = linkFor(code);
   ui.btnShare.textContent = invite ? 'Send invite' : 'Send reply';
   ui.btnShare.onclick = () => shareCode(code, !invite);
-  ui.replyRow.hidden = !invite;
+  /* A one-link invite needs nothing back. */
+  ui.replyRow.hidden = !invite || isPairCode(code);
   ui.btnPasteReply.onclick = () => pasteInto(watchHandler, true);
   ui.btnNext.textContent = nextLabel;
   ui.btnNext.onclick = onNext;
@@ -1853,7 +2278,7 @@ function showCode(code, step, hint, nextLabel, onNext, watchHandler, watchFilter
   ui.watching.hidden = true;
   ui.qrBox.ontoggle = () => {
     if (!ui.qrBox.open) return;
-    try { drawQR(code, ui.qrCanvas); }
+    try { drawQR(isPairCode(code) ? linkFor(code) : code, ui.qrCanvas); }
     catch (e) { /* too long for a QR: the link still works */ }
   };
   show('code');
@@ -2112,9 +2537,12 @@ function runScanLoop(videoEl, detector, handler, filter) {
           const found = jsQR(img.data, sz, sz, { inversionAttempts: 'dontInvert' });
           if (found) text = found.data;
         }
-        if (text && text.startsWith(PROTO) && (!filter || filter(text))) {
+        /* A one-link invite's QR holds the whole link, so a phone's own
+           camera app can open it too. */
+        const code = text ? (text.startsWith(PROTO) ? text : extractCode(text)) : '';
+        if (code && (!filter || filter(code))) {
           buzz(30);
-          consume(text, handler);
+          consume(code, handler);
           return;
         }
       } catch (e) { /* skip this frame */ }
@@ -2245,6 +2673,13 @@ function initResume() {
 function goLive() {
   rememberChannel();
   channelUp = true;
+  if (pair) {
+    pair.linked = true;
+    clearTimeout(pair.referTimer);
+    pair.referTimer = 0;
+  }
+  /* The Android app starts its call service on this (android-app/native.js). */
+  document.dispatchEvent(new CustomEvent('girgir:channel', { detail: { up: true } }));
   armGuard();
   if (extras.length) afterGroupChange();
   else renderGroup();
@@ -2308,7 +2743,14 @@ async function requestWakeLock() {
   } catch (e) { /* denied or unsupported */ }
 }
 
-function hangUp() {
+/* byThem: they ended it (their goodbye came through the meeting point), so
+   there is no goodbye to send back. */
+function hangUp(byThem) {
+  /* With a pairing the meeting point socket sleeps while the call is up, so
+     the goodbye goes over the call too. */
+  if (byThem !== true && pairLive() && pair.since) sendCtl({ t: 'end' });
+  pairClose(byThem !== true);
+  offerGen = answeredGen = 0;
   setLive(false);
   endGroup();
   releaseMic();
@@ -3089,6 +3531,7 @@ function armGuard() {
 
 function disarmGuard() {
   channelUp = false;
+  document.dispatchEvent(new CustomEvent('girgir:channel', { detail: { up: false } }));
   if (guardArmed) {
     guardArmed = false;
     /* Take the placeholder back off, so the next back press leaves as usual.
@@ -4470,7 +4913,9 @@ if (navigator.mediaDevices && 'ondevicechange' in navigator.mediaDevices) {
 /* A code travels as a link to this app with the code in the fragment. The
    fragment never leaves the phone in a request, so no server - GitHub's
    included - sees it; only the chat app it was sent through does. */
-const APP_URL = new URL('./', location.href).href;
+/* Inside the Android app the page lives at an address only that phone can
+   open, so links use the public one (set by android-app/native.js). */
+const APP_URL = window.GIRGIR_PUBLIC_URL || new URL('./', location.href).href;
 
 /* The sender's name rides along after a ~, so the invite can say who it is
    from. It is shown as plain text only, after the same cleaning as a name
@@ -4490,18 +4935,23 @@ function extractCode(text) {
   let t = String(text || '');
   try { t = decodeURIComponent(t); } catch (e) { /* keep as is */ }
   const m = new RegExp(PROTO + '[OA][DZP][A-Za-z0-9_-]{16,}').exec(t);
-  return m ? m[0] : '';
+  if (m) return m[0];
+  const p = PAIR_RE.exec(t);
+  return p ? p[0] : '';
 }
 
 async function shareCode(code, isReply) {
   const url = linkFor(code);
+  const oneLink = isPairCode(code);
   const text = isReply
     ? 'Girgir 5G reply — open this to finish linking:'
+    : oneLink ? 'Girgir 5G — tap to talk with me:'
     : 'Girgir 5G — tap to join my voice channel (works for about two minutes):';
   if (navigator.share) {
     try {
       await navigator.share({ title: 'Girgir 5G', text, url });
-      toast(isReply ? 'Sent. You link up when they open it.' : 'Sent. Now open their reply, or paste it here.', 5000);
+      toast(isReply || oneLink ? 'Sent. You link up as soon as they open it.'
+        : 'Sent. Now open their reply, or paste it here.', 5000);
       return;
     } catch (e) {
       if (e && e.name === 'AbortError') return;
@@ -4546,6 +4996,13 @@ function tickAge() {
   clearInterval(ageTimer);
   const render = () => {
     if (ui.views.code.hidden) { clearInterval(ageTimer); return; }
+    /* A one-link invite does not go stale: the phones relink if its
+       addresses have aged. */
+    if (isPairCode(shownCode)) {
+      ui.codeAge.textContent = 'No reply needed. Keep Girgir 5G open until they join.';
+      ui.codeAge.classList.remove('warn');
+      return;
+    }
     const s = Math.round((Date.now() - codeMadeAt) / 1000);
     ui.codeAge.textContent = s < 15 ? 'Made just now. Send it within about two minutes.'
       : s < CODE_FRESH_S ? 'Made ' + s + ' s ago. Send it within about two minutes.'
@@ -4565,7 +5022,7 @@ function takeIncoming(code, from) {
   if (!code || handled.has(code)) return true;
   if (code === shownCode) return false;
   if (!ui.views.code.hidden && pendingHandler) {
-    if (pendingFilter && code.charAt(2) === 'O' && !pendingFilter(code)) {
+    if (pendingFilter && isInviteCode(code) && !pendingFilter(code)) {
       /* Two invites crossed. The camera rule (lower code answers) does not
          apply to something a person chose to open: answer theirs. */
     }
@@ -4573,7 +5030,7 @@ function takeIncoming(code, from) {
     consume(code, pendingHandler);
     return true;
   }
-  if (code.charAt(2) === 'O' && !channelUp && !pc && (ui.views.setup.hidden === false ||
+  if (isInviteCode(code) && !channelUp && !pc && (ui.views.setup.hidden === false ||
       !ui.views.drill.hidden || !ui.views.help.hidden || !ui.views.landing.hidden)) {
     handled.add(code);
     joinChannel(code, from);
@@ -4587,7 +5044,7 @@ try { bc = new BroadcastChannel('girgir5g'); } catch (e) { bc = null; }
 if (bc) {
   bc.onmessage = ev => {
     const m = ev.data || {};
-    if (m.t === 'reply' && typeof m.code === 'string' && m.code.charAt(2) === 'A') {
+    if (m.t === 'reply' && typeof m.code === 'string' && isReplyCode(m.code)) {
       if (!ui.views.code.hidden && pendingHandler && takeIncoming(m.code)) {
         bc.postMessage({ t: 'took', id: m.id });
         toast('Their reply arrived', 3000);
@@ -4644,12 +5101,15 @@ function takeFromUrl(href) {
   }
   if (takeIncoming(code, nameInLink(hash))) return;
   handled.add(code);
-  if (code.charAt(2) === 'A') landReply(code);
+  if (isReplyCode(code)) landReply(code);
   else if (channelUp || pc) toast('An invite arrived, but you are already in a channel. End first to join it.', 6000);
   else joinChannel(code, nameInLink(hash));
 }
 
 ui.btnLandHome.onclick = () => { show('setup'); setPill('idle', 'IDLE'); };
+
+/* The Android app hands over links it is opened with while running. */
+window.girgirTakeUrl = takeFromUrl;
 
 /* ---------------- Girgir, the Wi-Fi version ---------------- */
 
@@ -4716,8 +5176,10 @@ function renderBackup() {
     } else {
       title.textContent = 'Offline mode ready';
       sub.textContent = 'For when mobile data drops.';
+      btn.textContent = 'Open';
+      btn.onclick = () => window.open(WIFI_URL, '_blank', 'noopener');
     }
-    btn.hidden = state === 'ready';
+    btn.hidden = state === 'ready' && onInvite;
     /* The one case nothing can detect, so a person can say so. */
     if (close) close.hidden = !(state === 'install' && !onInvite);
   });
@@ -4746,8 +5208,26 @@ const DROP_TEXT = () => (navigator.onLine === false
   ? 'No internet on this phone. '
   : 'Mobile data link lost. ') + DROP_HELP;
 
-function referToWifi(text) {
+/* With a pairing the phones are relinking by themselves, so a lost call says
+   only that at first. If it is still down after a while, the drop bar offers
+   the other ways to keep talking, and relinking carries on underneath. */
+const PAIR_WAIT_TEXT = () => 'Lost ' + (peerName || 'them') + ' for now. The call comes back by itself ' +
+  'as soon as you both have signal (it keeps trying for ' + PAIR_GIVE_UP_TEXT + '). Together with no internet? ' +
+  'Switch to offline mode.';
+
+function referToWifi(text, now) {
   if (ui.views.live.hidden && ui.views.code.hidden) return;
+  if (pairLive() && pair.linked && now !== true) {
+    setPill('pairing', 'RELINKING');
+    if (!pair.referTimer) {
+      const p = pair;
+      p.referTimer = setTimeout(() => {
+        p.referTimer = 0;
+        if (pair === p && pc && pc.connectionState !== 'connected') referToWifi(PAIR_WAIT_TEXT(), true);
+      }, PAIR_PATIENCE_MS);
+    }
+    return;
+  }
   ui.dropText.textContent = text;
   ui.dropBar.hidden = false;
   buzz([0, 120, 80, 120]);
@@ -4763,15 +5243,19 @@ document.querySelectorAll('.backup-close').forEach(b => { b.onclick = markWifiOk
 /* Coming back from installing Girgir in another tab. */
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkWifiApp(); });
 
+/* Losing the internet is only news if it takes the call with it. Two phones
+   on the same Wi-Fi or hotspot talk directly, so their call carries on. */
 window.addEventListener('offline', () => {
   renderBackup();
-  if (channelUp) referToWifi(DROP_TEXT());
+  if (channelUp && !(pc && pc.connectionState === 'connected')) referToWifi(DROP_TEXT());
 });
 window.addEventListener('online', () => {
   renderBackup();
   refreshRelay();
+  meetNow();
   if (pc && pc.connectionState === 'connected') ui.dropBar.hidden = true;
 });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) meetNow(); });
 
 async function dropOwnCaches() {
   try {

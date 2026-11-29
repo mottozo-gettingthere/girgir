@@ -1,0 +1,20 @@
+{
+  "name": "girgir-android",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Girgir as one Android app: Wi-Fi (offline) mode and 5G mode, with a call service that keeps the link up in the background.",
+  "scripts": {
+    "www": "node scripts/build-www.mjs",
+    "sync": "node scripts/build-www.mjs && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.2",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/clipboard": "8.0.1",
+    "@capacitor/core": "8.6.2",
+    "@capacitor/share": "8.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.2"
+  }
+}

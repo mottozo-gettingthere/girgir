@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Girgir</string>
+    <string name="title_activity_main">Girgir</string>
+    <string name="package_name">app.girgir</string>
+    <string name="custom_url_scheme">app.girgir</string>
+</resources>
