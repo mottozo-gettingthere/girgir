@@ -356,7 +356,8 @@ as usual. The code is still based on version 12. Twenty-two things have been add
 
 - **Songs together, Ping as an instrument pad, new replays marked** (Wi-Fi
   0.92, 5G 0.39):
-  - Songs: Pulse › Music › 📖 (or ♫ › Play a song together). 🔔 Play
+  - Songs together is shown as **coming soon** for now (it returns with
+    an AI to add songs inside the app). What it does: 🔔 Play
     together splits the tune between the phones by pitch, like handbells:
     each phone sees the notes coming (its own in amber) and Ping lights up
     when one of its notes is due; a tap plays it on every phone. 🎤 Sing
@@ -371,6 +372,10 @@ as usual. The code is still based on version 12. Twenty-two things have been add
     so two messages of the same length can be told apart. It sits where
     the link line is, clear of the circles.
   - Share no longer has Text (Chat does that).
+  - REC sits above the dial, like a recorder's key; its light blinks red
+    while recording. People show as circles only (the list view is off).
+  - When an update is blocked or does not install, a card explains
+    Samsung's Auto Blocker (or Play Protect) and how to get past it.
 
 - **Snug call screen, voice strength, slow-mo, group pictures** (Wi-Fi 0.91,
   5G 0.38):

@@ -588,6 +588,36 @@
     }).catch(() => {});
   }
 
+  /* An update that Android blocked or did not install: on a Samsung phone
+     the usual cause is Auto Blocker (Settings › Security and privacy), which
+     stops apps from outside the Play Store. Girgir cannot read that switch,
+     so it says so when an update goes wrong: steps, then try again. */
+  const SAMSUNG = /SM-|Samsung/i.test(navigator.userAgent || '');
+  function updateHelp(status) {
+    if (!document.body || document.querySelector('.update-help')) return;
+    const box = document.createElement('div');
+    box.className = 'pop update-help';
+    box.dataset.kind = 'info';
+    box.setAttribute('role', 'dialog');
+    const blocked = status === 'blocked';
+    box.innerHTML = '<div class="pop-card">' +
+      '<b class="pop-title">' + (SAMSUNG ? 'Auto Blocker may be on \u{1F6E1}\uFE0F' : 'Android stopped the update \u{1F6E1}\uFE0F') + '</b>' +
+      '<p class="pop-text">' + (SAMSUNG
+        ? 'Samsung\u2019s Auto Blocker stops updates that do not come from the Play Store.'
+        : (blocked ? 'Play Protect or a security setting stopped it.' : 'The update did not install.')) + '</p>' +
+      '<ul class="icon-list" style="margin:2px 0 4px;text-align:left">' +
+      (SAMSUNG
+        ? '<li><span>\u2699\uFE0F</span><span>Settings \u203a Security and privacy \u203a <b>Auto Blocker</b>: turn it off</span></li>'
+        : '<li><span>\u2699\uFE0F</span><span>If Play Protect asks, tap <b>More details \u203a Install anyway</b></span></li>') +
+      '<li><span>\u2B07\uFE0F</span><span>Back in Girgir, tap the update again</span></li>' +
+      (SAMSUNG ? '<li><span>\u{1F512}</span><span>Then turn Auto Blocker back on</span></li>' : '') +
+      '</ul>' +
+      '<button class="btn primary" data-a="ok">OK</button>' +
+      '<button class="btn" data-a="dl">Download it instead</button></div>';
+    box.querySelector('[data-a="ok"]').onclick = () => box.remove();
+    box.querySelector('[data-a="dl"]').onclick = () => { box.remove(); openDownload(); };
+    document.body.appendChild(box);
+  }
   try {
     cap.addListener('Updater', 'updateStatus', d => {
       installingSince = 0;
@@ -605,6 +635,7 @@
         d.status === 'blocked'
           ? 'Android blocked the update (Play Protect or Auto Blocker). The download page installs it instead.'
           : 'The update did not install' + (why ? ' (' + why + ')' : '') + '. The download page installs it instead.');
+      if (d.status === 'blocked' || SAMSUNG) updateHelp(d.status);
     });
   } catch (e) {}
   if (android) {

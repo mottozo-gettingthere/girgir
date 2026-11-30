@@ -3836,14 +3836,15 @@ function renderGroup() {
   row.innerHTML = '';
   updateNames();
   const viewBtn = $('btnPeopleView');
-  if (viewBtn) viewBtn.hidden = !list;
+  if (viewBtn) viewBtn.hidden = true;
   if (!list) return;
   /* One fixed box: the circles shrink as people join, so up to 20 fit
      without scrolling; more scroll inside it. Or a list, if chosen. */
   const n = list.length;
   row.classList.toggle('duo', n === 2);
   row.dataset.size = n <= 2 ? 'xl' : n <= 4 ? 'l' : n <= 10 ? 'm' : 's';
-  const asList = prefGet(PEOPLE_VIEW_KEY, 'circles') === 'list';
+  /* The list view is off for now (owner): circles only. */
+  const asList = false;
   row.classList.toggle('as-list', asList);
   if (viewBtn) {
     viewBtn.setAttribute('aria-pressed', String(asList));
@@ -5746,10 +5747,9 @@ const CALL_HELP = [
   ['\u{1F610}', 'Voice', 'Tap: the next voice. Hold and slide: pick one. Drag the ring round it: how strong. \u21BA: back to normal.'],
   ['\u{1F514}', 'Ping', 'Tap to call them. Hold: urgent (the ring fills). Hold 5 s: the alarm.'],
   ['\u{1F3B9}', 'Ping instruments', '\u266B turns Ping into piano, drums and more, live on every phone (hold \u266B and slide to pick). Tap higher for higher notes.'],
-  ['\u23FA', 'Record', 'A voice note with your voice effect; it shows in Pulse \u203a Clips.'],
+  ['\u23FA', 'REC', 'Above the dial: a voice note with your voice effect (its light blinks while recording); it shows in Pulse \u203a Clips.'],
   ['\u2022\u2013', 'The middle button', 'A Morse key: tap = dot, hold = dash. Swipe it up for the Morse screen, where it talks.'],
   ['\u21BB', 'Replay', 'Hear the last message again (NEW until you play it, and how long ago). \u21BB Mine plays your own, voice and all.'],
-  ['\u{1F3B6}', 'Songs together', 'Pulse \u203a Music \u203a \u{1F4D6} (or \u266B): \u{1F514} each phone plays its notes when Ping lights up; \u{1F3A4} sing along with the words.'],
   ['\u{1F50A}', 'Sound', 'Microphone and speaker on or off, levels, tests, and where it plays.'],
   ['\u{1F504}', 'Relink', 'Top right: a QR code or link that brings someone back.'],
   ['\u2795', '+ Person', 'Invite someone into this call.'],
@@ -6468,7 +6468,7 @@ function renderClips() {
   if (!box.children.length) {
     const p = document.createElement('p');
     p.className = 'st-empty';
-    p.textContent = 'Replays of the last messages, and your recordings (\u23fa under Ping), show here.';
+    p.textContent = 'Replays of the last messages, and your recordings (REC above the dial), show here.';
     box.append(p);
   }
 }
@@ -7055,7 +7055,13 @@ function openSongs(on) {
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   /* Group songs: everyone plays a part, or everyone sings along. */
   const gbox = $('groupSongsList');
-  if (gbox) {
+  if ($('btnSongAdd')) $('btnSongAdd').hidden = !SONGS_READY;
+  if (gbox && !SONGS_READY) {
+    gbox.innerHTML = '';
+    const soon = mk('div', 'song-soon');
+    soon.append(mk('b', null, '\u{1F3B6} Songs together \u00b7 coming soon'), mk('span', null, 'Play a song as a group, each phone its own notes, or sing along with the words.'));
+    gbox.append(soon);
+  } else if (gbox) {
     gbox.innerHTML = '';
     const mineList = songbookLoad();
     songsAll().forEach(s => {
@@ -7113,6 +7119,9 @@ if ($('songsSheet')) $('songsSheet').addEventListener('click', e => { if (e.targ
    up, karaoke style. Songs are text (NOTE-BEATS:syllable), so new ones can
    be written by any AI chat from a prompt Girgir copies; the ones built in
    are old songs free for anyone to use. */
+/* Off until the song picker and adding songs with an AI are ready (owner:
+   later, with the AI linked in). Everything below works; true shows it. */
+const SONGS_READY = false;
 const SONG_NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const SONG_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const SONGBOOK_KEY = 'girgir-songbook';

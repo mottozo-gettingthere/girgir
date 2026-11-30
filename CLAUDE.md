@@ -889,6 +889,27 @@ From the owner's screen recording (S23 Ultra, about 412 × 800):
   on both; Stop from the other phone ended it on both; a pasted answer
   with chat text around it parsed; no overflow at 412 × 800 and 360 × 690.
 
+**Before release 0.92 / 0.39, as the owner asked:**
+- **Songs together is "coming soon"** (`SONGS_READY = false` in the song
+  section): the songs card shows a coming-soon box, + Add a song is hidden,
+  ♫'s "Play a song together" is disabled, the call help has no songs line.
+  All the code above stays and works (true brings it back). The owner wants
+  it back with an in-app AI: they have Claude API credit, and Gemini has a
+  free tier; the key would live in the Worker's secrets, never the app.
+- **People: circles only.** The list view (☰, `#btnPeopleView`) is hidden
+  and `renderGroup` always draws circles; the saved `girgir-people-view`
+  is ignored for now.
+- **REC above the dial** (`#btnRec`, `.rec-deck`): a field recorder's key,
+  brushed metal, a red dome in a chrome ring and a small light that blinks
+  red while recording (`.on`). Moved out of `.ping-tools` (only ♫ left
+  there). Left column: REC, dial, voice (12 px gaps); fits at 360 × 690.
+- **Auto Blocker help** (`native.js`, `updateHelp`): when an update is
+  blocked, or on a Samsung phone (`SM-`/`Samsung` in the user agent) does
+  not install (not cancelled), a card says Auto Blocker may be on, with the
+  steps (Settings › Security and privacy › Auto Blocker off, tap the update
+  again, turn it back on) and *Download it instead*. Android gives apps no
+  way to read the Auto Blocker switch, so it is told, not detected.
+
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The
 pages are the same everywhere: the website (GitHub Pages, updated on every
@@ -922,6 +943,15 @@ so iPhone checks are done on the Mac (simulator or the iPad).
   while the microphone opens and closes) and of Replay.
 
 **Planned features (owner, 30 November 2026; not built yet):**
+- **Group admin** (owner, 1 December): an admin per group who can remove
+  people, choose public or private invites (private: the admin lets each
+  invited person in), set rules, silence everyone and choose who may
+  speak. Needs: an admin id in the group record, signed admin notes (the
+  group key is shared, so admin actions need their own key pair), and the
+  others obeying them. Ask first: one admin or several, what happens when
+  the admin leaves, and whether "who speaks" is a queue or a pick.
+- **Songs from an AI inside Girgir**: see "coming soon" above (Claude API
+  credit or Gemini's free tier, through the Worker).
 - **Send things in a call: files, videos, photos, voice notes, location
   and live location.** As the owner wants it: no preview inside Girgir.
   What arrives is saved straight to the phone (Downloads / Gallery) and

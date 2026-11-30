@@ -348,6 +348,8 @@
 
     <div class="console">
       <div class="side left">
+        <!-- Record a voice note: a recorder's REC key, its light blinks while recording. -->
+        <button class="rec-deck" id="btnRec" aria-label="Record a voice note" aria-pressed="false"><span class="rd-led" aria-hidden="true"></span><i class="rd-key" aria-hidden="true"></i><b>REC</b></button>
         <!-- Talk mode: a dial that turns PTT / Hands-free. -->
         <button class="dial" id="modeDial" data-mode="hold" aria-label="Talk mode: PTT. Tap to change">
           <span class="dial-ticks" aria-hidden="true"><i data-m="hold">PTT</i><i data-m="open">FREE</i></span>
@@ -376,7 +378,6 @@
         </div>
         <!-- Record a voice note, and what Ping plays (tap: the list; hold and slide: pick). -->
         <div class="ping-tools">
-          <button class="corner-q rec-q" id="btnRec" aria-label="Record a voice note" aria-pressed="false"><i></i></button>
           <button class="corner-q kind-q" id="btnPingKinds" aria-label="Ping instruments: tap for the list, hold and slide to pick">&#9835;</button>
         </div>
       </div>
@@ -519,7 +520,7 @@
       <button class="icon-btn" id="btnVoiceClose" aria-label="Close">&times;</button>
     </div>
     <div class="chips voice-chips" id="pingChips" role="radiogroup" aria-label="Ping button"></div>
-    <button class="btn song-open" id="btnSongsFromPing">&#127926; Play a song together</button>
+    <button class="btn song-open" id="btnSongsFromPing" disabled>&#127926; Play a song together &middot; coming soon</button>
     <p class="snd-hint">An instrument plays live on every phone: tap higher on Ping for a higher note. Tip: hold &#9835; and slide to pick one.</p>
   </div>
 </div>
