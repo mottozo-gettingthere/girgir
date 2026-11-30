@@ -35,21 +35,6 @@
 
         </activity>
 
-        <!-- The talk button the person picks, in the background (only after
-             they turn it on under Accessibility). -->
-        <service
-            android:name=".PttKeyService"
-            android:label="@string/ptt_service_label"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/ptt_key_service" />
-        </service>
-
         <service
             android:name=".CallService"
             android:exported="false"

@@ -1,6 +1,5 @@
 package app.girgir;
 
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -21,10 +20,13 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  * - the floating talk button (TalkBubble), a round button over other apps
  *   and the home screen: hold it to talk;
  * - a phone button the person picks (an extra side key such as an XCover or
- *   rugged-phone PTT key, or a Bluetooth button): hold it to talk. While
- *   Girgir is open, MainActivity passes keys here; in the background, the
- *   accessibility service PttKeyService does, once the person allows it.
+ *   rugged-phone PTT key, or a Bluetooth button): hold it to talk while
+ *   Girgir is on screen (MainActivity passes keys here).
  * Power, volume, Home, Back and Recents are never taken.
+ *
+ * No accessibility service: Google Play Protect blocks installing an app
+ * from outside the Play Store that asks for one ("App blocked to protect
+ * your device"), so keys in the background are not possible this way.
  *
  * Each press goes to the page as a "ptt" event ({ down: true/false }).
  */
@@ -113,18 +115,6 @@ public class PttPlugin extends Plugin {
         return true;
     }
 
-    static boolean keyServiceOn(Context ctx) {
-        if (PttKeyService.connected) return true;
-        try {
-            String on = Settings.Secure.getString(ctx.getContentResolver(),
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-            String me = new ComponentName(ctx, PttKeyService.class).flattenToString();
-            return on != null && on.contains(me);
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
     static boolean canOverlay(Context ctx) {
         return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(ctx);
     }
@@ -135,7 +125,6 @@ public class PttPlugin extends Plugin {
         r.put("overlay", canOverlay(getContext()));
         r.put("keyCode", keyCode);
         r.put("keyName", keyCode == 0 ? "" : KeyEvent.keyCodeToString(keyCode));
-        r.put("keyService", keyServiceOn(getContext()));
         call.resolve(r);
     }
 
@@ -199,16 +188,6 @@ public class PttPlugin extends Plugin {
         if (code != 0 && !allowedKey(code)) { call.reject("That button is kept for the phone"); return; }
         keyCode = code;
         prefs(getContext()).edit().putInt(KEY_CODE, code).apply();
-        call.resolve();
-    }
-
-    @PluginMethod
-    public void openKeySettings(PluginCall call) {
-        try {
-            Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(i);
-        } catch (Exception e) { /* no such page */ }
         call.resolve();
     }
 }
