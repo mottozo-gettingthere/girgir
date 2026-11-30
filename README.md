@@ -354,6 +354,13 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Centred, with notices at the bottom** (Girgir 5G 0.06). The start,
+  invite, join and reply screens sit in the middle of the screen with their
+  text centred. Updates and reminders (a new version, Return to channel,
+  install offline mode) slide up as a card at the bottom instead of pushing
+  the screen down. Pop-up cards that need you (something went wrong) stay
+  until you tap OK; the others stay long enough to read in full.
+
 - **Bigger, clearer, quicker** (Girgir 5G 0.05). From the first install on
   a real Android phone:
   - **Bigger text and buttons** on the start, invite and join screens.
