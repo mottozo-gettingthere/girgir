@@ -340,12 +340,14 @@
       </button>
     </div>
 
-    <div class="toggles">
-      <button class="tog" id="btnRelink">Relink</button>
-      <button class="tog" id="btnMorse" aria-pressed="false">Morse</button>
-      <button class="tog" id="btnAdd">+ Person</button>
-      <button class="tog danger" id="btnHangup">End</button>
-    </div>
+    <!-- Always at the bottom of the call screen. -->
+    <nav class="callbar" aria-label="Call">
+      <button class="cb" id="btnRelink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20.5V16h-4.5"/></svg><span>Relink</span></button>
+      <button class="cb" id="btnMorse" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="2.4" class="solid"/><rect x="10.5" y="10" width="10.5" height="4" rx="2" class="solid"/></svg><span>Morse</span></button>
+      <button class="cb" id="btnAdd"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/></svg><span>+ Person</span></button>
+      <button class="cb" id="btnBarSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Settings</span></button>
+      <button class="cb danger" id="btnHangup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.3 2.6-3.4-1.6v-2.4a9 9 0 0 0-6.6 0v2.4l-3.4 1.6z" class="solid"/></svg><span>End</span></button>
+    </nav>
 
     <div class="kx-phrase" id="callPhrase" aria-live="polite" hidden></div>
     <div id="callKeyer" hidden></div>
@@ -360,13 +362,21 @@
       <h2>Morse chart</h2>
       <button class="icon-btn" id="btnMorseClose" aria-label="Close chart">&times;</button>
     </div>
-    <dl class="morse-how">
-      <dt>&middot;</dt><dd>dot &mdash; a quick tap</dd>
-      <dt>&ndash;</dt><dd>dash &mdash; hold about three times as long</dd>
-      <dt>&#8202;</dt><dd>stop for a moment and the character is done</dd>
-    </dl>
-    <p class="note">Tap any character to hear it. Numbers follow a rule: 1&ndash;5 start
-       with that many dots, 6&ndash;0 start with dashes, and every one is five long.</p>
+    <div class="mc-controls">
+      <div class="mc-row" role="group" aria-label="Sort">
+        <span class="mc-k">SORT</span>
+        <button class="mc-btn mc-sort" data-sort="az" aria-pressed="true">A&ndash;Z</button>
+        <button class="mc-btn mc-sort" data-sort="za" aria-pressed="false">Z&ndash;A</button>
+        <button class="mc-btn mc-sort" data-sort="easy" aria-pressed="false">Easy first</button>
+      </div>
+      <div class="mc-row" role="group" aria-label="Show">
+        <span class="mc-k">SHOW</span>
+        <button class="mc-btn mc-filter" data-group="Letters" aria-pressed="true">ABC</button>
+        <button class="mc-btn mc-filter" data-group="Numbers" aria-pressed="true">123</button>
+        <button class="mc-btn mc-filter" data-group="Punctuation" aria-pressed="true">?!&amp;</button>
+      </div>
+    </div>
+    <p class="note mc-hint">Tap to hear it &middot; dot: quick tap &middot; dash: hold</p>
     <div id="morseChart"></div>
   </div>
 </div>
