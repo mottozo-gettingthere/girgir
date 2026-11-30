@@ -383,8 +383,11 @@
             <small id="pingSub">hold = !</small>
           </button>
           <button class="corner-q" id="btnHelpCall" aria-label="How to">?</button>
-          <button class="corner-q kind-q" id="btnPingKinds" aria-label="Ping sounds and instruments">&#9835;</button>
+        </div>
+        <!-- Record a voice note, and what Ping plays (tap: the list; hold and slide: pick). -->
+        <div class="ping-tools">
           <button class="corner-q rec-q" id="btnRec" aria-label="Record a voice note" aria-pressed="false"><i></i></button>
+          <button class="corner-q kind-q" id="btnPingKinds" aria-label="Ping instruments: tap for the list, hold and slide to pick">&#9835;</button>
         </div>
       </div>
     </div>
@@ -463,16 +466,13 @@
 
 <!-- Sounds: tap the voice button (or the &#9835; on Ping), pick a voice and what Ping plays. -->
 <div class="sheet" id="voiceSheet" hidden>
-  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Sounds">
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Ping instruments">
     <div class="sheet-head">
-      <h2>Sounds</h2>
+      <h2>Ping plays</h2>
       <button class="icon-btn" id="btnVoiceClose" aria-label="Close">&times;</button>
     </div>
-    <span class="snd-label">&#127897;&#65039; Your voice</span>
-    <div class="chips voice-chips" id="voiceChips" role="radiogroup" aria-label="Voice"></div>
-    <span class="snd-label" id="pingKindsLabel">&#128276; Ping button</span>
     <div class="chips voice-chips" id="pingChips" role="radiogroup" aria-label="Ping button"></div>
-    <p class="snd-hint">An instrument plays live on every phone as you tap: tap higher on the button for a higher note. &#8634; on the voice button goes back to normal.</p>
+    <p class="snd-hint">An instrument plays live on every phone: tap higher on Ping for a higher note. Tip: hold &#9835; and slide to pick one.</p>
   </div>
 </div>
 

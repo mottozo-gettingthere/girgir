@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 90;
+const APP_VERSION = 91;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -31,7 +31,7 @@ const LAST_KEY = 'girgir-last';
    hold no call data. Without them every launch in this mode forgot them. */
 const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
-  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs'];
+  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
    this storage. Its keys start with this and are left alone. */
@@ -166,6 +166,8 @@ function save() {
 
 function show(name) {
   Object.entries(ui.views).forEach(([k, v]) => { v.hidden = (k !== name); });
+  /* Which screen is up, for the header (it is tighter in a call). */
+  document.body.dataset.view = name;
   /* The back arrow, top left, on every screen but the start and the call. */
   if (ui.btnBack) ui.btnBack.hidden = name === 'setup' || name === 'live';
   /* In a call, Relink takes the top right; Settings is in the bar below. */
@@ -181,6 +183,7 @@ function show(name) {
    on the start screen or in a call there is not, and the app then just
    goes to the background (a call keeps going). */
 function goBack() {
+  if (holdPickClose()) return true;
   if (tourBox) { closeTour(); return true; }
   if ((callKeyer && callKeyer.closeHelp()) || (freeKeyer && freeKeyer.closeHelp())) return true;
   if (callHelpEl && !callHelpEl.hidden) { openCallHelp(false); return true; }
@@ -822,6 +825,25 @@ function setMicGain(v) {
    Audio has no pitch shifter, so none of these transpose; they colour the
    voice with ring modulation, filtering and distortion instead, which is
    cheap, stable and still daft enough to be worth having. */
+/* How strong each voice is (the ring around the voice button), 0 to 1,
+   kept on this phone and shared by both modes; 0.5 is how the voices
+   always sounded. */
+const VOICE_AMT_KEY = 'girgir-voice-amt';
+var voiceAmts = null;
+var vrReady = false;
+function voiceAmt(id) {
+  if (!voiceAmts) {
+    try { voiceAmts = JSON.parse(localStorage.getItem(VOICE_AMT_KEY)) || {}; } catch (e) { voiceAmts = {}; }
+  }
+  const v = voiceAmts[id];
+  return typeof v === 'number' && isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.5;
+}
+function setVoiceAmt(id, k) {
+  voiceAmt(id);
+  voiceAmts[id] = k;
+  try { localStorage.setItem(VOICE_AMT_KEY, JSON.stringify(voiceAmts)); } catch (e) { /* storage unavailable */ }
+}
+
 const VOICES = [
   { id: 'off',     face: '\u{1F610}', name: 'straight' },
   { id: 'robot',   face: '\u{1F916}', name: 'robot'    },
@@ -830,7 +852,8 @@ const VOICES = [
   { id: 'tuner',   face: '\u{1F3A4}', name: 'tuner'    },
   { id: 'wobble',  face: '\u{1F974}', name: 'wobble'   },
   { id: 'batman',  face: '\u{1F987}', name: 'batman'   },
-  { id: 'scary',   face: '\u{1F47B}', name: 'scary'    }
+  { id: 'scary',   face: '\u{1F47B}', name: 'scary'    },
+  { id: 'slowmo',  face: '\u{1F422}', name: 'slow-mo'  }
 ];
 
 /* Web Audio has no pitch shifter, so here is one: two delay lines whose delay
@@ -942,19 +965,38 @@ function ringMod(ctx, hz, nodes) {
   return g;
 }
 
-function buildVoice(ctx, id) {
+/* k is how strong the voice is, 0 to 1, from the ring around the voice
+   button (0.5, the middle, is how each voice always sounded). The ends are
+   kept sensible on purpose: the mildest still sounds like the voice, the
+   strongest is never painful or unintelligible. */
+function buildVoice(ctx, id, k) {
+  if (k === undefined) k = voiceAmt(id);
+  k = Math.max(0, Math.min(1, Number(k) || 0));
   const nodes = [];
   let input, output;
 
   if (id === 'robot') {
-    input = output = ringMod(ctx, 48, nodes);
+    /* Up to the middle, more of the ringing mixed in; past it, a higher,
+       more metallic ring. */
+    const inG = ctx.createGain();
+    const dry = ctx.createGain();
+    const mix = Math.min(1, 0.45 + k * 1.1);
+    dry.gain.value = 1 - mix;
+    const rm = ringMod(ctx, 48 + Math.max(0, k - 0.5) * 50, nodes);
+    const wet = ctx.createGain();
+    wet.gain.value = mix;
+    const out = ctx.createGain();
+    inG.connect(dry); dry.connect(out);
+    inG.connect(rm); rm.connect(wet); wet.connect(out);
+    nodes.push(inG, dry, wet, out);
+    input = inG; output = out;
 
   } else if (id === 'helium') {
     /* Up about half again, which is squeaky and still intelligible. The
        highpass clears the rumble the sweep leaves at the bottom, and the
        shelf puts back the brightness that makes it read as helium rather
        than as a slowed-down tape played fast. */
-    const sh = makeShifter(ctx, 0.5, nodes);
+    const sh = makeShifter(ctx, 0.35 + 0.3 * k, nodes);
     const hp = ctx.createBiquadFilter();
     hp.type = 'highpass'; hp.frequency.value = 180;
     const shelf = ctx.createBiquadFilter();
@@ -970,11 +1012,11 @@ function buildVoice(ctx, id) {
 
   } else if (id === 'radio') {
     const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass'; hp.frequency.value = 400;
+    hp.type = 'highpass'; hp.frequency.value = 250 + 300 * k;
     const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 2600;
+    lp.type = 'lowpass'; lp.frequency.value = 3400 - 1600 * k;
     const ws = ctx.createWaveShaper();
-    ws.curve = distortionCurve(12);
+    ws.curve = distortionCurve(4 + 16 * k);
     const trim = ctx.createGain();
     trim.gain.value = 0.7;
     hp.connect(lp); lp.connect(ws); ws.connect(trim);
@@ -985,7 +1027,7 @@ function buildVoice(ctx, id) {
     /* Not real autotune - that needs pitch tracking and a scale to snap to,
        neither of which these nodes can do. What it does have is the part
        people actually recognise: the voice doubled a few semitones above
-       itself. 0.2 is about three.
+       itself. 0.2 is about three. The ring sets how loud the double is.
 
        The compressor is there for the other half of that sound, the squashed
        vocal: measured across a 20 dB range of input it holds the output
@@ -996,7 +1038,7 @@ function buildVoice(ctx, id) {
     dry.gain.value = 0.75;
     const sh = makeShifter(ctx, 0.2, nodes);
     const wet = ctx.createGain();
-    wet.gain.value = 0.9;
+    wet.gain.value = 0.5 + 0.8 * k;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -24;
     comp.knee.value = 6;
@@ -1016,19 +1058,21 @@ function buildVoice(ctx, id) {
     /* Deep but clear: down by about a fifth, the chest lifted, the words
        kept crisp (a presence lift where speech is understood), a touch of
        grit, then squashed so it growls evenly. */
-    const sh = makeShifter(ctx, -0.2, nodes);
+    const sh = makeShifter(ctx, -(0.1 + 0.2 * k), nodes);
     const hp = ctx.createBiquadFilter();
     hp.type = 'highpass'; hp.frequency.value = 70;
     const low = ctx.createBiquadFilter();
-    low.type = 'lowshelf'; low.frequency.value = 200; low.gain.value = 4;
+    low.type = 'lowshelf'; low.frequency.value = 200; low.gain.value = 2 + 4 * k;
     const pres = ctx.createBiquadFilter();
     pres.type = 'peaking'; pres.frequency.value = 2600; pres.Q.value = 0.9; pres.gain.value = 5;
     const ws = ctx.createWaveShaper();
-    ws.curve = distortionCurve(1.5);
+    ws.curve = distortionCurve(0.5 + 2 * k);
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -24; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.15;
+    /* The strong end grows louder with the grit and the bass: held back to
+       the middle's level (measured, a voice-like sweep through it). */
     const trim = ctx.createGain();
-    trim.gain.value = 0.8;
+    trim.gain.value = 0.8 * (k > 0.5 ? 1 - 0.6 * (k - 0.5) : 1);
     sh.output.connect(hp); hp.connect(low); low.connect(pres); pres.connect(ws); ws.connect(comp); comp.connect(trim);
     nodes.push(hp, low, pres, ws, comp, trim);
     input = sh.input; output = trim;
@@ -1036,7 +1080,7 @@ function buildVoice(ctx, id) {
   } else if (id === 'scary') {
     /* A monster in a cave: down by almost half, dark, with a short echo that
        feeds back on itself. */
-    const sh = makeShifter(ctx, -0.45, nodes);
+    const sh = makeShifter(ctx, -(0.3 + 0.3 * k), nodes);
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = 2200;
     const low = ctx.createBiquadFilter();
@@ -1044,7 +1088,7 @@ function buildVoice(ctx, id) {
     const dly = ctx.createDelay(0.5);
     dly.delayTime.value = 0.11;
     const fb = ctx.createGain();
-    fb.gain.value = 0.38;
+    fb.gain.value = 0.2 + 0.36 * k;
     const wet = ctx.createGain();
     wet.gain.value = 0.45;
     /* 0.38: the echo and the lifted bass add up to well over the straight
@@ -1056,14 +1100,41 @@ function buildVoice(ctx, id) {
     nodes.push(lp, low, dly, fb, wet, trim);
     input = sh.input; output = trim;
 
+  } else if (id === 'slowmo') {
+    /* Slow motion, as in a film: a live voice cannot really be slowed (it
+       would fall further and further behind), so it is pitched down, the
+       top rolled off, and every word smeared into a long trail of echoes,
+       which is what makes it sound drawn out. */
+    const sh = makeShifter(ctx, -(0.22 + 0.2 * k), nodes);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 3000 - 1000 * k;
+    const dry = ctx.createGain();
+    dry.gain.value = 0.8;
+    const d1 = ctx.createDelay(1);
+    d1.delayTime.value = 0.09 + 0.06 * k;
+    const d2 = ctx.createDelay(1);
+    d2.delayTime.value = 0.21 + 0.1 * k;
+    const fb = ctx.createGain();
+    fb.gain.value = 0.3 + 0.25 * k;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.35 + 0.3 * k;
+    const trim = ctx.createGain();
+    trim.gain.value = 0.62 * (k < 0.5 ? 1 + 0.8 * (0.5 - k) : 1);
+    sh.output.connect(lp);
+    lp.connect(dry); dry.connect(trim);
+    lp.connect(d1); d1.connect(d2); d2.connect(fb); fb.connect(d1);
+    d1.connect(wet); d2.connect(wet); wet.connect(trim);
+    nodes.push(lp, dry, d1, d2, fb, wet, trim);
+    input = sh.input; output = trim;
+
   } else if (id === 'wobble') {
     /* Vibrato: a short delay whose length is wobbled by a slow oscillator. */
     const dly = ctx.createDelay(0.05);
     dly.delayTime.value = 0.012;
     const lfo = ctx.createOscillator();
-    lfo.frequency.value = 5.5;
+    lfo.frequency.value = 4 + 3 * k;
     const depth = ctx.createGain();
-    depth.gain.value = 0.004;
+    depth.gain.value = 0.0015 + 0.005 * k;
     lfo.connect(depth); depth.connect(dly.delayTime);
     lfo.start();
     nodes.push(dly, lfo, depth);
@@ -1094,11 +1165,12 @@ function updateVoiceBtn() {
     ui.voice.append(dots);
   }
   [...dots.children].forEach((d, i) => d.classList.toggle('on', VOICES[i].id === v.id));
-  ui.voice.setAttribute('aria-label', 'Voice: ' + v.name + ' (' + (VOICES.indexOf(v) + 1) + ' of ' + VOICES.length + '). Tap to choose another');
+  ui.voice.setAttribute('aria-label', 'Voice: ' + v.name + ' (' + (VOICES.indexOf(v) + 1) + ' of ' + VOICES.length + '). Tap for the next voice, hold to pick one');
   ui.voice.setAttribute('aria-pressed', String(voice !== 'off'));
   if (typeof paintNormal === 'function') paintNormal();
   if (typeof sendProfile === 'function' && channelUp) { sendProfile(); renderGroup(); }
   ui.voice.classList.toggle('on', voice !== 'off');
+  if (vrReady) paintVoiceRing();
 }
 
 function setVoice(id) {
@@ -1134,7 +1206,6 @@ function setVoice(id) {
 function cycleVoice() {
   const i = VOICES.findIndex(v => v.id === voice);
   setVoice(VOICES[(i + 1) % VOICES.length].id);
-  toast('Voice: ' + voiceInfo(voice).name, 1600);
 }
 
 /* ---------------- transmit gate ---------------- */
@@ -1445,7 +1516,7 @@ function updateStatus() {
       const b = document.createElement('bdi');
       b.textContent = clipText((peerName || 'THEY').toUpperCase(), 22);
       s.append(b, peerName ? ' IS IN ANOTHER APP' : '\u2019RE IN ANOTHER APP');
-    } else s.textContent = 'QUIET';
+    } else s.textContent = '';
   }
 }
 
@@ -1528,7 +1599,7 @@ function wireChannel(channel) {
     else if (m.t === 'bye') {
       toast((peerName || 'They') + ' are re-pairing - tap Join channel', 8000);
     }
-    else if (m.t === 'ack') { if (String(m.id).charAt(0) !== 'r') toast('Ping delivered'); }
+    else if (m.t === 'ack') { /* the sender's circle shows it */ }
     else if (m.t === 'group') { groupSize = Math.max(0, Math.min(99, m.size | 0)); updateNames(); }
     else if (m.t === 'removed') { toast('You were taken off the channel', 5000); hangUp(); return; }
     else if (m.t === 'range') {
@@ -2125,8 +2196,7 @@ function receivePing(level, who) {
   void ui.flash.offsetWidth;
   ui.flash.hidden = false;
   setTimeout(() => { ui.flash.hidden = true; }, Math.max(level >= 2 ? 1700 : 540, ms));
-  toast((who ? who + ': ' : '') + (level >= 2 ? 'ALARM' : level === 1 ? 'Urgent ping' : 'Ping'),
-        level >= 2 ? 3000 : 2500);
+  if (level >= 1) toast((who ? who + ': ' : '') + (level >= 2 ? 'ALARM' : 'Urgent ping'), level >= 2 ? 3000 : 2500);
 }
 
 let lastPingAt = 0;
@@ -2147,7 +2217,6 @@ function sendPing(level) {
   ui.ping.classList.add('nudge');
   setTimeout(() => ui.ping.classList.remove('nudge'), 700);
   nudgeCircle('', true);
-  if (level >= 2) toast('Alarm sent', 2200);
 }
 
 /* ---------------- the tour ---------------- */
@@ -2179,7 +2248,7 @@ function tourList() {
 
 /* The first link-up: ask. Later ones: just a quiet note. */
 function firstLinkTip() {
-  if (prefGet(TOUR_KEY, '')) { toast('Connected', 1800); return; }
+  if (prefGet(TOUR_KEY, '')) return;
   prefSet(TOUR_KEY, 'offered');
   const box = document.createElement('div');
   box.className = 'pop tour-ask';
@@ -3397,7 +3466,7 @@ function wireExtra(x) {
       receivePing(Math.max(0, Math.min(2, lvl)), who);
       sendTo(x, { t: 'ack', id: m.id });
     }
-    else if (m.t === 'ack') { if (String(m.id).charAt(0) !== 'r') toast('Ping delivered'); }
+    else if (m.t === 'ack') { /* the sender's circle shows it */ }
     else if (m.t === 'range') {
       const on = !!m.long;
       if (on !== longRange) {
@@ -3437,7 +3506,6 @@ function showShared(m, who) {
   }
   else if (m.t === 'mclear') {
     callKeyer.clearPhrase(false);
-    toast(who + ' cleared the phrase');
   }
 }
 
@@ -3536,7 +3604,6 @@ function extraJoined(x) {
   extraBitrate(x);
   startHubBeat();
   /* The name comes over the data channel a moment after the link. */
-  setTimeout(() => { if (extras.includes(x)) toast((x.name || 'A new phone') + ' joined', 3000); }, 700);
   afterGroupChange();
 }
 
@@ -4994,9 +5061,10 @@ ui.hangup.onclick = hangUp;
 const CALL_HELP = [
   ['\u{1F5E3}\uFE0F', 'Talk', 'PTT: hold the big button while you speak. Hands-free: always on; tap it to mute.'],
   ['\u{1F39B}\uFE0F', 'The dial', 'Tap it to switch between PTT and Hands-free.'],
-  ['\u{1F610}', 'Voice', 'Tap to pick a voice; the dots show which. \u21BA puts everything back to normal.'],
+  ['\u{1F610}', 'Voice', 'Tap: the next voice. Hold and slide: pick one. Drag the ring round it: how strong. \u21BA: back to normal.'],
   ['\u{1F514}', 'Ping', 'Tap to call them. Hold: urgent (the ring fills). Hold 5 s: the alarm.'],
-  ['\u{1F3B9}', 'Ping instruments', '\u266B turns Ping into piano, drums and more, live on every phone. Tap higher for higher notes.'],
+  ['\u{1F3B9}', 'Ping instruments', '\u266B turns Ping into piano, drums and more, live on every phone (hold \u266B and slide to pick). Tap higher for higher notes.'],
+  ['\u23FA', 'Record', 'A voice note with your voice effect; it shows in Pulse \u203a Clips.'],
   ['\u2022\u2013', 'The middle button', 'A Morse key: tap = dot, hold = dash. Swipe it up for the Morse screen, where it talks.'],
   ['\u21BB', 'Replay', 'Hear the last message again. \u21BB Mine plays your own, voice and all.'],
   ['\u{1F50A}', 'Sound', 'Microphone and speaker on or off, levels, tests, and where it plays.'],
@@ -5083,7 +5151,6 @@ function updateDial() {
 if ($('modeDial')) $('modeDial').onclick = () => {
   const next = DIAL_ORDER[(DIAL_ORDER.indexOf(mode) + 1) % DIAL_ORDER.length];
   setMode(next);
-  toast(next === 'hold' ? 'PTT: talk while you hold' : 'Hands-free: always on, tap to mute', 1800);
 };
 if ($('btnHelpCall')) $('btnHelpCall').onclick = () => openCallHelp(true);
 
@@ -5288,7 +5355,7 @@ function renderRoutes(st) {
     b.querySelector('b').textContent = d.kind === 'bluetooth' && d.name ? d.name : label;
     b.onclick = () => {
       audioRoutePlugin().set({ kind: d.kind })
-        .then(r => { renderRoutes(r); toast((d.kind === 'auto' ? 'Sound: automatic' : 'Sound through: ' + label), 1600); })
+        .then(r => renderRoutes(r))
         .catch(() => toast('This phone would not switch output', 3000));
     };
     box.append(b);
@@ -5312,14 +5379,12 @@ if ($('btnMicOff')) $('btnMicOff').onclick = () => {
   if (micOff) setLive(false);
   else if (mode === 'open' && !openMuted && channelUp) setLive(true);
   paintSound();
-  toast(micOff ? 'Microphone off: nothing is sent' : 'Microphone on', 1600);
 };
 if ($('btnSpkOff')) $('btnSpkOff').onclick = () => {
   speakerOff = !speakerOff;
   sendProfileSoon();
   syncDuck();
   paintSound();
-  toast(speakerOff ? 'Speaker off: you hear nothing' : 'Speaker on', 1600);
 };
 
 /* Replay: each message someone sends (from pressing to letting go) is kept
@@ -5635,7 +5700,6 @@ if ($('btnMusicPlay')) $('btnMusicPlay').onclick = () => {
   const run = stg.notes.slice(i), t0 = run[0].at;
   audio();
   run.forEach(x => musicTimers.push(setTimeout(() => playInstrument(x.k, x.n), x.at - t0)));
-  toast('Playing ' + run.length + ' notes', 1400);
 };
 if ($('btnMusicClear')) $('btnMusicClear').onclick = () => { stg.notes = []; stageMusicKick(); const c = $('stageMusic'); if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height); };
 
@@ -5692,7 +5756,7 @@ function renderClips() {
   if (!box.children.length) {
     const p = document.createElement('p');
     p.className = 'st-empty';
-    p.textContent = 'Replays of the last messages, and your recordings (\u23fa above Ping), show here.';
+    p.textContent = 'Replays of the last messages, and your recordings (\u23fa under Ping), show here.';
     box.append(p);
   }
 }
@@ -5723,7 +5787,6 @@ if ($('shareLoc')) $('shareLoc').onclick = () => {
     sendAll({ t: 'loc', lat, lng, acc: Math.round(p.coords.accuracy || 0) });
     takeShared({ lat, lng }, 'You', true);
     openShare(false);
-    toast('Location sent', 1600);
   }, err => {
     pop('Location not shared', err && err.code === 1 ? 'Girgir is not allowed to see your location. Allow it in the phone’s settings for Girgir, then try again.' : 'Could not find where you are. Try again outside or with Wi-Fi on.', 'err');
   }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
@@ -6018,7 +6081,7 @@ function askCard(title, text, yes, no, input) {
   });
 }
 
-/* Record: ⏺ above Ping records a voice note (with your voice effect) on
+/* Record: ⏺ under Ping records a voice note (with your voice effect) on
    this phone; it lands in Clips to play, send to everyone or delete. */
 let recSession = null;
 const REC_MAX_MS = 5 * 60 * 1000;
@@ -6048,7 +6111,6 @@ async function recToggle() {
   if (b) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-label', 'Stop recording'); }
   stg.pinnedAt = Date.now();
   stageShow('clips');
-  toast('Recording… tap ⏺ again to stop', 2000);
 }
 function recStop() {
   const r = recSession;
@@ -6292,7 +6354,7 @@ function openSongs(on) {
     here.onclick = () => playSong(s.notes, false);
     const all = mk('button', 'st-mini', '\u{1F4E2}');
     all.setAttribute('aria-label', 'Play ' + s.name + ' to everyone');
-    all.onclick = () => { if (!anyLinkOpen()) { toast('Not linked'); return; } playSong(s.notes, true); toast('Playing to everyone', 1500); };
+    all.onclick = () => { if (!anyLinkOpen()) { toast('Not linked'); return; } playSong(s.notes, true); };
     const del = mk('button', 'st-mini', '✕');
     del.setAttribute('aria-label', 'Delete ' + s.name);
     del.onclick = () => { const l = songsLoad(); l.splice(i, 1); songsKeep(l); openSongs(true); };
@@ -6501,7 +6563,6 @@ function paintNormal() {
 if ($('btnNormal')) $('btnNormal').onclick = () => {
   setVoice('off');
   setPingKind('ping');
-  toast('Normal voice and ping', 1400);
 };
 function instNoise(ctx, dur) {
   const b = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
@@ -6604,8 +6665,8 @@ function pingRipple(cls) {
   setTimeout(() => r.remove(), 700);
 }
 
-/* Voice: a tap opens a picker with every voice; tap one and it is on.
-   (Double taps were not obvious, so there are none.) */
+/* The instruments for Ping, as a list (a tap on \u266b). The voices have
+   their own strip: hold the voice button. */
 function openVoices(on, focus) {
   const sh = $('voiceSheet');
   if (!sh) return;
@@ -6625,34 +6686,215 @@ function openVoices(on, focus) {
         setPingKind(k.id);
         if (k.id !== 'ping') playInstrument(k.id, 2);
         openVoices(false);
-        toast(k.id === 'ping' ? 'Normal ping' : 'Ping plays ' + k.name + ': tap higher for higher notes', 2200);
       };
       pbox.append(b);
     });
-    if (focus === 'ping' && $('pingKindsLabel')) setTimeout(() => $('pingKindsLabel').scrollIntoView({ block: 'start' }), 0);
   }
-  const box = $('voiceChips');
-  box.innerHTML = '';
-  VOICES.forEach(v => {
-    const b = document.createElement('button');
-    b.className = 'chip voice-chip';
-    b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', String(v.id === voice));
-    b.innerHTML = '<span class="chip-ic">' + v.face + '</span><b></b>';
-    b.querySelector('b').textContent = v.id === 'off' ? 'normal' : v.name;
-    b.onclick = () => {
-      setVoice(v.id);
-      openVoices(false);
-      toast(v.id === 'off' ? 'Normal voice' : 'Voice: ' + v.name, 1400);
-    };
-    box.append(b);
+}
+if ($('btnVoiceClose')) $('btnVoiceClose').onclick = () => openVoices(false);
+if ($('voiceSheet')) $('voiceSheet').addEventListener('click', e => { if (e.target === $('voiceSheet')) openVoices(false); });
+
+/* ----- Tap, or hold and slide (Wi-Fi 0.91, 5G 0.38) -----
+   The voice button and ♫ work the same way: a tap does the quick thing (the
+   next voice; the instrument list), and holding a moment - or sliding off
+   the button straight away - opens a strip of every choice above it. Slide
+   the finger onto one and let go to pick it. Let go without sliding and the
+   strip stays, to tap a choice; a tap anywhere else closes it. */
+var holdPanel = null;
+function holdPickClose() {
+  if (!holdPanel) return false;
+  holdPanel.remove();
+  holdPanel = null;
+  return true;
+}
+function holdPick(btn, opts) {
+  if (!btn) return;
+  let timer = 0, hot = null, sx = 0, sy = 0, down = false, opened = false;
+  const open = () => {
+    holdPickClose();
+    opened = true;
+    const p = document.createElement('div');
+    p.className = 'hold-pick';
+    p.setAttribute('role', 'listbox');
+    p.setAttribute('aria-label', opts.label);
+    opts.items().forEach(it => {
+      const c = document.createElement('button');
+      c.className = 'hp-it' + (it.id === opts.current() ? ' cur' : '');
+      c.dataset.id = it.id;
+      c.setAttribute('role', 'option');
+      c.innerHTML = '<i>' + it.face + '</i><b></b>';
+      c.querySelector('b').textContent = it.name;
+      c.onclick = ev => { ev.stopPropagation(); holdPickClose(); opts.pick(it.id); };
+      p.append(c);
+    });
+    document.body.append(p);
+    holdPanel = p;
+    const r = btn.getBoundingClientRect();
+    const pw = p.offsetWidth, ph = p.offsetHeight;
+    const x = Math.max(8, Math.min(innerWidth - pw - 8, r.left + r.width / 2 - pw / 2));
+    let y = r.top - ph - 12;
+    if (y < 8) y = Math.min(innerHeight - ph - 8, r.bottom + 12);
+    p.style.left = x + 'px';
+    p.style.top = y + 'px';
+    buzz(10);
+  };
+  const over = e => {
+    if (!holdPanel) return;
+    let best = null;
+    [...holdPanel.children].forEach(c => {
+      const q = c.getBoundingClientRect();
+      const inside = e.clientX >= q.left - 3 && e.clientX <= q.right + 3 && e.clientY >= q.top - 3 && e.clientY <= q.bottom + 3;
+      c.classList.toggle('hot', inside);
+      if (inside) best = c;
+    });
+    if (best !== hot) { hot = best; if (hot) buzz(5); }
+  };
+  btn.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    down = true; opened = false; hot = null;
+    sx = e.clientX; sy = e.clientY;
+    if (holdPanel) { holdPickClose(); opened = true; return; }
+    try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+    clearTimeout(timer);
+    timer = setTimeout(open, 330);
+  });
+  btn.addEventListener('pointermove', e => {
+    if (!down) return;
+    if (!opened && Math.hypot(e.clientX - sx, e.clientY - sy) > 16) { clearTimeout(timer); open(); }
+    over(e);
+  });
+  btn.addEventListener('pointerup', e => {
+    if (!down) return;
+    down = false;
+    clearTimeout(timer);
+    if (holdPanel) {
+      over(e);
+      const id = hot && hot.dataset.id;
+      if (id) { holdPickClose(); opts.pick(id); }
+      /* Let go without a choice: the strip stays for a tap. */
+    } else if (!opened) opts.tap();
+  });
+  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(timer); });
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+  /* A keyboard or screen reader "click" has no pointer: the tap. */
+  btn.addEventListener('click', e => { if (e.detail === 0) opts.tap(); });
+}
+document.addEventListener('pointerdown', e => {
+  if (holdPanel && !holdPanel.contains(e.target)) setTimeout(holdPickClose, 0);
+}, true);
+
+holdPick(ui.voice, {
+  label: 'Voices',
+  items: () => VOICES.map(v => ({ id: v.id, face: v.face, name: v.id === 'off' ? 'normal' : v.name })),
+  current: () => voice,
+  tap: cycleVoice,
+  pick: id => setVoice(id)
+});
+holdPick($('btnPingKinds'), {
+  label: 'Ping instruments',
+  items: () => PING_KINDS.map(k => ({ id: k.id, face: k.face, name: k.name })),
+  current: () => pingKind,
+  tap: () => openVoices(true, 'ping'),
+  pick: id => { setPingKind(id); if (id !== 'ping') playInstrument(id, 2); }
+});
+
+/* ----- How strong the voice is: a ring around the voice button -----
+   Drag along the ring (clockwise is stronger). Kept per voice on this
+   phone; the middle is how the voice always sounded. Hidden for the
+   straight voice, which has nothing to turn. */
+const VR_START = 135, VR_SWEEP = 270;
+function vrPoint(k, r) {
+  const a = (VR_START + VR_SWEEP * k) * Math.PI / 180;
+  return [50 + r * Math.cos(a), 50 + r * Math.sin(a)];
+}
+function vrArc(r) {
+  const [x0, y0] = vrPoint(0, r), [x1, y1] = vrPoint(1, r);
+  return 'M' + x0.toFixed(2) + ' ' + y0.toFixed(2) + 'A' + r + ' ' + r + ' 0 1 1 ' + x1.toFixed(2) + ' ' + y1.toFixed(2);
+}
+var vring = null;
+function makeVoiceRing() {
+  const wrap = ui.voice && ui.voice.parentNode;
+  if (!wrap || vring) return;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'vring');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('role', 'slider');
+  svg.setAttribute('aria-label', 'How strong the voice is');
+  svg.setAttribute('aria-valuemin', '0');
+  svg.setAttribute('aria-valuemax', '100');
+  svg.setAttribute('tabindex', '0');
+  const d = vrArc(45);
+  svg.innerHTML = '<path class="vr-track" d="' + d + '" pathLength="100"/>' +
+    '<path class="vr-fill" d="' + d + '" pathLength="100"/>' +
+    '<circle class="vr-knob" r="5.5"/>' +
+    '<path class="vr-hit" d="' + d + '"/>';
+  wrap.append(svg);
+  vring = svg;
+  const hit = svg.querySelector('.vr-hit');
+  let dragging = false, lastApply = 0, applyT = 0;
+  const fromEvent = e => {
+    const r = svg.getBoundingClientRect();
+    const a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI;
+    const rel = ((a - VR_START) % 360 + 360) % 360;
+    if (rel > VR_SWEEP) return rel - VR_SWEEP < (360 - VR_SWEEP) / 2 ? 1 : 0;
+    return rel / VR_SWEEP;
+  };
+  const apply = now => {
+    clearTimeout(applyT);
+    if (now || Date.now() - lastApply > 220) { lastApply = Date.now(); setVoice(voice); }
+    else applyT = setTimeout(() => apply(true), 220);
+  };
+  const set = (k, final) => {
+    k = Math.round(Math.max(0, Math.min(1, k)) * 20) / 20;
+    if (k !== voiceAmt(voice)) { setVoiceAmt(voice, k); paintVoiceRing(); apply(final); buzz(4); }
+    else if (final) apply(true);
+  };
+  hit.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation();
+    dragging = true;
+    try { hit.setPointerCapture(e.pointerId); } catch (_) {}
+    wrap.classList.add('vr-drag');
+    set(fromEvent(e));
+  });
+  hit.addEventListener('pointermove', e => { if (dragging) set(fromEvent(e)); });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    wrap.classList.remove('vr-drag');
+    set(voiceAmt(voice), true);
+    updateVoiceBtn();
+  };
+  hit.addEventListener('pointerup', end);
+  hit.addEventListener('pointercancel', end);
+  svg.addEventListener('keydown', e => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 0.1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -0.1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    set(voiceAmt(voice) + step, true);
   });
 }
-ui.voice.addEventListener('contextmenu', e => e.preventDefault());
-ui.voice.addEventListener('click', () => openVoices(true));
-if ($('btnVoiceClose')) $('btnVoiceClose').onclick = () => openVoices(false);
-if ($('btnPingKinds')) $('btnPingKinds').onclick = () => openVoices(true, 'ping');
-if ($('voiceSheet')) $('voiceSheet').addEventListener('click', e => { if (e.target === $('voiceSheet')) openVoices(false); });
+function paintVoiceRing() {
+  makeVoiceRing();
+  if (!vring) return;
+  const on = voice !== 'off';
+  vring.parentNode.classList.toggle('v-on', on);
+  const k = voiceAmt(voice);
+  vring.querySelector('.vr-fill').style.strokeDasharray = (k * 100).toFixed(1) + ' 100';
+  const [x, y] = vrPoint(k, 45);
+  const knob = vring.querySelector('.vr-knob');
+  knob.setAttribute('cx', x.toFixed(2));
+  knob.setAttribute('cy', y.toFixed(2));
+  vring.setAttribute('aria-valuenow', String(Math.round(k * 100)));
+  vring.setAttribute('aria-valuetext', voiceStrengthWord(k));
+  if (vring.parentNode.classList.contains('vr-drag')) ui.voiceName.textContent = voiceStrengthWord(k);
+}
+function voiceStrengthWord(k) {
+  return k < 0.2 ? 'subtle' : k < 0.4 ? 'light' : k < 0.6 ? 'medium' : k < 0.8 ? 'strong' : 'max';
+}
+paintVoiceRing();
+
+vrReady = true;
 
 ui.togHalf.onclick = () => {
   halfDuplex = !halfDuplex;
@@ -6885,7 +7127,9 @@ try {
       row.className = 'grp';
       const ic = document.createElement('span');
       ic.className = 'grp-ic';
-      ic.textContent = String(g.name || 'G').trim().charAt(0).toUpperCase();
+      ic.textContent = g.icon || String(g.name || 'G').trim().charAt(0).toUpperCase();
+      if (g.icon) ic.classList.add('emoji');
+      if (g.color) { ic.classList.add('tinted'); ic.style.setProperty('--gc', g.color); }
       const txt = document.createElement('span');
       txt.className = 'grp-txt';
       const b = document.createElement('b');

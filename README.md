@@ -354,6 +354,25 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Snug call screen, voice strength, slow-mo, group pictures** (Wi-Fi 0.91,
+  5G 0.38):
+  - Fixed: the header (badge, group pill, Relink, ?) set the page's width,
+    so on a phone the right side was cut off and the screen slid around.
+    The page now always matches the screen, and the call screen fills it
+    exactly: Pulse takes the height that is left, and nothing scrolls.
+  - Voice button: a tap is the next voice; hold (or slide off it) for a
+    strip of every voice, slide onto one and let go. A ring round it sets
+    how strong the voice is (mild to strong, never extreme); kept per voice.
+  - New voice: 🐢 slow-mo (pitched down with a drawn-out trail).
+  - Ping is a little bigger; ⏺ (record) and ♫ (instrument) are proper
+    buttons under it. ♫: tap for the list, hold and slide to pick.
+  - Voices and instruments are picked separately (the Sounds card is now
+    instruments only).
+  - Fewer small notes: no "Ping delivered", "PTT…", "Connected", "Voice:…",
+    "Microphone on" and the like; the screen already shows them.
+  - Groups: ⋯ or a group's picture opens its card: rename it (everyone in
+    it gets the new name), pick a picture and colour (this phone), leave.
+
 - **Same Wi-Fi** (5G 0.37): the header says so when every link goes straight
   between phones on the local network, so no internet data is used.
 

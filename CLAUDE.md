@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 90).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 91).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 37, shown "5G 0.37"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 38, shown "5G 0.38"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -795,6 +795,50 @@ local network), the header badge says **Same Wi-Fi** (`sameWifi`, teal;
 title "no internet data used"), else the network as before. The owner's
 choices: new groups default to 🌐 Internet; the No internet screen keeps
 Create / Join channel. Name clash learnt: `localOnly(sdp)` already exists.
+
+**Snug and firm, voice strength, slow-mo, group cards (Wi-Fi 0.91, 5G 0.38).**
+From the owner's screen recording (S23 Ultra, about 412 × 800):
+- **The cut-off right side:** `body` is a grid, and its one column took the
+  header's width (back, brand, badge, bars, group pill, Relink, ?), about
+  445 px on a 412 px screen, so every screen was wider than the phone and
+  slid around. Now `body { grid-template-columns: minmax(0, 1fr) }`,
+  `html` hides overflow, the header's parts may shrink, and the signal bars
+  show only on the start screen (`body[data-view]`, set by `show()`).
+  Check new header items at 360 px wide.
+- The call screen (`#viewLive:not(.morse-on)`) never scrolls: everything
+  keeps its size and Pulse (`.stage`, `flex: 1 1 0`) takes the height
+  left, its open tab filling it. The status line ("QUIET", "YOU'RE LIVE")
+  is hidden (circles and the talk button show it); replay chips float at
+  the top so nothing jumps. Measured with no overflow at 412 × 800,
+  412 × 760, 360 × 690, Morse screen too.
+- Ping is 84 px; ⏺ and ♫ moved out of `.ping-wrap` into `.ping-tools`
+  under it (38 px each).
+- `holdPick(btn, opts)` (both `app.js`): a tap does `opts.tap`; holding
+  330 ms, or sliding 16 px, opens `.hold-pick` (a strip of choices above the
+  button); slide onto one and let go to pick; let go without one and it
+  stays for a tap. Voice button: tap = next voice (`cycleVoice`, no
+  toast), hold = voices. ♫: tap = the instruments card (`#voiceSheet`, now
+  instruments only), hold = instruments. Back closes the strip.
+- Voice strength: `buildVoice(ctx, id, k)`, k 0-1 from `voiceAmt(id)`
+  (`girgir-voice-amt`, per voice, in `SHARED_KEEP_KEYS`; 0.5 = the old
+  sound). Each voice maps k onto a moderate range (shift amounts, mix,
+  grit, echo); batman and slow-mo trims compensate so a voice-like sweep
+  stays within about −4 to +6 dB of the straight voice at every k. The
+  ring (`.vring`, SVG, 270° arc, drag on `.vr-hit`; hidden for the
+  straight voice) rebuilds the voice at most every 220 ms while dragged.
+- New voice `slowmo` 🐢: shifter −(0.22+0.2k), lowpass, a two-tap echo
+  trail with feedback. 9 voices.
+- Toasts dropped where the screen already shows it: ping delivered, alarm
+  sent, connected, joined, PTT/Hands-free, Plays through, mic/speaker on
+  or off, voice and instrument picks, playing notes, location sent,
+  recording, cleared phrase, a group's via. A plain incoming ping has no
+  toast (sound, vibration and the circle's nudge); urgent and alarm do.
+- Group card (`#groupSheet`, `openGroupSheet`, 5G page): ⋯ or the group's
+  picture. Rename (new `nameAt`, so it reaches everyone through `here`;
+  sent at once with `houseHere()` if that group is in a call), a picture
+  (`g.icon`, `GROUP_ICONS`) and colour (`g.color`, `GROUP_COLORS`) kept on
+  this phone only, Leave. The No internet screen's list shows them too.
+  Tested: renamed to Home, linked again, the other phone took the name.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The
