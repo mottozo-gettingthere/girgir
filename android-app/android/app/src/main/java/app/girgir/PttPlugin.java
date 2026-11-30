@@ -122,6 +122,12 @@ public class PttPlugin extends Plugin {
 
     /** From MainActivity: Girgir came on screen, or left it. */
     static void appVisible(Context ctx, boolean visible) {
+        PttPlugin p = instance;
+        if (p != null) {
+            JSObject r = new JSObject();
+            r.put("visible", visible);
+            p.notifyListeners("appVisible", r);
+        }
         if (visible || !bubbleOn || !canOverlay(ctx)) { TalkBubble.hide(); return; }
         TalkBubble.show(ctx.getApplicationContext());
         TalkBubble.setLinked(active);
@@ -157,6 +163,13 @@ public class PttPlugin extends Plugin {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             getContext().startActivity(i);
         } catch (Exception e) { /* no such page */ }
+        call.resolve();
+    }
+
+    /** The other person started or stopped talking (the bubble glows). */
+    @PluginMethod
+    public void setHearing(PluginCall call) {
+        TalkBubble.setHearing(call.getBoolean("on", false));
         call.resolve();
     }
 

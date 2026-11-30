@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 64).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 65).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 10, shown "5G 0.10"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 11, shown "5G 0.11"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -227,6 +227,17 @@ adds to Settings ("Talk without opening Girgir"):
   (remembered). On/off in `localStorage` `girgir-bubble`, passed to Android
   with `Ptt.setBubble` (kept in SharedPreferences); `Ptt.setActive` says
   whether a link is up.
+  The first time the owner leaves Girgir during a link, `native.js` offers
+  it once (`girgir-bubble-asked`) with a picture of the bubble ("Talk from
+  any app", Yes, show it / Not now): before leaving with the back button,
+  or on returning after Home or an app switch (`Ptt` `appVisible` events
+  from `MainActivity`), since Girgir cannot show anything over the home
+  screen without the permission. While dragged, a ✕ appears at the bottom;
+  dropped on it, the bubble goes until Girgir is next left. It glows teal
+  while the other person talks (pages send `girgir:hearing` from the `mic`
+  message, so it works in the background → `Ptt.setHearing`).
+  Owner wants next: an option to show it on the lock screen (not by
+  default); needs a show-when-locked window, not built yet.
 - **Storage gotcha:** the Wi-Fi page (`app.js`, `purgeStoredData`) wipes
   every `localStorage` key at launch except `KEEP_KEYS`. Any new setting
   shared by both modes or used by `native.js` must be added to

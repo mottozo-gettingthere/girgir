@@ -117,6 +117,12 @@
     if (!android) return;
     ptt('setActive', { on }).catch(() => {});
   }
+  /* The other person talking: the floating button glows teal. */
+  if (android) {
+    document.addEventListener('girgir:hearing', ev => {
+      ptt('setHearing', { on: !!(ev.detail && ev.detail.on) }).catch(() => {});
+    });
+  }
   function syncBubble() {
     if (!android) return;
     ptt('setBubble', { on: bubbleWanted() }).catch(() => {});
@@ -179,9 +185,14 @@
   if (android) {
     try {
       cap.addListener('App', 'backButton', () => {
+        if (askOpen) return;
         let handled = false;
         try { handled = !!(window.girgirBack && window.girgirBack()); } catch (e) {}
-        if (!handled) call('App', 'minimizeApp').catch(() => {});
+        if (handled) return;
+        /* Leaving during a link for the first time: offer the floating
+           button first, then go. */
+        if (shouldAskBubble()) { askBubble(() => call('App', 'minimizeApp').catch(() => {})); return; }
+        call('App', 'minimizeApp').catch(() => {});
       });
     } catch (e) {}
   }
@@ -220,6 +231,77 @@
     setTimeout(() => { if (!picked) pick(''); }, 1500);
     call('App', 'getLaunchUrl').then(r => pick(r && r.url), () => pick(''));
   }
+  /* The first time someone leaves Girgir during a link, offer the floating
+     talk button, with a picture of it. With the back button the question
+     comes before leaving; after Home or switching apps (when Girgir may not
+     put anything on screen) it comes on returning. Asked once. */
+  const ASKED_KEY = 'girgir-bubble-asked';
+  let askOpen = false, leftDuringLink = false;
+  const asked = () => { try { return localStorage.getItem(ASKED_KEY) === '1'; } catch (e) { return true; } };
+  const shouldAskBubble = () => android && up && !asked() && !bubbleWanted();
+  const BUBBLE_ART =
+    '<svg class="bubble-art" viewBox="0 0 240 150" aria-hidden="true">' +
+    '<rect x="62" y="6" width="116" height="138" rx="16" fill="#0d1417" stroke="#2c3d44" stroke-width="2"/>' +
+    '<rect x="70" y="18" width="100" height="116" rx="6" fill="#16222a"/>' +
+    [0, 1, 2].map(r => [0, 1, 2].map(c =>
+      '<rect x="' + (78 + c * 30) + '" y="' + (28 + r * 30) + '" width="20" height="20" rx="6" fill="' +
+      ['#3a4f5a', '#2f5e57', '#5a4a33', '#3d3f5c', '#2f4a5e', '#4c3a4f', '#365443', '#58433a', '#33505e'][r * 3 + c] + '"/>').join('')).join('') +
+    '<circle cx="160" cy="112" r="24" fill="rgba(240,168,48,0.12)"/>' +
+    '<circle cx="160" cy="112" r="17" fill="#121a1e" stroke="#f0a830" stroke-width="3.5"/>' +
+    '<circle cx="160" cy="112" r="3" fill="#e6efed"/>' +
+    '<path d="M154 106a8.5 8.5 0 0 0 0 12M166 106a8.5 8.5 0 0 1 0 12" fill="none" stroke="#e6efed" stroke-width="1.8" stroke-linecap="round"/>' +
+    '<path d="M186 96a26 26 0 0 1 0 32M194 90a34 34 0 0 1 0 44" fill="none" stroke="#f0a830" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>' +
+    '<path d="M171 140c2-9 4-15 9-17 4-1 7 2 7 6v-9c0-3 5-4 6 0v6c0-3 5-3 6 1v4c1-3 5-2 5 2 0 9-3 15-8 19z" fill="#e8c9a6" stroke="#8a6d52" stroke-width="1.2"/>' +
+    '</svg>';
+
+  function askBubble(after) {
+    if (askOpen || !document.body) return;
+    askOpen = true;
+    try { localStorage.setItem(ASKED_KEY, '1'); } catch (e) {}
+    if (!document.getElementById('bubbleAskStyle')) {
+      const st = document.createElement('style');
+      st.id = 'bubbleAskStyle';
+      st.textContent = '.bubble-ask .pop-title::before{content:none}' +
+        '.bubble-art{width:100%;max-width:280px;height:auto;margin:0 auto 4px;display:block}' +
+        '.bubble-ask .pop-card .btn + .btn{margin-top:0}';
+      document.head.appendChild(st);
+    }
+    const box = document.createElement('div');
+    box.className = 'pop bubble-ask';
+    box.dataset.kind = 'ok';
+    box.setAttribute('role', 'dialog');
+    box.innerHTML = '<div class="pop-card">' + BUBBLE_ART +
+      '<b class="pop-title">Talk from any app \u{1FAE7}</b>' +
+      '<p class="pop-text">A round Girgir button floats over your other apps and the home screen while you are linked. Hold it to talk, without opening Girgir.</p>' +
+      '<button class="btn primary" data-a="yes">Yes, show it</button>' +
+      '<button class="btn" data-a="no">Not now</button>' +
+      '<p class="note" style="margin:2px 0 0;text-align:center">You can change this any time in Settings.</p></div>';
+    const done = yes => {
+      box.remove();
+      askOpen = false;
+      if (yes) {
+        try { localStorage.setItem(BUBBLE_KEY, '1'); } catch (e) {}
+        syncBubble();
+        ptt('info').then(i => { if (!i.overlay) ptt('askOverlay').catch(() => {}); else if (after) after(); })
+          .catch(() => { if (after) after(); });
+        return;
+      }
+      if (after) after();
+    };
+    box.querySelector('[data-a="yes"]').onclick = () => done(true);
+    box.querySelector('[data-a="no"]').onclick = () => done(false);
+    document.body.appendChild(box);
+  }
+  if (android) {
+    try {
+      cap.addListener('Ptt', 'appVisible', d => {
+        const visible = !!(d && d.visible);
+        if (!visible) { if (shouldAskBubble()) leftDuringLink = true; return; }
+        if (leftDuringLink && shouldAskBubble()) { leftDuringLink = false; setTimeout(() => askBubble(null), 400); }
+      });
+    } catch (e) {}
+  }
+
   /* Settings, "Talk without opening Girgir" (Android app only). */
   function pttSettings() {
     const card = document.querySelector('#sheet .sheet-card');
