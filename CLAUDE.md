@@ -297,7 +297,13 @@ adds to Settings ("Talk without opening Girgir"):
   26 letters fit the first screen at a good size (cells sized so 5 rows
   fit under the controls), with no box to scroll inside; numbers and
   symbols, when shown, follow below and the screen scrolls to them. The
-  owner's rule: the letters must always be seen at once. Sort: A–Z, Z–A, Easy
+  owner's rule: the letters must always be seen at once, compactly (cells
+  at most 50 px), never by making the chart bigger.
+- The keyer's guide in Morse mode (practice Live, Morse in a call;
+  `.kx-guide`) keeps its fixed 152 px box so the key does not move, but
+  its chips are small (letter over its dots and dashes, `minmax(36px)`),
+  so all 26 letters show at once with no scrolling and the controls stay
+  in view; numbers and symbols, when on, scroll inside it. Sort: A–Z, Z–A, Easy
   first (`morseEase`: shorter, then fewer dashes); Show: ABC, 123, ?!&
   (at least one). Groups always in that order with a faint line between
   them. Kept in `girgir-morse-sort` / `girgir-morse-show` (in
