@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 76;
+const APP_VERSION = 77;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -31,7 +31,7 @@ const LAST_KEY = 'girgir-last';
    hold no call data. Without them every launch in this mode forgot them. */
 const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
-  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view'];
+  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
    this storage. Its keys start with this and are left alone. */
@@ -183,6 +183,7 @@ function goBack() {
   if (ask) { ask.remove(); return true; }
   if (ui.pop && !ui.pop.hidden) { closePop(); return true; }
   if (ui.sheet && !ui.sheet.hidden) { ui.sheet.hidden = true; return true; }
+  if ($('soundSheet') && !$('soundSheet').hidden) { $('soundSheet').hidden = true; return true; }
   if (ui.morseSheet && !ui.morseSheet.hidden) { ui.btnMorseClose.click(); return true; }
   const v = Object.keys(ui.views).find(k => !ui.views[k].hidden) || 'setup';
   if (v === 'help') { show(helpReturn); return true; }
@@ -551,7 +552,7 @@ function syncDuck() {
   /* In open channel both sides transmit continuously, so ducking on `live`
      would mute the other person for the whole call. It only means anything
      while a press-to-talk gate is what opens the mic. */
-  ui.remoteAudio.muted = halfDuplex && live && mode !== 'open';
+  ui.remoteAudio.muted = speakerOff || (halfDuplex && live && mode !== 'open');
   syncExtrasOutput();
 }
 
@@ -1059,6 +1060,7 @@ function cycleVoice() {
 
 function setLive(on) {
   on = !!on;
+  if (on && micOff) { if (!live) toast('Your microphone is off (Sound)', 1800); on = false; }
   if (on === live) return;
   const wasLive = live;
   live = on;
@@ -1146,13 +1148,14 @@ function updateTalk() {
   ui.talk.classList.toggle('muted', mode === 'open' && openMuted);
   ui.liveBanner.hidden = !live;
   ui.brandDot.classList.toggle('tx', live);
-  if (mode === 'open') ui.talkLabel.textContent = openMuted ? 'MUTED' : 'MIC OPEN';
+  if (mode === 'open') ui.talkLabel.textContent = openMuted ? 'MUTED · TAP TO TALK' : 'HANDS-FREE · TAP TO MUTE';
   else if (mode === 'latch') ui.talkLabel.textContent = live ? 'LIVE — TAP TO STOP' : 'TAP TO TALK';
   else ui.talkLabel.textContent = live ? 'LIVE' : 'HOLD TO TALK';
   if (typeof updateBarMain === 'function') updateBarMain();
 }
 
 function updateStatus() {
+  if (typeof replayWatch === 'function') replayWatch();
   const s = ui.statusText;
   s.classList.remove('tx', 'rx');
   if (live) { s.textContent = "YOU'RE LIVE"; s.classList.add('tx'); }
@@ -1335,8 +1338,8 @@ function micBlockedText() {
     : 'Microphone blocked. Allow it in site settings.';
 }
 function setIncomingMuted(on) {
-  ui.remoteAudio.muted = on;
-  extras.forEach(x => { if (x.el) x.el.muted = on; });
+  ui.remoteAudio.muted = on || speakerOff;
+  extras.forEach(x => { if (x.el) x.el.muted = on || speakerOff; });
   try { if (actx) { if (on) actx.suspend(); else actx.resume(); } } catch (e) { /* ignore */ }
 }
 document.addEventListener('girgir:phonecall', ev => {
@@ -1850,10 +1853,10 @@ function tourList() {
     : 'If the link drops, tap here to link up again.';
   return [
     ['#talkBtn', 'Hold to talk', 'Hold the big button while you speak, and let go when you are done. They hear a short beep when you finish.'],
-    ['#modeDial', 'The talk mode dial', 'Tap to turn it. Hold: talk while pressed. Latch: tap on, tap off. Open: always on, best with earphones.'],
+    ['#modeDial', 'PTT or hands-free', 'Tap the dial to turn it. PTT: talk while you hold the big button. Hands-free: always on (tap to mute), best with earphones.'],
     ['#pingBtn', 'Ping', 'Tap to get their attention. Hold for an urgent ping. Hold 5 seconds, or tap 10 times, for the alarm.'],
-    ['#barMain', 'The middle button', 'Here it is a Morse key: tap for a dot, hold for a dash. Your words appear on their screen.'],
-    ['#btnMorse', 'Swipe up to switch', 'Swipe the middle button up (or tap here) for the Morse screen, where it becomes your talk button. Swipe up again to come back.'],
+    ['#barMain', 'The middle button', 'A Morse key: tap for a dot, hold for a dash; the words show in the box above. Swipe it up for the Morse screen, where it is your talk button. Swipe up again to come back.'],
+    ['#btnSound', 'Sound', 'Turn your microphone or the speaker off, set the levels, earpiece or loudspeaker.'],
     ['#btnAdd', '+ Person', 'Bring someone else into this call.'],
     ['#btnRelink', 'Relink', relinkText],
     ['#btnBarSettings', 'Settings', 'Your name, the ping sound, vibration and the floating talk button.'],
@@ -4568,8 +4571,10 @@ function makeKeyer(root, opts) {
   };
 }
 
+/* The message box is always on the call screen: the middle button keys
+   into it from the voice screen too. */
 function updateCallPhrase() {
-  ui.callPhrase.hidden = ui.callKeyer.hidden && !(callKeyer && callKeyer.count());
+  ui.callPhrase.hidden = false;
 }
 
 function openCallKeyer(on, switching) {
@@ -4668,22 +4673,133 @@ document.querySelectorAll('.mode').forEach(b => {
   b.onclick = () => setMode(b.dataset.mode);
 });
 
-/* The talk mode dial: each tap turns it one step, Hold → Latch → Open. */
-const DIAL_ORDER = ['hold', 'latch', 'open'];
-const DIAL_NAMES = { hold: 'Hold', latch: 'Latch', open: 'Open' };
+/* The talk mode dial, two positions: PTT (talk while held) and Hands-free
+   (always on; the big button mutes). Latch is gone; a saved one is PTT. */
+const DIAL_ORDER = ['hold', 'open'];
+const DIAL_NAMES = { hold: 'PTT', open: 'Hands-free' };
 function updateDial() {
   const d = $('modeDial');
   if (!d) return;
   d.dataset.mode = mode;
-  $('modeDialName').textContent = mode.toUpperCase();
+  $('modeDialName').textContent = mode === 'open' ? 'HANDS-FREE' : 'PTT';
   d.setAttribute('aria-label', 'Talk mode: ' + DIAL_NAMES[mode] + '. Tap to change');
 }
 if ($('modeDial')) $('modeDial').onclick = () => {
   const next = DIAL_ORDER[(DIAL_ORDER.indexOf(mode) + 1) % DIAL_ORDER.length];
   setMode(next);
-  toast(DIAL_NAMES[next] + (next === 'hold' ? ': talk while pressed' : next === 'latch' ? ': tap on, tap off' : ': always on'), 1800);
+  toast(next === 'hold' ? 'PTT: talk while you hold' : 'Hands-free: always on, tap to mute', 1800);
 };
 if ($('btnHelpCall')) $('btnHelpCall').onclick = openHelp;
+
+/* Sound, from the call bar: the microphone and the speaker on or off (for
+   this call only, so nobody is left wondering next time), and the levels and
+   earpiece / loudspeaker moved here from Settings. */
+var micOff = false, speakerOff = false;
+function openSound(on) { if ($('soundSheet')) $('soundSheet').hidden = !on; }
+function paintSound() {
+  const m = $('btnMicOff'), k = $('btnSpkOff'), bar = $('btnSound');
+  if (m) { m.setAttribute('aria-pressed', String(micOff)); $('micOffText').textContent = micOff ? 'Off' : 'On'; }
+  if (k) { k.setAttribute('aria-pressed', String(speakerOff)); $('spkOffText').textContent = speakerOff ? 'Off' : 'On'; }
+  if (bar) {
+    bar.classList.toggle('off', micOff || speakerOff);
+    bar.querySelector('span').textContent = micOff && speakerOff ? 'All off' : micOff ? 'Mic off' : speakerOff ? 'Muted' : 'Sound';
+  }
+}
+if ($('btnSound')) $('btnSound').onclick = () => openSound(true);
+if ($('btnSoundClose')) $('btnSoundClose').onclick = () => openSound(false);
+if ($('soundSheet')) $('soundSheet').addEventListener('click', e => { if (e.target === $('soundSheet')) openSound(false); });
+if ($('btnMicOff')) $('btnMicOff').onclick = () => {
+  micOff = !micOff;
+  if (micOff) setLive(false);
+  else if (mode === 'open' && !openMuted && channelUp) setLive(true);
+  paintSound();
+  toast(micOff ? 'Microphone off: nothing is sent' : 'Microphone on', 1600);
+};
+if ($('btnSpkOff')) $('btnSpkOff').onclick = () => {
+  speakerOff = !speakerOff;
+  syncDuck();
+  paintSound();
+  toast(speakerOff ? 'Speaker off: you hear nothing' : 'Speaker on', 1600);
+};
+
+/* Replay: each message someone sends (from pressing to letting go) is kept
+   on this phone until the next one replaces it, so it can be heard again.
+   Long open-mic stretches (hands-free) are not kept. */
+var REPLAY_KEY = 'girgir-replay';
+var REPLAY_MAX_MS = 60000;
+var rec = null, recSkip = '', lastMsg = null, replayEl = null;
+function replayOn() { return prefGet(REPLAY_KEY, '1') === '1'; }
+function replayWatch() {
+  if (typeof MediaRecorder === 'undefined') return;
+  let src = null;
+  if (replayOn()) {
+    if (remoteLive && remoteStream) src = { key: 'p', who: peerTalker || peerName, stream: remoteStream };
+    else {
+      const x = joinedExtras().find(x => x.live && x.stream);
+      if (x) src = { key: 'x' + x.id, who: x.talker || x.name, stream: x.stream };
+    }
+  }
+  if (!src || src.key !== recSkip) recSkip = src ? recSkip : '';
+  if (rec && (!src || src.key !== rec.key)) finishRec(false);
+  if (src && !rec && src.key !== recSkip) startRec(src);
+}
+function startRec(src) {
+  let mr;
+  try { mr = new MediaRecorder(new MediaStream(src.stream.getAudioTracks())); } catch (e) { return; }
+  const r = { key: src.key, who: src.who || '', mr, chunks: [], start: Date.now() };
+  mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
+  r.cap = setTimeout(() => { if (rec === r) { recSkip = r.key; finishRec(true); } }, REPLAY_MAX_MS);
+  try { mr.start(); } catch (e) { return; }
+  rec = r;
+}
+function finishRec(drop) {
+  const r = rec;
+  rec = null;
+  if (!r) return;
+  clearTimeout(r.cap);
+  const ms = Date.now() - r.start;
+  r.mr.onstop = () => {
+    if (drop || ms < 500 || !r.chunks.length) return;
+    if (lastMsg) URL.revokeObjectURL(lastMsg.url);
+    lastMsg = { url: URL.createObjectURL(new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' })), who: r.who, ms };
+    paintReplay();
+  };
+  try { r.mr.stop(); } catch (e) { /* already stopped */ }
+}
+function paintReplay(playing) {
+  const b = $('btnReplay');
+  if (!b) return;
+  b.hidden = !lastMsg || !replayOn();
+  if (!lastMsg) return;
+  const secs = Math.max(1, Math.round(lastMsg.ms / 1000));
+  b.textContent = (playing ? '\u25a0 Stop' : '\u21bb Replay') + (lastMsg.who ? ' ' + lastMsg.who : '') + ' \u00b7 ' + secs + ' s';
+  b.classList.toggle('playing', !!playing);
+}
+function clearReplay() {
+  if (rec) finishRec(true);
+  if (replayEl) { replayEl.pause(); replayEl = null; }
+  if (lastMsg) URL.revokeObjectURL(lastMsg.url);
+  lastMsg = null;
+  paintReplay();
+}
+if ($('btnReplay')) $('btnReplay').onclick = () => {
+  if (replayEl) { replayEl.pause(); replayEl = null; paintReplay(false); return; }
+  if (!lastMsg) return;
+  const a = new Audio(lastMsg.url);
+  replayEl = a;
+  a.onended = a.onerror = () => { if (replayEl === a) { replayEl = null; paintReplay(false); } };
+  try { if (ui.outSel && ui.outSel.value && a.setSinkId) a.setSinkId(ui.outSel.value).catch(() => {}); } catch (e) {}
+  a.play().then(() => paintReplay(true)).catch(() => { replayEl = null; paintReplay(false); });
+};
+if ($('togReplay')) {
+  $('togReplay').setAttribute('aria-pressed', String(replayOn()));
+  $('togReplay').onclick = () => {
+    prefSet(REPLAY_KEY, replayOn() ? '0' : '1');
+    $('togReplay').setAttribute('aria-pressed', String(replayOn()));
+    if (!replayOn()) clearReplay(); else paintReplay();
+  };
+}
+document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) clearReplay(); });
 
 /* The middle of the call bar: the Morse key on the voice screen, the talk
    button on the Morse screen. Swiping it up switches screens; the lever
@@ -4697,7 +4813,7 @@ function updateBarMain() {
   b.classList.toggle('as-talk', m);
   b.classList.toggle('live', m && live);
   b.classList.toggle('muted', m && mode === 'open' && openMuted);
-  const label = !m ? 'MORSE' : live ? 'LIVE' : mode === 'hold' ? 'HOLD' : mode === 'latch' ? 'TAP' : openMuted ? 'MUTED' : 'OPEN';
+  const label = !m ? 'MORSE' : mode === 'open' ? (openMuted ? 'MUTED' : 'FREE') : live ? 'LIVE' : 'PTT';
   const key = (m ? 't' : 'k') + label;
   if (key !== barFaceKey) {
     barFaceKey = key;
@@ -4705,7 +4821,7 @@ function updateBarMain() {
       ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><small>' + label + '</small>'
       : '<b>\u00b7\u2013</b><small>MORSE</small>';
     b.setAttribute('aria-label', m
-      ? 'Talk (' + ({ hold: 'Hold', latch: 'Latch', open: 'Open' })[mode] + '). Swipe up for the voice screen'
+      ? 'Talk (' + (mode === 'open' ? 'Hands-free' : 'PTT') + '). Swipe up for the voice screen'
       : 'Morse key: tap for a dot, hold for a dash. Swipe up for the Morse screen');
   }
   if ($('leverText')) $('leverText').textContent = m ? 'Voice' : 'Morse';
@@ -4884,7 +5000,7 @@ freeKeyer = makeKeyer(ui.freeKeyer, {
 });
 callKeyer = makeKeyer(ui.callKeyer, {
   doneLabel: 'Send word',
-  emptyText: 'Words show here on both phones: yours amber, theirs teal. Tap one to guess it by ear.',
+  emptyText: 'Morse messages show here on every phone. Key: tap = dot, hold = dash.',
   phraseEl: ui.callPhrase,
   miniEl: $('barMini'),
   onWord: w => sendAll({ t: 'mword', w }),
@@ -5034,6 +5150,7 @@ if (navigator.mediaDevices && 'ondevicechange' in navigator.mediaDevices) {
 
 purgeStoredData();
 load();
+if (mode !== 'open') mode = 'hold';
 ui.verFoot.textContent = 'v' + verText(APP_VERSION);
 document.querySelectorAll('.mode').forEach(b =>
   b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));

@@ -1756,3 +1756,61 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 }
 .ver-up:disabled { opacity: 0.6; cursor: default; }
 #updateBar { display: none !important; }
+
+/* ---------- Quiet link line, Sound, PTT / hands-free, replay (Wi-Fi 0.77, 5G 0.23) ---------- */
+
+/* No LINK / BATT / THEIRS / INPUT strip: the link and the microphone are
+   one small line instead. */
+#viewLive .strip { display: none; }
+.linkline {
+  display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: nowrap;
+  padding: 0; border: 0; background: none; min-height: 0;
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em; color: var(--dim);
+  overflow: hidden; white-space: nowrap;
+}
+.linkline .ll { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.linkline .ll .v { overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 11px; }
+.linkline svg { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.linkline .v.warn { color: var(--tx); }
+.linkline .v.bad { color: var(--bad); }
+
+/* The dial has two positions now: PTT and hands-free. */
+.dial { --rot: -45deg; }
+.dial[data-mode="open"] { --rot: 45deg; }
+.dial-ticks i { --a: -45deg; font-size: 8.5px; letter-spacing: 0.02em; }
+.dial-ticks i[data-m="open"] { --a: 45deg; }
+.dial[data-mode="hold"] i[data-m="hold"] { color: var(--fg); }
+.dial-name { font-size: 7.5px; letter-spacing: 0.04em; }
+
+/* Sound in the call bar, and its card. */
+#btnSound .cross { display: none; }
+#btnSound.off { color: var(--bad); }
+#btnSound.off .cross { display: inline; }
+#btnSound.off .waves { display: none; }
+.snd-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.snd-tog {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 14px 8px; border-radius: 14px; cursor: pointer;
+  background: var(--panel-2); color: var(--fg); border: 1px solid rgba(79, 182, 163, 0.5);
+  font-family: var(--sans);
+}
+.snd-tog .snd-ic { font-size: 28px; line-height: 1; }
+.snd-tog b { font-size: 15px; }
+.snd-tog small { font-size: 13px; color: var(--rx); font-weight: 600; }
+.snd-tog[aria-pressed="true"] { border-color: rgba(226, 87, 76, 0.6); background: rgba(226, 87, 76, 0.08); }
+.snd-tog[aria-pressed="true"] small { color: var(--bad); }
+.snd-tog[aria-pressed="true"] .snd-ic { filter: grayscale(1); opacity: 0.6; }
+
+/* Replay the last message. */
+.replay-chip {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 8px;
+  padding: 7px 14px; border-radius: 999px; cursor: pointer;
+  background: rgba(79, 182, 163, 0.12); color: var(--rx); border: 1px solid rgba(79, 182, 163, 0.55);
+  font: 600 13px/1 var(--sans); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.replay-chip.playing { background: var(--rx); color: #06201b; }
+
+/* The message box on the voice screen: a few lines, then it scrolls. */
+#viewLive:not(.morse-on) .kx-phrase { max-height: 112px; }
+
+.linkline .ll .v { flex: none; width: auto; text-align: center; }

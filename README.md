@@ -354,6 +354,16 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **PTT and hands-free, Sound, replay** (Wi-Fi 0.77, 5G 0.23):
+  - Two talk modes on the dial: PTT (talk while you hold) and Hands-free
+    (always on, tap to mute).
+  - The readout strip is gone; the link and microphone are one small line.
+  - **Sound** in the call bar: microphone and speaker on/off, levels, and
+    earpiece or loudspeaker.
+  - The Morse message box is always on the call screen.
+  - **↻ Replay**: play again the last message someone sent, until the next
+    one arrives (can be turned off in Settings).
+
 - **Quieter** (Wi-Fi 0.76, 5G 0.22):
   - Dots under the voice button show how many voices there are and which
     one is on.
@@ -781,9 +791,8 @@ turn it); they do not have to match.
 
 | Mode | Behaviour | Best with |
 |---|---|---|
-| **Open** | Microphone always live; the button mutes | Earphones |
-| **Latch** | Tap to go live, tap to stop | Either |
-| **Hold** | Live only while pressed | Loudspeaker |
+| **PTT** | Live only while pressed | Loudspeaker |
+| **Hands-free** | Microphone always live; the button mutes | Earphones |
 
 ### Earphones
 

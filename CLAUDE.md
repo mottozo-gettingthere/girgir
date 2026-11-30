@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 76).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 77).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 22, shown "5G 0.22"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 23, shown "5G 0.23"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -502,6 +502,31 @@ space on the call screen:
   on AND allowed, and not dropped on ✕ (`dismissed`, reset when Girgir is
   back on screen); it appears or goes by itself when a link comes or goes
   while Girgir is in the background.
+
+**PTT / hands-free, Sound, replay (Wi-Fi 0.77, 5G 0.23).**
+- No LINK / BATT / THEIRS / INPUT strip (`#viewLive .strip` hidden; the
+  battery cells stay in it for the code). Link (round trip and loss), route
+  (`vNet`) and microphone (`vInput`) are one quiet line (`.linkline`, the
+  old NET row) between the people and the console.
+- Talk modes are two, on the dial: **PTT** (`hold`) and **Hands-free**
+  (`open`; the big button mutes). Latch is gone: a saved `latch` loads as
+  `hold`. The hidden `.mode` buttons stay for `setMode`.
+- The call bar is End · + Person · middle button · **Sound** · Settings (the
+  Morse lever is gone; the ▲ on the middle button and the tour say "swipe
+  up"). Sound (`#soundSheet`) has Microphone and Speaker on/off for this
+  call only (`micOff`: `setLive` refuses; `speakerOff`: in `syncDuck` and
+  `setIncomingMuted`) and the MIC, VOL and OUT (earpiece / loudspeaker)
+  rows moved from Settings. The bar button turns red with "Mic off",
+  "Muted" or "All off".
+- The Morse message box is always on the call screen (`updateCallPhrase`),
+  up to about four lines on the voice screen.
+- Replay: each message someone sends (from their press to their release,
+  watched in `updateStatus` → `replayWatch`) is recorded on this phone with
+  MediaRecorder from their incoming stream and kept until the next one
+  (`lastMsg`, a blob URL); `#btnReplay` under the status plays it ("↻
+  Replay Bob · 4 s"). Over 60 s (hands-free) is not kept. Setting "Replay
+  the last message" (`girgir-replay`, default on, in `SHARED_KEEP_KEYS`).
+  Nothing is sent or stored beyond this phone's memory; cleared at End.
 
 **Next, as discussed with the owner:**
 - Real-phone test of the household at home with no internet.
