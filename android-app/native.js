@@ -227,8 +227,13 @@
   /* Opening the app (not moving between its modes): pick the mode. The page
      stays hidden until then, so Wi-Fi mode does not flash up first. The mode
      is picked once: from the launch link, or after 1.5 s without an answer
-     from whether the phone is online. A link that answers later still opens. */
-  if (!inCell && !location.search && !document.referrer) {
+     from whether the phone is online. A link that answers later still opens.
+     Moving between the modes is told apart from opening by the window's name,
+     which lasts for the app's life: on iPhone and iPad the pages carry no
+     referrer, so without it tapping No internet bounced back to Internet. */
+  const opening = window.name !== 'girgir-app';
+  window.name = 'girgir-app';
+  if (!inCell && opening && !location.search && !document.referrer) {
     const root = document.documentElement;
     root.style.visibility = 'hidden';
     let picked = false;
