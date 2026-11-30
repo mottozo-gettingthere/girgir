@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 5;
+const APP_VERSION = 6;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -198,7 +198,9 @@ function toast(msg, ms = 2600) {
 }
 
 /* A highlighted card for the steps that matter (invite sent, connected,
-   something went wrong). It goes by itself after a while, or on a tap. */
+   something went wrong). One that needs the person (kind 'err') stays until
+   they tap OK; the others stay long enough to read in full, at an easy
+   pace, then go by themselves (or on a tap). */
 let popTimer = 0;
 function pop(title, text, kind, ms) {
   if (!ui.pop) { toast(title + (text ? '. ' + text : ''), ms || 5000); return; }
@@ -209,7 +211,9 @@ function pop(title, text, kind, ms) {
   ui.toast.hidden = true;
   ui.pop.hidden = false;
   clearTimeout(popTimer);
-  popTimer = setTimeout(closePop, ms || 6000);
+  if (kind === 'err') return;
+  const words = (title + ' ' + (text || '')).split(/\s+/).length;
+  popTimer = setTimeout(closePop, Math.max(ms || 0, 3000 + words * 400));
 }
 function closePop() {
   clearTimeout(popTimer);

@@ -76,9 +76,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 58).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 59).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 3, shown "5G 0.03"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 6, shown "5G 0.06"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -148,6 +148,15 @@ link…") and the one-link invite is ready as soon as the meeting point
 answers (about 0.3 s), with the offer sent after it. In the app, Join picks
 up an invite already on the clipboard; a link pasted into the box joins
 straight away.
+From 0.06 the start, invite, join and reply screens sit in the middle of
+the screen with centred text, and updates and reminders (`#updateBar`,
+`#resumeBar`, `#installBar`, in `.notices`) slide up as cards at the bottom.
+Pop-up timing, as the owner asked: one that needs the person (kind `err`)
+stays until OK; the others stay long enough to read in full (3 s + 0.4 s a
+word), then go.
+The Wi-Fi app has the same look from 0.59 (appended at the end of the root
+`styles.css`; `pop()`/`friendly()` in `app.js`), and its *Camera not
+working?* text way in is a clear box instead of small print.
 
 **Next, as discussed with the owner:**
 - Android: phones finding each other on Wi-Fi or a hotspot with no internet

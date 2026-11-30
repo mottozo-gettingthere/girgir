@@ -146,3 +146,55 @@
 .pop[data-kind="err"] .btn.primary { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 @keyframes pop-in { from { transform: translateY(24px) scale(0.96); opacity: 0; } }
 @keyframes pop-fade { from { opacity: 0; } }
+
+/* ---- Centred (5G 0.06): on the start, invite, join and reply screens the
+   content sits in the middle of the screen and its text is centred. ---- */
+#viewCode .stack, #viewScan .stack, #viewLanding .stack {
+  min-height: 100%; justify-content: center;
+}
+/* The start screen keeps its version line at the very bottom. */
+#viewSetup .stack > :first-child { margin-top: auto; }
+#viewSetup .headline, #viewSetup .prose,
+#viewCode .step, #viewCode .prose, #viewCode .note,
+#viewScan .step, #viewScan .prose, #viewScan .headline, #viewScan .note,
+#viewLanding .step, #viewLanding .headline, #viewLanding .prose { text-align: center; }
+#viewCode .link, #viewScan .link, #viewLanding .link { align-self: center; }
+.fallback summary, .trouble summary { justify-content: center; text-align: center; }
+.trouble summary { margin: 0 auto; width: max-content; }
+.paste-area { text-align: center; }
+.paste-area::placeholder { text-align: center; }
+.wait-card { justify-content: center; text-align: center; }
+.steps-card { text-align: center; padding: 16px; }
+.steps-card li { padding-left: 0; }
+.steps-card li::before {
+  position: static; display: inline-grid; vertical-align: middle;
+  margin-right: 8px; transform: translateY(-2px);
+}
+.pop-card { text-align: center; align-items: stretch; }
+.pop-title::before { margin-right: 8px; }
+#qrBox .btn-row { justify-content: center; }
+#qrBox .note { text-align: center; }
+
+/* Updates and reminders: a card that slides up at the bottom of the start
+   screen, above everything else on it, instead of pushing it down. */
+.notices {
+  position: fixed; z-index: 40;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  max-width: 460px; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 10px;
+  pointer-events: none;
+}
+.notices > .install {
+  pointer-events: auto;
+  border: 1px solid var(--tx); border-left-width: 4px; border-radius: 14px;
+  padding: 14px 14px 14px 16px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  animation: notice-up 0.28s cubic-bezier(.2, 1.2, .4, 1);
+}
+.notices .install-text { font-family: var(--sans); font-size: 16px; color: var(--fg); }
+.notices .btn.small { min-height: 44px; font-size: 15px; }
+@keyframes notice-up { from { transform: translateY(30px); opacity: 0; } }
+/* Room underneath for the cards while they show. */
+#viewSetup:has(.notices > .install:not([hidden])) { padding-bottom: 150px; }

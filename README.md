@@ -354,6 +354,19 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **The same easier look for Wi-Fi mode** (0.59). Bigger text and buttons,
+  the start, code and scan screens centred, updates and reminders as a card
+  at the bottom, a highlighted card for *Connected* and for anything that
+  fails (in plain words; it stays until you tap OK), and *Camera not
+  working?* as a clear box rather than small print.
+
+- **Centred, with notices at the bottom** (Girgir 5G 0.06). The start,
+  invite, join and reply screens sit in the middle of the screen with their
+  text centred. Updates and reminders (a new version, Return to channel,
+  install offline mode) slide up as a card at the bottom instead of pushing
+  the screen down. Pop-up cards that need you (something went wrong) stay
+  until you tap OK; the others stay long enough to read in full.
+
 - **Bigger, clearer, quicker** (Girgir 5G 0.05). From the first install on
   a real Android phone:
   - **Bigger text and buttons** on the start, invite and join screens.
