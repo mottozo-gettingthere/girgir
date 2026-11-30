@@ -109,19 +109,17 @@
   const BUBBLE_KEY = 'girgir-bubble';
   const bubbleWanted = () => { try { return localStorage.getItem(BUBBLE_KEY) === '1'; } catch (e) { return false; } };
   const ptt = (method, options) => call('Ptt', method, options);
-  /* The floating button shows whenever it is turned on and Girgir is
-     running: dimmed with no link (a tap opens Girgir), lit during a link
-     (hold to talk). Shown again on coming back to Girgir, for example right
-     after allowing "Appear on top" in Android's settings. */
+  /* The floating button: Android shows it as soon as Girgir leaves the
+     screen and removes it when Girgir is back (MainActivity), dimmed with no
+     link (a tap opens Girgir) and lit during one (hold to talk). The page
+     only says whether it is turned on and whether a link is up. */
   function pttFollow(on) {
     if (!android) return;
     ptt('setActive', { on }).catch(() => {});
-    showBubbleIfWanted();
   }
-  function showBubbleIfWanted() {
-    if (!android) return Promise.resolve(false);
-    if (!bubbleWanted()) return ptt('hideBubble').then(() => false, () => false);
-    return ptt('showBubble', { linked: up }).then(() => true, () => false);
+  function syncBubble() {
+    if (!android) return;
+    ptt('setBubble', { on: bubbleWanted() }).catch(() => {});
   }
   if (android) {
     try {
@@ -247,7 +245,8 @@
     const render = () => ptt('info').then(i => {
       const on = bubbleWanted();
       tog.setAttribute('aria-pressed', String(on));
-      bubbleNote.textContent = on && !i.overlay ? 'Needs "Display over other apps": tap to allow.' : '';
+      bubbleNote.textContent = !on ? '' : !i.overlay ? 'Needs "Appear on top" (Display over other apps): tap to allow.'
+        : '\u2713 On. It appears when you leave Girgir: Home or another app.';
       if (learning) return;
       if (!i.keyCode) { keyNote.textContent = 'Not set'; setBtn.textContent = 'Set'; return; }
       keyNote.textContent = 'Set: ' + String(i.keyName || i.keyCode).replace('KEYCODE_', '').replace(/_/g, ' ').toLowerCase() + ' \u2713';
@@ -257,8 +256,8 @@
     tog.onclick = () => ptt('info').then(i => {
       const on = !bubbleWanted();
       try { localStorage.setItem(BUBBLE_KEY, on ? '1' : '0'); } catch (e) {}
+      syncBubble();
       if (on && !i.overlay) ptt('askOverlay').catch(() => {});
-      else showBubbleIfWanted();
       render();
     }).catch(() => {});
 
@@ -281,10 +280,7 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
     render();
   }
-  if (android) {
-    showBubbleIfWanted();
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) showBubbleIfWanted(); });
-  }
+  syncBubble();
   if (android) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pttSettings);
     else pttSettings();

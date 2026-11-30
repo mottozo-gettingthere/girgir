@@ -354,11 +354,12 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
-- **The floating talk button stays on** (Wi-Fi 0.64): it shows whenever
-  Girgir is running and it is turned on, dimmed with no link (tap it to
-  open Girgir) and lit during a link (hold to talk). It also comes up right
-  after allowing *Appear on top*. Opening Girgir in No internet mode no
-  longer forgets it, or the ping sound and vibration choices.
+- **The floating talk button pops up when you leave Girgir** (Wi-Fi 0.64,
+  then app build 39): turned on, it appears as soon as you go Home or to
+  another app and goes away when you come back to Girgir. Dimmed with no
+  link (tap it to open Girgir), lit during a link (hold to talk). Opening
+  Girgir in No internet mode no longer forgets it, or the ping sound and
+  vibration choices.
 
 - **Girgir in the status bar, ping sounds, stronger vibration** (Wi-Fi
   0.63, 5G 0.10):

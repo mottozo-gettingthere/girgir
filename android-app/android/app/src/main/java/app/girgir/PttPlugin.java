@@ -39,6 +39,10 @@ public class PttPlugin extends Plugin {
     private static PttPlugin instance;
     private static volatile boolean active = false;
     private static volatile int keyCode = 0;
+    /* The floating talk button is turned on (Settings). It shows when Girgir
+       leaves the screen (Home, another app) and goes when Girgir is back. */
+    private static volatile boolean bubbleOn = false;
+    private static final String BUBBLE_ON = "bubbleOn";
     private static PluginCall learning;
     private static boolean keyDown = false;
 
@@ -46,6 +50,7 @@ public class PttPlugin extends Plugin {
     public void load() {
         instance = this;
         keyCode = prefs(getContext()).getInt(KEY_CODE, 0);
+        bubbleOn = prefs(getContext()).getBoolean(BUBBLE_ON, false);
     }
 
     @Override
@@ -115,6 +120,13 @@ public class PttPlugin extends Plugin {
         return true;
     }
 
+    /** From MainActivity: Girgir came on screen, or left it. */
+    static void appVisible(Context ctx, boolean visible) {
+        if (visible || !bubbleOn || !canOverlay(ctx)) { TalkBubble.hide(); return; }
+        TalkBubble.show(ctx.getApplicationContext());
+        TalkBubble.setLinked(active);
+    }
+
     static boolean canOverlay(Context ctx) {
         return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(ctx);
     }
@@ -133,6 +145,7 @@ public class PttPlugin extends Plugin {
     public void setActive(PluginCall call) {
         active = call.getBoolean("on", false);
         if (!active && keyDown) { keyDown = false; emit(false, "key"); }
+        TalkBubble.setLinked(active);
         call.resolve();
     }
 
@@ -144,6 +157,15 @@ public class PttPlugin extends Plugin {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             getContext().startActivity(i);
         } catch (Exception e) { /* no such page */ }
+        call.resolve();
+    }
+
+    /** The floating talk button turned on or off in Settings. */
+    @PluginMethod
+    public void setBubble(PluginCall call) {
+        bubbleOn = call.getBoolean("on", false);
+        prefs(getContext()).edit().putBoolean(BUBBLE_ON, bubbleOn).apply();
+        if (!bubbleOn) getActivity().runOnUiThread(TalkBubble::hide);
         call.resolve();
     }
 
