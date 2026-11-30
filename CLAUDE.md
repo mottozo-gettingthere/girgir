@@ -76,7 +76,7 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 58).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 59).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
   same origin: `cell/app.js` (`APP_VERSION`, now 6, shown "5G 0.06"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
@@ -154,6 +154,9 @@ the screen with centred text, and updates and reminders (`#updateBar`,
 Pop-up timing, as the owner asked: one that needs the person (kind `err`)
 stays until OK; the others stay long enough to read in full (3 s + 0.4 s a
 word), then go.
+The Wi-Fi app has the same look from 0.59 (appended at the end of the root
+`styles.css`; `pop()`/`friendly()` in `app.js`), and its *Camera not
+working?* text way in is a clear box instead of small print.
 
 **Next, as discussed with the owner:**
 - Android: phones finding each other on Wi-Fi or a hotspot with no internet

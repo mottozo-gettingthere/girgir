@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 58;
+const APP_VERSION = 59;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -81,7 +81,8 @@ const ui = {
   btnResume: $('btnResume'), btnResumeHide: $('btnResumeHide'),
   labelYou: $('labelYou'), labelThem: $('labelThem'),
   micLvl: $('micLvl'), micVal: $('micVal'), togAwake: $('togAwake'), togBg: $('togBg'),
-  flash: $('flash'), toast: $('toast'), remoteAudio: $('remoteAudio')
+  flash: $('flash'), toast: $('toast'), remoteAudio: $('remoteAudio'),
+  pop: $('pop'), popTitle: $('popTitle'), popText: $('popText'), btnPopOk: $('btnPopOk')
 };
 
 /* ---------------- state ---------------- */
@@ -171,6 +172,42 @@ function toast(msg, ms = 2600) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { ui.toast.hidden = true; }, ms);
 }
+
+/* A highlighted card for the steps that matter (connected, something went
+   wrong). One that needs the person (kind 'err') stays until they tap OK;
+   the others stay long enough to read in full, then go by themselves. */
+let popTimer = 0;
+function pop(title, text, kind, ms) {
+  if (!ui.pop) { toast(title + (text ? '. ' + text : ''), ms || 5000); return; }
+  ui.popTitle.textContent = title;
+  ui.popText.textContent = text || '';
+  ui.popText.hidden = !text;
+  ui.pop.dataset.kind = kind || 'info';
+  ui.toast.hidden = true;
+  ui.pop.hidden = false;
+  clearTimeout(popTimer);
+  if (kind === 'err') return;
+  const words = (title + ' ' + (text || '')).split(/\s+/).length;
+  popTimer = setTimeout(closePop, Math.max(ms || 0, 3000 + words * 400));
+}
+function closePop() {
+  clearTimeout(popTimer);
+  if (ui.pop) ui.pop.hidden = true;
+}
+if (ui.pop) {
+  ui.pop.addEventListener('click', closePop);
+  ui.btnPopOk.addEventListener('click', closePop);
+}
+
+/* What a person reads when something fails: the reason when it is one of
+   ours, never a programming error. */
+function friendly(e, what) {
+  const msg = e && e.message ? String(e.message) : '';
+  const internal = !msg || e instanceof TypeError || e instanceof ReferenceError ||
+    /\b(null|undefined|propert(y|ies)|is not a function)\b/i.test(msg);
+  return internal ? what + '. Try again; if it keeps happening, close Girgir and open it again.' : msg;
+}
+function oops(what) { return e => pop('Something went wrong', friendly(e, what), 'err'); }
 
 function buzz(pattern) {
   try { navigator.vibrate && navigator.vibrate(pattern); } catch (e) { /* iOS has no vibration */ }
@@ -2074,7 +2111,7 @@ async function consume(code, handler) {
   try {
     await handler(String(code).trim());
   } catch (e) {
-    toast(e.message || 'That code could not be read', 5000);
+    pop('That did not work', friendly(e, 'That code could not be used'), 'err');
     show('setup');
     setPill('idle', 'IDLE');
   }
@@ -2133,6 +2170,7 @@ function goLive() {
   if (!ui.views.live.hidden) return;
   stopScanner();
   show('live');
+  pop('Connected', 'Hold the big button to talk.', 'ok');
   setMode(mode);
   updateTalk();
   updateStatus();
@@ -4060,8 +4098,8 @@ async function clearData() {
 
 /* ---------------- input wiring ---------------- */
 
-ui.btnCreate.onclick = () => createChannel().catch(e => toast(e.message || 'Could not start', 5000));
-ui.btnJoin.onclick = () => joinChannel().catch(e => toast(e.message || 'Could not start', 5000));
+ui.btnCreate.onclick = () => createChannel().catch(oops('The channel could not be made'));
+ui.btnJoin.onclick = () => joinChannel().catch(oops('Could not join'));
 ui.cancel1.onclick = hangUp;
 ui.cancel2.onclick = () => { stopScanner(); hangUp(); };
 ui.hangup.onclick = hangUp;

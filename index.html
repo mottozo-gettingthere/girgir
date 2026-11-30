@@ -33,7 +33,8 @@
 
   <!-- ============ SETUP ============ -->
   <section class="view" id="viewSetup">
-    <div class="stack">
+    <!-- Updates and reminders slide up at the bottom of the screen. -->
+    <div class="notices">
       <div class="install" id="updateBar" hidden>
         <p class="install-text" id="updateText"></p>
         <button class="btn small" id="btnUpdate">Update</button>
@@ -50,7 +51,8 @@
         <button class="btn small" id="btnInstall" hidden>Install</button>
         <button class="icon-btn" id="btnInstallHide" aria-label="Already installed">&times;</button>
       </div>
-
+    </div>
+    <div class="stack">
       <h1 class="headline">Open a channel</h1>
       <p class="prose">One phone creates, the other joins. Two scans and you are linked. Both on the same Wi-Fi or hotspot.</p>
       <div class="btn-row">
@@ -458,6 +460,13 @@
 
 <div class="flash" id="flash" hidden></div>
 <div class="toast" id="toast" hidden></div>
+<div class="pop" id="pop" role="alert" hidden>
+  <div class="pop-card">
+    <b class="pop-title" id="popTitle"></b>
+    <p class="pop-text" id="popText"></p>
+    <button class="btn primary" id="btnPopOk">OK</button>
+  </div>
+</div>
 <audio id="remoteAudio" autoplay playsinline></audio>
 
 <script src="vendor/qrcode.js"></script>
