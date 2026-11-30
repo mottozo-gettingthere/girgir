@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 80).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 81).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 26, shown "5G 0.26"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 27, shown "5G 0.27"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -566,6 +566,35 @@ null). Android app: `native.js` (click on `#verCheck`, `checkUpdate()`
 with the 30-minute wait skipped; `lastCheckOk` only when the release was
 read and anything newer downloaded). Hidden in the iOS app (`no-vercheck`),
 which has no updater.
+
+**First real-phone report and fixes (Wi-Fi 0.81, 5G 0.27).** In a live
+call on the owner's phones: no circle glowed (own or theirs) though voices
+went through, the microphone dropped sometimes, every voice effect stopped
+mid-call, Batman was hard to understand, and the floating button did not
+let them hear others while talking. Likely cause of the first three: the
+sound engine (AudioContext) stopped or went silent, so `watchMic` sent the
+plain microphone (`micGoDirect`) for the rest of the call, which also
+starved the level meters. Since then:
+- A phone call no longer suspends the AudioContext (`setIncomingMuted`
+  only mutes).
+- `watchMic` listens on `micTap` (straight off the microphone; a voice's
+  waveshaper adds a faint constant that fooled the zero check), first
+  reconnects the microphone (`micRetried`), and only then goes direct,
+  noting why (`micGoDirectWhy`, shown in Sound as `#engineNote`).
+- Going direct lasts until the next press: `leaveDirect()` in `setLive`
+  puts the engine and the voice back.
+- The meter loop cannot die from one bad frame (try/catch), and talking is
+  a full breathing ring with a glow (`.pp.talking`), level or not.
+- Batman: −0.2, presence lift at 2.6 kHz, light grit (180 Hz from 220).
+- Voice button: a tap opens a picker of all 8 voices (`#voiceSheet`,
+  `openVoices`); no double taps.
+- Replay your own message: what you sent (with the voice) is recorded
+  from `micTrack` while you talk (`ownRecStart`/`ownRecStop`) and plays
+  with "↻ Mine 🦇 · 3 s" (`#btnReplayMe`, `playClip`). The Sound mic test
+  also goes through the chosen voice.
+- Half duplex is off by default (was on): you hear everyone while you
+  talk, in Girgir and with the floating button. Settings saved before
+  (no `hd2`) start off; it can still be turned on in Settings.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

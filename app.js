@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 80;
+const APP_VERSION = 81;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -103,7 +103,7 @@ let route = 'earpiece';
 let micDest = null, voice = 'off', voiceNodes = [];
 let voiceTapTimer = 0, lastVoiceTap = 0, pingTaps = [];
 let mode = 'hold', live = false, openMuted = false, remoteLive = false;
-let halfDuplex = true, rogerBeep = true, volume = 100, keepAwake = true;
+let halfDuplex = false, rogerBeep = true, volume = 100, keepAwake = true;
 let actx = null, micAnalyser = null, remoteAnalyser = null, rafId = 0;
 let scanning = false, scanStream = null, jsqrLoad = null;
 let wakeLock = null, hbTimer = 0, statsTimer = 0, rtt = null;
@@ -147,7 +147,10 @@ function load() {
   try {
     const s = JSON.parse(localStorage.getItem('girgir') || '{}');
     if (s.mode) mode = s.mode;
-    if (typeof s.halfDuplex === 'boolean') halfDuplex = s.halfDuplex;
+    /* Half duplex was on by default until Wi-Fi 0.81 / 5G 0.27; the owner
+       wants to hear everyone while talking (the floating button too), so a
+       setting saved before then starts off. */
+    if (typeof s.halfDuplex === 'boolean' && s.hd2) halfDuplex = s.halfDuplex;
     if (typeof s.rogerBeep === 'boolean') rogerBeep = s.rogerBeep;
     if (typeof s.volume === 'number') volume = s.volume;
   } catch (e) { /* storage unavailable */ }
@@ -155,7 +158,7 @@ function load() {
 function save() {
   if (!REMEMBER_SETTINGS) return;
   try {
-    localStorage.setItem('girgir', JSON.stringify({ mode, halfDuplex, rogerBeep, volume }));
+    localStorage.setItem('girgir', JSON.stringify({ mode, halfDuplex, hd2: true, rogerBeep, volume }));
   } catch (e) { /* storage unavailable */ }
 }
 
@@ -184,6 +187,7 @@ function goBack() {
   if (ui.pop && !ui.pop.hidden) { closePop(); return true; }
   if (ui.sheet && !ui.sheet.hidden) { ui.sheet.hidden = true; return true; }
   if ($('soundSheet') && !$('soundSheet').hidden) { $('soundSheet').hidden = true; return true; }
+  if ($('voiceSheet') && !$('voiceSheet').hidden) { $('voiceSheet').hidden = true; return true; }
   if (ui.morseSheet && !ui.morseSheet.hidden) { ui.btnMorseClose.click(); return true; }
   const v = Object.keys(ui.views).find(k => !ui.views[k].hidden) || 'setup';
   if (v === 'help') { show(helpReturn); return true; }
@@ -711,6 +715,11 @@ function buildGraph() {
     micDest = ctx.createMediaStreamDestination();
     micGainNode.connect(micAnalyser);
     micGainNode.connect(micDest);
+    /* What the microphone gives, before any voice: the check for a stalled
+       graph listens here (a voice can add a faint constant of its own). */
+    micTap = ctx.createAnalyser();
+    micTap.fftSize = 512;
+    micGainNode.connect(micTap);
     micStream = micDest.stream;
     micTrack = micStream.getAudioTracks()[0];
     micTrack.enabled = live;
@@ -986,21 +995,24 @@ function buildVoice(ctx, id) {
     input = dry; output = trim;
 
   } else if (id === 'batman') {
-    /* Deep and gravelly: down by about a quarter, a little grit, the low end
-       lifted and the top taken off, then squashed so it growls evenly. */
-    const sh = makeShifter(ctx, -0.28, nodes);
+    /* Deep but clear: down by about a fifth, the chest lifted, the words
+       kept crisp (a presence lift where speech is understood), a touch of
+       grit, then squashed so it growls evenly. */
+    const sh = makeShifter(ctx, -0.2, nodes);
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 70;
     const low = ctx.createBiquadFilter();
-    low.type = 'lowshelf'; low.frequency.value = 220; low.gain.value = 6;
+    low.type = 'lowshelf'; low.frequency.value = 200; low.gain.value = 4;
+    const pres = ctx.createBiquadFilter();
+    pres.type = 'peaking'; pres.frequency.value = 2600; pres.Q.value = 0.9; pres.gain.value = 5;
     const ws = ctx.createWaveShaper();
-    ws.curve = distortionCurve(5);
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 3200;
+    ws.curve = distortionCurve(1.5);
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -26; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.15;
+    comp.threshold.value = -24; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.15;
     const trim = ctx.createGain();
     trim.gain.value = 0.8;
-    sh.output.connect(low); low.connect(ws); ws.connect(lp); lp.connect(comp); comp.connect(trim);
-    nodes.push(low, ws, lp, comp, trim);
+    sh.output.connect(hp); hp.connect(low); low.connect(pres); pres.connect(ws); ws.connect(comp); comp.connect(trim);
+    nodes.push(hp, low, pres, ws, comp, trim);
     input = sh.input; output = trim;
 
   } else if (id === 'scary') {
@@ -1064,7 +1076,7 @@ function updateVoiceBtn() {
     ui.voice.append(dots);
   }
   [...dots.children].forEach((d, i) => d.classList.toggle('on', VOICES[i].id === v.id));
-  ui.voice.setAttribute('aria-label', 'Voice: ' + v.name + ' (' + (VOICES.indexOf(v) + 1) + ' of ' + VOICES.length + '). Tap to turn on or off, tap twice for the next');
+  ui.voice.setAttribute('aria-label', 'Voice: ' + v.name + ' (' + (VOICES.indexOf(v) + 1) + ' of ' + VOICES.length + '). Tap to choose another');
   ui.voice.setAttribute('aria-pressed', String(voice !== 'off'));
   ui.voice.classList.toggle('on', voice !== 'off');
 }
@@ -1111,12 +1123,14 @@ function setLive(on) {
   if (micTrack) micTrack.enabled = on;
   if (on) {
     audio();
+    leaveDirect();
     acquireMic()
-      .then(() => { if (micTrack) micTrack.enabled = live; })
+      .then(() => { if (micTrack) micTrack.enabled = live; ownRecStart(); })
       .catch(() => toast(micBlockedText(), 5000));
     watchMic();
   } else {
     clearInterval(micWatch);
+    ownRecStop(false);
     if (pc && pc.connectionState === 'connected') scheduleMicRelease();
   }
   syncDuck();
@@ -1135,13 +1149,14 @@ function setLive(on) {
    If it stays dead for a few seconds while the microphone itself is fine,
    send the microphone straight to the call instead, for the rest of this
    page's life. Mic level and voices stop applying, and a toast says so. */
-let micDirect = false, micWatch = 0, micDeadSince = 0;
+let micDirect = false, micWatch = 0, micDeadSince = 0, micRetried = false, micGoDirectWhy = '', micTap = null;
 
 function watchMic() {
   clearInterval(micWatch);
   micDeadSince = 0;
   if (micDirect || !micDest || !micRawTrack) return;
-  const buf = micAnalyser ? new Float32Array(micAnalyser.fftSize) : null;
+  const tap = micTap || micAnalyser;
+  const buf = tap ? new Float32Array(tap.fftSize) : null;
   micWatch = setInterval(() => {
     if (!live || micDirect) { clearInterval(micWatch); return; }
     let dead = !actx || actx.state !== 'running';
@@ -1150,12 +1165,24 @@ function watchMic() {
        a stalled graph gives nothing else. A level of 0 is a deliberate
        silence, so it is left alone. */
     if (!dead && buf && micGain > 0) {
-      micAnalyser.getFloatTimeDomainData(buf);
+      tap.getFloatTimeDomainData(buf);
       dead = buf.every(v => v === 0);
     }
     if (!dead || micRawTrack.readyState !== 'live' || micRawTrack.muted) { micDeadSince = 0; return; }
     if (!micDeadSince) micDeadSince = Date.now();
-    else if (Date.now() - micDeadSince > 2500) micGoDirect();
+    else if (Date.now() - micDeadSince > 2500) {
+      /* First try a fresh connection from the microphone (a phone can leave
+         the old one silent); only then send the microphone straight. */
+      if (!micRetried && actx && actx.state === 'running' && micSource) {
+        micRetried = true;
+        micDeadSince = 0;
+        try { micSource.disconnect(); } catch (e) {}
+        try { micSource = actx.createMediaStreamSource(micRaw); micSource.connect(micGainNode); } catch (e) {}
+        return;
+      }
+      micGoDirectWhy = actx ? 'engine ' + actx.state : 'no engine';
+      micGoDirect();
+    }
   }, 500);
 }
 
@@ -1169,7 +1196,35 @@ function micGoDirect() {
   const sender = audioSender();
   if (sender) sender.replaceTrack(micRawTrack).catch(() => {});
   if (extras.length) hubWire();
-  toast('Your voice is now sent straight from the microphone. Mic level and voices are off for this call.', 7000);
+  toast('Voices paused: the phone stopped Girgir\u2019s sound engine. They come back next time you talk.', 6000);
+  paintEngine();
+}
+
+/* Back from sending the microphone straight: the next press tries the
+   sound engine (voices, level) again, so a hiccup never lasts the call. */
+function leaveDirect() {
+  if (!micDirect || !micDest || !actx) return false;
+  audio();
+  if (actx.state !== 'running') return false;
+  micDirect = false;
+  micRetried = false;
+  micStream = micDest.stream;
+  micTrack = micStream.getAudioTracks()[0];
+  micTrack.enabled = live;
+  if (micIsOpen()) {
+    try { micSource = actx.createMediaStreamSource(micRaw); micSource.connect(micGainNode); } catch (e) {}
+  }
+  const sender = audioSender();
+  if (sender) sender.replaceTrack(micTrack).catch(() => {});
+  if (extras.length) hubWire();
+  paintEngine();
+  return true;
+}
+function paintEngine() {
+  const n = $('engineNote');
+  if (!n) return;
+  n.hidden = !micDirect;
+  if (micDirect) n.textContent = '\u26a0\ufe0f Voices paused: the phone stopped the sound engine (' + micGoDirectWhy + '). They come back next time you talk.';
 }
 
 function releaseHold() {
@@ -1384,7 +1439,9 @@ function micBlockedText() {
 function setIncomingMuted(on) {
   ui.remoteAudio.muted = on || speakerOff;
   extras.forEach(x => { if (x.el) x.el.muted = on || speakerOff; });
-  try { if (actx) { if (on) actx.suspend(); else actx.resume(); } } catch (e) { /* ignore */ }
+  /* The sound engine is not suspended (a phone may refuse to start it
+     again, and then the voices and the circles stop): it is only muted. */
+  if (!on) audio();
 }
 document.addEventListener('girgir:phonecall', ev => {
   const on = !!(ev.detail && ev.detail.active);
@@ -2620,7 +2677,7 @@ let meterRaf = 0;
 function startMeters() {
   const bufA = new Uint8Array(256), bufB = new Uint8Array(256);
   const step = () => {
-    if (!ui.views.live.hidden) {
+    if (!ui.views.live.hidden) try {
       if (micAnalyser) {
         const l = live ? levelOf(micAnalyser, bufA) : 0;
         ui.meterYou.style.width = Math.min(100, l * 320) + '%';
@@ -2629,7 +2686,9 @@ function startMeters() {
         const l = levelOf(remoteAnalyser, bufB);
         ui.meterThem.style.width = Math.min(100, l * 320) + '%';
       }
-      updateRings();
+    } catch (e) { /* keep going */ }
+    if (!ui.views.live.hidden) {
+      try { updateRings(); } catch (e) { /* one bad frame must not stop the circles */ }
     }
     meterRaf = requestAnimationFrame(step);
   };
@@ -4769,7 +4828,7 @@ var micOff = false, speakerOff = false;
 function openSound(on) {
   if (!$('soundSheet')) return;
   $('soundSheet').hidden = !on;
-  if (on) paintSliders();
+  if (on) { paintSliders(); paintEngine(); }
 }
 /* The sliders fill up to their value (a CSS variable, as no browser styles
    the filled part of a range on its own). */
@@ -4801,7 +4860,7 @@ function paintSound() {
 /* Test the microphone: 3 seconds with a live level in the slider, then it
    plays back what it heard (at the chosen level). Nothing is sent. */
 let micTesting = false;
-const MIC_TEST_HINT = 'How loud you are sent. Test: speak for 3 seconds, then hear yourself.';
+const MIC_TEST_HINT = 'How loud you are sent. Test: speak for 3 seconds, then hear yourself (with your voice effect).';
 async function micTest() {
   const b = $('btnMicTest'), t = $('micTestText'), meter = $('micMeter');
   if (micTesting || !b) return;
@@ -4831,7 +4890,12 @@ async function micTest() {
   const an = ctx.createAnalyser();
   an.fftSize = 512;
   const dest = ctx.createMediaStreamDestination();
-  src.connect(g); g.connect(an); g.connect(dest);
+  /* Through the chosen voice, so the test sounds as they would hear it. */
+  let tail = g, built = null;
+  if (voice !== 'off' && !micDirect) {
+    try { built = buildVoice(ctx, voice); if (built) { g.connect(built.input); tail = built.output; } } catch (e) { built = null; }
+  }
+  src.connect(g); tail.connect(an); tail.connect(dest);
   let mr = null;
   const chunks = [];
   try {
@@ -4860,6 +4924,7 @@ async function micTest() {
   if (mr) await new Promise(r => { mr.onstop = r; try { mr.stop(); } catch (e) { r(); } });
   letGo();
   try { src.disconnect(); g.disconnect(); } catch (e) {}
+  if (built) built.nodes.forEach(n => { try { if (n.stop) n.stop(); } catch (e) {} try { n.disconnect(); } catch (e) {} });
   if (!mr || !chunks.length) { done(); return; }
   t.textContent = 'Playing it back\u2026';
   b.textContent = '\u25b6';
@@ -4994,7 +5059,7 @@ if ($('btnSpkOff')) $('btnSpkOff').onclick = () => {
    Long open-mic stretches (hands-free) are not kept. */
 var REPLAY_KEY = 'girgir-replay';
 var REPLAY_MAX_MS = 60000;
-var rec = null, recSkip = '', lastMsg = null, replayEl = null;
+var rec = null, recSkip = '', lastMsg = null, replayEl = null, ownRec = null, lastOwn = null, replaying = '';
 function replayOn() { return prefGet(REPLAY_KEY, '1') === '1'; }
 function replayWatch() {
   if (typeof MediaRecorder === 'undefined') return;
@@ -5033,31 +5098,84 @@ function finishRec(drop) {
   };
   try { r.mr.stop(); } catch (e) { /* already stopped */ }
 }
-function paintReplay(playing) {
+/* Your own last message too, as they heard it (with the voice), to check
+   how a voice sounds. Recorded from what is sent while you talk. */
+function ownRecStart() {
+  if (!replayOn() || ownRec || !live || typeof MediaRecorder === 'undefined' || !micTrack) return;
+  let mr;
+  try { mr = new MediaRecorder(new MediaStream([micTrack])); } catch (e) { return; }
+  const r = { mr, chunks: [], start: Date.now(), voice: voice };
+  mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
+  r.cap = setTimeout(() => { if (ownRec === r) ownRecStop(true); }, REPLAY_MAX_MS);
+  try { mr.start(); } catch (e) { return; }
+  ownRec = r;
+}
+function ownRecStop(drop) {
+  const r = ownRec;
+  ownRec = null;
+  if (!r) return;
+  clearTimeout(r.cap);
+  const ms = Date.now() - r.start;
+  r.mr.onstop = () => {
+    if (drop || ms < 500 || !r.chunks.length) return;
+    if (lastOwn) URL.revokeObjectURL(lastOwn.url);
+    lastOwn = { url: URL.createObjectURL(new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' })), ms, voice: r.voice };
+    paintReplay();
+  };
+  try { r.mr.stop(); } catch (e) { /* already stopped */ }
+}
+function paintReplay() {
+  const on = replayOn();
   const b = $('btnReplay');
-  if (!b) return;
-  b.hidden = !lastMsg || !replayOn();
-  if (!lastMsg) return;
-  const secs = Math.max(1, Math.round(lastMsg.ms / 1000));
-  b.textContent = (playing ? '\u25a0 Stop' : '\u21bb Replay') + (lastMsg.who ? ' ' + lastMsg.who : '') + ' \u00b7 ' + secs + ' s';
-  b.classList.toggle('playing', !!playing);
+  if (b) {
+    b.hidden = !lastMsg || !on;
+    if (lastMsg) {
+      const secs = Math.max(1, Math.round(lastMsg.ms / 1000));
+      b.textContent = (replaying === 'them' ? '\u25a0 Stop' : '\u21bb Replay') + (lastMsg.who ? ' ' + lastMsg.who : '') + ' \u00b7 ' + secs + ' s';
+      b.classList.toggle('playing', replaying === 'them');
+    }
+  }
+  const m = $('btnReplayMe');
+  if (m) {
+    m.hidden = !lastOwn || !on;
+    if (lastOwn) {
+      const secs = Math.max(1, Math.round(lastOwn.ms / 1000));
+      const v = lastOwn.voice && lastOwn.voice !== 'off' ? ' ' + voiceInfo(lastOwn.voice).face : '';
+      m.textContent = (replaying === 'me' ? '\u25a0 Stop' : '\u21bb Mine') + v + ' \u00b7 ' + secs + ' s';
+      m.classList.toggle('playing', replaying === 'me');
+    }
+  }
 }
 function clearReplay() {
   if (rec) finishRec(true);
+  if (ownRec) ownRecStop(true);
   if (replayEl) { replayEl.pause(); replayEl = null; }
+  replaying = '';
   if (lastMsg) URL.revokeObjectURL(lastMsg.url);
+  if (lastOwn) URL.revokeObjectURL(lastOwn.url);
   lastMsg = null;
+  lastOwn = null;
   paintReplay();
 }
-if ($('btnReplay')) $('btnReplay').onclick = () => {
-  if (replayEl) { replayEl.pause(); replayEl = null; paintReplay(false); return; }
-  if (!lastMsg) return;
-  const a = new Audio(lastMsg.url);
+function playClip(which) {
+  const clip = which === 'me' ? lastOwn : lastMsg;
+  if (replayEl) {
+    replayEl.pause();
+    replayEl = null;
+    const was = replaying;
+    replaying = '';
+    paintReplay();
+    if (was === which) return;
+  }
+  if (!clip) return;
+  const a = new Audio(clip.url);
   replayEl = a;
-  a.onended = a.onerror = () => { if (replayEl === a) { replayEl = null; paintReplay(false); } };
-  try { if (ui.outSel && ui.outSel.value && a.setSinkId) a.setSinkId(ui.outSel.value).catch(() => {}); } catch (e) {}
-  a.play().then(() => paintReplay(true)).catch(() => { replayEl = null; paintReplay(false); });
-};
+  a.onended = a.onerror = () => { if (replayEl === a) { replayEl = null; replaying = ''; paintReplay(); } };
+  outputLike(a);
+  a.play().then(() => { replaying = which; paintReplay(); }).catch(() => { replayEl = null; replaying = ''; paintReplay(); });
+}
+if ($('btnReplay')) $('btnReplay').onclick = () => playClip('them');
+if ($('btnReplayMe')) $('btnReplayMe').onclick = () => playClip('me');
 if ($('togReplay')) {
   $('togReplay').setAttribute('aria-pressed', String(replayOn()));
   $('togReplay').onclick = () => {
@@ -5207,22 +5325,34 @@ ui.ping.addEventListener('pointerdown', e => {
   });
 });
 
-/* Voice: a tap turns the disguise on or off, two taps move to the next one. */
+/* Voice: a tap opens a picker with every voice; tap one and it is on.
+   (Double taps were not obvious, so there are none.) */
+function openVoices(on) {
+  const sh = $('voiceSheet');
+  if (!sh) return;
+  sh.hidden = !on;
+  if (!on) return;
+  const box = $('voiceChips');
+  box.innerHTML = '';
+  VOICES.forEach(v => {
+    const b = document.createElement('button');
+    b.className = 'chip voice-chip';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(v.id === voice));
+    b.innerHTML = '<span class="chip-ic">' + v.face + '</span><b></b>';
+    b.querySelector('b').textContent = v.id === 'off' ? 'normal' : v.name;
+    b.onclick = () => {
+      setVoice(v.id);
+      openVoices(false);
+      toast(v.id === 'off' ? 'Normal voice' : 'Voice: ' + v.name, 1400);
+    };
+    box.append(b);
+  });
+}
 ui.voice.addEventListener('contextmenu', e => e.preventDefault());
-ui.voice.addEventListener('click', () => {
-  const now = Date.now();
-  if (now - lastVoiceTap < 350) {
-    clearTimeout(voiceTapTimer);
-    lastVoiceTap = 0;
-    cycleVoice();
-    return;
-  }
-  lastVoiceTap = now;
-  voiceTapTimer = setTimeout(() => {
-    if (voice === 'off') { setVoice('robot'); toast('Voice: robot', 1600); }
-    else { setVoice('off'); toast('Voice off', 1400); }
-  }, 360);
-});
+ui.voice.addEventListener('click', () => openVoices(true));
+if ($('btnVoiceClose')) $('btnVoiceClose').onclick = () => openVoices(false);
+if ($('voiceSheet')) $('voiceSheet').addEventListener('click', e => { if (e.target === $('voiceSheet')) openVoices(false); });
 
 ui.togHalf.onclick = () => {
   halfDuplex = !halfDuplex;

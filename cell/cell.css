@@ -998,3 +998,20 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 @keyframes ver-note { 0% { opacity: 0; transform: translateY(3px); } 10%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ver-check.spin svg { animation: none; } }
 .no-vercheck .ver-check { display: none; }
+
+/* ---------- Voice picker, own replay, a clear talking glow (Wi-Fi 0.81, 5G 0.27) ---------- */
+.voice-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.voice-chips .chip { min-width: 0; padding: 10px 4px; }
+.voice-chips .chip .chip-ic { font-size: 26px; line-height: 1.1; }
+.voice-chips .chip b { font-size: 13px; }
+.replay-row { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.replay-row:not(:has(.replay-chip:not([hidden]))) { display: none; }
+.replay-chip.mine { background: rgba(240, 168, 48, 0.1); color: var(--tx); border-color: rgba(240, 168, 48, 0.5); }
+.replay-chip.mine.playing { background: var(--tx); color: #2b1a00; }
+.snd-hint.warn { color: var(--tx); }
+/* Talking shows plainly even when the voice level cannot be read: a full
+   ring that breathes, growing with the voice when it can. */
+.pp.talking .pp-ring { opacity: calc(0.75 + var(--lv) * 0.25); animation: pp-breathe 1.1s ease-in-out infinite; }
+.pp.talking .pp-face { box-shadow: 0 0 14px 2px var(--c); }
+@keyframes pp-breathe { 50% { filter: brightness(1.35); } }
+@media (prefers-reduced-motion: reduce) { .pp.talking .pp-ring { animation: none; } }

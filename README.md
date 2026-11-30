@@ -354,6 +354,15 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Fixes from the first real call** (Wi-Fi 0.81, 5G 0.27):
+  - Voices and the talking glow come back by themselves if the phone
+    pauses Girgir's sound (they used to stop for the rest of the call).
+  - Talking glows plainly on everyone's circle.
+  - Tap the voice button to pick a voice from all eight; Batman is clearer.
+  - **↻ Mine** plays back your own last message, voice and all.
+  - You hear everyone while you talk (half duplex is off by default), with
+    the floating button too.
+
 - **iPhone fixes** (Wi-Fi 0.80, 5G 0.26): the Sound microphone test no
   longer cuts the call's microphone on an iPhone, and its playback works
   there.

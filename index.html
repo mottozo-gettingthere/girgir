@@ -315,7 +315,7 @@
     <div class="readout">
       <div class="status" id="statusText">QUIET</div>
       <div class="live-banner" id="liveBanner" hidden>MIC LIVE</div>
-      <button class="replay-chip" id="btnReplay" hidden></button>
+      <div class="replay-row"><button class="replay-chip" id="btnReplay" hidden></button><button class="replay-chip mine" id="btnReplayMe" hidden></button></div>
     </div>
 
     <div class="meters">
@@ -432,6 +432,18 @@
   </div>
 </div>
 
+<!-- Voices: tap the voice button, pick one. -->
+<div class="sheet" id="voiceSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Voice">
+    <div class="sheet-head">
+      <h2>Voice</h2>
+      <button class="icon-btn" id="btnVoiceClose" aria-label="Close">&times;</button>
+    </div>
+    <div class="chips voice-chips" id="voiceChips" role="radiogroup" aria-label="Voice"></div>
+    <p class="snd-hint">How the others hear you. Sound &rarr; Test, or &#8635; Mine after you talk, to hear it yourself.</p>
+  </div>
+</div>
+
 <!-- Sound: the microphone and the speaker, from the call bar. -->
 <div class="sheet" id="soundSheet" hidden>
   <div class="sheet-card snd-card" role="dialog" aria-modal="true" aria-label="Sound">
@@ -453,7 +465,8 @@
       </div>
       <button class="snd-test" id="btnMicTest" aria-label="Test the microphone: say something, then hear it back">Test</button>
     </div>
-    <p class="snd-hint" id="micTestText">How loud you are sent. Test: speak for 3 seconds, then hear yourself.</p>
+    <p class="snd-hint" id="micTestText">How loud you are sent. Test: speak for 3 seconds, then hear yourself (with your voice effect).</p>
+    <p class="snd-hint warn" id="engineNote" hidden></p>
 
     <div class="snd-line">
       <button class="snd-ico" id="btnSpkOff" aria-pressed="false" aria-label="Speaker on. Tap to turn it off">
@@ -511,7 +524,7 @@
       </div>
       <p class="note pref-note">Tap one to try it. Pings and alarms sound and buzz like this on this phone.</p>
       <button class="sw" id="togHalf" aria-pressed="true">
-        <span class="sw-text"><b>Half duplex</b><span>Mutes them while you talk.</span><i>So your own voice never echoes back. PTT only.</i></span>
+        <span class="sw-text"><b>Half duplex</b><span>Mutes them while you talk. Off: you hear everyone even while you talk.</span><i>So your own voice never echoes back. PTT only.</i></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togRoger" aria-pressed="true">
