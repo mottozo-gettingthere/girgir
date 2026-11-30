@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 70).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 71).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 16, shown "5G 0.16"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 17, shown "5G 0.17"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -394,6 +394,9 @@ the lock-screen option. Mockup: https://claude.ai/artifact/SFX1uWMqvHPtCKXFUpvg4
   path. Verified App Links (opening https links straight in the app) would
   need `assetlinks.json` at the root of `mottozo-gettingthere.github.io`,
   another repository: only with the owner's explicit OK.
+- Cancel on the invite, code and join screens (`#btnCancel1`,
+  `#btnCancel2`) is a full-width amber button (owner: "proper cancel
+  buttons instead of barely visible text"), Wi-Fi 0.71 / 5G 0.17.
 
 **Next, as discussed with the owner:**
 - Android: phones finding each other on Wi-Fi or a hotspot with no internet

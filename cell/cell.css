@@ -460,3 +460,18 @@
 .relink-qr { max-width: 280px; margin: 0 auto; }
 #relinkSheet .prose { text-align: center; }
 #relinkQR { width: 100%; max-width: 256px; height: auto; display: block; image-rendering: pixelated; }
+
+/* Cancel: a proper button, amber, easy to see and to hit (it was faint
+   underlined text). */
+#btnCancel1, #btnCancel2 {
+  align-self: stretch; width: 100%; min-height: 56px; margin-top: 6px;
+  padding: 14px 16px; border: 0; border-radius: 12px; cursor: pointer;
+  background: var(--tx); color: #1f1600; text-decoration: none;
+  font-family: var(--mono); font-size: 17px; font-weight: 700; letter-spacing: 0.06em;
+  box-shadow: 0 6px 18px rgba(240, 168, 48, 0.18);
+}
+#btnCancel1:active, #btnCancel2:active { transform: translateY(1px); filter: brightness(0.94); }
+
+/* Keep the brand on one line next to the back arrow and the pill. */
+.bar .brand { white-space: nowrap; flex: 0 1 auto; min-width: 0; }
+.bar .brand > span:last-child { white-space: nowrap; }
