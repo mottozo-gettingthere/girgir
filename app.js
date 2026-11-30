@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 62;
+const APP_VERSION = 63;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -370,23 +370,145 @@ function blip(ctx, f, t0, dur, amp) {
   o.stop(t0 + dur + 0.02);
 }
 
-function playPing(level) {
-  const ctx = audio();
-  if (!ctx) return;
-  if (level >= 2) {
-    /* Hard to ignore on purpose: a rising pair repeated, over a second of it. */
-    const t = ctx.currentTime;
-    for (let i = 0; i < 5; i++) {
-      bell(ctx, 1174.7, t + i * 0.26);
-      bell(ctx, 1567.9, t + i * 0.26 + 0.11);
-    }
-    duck(1700);
-    return;
+/* The person being paged picks how a ping sounds and how hard it buzzes on
+   their phone (Settings). Each sound is one burst of notes: a ping plays it
+   once, an urgent ping three times, the alarm six. The vibration follows
+   the very same notes, so each one is felt as it is heard. */
+const PING_TONES = {
+  bell:   { label: 'Bell',   icon: '\u{1F514}', kind: 'gentle', gap: 0.18,
+            notes: [{ f: 880, at: 0, dur: 0.55, wave: 'bell', amp: 0.42 }] },
+  chime:  { label: 'Chime',  icon: '\u{1F390}', kind: 'gentle', gap: 0.2,
+            notes: [{ f: 1318.5, at: 0, dur: 0.3, wave: 'sine', amp: 0.32 },
+                    { f: 987.8, at: 0.17, dur: 0.5, wave: 'sine', amp: 0.32 }] },
+  beep:   { label: 'Beep',   icon: '\u{1F4DF}', kind: 'firm', gap: 0.14,
+            notes: [{ f: 1250, at: 0, dur: 0.1, wave: 'square', amp: 0.16 },
+                    { f: 1250, at: 0.16, dur: 0.1, wave: 'square', amp: 0.16 }] },
+  buzzer: { label: 'Buzzer', icon: '\u{1F4EF}', kind: 'strong', gap: 0.12,
+            notes: [{ f: 196, at: 0, dur: 0.42, wave: 'sawtooth', amp: 0.3 }] },
+  siren:  { label: 'Siren',  icon: '\u{1F6A8}', kind: 'strong', gap: 0.04,
+            notes: [{ f: 620, to: 1480, at: 0, dur: 0.48, wave: 'square', amp: 0.2 }] }
+};
+const PING_REPEATS = [1, 3, 6];
+const VIBES = {
+  off:    { label: 'Off',    amp: 0 },
+  gentle: { label: 'Gentle', amp: 110 },
+  strong: { label: 'Strong', amp: 210 },
+  max:    { label: 'Max',    amp: 255 }
+};
+const TONE_KEY = 'girgir-ping-tone', VIBE_KEY = 'girgir-vibe';
+const prefGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+const prefSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } };
+let pingTone = PING_TONES[prefGet(TONE_KEY, 'bell')] ? prefGet(TONE_KEY, 'bell') : 'bell';
+let pingVibe = VIBES[prefGet(VIBE_KEY, 'strong')] ? prefGet(VIBE_KEY, 'strong') : 'strong';
+
+/* Every note of a ping, in seconds from its start. */
+function pingTimeline(level, toneName) {
+  const tone = PING_TONES[toneName] || PING_TONES.bell;
+  const burst = Math.max(...tone.notes.map(n => n.at + n.dur)) + tone.gap;
+  const out = [];
+  for (let r = 0; r < PING_REPEATS[Math.min(2, Math.max(0, level))]; r++) {
+    tone.notes.forEach(n => out.push(Object.assign({}, n, { at: n.at + r * burst })));
   }
-  const base = level === 1 ? 1046.5 : 880;
-  const offsets = level === 1 ? [0, 0.17, 0.34] : [0];
-  offsets.forEach(o => bell(ctx, base, ctx.currentTime + o));
-  duck(level === 1 ? 620 : 380);
+  return out;
+}
+
+function playNote(ctx, n, t0) {
+  if (n.wave === 'bell') { bell(ctx, n.f, t0); return; }
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = n.wave;
+  o.frequency.setValueAtTime(n.f, t0);
+  if (n.to) o.frequency.linearRampToValueAtTime(n.to, t0 + n.dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(n.amp, t0 + 0.008);
+  if (n.wave === 'sine') {
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.dur);
+  } else {
+    /* Square and sawtooth hold their level to the end: they are meant to
+       be hard to miss. */
+    g.gain.setValueAtTime(n.amp, Math.max(t0 + 0.01, t0 + n.dur - 0.02));
+    g.gain.linearRampToValueAtTime(0.0001, t0 + n.dur);
+  }
+  o.connect(g).connect(ctx.destination);
+  o.start(t0);
+  o.stop(t0 + n.dur + 0.03);
+}
+
+/* The vibration for those notes: on for each note (at least 70 ms, so it
+   can be felt), merged where notes touch. Max also fills most of each gap. */
+function vibeFor(notes, vibeName) {
+  const v = VIBES[vibeName] || VIBES.strong;
+  if (!v.amp) return null;
+  const spans = [];
+  notes.forEach((n, i) => {
+    const s = Math.round(n.at * 1000);
+    let e = s + Math.max(70, Math.round(n.dur * 1000));
+    if (vibeName === 'max') {
+      const next = notes[i + 1];
+      e = Math.max(e, next ? Math.round(next.at * 1000) - 40 : e + 150);
+    }
+    const last = spans[spans.length - 1];
+    if (last && s <= last[1] + 20) last[1] = Math.max(last[1], e);
+    else spans.push([s, e]);
+  });
+  const timings = [], amplitudes = [];
+  let t = 0;
+  spans.forEach(([s, e]) => {
+    timings.push(Math.max(0, s - t), e - s);
+    amplitudes.push(0, v.amp);
+    t = e;
+  });
+  return { timings, amplitudes };
+}
+
+function vibrate(pattern) {
+  if (!pattern) return;
+  if (window.girgirVibrate && window.girgirVibrate(pattern.timings, pattern.amplitudes)) return;
+  buzz(pattern.timings);
+}
+
+/* A ping as heard and felt on this phone. Returns how long it lasts (ms). */
+function playPing(level, toneName, vibeName) {
+  const notes = pingTimeline(level, toneName || pingTone);
+  const ctx = audio();
+  if (ctx) {
+    const t0 = ctx.currentTime + 0.03;
+    notes.forEach(n => playNote(ctx, n, t0 + n.at));
+  }
+  vibrate(vibeFor(notes, vibeName || pingVibe));
+  const ms = Math.round(Math.max(...notes.map(n => n.at + n.dur)) * 1000) + 120;
+  duck(ms);
+  return ms;
+}
+
+/* Settings: Ping sound and Vibration, tapped to choose and to try. */
+function renderPingPrefs() {
+  const tones = $('toneChips'), vibes = $('vibeChips');
+  if (tones) {
+    tones.innerHTML = '';
+    Object.entries(PING_TONES).forEach(([key, t]) => {
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(key === pingTone));
+      b.innerHTML = '<span class="chip-ic">' + t.icon + '</span><b>' + t.label + '</b><small>' + t.kind + '</small>';
+      b.onclick = () => { pingTone = key; prefSet(TONE_KEY, key); renderPingPrefs(); playPing(1); };
+      tones.appendChild(b);
+    });
+  }
+  if (vibes) {
+    const row = vibes.closest('.pref');
+    if (row) row.hidden = !(window.girgirVibrate || navigator.vibrate);
+    vibes.innerHTML = '';
+    Object.entries(VIBES).forEach(([key, v]) => {
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(key === pingVibe));
+      b.innerHTML = '<b>' + v.label + '</b>';
+      b.onclick = () => { pingVibe = key; prefSet(VIBE_KEY, key); renderPingPrefs(); vibrate(vibeFor(pingTimeline(1, pingTone), key)); };
+      vibes.appendChild(b);
+    });
+  }
 }
 
 function playRoger() {
@@ -1635,15 +1757,13 @@ function watchWorkerUpdates() {
 }
 
 function receivePing(level, who) {
-  playPing(level);
-  buzz(level >= 2 ? [0, 220, 90, 220, 90, 220, 90, 500]
-     : level === 1 ? [0, 130, 80, 130, 80, 220] : [0, 150]);
+  const ms = playPing(level);
   ui.flash.classList.toggle('urgent', level >= 1);
   ui.flash.classList.toggle('alarm', level >= 2);
   ui.flash.hidden = true;
   void ui.flash.offsetWidth;
   ui.flash.hidden = false;
-  setTimeout(() => { ui.flash.hidden = true; }, level >= 2 ? 1700 : 540);
+  setTimeout(() => { ui.flash.hidden = true; }, Math.max(level >= 2 ? 1700 : 540, ms));
   toast((who ? who + ': ' : '') + (level >= 2 ? 'ALARM' : level === 1 ? 'Urgent ping' : 'Ping'),
         level >= 2 ? 3000 : 2500);
 }
@@ -4306,6 +4426,7 @@ ui.togHalf.onclick = () => {
 function openSheet(on) {
   ui.sheet.hidden = !on;
 }
+renderPingPrefs();
 ui.btnSettings.onclick = () => openSheet(ui.sheet.hidden);
 ui.btnSheetClose.onclick = () => openSheet(false);
 /* Tapping the backdrop closes it; taps inside the card must not. */

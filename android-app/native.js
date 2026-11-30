@@ -126,8 +126,17 @@
   /* The call service follows the channel. */
   let up = false;
   const service = on => !android ? Promise.resolve() : call('CallService', on ? 'start' : 'stop', {
-    text: inCell ? 'In a call over mobile data' : 'In a call over Wi-Fi'
+    text: inCell ? 'Linked over the internet' : 'Linked over Wi-Fi'
   }).catch(() => {});
+
+  /* Pings felt at the chosen strength (Android): the pages hand over a
+     pattern with a strength for each step; true when the app took it. */
+  if (android) {
+    window.girgirVibrate = (timings, amplitudes) => {
+      call('CallService', 'vibrate', { timings, amplitudes }).catch(() => {});
+      return true;
+    };
+  }
   document.addEventListener('girgir:channel', ev => {
     const want = !!(ev.detail && ev.detail.up);
     if (want === up) return;
@@ -277,6 +286,7 @@
      its updates). Android keeps the name and settings. */
   const LATEST = 'https://api.github.com/repos/mottozo-gettingthere/girgir/releases/latest';
   const CHECK_EVERY_MS = 30 * 60 * 1000;
+  const RECHECK_BEFORE_INSTALL_MS = 10 * 60 * 1000;
   const CHECKED_KEY = 'girgir-update-checked';
   const READY_KEY = 'girgir-update-ready';
   const LATER_KEY = 'girgir-update-later';
@@ -328,6 +338,14 @@
 
   async function installUpdate() {
     if (up) return;
+    /* A download from an earlier check can be out of date: a newer build
+       may be out, or Android may refuse that one. Look again first (it
+       fetches only if there is something newer). */
+    const last = Number(store.get(CHECKED_KEY)) || 0;
+    if (Date.now() - last > RECHECK_BEFORE_INSTALL_MS) {
+      store.drop(CHECKED_KEY);
+      await checkUpdate();
+    }
     try {
       const r = await call('Updater', 'install');
       if (r && r.status === 'needs-permission') {
@@ -389,8 +407,16 @@
 
   try {
     cap.addListener('Updater', 'updateStatus', d => {
-      if (d && d.status === 'failed') showBar('The update did not install. Try again later.', 'Retry', installUpdate);
-      else if (d && d.status === 'cancelled') offerUpdate();
+      /* Not installed (refused, or cancelled): look at the releases again
+         before the next try, in case a newer, installable build is out. */
+      if (d && d.status === 'failed') {
+        store.drop(READY_KEY);
+        store.drop(CHECKED_KEY);
+        showBar('The update did not install. Tap Retry to fetch it again.', 'Retry', () => { hideBar(); checkUpdate(); });
+      } else if (d && d.status === 'cancelled') {
+        store.drop(CHECKED_KEY);
+        offerUpdate();
+      }
     });
   } catch (e) {}
   if (android) {
