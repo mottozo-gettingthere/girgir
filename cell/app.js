@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 3;
+const APP_VERSION = 4;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -84,7 +84,7 @@ const ui = {
   btnNext: $('btnNext'), codeText: $('codeText'), btnCopy: $('btnCopy'),
   scanStep: $('scanStep'), scanHint: $('scanHint'), cam: $('cam'),
   camWrap: document.querySelector('.cam-wrap'),
-  pasteText: $('pasteText'), btnPaste: $('btnPaste'),
+  pasteText: $('pasteText'), btnPaste: $('btnPaste'), btnOpenApp: $('btnOpenApp'),
   cancel1: $('btnCancel1'), cancel2: $('btnCancel2'),
   statusText: $('statusText'), liveBanner: $('liveBanner'),
   meterYou: $('meterYou'), meterThem: $('meterThem'),
@@ -2194,7 +2194,9 @@ async function takeStandby(code) {
   return takeOffer(code);
 }
 
+let inviteFrom = '';
 async function joinChannel(prefill, from) {
+  inviteFrom = from || '';
   openScanner('JOIN', prefill
     ? (from ? from + ' invites you to talk.' : 'You are invited to talk.')
     : 'Open the invite link they sent you, or paste it here.', joinWith, prefill || '');
@@ -2582,6 +2584,19 @@ async function openScanner(step, hint, handler, prefill, camera) {
   ui.scanHint.classList.toggle('headline', !!prefill);
   ui.scanHint.classList.toggle('prose', !prefill);
   ui.btnPaste.hidden = false;
+  /* An invite opened in Safari on an iPhone or iPad: offer to carry it into
+     the Girgir app, where a call keeps going with the screen locked. The app
+     answers girgir:// links; without it, Safari stays here and says so. */
+  ui.btnOpenApp.hidden = !(prefill && looksLikeIOS() && !window.GIRGIR_NATIVE);
+  ui.btnOpenApp.onclick = () => {
+    const left = () => { clearTimeout(t); document.removeEventListener('visibilitychange', left); };
+    const t = setTimeout(() => {
+      document.removeEventListener('visibilitychange', left);
+      if (!document.hidden) toast('The Girgir app is not on this device. Tap Join to talk here.', 5000);
+    }, 2000);
+    document.addEventListener('visibilitychange', left);
+    location.href = 'girgir://invite#' + prefill + (inviteFrom ? '~' + encodeURIComponent(inviteFrom) : '');
+  };
   joiningByLink = !!prefill;
   renderBackup();
   ui.btnPasteClip.onclick = () => pasteInto(handler, false);

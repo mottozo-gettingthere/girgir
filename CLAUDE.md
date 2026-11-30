@@ -123,7 +123,13 @@ release is published. The app updates itself from the latest release
 run on a real phone.
 
 **iPhone/iPad app.** `android-app/ios`, opened with `npm run ios` on the
-owner's Mac (Xcode installed). Never built yet. Unknown: whether the call
+owner's Mac (Xcode 27.1). Builds and runs in the iPhone 18 Pro simulator;
+not yet on a real device (the owner tests on a Wi-Fi-only iPad, on an
+iPhone hotspot for mobile data). On iOS, Capacitor's file server answers
+any address without a file name (`cell/`) with the root `index.html`, so
+links inside the app name pages in full (`cell/index.html`). The app
+answers `girgir://invite#<code>` links, which the 5G invite screen in
+Safari offers as *Open in the Girgir app*. Unknown: whether the call
 survives a locked screen; CallKit is the next step if not.
 
 **Next, as discussed with the owner:**
