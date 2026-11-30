@@ -505,3 +505,39 @@
 .tour-ask .pop-title::before { content: '\2713'; }
 .tour-again { width: 100%; font-family: var(--sans) !important; font-size: 16px !important; }
 @media (prefers-reduced-motion: reduce) { .tour-hole, .tour-bar i { transition: none; } }
+
+/* ---- iPad and other wide screens held sideways: the start screen in two
+   columns (where to talk and the household on the left, invite and join on
+   the right), and the household card as a slim row, so nothing is a giant
+   block in a narrow strip down the middle. Phones are unchanged. ---- */
+@media (orientation: landscape) and (min-width: 900px) and (min-height: 560px) {
+  #viewSetup .stack {
+    display: grid; max-width: 960px; min-height: 100%;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "mode    head"
+      "mode    prose"
+      "house   btns"
+      "hx      tools"
+      "backup  tools"
+      "trouble tools"
+      "foot    foot";
+    column-gap: 48px; row-gap: 14px; align-content: center; align-items: start;
+  }
+  #viewSetup .stack > :first-child { margin-top: 0; }
+  #viewSetup .mswitch { grid-area: mode; }
+  #viewSetup .house-card { grid-area: house; padding: 8px 10px 8px 14px; border-radius: 14px; border-width: 1px; }
+  #viewSetup .house-card .house-ic { width: 24px; height: 24px; }
+  #viewSetup .house-card .house-txt b { font-size: 17px; }
+  #viewSetup .house-card .house-txt small { font-size: 13px; }
+  #viewSetup .house-card .btn.small { min-height: 40px; padding: 0 16px; font-size: 15px; }
+  #viewSetup .house-new, #viewSetup .house-leave { grid-area: hx; }
+  #viewSetup .backup { grid-area: backup; }
+  #viewSetup .trouble { grid-area: trouble; }
+  #viewSetup .headline { grid-area: head; margin: 0; }
+  #viewSetup .house-card, #viewSetup .house-new { align-self: center; }
+  #viewSetup .prose { grid-area: prose; margin: 0; }
+  #viewSetup .btn-row { grid-area: btns; }
+  #viewSetup .tools { grid-area: tools; }
+  #viewSetup .ver-foot { grid-area: foot; }
+}
