@@ -2090,3 +2090,72 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 
 /* How to: the "Show me around" button is a button, not a tall box. */
 .tour-again { flex: none !important; height: auto !important; min-height: 52px; padding: 14px 16px; }
+
+/* ---------- The stage (Wi-Fi 0.86, 5G 0.32) ---------- */
+.stage {
+  display: flex; flex-direction: column; gap: 6px; flex: none;
+  border: 1px solid var(--line); border-radius: 14px; background: #0d1417; padding: 6px;
+}
+.stage-tabs { display: flex; align-items: center; gap: 4px; }
+.st-tab {
+  position: relative; width: 40px; height: 32px; border-radius: 10px; padding: 0; cursor: pointer;
+  display: grid; place-items: center; background: transparent; color: var(--dim); border: 1px solid transparent;
+}
+.st-tab svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.st-tab svg .solid { fill: currentColor; stroke: none; }
+.st-tab[aria-selected="true"] { color: var(--rx); background: var(--panel-2); border-color: rgba(79, 182, 163, 0.4); }
+.st-dot { position: absolute; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--tx); }
+.st-share {
+  margin-left: auto; height: 32px; padding: 0 12px 0 10px; border-radius: 999px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(79, 182, 163, 0.12); color: var(--rx); border: 1px solid rgba(79, 182, 163, 0.5);
+  font: 600 13px/1 var(--sans);
+}
+.st-share svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.st-pane { position: relative; height: 112px; }
+.st-pane canvas { display: block; width: 100%; height: 100%; }
+.st-who {
+  position: absolute; left: 8px; top: 4px; font: 600 11px/1.2 var(--mono); letter-spacing: 0.06em;
+  color: var(--dim); pointer-events: none;
+}
+/* The Morse box fills its pane (its own border is the stage's). */
+.st-pane[data-pane="morse"] .kx-phrase-wrap { height: 100%; }
+.st-pane[data-pane="morse"] .kx-phrase { height: 100%; max-height: none !important; border: 0; background: transparent; }
+#viewLive:not(.morse-on) .kx-phrase-wrap { margin-top: 0; }
+/* Music: dots on six lines, a bar under them. */
+.st-pane[data-pane="music"] canvas { height: calc(100% - 30px); }
+.st-music-bar { display: flex; align-items: center; gap: 8px; height: 30px; font: 12px/1.2 var(--sans); color: var(--muted); }
+.st-music-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-mini {
+  height: 26px; padding: 0 10px; border-radius: 999px; cursor: pointer; flex: none;
+  background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); font: 600 12px/1 var(--sans);
+}
+/* Clips and shared things: a row each. */
+.st-clips { height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.st-clip {
+  display: grid; grid-template-columns: 28px auto minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  min-height: 44px; padding: 6px 10px; border-radius: 10px; cursor: pointer; text-decoration: none;
+  background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); font-family: var(--sans);
+}
+.st-clip.shared { grid-template-columns: 28px minmax(0, 1fr) auto; }
+.st-clip b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-clip small { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.st-clip.shared small { color: var(--rx); }
+.st-clip-ic { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(79, 182, 163, 0.15); color: var(--rx); font-size: 12px; }
+.st-clip.me .st-clip-ic { background: rgba(240, 168, 48, 0.15); color: var(--tx); }
+.st-clip.shared .st-clip-ic { background: none; font-size: 20px; }
+.st-wave { display: flex; align-items: center; gap: 2px; height: 28px; min-width: 0; overflow: hidden; }
+.st-wave i { flex: 1 1 0; min-width: 2px; border-radius: 2px; background: rgba(79, 182, 163, 0.35); }
+.st-clip.me .st-wave i { background: rgba(240, 168, 48, 0.35); }
+.st-wave i.on { background: var(--rx); }
+.st-clip.me .st-wave i.on { background: var(--tx); }
+.st-empty { margin: auto; padding: 0 12px; text-align: center; font: 13px/1.4 var(--sans); color: var(--muted); }
+/* Share card: the planned ones are shown, greyed, with "soon". */
+.share-chips .chip.soon { opacity: 0.45; cursor: default; }
+.share-chips .chip small { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--tx); }
+
+/* On the Morse screen the stage is just the message box, filling the room. */
+#viewLive.morse-on .stage { flex: 1 1 0; min-height: 58px; padding: 0; border: 0; background: none; }
+#viewLive.morse-on .stage-tabs { display: none; }
+#viewLive.morse-on .st-pane[data-pane="morse"] { flex: 1 1 0; height: auto; min-height: 0; }
+#viewLive.morse-on .st-pane[data-pane="morse"] .kx-phrase { border: 1px solid var(--line); background: var(--panel-2); }

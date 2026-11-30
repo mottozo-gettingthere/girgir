@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 31;
+const APP_VERSION = 32;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -207,6 +207,7 @@ function goBack() {
   if (ui.sheet && !ui.sheet.hidden) { ui.sheet.hidden = true; return true; }
   if ($('soundSheet') && !$('soundSheet').hidden) { $('soundSheet').hidden = true; return true; }
   if ($('voiceSheet') && !$('voiceSheet').hidden) { $('voiceSheet').hidden = true; return true; }
+  if ($('shareSheet') && !$('shareSheet').hidden) { $('shareSheet').hidden = true; return true; }
   if ($('houseSheet') && !$('houseSheet').hidden) { $('houseSheet').hidden = true; return true; }
   if ($('relinkSheet') && !$('relinkSheet').hidden) { $('relinkSheet').hidden = true; return true; }
   if (ui.morseSheet && !ui.morseSheet.hidden) { ui.btnMorseClose.click(); return true; }
@@ -1330,6 +1331,7 @@ function updateTalk() {
 
 function updateStatus() {
   if (typeof replayWatch === 'function') replayWatch();
+  if (typeof stageTalk === 'function') stageTalk();
   const s = ui.statusText;
   s.classList.remove('tx', 'rx');
   if (live) { s.textContent = "YOU'RE LIVE"; s.classList.add('tx'); }
@@ -1421,7 +1423,8 @@ function wireChannel(channel) {
       updateStatus();
       if (extras.length) { sendMicState(); renderGroup(); }
     }
-    else if (m.t === 'note') playInstrument(String(m.k || ''), Number(m.n) || 0);
+    else if (m.t === 'note') playInstrument(String(m.k || ''), Number(m.n) || 0, cleanList(m.from) || peerName || 'They');
+    else if (m.t === 'loc') takeShared(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
       receivePing(Math.max(0, Math.min(2, lvl)), cleanList(m.from) || (extras.length ? peerName : ''));
@@ -3408,7 +3411,7 @@ function hangUp(byThem) {
    A phone that is a member of one hub can be a hub for others; the links
    form a tree, so nothing loops. */
 const GROUP_MAX = 5;
-const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note']);
+const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'loc']);
 
 function cleanList(v) {
   return clipText(cleanText(v), 40, 160).trim();
@@ -3857,7 +3860,8 @@ function wireExtra(x) {
     }
     else if (m.t === 'name') { x.name = cleanName(m.name); renderGroup(); sendRoster(); }
     else if (m.t === 'hb') sendTo(x, { t: 'hbr', ts: m.ts });
-    else if (m.t === 'note') playInstrument(String(m.k || ''), Number(m.n) || 0);
+    else if (m.t === 'note') playInstrument(String(m.k || ''), Number(m.n) || 0, who);
+    else if (m.t === 'loc') takeShared(m, who);
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
       receivePing(Math.max(0, Math.min(2, lvl)), who);
@@ -3888,6 +3892,7 @@ function showShared(m, who) {
   if (m.t === 'mword') {
     const w = cleanWord(m.w);
     if (!w) return;
+    stageShow('morse', true);
     /* The tones themselves announce it; the toast, for when the keyer is
        closed, waits until the word is whole so it does not give it away. */
     callKeyer.addWord(w, 'them', {
@@ -5385,6 +5390,7 @@ function openCallKeyer(on, switching) {
   /* Morse mode: the call screen folds down to the people, the messages and
      the key, so all three are in view at once. */
   ui.views.live.classList.toggle('morse-on', on);
+  if (typeof stageShow === 'function') stageShow('morse');
   ui.btnMorse.setAttribute('aria-pressed', String(on));
   updateBarMain();
   /* Switching screens keeps a word being keyed going (the middle button
@@ -5857,6 +5863,7 @@ function ownRecStop(drop) {
   try { r.mr.stop(); } catch (e) { /* already stopped */ }
 }
 function paintReplay() {
+  if (typeof renderClips === 'function' && stg.tab === 'clips') renderClips();
   const on = replayOn();
   const b = $('btnReplay');
   if (b) {
@@ -5904,7 +5911,13 @@ function playClip(which) {
   replayEl = a;
   a.onended = a.onerror = () => { if (replayEl === a) { replayEl = null; replaying = ''; paintReplay(); } };
   outputLike(a);
-  a.play().then(() => { replaying = which; paintReplay(); }).catch(() => { replayEl = null; replaying = ''; paintReplay(); });
+  a.play().then(() => {
+    replaying = which;
+    paintReplay();
+    stg.pinnedAt = Date.now();
+    stageShow('clips');
+    requestAnimationFrame(clipProgress);
+  }).catch(() => { replayEl = null; replaying = ''; paintReplay(); });
 }
 if ($('btnReplay')) $('btnReplay').onclick = () => playClip('them');
 if ($('btnReplayMe')) $('btnReplayMe').onclick = () => playClip('me');
@@ -5917,6 +5930,302 @@ if ($('togReplay')) {
   };
 }
 document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) clearReplay(); });
+
+/* ---------------- the stage ----------------
+   One panel under the buttons that follows what is going on: the voice of
+   whoever talks as a 3D ridge of pitches, the Morse messages, the replays
+   (as sound waves) and shared locations, and the notes of Ping instruments
+   as a little music book that can be played back. It switches by itself;
+   a tab tapped by hand stays put for 15 s. Drawing runs only while there is
+   something moving, to spare the battery. */
+const STAGE_PIN_MS = 15000;
+const stg = { tab: '', pinnedAt: 0, frames: [], voiceRaf: 0, quietSince: 0, notes: [], musicRaf: 0, shared: [], playT0: 0 };
+function stageEl(q) { return document.querySelector(q); }
+function stageShow(tab, auto) {
+  if (!$('stage')) return;
+  if (ui.views.live.classList.contains('morse-on')) tab = 'morse';
+  if (auto && stg.tab && stg.tab !== tab && Date.now() - stg.pinnedAt < STAGE_PIN_MS) return;
+  stg.tab = tab;
+  document.querySelectorAll('.st-tab').forEach(b => {
+    const on = b.dataset.tab === tab;
+    b.setAttribute('aria-selected', String(on));
+  });
+  document.querySelectorAll('.st-pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
+  if (tab === 'voice') stageVoiceKick();
+  if (tab === 'clips') { renderClips(); if ($('clipsDot')) $('clipsDot').hidden = true; }
+  if (tab === 'music') stageMusicKick();
+}
+document.querySelectorAll('.st-tab').forEach(b => {
+  b.onclick = () => { stg.pinnedAt = Date.now(); stageShow(b.dataset.tab); };
+});
+function fitCanvas(c) {
+  const r = c.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d));
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  return { w, h, d };
+}
+
+/* Voices: who is talking, and their sound as a ridge of 32 pitch bands that
+   steps back in time (newest at the front). */
+function stageTalker() {
+  if (live && micAnalyser) return { an: micAnalyser, who: 'You', color: '#f0a830' };
+  if (remoteLive && remoteAnalyser) return { an: remoteAnalyser, who: peerTalker || peerName || 'They', color: '#4fb6a3' };
+  const x = joinedExtras().find(x => x.live && x.an);
+  if (x) return { an: x.an, who: x.talker || x.name || 'Someone', color: '#4fb6a3' };
+  return null;
+}
+function stageTalk() {
+  if (live || remoteTalkers().any) stageShow('voice', true);
+  stageVoiceKick();
+}
+function stageVoiceKick() {
+  if (stg.voiceRaf || stg.tab !== 'voice') return;
+  stg.quietSince = 0;
+  stg.voiceRaf = requestAnimationFrame(stageVoiceFrame);
+}
+const STAGE_BANDS = 32, STAGE_DEPTH = 22;
+let stageBuf = null;
+function stageVoiceFrame() {
+  stg.voiceRaf = 0;
+  const c = $('stageVoice');
+  if (!c || stg.tab !== 'voice' || ui.views.live.hidden) return;
+  const t = stageTalker();
+  const band = new Array(STAGE_BANDS).fill(0);
+  if (t) {
+    if (!stageBuf || stageBuf.length !== t.an.frequencyBinCount) stageBuf = new Uint8Array(t.an.frequencyBinCount);
+    t.an.getByteFrequencyData(stageBuf);
+    /* 80 Hz to about 5 kHz, on a curve so the voice's own range fills it. */
+    const hz = (actx && actx.sampleRate || 48000) / 2 / stageBuf.length;
+    for (let i = 0; i < STAGE_BANDS; i++) {
+      const f0 = 80 * Math.pow(5000 / 80, i / STAGE_BANDS), f1 = 80 * Math.pow(5000 / 80, (i + 1) / STAGE_BANDS);
+      let m = 0;
+      for (let k = Math.floor(f0 / hz); k <= Math.ceil(f1 / hz) && k < stageBuf.length; k++) m = Math.max(m, stageBuf[k]);
+      band[i] = m / 255;
+    }
+    stg.quietSince = 0;
+    $('stageWho').textContent = t.who + (t.who === 'You' ? ' · live' : ' · talking');
+    $('stageWho').style.color = t.color;
+  } else if (!stg.quietSince) stg.quietSince = Date.now();
+  stg.frames.unshift({ v: band, color: t ? t.color : (stg.frames[0] && stg.frames[0].color) || '#4fb6a3' });
+  if (stg.frames.length > STAGE_DEPTH) stg.frames.length = STAGE_DEPTH;
+  const { w, h } = fitCanvas(c);
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, w, h);
+  for (let j = stg.frames.length - 1; j >= 0; j--) {
+    const fr = stg.frames[j], depth = j / STAGE_DEPTH;
+    const scale = 1 - depth * 0.45, x0 = w * (1 - scale) / 2, base = h * (0.94 - depth * 0.62);
+    g.beginPath();
+    g.moveTo(x0, base);
+    for (let i = 0; i < STAGE_BANDS; i++) {
+      const x = x0 + (i + 0.5) / STAGE_BANDS * w * scale;
+      g.lineTo(x, base - fr.v[i] * h * 0.55 * scale);
+    }
+    g.lineTo(x0 + w * scale, base);
+    g.closePath();
+    g.fillStyle = '#0d1417';
+    g.fill();
+    g.globalAlpha = 1 - depth * 0.85;
+    g.strokeStyle = fr.color;
+    g.lineWidth = Math.max(1, 2 * (1 - depth));
+    g.stroke();
+    g.globalAlpha = 1;
+  }
+  if (!t && stg.quietSince && Date.now() - stg.quietSince > 1500) {
+    $('stageWho').textContent = stg.frames.length ? 'Quiet' : 'Voices show here as people talk';
+    $('stageWho').style.color = '';
+    return;
+  }
+  stg.voiceRaf = requestAnimationFrame(stageVoiceFrame);
+}
+
+/* Music: each note as a dot, higher notes higher, scrolling left over 8 s;
+   the whole run is kept (up to 300 notes) to play back. */
+const MUSIC_WINDOW = 8000;
+function stageNote(kind, n, who, me) {
+  stg.notes.push({ at: Date.now(), k: kind, n, who: who || '', me: !!me });
+  if (stg.notes.length > 300) stg.notes.splice(0, stg.notes.length - 300);
+  stageShow('music', true);
+  stageMusicKick();
+}
+function stageMusicKick() {
+  const count = $('musicCount');
+  if (count) {
+    const people = new Set(stg.notes.map(x => x.me ? 'you' : x.who)).size;
+    count.textContent = stg.notes.length
+      ? stg.notes.length + ' note' + (stg.notes.length === 1 ? '' : 's') + (people > 1 ? ' · ' + people + ' players' : '')
+      : 'Tap Ping on an instrument (♫) and the notes land here';
+  }
+  if ($('btnMusicPlay')) $('btnMusicPlay').hidden = !stg.notes.length;
+  if ($('btnMusicClear')) $('btnMusicClear').hidden = !stg.notes.length;
+  if (stg.musicRaf || stg.tab !== 'music') return;
+  stg.musicRaf = requestAnimationFrame(stageMusicFrame);
+}
+const NOTE_COLORS = { piano: '#e8f0f2', guitar: '#f0a830', marimba: '#c9a0f0', trumpet: '#f2d872', drums: '#e2574c', clap: '#9cc0f0', cowbell: '#8fe0a8' };
+function stageMusicFrame() {
+  stg.musicRaf = 0;
+  const c = $('stageMusic');
+  if (!c || stg.tab !== 'music' || ui.views.live.hidden) return;
+  const { w, h, d } = fitCanvas(c);
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(36, 52, 59, 0.9)';
+  g.lineWidth = 1;
+  for (let r = 0; r < 6; r++) {
+    const y = h - (r + 0.5) / 6 * h;
+    g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+  }
+  const now = stg.playT0 ? stg.playT0 : Date.now();
+  let moving = false;
+  stg.notes.forEach(x => {
+    const age = now - x.at;
+    if (age < 0 || age > MUSIC_WINDOW) return;
+    moving = true;
+    const px = w - age / MUSIC_WINDOW * w, py = h - (x.n + 0.5) / 6 * h;
+    const fresh = Math.max(0, 1 - age / 400);
+    g.beginPath();
+    g.fillStyle = NOTE_COLORS[x.k] || '#4fb6a3';
+    g.arc(px, py, (5 + fresh * 5) * d, 0, Math.PI * 2);
+    g.fill();
+    if (!x.me) { g.lineWidth = 2 * d; g.strokeStyle = '#4fb6a3'; g.stroke(); }
+  });
+  if (moving) stg.musicRaf = requestAnimationFrame(stageMusicFrame);
+}
+/* Play the last run back here (it is not sent): notes less than 4 s apart
+   belong together. */
+let musicTimers = [];
+if ($('btnMusicPlay')) $('btnMusicPlay').onclick = () => {
+  musicTimers.forEach(clearTimeout);
+  musicTimers = [];
+  if (!stg.notes.length) return;
+  let i = stg.notes.length - 1;
+  while (i > 0 && stg.notes[i].at - stg.notes[i - 1].at < 4000) i--;
+  const run = stg.notes.slice(i), t0 = run[0].at;
+  audio();
+  run.forEach(x => musicTimers.push(setTimeout(() => playInstrument(x.k, x.n), x.at - t0)));
+  toast('Playing ' + run.length + ' notes', 1400);
+};
+if ($('btnMusicClear')) $('btnMusicClear').onclick = () => { stg.notes = []; stageMusicKick(); const c = $('stageMusic'); if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height); };
+
+/* Clips: the replays as sound waves (a bar per slice of the message), and
+   shared locations, newest first. */
+function clipPeaks(clip) {
+  if (clip.peaks || clip.peaking) return;
+  clip.peaking = true;
+  fetch(clip.url).then(r => r.arrayBuffer()).then(b => audio().decodeAudioData(b)).then(buf => {
+    const data = buf.getChannelData(0), bars = 48, step = Math.floor(data.length / bars) || 1;
+    const p = [];
+    for (let i = 0; i < bars; i++) {
+      let m = 0;
+      for (let k = i * step; k < (i + 1) * step && k < data.length; k++) m = Math.max(m, Math.abs(data[k]));
+      p.push(m);
+    }
+    const top = Math.max(0.05, ...p);
+    clip.peaks = p.map(v => v / top);
+    renderClips();
+  }).catch(() => { clip.peaks = []; });
+}
+function renderClips() {
+  const box = $('stageClips');
+  if (!box) return;
+  box.innerHTML = '';
+  const rows = [];
+  if (lastMsg) rows.push({ kind: 'them', clip: lastMsg, label: lastMsg.who || 'Them' });
+  if (lastOwn) rows.push({ kind: 'me', clip: lastOwn, label: 'Mine' + (lastOwn.voice && lastOwn.voice !== 'off' ? ' ' + voiceInfo(lastOwn.voice).face : '') });
+  rows.forEach(r => {
+    const row = document.createElement('button');
+    row.className = 'st-clip ' + r.kind + (replaying === r.kind ? ' playing' : '');
+    row.setAttribute('aria-label', (replaying === r.kind ? 'Stop ' : 'Play ') + r.label);
+    const ic = document.createElement('span');
+    ic.className = 'st-clip-ic';
+    ic.textContent = replaying === r.kind ? '■' : '▶';
+    const name = document.createElement('b');
+    name.textContent = r.label;
+    const wave = document.createElement('span');
+    wave.className = 'st-wave';
+    (r.clip.peaks || []).forEach((v, i) => {
+      const bar = document.createElement('i');
+      bar.style.height = Math.max(8, Math.round(v * 100)) + '%';
+      bar.dataset.i = i;
+      wave.append(bar);
+    });
+    if (!r.clip.peaks) clipPeaks(r.clip);
+    const secs = document.createElement('small');
+    secs.textContent = Math.max(1, Math.round(r.clip.ms / 1000)) + ' s';
+    row.append(ic, name, wave, secs);
+    row.onclick = () => playClip(r.kind);
+    box.append(row);
+  });
+  stg.shared.slice().reverse().forEach(s => {
+    const a = document.createElement('a');
+    a.className = 'st-clip shared';
+    a.href = 'https://maps.google.com/?q=' + s.lat.toFixed(6) + ',' + s.lng.toFixed(6);
+    a.target = '_blank';
+    a.rel = 'noopener';
+    const ic = document.createElement('span');
+    ic.className = 'st-clip-ic';
+    ic.textContent = '\u{1F4CD}';
+    const name = document.createElement('b');
+    name.textContent = (s.me ? 'Your location' : s.who + '’s location');
+    const when = document.createElement('small');
+    const mins = Math.round((Date.now() - s.at) / 60000);
+    when.textContent = (mins < 1 ? 'just now' : mins + ' min ago') + ' · Open in Maps';
+    a.append(ic, name, when);
+    box.append(a);
+  });
+  if (!box.children.length) {
+    const p = document.createElement('p');
+    p.className = 'st-empty';
+    p.textContent = 'Replays of the last messages, and anything shared, show here.';
+    box.append(p);
+  }
+}
+/* While a replay plays, its sound wave lights up as it goes. */
+function clipProgress() {
+  if (!replayEl || !replaying) return;
+  const clip = replaying === 'me' ? lastOwn : lastMsg;
+  const row = document.querySelector('.st-clip.' + replaying + ' .st-wave');
+  if (clip && row) {
+    const done = Math.min(1, (replayEl.currentTime * 1000) / clip.ms);
+    row.querySelectorAll('i').forEach(b => b.classList.toggle('on', Number(b.dataset.i) / 48 <= done));
+  }
+  requestAnimationFrame(clipProgress);
+}
+
+/* Share: a location goes to everyone and opens in their maps app. The
+   rest are planned (see CLAUDE.md). */
+function openShare(on) { if ($('shareSheet')) $('shareSheet').hidden = !on; }
+if ($('btnStageShare')) $('btnStageShare').onclick = () => openShare(true);
+if ($('btnShareClose')) $('btnShareClose').onclick = () => openShare(false);
+if ($('shareSheet')) $('shareSheet').addEventListener('click', e => { if (e.target === $('shareSheet')) openShare(false); });
+if ($('shareLoc')) $('shareLoc').onclick = () => {
+  if (!anyLinkOpen()) { toast('Not linked'); return; }
+  if (!navigator.geolocation) { pop('No location here', 'This phone cannot share where it is.', 'err'); return; }
+  toast('Finding where you are…', 2500);
+  navigator.geolocation.getCurrentPosition(p => {
+    const lat = p.coords.latitude, lng = p.coords.longitude;
+    sendAll({ t: 'loc', lat, lng, acc: Math.round(p.coords.accuracy || 0) });
+    takeShared({ lat, lng }, 'You', true);
+    openShare(false);
+    toast('Location sent', 1600);
+  }, err => {
+    pop('Location not shared', err && err.code === 1 ? 'Girgir is not allowed to see your location. Allow it in the phone’s settings for Girgir, then try again.' : 'Could not find where you are. Try again outside or with Wi-Fi on.', 'err');
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
+};
+function takeShared(m, who, me) {
+  const lat = Number(m.lat), lng = Number(m.lng);
+  if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
+  stg.shared.push({ lat, lng, who: who || 'Someone', me: !!me, at: Date.now() });
+  if (stg.shared.length > 10) stg.shared.shift();
+  if (!me) { buzz([0, 40, 60, 40]); toast('\u{1F4CD} ' + who + ' shared a location', 3000); }
+  stg.pinnedAt = 0;
+  stageShow('clips', true);
+  if (stg.tab !== 'clips' && $('clipsDot')) $('clipsDot').hidden = false;
+  renderClips();
+}
+document.addEventListener('girgir:channel', ev => {
+  if (ev.detail && ev.detail.up) { if (!stg.tab) stageShow('voice'); return; }
+  stg.notes = []; stg.shared = []; stg.frames = []; stg.tab = ''; stg.pinnedAt = 0;
+});
 
 /* The middle of the call bar: the Morse key on the voice screen, the talk
    button on the Morse screen. Swiping it up switches screens; the lever
@@ -5966,7 +6275,7 @@ function switchCallScreen() {
     asTalk = morseScreen();
     audio();
     if (asTalk) talkDown();
-    else if (callKeyer) callKeyer.keyDown();
+    else if (callKeyer) { callKeyer.keyDown(); stageShow('morse', true); }
     b.classList.add('pressed');
   });
   b.addEventListener('pointermove', e => {
@@ -6037,7 +6346,7 @@ ui.ping.addEventListener('pointerdown', e => {
     const r = ui.ping.getBoundingClientRect();
     const n = Math.max(0, Math.min(5, Math.floor((1 - (e.clientY - r.top) / r.height) * 6)));
     audio();
-    playInstrument(pingKind, n);
+    playInstrument(pingKind, n, 'You', true);
     if (anyLinkOpen()) sendAll({ t: 'note', k: pingKind, n });
     pingRipple('note');
     return;
@@ -6125,10 +6434,12 @@ function instEnv(g, t, attack, peak, decay) {
   g.gain.exponentialRampToValueAtTime(peak, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
 }
-function playInstrument(kind, n) {
+function playInstrument(kind, n, who, me) {
   const k = PING_KINDS.find(x => x.id === kind);
-  if (!k || k.id === 'ping' || speakerOff || phoneBusy) return;
+  if (!k || k.id === 'ping') return;
   n = Math.max(0, Math.min(5, n | 0));
+  if (who !== undefined && typeof stageNote === 'function') stageNote(kind, n, who, me);
+  if (speakerOff || phoneBusy) return;
   const ctx = audio();
   if (!ctx) return;
   const t = ctx.currentTime + 0.005;

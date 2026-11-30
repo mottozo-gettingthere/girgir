@@ -354,6 +354,12 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **The stage** (Wi-Fi 0.86, 5G 0.32): one panel under the talk button that
+  follows the call: a 3D picture of the voice of whoever talks, the Morse
+  messages, replays drawn as sound waves, and the notes of Ping instruments
+  (play them back). **Share** sends your location to everyone (opens in
+  their maps app); photos, files and more come next.
+
 - **Help that fits the call** (Wi-Fi 0.85, 5G 0.31): the ? on the call
   screen opens a neat card with a picture and a line for each button, like
   the Morse key's ?, with *Show me around* and *More help*.

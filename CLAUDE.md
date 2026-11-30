@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 85).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 86).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 31, shown "5G 0.31"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 32, shown "5G 0.32"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -646,6 +646,30 @@ share `.help-dl` (a 48 px picture column, rows divided by a faint line);
 the keying card's keys are emoji too. Every small round button (`?`, ♫,
 ↺; `.corner-q`) has one look: 28 px, teal ring, soft shadow. On How to,
 *Show me around* is a normal button again (`.tour-again`).
+
+**The stage (Wi-Fi 0.86, 5G 0.32).** The owner's idea: one panel between
+the talk button and the bar that changes with what is happening. `#stage`
+(stage section in both `app.js`, `stg`) has tabs Voices · Morse · Clips ·
+Music and a Share button, and switches by itself (`stageShow(tab, true)`;
+a tab tapped by hand stays 15 s, `STAGE_PIN_MS`):
+- **Voices** (`stageVoiceFrame`): the talker's sound as a 3D ridge, 32
+  pitch bands (80 Hz-5 kHz) by 22 steps back in time, amber for you, teal
+  for others, from `micAnalyser` / `remoteAnalyser` / `x.an`. Draws only
+  while someone talks and 1.5 s after (battery).
+- **Morse**: the message box (`#callPhrase` lives in this pane; on the
+  Morse screen the stage is only this box, filling the room).
+- **Clips**: the replays as sound waves (`clipPeaks` decodes the clip; the
+  bars light up as it plays) and shared locations ("Open in Maps").
+- **Music**: Ping instrument notes as dots on six lines scrolling over
+  8 s (`stageNote`, from `playInstrument(kind, n, who, me)`), with *Play
+  back* (the last run, notes under 4 s apart; here only) and *Clear*.
+- **Share** (`#shareSheet`): **Location** works now: `geolocation` →
+  `{t: 'loc', lat, lng, acc}` to everyone (relayed in hub mode), shown in
+  Clips with a Google Maps link that opens the maps app. The Android app
+  asks for location (manifest: ACCESS_COARSE/FINE_LOCATION, asked only when
+  sharing). **iOS app: needs `NSLocationWhenInUseUsageDescription` in
+  `ios/App/App/Info.plist`** (Mac session). Live location, photo, video,
+  file, voice note and contact show greyed with "soon" (planned features).
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The
