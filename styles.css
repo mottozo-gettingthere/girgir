@@ -1358,3 +1358,81 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 .kx-chip .done, .kx-chip .left { font-size: 10px; letter-spacing: 1px; line-height: 1.1; }
 .kx-chip .left { margin-left: 0; }
 .kx-chip.now .left { font-size: 8px; letter-spacing: 0.04em; }
+
+/* ---- The Morse message box: neat, grows to about five lines, then
+   scrolls; each line has room under its letters for their dots and
+   dashes, so nothing spills out of the box. ---- */
+.kx-phrase {
+  max-height: 176px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+  line-height: 2.2; padding: 6px 12px 12px; box-sizing: border-box;
+  scrollbar-width: thin;
+}
+.kx-phrase .empty { display: block; padding: 6px 0; line-height: 1.5; font-size: 13px; }
+/* "The message box is full." with Clear, under the box. */
+.kx-full {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 6px; padding: 8px 10px 8px 12px; border-radius: 10px;
+  background: rgba(240, 168, 48, 0.08); border: 1px solid rgba(240, 168, 48, 0.45);
+  font-family: var(--sans); font-size: 14px; color: var(--fg);
+}
+.kx-full[hidden] { display: none; }
+.kx-full .btn.small { flex: none; min-height: 36px; padding: 6px 14px; }
+/* A word hidden for guessing by ear: a box in its colour, letters and
+   their dots and dashes out of sight until it is tapped again. */
+.kx-w.kx-masked {
+  border-radius: 5px; background: color-mix(in srgb, var(--ink) 20%, transparent);
+  outline: 1px dashed color-mix(in srgb, var(--ink) 60%, transparent); outline-offset: -1px;
+}
+.kx-w.kx-masked .tx-ch { color: transparent !important; text-shadow: none !important; }
+.kx-w.kx-masked [data-sy]::after, .kx-w.kx-masked.tx-live::after { display: none; }
+
+/* The call bar without Relink (it is at the top right in a call):
+   Morse, + Person, End, Settings. */
+.callbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.relink-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.relink-btn[hidden], #btnSettings[hidden] { display: none; }
+
+/* Cancel: a proper button, amber, easy to see and to hit (it was faint
+   underlined text). */
+#btnCancel1, #btnCancel2 {
+  align-self: stretch; width: 100%; min-height: 56px; margin-top: 6px;
+  padding: 14px 16px; border: 0; border-radius: 12px; cursor: pointer;
+  background: var(--tx); color: #1f1600; text-decoration: none;
+  font-family: var(--mono); font-size: 17px; font-weight: 700; letter-spacing: 0.06em;
+  box-shadow: 0 6px 18px rgba(240, 168, 48, 0.18);
+}
+#btnCancel1:active, #btnCancel2:active { transform: translateY(1px); filter: brightness(0.94); }
+
+/* Keep the brand on one line next to the back arrow and the pill. */
+.bar .brand { white-space: nowrap; flex: 0 1 auto; min-width: 0; }
+.bar .brand > span:last-child { white-space: nowrap; }
+
+/* ---- The tour of the call screen ---- */
+.tour { position: fixed; inset: 0; z-index: 70; }
+.tour-hole {
+  position: fixed; border-radius: 16px; border: 2px solid var(--rx);
+  box-shadow: 0 0 0 200vmax rgba(4, 7, 8, 0.74), 0 0 18px rgba(79, 182, 163, 0.5);
+  transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease;
+  pointer-events: none;
+}
+.tour-card {
+  position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  max-width: 460px; margin: 0 auto; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 16px 16px 14px; border-radius: 18px;
+  background: var(--panel-2); border: 2px solid var(--rx);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55); font-family: var(--sans);
+}
+.tour.card-top .tour-card { bottom: auto; top: calc(70px + env(safe-area-inset-top, 0px)); }
+.tour-x { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; }
+.tour-bar { height: 6px; margin-right: 44px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.tour-bar i { display: block; height: 100%; width: 0; background: var(--rx); border-radius: 99px; transition: width .25s ease; }
+.tour-n { font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: var(--dim); }
+.tour-title { font-size: 21px; font-weight: 700; color: var(--fg); }
+.tour-text { margin: 0; font-size: 17px; line-height: 1.45; color: var(--fg); }
+.tour-btns { display: flex; gap: 10px; margin-top: 4px; }
+.tour-btns .btn { flex: 1; min-height: 50px; font-size: 16px; }
+.tour-btns .btn[hidden] { display: none; }
+.tour-ask .pop-title::before { content: '\2713'; }
+.tour-again { width: 100%; font-family: var(--sans) !important; font-size: 16px !important; }
+@media (prefers-reduced-motion: reduce) { .tour-hole, .tour-bar i { transition: none; } }

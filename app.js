@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 67;
+const APP_VERSION = 72;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -30,7 +30,7 @@ const LAST_KEY = 'girgir-last';
    vibration, the floating talk button) and the app's update notes. They
    hold no call data. Without them every launch in this mode forgot them. */
 const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
-  'girgir-morse-sort', 'girgir-morse-show',
+  'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
   'girgir-update-checked', 'girgir-update-ready'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
@@ -165,6 +165,9 @@ function show(name) {
   Object.entries(ui.views).forEach(([k, v]) => { v.hidden = (k !== name); });
   /* The back arrow, top left, on every screen but the start and the call. */
   if (ui.btnBack) ui.btnBack.hidden = name === 'setup' || name === 'live';
+  /* In a call, Relink takes the top right; Settings is in the bar below. */
+  if (ui.btnRelink) ui.btnRelink.hidden = name !== 'live';
+  if (ui.btnSettings) ui.btnSettings.hidden = name === 'live';
 }
 
 /* One step back: the top-left arrow, and Android's back button (through
@@ -172,6 +175,9 @@ function show(name) {
    on the start screen or in a call there is not, and the app then just
    goes to the background (a call keeps going). */
 function goBack() {
+  if (tourBox) { closeTour(); return true; }
+  const ask = document.querySelector('.tour-ask');
+  if (ask) { ask.remove(); return true; }
   if (ui.pop && !ui.pop.hidden) { closePop(); return true; }
   if (ui.sheet && !ui.sheet.hidden) { ui.sheet.hidden = true; return true; }
   if (ui.morseSheet && !ui.morseSheet.hidden) { ui.btnMorseClose.click(); return true; }
@@ -1283,7 +1289,17 @@ let stayLinked = true;
    it opens only to talk, and other apps (calls, voice notes, the camera)
    can use it the rest of the time. */
 const appKeepsAlive = !!window.GIRGIR_KEEPS_ALIVE;
-function holdMicForBackground() { return stayLinked && !appKeepsAlive; }
+/* With the floating talk button on, though, the microphone is kept ready
+   during a link (muted until the button is held): Android does not let an
+   app in the background start the microphone, so pressing the button from
+   another app would send silence. A phone call still lets it go. */
+function bubbleOn() { return !!(window.girgirBubbleOn && window.girgirBubbleOn()); }
+function holdMicForBackground() { return appKeepsAlive ? bubbleOn() : stayLinked; }
+document.addEventListener('girgir:bubble', () => {
+  if (!channelUp) return;
+  if (holdMicForBackground() && !phoneBusy) acquireMic().catch(() => {});
+  else if (!live) scheduleMicRelease();
+});
 
 /* A phone call (ringing or talking) pauses Girgir: nothing is sent, nothing
    plays, the microphone is let go, and the others see this phone as away.
@@ -1717,6 +1733,10 @@ function showUpdate(latest) {
 
 async function checkVersion() {
   ui.verNow.textContent = verText(APP_VERSION);
+  /* In the app the pages come with the app, and updates come as a whole
+     new app (its own card). The website's check would compare against files
+     it cannot replace, and nag for ever. */
+  if (window.GIRGIR_NATIVE) { ui.verLatest.textContent = ''; ui.updateBar.hidden = true; return; }
   if (!navigator.onLine) { ui.verLatest.textContent = ' \u00b7 offline'; return; }
   try {
     const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1754,7 +1774,7 @@ function watchWorkerUpdates() {
       const sw = reg.installing;
       if (!sw) return;
       sw.addEventListener('statechange', () => {
-        if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+        if (sw.state === 'installed' && navigator.serviceWorker.controller && !window.GIRGIR_NATIVE) {
           ui.updateText.textContent = 'A new version is ready. Update to use it.';
           ui.updateBar.hidden = false;
         }
@@ -1789,6 +1809,109 @@ function sendPing(level) {
   setTimeout(() => ui.ping.classList.remove('sent'), 400);
   if (level >= 2) toast('Alarm sent', 2200);
 }
+
+/* ---------------- the tour ---------------- */
+
+/* The first time a call links up, Girgir offers a short tour of the call
+   screen instead of a tip every time: one button lit at a time, a line on
+   what it does, Back / Next and a progress bar. After that a link-up is a
+   quiet "Connected". The How to page can start it again. */
+const TOUR_KEY = 'girgir-tour';
+let tourBox = null, tourStep = 0, tourSteps = [];
+
+function tourList() {
+  const relinkText = $('relinkSheet')
+    ? 'Someone dropped out? This shows a QR code and a link that bring them back.'
+    : 'If the link drops, tap here to link up again.';
+  return [
+    ['#talkBtn', 'Hold to talk', 'Hold the big button while you speak, and let go when you are done. They hear a short beep when you finish.'],
+    ['#viewLive .modes', 'Hold, Latch or Open', 'Hold: talk while pressed. Latch: tap on, tap off. Open: always on, best with earphones.'],
+    ['#pingBtn', 'Ping', 'Tap to get their attention. Hold for an urgent ping. Hold 5 seconds, or tap 10 times, for the alarm.'],
+    ['#btnMorse', 'Morse', 'Send a message in dots and dashes. It appears on their screen as you key it.'],
+    ['#btnAdd', '+ Person', 'Bring someone else into this call.'],
+    ['#btnRelink', 'Relink', relinkText],
+    ['#btnBarSettings', 'Settings', 'Your name, the ping sound, vibration and the floating talk button.'],
+    ['#btnHangup', 'End', 'Leaves the call. That is the tour: How to can show it again.']
+  ].map(([sel, title, text]) => ({ el: document.querySelector(sel), title, text }))
+   .filter(s => s.el && !s.el.hidden && s.el.offsetParent !== null);
+}
+
+/* The first link-up: ask. Later ones: just a quiet note. */
+function firstLinkTip() {
+  if (prefGet(TOUR_KEY, '')) { toast('Connected', 1800); return; }
+  prefSet(TOUR_KEY, 'offered');
+  const box = document.createElement('div');
+  box.className = 'pop tour-ask';
+  box.dataset.kind = 'ok';
+  box.innerHTML = '<div class="pop-card"><b class="pop-title">Connected</b>' +
+    '<p class="pop-text">New to Girgir? A quick tour shows what each button does.</p>' +
+    '<div class="tour-btns"><button class="btn" data-a="no">No thanks</button>' +
+    '<button class="btn primary" data-a="yes">Show me around</button></div></div>';
+  box.querySelector('[data-a="no"]').onclick = () => box.remove();
+  box.querySelector('[data-a="yes"]').onclick = () => { box.remove(); startTour(); };
+  document.body.appendChild(box);
+}
+
+function startTour() {
+  closeTour();
+  tourSteps = tourList();
+  if (!tourSteps.length) return;
+  tourStep = 0;
+  tourBox = document.createElement('div');
+  tourBox.className = 'tour';
+  tourBox.setAttribute('role', 'dialog');
+  tourBox.setAttribute('aria-label', 'Tour of the call screen');
+  tourBox.innerHTML = '<div class="tour-hole"></div><div class="tour-card">' +
+    '<button class="icon-btn tour-x" aria-label="Skip the tour">×</button>' +
+    '<div class="tour-bar"><i></i></div><span class="tour-n"></span>' +
+    '<b class="tour-title"></b><p class="tour-text"></p>' +
+    '<div class="tour-btns"><button class="btn" data-a="back">Back</button>' +
+    '<button class="btn primary" data-a="next">Next</button></div></div>';
+  tourBox.querySelector('.tour-x').onclick = closeTour;
+  tourBox.querySelector('[data-a="back"]').onclick = () => showTourStep(tourStep - 1);
+  tourBox.querySelector('[data-a="next"]').onclick = () => {
+    if (tourStep >= tourSteps.length - 1) { prefSet(TOUR_KEY, 'done'); closeTour(); return; }
+    showTourStep(tourStep + 1);
+  };
+  document.body.appendChild(tourBox);
+  showTourStep(0);
+}
+
+function showTourStep(i) {
+  if (!tourBox) return;
+  tourStep = Math.max(0, Math.min(tourSteps.length - 1, i));
+  const s = tourSteps[tourStep];
+  const n = tourSteps.length;
+  tourBox.querySelector('.tour-title').textContent = s.title;
+  tourBox.querySelector('.tour-text').textContent = s.text;
+  tourBox.querySelector('.tour-n').textContent = (tourStep + 1) + ' of ' + n;
+  tourBox.querySelector('.tour-bar i').style.width = Math.round((tourStep + 1) / n * 100) + '%';
+  tourBox.querySelector('[data-a="back"]').hidden = tourStep === 0;
+  tourBox.querySelector('[data-a="next"]').textContent = tourStep === n - 1 ? 'Done' : 'Next';
+  try { s.el.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) { /* old browser */ }
+  requestAnimationFrame(() => {
+    if (!tourBox) return;
+    const r = s.el.getBoundingClientRect();
+    const pad = 6;
+    const hole = tourBox.querySelector('.tour-hole');
+    hole.style.left = (r.left - pad) + 'px';
+    hole.style.top = (r.top - pad) + 'px';
+    hole.style.width = (r.width + pad * 2) + 'px';
+    hole.style.height = (r.height + pad * 2) + 'px';
+    /* The card goes where the lit button is not. */
+    tourBox.classList.toggle('card-top', r.top + r.height / 2 > innerHeight / 2);
+  });
+}
+
+function closeTour() {
+  if (tourBox) { tourBox.remove(); tourBox = null; }
+}
+
+if ($('btnTourAgain')) $('btnTourAgain').onclick = () => {
+  if (channelUp) { show('live'); setTimeout(startTour, 120); return; }
+  prefSet(TOUR_KEY, '');
+  pop('Tour', 'It starts the next time you link up with someone.', 'ok');
+};
 
 /* ---------------- peer connection ---------------- */
 
@@ -2369,7 +2492,7 @@ function goLive() {
   if (!ui.views.live.hidden) return;
   stopScanner();
   show('live');
-  pop('Connected', 'Hold the big button to talk.', 'ok');
+  firstLinkTip();
   setMode(mode);
   updateTalk();
   updateStatus();
@@ -3852,6 +3975,9 @@ function closeDrill() {
    The phrase lives in memory only: it is gone when the call ends, practice is
    closed or the page goes away. Nothing is written anywhere. */
 const PHRASE_MAX = 80;
+/* At this many entries the message box asks to be cleared. */
+const PHRASE_SOFT = 60;
+const GUIDE_ORDER_KEY = 'girgir-morse-guide';
 const WORD_MAX = 40;
 
 let freeKeyer = null, callKeyer = null;
@@ -3886,10 +4012,19 @@ function makeKeyer(root, opts) {
      out of the way. All turns the three on, or back to letters only. */
   const row = el('div', 'kx-row');
   const sets = { Letters: true, Numbers: false, Punctuation: false };
+  /* The letters button goes round: easiest first, then A–Z, then off. */
+  let letterOrder = prefGet(GUIDE_ORDER_KEY, 'easy') === 'az' ? 'az' : 'easy';
   const setBtns = [['Letters', 'abc'], ['Numbers', '123'], ['Punctuation', '.,?']].map(([k, label]) => {
     const b = el('button', 'tog tiny', label);
     b.setAttribute('aria-label', 'Show ' + k.toLowerCase() + ' in the guide');
-    b.onclick = () => { sets[k] = !sets[k]; render(); };
+    b.onclick = () => {
+      if (k !== 'Letters') { sets[k] = !sets[k]; render(); return; }
+      if (sets.Letters && letterOrder === 'easy') letterOrder = 'az';
+      else if (sets.Letters) sets.Letters = false;
+      else { sets.Letters = true; letterOrder = 'easy'; }
+      prefSet(GUIDE_ORDER_KEY, letterOrder);
+      render();
+    };
     row.append(b);
     return [k, b];
   });
@@ -3933,7 +4068,7 @@ function makeKeyer(root, opts) {
     ['short pause', 'Letter lands', 'A brief stop turns the dots and dashes into a letter.'],
     ['long pause', 'Word goes', 'About 2½ s of quiet sends it, like the longer gap between words in real Morse. With Auto off, press ' + doneName + '.'],
     ['– · · · –', '¶ New sentence', 'On its own this is BT, the operator\'s break sign. Starts a new line' + (opts.onWord ? ' on both phones' : '') + '. Inside a word it is still =.'],
-    ['tap a word · ▶', 'Hear it again', 'Letters come back one at a time, each sharpening while its tone plays. Tap a letter you are keying for just that one; ▶ plays the whole sentence.'],
+    ['tap a word', 'Guess it by ear', 'A tap hides the word and plays it; guess, then tap again to see it. ▶ plays the whole sentence; tap a letter you are keying to hear just that one.'],
     ['abc 123 .,?', 'Guide only', 'Choose what the guide suggests. Every character decodes either way.']
   ].forEach(([k, what, why]) => {
     const dt = el('dt', null, k);
@@ -3944,6 +4079,15 @@ function makeKeyer(root, opts) {
   how.append(dl);
 
   root.append(panel, row, key, actions, how);
+
+  /* The message box grows, then scrolls; near its limit it asks to be
+     cleared (past the limit the oldest words go). */
+  const fullBar = el('div', 'kx-full');
+  fullBar.hidden = true;
+  const fullClear = el('button', 'btn small', 'Clear');
+  fullClear.onclick = () => clearPhrase(true);
+  fullBar.append(el('span', null, 'The message box is full.'), fullClear);
+  if (opts.phraseEl && opts.phraseEl.parentNode) opts.phraseEl.after(fullBar);
 
   let syms = '', word = '', phrase = [], note = '';
   let downAt = 0, gapTimer = 0, wordTimer = 0, clearArmed = 0;
@@ -4003,6 +4147,7 @@ function makeKeyer(root, opts) {
     const guideOn = Object.values(sets).some(Boolean);
     panel.classList.toggle('no-guide', !guideOn);
     setBtns.forEach(([k, b]) => b.setAttribute('aria-pressed', String(sets[k])));
+    setBtns[0][1].textContent = sets.Letters ? (letterOrder === 'az' ? 'abc · A–Z' : 'abc · easy') : 'abc';
     togAll.setAttribute('aria-pressed', String(Object.values(sets).every(Boolean)));
     togAuto.setAttribute('aria-pressed', String(autoSpace));
 
@@ -4011,7 +4156,9 @@ function makeKeyer(root, opts) {
     /* Keying a number with numbers switched off still works; the guide just
        follows along once nothing in the chosen set fits. */
     if (!cands.length) cands = Object.keys(MORSE).filter(k => MORSE[k].indexOf(syms) === 0);
-    cands.sort((a, b) => MORSE[a].length - MORSE[b].length || order.indexOf(a) - order.indexOf(b));
+    cands.sort(letterOrder === 'az'
+      ? (a, b) => order.indexOf(a) - order.indexOf(b)
+      : (a, b) => morseEase(MORSE[a]) - morseEase(MORSE[b]) || order.indexOf(a) - order.indexOf(b));
 
     nextEl.textContent = '';
     if (note) {
@@ -4064,8 +4211,16 @@ function makeKeyer(root, opts) {
       } else {
         const b = el('button', 'kx-w ' + e.who);
         txFill(b, e.w);
-        b.setAttribute('aria-label', (e.who === 'them' ? 'their word ' : 'your word ') + e.w + ', tap to hear it');
-        b.onclick = () => replay([e]);
+        const whose = e.who === 'them' ? 'their word' : 'your word';
+        b.setAttribute('aria-label', whose + ' ' + e.w + ', tap to hide it and hear it');
+        /* Guessing by ear: a tap hides the word and plays it; another tap
+           shows it again. */
+        b.onclick = () => {
+          e.masked = !e.masked;
+          b.classList.toggle('kx-masked', e.masked);
+          b.setAttribute('aria-label', e.masked ? whose + ', hidden: tap to see it' : whose + ' ' + e.w + ', tap to hide it and hear it');
+          if (e.masked) replay([e]);
+        };
         e.nodes = [b, document.createTextNode(' ')];
       }
       if (e.queued) e.nodes.forEach(n => n.nodeType === 1 && n.classList.add('tx-queued'));
@@ -4112,7 +4267,10 @@ function makeKeyer(root, opts) {
     let i = 0;
     while (i < want.length && kids[i] === want[i]) i++;
     while (kids.length > i) p.lastChild.remove();
+    const added = i < want.length;
     for (; i < want.length; i++) p.append(want[i]);
+    if (added) p.scrollTop = p.scrollHeight;
+    fullBar.hidden = phrase.length < PHRASE_SOFT;
     if (opts.onPhrase) opts.onPhrase(phrase.length);
     /* The hint line depends on the phrase too (BT only after a word). */
     if (!syms) render();
@@ -4478,12 +4636,12 @@ document.addEventListener('keydown', e => {
 
 freeKeyer = makeKeyer(ui.freeKeyer, {
   doneLabel: 'Word done',
-  emptyText: 'Finished words build up here. Tap one to hear it.',
+  emptyText: 'Finished words build up here. Tap one to hide it and guess it by ear.',
   phraseEl: ui.freePhrase
 });
 callKeyer = makeKeyer(ui.callKeyer, {
   doneLabel: 'Send word',
-  emptyText: 'Finished words show here on both phones: yours amber, theirs teal.',
+  emptyText: 'Words show here on both phones: yours amber, theirs teal. Tap one to guess it by ear.',
   phraseEl: ui.callPhrase,
   onWord: w => sendAll({ t: 'mword', w }),
   onClear: () => sendAll({ t: 'mclear' }),

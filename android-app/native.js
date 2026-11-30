@@ -39,11 +39,16 @@
      Wi-Fi page, so cell/ would show Wi-Fi mode. */
   const cellUrl = inCell ? 'index.html' : 'cell/index.html';
   /* A two-way code (E1...) or a one-link invite (P1...). */
-  const hasCode = url => /#(E1[OA][DZP]|P1[A-Za-z0-9_-]{22}|H1[A-Za-z0-9_-]{22})/.test(String(url || ''));
+  /* An invite or reply in a link: after # on the web address, or in the
+     path of a girgir://invite/<code> link (Chrome hands invites to the app
+     that way). Returns '#<code>~<name>' or ''. */
+  const CODE_RE = /(E1[OA][DZP][A-Za-z0-9_-]{16,}|P1[A-Za-z0-9_-]{22}|H1[A-Za-z0-9_-]{22})(~[^#&?\s/]*)?/;
+  const codeHash = url => { const m = CODE_RE.exec(String(url || '')); return m ? '#' + m[1] + (m[2] || '') : ''; };
+  const hasCode = url => !!codeHash(url);
   /* A household links up over the internet, so with one the app opens in
      Internet mode whenever the internet answers, Wi-Fi or not. */
   const hasHouse = () => { try { return !!localStorage.getItem('girgir5g-house'); } catch (e) { return false; } };
-  const hashOf = url => String(url).slice(String(url).indexOf('#'));
+  const hashOf = url => codeHash(url);
 
   try {
     localStorage.setItem('girgir-installed', '1');
@@ -129,7 +134,10 @@
   function syncBubble() {
     if (!android) return;
     ptt('setBubble', { on: bubbleWanted() }).catch(() => {});
+    /* The page keeps the microphone ready during a link while it is on. */
+    document.dispatchEvent(new CustomEvent('girgir:bubble', { detail: { on: bubbleWanted() } }));
   }
+  window.girgirBubbleOn = () => android && bubbleWanted();
   if (android) {
     try {
       cap.addListener('Ptt', 'ptt', d => {
@@ -176,9 +184,10 @@
 
   /* A link opened while the app is running. */
   const route = url => {
-    if (!hasCode(url)) return;
-    if (inCell && window.girgirTakeUrl) window.girgirTakeUrl(url);
-    else if (!up) location.href = cellUrl + hashOf(url);
+    const h = codeHash(url);
+    if (!h) return;
+    if (inCell && window.girgirTakeUrl) window.girgirTakeUrl(location.href.split('#')[0] + h);
+    else if (!up) location.href = cellUrl + h;
   };
   try { cap.addListener('App', 'appUrlOpen', d => route(d && d.url)); } catch (e) {}
 
@@ -315,7 +324,7 @@
     box.innerHTML =
       '<h3 class="sub">Talk without opening Girgir</h3>' +
       '<button class="sw" id="togBubble" aria-pressed="false"><span class="sw-text">' +
-      '<b>\u{1FAE7} Floating talk button</b><span>A round Girgir button over other apps. During a link, hold it to talk (tap twice to open Girgir); with no link, tap it to open Girgir. Drag it anywhere.</span>' +
+      '<b>\u{1FAE7} Floating talk button</b><span>A round Girgir button over other apps. During a link, hold it to talk (tap twice to open Girgir); with no link, tap it to open Girgir. Drag it anywhere. While it is on, Girgir keeps the microphone ready during a link so it works from other apps; a phone call still pauses it.</span>' +
       '<i id="bubbleNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>' +
       '<div class="ptt-key"><span class="sw-text"><b>\u{1F518} Phone button</b>' +
       '<span>An extra button on the phone, or a Bluetooth button, held to talk while Girgir is open. Not power or volume.</span>' +
@@ -428,8 +437,19 @@
   let installingSince = 0;
   const openDownload = () => { hideBar(); location.href = DOWNLOAD_URL; };
 
+  /* The build this phone runs. A saved "ready" update that is not newer
+     (the app was installed or updated another way, from the download page
+     for example) is forgotten, never offered. */
+  let installedCode = 0;
+  function staleReady() {
+    const r = readyUpdate();
+    if (r && installedCode && r.code <= installedCode) { store.drop(READY_KEY); return true; }
+    return false;
+  }
+
   function offerUpdate() {
     if (Date.now() - installingSince < 120000) return;
+    staleReady();
     const r = readyUpdate();
     let later = false;
     try { later = sessionStorage.getItem(LATER_KEY) === '1'; } catch (e) {}
@@ -447,6 +467,8 @@
       store.drop(CHECKED_KEY);
       await checkUpdate();
     }
+    /* Nothing newer left to install (it turned out to be old). */
+    if (staleReady() || !readyUpdate()) { hideBar(); return; }
     try {
       installingSince = Date.now();
       const r = await call('Updater', 'install');
@@ -474,6 +496,7 @@
     try {
       const info = await call('Updater', 'info');
       const have = Number(info && info.versionCode) || 0;
+      if (have) installedCode = have;
       const r = readyUpdate();
       if (r && r.code <= have) store.drop(READY_KEY);
       const res = await fetch(LATEST, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
@@ -501,7 +524,9 @@
      so it is easy to tell which build a phone has. */
   function showBuild() {
     call('Updater', 'info').then(info => {
-      const build = (Number(info && info.versionCode) || 0) - 100;
+      installedCode = Number(info && info.versionCode) || 0;
+      if (staleReady()) hideBar();
+      const build = installedCode - 100;
       if (build <= 0) return;
       const st = document.createElement('style');
       st.textContent = '#verFoot::after{content:" \\00b7  build ' + build + '"}';

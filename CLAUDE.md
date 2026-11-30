@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 67).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 72).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 13, shown "5G 0.13"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 18, shown "5G 0.18"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -162,7 +162,19 @@ re-checked and re-offered, hiding Android's answer. Since then the card
 stays on "Installing…" for up to 2 minutes, and a refusal shows Android's
 reason (`code`, `message`; "blocked" for Play Protect or Auto Blocker) with
 a Download button that opens the release in Chrome; the last result is kept
-in `girgir-update-last`. The cause of that refusal is not known yet.
+in `girgir-update-last`. The cause of that refusal is not known yet. After the
+owner installed build 49 from the download page, the card still offered
+build 44 (a saved "ready" note, offered without comparing it with the
+installed build). Since then `native.js` reads the installed version code
+at start (`installedCode`, from `Updater.info`) and forgets any saved update
+that is not newer (`staleReady`), and Update does nothing if nothing newer
+is left. **The WebView cache outlives app updates:** in build 49 the Internet
+page said "You have 5G 0.11" (an old cached `app.js`) while the app ships
+0.13, and the website's own update card nagged for ever. Since then
+`MainActivity.forgetOldPagesAfterUpdate` clears the WebView's HTTP cache
+the first time a new build starts (version code kept in SharedPreferences
+`girgir_app`; localStorage untouched), and inside the app `checkVersion`
+in both pages shows no website update card (`window.GIRGIR_NATIVE`).
 
 **iPhone/iPad app.** `android-app/ios`, opened with `npm run ios` on the
 owner's Mac (Xcode 27.1). Builds and runs in the iPhone 18 Pro simulator;
@@ -266,10 +278,14 @@ adds to Settings ("Talk without opening Girgir"):
   background need another way (media buttons through a media session for
   Bluetooth and headset buttons), or the Play Store later.
 - Both send `ptt` → `girgir:ptt`; the pages talk while it is held (any talk
-  mode; Open is already live). Open question for the real phone: whether
-  the WebView may open the microphone while Girgir is in the background
-  (the call service is a microphone foreground service, so Android should
-  allow it).
+  mode; Open is already live). **Answered on the owner's phone:** the
+  WebView may not START the microphone while Girgir is in the background:
+  holding the bubble sent the talking state and the roger beep but no
+  voice. Since Wi-Fi 0.70 / 5G 0.16, `holdMicForBackground()` in the app is
+  "the floating button is on" (`window.girgirBubbleOn`, `girgir:bubble`):
+  then the microphone is kept open (muted) for the whole link, so the
+  bubble only unmutes it. With the bubble off the microphone stays free for
+  other apps as before; a phone call still lets it go.
 
 **Status bar icon, ping sounds and vibration (Wi-Fi 0.63, 5G 0.10).**
 - The call service's notification moved to a new channel `girgir_link`
@@ -303,7 +319,15 @@ adds to Settings ("Talk without opening Girgir"):
   `.kx-guide`) keeps its fixed 152 px box so the key does not move, but
   its chips are small (letter over its dots and dashes, `minmax(36px)`),
   so all 26 letters show at once with no scrolling and the controls stay
-  in view; numbers and symbols, when on, scroll inside it. Sort: A–Z, Z–A, Easy
+  in view; numbers and symbols, when on, scroll inside it. From Wi-Fi 0.69 / 5G 0.15:
+  the guide's letters button goes round, as the owner asked: **abc · easy**
+  (by `morseEase`) → **abc · A–Z** → **abc** (off) → easy again (kept in
+  `girgir-morse-guide`). The message box (`.kx-phrase`) grows to about five
+  lines (176 px), then scrolls to the newest; its lines leave room for the
+  dots and dashes under each letter, so nothing spills out. At 60 entries
+  (`PHRASE_SOFT`) "The message box is full." with Clear shows under it
+  (past 80 the oldest go). Tapping a word hides it (`kx-masked`) and plays
+  it, to guess by ear; tapping again shows it. Sort: A–Z, Z–A, Easy
   first (`morseEase`: shorter, then fewer dashes); Show: ABC, 123, ?!&
   (at least one). Groups always in that order with a faint line between
   them. Kept in `girgir-morse-sort` / `girgir-morse-show` (in
@@ -352,6 +376,34 @@ opens (or when someone talks) is fine. "Start with the phone" is an
 optional setting. Test household: 3-5 phones. Steps: 1 over the internet,
 2 on Wi-Fi without internet (local discovery), 3 start with the phone and
 the lock-screen option. Mockup: https://claude.ai/artifact/SFX1uWMqvHPtCKXFUpvg4i
+
+**Relink, the call bar and invites in the app (Wi-Fi 0.70, 5G 0.16).**
+- In a call, Relink (`#btnRelink`) sits at the top right in place of the
+  header's ⚙ (Settings is in the bar). The bar is Morse · + Person · End ·
+  Settings, as the owner asked (Settings in the corner).
+- 5G: Relink opens a card (`#relinkSheet`) with a QR code and *Send link*
+  of a link that brings someone back (the household's H1 link, or the
+  pairing's P1 link), and *Reconnect now* (`houseRelink`/`relink`). With
+  only two-way codes it makes a fresh invite as before. Girgir's own Join
+  scanner takes household QR codes too.
+- Invite links opened in Chrome on Android hand themselves to the app: the
+  5G page tries `intent://invite/<code>#Intent;scheme=girgir;package=app.girgir;
+  S.browser_fallback_url=<page?app=0#code>;end` and shows an "Open in the
+  Girgir app" card; the app's manifest answers `girgir://` links and
+  `native.js` reads a code from `#…` or from the `girgir://invite/<code>`
+  path. Verified App Links (opening https links straight in the app) would
+  need `assetlinks.json` at the root of `mottozo-gettingthere.github.io`,
+  another repository: only with the owner's explicit OK.
+- Cancel on the invite, code and join screens (`#btnCancel1`,
+  `#btnCancel2`) is a full-width amber button (owner: "proper cancel
+  buttons instead of barely visible text"), Wi-Fi 0.71 / 5G 0.17.
+- No "Hold the big button to talk" card at every link-up (owner): the
+  first link-up (`girgir-tour` unset) asks "New to Girgir? A quick tour…"
+  (Show me around / No thanks); later ones show a quiet "Connected" toast.
+  The tour (`startTour`, both app.js files) lights one call-screen button
+  at a time (talk, talk modes, Ping, Morse, + Person, Relink, Settings,
+  End) with a line each, Back / Next, a progress bar and ×; How to has
+  "Show me around the call screen". Wi-Fi 0.72 / 5G 0.18.
 
 **Next, as discussed with the owner:**
 - Android: phones finding each other on Wi-Fi or a hotspot with no internet

@@ -33,6 +33,16 @@
                 <data android:scheme="https" android:host="mottozo-gettingthere.github.io" android:pathPrefix="/girgir/cell" />
             </intent-filter>
 
+            <!-- girgir://invite/<code>: an invite page opened in Chrome hands
+                 it to the app this way (an intent:// link), so invites open
+                 in the app rather than the browser. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="girgir" />
+            </intent-filter>
+
         </activity>
 
         <service
