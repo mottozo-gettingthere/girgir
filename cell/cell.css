@@ -1255,3 +1255,95 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 #viewLive.morse-on .stage-tabs { display: none; }
 #viewLive.morse-on .st-pane[data-pane="morse"] { flex: 1 1 0; height: auto; min-height: 0; }
 #viewLive.morse-on .st-pane[data-pane="morse"] .kx-phrase { border: 1px solid var(--line); background: var(--panel-2); }
+
+/* ---------- Pulse 2: title, chat, sharing, recording, circles, songs (Wi-Fi 0.87, 5G 0.33) ---------- */
+
+/* The stage is called Pulse; what it shows sits on its top edge. */
+.stage { position: relative; margin-top: 6px; }
+.stage-title {
+  position: absolute; top: -8px; left: 14px; padding: 0 6px; z-index: 1;
+  background: var(--bg); color: var(--tx); pointer-events: none;
+  font: 700 10px/16px var(--mono); letter-spacing: 0.16em;
+}
+#viewLive.morse-on .stage-title { display: none; }
+
+/* Chat: messages above, a box to write in below. */
+.st-pane[data-pane="chat"] { display: flex; flex-direction: column; gap: 6px; }
+.st-pane[data-pane="chat"][hidden] { display: none; }
+.st-chat { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 2px; }
+.st-msg {
+  align-self: flex-start; max-width: 86%; padding: 6px 10px; border-radius: 12px 12px 12px 4px;
+  background: rgba(79, 182, 163, 0.14); border: 1px solid rgba(79, 182, 163, 0.35);
+  font: 14px/1.35 var(--sans); color: var(--fg); overflow-wrap: anywhere;
+  display: flex; flex-direction: column; gap: 1px;
+}
+.st-msg b { font-size: 11px; color: var(--rx); }
+.st-msg.me { align-self: flex-end; border-radius: 12px 12px 4px 12px; background: rgba(240, 168, 48, 0.14); border-color: rgba(240, 168, 48, 0.4); }
+.st-say { display: flex; gap: 6px; flex: none; }
+.st-say input {
+  flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: 999px;
+  background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); font: 15px var(--sans);
+}
+.st-send { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--rx); color: #06201b; font-size: 16px; cursor: pointer; flex: none; }
+.st-clip.file { position: relative; grid-template-columns: 28px minmax(0, 1fr) auto auto auto; overflow: hidden; }
+.st-clip.file small { color: var(--muted); }
+.st-prog { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--rx); transition: width .2s linear; }
+.st-clip.rec { grid-template-columns: 28px minmax(0, 1fr) auto auto auto; }
+.st-clip.rec.live { grid-template-columns: 28px minmax(0, 1fr) auto; border-color: rgba(226, 87, 76, 0.6); }
+.rec-dot::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--bad); animation: rec-blink 1s ease-in-out infinite; }
+@keyframes rec-blink { 50% { opacity: 0.25; } }
+
+/* ⏺ above Ping, opposite the ? */
+.ping-wrap .rec-q { left: -14px; top: -14px; right: auto; bottom: auto; border-color: rgba(226, 87, 76, 0.6); }
+.rec-q i { width: 11px; height: 11px; border-radius: 50%; background: var(--bad); }
+.rec-q.on { background: var(--bad); }
+.rec-q.on i { background: #fff; border-radius: 2px; animation: rec-blink 1s ease-in-out infinite; }
+
+/* Ping grows while pressed; a ping wiggles it like a nudge. */
+#pingBtn { transition: transform .12s ease; }
+#pingBtn.pressed { transform: scale(1.22); }
+#pingBtn.nudge { animation: nudge .6s ease; }
+@keyframes nudge {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(-14deg) scale(1.1); } 30% { transform: rotate(12deg) scale(1.1); }
+  45% { transform: rotate(-9deg); } 60% { transform: rotate(6deg); } 75% { transform: rotate(-3deg); }
+}
+
+/* Circles: a mood, the talk mode, battery and network; a nudge on a ping. */
+.pp { position: relative; }
+.pp-mood {
+  position: absolute; z-index: 3; top: -6px; left: calc(50% - var(--sz) / 2 - 8px);
+  font-size: max(15px, calc(var(--sz) * 0.32)); line-height: 1; pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+.pp-mode {
+  position: absolute; z-index: 3; top: calc(var(--sz) - 16px); left: calc(50% + var(--sz) / 2 - 12px);
+  width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--panel-2); border: 1px solid var(--line); font-size: 11px; line-height: 1; pointer-events: none;
+}
+.pp-stat { font: 600 9.5px/1.2 var(--mono); color: var(--muted); white-space: nowrap; margin-top: -10px; }
+.pp-stat.low { color: var(--bad); }
+.group-row[data-size="m"] .pp-stat, .group-row[data-size="s"] .pp-stat,
+.group-row[data-size="s"] .pp-mode, #viewLive.morse-on .pp-stat, #viewLive.morse-on .pp-mode { display: none; }
+.group-row.as-list .pp-mood { position: static; order: -1; font-size: 18px; filter: none; }
+.group-row.as-list .pp-mode { position: static; width: 22px; height: 22px; }
+.group-row.as-list .pp-stat { margin: 0; }
+.pp.mine { cursor: pointer; }
+.pp.nudged .pp-face { animation: nudge .6s ease; }
+.pp-bell { position: absolute; z-index: 4; top: -10px; left: 50%; font-size: 18px; animation: bell-up .9s ease-out forwards; pointer-events: none; }
+@keyframes bell-up { from { transform: translate(-50%, 0) scale(0.6); opacity: 0; } 20% { opacity: 1; transform: translate(-50%, -6px) scale(1.1); } to { transform: translate(-50%, -26px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #pingBtn.nudge, .pp.nudged .pp-face { animation: none; } }
+
+/* Your circle card: moods to pick. */
+.mood-chips { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.mood-chips .chip { min-width: 0; padding: 8px 0; font-size: 22px; line-height: 1; }
+.your-circle { width: 100%; margin: 2px 0 6px; font-family: var(--sans); }
+
+/* Songs and the little question cards. */
+.songs { display: flex; flex-direction: column; gap: 6px; }
+.st-clip.song { grid-template-columns: 28px minmax(0, 1fr) auto auto auto auto; cursor: default; }
+.ask-sheet { z-index: 60; }
+.ask-title { margin: 0; font: 700 18px/1.3 var(--sans); color: var(--fg); }
+.ask-in { height: 44px; padding: 0 14px; border-radius: 12px; background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); font: 16px var(--sans); }
+.share-chips .chip small { font-size: 10px; }
+.st-pane[data-pane="chat"] { height: 136px; }

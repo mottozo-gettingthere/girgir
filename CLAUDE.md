@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 86).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 87).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 32, shown "5G 0.32"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 33, shown "5G 0.33"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -670,6 +670,36 @@ a tab tapped by hand stays 15 s, `STAGE_PIN_MS`):
   sharing). **iOS app: needs `NSLocationWhenInUseUsageDescription` in
   `ios/App/App/Info.plist`** (Mac session). Live location, photo, video,
   file, voice note and contact show greyed with "soon" (planned features).
+
+**Pulse 2: chat, photos and videos, recording, circles, songs (Wi-Fi 0.87,
+5G 0.33).** The stage is called **Pulse**; its current view is written on
+its top edge ("PULSE · CHAT", `#stageTitle`).
+- **Chat** tab: text to everyone (`{t: 'txt', s}`, 500 characters), and
+  shared things (location, photos, videos, voice notes) as rows.
+- **Photos and videos** (Share; files are left out on purpose, for safety):
+  sent over the call's data channels in 48 KB base64 pieces (`sendMedia`:
+  `fstart`, `fchunk`, `fend`; waits while a link has over 512 KB queued, so
+  talking keeps up; relayed in hub mode). On mobile data (the badge, or
+  `navigator.connection`) anything over 1 MB asks first (`askCard`); no
+  size limit on Wi-Fi. The receiver saves it straight away, no preview:
+  the Android app through **`SaverPlugin`** (`Capacitor.Plugins.Saver`:
+  start / append / finish / cancel / open; MediaStore Pictures, Movies,
+  Music / Girgir on Android 10+, app storage + FileProvider before; only
+  image, video and audio types), a browser as a download. *Open* shows it
+  in the phone's own app. iOS app: no Saver yet; *Save* uses the share
+  sheet (`navigator.share` with the file).
+- **Recording**: ⏺ at Ping's top left (`#btnRec`, opposite the ?) records
+  a voice note with the voice effect (`recToggle`, up to 5 min), listed in
+  Clips with ▶, Send (as a voice note) and ✕.
+- **Circles** (`circleBadges`): a mood emoji (Your circle card: tap your
+  own circle, or Settings → Your circle; `girgir-mood`), the talk mode (✋
+  PTT / 🎧 Hands-free, always), and if chosen battery and network
+  (`girgir-show-batt`, `girgir-show-net`), sent as `{t: 'prof'}` on change
+  and every 20 s. A ping nudges the sender's circle on every phone with a
+  🔔 (`nudgeCircle`), and Ping grows while pressed and wiggles when sent.
+- **Songs**: Music → 💾 Save names the last run of notes and keeps it on the
+  phone (`girgir-songs`, up to 30); 📖 lists them with ▶ (here) and 📢 (to
+  everyone, sent as notes).
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

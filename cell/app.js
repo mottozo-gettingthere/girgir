@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 32;
+const APP_VERSION = 33;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -208,6 +208,10 @@ function goBack() {
   if ($('soundSheet') && !$('soundSheet').hidden) { $('soundSheet').hidden = true; return true; }
   if ($('voiceSheet') && !$('voiceSheet').hidden) { $('voiceSheet').hidden = true; return true; }
   if ($('shareSheet') && !$('shareSheet').hidden) { $('shareSheet').hidden = true; return true; }
+  if ($('profileSheet') && !$('profileSheet').hidden) { $('profileSheet').hidden = true; return true; }
+  if ($('songsSheet') && !$('songsSheet').hidden) { $('songsSheet').hidden = true; return true; }
+  const askOpen = document.querySelector('.ask-sheet');
+  if (askOpen) { askOpen.remove(); return true; }
   if ($('houseSheet') && !$('houseSheet').hidden) { $('houseSheet').hidden = true; return true; }
   if ($('relinkSheet') && !$('relinkSheet').hidden) { $('relinkSheet').hidden = true; return true; }
   if (ui.morseSheet && !ui.morseSheet.hidden) { ui.btnMorseClose.click(); return true; }
@@ -1313,6 +1317,7 @@ function setMode(m) {
   document.querySelectorAll('.mode').forEach(b =>
     b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
   updateDial();
+  if (typeof sendProfile === 'function' && channelUp) { sendProfile(); renderGroup(); }
   if (m === 'open') { openMuted = false; setLive(true); }
   else setLive(false);
   updateTalk();
@@ -1425,8 +1430,12 @@ function wireChannel(channel) {
     }
     else if (m.t === 'note') playInstrument(String(m.k || ''), Number(m.n) || 0, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'loc') takeShared(m, cleanList(m.from) || peerName || 'They');
+    else if (m.t === 'txt') takeText(m, cleanList(m.from) || peerName || 'They');
+    else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, cleanList(m.from) || peerName || 'They');
+    else if (m.t === 'prof') takeProfile(m, primaryCircleId(m));
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
+      nudgeCircle(primaryCircleId(m));
       receivePing(Math.max(0, Math.min(2, lvl)), cleanList(m.from) || (extras.length ? peerName : ''));
       sendCtl({ t: 'ack', id: m.id });
     }
@@ -2065,6 +2074,11 @@ function sendPing(level) {
   ui.ping.classList.add('sent');
   setTimeout(() => ui.ping.classList.remove('sent'), 400);
   if (level === 0) pingRipple();
+  ui.ping.classList.remove('nudge');
+  void ui.ping.offsetWidth;
+  ui.ping.classList.add('nudge');
+  setTimeout(() => ui.ping.classList.remove('nudge'), 700);
+  nudgeCircle('', true);
   if (level >= 2) toast('Alarm sent', 2200);
 }
 
@@ -3411,7 +3425,7 @@ function hangUp(byThem) {
    A phone that is a member of one hub can be a hub for others; the links
    form a tree, so nothing loops. */
 const GROUP_MAX = 5;
-const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'loc']);
+const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof']);
 
 function cleanList(v) {
   return clipText(cleanText(v), 40, 160).trim();
@@ -3624,6 +3638,7 @@ function renderGroup() {
     st.className = 'pp-st';
     d.append(ring, face, name, st);
     d.setAttribute('aria-label', label);
+    if (typeof circleBadges === 'function') circleBadges(d, p);
     if (p.x || p.member) {
       const b = document.createElement('button');
       b.className = 'pp-x';
@@ -3862,8 +3877,12 @@ function wireExtra(x) {
     else if (m.t === 'hb') sendTo(x, { t: 'hbr', ts: m.ts });
     else if (m.t === 'note') playInstrument(String(m.k || ''), Number(m.n) || 0, who);
     else if (m.t === 'loc') takeShared(m, who);
+    else if (m.t === 'txt') takeText(m, who);
+    else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, who);
+    else if (m.t === 'prof') takeProfile(m, 'x' + x.id);
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
+      nudgeCircle('x' + x.id);
       receivePing(Math.max(0, Math.min(2, lvl)), who);
       sendTo(x, { t: 'ack', id: m.id });
     }
@@ -5953,6 +5972,8 @@ function stageShow(tab, auto) {
   document.querySelectorAll('.st-pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
   if (tab === 'voice') stageVoiceKick();
   if (tab === 'clips') { renderClips(); if ($('clipsDot')) $('clipsDot').hidden = true; }
+  if (tab === 'chat') { renderChat(); if ($('chatDot')) $('chatDot').hidden = true; }
+  if ($('stageTitle')) $('stageTitle').textContent = 'PULSE \u00b7 ' + (STAGE_TITLES[tab] || '').toUpperCase();
   if (tab === 'music') stageMusicKick();
 }
 document.querySelectorAll('.st-tab').forEach(b => {
@@ -6057,6 +6078,7 @@ function stageMusicKick() {
   }
   if ($('btnMusicPlay')) $('btnMusicPlay').hidden = !stg.notes.length;
   if ($('btnMusicClear')) $('btnMusicClear').hidden = !stg.notes.length;
+  if ($('btnMusicSave')) $('btnMusicSave').hidden = !stg.notes.length;
   if (stg.musicRaf || stg.tab !== 'music') return;
   stg.musicRaf = requestAnimationFrame(stageMusicFrame);
 }
@@ -6155,27 +6177,11 @@ function renderClips() {
     row.onclick = () => playClip(r.kind);
     box.append(row);
   });
-  stg.shared.slice().reverse().forEach(s => {
-    const a = document.createElement('a');
-    a.className = 'st-clip shared';
-    a.href = 'https://maps.google.com/?q=' + s.lat.toFixed(6) + ',' + s.lng.toFixed(6);
-    a.target = '_blank';
-    a.rel = 'noopener';
-    const ic = document.createElement('span');
-    ic.className = 'st-clip-ic';
-    ic.textContent = '\u{1F4CD}';
-    const name = document.createElement('b');
-    name.textContent = (s.me ? 'Your location' : s.who + '’s location');
-    const when = document.createElement('small');
-    const mins = Math.round((Date.now() - s.at) / 60000);
-    when.textContent = (mins < 1 ? 'just now' : mins + ' min ago') + ' · Open in Maps';
-    a.append(ic, name, when);
-    box.append(a);
-  });
+  recRows(box);
   if (!box.children.length) {
     const p = document.createElement('p');
     p.className = 'st-empty';
-    p.textContent = 'Replays of the last messages, and anything shared, show here.';
+    p.textContent = 'Replays of the last messages, and your recordings (\u23fa above Ping), show here.';
     box.append(p);
   }
 }
@@ -6214,18 +6220,505 @@ if ($('shareLoc')) $('shareLoc').onclick = () => {
 function takeShared(m, who, me) {
   const lat = Number(m.lat), lng = Number(m.lng);
   if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
-  stg.shared.push({ lat, lng, who: who || 'Someone', me: !!me, at: Date.now() });
-  if (stg.shared.length > 10) stg.shared.shift();
   if (!me) { buzz([0, 40, 60, 40]); toast('\u{1F4CD} ' + who + ' shared a location', 3000); }
-  stg.pinnedAt = 0;
-  stageShow('clips', true);
-  if (stg.tab !== 'clips' && $('clipsDot')) $('clipsDot').hidden = false;
-  renderClips();
+  chatAdd({ type: 'loc', lat, lng, who: who || 'Someone', me: !!me });
+  stageShow('chat', true);
 }
 document.addEventListener('girgir:channel', ev => {
   if (ev.detail && ev.detail.up) { if (!stg.tab) stageShow('voice'); return; }
   stg.notes = []; stg.shared = []; stg.frames = []; stg.tab = ''; stg.pinnedAt = 0;
+  stg.chat = []; stg.incoming = {};
+  if (typeof recSession !== 'undefined' && recSession) recStop();
 });
+
+/* ----- Pulse: chat, photos / videos / voice notes, recording ----- */
+const STAGE_TITLES = { voice: 'Voices', morse: 'Morse', chat: 'Chat', clips: 'Clips', music: 'Music' };
+stg.chat = [];
+stg.recs = [];
+stg.incoming = {};
+let chatRenderT = 0;
+function renderChatSoon() { if (!chatRenderT) chatRenderT = setTimeout(() => { chatRenderT = 0; renderChat(); }, 250); }
+function chatAdd(item) {
+  item.at = item.at || Date.now();
+  stg.chat.push(item);
+  if (stg.chat.length > 80) stg.chat.shift();
+  if (stg.tab === 'chat') renderChat();
+  else if (!item.me && $('chatDot')) $('chatDot').hidden = false;
+}
+function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+const MEDIA_ICON = { photo: '\u{1F5BC}️', video: '\u{1F3AC}', voice: '\u{1F399}️' };
+function renderChat() {
+  const box = $('stageChat');
+  if (!box) return;
+  const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
+  box.innerHTML = '';
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  stg.chat.forEach(it => {
+    if (it.type === 'text') {
+      const row = mk('div', 'st-msg' + (it.me ? ' me' : ''));
+      if (!it.me) row.append(mk('b', null, it.who));
+      const t = mk('span', null, it.s);
+      t.dir = 'auto';
+      row.append(t);
+      box.append(row);
+    } else if (it.type === 'loc') {
+      const a = mk('a', 'st-clip shared');
+      a.href = 'https://maps.google.com/?q=' + it.lat.toFixed(6) + ',' + it.lng.toFixed(6);
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.append(mk('span', 'st-clip-ic', '\u{1F4CD}'), mk('b', null, it.me ? 'Your location' : it.who + '’s location'), mk('small', null, 'Open in Maps'));
+      box.append(a);
+    } else if (it.type === 'media') {
+      const row = mk('div', 'st-clip shared file');
+      const pct = it.size ? Math.min(100, Math.round(it.got / it.size * 100)) : 0;
+      const what = (it.me ? 'You' : it.who) + ' · ' + it.kind;
+      const state = it.state === 'sending' ? 'Sending ' + pct + '%'
+        : it.state === 'receiving' ? 'Getting ' + pct + '% of ' + fmtSize(it.size)
+        : it.state === 'sent' ? 'Sent · ' + fmtSize(it.size)
+        : it.state === 'saved' ? 'Saved' + (it.where ? ' in ' + it.where : '')
+        : it.state === 'ready' ? fmtSize(it.size)
+        : 'Did not arrive';
+      row.append(mk('span', 'st-clip-ic', MEDIA_ICON[it.kind] || '\u{1F4CE}'), mk('b', null, what), mk('small', null, state));
+      if ((it.state === 'saved' || it.state === 'ready' || it.state === 'sent') && (it.uri || it.url)) {
+        const open = mk('button', 'st-mini', it.kind === 'voice' && it.url ? '▶' : 'Open');
+        open.onclick = () => openMedia(it);
+        row.append(open);
+        if (!it.me && !it.uri && it.blob && navigator.canShare) {
+          const sv = mk('button', 'st-mini', 'Save');
+          sv.onclick = () => saveByShare(it);
+          row.append(sv);
+        }
+      }
+      if (it.state === 'sending' || it.state === 'receiving') {
+        const bar = mk('i', 'st-prog');
+        bar.style.width = pct + '%';
+        row.append(bar);
+      }
+      box.append(row);
+    }
+  });
+  if (!stg.chat.length) box.append(mk('p', 'st-empty', 'Write to everyone below, or Share a photo, video, voice note or your location.'));
+  if (atEnd || stg.chat.length < 4) box.scrollTop = box.scrollHeight;
+}
+function openMedia(it) {
+  if (it.kind === 'voice' && it.url) { new Audio(it.url).play().catch(() => {}); return; }
+  const S = saverPlugin();
+  if (it.uri && S) { S.open({ uri: it.uri, mime: it.mime }).catch(() => toast('No app here opens it', 3000)); return; }
+  if (it.url) { const a = document.createElement('a'); a.href = it.url; a.target = '_blank'; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove(); }
+}
+function saveByShare(it) {
+  try { navigator.share({ files: [new File([it.blob], it.name, { type: it.mime })] }).catch(() => {}); } catch (e) { openMedia(it); }
+}
+if ($('chatForm')) $('chatForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const s = cleanText($('chatIn').value).slice(0, 500);
+  if (!s) return;
+  if (!anyLinkOpen()) { toast('Not linked'); return; }
+  sendAll({ t: 'txt', s });
+  $('chatIn').value = '';
+  chatAdd({ type: 'text', me: true, who: 'You', s });
+});
+function takeText(m, who) {
+  const s = cleanText(m.s).slice(0, 500);
+  if (!s) return;
+  chatAdd({ type: 'text', who, s });
+  buzz(20);
+  stageShow('chat', true);
+  if (stg.tab !== 'chat') toast('\u{1F4AC} ' + who + ': ' + clipText(s, 40), 3500);
+}
+
+/* Sending: in pieces over the call (phone to phone, Wi-Fi or not), waiting
+   whenever a link has half a megabyte still to go, so talking keeps up. */
+const FT_CHUNK = 48 * 1024;
+function onMobileData() {
+  const b = document.querySelector('.brand .g5');
+  if (b && b.dataset.kind) return b.dataset.kind === 'cell';
+  const c = navigator.connection;
+  return !!(c && c.type === 'cellular');
+}
+function openLinks() { return [dc].concat(extras.map(x => x.dc)).filter(c => c && c.readyState === 'open'); }
+async function drainLinks() {
+  for (let n = 0; n < 4000; n++) {
+    if (!openLinks().some(c => c.bufferedAmount > 512 * 1024)) return;
+    await new Promise(r => setTimeout(r, 25));
+  }
+}
+function b64of(buf) {
+  const u = new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function mediaKind(mime) { return /^image\//.test(mime) ? 'photo' : /^video\//.test(mime) ? 'video' : /^audio\//.test(mime) ? 'voice' : ''; }
+async function sendMedia(blob, name) {
+  const kind = mediaKind(blob.type || '');
+  if (!kind) { pop('Not sent', 'Only photos, videos and voice notes can be sent.', 'err'); return; }
+  if (!anyLinkOpen()) { toast('Not linked'); return; }
+  if (onMobileData() && blob.size > 1048576) {
+    const ok = await askCard('\u{1F4F6} On mobile data', 'This ' + kind + ' is ' + fmtSize(blob.size) + '. It uses that much of your data, and of everyone who gets it. On Wi-Fi it is free.', 'Send anyway', 'Not now');
+    if (!ok) return;
+  }
+  const id = Math.random().toString(36).slice(2, 10);
+  const item = { type: 'media', me: true, who: 'You', kind, name, size: blob.size, got: 0, state: 'sending', url: URL.createObjectURL(blob), mime: blob.type };
+  chatAdd(item);
+  stg.pinnedAt = Date.now();
+  stageShow('chat');
+  sendAll({ t: 'fstart', id, name: String(name || kind).slice(0, 80), mime: blob.type, size: blob.size });
+  for (let off = 0, i = 0; off < blob.size; off += FT_CHUNK, i++) {
+    if (!anyLinkOpen()) { item.state = 'failed'; renderChat(); return; }
+    await drainLinks();
+    sendAll({ t: 'fchunk', id, i, d: b64of(await blob.slice(off, off + FT_CHUNK).arrayBuffer()) });
+    item.got = Math.min(blob.size, off + FT_CHUNK);
+    renderChatSoon();
+  }
+  sendAll({ t: 'fend', id });
+  item.state = 'sent';
+  renderChat();
+}
+function saverPlugin() {
+  const c = window.Capacitor;
+  return c && c.isNativePlatform && c.isNativePlatform() && c.Plugins && c.Plugins.Saver;
+}
+/* Receiving: saved straight to the phone as it arrives (the app: Pictures,
+   Movies or Music / Girgir; a browser: a download), never shown here. */
+function takeFile(m, who) {
+  const S = saverPlugin();
+  if (m.t === 'fstart') {
+    const mime = String(m.mime || ''), kind = mediaKind(mime);
+    if (!kind || !m.id || stg.incoming[m.id]) return;
+    const item = { type: 'media', who, kind, name: cleanText(m.name).replace(/[\\/]/g, '_').slice(0, 80) || kind, size: Number(m.size) || 0, got: 0, state: 'receiving', mime };
+    const inc = { item, parts: [], chain: Promise.resolve(), nid: null, failed: false };
+    stg.incoming[m.id] = inc;
+    if (S) inc.chain = S.start({ name: item.name, mime }).then(r => { inc.nid = r.id; }).catch(() => { inc.failed = true; });
+    chatAdd(item);
+    stageShow('chat', true);
+    toast(MEDIA_ICON[kind] + ' ' + who + ' is sending a ' + (kind === 'voice' ? 'voice note' : kind), 2500);
+  } else if (m.t === 'fchunk') {
+    const inc = stg.incoming[m.id];
+    if (!inc || inc.failed) return;
+    const d = String(m.d || '');
+    inc.item.got += Math.floor(d.length * 3 / 4);
+    if (S) inc.chain = inc.chain.then(() => inc.failed ? null : S.append({ id: inc.nid, b64: d })).catch(() => { inc.failed = true; });
+    if (!S || inc.item.kind === 'voice') inc.parts.push(d);
+    renderChatSoon();
+  } else if (m.t === 'fend') {
+    const inc = stg.incoming[m.id];
+    if (!inc) return;
+    delete stg.incoming[m.id];
+    const item = inc.item;
+    if (inc.parts.length) {
+      const blob = new Blob(inc.parts.map(b => Uint8Array.from(atob(b), c => c.charCodeAt(0))), { type: item.mime });
+      item.blob = blob;
+      item.url = URL.createObjectURL(blob);
+    }
+    if (S) {
+      inc.chain.then(() => { if (inc.failed) throw new Error('failed'); return S.finish({ id: inc.nid }); })
+        .then(r => { item.state = 'saved'; item.uri = r.uri; item.where = r.where; buzz(30); renderChat(); })
+        .catch(() => { item.state = item.url ? 'ready' : 'failed'; if (inc.nid) S.cancel({ id: inc.nid }).catch(() => {}); renderChat(); });
+    } else {
+      item.state = 'ready';
+      if (item.kind !== 'voice' && item.url) {
+        const a = document.createElement('a');
+        a.href = item.url;
+        a.download = item.name;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        item.state = 'saved';
+        item.where = 'Downloads';
+      }
+      buzz(30);
+      renderChat();
+    }
+  }
+}
+if ($('sharePhoto')) $('sharePhoto').onclick = () => { const p = $('mediaPick'); p.accept = 'image/*'; p.click(); };
+if ($('shareVideo')) $('shareVideo').onclick = () => { const p = $('mediaPick'); p.accept = 'video/*'; p.click(); };
+if ($('mediaPick')) $('mediaPick').onchange = async () => {
+  const files = [...$('mediaPick').files];
+  $('mediaPick').value = '';
+  openShare(false);
+  for (const f of files) await sendMedia(f, f.name);
+};
+if ($('shareText')) $('shareText').onclick = () => { openShare(false); stg.pinnedAt = Date.now(); stageShow('chat'); setTimeout(() => $('chatIn').focus(), 50); };
+if ($('shareVoice')) $('shareVoice').onclick = () => { openShare(false); recToggle(); };
+
+/* A small question card: two buttons, or a box to type in. */
+function askCard(title, text, yes, no, input) {
+  return new Promise(resolve => {
+    const wrap = document.createElement('div');
+    wrap.className = 'sheet ask-sheet';
+    const card = document.createElement('div');
+    card.className = 'sheet-card';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    const h = document.createElement('h2');
+    h.className = 'ask-title';
+    h.textContent = title;
+    card.append(h);
+    if (text) { const p = document.createElement('p'); p.className = 'snd-hint'; p.textContent = text; card.append(p); }
+    let box = null;
+    if (input != null) {
+      box = document.createElement('input');
+      box.type = 'text'; box.maxLength = 40; box.value = input; box.dir = 'auto';
+      box.className = 'ask-in';
+      card.append(box);
+    }
+    const row = document.createElement('div');
+    row.className = 'help-foot';
+    const b1 = document.createElement('button'); b1.className = 'btn primary'; b1.textContent = yes;
+    const b2 = document.createElement('button'); b2.className = 'btn'; b2.textContent = no;
+    const done = v => { wrap.remove(); resolve(v); };
+    b1.onclick = () => done(box ? (cleanText(box.value).slice(0, 40) || input) : true);
+    b2.onclick = () => done(box ? null : false);
+    wrap.addEventListener('click', e => { if (e.target === wrap) done(box ? null : false); });
+    row.append(b1, b2);
+    card.append(row);
+    wrap.append(card);
+    document.body.append(wrap);
+    if (box) setTimeout(() => { box.focus(); box.select(); }, 50);
+  });
+}
+
+/* Record: ⏺ above Ping records a voice note (with your voice effect) on
+   this phone; it lands in Clips to play, send to everyone or delete. */
+let recSession = null;
+const REC_MAX_MS = 5 * 60 * 1000;
+async function recToggle() {
+  if (recSession) { recStop(); return; }
+  if (typeof MediaRecorder === 'undefined') { pop('No recording here', 'This browser cannot record.', 'err'); return; }
+  let stream = micIsOpen() ? micRaw : null, own = false;
+  if (!stream) {
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); own = true; }
+    catch (e) { toast(micBlockedText(), 4000); return; }
+  }
+  const ctx = audio();
+  const src = ctx.createMediaStreamSource(stream), g = ctx.createGain(), dest = ctx.createMediaStreamDestination();
+  g.gain.value = micGain / 100;
+  let tail = g, built = null;
+  if (voice !== 'off' && !micDirect) { try { built = buildVoice(ctx, voice); if (built) { g.connect(built.input); tail = built.output; } } catch (e) { built = null; } }
+  src.connect(g);
+  tail.connect(dest);
+  const chunks = [];
+  let mr;
+  try { mr = new MediaRecorder(dest.stream); } catch (e) { if (own) stream.getTracks().forEach(t => t.stop()); return; }
+  mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  mr.start(500);
+  recSession = { mr, chunks, start: Date.now(), stream, own, src, g, built, voice };
+  recSession.tick = setInterval(() => { renderClips(); if (Date.now() - recSession.start > REC_MAX_MS) recStop(); }, 500);
+  const b = $('btnRec');
+  if (b) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-label', 'Stop recording'); }
+  stg.pinnedAt = Date.now();
+  stageShow('clips');
+  toast('Recording… tap ⏺ again to stop', 2000);
+}
+function recStop() {
+  const r = recSession;
+  recSession = null;
+  if (!r) return;
+  clearInterval(r.tick);
+  const ms = Date.now() - r.start;
+  r.mr.onstop = () => {
+    if (r.own) r.stream.getTracks().forEach(t => t.stop());
+    try { r.src.disconnect(); r.g.disconnect(); } catch (e) {}
+    if (r.built) r.built.nodes.forEach(n => { try { if (n.stop) n.stop(); } catch (e) {} try { n.disconnect(); } catch (e) {} });
+    if (ms < 500 || !r.chunks.length) { renderClips(); return; }
+    const blob = new Blob(r.chunks, { type: (r.mr.mimeType || 'audio/webm').split(';')[0] });
+    stg.recs.unshift({ blob, url: URL.createObjectURL(blob), ms, voice: r.voice, n: (stg.recN = (stg.recN || 0) + 1) });
+    if (stg.recs.length > 8) { const old = stg.recs.pop(); URL.revokeObjectURL(old.url); }
+    renderClips();
+  };
+  try { r.mr.stop(); } catch (e) {}
+  const b = $('btnRec');
+  if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', 'Record a voice note'); }
+}
+if ($('btnRec')) $('btnRec').onclick = () => recToggle();
+function recRows(box) {
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const mmss = ms => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+  if (recSession) {
+    const row = mk('div', 'st-clip rec live');
+    row.append(mk('span', 'st-clip-ic rec-dot', ''), mk('b', null, 'Recording ' + mmss(Date.now() - recSession.start)), mk('small', null, 'tap ⏺ to stop'));
+    box.append(row);
+  }
+  stg.recs.forEach(r => {
+    const row = mk('div', 'st-clip rec');
+    const play = mk('button', 'st-mini', '▶');
+    play.setAttribute('aria-label', 'Play recording ' + r.n);
+    play.onclick = () => { new Audio(r.url).play().catch(() => {}); };
+    const send = mk('button', 'st-mini', 'Send');
+    send.onclick = () => sendMedia(new File([r.blob], 'voice-note-' + r.n + '.' + (/mp4/.test(r.blob.type) ? 'm4a' : 'webm'), { type: r.blob.type }), 'voice note ' + r.n);
+    const del = mk('button', 'st-mini', '✕');
+    del.setAttribute('aria-label', 'Delete recording ' + r.n);
+    del.onclick = () => { stg.recs = stg.recs.filter(x => x !== r); URL.revokeObjectURL(r.url); renderClips(); };
+    const face = r.voice && r.voice !== 'off' ? ' ' + voiceInfo(r.voice).face : '';
+    row.append(mk('span', 'st-clip-ic', '\u{1F399}️'), mk('b', null, 'Recording ' + r.n + face + ' · ' + mmss(r.ms)), play, send, del);
+    box.append(row);
+  });
+}
+
+/* ----- circles: moods, talk mode, battery and network; a nudge on a ping ----- */
+const MOODS = ['', '\u{1F600}', '\u{1F60E}', '\u{1F634}', '\u{1F914}', '\u{1F973}', '\u{1F637}', '\u{1F3C3}', '\u{1F37D}️', '\u{1F4BC}', '\u{1F697}', '\u{1F3AE}', '❤️', '\u{1F515}'];
+const profiles = {};
+function myNetText() {
+  const b = document.querySelector('.brand .g5');
+  if (b && !b.hidden && b.textContent) return b.textContent;
+  return document.querySelector('.brand .g5') ? '' : 'Wi-Fi';
+}
+function myProfile() {
+  return {
+    mood: MOODS.includes(prefGet('girgir-mood', '')) ? prefGet('girgir-mood', '') : '',
+    mode: mode === 'open' ? 'free' : 'ptt',
+    batt: prefGet('girgir-show-batt', '0') === '1' && typeof myBattery !== 'undefined' && myBattery ? myBattery : null,
+    net: prefGet('girgir-show-net', '0') === '1' ? myNetText() : ''
+  };
+}
+let profTimer = 0;
+function sendProfile() { if (anyLinkOpen()) sendAll(Object.assign({ t: 'prof' }, myProfile())); }
+document.addEventListener('girgir:channel', ev => {
+  clearInterval(profTimer);
+  if (ev.detail && ev.detail.up) { profTimer = setInterval(sendProfile, 20000); setTimeout(sendProfile, 1500); }
+});
+function primaryCircleId(m) {
+  if (m && m.from) {
+    const name = cleanList(m.from);
+    const d = [...document.querySelectorAll('#groupRow .pp')].find(e => e.dataset.name === name);
+    if (d) return d.dataset.id;
+  }
+  if (joinedExtras().length) return 'p';
+  if (roster) { const p = roster.people.find(p => p.name === peerName && p.id !== roster.you); return p ? p.id : 'them'; }
+  return 'them';
+}
+function takeProfile(m, id) {
+  if (!id) return;
+  const lvl = m.batt && typeof m.batt === 'object' ? Number(m.batt.lvl) : NaN;
+  profiles[id] = {
+    mood: MOODS.includes(m.mood) ? m.mood : '',
+    mode: m.mode === 'free' ? 'free' : m.mode === 'ptt' ? 'ptt' : '',
+    batt: isFinite(lvl) && lvl >= 0 && lvl <= 100 ? { lvl: Math.round(lvl), chg: !!m.batt.chg } : null,
+    net: /^[\w+. -]{1,8}$/.test(String(m.net || '')) ? String(m.net) : ''
+  };
+  renderGroup();
+}
+function circleBadges(d, p) {
+  const prof = p.me ? myProfile() : profiles[p.id];
+  d.dataset.name = p.name || '';
+  if (p.me) {
+    d.classList.add('mine');
+    d.addEventListener('click', e => { if (!e.target.closest('.pp-x')) openProfile(true); });
+  }
+  if (!prof) return;
+  const mk = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; return s; };
+  if (prof.mood) d.append(mk('pp-mood', prof.mood));
+  if (prof.mode) {
+    const s = mk('pp-mode', prof.mode === 'free' ? '\u{1F3A7}' : '✋');
+    s.title = prof.mode === 'free' ? 'Hands-free' : 'PTT';
+    d.append(s);
+  }
+  const bits = [];
+  if (prof.batt) bits.push((prof.batt.chg ? '⚡' : '\u{1F50B}') + prof.batt.lvl + '%');
+  if (prof.net) bits.push(prof.net);
+  if (bits.length) d.append(mk('pp-stat' + (prof.batt && prof.batt.lvl <= 15 && !prof.batt.chg ? ' low' : ''), bits.join(' · ')));
+}
+function nudgeCircle(id, me) {
+  const d = me ? document.querySelector('#groupRow .pp.me') : document.querySelector('#groupRow .pp[data-id="' + id + '"]');
+  if (!d) return;
+  d.classList.remove('nudged');
+  void d.offsetWidth;
+  d.classList.add('nudged');
+  const bell = document.createElement('span');
+  bell.className = 'pp-bell';
+  bell.textContent = '\u{1F514}';
+  d.append(bell);
+  setTimeout(() => { d.classList.remove('nudged'); bell.remove(); }, 900);
+}
+function openProfile(on) {
+  const sh = $('profileSheet');
+  if (!sh) return;
+  sh.hidden = !on;
+  if (!on) return;
+  const box = $('moodChips');
+  box.innerHTML = '';
+  const cur = prefGet('girgir-mood', '');
+  MOODS.forEach(mo => {
+    const b = document.createElement('button');
+    b.className = 'chip mood-chip';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(mo === cur));
+    b.textContent = mo || '∅';
+    b.setAttribute('aria-label', mo ? 'Mood ' + mo : 'No mood');
+    b.onclick = () => { prefSet('girgir-mood', mo); openProfile(true); renderGroup(); sendProfile(); };
+    box.append(b);
+  });
+  $('togShowBatt').setAttribute('aria-pressed', String(prefGet('girgir-show-batt', '0') === '1'));
+  $('togShowNet').setAttribute('aria-pressed', String(prefGet('girgir-show-net', '0') === '1'));
+}
+if ($('btnProfileClose')) $('btnProfileClose').onclick = () => openProfile(false);
+if ($('profileSheet')) $('profileSheet').addEventListener('click', e => { if (e.target === $('profileSheet')) openProfile(false); });
+if ($('btnYourCircle')) $('btnYourCircle').onclick = () => { openSheet(false); openProfile(true); };
+[['togShowBatt', 'girgir-show-batt'], ['togShowNet', 'girgir-show-net']].forEach(([id, key]) => {
+  if ($(id)) $(id).onclick = () => { prefSet(key, prefGet(key, '0') === '1' ? '0' : '1'); openProfile(true); renderGroup(); sendProfile(); };
+});
+
+/* ----- songs: Ping music kept on this phone, by name ----- */
+const SONGS_KEY = 'girgir-songs';
+function songsLoad() { try { const l = JSON.parse(localStorage.getItem(SONGS_KEY) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+function songsKeep(list) { try { localStorage.setItem(SONGS_KEY, JSON.stringify(list.slice(0, 30))); return true; } catch (e) { toast('No room to save on this phone', 3000); return false; } }
+function lastRun() {
+  if (!stg.notes.length) return [];
+  let i = stg.notes.length - 1;
+  while (i > 0 && stg.notes[i].at - stg.notes[i - 1].at < 4000) i--;
+  return stg.notes.slice(i);
+}
+let songTimers = [];
+function playSong(notes, toAll) {
+  songTimers.forEach(clearTimeout);
+  songTimers = [];
+  audio();
+  notes.forEach(([d, k, n]) => songTimers.push(setTimeout(() => {
+    playInstrument(k, n, 'You', true);
+    if (toAll && anyLinkOpen()) sendAll({ t: 'note', k, n });
+  }, d)));
+}
+if ($('btnMusicSave')) $('btnMusicSave').onclick = async () => {
+  const run = lastRun();
+  if (!run.length) return;
+  const list = songsLoad();
+  const name = await askCard('\u{1F4BE} Save this song', run.length + ' notes. Give it a name:', 'Save', 'Cancel', 'Song ' + (list.length + 1));
+  if (!name) return;
+  const t0 = run[0].at;
+  list.unshift({ name, at: Date.now(), notes: run.map(x => [x.at - t0, x.k, x.n]) });
+  if (songsKeep(list)) toast('Saved: ' + name, 1800);
+};
+function openSongs(on) {
+  const sh = $('songsSheet');
+  if (!sh) return;
+  sh.hidden = !on;
+  if (!on) return;
+  const box = $('songsList');
+  box.innerHTML = '';
+  const list = songsLoad();
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  if (!list.length) box.append(mk('p', 'st-empty', 'No songs yet. Play Ping on an instrument, then \u{1F4BE} Save in Music.'));
+  list.forEach((s, i) => {
+    const row = mk('div', 'st-clip song');
+    const len = s.notes.length ? Math.round(s.notes[s.notes.length - 1][0] / 1000) : 0;
+    const here = mk('button', 'st-mini', '▶');
+    here.setAttribute('aria-label', 'Play ' + s.name + ' here');
+    here.onclick = () => playSong(s.notes, false);
+    const all = mk('button', 'st-mini', '\u{1F4E2}');
+    all.setAttribute('aria-label', 'Play ' + s.name + ' to everyone');
+    all.onclick = () => { if (!anyLinkOpen()) { toast('Not linked'); return; } playSong(s.notes, true); toast('Playing to everyone', 1500); };
+    const del = mk('button', 'st-mini', '✕');
+    del.setAttribute('aria-label', 'Delete ' + s.name);
+    del.onclick = () => { const l = songsLoad(); l.splice(i, 1); songsKeep(l); openSongs(true); };
+    row.append(mk('span', 'st-clip-ic', '\u{1F3B5}'), mk('b', null, s.name), mk('small', null, s.notes.length + ' notes · ' + len + ' s'), here, all, del);
+    box.append(row);
+  });
+}
+if ($('btnSongs')) $('btnSongs').onclick = () => openSongs(true);
+if ($('btnSongsClose')) $('btnSongsClose').onclick = () => openSongs(false);
+if ($('songsSheet')) $('songsSheet').addEventListener('click', e => { if (e.target === $('songsSheet')) openSongs(false); });
 
 /* The middle of the call bar: the Morse key on the voice screen, the talk
    button on the Morse screen. Swiping it up switches screens; the lever
@@ -6341,6 +6834,7 @@ function countRapidTap() {
 ui.ping.addEventListener('contextmenu', e => e.preventDefault());
 ui.ping.addEventListener('pointerdown', e => {
   e.preventDefault();
+  ui.ping.classList.add('pressed');
   if (pingKind !== 'ping') {
     /* An instrument: a note now, here and on every phone. */
     const r = ui.ping.getBoundingClientRect();
@@ -6349,6 +6843,7 @@ ui.ping.addEventListener('pointerdown', e => {
     playInstrument(pingKind, n, 'You', true);
     if (anyLinkOpen()) sendAll({ t: 'note', k: pingKind, n });
     pingRipple('note');
+    setTimeout(() => ui.ping.classList.remove('pressed'), 140);
     return;
   }
   try { ui.ping.setPointerCapture(e.pointerId); } catch (err) {}
@@ -6366,6 +6861,7 @@ ui.ping.addEventListener('pointerdown', e => {
 });
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => {
   ui.ping.addEventListener(type, () => {
+    ui.ping.classList.remove('pressed');
     if (ui.ping.parentNode) ui.ping.parentNode.classList.remove('holding', 'urgent');
     if (pingKind !== 'ping') return;
     clearTimeout(holdTimer);

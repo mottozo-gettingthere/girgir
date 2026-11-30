@@ -368,6 +368,7 @@
           </button>
           <button class="corner-q" id="btnHelpCall" aria-label="How to">?</button>
           <button class="corner-q kind-q" id="btnPingKinds" aria-label="Ping sounds and instruments">&#9835;</button>
+          <button class="corner-q rec-q" id="btnRec" aria-label="Record a voice note" aria-pressed="false"><i></i></button>
         </div>
       </div>
     </div>
@@ -391,20 +392,26 @@
     <!-- The stage: one panel under the buttons that shows what is going on -
          voices as they talk, Morse messages, replays and shared things, the
          notes of Ping instruments - and Share. -->
-    <section class="stage" id="stage" aria-label="What is happening">
+    <section class="stage" id="stage" aria-label="Pulse: what is happening">
+      <span class="stage-title" id="stageTitle" aria-hidden="true">PULSE</span>
       <div class="stage-tabs" role="tablist">
         <button class="st-tab" data-tab="voice" role="tab" aria-label="Voices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 7v10M21 12h0"/></svg></button>
         <button class="st-tab" data-tab="morse" role="tab" aria-label="Morse messages"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.3" class="solid"/><rect x="11" y="10" width="10" height="4" rx="2" class="solid"/></svg></button>
-        <button class="st-tab" data-tab="clips" role="tab" aria-label="Replays and shared"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4.5V9h4.5"/><path d="M10.5 9.5v5l4-2.5z" class="solid"/></svg><i class="st-dot" id="clipsDot" hidden></i></button>
+        <button class="st-tab" data-tab="chat" role="tab" aria-label="Chat and shared"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><i class="st-dot" id="chatDot" hidden></i></button>
+        <button class="st-tab" data-tab="clips" role="tab" aria-label="Replays and recordings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4.5V9h4.5"/><path d="M10.5 9.5v5l4-2.5z" class="solid"/></svg><i class="st-dot" id="clipsDot" hidden></i></button>
         <button class="st-tab" data-tab="music" role="tab" aria-label="Ping music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5" class="solid"/><circle cx="17.5" cy="16" r="2.5" class="solid"/></svg></button>
         <button class="st-share" id="btnStageShare" aria-label="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/></svg><span>Share</span></button>
       </div>
       <div class="st-pane" data-pane="voice"><canvas id="stageVoice" aria-hidden="true"></canvas><span class="st-who" id="stageWho">Voices show here as people talk</span></div>
       <div class="st-pane" data-pane="morse"><div class="kx-phrase" id="callPhrase" aria-live="polite" hidden></div></div>
+      <div class="st-pane" data-pane="chat">
+        <div class="st-chat" id="stageChat"></div>
+        <form class="st-say" id="chatForm" autocomplete="off"><input type="text" id="chatIn" maxlength="500" dir="auto" placeholder="Write to everyone" aria-label="Write a message to everyone"><button type="submit" class="st-send" aria-label="Send">&#10148;</button></form>
+      </div>
       <div class="st-pane" data-pane="clips"><div class="st-clips" id="stageClips"></div></div>
       <div class="st-pane" data-pane="music">
         <canvas id="stageMusic" aria-hidden="true"></canvas>
-        <div class="st-music-bar"><span id="musicCount">Tap Ping on an instrument (&#9835;) and the notes land here</span><button class="st-mini" id="btnMusicPlay" hidden>&#9654; Play back</button><button class="st-mini" id="btnMusicClear" hidden>Clear</button></div>
+        <div class="st-music-bar"><span id="musicCount">Tap Ping on an instrument (&#9835;) and the notes land here</span><button class="st-mini" id="btnMusicPlay" hidden aria-label="Play back">&#9654;</button><button class="st-mini" id="btnMusicSave" hidden aria-label="Save as a song">&#128190; Save</button><button class="st-mini" id="btnSongs" aria-label="Your songs">&#128214;</button><button class="st-mini" id="btnMusicClear" hidden aria-label="Clear">&#10005;</button></div>
       </div>
     </section>
     <div id="callKeyer" hidden></div>
@@ -481,6 +488,33 @@
   </div>
 </div>
 
+<!-- Your circle: a mood and what others may see. -->
+<div class="sheet" id="profileSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Your circle">
+    <div class="sheet-head">
+      <h2>Your circle</h2>
+      <button class="icon-btn" id="btnProfileClose" aria-label="Close">&times;</button>
+    </div>
+    <span class="snd-label">Mood</span>
+    <div class="chips mood-chips" id="moodChips" role="radiogroup" aria-label="Mood"></div>
+    <span class="snd-label">Others see</span>
+    <button class="sw" id="togShowBatt" aria-pressed="false"><span class="sw-text"><b>&#128267; My battery</b><span>Under your circle on their phones.</span></span><span class="sw-knob" aria-hidden="true"></span></button>
+    <button class="sw" id="togShowNet" aria-pressed="false"><span class="sw-text"><b>&#128246; My network</b><span>Wi-Fi, 5G, 4G&hellip; under your circle.</span></span><span class="sw-knob" aria-hidden="true"></span></button>
+    <p class="snd-hint">Your talk mode (&#9995; PTT or &#127911; Hands-free) always shows on your circle.</p>
+  </div>
+</div>
+
+<!-- Songs: Ping music saved on this phone. -->
+<div class="sheet" id="songsSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Songs">
+    <div class="sheet-head">
+      <h2>Songs</h2>
+      <button class="icon-btn" id="btnSongsClose" aria-label="Close">&times;</button>
+    </div>
+    <div class="songs" id="songsList"></div>
+  </div>
+</div>
+
 <!-- Share: what can be sent to everyone in the call. -->
 <div class="sheet" id="shareSheet" hidden>
   <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Share">
@@ -489,15 +523,16 @@
       <button class="icon-btn" id="btnShareClose" aria-label="Close">&times;</button>
     </div>
     <div class="chips voice-chips share-chips">
+      <button class="chip" id="sharePhoto"><span class="chip-ic">&#128444;&#65039;</span><b>Photo</b></button>
+      <button class="chip" id="shareVideo"><span class="chip-ic">&#127916;</span><b>Video</b></button>
       <button class="chip" id="shareLoc"><span class="chip-ic">&#128205;</span><b>Location</b></button>
+      <button class="chip" id="shareText"><span class="chip-ic">&#9997;&#65039;</span><b>Text</b></button>
+      <button class="chip" id="shareVoice"><span class="chip-ic">&#127897;&#65039;</span><b>Voice note</b></button>
       <button class="chip soon" disabled><span class="chip-ic">&#128225;</span><b>Live location</b><small>soon</small></button>
-      <button class="chip soon" disabled><span class="chip-ic">&#128444;&#65039;</span><b>Photo</b><small>soon</small></button>
-      <button class="chip soon" disabled><span class="chip-ic">&#127916;</span><b>Video</b><small>soon</small></button>
-      <button class="chip soon" disabled><span class="chip-ic">&#128196;</span><b>File</b><small>soon</small></button>
-      <button class="chip soon" disabled><span class="chip-ic">&#127897;&#65039;</span><b>Voice note</b><small>soon</small></button>
       <button class="chip soon" disabled><span class="chip-ic">&#128100;</span><b>Contact</b><small>soon</small></button>
     </div>
-    <p class="snd-hint">Goes to everyone in the call and opens in their phone's own app (Maps for a location).</p>
+    <input type="file" id="mediaPick" accept="image/*,video/*" multiple hidden>
+    <p class="snd-hint">Goes to everyone in the call. Photos and videos are saved straight to their phone and open in its own apps; a location opens in Maps. On mobile data you are asked first.</p>
   </div>
 </div>
 
@@ -569,6 +604,7 @@
              aria-label="Your name, shown on the other phone">
     </div>
     <p class="note">Shown on their phone instead of THEM. Optional.</p>
+    <button class="btn your-circle" id="btnYourCircle">&#128512; Your circle: mood, battery, network</button>
 
     <div class="switches">
       <div class="pref">

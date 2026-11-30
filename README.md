@@ -354,6 +354,12 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Pulse 2** (Wi-Fi 0.87, 5G 0.33): the panel is called Pulse, with its
+  view written on its edge. Chat with everyone; send photos and videos
+  (saved straight to their phone; asks first on mobile data); record voice
+  notes with ⏺ above Ping; a mood, talk mode, battery and network on your
+  circle; a ping nudges the sender's circle; save Ping music as named songs.
+
 - **The stage** (Wi-Fi 0.86, 5G 0.32): one panel under the talk button that
   follows the call: a 3D picture of the voice of whoever talks, the Morse
   messages, replays drawn as sound waves, and the notes of Ping instruments
