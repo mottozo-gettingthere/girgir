@@ -561,6 +561,35 @@ space on the call screen:
 - Results of the first real-phone tests (one-link invites, relinking,
   End, the 5-minute give-up).
 - Signing key, then the first family install; later Play Store/TestFlight.
+- Real-phone check of *Plays through* (earpiece and Bluetooth sticking
+  while the microphone opens and closes) and of Replay.
+
+**Planned features (owner, 30 November 2026; not built yet):**
+- **Send things in a call: files, videos, photos, voice notes, location
+  and live location.** As the owner wants it: no preview inside Girgir.
+  What arrives is saved straight to the phone (Downloads / Gallery) and
+  opens in the phone's own app (Photos, video player, Files, Maps); a
+  location opens in the maps app, live location keeps updating its pin
+  until the sender stops it. Likely shape: over the call's data channel
+  (WebRTC, phone to phone, works on Wi-Fi with no internet too), sent in
+  chunks with a progress bar; a household sends to everyone or one person.
+  In the Android app saving and opening need a native piece (MediaStore /
+  Downloads, an Intent to open with the right app, a FileProvider);
+  a voice note can reuse the Replay recorder. Live location needs the
+  location permission only while sharing, and stops when the call ends.
+  Ask first: size limit, who can receive (everyone in a household or one
+  person), whether a receiver must accept before saving.
+- **Tour guide mode: live voice interpretation.** One person (the guide)
+  talks; each listener hears it translated into a language they pick, live.
+  Likely shape: speech to text on the guide's phone (or the listener's),
+  translation, then text to speech on each listener's phone, with the
+  original quietly underneath and captions on screen. On-device options
+  (Android's speech recogniser, ML Kit translation, the phone's TTS) work
+  offline but need native pieces; a cloud service is better quality but
+  needs internet, an API key (through the session's credential form, never
+  in the repo) and costs money per minute. Ask first: on-device or cloud,
+  which languages, one guide to many listeners or both ways, the delay
+  people will accept.
 
 ## Testing without phones
 
