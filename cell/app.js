@@ -84,7 +84,7 @@ const ui = {
   btnNext: $('btnNext'), codeText: $('codeText'), btnCopy: $('btnCopy'),
   scanStep: $('scanStep'), scanHint: $('scanHint'), cam: $('cam'),
   camWrap: document.querySelector('.cam-wrap'),
-  pasteText: $('pasteText'), btnPaste: $('btnPaste'), btnOpenApp: $('btnOpenApp'),
+  pasteText: $('pasteText'), pasteRow: $('pasteRow'), btnPaste: $('btnPaste'), btnOpenApp: $('btnOpenApp'),
   cancel1: $('btnCancel1'), cancel2: $('btnCancel2'),
   statusText: $('statusText'), liveBanner: $('liveBanner'),
   meterYou: $('meterYou'), meterThem: $('meterThem'),
@@ -3166,19 +3166,23 @@ async function watchForAnswer(handler, filter) {
 async function openScanner(step, hint, handler, prefill, camera) {
   /* The code screen may already be holding the camera. */
   stopScanner();
+  /* Joining with nothing yet: no instructions, just "Paste link" and its
+     field (tapping it brings up the phone's own Paste), as the owner asked. */
+  const bare = !prefill && step === 'JOIN';
   ui.scanStep.textContent = step;
-  ui.scanHint.textContent = hint;
+  ui.scanHint.textContent = bare ? '' : hint;
   ui.camWrap.hidden = true;
   ui.pasteBox.hidden = false;
   ui.pasteText.value = prefill ? linkFor(prefill) : '';
   ui.btnPaste.textContent = prefill ? 'Join' : 'Use this';
   ui.btnPaste.classList.toggle('primary', !!prefill);
-  ui.btnPasteClip.hidden = !!prefill;
+  ui.btnPasteClip.hidden = !!prefill || bare;
   ui.pasteText.hidden = ui.btnScanQR.hidden = !!prefill;
+  if (ui.pasteRow) ui.pasteRow.hidden = !!prefill;
   ui.scanHint.classList.toggle('headline', !!prefill);
   ui.scanHint.classList.toggle('prose', !prefill);
-  ui.btnPaste.hidden = false;
-  if (ui.joinSteps) ui.joinSteps.hidden = !!prefill || step !== 'JOIN';
+  ui.btnPaste.hidden = bare;
+  if (ui.joinSteps) ui.joinSteps.hidden = true;
   /* An invite opened in Safari on an iPhone or iPad: offer to carry it into
      the Girgir app, where a call keeps going with the screen locked. The app
      answers girgir:// links; without it, Safari stays here and says so. */
