@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 27;
+const APP_VERSION = 28;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -4620,7 +4620,7 @@ function renderMorseChart() {
     else keys.sort(morseSort === 'za' ? (a, b) => abc(b, a) : abc);
     keys.forEach(k => {
       const b = document.createElement('button');
-      b.className = 'mg';
+      b.className = 'mg g-' + title.toLowerCase();
       b.setAttribute('aria-label', k + ', ' + table[k].replace(/\./g, 'dot ').replace(/-/g, 'dash ').trim());
       const c = document.createElement('b');
       c.textContent = k;
@@ -4877,7 +4877,7 @@ function makeKeyer(root, opts) {
   /* The letters button goes round: easiest first, then A–Z, then off. */
   let letterOrder = prefGet(GUIDE_ORDER_KEY, 'easy') === 'az' ? 'az' : 'easy';
   const setBtns = [['Letters', 'abc'], ['Numbers', '123'], ['Punctuation', '.,?']].map(([k, label]) => {
-    const b = el('button', 'tog tiny', label);
+    const b = el('button', 'tog tiny g-' + k.toLowerCase(), label);
     b.setAttribute('aria-label', 'Show ' + k.toLowerCase() + ' in the guide');
     b.onclick = () => {
       if (k !== 'Letters') { sets[k] = !sets[k]; render(); return; }
@@ -5028,7 +5028,8 @@ function makeKeyer(root, opts) {
 
   function chip(ch) {
     const code = MORSE[ch];
-    const b = el('button', 'kx-chip');
+    const grp = MORSE_GROUPS.find(([, t]) => Object.prototype.hasOwnProperty.call(t, ch));
+    const b = el('button', 'kx-chip g-' + (grp ? grp[0].toLowerCase() : 'letters'));
     const isBreak = code === BT && !word;
     b.append(el('b', null, isBreak ? '¶' : ch));
     if (isBreak) b.title = 'On its own this is BT: a new sentence';

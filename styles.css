@@ -1919,3 +1919,46 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 .pp.talking .pp-face { box-shadow: 0 0 14px 2px var(--c); }
 @keyframes pp-breathe { 50% { filter: brightness(1.35); } }
 @media (prefers-reduced-motion: reduce) { .pp.talking .pp-ring { animation: none; } }
+
+/* ---------- Morse groups in colour, a Morse screen that fits (Wi-Fi 0.82, 5G 0.28) ---------- */
+
+/* Numbers green, symbols yellow: the chart's cells, the guide's chips and
+   the buttons that show or hide them. Letters stay as they are. */
+.mg.g-numbers, .kx-chip.g-numbers { background: rgba(74, 190, 110, 0.15); border-color: rgba(74, 190, 110, 0.5); }
+.mg.g-punctuation, .kx-chip.g-punctuation { background: rgba(235, 200, 60, 0.14); border-color: rgba(235, 200, 60, 0.5); }
+.mg.g-numbers b, .kx-chip.g-numbers b { color: #8fe0a8; }
+.mg.g-punctuation b, .kx-chip.g-punctuation b { color: #f2d872; }
+.mc-filter.g-numbers, .tog.g-numbers { color: #7ccf95; border-color: rgba(74, 190, 110, 0.35); }
+.mc-filter.g-punctuation, .tog.g-punctuation { color: #e6cc66; border-color: rgba(235, 200, 60, 0.35); }
+.mc-filter.g-numbers[aria-pressed="true"], .tog.g-numbers[aria-pressed="true"] {
+  background: rgba(74, 190, 110, 0.2); color: #9be8b3; border-color: rgba(74, 190, 110, 0.7);
+}
+.mc-filter.g-punctuation[aria-pressed="true"], .tog.g-punctuation[aria-pressed="true"] {
+  background: rgba(235, 200, 60, 0.18); color: #f5dc7a; border-color: rgba(235, 200, 60, 0.7);
+}
+
+/* The header never wraps (a long household name is cut short). */
+.bar .pill { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+
+/* The Morse screen fits a phone: people, messages, guide, buttons and the
+   key all above the call bar, with no scrolling. */
+#viewLive.morse-on { padding-top: 8px; gap: 8px; }
+#viewLive.morse-on .group-row, #viewLive.morse-on .group-row.as-list { padding-top: 4px; padding-bottom: 0; }
+#viewLive.morse-on .group-row .pp, #viewLive.morse-on .group-row.as-list .pp { --sz: 30px; gap: 5px; }
+#viewLive.morse-on .kx-phrase-wrap { min-height: 58px; }
+#viewLive.morse-on .kx-phrase-wrap .kx-phrase { padding-top: 2px; padding-bottom: 4px; }
+#viewLive.morse-on .kx { gap: 6px; }
+#viewLive.morse-on .kx-panel { padding: 6px 10px 8px; }
+#viewLive.morse-on .kx-line { min-height: 24px; }
+#viewLive.morse-on .kx-word { font-size: 20px; }
+#viewLive.morse-on .kx-syms { font-size: 18px; }
+#viewLive.morse-on .kx-next { margin: 0 0 4px; min-height: 1.3em; font-size: 11.5px; }
+#viewLive.morse-on .kx-row .tog { padding: 7px 4px; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#viewLive.morse-on .kx-keywrap .kx-key { width: min(112px, 29vw); }
+#viewLive.morse-on .kx-side { width: 54px; height: 54px; font-size: 21px; }
+#viewLive.morse-on .kx-glyphs { column-gap: 8px; }
+#viewLive.morse-on .kx-glyphs b { font-size: 28px; width: 20px; }
+#viewLive.morse-on .kx-glyphs span { font-size: 12px; }
+#viewLive.morse-on .kx-keywrap .corner-q { width: 24px; height: 24px; font-size: 13px; }
+.kx-row .tog { white-space: nowrap; }
+.kx-row .tog.g-letters { flex: 1.5 1 0; }

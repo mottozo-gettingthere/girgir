@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 81).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 82).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 27, shown "5G 0.27"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 28, shown "5G 0.28"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -595,6 +595,17 @@ starved the level meters. Since then:
 - Half duplex is off by default (was on): you hear everyone while you
   talk, in Girgir and with the floating button. Settings saved before
   (no `hd2`) start off; it can still be turned on in Settings.
+
+**Morse screen fits, groups in colour (Wi-Fi 0.82, 5G 0.28).** On the
+owner's phone (about 410 × 786) the Morse screen scrolled: the key hid
+behind the call bar and the household pill wrapped the header onto two
+lines. Now `#viewLive.morse-on` is tightened (smaller people, a message box
+of at least 58 px that takes the room left, a 112 px key, 54 px ⌫ / ➤),
+the guide keeps its 152 px (all 26 letters at once), and `.bar .pill`
+never wraps. Measured with no scrolling at 410 × 786 and 360 × 690. Morse
+groups are coloured everywhere: numbers green, symbols yellow (`g-numbers`,
+`g-punctuation` on the chart's cells and filter buttons, the guide's chips
+and its 123 / .,? buttons); letters unchanged.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

@@ -354,6 +354,10 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Morse fits the screen, groups in colour** (Wi-Fi 0.82, 5G 0.28): the
+  Morse screen shows the people, messages, guide and key without
+  scrolling; numbers are green and symbols yellow in the chart and the guide.
+
 - **Fixes from the first real call** (Wi-Fi 0.81, 5G 0.27):
   - Voices and the talking glow come back by themselves if the phone
     pauses Girgir's sound (they used to stop for the rest of the call).
