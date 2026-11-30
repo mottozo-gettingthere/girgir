@@ -354,6 +354,16 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Households: people who stay linked** (Girgir 5G 0.13), step 1, over
+  the internet. *Make a household* on the start screen, give it a name and
+  send one invite to each person (anyone in it can invite). From then on,
+  opening Girgir links everyone in the household who is online, each phone
+  directly to each other, so everyone hears everyone; whoever opens Girgir
+  later joins in, and a phone that drops out comes back by itself. The call
+  screen shows everyone, dimmed when they are not linked; anyone can remove
+  someone. Still to come: the same at home with no internet, starting with
+  the phone, and talking to one person only.
+
 - **Call bar and a one-screen Morse chart** (Wi-Fi 0.66, 5G 0.12):
   - The call screen keeps **Relink, Morse, + Person, Settings and End** in a
     bar along the bottom, always in reach.

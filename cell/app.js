@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 12;
+const APP_VERSION = 13;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -42,7 +42,7 @@ const NAME_KEY = 'girgir-name';
 const LAST_KEY = 'girgir5g-last';
 const WIFI_OK_KEY = 'girgir5g-wifi-ok';
 const WIFI_INSTALLED_KEY = 'girgir-installed';
-const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY];
+const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY, OWN_PREFIX + 'house'];
 
 /* The Worker: a small Cloudflare Worker (turn-worker/ in this repository)
    that hands out TURN relay credentials good for a few hours, and is the
@@ -192,6 +192,7 @@ function show(name) {
 function goBack() {
   if (ui.pop && !ui.pop.hidden) { closePop(); return true; }
   if (ui.sheet && !ui.sheet.hidden) { ui.sheet.hidden = true; return true; }
+  if ($('houseSheet') && !$('houseSheet').hidden) { $('houseSheet').hidden = true; return true; }
   if (ui.morseSheet && !ui.morseSheet.hidden) { ui.btnMorseClose.click(); return true; }
   const v = Object.keys(ui.views).find(k => !ui.views[k].hidden) || 'setup';
   if (v === 'help') { show(helpReturn); return true; }
@@ -1215,6 +1216,12 @@ function updateStatus() {
         s.append(b, ' TALKING');
       } else s.textContent = 'THEY’RE TALKING';
       s.classList.add('rx');
+    } else if (house && !joinedExtras().length) {
+      s.textContent = '';
+      const b = document.createElement('bdi');
+      const h = houseLoad();
+      b.textContent = clipText(((h && h.name) || 'family').toUpperCase(), 22);
+      s.append('WAITING FOR ', b);
     } else if (peerAway) {
       s.textContent = '';
       const b = document.createElement('bdi');
@@ -2880,6 +2887,7 @@ async function openScanner(step, hint, handler, prefill, camera) {
   renderBackup();
   ui.btnPasteClip.onclick = () => pasteInto(handler, false);
   ui.btnPaste.onclick = () => {
+    if (takeHouseInvite(ui.pasteText.value)) return;
     const code = extractCode(ui.pasteText.value);
     if (!code) { pop('Not a Girgir link', 'Copy the whole link they sent you, then paste it here.', 'err', 6000); return; }
     consume(code, handler);
@@ -2887,6 +2895,7 @@ async function openScanner(step, hint, handler, prefill, camera) {
   ui.btnScanQR.onclick = () => startScanCam(handler);
   /* A link pasted (or typed) into the box is used straight away. */
   ui.pasteText.oninput = () => {
+    if (!prefill && houseInviteIn(ui.pasteText.value)) { ui.pasteText.oninput = null; takeHouseInvite(ui.pasteText.value); return; }
     const code = extractCode(ui.pasteText.value);
     if (!code || prefill) return;
     ui.pasteText.oninput = null;
@@ -3050,6 +3059,7 @@ async function requestWakeLock() {
    there is no goodbye to send back. */
 function hangUp(byThem) {
   hostRun++;
+  if (house) houseStop(byThem !== true);
   /* With a pairing the meeting point socket sleeps while the call is up, so
      the goodbye goes over the call too. */
   if (byThem !== true && pairLive() && pair.since) sendCtl({ t: 'end' });
@@ -3130,7 +3140,7 @@ function sendAll(obj) {
    sent it. A relayed ping gets its own id, so the acks it draws are not
    mistaken for replies to this phone's own pings. */
 function relay(from, m) {
-  if (!extras.length) return;
+  if (!extras.length || house) return;
   const out = Object.assign({}, m);
   out.from = cleanList(m.from) || (from === 'p' ? peerName : from.name) || '';
   if (out.t === 'ping') out.id = 'r' + (++relaySeq);
@@ -3151,6 +3161,7 @@ function talkersFor(skip) {
 }
 
 function sendMicState() {
+  if (house) { extras.forEach(x => sendTo(x, { t: 'mic', live })); return; }
   if (!extras.length) { sendCtl({ t: 'mic', live }); return; }
   sendCtl(Object.assign({ t: 'mic' }, talkersFor('p')));
   extras.forEach(x => sendTo(x, Object.assign({ t: 'mic' }, talkersFor(x))));
@@ -3168,6 +3179,7 @@ function groupCount() {
   return 1 + (primaryUp() ? 1 : 0) + joinedExtras().length;
 }
 function sendGroup() {
+  if (house) return;
   sendAll({ t: 'group', size: groupCount() });
 }
 
@@ -3193,6 +3205,7 @@ function initialOf(name, fallback) {
 
 /* The people to draw, or null when there is no link to draw. */
 function circlePeople() {
+  if (house) return houseCircles();
   if (joinedExtras().length) {
     const list = [{ id: 'h', name: myName, me: true }];
     if (primaryUp()) list.push({ id: 'p', name: peerName });
@@ -3226,6 +3239,7 @@ function hubLevels() {
 }
 
 function sendRoster() {
+  if (house) return;
   if (!hub && !extras.length) {
     /* Back to two phones: tell the one left, so it drops its circles. */
     sendCtl({ t: 'roster', you: 'p', people: [] });
@@ -3275,7 +3289,7 @@ function renderGroup() {
   row.classList.toggle('duo', list.length === 2);
   list.forEach((p, i) => {
     const d = document.createElement('div');
-    d.className = 'pp' + (p.me ? ' me' : '');
+    d.className = 'pp' + (p.me ? ' me' : '') + (p.away ? ' away' : '');
     d.dataset.id = p.id;
     /* By place in the hub's list, which every phone gets in the same order:
        the same colour for a person on every screen, and no two alike. */
@@ -3299,12 +3313,12 @@ function renderGroup() {
     } else name.textContent = label;
     d.append(ring, face, name);
     d.setAttribute('aria-label', label);
-    if (p.x) {
+    if (p.x || p.member) {
       const b = document.createElement('button');
       b.className = 'pp-x';
       b.textContent = '×';
-      b.setAttribute('aria-label', 'Remove ' + label + ' from the channel');
-      b.onclick = () => removeExtra(p.x);
+      b.setAttribute('aria-label', 'Remove ' + label + (p.member ? ' from the household' : ' from the channel'));
+      b.onclick = () => p.member ? houseRemoveAsk(p.member, p.name || label) : removeExtra(p.x);
       d.append(b);
     }
     row.append(d);
@@ -3376,7 +3390,9 @@ function hubWire() {
   [hub.micOut].concat(inputs.map(i => i.node)).forEach(n => { try { n.disconnect(); } catch (e) {} });
   outputs.forEach(o => {
     hub.micOut.connect(o.dest);
-    inputs.forEach(i => { if (i.key !== o.key) i.node.connect(o.dest); });
+    /* In a household every phone links to every other, so nothing is
+       passed on: each phone sends only its own voice. */
+    if (!house) inputs.forEach(i => { if (i.key !== o.key) i.node.connect(o.dest); });
   });
   if (remoteAnalyser) extras.forEach(x => x.in.connect(remoteAnalyser));
   /* One analyser per voice, for the rings. */
@@ -3500,8 +3516,11 @@ function wireExtra(x) {
       x.talker = cleanList(m.who);
       if (was && !x.live && rogerBeep) playRoger();
       updateStatus();
-      sendMicState();
+      /* A hub tells the others who is talking. In a household everyone hears
+         everyone directly, and passing it on would bounce between phones. */
+      if (!house) sendMicState();
       renderGroup();
+      if (house && x.live !== was) document.dispatchEvent(new CustomEvent('girgir:hearing', { detail: { on: remoteTalkers().any } }));
     }
     else if (m.t === 'name') { x.name = cleanName(m.name); renderGroup(); sendRoster(); }
     else if (m.t === 'hb') sendTo(x, { t: 'hbr', ts: m.ts });
@@ -3598,6 +3617,7 @@ async function answerExtraRestart(x, sdp) {
 
 function closeExtra(x) {
   clearTimeout(x.dropTimer);
+  clearTimeout(x.offerTimer);
   if (x.dc) { try { x.dc.close(); } catch (e) {} }
   try { x.pc.close(); } catch (e) {}
   if (x.src) { try { x.src.disconnect(); } catch (e) {} }
@@ -3617,6 +3637,7 @@ function afterGroupChange() {
   if (!joinedExtras().length && !adding) stopHubBeat();
   /* Everyone else gone: do what a two-phone link does when the other side
      leaves, rather than sit on a live screen talking to no one. */
+  if (house) { updateHouseUi(); return; }
   if (!pc && !extras.length && channelUp && !ui.views.live.hidden) {
     setPill('lost', 'ALONE');
     referToWifi('Everyone has left. ' + DROP_HELP);
@@ -3626,6 +3647,7 @@ function afterGroupChange() {
 function dropExtra(x, why) {
   if (!extras.includes(x)) return;
   closeExtra(x);
+  if (house && x.member && why !== 'left' && why !== 'was removed') houseLost(x.member);
   toast((x.name || 'A phone') + ' ' + why, 4000);
   afterGroupChange();
 }
@@ -4958,6 +4980,11 @@ ui.btnJoin.onclick = async () => {
   if (window.GIRGIR_NATIVE) {
     try {
       const text = await navigator.clipboard.readText();
+      if (houseInviteIn(text) && !handled.has(houseInviteIn(text))) {
+        handled.add(houseInviteIn(text));
+        takeHouseInvite(text);
+        return;
+      }
       const code = extractCode(text);
       if (code && isInviteCode(code) && code !== shownCode && !handled.has(code)) {
         handled.add(code);
@@ -5129,7 +5156,7 @@ callKeyer = makeKeyer(ui.callKeyer, {
 });
 ui.btnMorse.onclick = () => openCallKeyer(ui.callKeyer.hidden);
 if ($('btnBarSettings')) $('btnBarSettings').onclick = () => openSheet(true);
-ui.btnAdd.onclick = () => addPerson().catch(e => { toast(e.message || 'Could not add', 5000); cancelAdd(); });
+ui.btnAdd.onclick = () => house ? shareHouseInvite() : addPerson().catch(e => { toast(e.message || 'Could not add', 5000); cancelAdd(); });
 
 ui.btnDrill.onclick = openDrill;
 ui.btnDrillLive.onclick = () => setDrillMode('live');
@@ -5222,8 +5249,27 @@ ui.btnDropPair.onclick = () => {
   standby().catch(e => toast(e.message || 'Could not start', 5000));
 };
 
-ui.btnRelink.onclick = () =>
+ui.btnRelink.onclick = () => {
+  if (house) { houseRelink(); return; }
   relink().catch(e => toast(e.message || 'Could not relink', 5000));
+};
+
+/* Relink in a household: back to the room, and link again with everyone
+   seen there who is not linked. */
+function houseRelink() {
+  const hs = house;
+  if (!hs) return;
+  if (!hs.open) { hs.tries = 0; houseConnect(); toast('Linking up again\u2026', 2500); return; }
+  houseHere();
+  const h = houseLoad();
+  Object.keys(hs.seen).forEach(id => {
+    const x = houseExtra(id);
+    if (x && x.joined) return;
+    if (x) closeExtra(x);
+    if (h && h.me < id) houseOffer(id, hs.seen[id]);
+  });
+  toast('Linking up again\u2026', 2500);
+}
 
 ui.togRange.onclick = () => {
   setLongRange(!longRange, true);
@@ -5456,6 +5502,13 @@ function landReply(code) {
 function takeFromUrl(href) {
   let hash = '';
   try { hash = new URL(href).hash; } catch (e) { return; }
+  if (houseInviteIn(hash)) {
+    if (href === location.href) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    }
+    takeHouseInvite(hash);
+    return;
+  }
   const code = extractCode(hash);
   if (!code) return;
   if (href === location.href) {
@@ -5472,6 +5525,443 @@ ui.btnLandHome.onclick = () => { show('setup'); setPill('idle', 'IDLE'); };
 
 /* The Android app hands over links it is opened with while running. */
 window.girgirTakeUrl = takeFromUrl;
+
+/* ---------------- household ---------------- */
+
+/* A household is a group of phones that stay linked for good after one
+   invite: a name, a random key the invite carries, and this phone's member
+   id. Opening Girgir 5G links every phone of it that is online, each to each
+   (no phone in the middle), so everyone hears everyone; a phone that comes
+   later joins in, and one that drops out rejoins when it is back. Anyone in
+   it can invite (the invite carries the key) and remove someone. The phones
+   meet in a household room on Girgir's Worker (turn-worker, /house/), every
+   note sealed with the household key, so the Worker sees a room number,
+   member ids and unreadable text. The voice goes phone to phone. */
+const HOUSE_KEY = OWN_PREFIX + 'house';
+const HOUSE_TAG = 'H1';
+const HOUSE_RE = /(?<![A-Za-z0-9_-])H1[A-Za-z0-9_-]{22}(?![A-Za-z0-9_-])/;
+const HOUSE_URL = RELAY_ENDPOINT
+  ? RELAY_ENDPOINT.replace(/^http/i, 'ws').replace(/\/+$/, '') + '/house/' : '';
+const HOUSE_MAX = 8;
+const HOUSE_RETRY_MS = [2000, 5000, 10000, 20000, 30000];
+/* A presence note younger than this means the phone is there now. */
+const HOUSE_FRESH_MS = 90 * 1000;
+/* After End, opening Girgir does not link up again by itself for a while. */
+const HOUSE_PAUSE_MS = 10 * 60 * 1000;
+const HOUSE_OFFER_MS = 25000;
+let house = null;
+
+function houseLoad() {
+  try {
+    const h = JSON.parse(localStorage.getItem(HOUSE_KEY) || 'null');
+    if (!h || typeof h.key !== 'string' || typeof h.me !== 'string') return null;
+    h.members = h.members && typeof h.members === 'object' ? h.members : {};
+    h.removed = Array.isArray(h.removed) ? h.removed : [];
+    return h;
+  } catch (e) { return null; }
+}
+function houseSave(h) {
+  try {
+    if (h) localStorage.setItem(HOUSE_KEY, JSON.stringify(h));
+    else localStorage.removeItem(HOUSE_KEY);
+  } catch (e) { /* storage blocked */ }
+}
+function cleanHouseName(v) { return clipText(cleanText(v), 32, 64).trim(); }
+function newMemberId() {
+  const r = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => (b % 36).toString(36)).join('');
+  return r + Date.now().toString(36).slice(-4);
+}
+function newHouseRecord(key, name) {
+  return { v: 1, key, me: newMemberId(), name: name || '', nameAt: name ? Date.now() : 0,
+    members: {}, removed: [], pausedAt: 0 };
+}
+function houseOthers(h) {
+  return Object.keys(h.members).filter(id => id !== h.me && !h.removed.includes(id));
+}
+function houseExtra(id) { return extras.find(x => x.member === id); }
+
+async function houseKeys(secret) {
+  const room = Array.from((await sha256('girgir-house|' + secret)).slice(0, 16),
+    b => b.toString(16).padStart(2, '0')).join('');
+  const key = await crypto.subtle.importKey('raw', await sha256('girgir-house-key|' + secret),
+    'AES-GCM', false, ['encrypt', 'decrypt']);
+  return { room, key };
+}
+
+async function houseSend(to, obj) {
+  const hs = house;
+  if (!hs || !hs.open || !hs.ws) return;
+  obj.at = Date.now();
+  const body = await seal(hs.keys, obj);
+  if (house !== hs || !hs.open) return;
+  try { hs.ws.send(JSON.stringify({ to, body })); } catch (e) { /* closing */ }
+}
+
+function houseHere(to) {
+  const h = houseLoad();
+  if (!h || !house) return;
+  houseSend(to || '*', { t: 'here', sess: house.sess, name: myName, house: h.name, houseAt: h.nameAt || 0 });
+}
+
+function houseConnect() {
+  const hs = house;
+  if (!hs || hs.closed) return;
+  clearTimeout(hs.retryTimer);
+  const h = houseLoad();
+  if (!h) return;
+  let ws;
+  try { ws = new WebSocket(HOUSE_URL + hs.keys.room + '?id=' + h.me); }
+  catch (e) { houseRetry(hs); return; }
+  hs.ws = ws;
+  hs.open = false;
+  ws.onopen = () => {
+    if (house !== hs || hs.ws !== ws) return;
+    hs.open = true;
+    hs.tries = 0;
+    houseHere();
+    clearInterval(hs.pingTimer);
+    hs.pingTimer = setInterval(() => { try { ws.send('ping'); } catch (e) {} }, 45000);
+    updateHouseUi();
+  };
+  ws.onmessage = ev => {
+    if (house === hs && hs.ws === ws && typeof ev.data === 'string' && ev.data !== 'pong') houseNote(ev.data);
+  };
+  ws.onclose = () => {
+    if (house !== hs || hs.ws !== ws) return;
+    hs.open = false;
+    clearInterval(hs.pingTimer);
+    houseRetry(hs);
+    updateHouseUi();
+  };
+  ws.onerror = () => {};
+}
+function houseRetry(hs) {
+  if (house !== hs || hs.closed) return;
+  const gap = HOUSE_RETRY_MS[Math.min(hs.tries++, HOUSE_RETRY_MS.length - 1)];
+  hs.retryTimer = setTimeout(houseConnect, gap);
+}
+
+async function houseNote(raw) {
+  let env;
+  try { env = JSON.parse(raw); } catch (e) { return; }
+  if (!env || typeof env.from !== 'string' || typeof env.body !== 'string') return;
+  const hs = house;
+  const n = await unseal(hs.keys, env.body);
+  if (!n || house !== hs) return;
+  const h = houseLoad();
+  if (!h) return;
+  const from = env.from;
+  if (from === h.me || h.removed.includes(from)) return;
+  if (n.t === 'remove') { houseTakeRemove(h, String(n.id || ''), from); return; }
+  const fresh = Date.now() - (Number(n.at) || 0) < HOUSE_FRESH_MS;
+  if (n.t === 'here') {
+    const known = h.members[from] || {};
+    h.members[from] = { name: cleanName(n.name) || known.name || '', seen: Number(n.at) || Date.now() };
+    if (n.house && (Number(n.houseAt) || 0) > (h.nameAt || 0)) {
+      h.name = cleanHouseName(n.house);
+      h.nameAt = Number(n.houseAt) || 0;
+    }
+    houseSave(h);
+    const x = houseExtra(from);
+    if (x && n.name) x.name = cleanName(n.name);
+    if (fresh) {
+      const isNew = hs.seen[from] !== n.sess;
+      hs.seen[from] = n.sess;
+      /* Tell a phone that just came that this one is here too (once per
+         visit, so two phones do not answer each other for ever). */
+      if (isNew) houseHere(from);
+      if (x && x.memberSess !== n.sess) { closeExtra(x); afterGroupChange(); }
+      /* Of each two phones, the one with the lower id makes the offer. */
+      if (!houseExtra(from) && h.me < from) houseOffer(from, n.sess);
+    }
+    renderGroup();
+    updateHouseUi();
+    return;
+  }
+  if (!fresh) return;
+  if (n.t === 'offer') houseAnswer(from, n);
+  else if (n.t === 'answer') {
+    const x = houseExtra(from);
+    if (x && x.offerer && x.mySess === hs.sess && n.to_sess === hs.sess && !x.answered) {
+      x.answered = true;
+      x.memberSess = n.sess;
+      x.pc.setRemoteDescription({ type: 'answer', sdp: localOnly(n.sdp) }).catch(() => {});
+    }
+  }
+  else if (n.t === 'bye') {
+    delete hs.seen[from];
+    const x = houseExtra(from);
+    if (x) dropExtra(x, 'left');
+  }
+}
+
+async function houseOffer(id, sess, tries = 0) {
+  const hs = house;
+  if (!hs || houseExtra(id) || extras.length >= HOUSE_MAX - 1) return;
+  const h = houseLoad();
+  const x = makeExtra(true);
+  x.member = id;
+  x.memberSess = sess;
+  x.mySess = hs.sess;
+  x.name = (h && h.members[id] && h.members[id].name) || '';
+  extras.push(x);
+  try {
+    opusOnly(x.pc);
+    await x.pc.setLocalDescription(await x.pc.createOffer());
+    await gathered(x.pc);
+    if (house !== hs || !extras.includes(x)) return;
+    await houseSend(id, { t: 'offer', sess: hs.sess, to_sess: sess, sdp: localOnly(x.pc.localDescription.sdp) });
+  } catch (e) { closeExtra(x); return; }
+  x.offerTimer = setTimeout(() => {
+    if (!extras.includes(x) || x.joined) return;
+    closeExtra(x);
+    afterGroupChange();
+    if (house === hs && tries < 2 && hs.seen[id]) setTimeout(() => houseOffer(id, hs.seen[id], tries + 1), 4000);
+  }, HOUSE_OFFER_MS);
+}
+
+async function houseAnswer(id, n) {
+  const hs = house;
+  if (!hs || n.to_sess !== hs.sess || typeof n.sdp !== 'string') return;
+  const old = houseExtra(id);
+  if (old) { closeExtra(old); afterGroupChange(); }
+  if (extras.length >= HOUSE_MAX - 1) return;
+  const h = houseLoad();
+  const x = makeExtra(false);
+  x.member = id;
+  x.memberSess = n.sess;
+  x.mySess = hs.sess;
+  x.name = (h && h.members[id] && h.members[id].name) || '';
+  extras.push(x);
+  try {
+    await x.pc.setRemoteDescription({ type: 'offer', sdp: localOnly(n.sdp) });
+    opusOnly(x.pc);
+    await x.pc.setLocalDescription(await x.pc.createAnswer());
+    await gathered(x.pc);
+    if (house !== hs || !extras.includes(x)) return;
+    await houseSend(id, { t: 'answer', sess: hs.sess, to_sess: n.sess, sdp: localOnly(x.pc.localDescription.sdp) });
+  } catch (e) { closeExtra(x); afterGroupChange(); }
+}
+
+/* A household phone dropped out while this one stayed: link again once it
+   is reachable (its network may just have moved). */
+function houseLost(id) {
+  const hs = house;
+  if (!hs) return;
+  setTimeout(() => {
+    if (house !== hs || houseExtra(id) || !hs.seen[id]) return;
+    const h = houseLoad();
+    if (!h) return;
+    if (h.me < id) houseOffer(id, hs.seen[id]);
+    else houseHere(id);
+  }, 3000);
+}
+
+/* Into the call screen with the household: everyone online links up. */
+async function houseStart() {
+  const h = houseLoad();
+  if (!h || house || channelUp || pc) return;
+  if (!HOUSE_URL || !meetReady()) {
+    pop('No internet', 'A household links up over the internet. Connect and try again.', 'info');
+    return;
+  }
+  h.pausedAt = 0;
+  houseSave(h);
+  await refreshRelay();
+  if (house || channelUp || pc) return;
+  house = { sess: b64u(crypto.getRandomValues(new Uint8Array(9))), keys: await houseKeys(h.key),
+    seen: {}, tries: 0, closed: false, ws: null, open: false, retryTimer: 0, pingTimer: 0 };
+  channelUp = true;
+  document.dispatchEvent(new CustomEvent('girgir:channel', { detail: { up: true } }));
+  armGuard();
+  stopScanner();
+  show('live');
+  setMode(mode);
+  updateTalk();
+  renderGroup();
+  updateStatus();
+  initVolume();
+  initOutput();
+  requestWakeLock();
+  initMediaSession();
+  setSessionState(true);
+  startMeters();
+  updateHouseUi();
+  houseConnect();
+}
+
+/* Leaving the household call (End): the others are told at once. */
+function houseStop(sayBye) {
+  const hs = house;
+  if (!hs) return;
+  house = null;
+  hs.closed = true;
+  clearTimeout(hs.retryTimer);
+  clearInterval(hs.pingTimer);
+  const ws = hs.ws;
+  if (ws && hs.open && sayBye) {
+    seal(hs.keys, { t: 'bye', sess: hs.sess, at: Date.now() })
+      .then(body => { try { ws.send(JSON.stringify({ to: '*', body })); } catch (e) {} })
+      .finally(() => setTimeout(() => { try { ws.close(); } catch (e) {} }, 400));
+  } else if (ws) { try { ws.close(); } catch (e) {} }
+  const h = houseLoad();
+  if (h && sayBye) { h.pausedAt = Date.now(); houseSave(h); }
+  updateHouseUi();
+}
+
+/* A household invite in a link or a pasted message: its key, or ''. */
+function houseInviteIn(text) {
+  let t = String(text || '');
+  try { t = decodeURIComponent(t); } catch (e) { /* keep as is */ }
+  const m = HOUSE_RE.exec(t);
+  return m ? m[0].slice(HOUSE_TAG.length) : '';
+}
+function takeHouseInvite(text) {
+  const key = houseInviteIn(text);
+  if (!key) return false;
+  const h = houseLoad();
+  if (h && h.key === key) { if (!channelUp && !pc) houseStart(); return true; }
+  if (channelUp || pc) { toast('A household invite arrived. End this call first, then open it again.', 6000); return true; }
+  show('setup');
+  openHouseSheet(key, nameInLink(text));
+  return true;
+}
+
+function houseLink(key) { return APP_URL + '#' + HOUSE_TAG + key + (myName ? '~' + encodeURIComponent(myName) : ''); }
+
+async function shareHouseInvite() {
+  const h = houseLoad();
+  if (!h) return;
+  const url = houseLink(h.key);
+  const name = h.name || 'our household';
+  const text = 'Girgir: join ' + name + '. Tap to link up; you stay linked after that.';
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Girgir: ' + name, text, url });
+      pop('Invite sent', 'They link up as soon as they open it, and stay in ' + name + '.', 'ok');
+      return;
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(text + '\n' + url);
+    pop('Link copied', 'Paste it into WhatsApp or any chat and send it.', 'ok');
+  } catch (e) { window.prompt('Copy this invite', url); }
+}
+
+/* Anyone in the household can take someone out of it. */
+function houseRemoveAsk(id, label) {
+  const h = houseLoad();
+  if (!h) return;
+  if (!window.confirm('Remove ' + (label || 'this phone') + ' from ' + (h.name || 'the household') +
+      '? They will need a new invite to come back.')) return;
+  if (!h.removed.includes(id)) h.removed.push(id);
+  delete h.members[id];
+  houseSave(h);
+  houseSend('*', { t: 'remove', id });
+  const x = houseExtra(id);
+  if (x) { sendTo(x, { t: 'removed' }); setTimeout(() => dropExtra(x, 'was removed'), 200); }
+  renderGroup();
+  updateHouseUi();
+}
+
+function houseTakeRemove(h, id, by) {
+  if (!id) return;
+  if (id === h.me) {
+    const name = h.name || 'the household';
+    houseSave(null);
+    if (house) hangUp(true);
+    pop('Removed from ' + name, 'Someone in it took this phone out. A new invite brings you back.', 'err');
+    updateHouseUi();
+    return;
+  }
+  if (!h.removed.includes(id)) h.removed.push(id);
+  delete h.members[id];
+  houseSave(h);
+  const x = houseExtra(id);
+  if (x) dropExtra(x, 'was removed');
+  renderGroup();
+  updateHouseUi();
+}
+
+/* People in the call screen: everyone in the household, lit when linked. */
+function houseCircles() {
+  const h = houseLoad();
+  const list = [{ id: 'h', name: myName, me: true }];
+  if (!h) return list;
+  houseOthers(h).forEach(id => {
+    const x = houseExtra(id);
+    const name = (x && x.name) || (h.members[id] && h.members[id].name) || '';
+    if (x && x.joined) list.push({ id: 'x' + x.id, name, x, member: id });
+    else list.push({ id: 'm' + id, name, away: true, member: id });
+  });
+  return list;
+}
+
+/* The start screen's household card, and the pill in a household call. */
+function updateHouseUi() {
+  const h = houseLoad();
+  const card = $('houseCard'), make = $('btnHouseNew'), leave = $('btnHouseLeave');
+  if (card) {
+    card.hidden = !h;
+    if (h) {
+      $('houseName').textContent = h.name || 'Household';
+      const n = houseOthers(h).length;
+      $('houseSub').textContent = n ? (n + 1) + ' people · link up with everyone online'
+        : 'Just you so far · invite your people';
+    }
+  }
+  if (make) make.hidden = !!h;
+  if (leave) leave.hidden = !h;
+  if (!house) return;
+  const linked = joinedExtras().length;
+  const name = (h && h.name) || 'Household';
+  if (linked) setPill('linked', clipText(name.toUpperCase(), 14) + ' · ' + (linked + 1));
+  else setPill(house.open ? 'pairing' : 'lost', house.open ? 'WAITING' : 'NO INTERNET');
+  updateStatus();
+}
+
+/* Make a household, or join one from its invite. */
+function openHouseSheet(joinKey, from) {
+  const sheet = $('houseSheet');
+  if (!sheet) return;
+  const joining = !!joinKey;
+  $('houseSheetTitle').textContent = joining ? 'Join a household' : 'New household';
+  $('houseSheetText').textContent = joining
+    ? (from ? from + ' invites you to their household.' : 'You are invited to a household.') +
+      ' You stay linked: open Girgir and you link up with everyone online.'
+    : 'Phones in a household stay linked. Open Girgir and everyone online links up, with no invites to send again.';
+  $('houseNameIn').hidden = joining;
+  $('houseNameIn').value = '';
+  $('btnHouseGo').textContent = joining ? 'Join' : 'Make it';
+  $('btnHouseGo').onclick = () => {
+    if (joining) {
+      const old = houseLoad();
+      if (old && old.key !== joinKey && !window.confirm('Leave ' + (old.name || 'your household') + ' and join this one?')) return;
+      houseSave(old && old.key === joinKey ? old : newHouseRecord(joinKey, ''));
+    } else {
+      const name = cleanHouseName($('houseNameIn').value) || 'Home';
+      houseSave(newHouseRecord(b64u(crypto.getRandomValues(new Uint8Array(16))), name));
+    }
+    sheet.hidden = true;
+    updateHouseUi();
+    houseStart().then(() => {
+      if (!joining) pop('Household ready', 'Tap + Person in the bar below to invite your people.', 'ok');
+    });
+  };
+  sheet.hidden = false;
+  if (!joining) setTimeout(() => $('houseNameIn').focus(), 50);
+}
+
+if ($('btnHouseNew')) $('btnHouseNew').onclick = () => openHouseSheet();
+if ($('btnHouseOpen')) $('btnHouseOpen').onclick = () => houseStart();
+if ($('btnHouseSheetClose')) $('btnHouseSheetClose').onclick = () => { $('houseSheet').hidden = true; };
+if ($('btnHouseLeave')) $('btnHouseLeave').onclick = () => {
+  const h = houseLoad();
+  if (!h || !window.confirm('Leave ' + (h.name || 'the household') + '? You will need a new invite to come back.')) return;
+  houseSave(null);
+  updateHouseUi();
+};
+updateHouseUi();
 
 /* ---------------- Girgir, the Wi-Fi version ---------------- */
 
@@ -5679,6 +6169,15 @@ if ('serviceWorker' in navigator && window === window.top && secureHere) {
 
 /* Opened from an invite or a reply link. */
 takeFromUrl(location.href);
+
+/* Opening Girgir 5G links up with the household by itself (unless End was
+   tapped a few minutes ago). */
+(() => {
+  const h = houseLoad();
+  if (!h || channelUp || pc || ui.views.setup.hidden) return;
+  if (Date.now() - (h.pausedAt || 0) < HOUSE_PAUSE_MS) return;
+  houseStart();
+})();
 /* The installed app, already open, handed a link by the OS (manifest
    launch_handler: focus-existing). The first call repeats the launch URL,
    which the set of handled codes absorbs. */

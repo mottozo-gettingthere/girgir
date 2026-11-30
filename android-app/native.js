@@ -39,7 +39,10 @@
      Wi-Fi page, so cell/ would show Wi-Fi mode. */
   const cellUrl = inCell ? 'index.html' : 'cell/index.html';
   /* A two-way code (E1...) or a one-link invite (P1...). */
-  const hasCode = url => /#(E1[OA][DZP]|P1[A-Za-z0-9_-]{22})/.test(String(url || ''));
+  const hasCode = url => /#(E1[OA][DZP]|P1[A-Za-z0-9_-]{22}|H1[A-Za-z0-9_-]{22})/.test(String(url || ''));
+  /* A household links up over the internet, so with one the app opens in
+     Internet mode whenever the internet answers, Wi-Fi or not. */
+  const hasHouse = () => { try { return !!localStorage.getItem('girgir5g-house'); } catch (e) { return false; } };
   const hashOf = url => String(url).slice(String(url).indexOf('#'));
 
   try {
@@ -225,7 +228,7 @@
       if (picked) { route(url); return; }
       picked = true;
       if (hasCode(url)) location.replace(cellUrl + hashOf(url));
-      else if (navigator.onLine === false || onWifi()) stay();
+      else if (navigator.onLine === false || (onWifi() && !hasHouse())) stay();
       else internet().then(ok => { if (ok) location.replace(cellUrl); else stay(); });
     };
     setTimeout(() => { if (!picked) pick(''); }, 1500);

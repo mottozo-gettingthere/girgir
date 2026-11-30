@@ -92,7 +92,7 @@ Rules between them:
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
   `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 66).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 12, shown "5G 0.12"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 13, shown "5G 0.13"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -293,6 +293,40 @@ adds to Settings ("Talk without opening Girgir"):
   them. Kept in `girgir-morse-sort` / `girgir-morse-show` (in
   `SHARED_KEEP_KEYS`, as is `girgir-bubble-asked`, which the Wi-Fi page
   was wiping so the bubble question could come back).
+
+**Household step 1, over the internet (5G 0.13).** Built in `cell/app.js`
+("household" section) on the `extras` machinery, with `house` set:
+- Stored in `localStorage` `girgir5g-house` (in the 5G page's `KEEP_KEYS`):
+  name (chosen at creation; newest `nameAt` wins), 16-byte key, this
+  phone's member id `me` (`[a-z0-9]{12}`), known `members`, `removed` ids,
+  `pausedAt` (End pauses the automatic link-up for 10 minutes).
+- Invite: `#H1<22-char key>~Name` (any member can send it: + Person in the
+  call bar). Opening it shows "Join a household" (`openHouseSheet`); also
+  taken from the clipboard on Join and from the paste box.
+- Worker: household rooms `/house/<32 hex>?id=<member>` in the same
+  Durable Object class `Room` (named `house:<hex>`): up to 16 sockets, a
+  note `{to: id|'*', body}` goes to that member or everyone and is kept
+  (latest per addressee and sender, at most 120) for whoever connects
+  later; room and AES key derived from the household key
+  (`girgir-house|` / `girgir-house-key|`). Deployed 30 November 2026
+  (version d2f924d7).
+- Notes (sealed): `here` (sess, name, house, houseAt; a fresh one from a new
+  session is answered once with a direct `here`), `offer`/`answer`
+  (sess/to_sess; of each two phones the lower member id offers), `bye`,
+  `remove`. Every phone links directly to every other (a mesh, up to 8):
+  `hubWire` then sends only this phone's voice, `relay` and `sendRoster`
+  do nothing, and a received `mic` state is NOT passed on (passing it on
+  bounced between phones and froze three of them).
+- Opening Girgir 5G with a household links up by itself (unless paused);
+  `native.js` then opens Internet mode even on Wi-Fi when the internet
+  answers. A dropped phone is re-offered after 3 s (`houseLost`); Relink
+  re-announces. The call screen shows everyone in the household, dimmed
+  when not linked; × removes someone (anyone can). The start screen has the
+  household card (Link up) and "Leave household".
+- Tested in Chrome with four phones: link-up, talking, End and back, a phone
+  vanishing, a late joiner invited by another member, removal, reopening.
+  Not on real phones yet. Known limit: a removed phone still knows the key
+  (the others ignore its id); a new key would need a fresh household.
 
 **Household (owner's plan, 30 November).** People stay linked after one
 invite, through Wi-Fi drops, closing the app and restarts; opening Girgir
