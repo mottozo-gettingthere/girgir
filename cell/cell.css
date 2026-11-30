@@ -752,3 +752,83 @@
 #viewLive.morse-on .people-view { display: none; }
 #viewLive.morse-on .group-row, #viewLive.morse-on .group-row.as-list { padding-right: 4px; }
 #viewLive.morse-on .kx-guide { height: 152px; }
+
+/* ---------- The call bar's middle button (Wi-Fi 0.75, 5G 0.21) ---------- */
+
+.view.live { padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)); }
+.callbar { grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; }
+.cb-main { display: flex; justify-content: center; align-items: flex-end; min-width: 0; }
+.barmain {
+  position: relative; width: 76px; height: 76px; margin-top: -32px; border-radius: 50%;
+  display: grid; place-items: center; padding: 0; cursor: pointer;
+  border: 2px solid var(--tx); color: var(--tx);
+  background: radial-gradient(circle at 50% 35%, #2b2314, #120f09);
+  box-shadow: 0 0 0 6px #0d1417, 0 8px 20px rgba(0, 0, 0, 0.55);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  transition: background 90ms ease, color 90ms ease, border-color 90ms ease;
+}
+.bm-face { display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; }
+.bm-face b { font: 700 30px/0.75 var(--mono); letter-spacing: 3px; }
+.bm-face small { font: 700 9px/1 var(--mono); letter-spacing: 0.1em; }
+.bm-face svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+/* A small arrow at the top: it can be swiped up. */
+.bm-up {
+  position: absolute; top: 5px; left: 50%; margin-left: -5px; width: 0; height: 0;
+  border: 5px solid transparent; border-top-width: 0; border-bottom: 6px solid currentColor;
+  opacity: 0.75; pointer-events: none;
+}
+.barmain.pressed { background: var(--tx); color: #2b1a00; }
+.barmain.as-talk {
+  border-color: var(--rx); color: var(--rx);
+  background: radial-gradient(circle at 50% 35%, #173530, #0b1715);
+}
+.barmain.as-talk.live, .barmain.as-talk.pressed { background: var(--tx); border-color: var(--tx); color: #2b1a00; }
+.barmain.as-talk.muted { border-color: rgba(226, 87, 76, 0.6); color: var(--bad); }
+
+/* The lever beside it: a stick in a slot, the arrow above shows it goes up. */
+.cb.lever .lever-ic { width: 26px; height: 26px; }
+.cb.lever .lever-ic .up { fill: var(--tx); stroke: none; }
+.cb.lever .lever-ic .knob { transform-box: fill-box; transform-origin: center; }
+.cb.lever.shift .lever-ic .knob { animation: lever-shift .45s ease; }
+@keyframes lever-shift { 50% { transform: translateY(-9px); } }
+
+/* What the middle button is keying, above it, on the voice screen. */
+.bar-mini {
+  position: fixed; z-index: 29; left: 50%; transform: translateX(-50%);
+  bottom: calc(118px + env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: center; gap: 10px; padding: 6px;
+  max-width: calc(100% - 32px);
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+.bar-mini .kx-side { width: 46px; height: 46px; font-size: 19px; flex: none; }
+.bm-text {
+  display: flex; align-items: baseline; justify-content: center; gap: 8px;
+  min-width: 70px; padding: 0 4px; overflow: hidden; white-space: nowrap; font-family: var(--mono);
+}
+.bm-word { font-size: 22px; letter-spacing: 3px; color: var(--fg); }
+.bm-syms { font-size: 20px; letter-spacing: 4px; color: var(--tx); }
+#viewLive.morse-on .bar-mini { display: none; }
+
+/* The Morse screen: the message box takes whatever room is left. */
+#viewLive.morse-on .kx-phrase-wrap { flex: 1 1 0; min-height: 96px; display: flex; flex-direction: column; }
+#viewLive.morse-on .kx-phrase-wrap .kx-phrase { flex: 1 1 0; min-height: 0; max-height: none; }
+#viewLive.morse-on #callKeyer { flex: none; }
+
+/* The ? stays small at the bottom corner, apart from its button. */
+.console .ping { width: min(72px, 19vw); }
+.ping-wrap .corner-q, .kx-keywrap .corner-q {
+  width: 26px; height: 26px; font-size: 14px; box-shadow: none;
+}
+.ping-wrap .corner-q { right: -16px; bottom: -16px; }
+.kx-keywrap .corner-q { right: -6px; bottom: -6px; }
+
+/* The list: the first row leaves room for the toggle, the rest run full. */
+.group-row.as-list { padding-right: 0; }
+.group-row.as-list .pp:first-child { margin-right: 38px; }
+#viewLive.morse-on .group-row .pp:first-child { margin-right: 0; }
+#viewLive.morse-on .group-row .pp:last-child { margin-right: auto; }
+
+/* The network badge: amber for mobile data, teal on Wi-Fi, grey offline. */
+.brand .g5[data-kind="wifi"] { background: var(--rx); }
+.brand .g5[data-kind="none"] { background: var(--dim); color: var(--fg); }

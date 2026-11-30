@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 74).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 75).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 20, shown "5G 0.20"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 21, shown "5G 0.21"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -456,6 +456,29 @@ space on the call screen:
   (`.kx-howsheet`, closed by back); 🗑 Clear (`.kx-clear`, two taps) sits on
   the message box (`.kx-phrase-wrap`). No "tap the key to start" or "Start
   with a dot or a dash".
+
+**Call bar middle button, network badge (Wi-Fi 0.75, 5G 0.21).**
+- The call bar is End · + Person · (middle button) · lever · Settings. The
+  middle button (`#barMain`, raised circle) is the Morse key on the voice
+  screen (`callKeyer.keyDown/keyUp`; what is being keyed shows above it in
+  `#barMini` with ⌫ and ➤) and the talk button on the Morse screen
+  (`talkDown`/`talkRelease`, shared with `#talkBtn`; follows the dial).
+  Swiping it up (40 px) switches screens (`switchCallScreen`): the press is
+  cancelled (`keyCancel`, no dot), and a word being keyed carries on
+  (`settle`). The lever (`#btnMorse`, a stick in a slot with an arrow up,
+  labelled with where a swipe goes: Morse / Voice) is the hint and switches
+  too. On the Morse screen the message box takes the room that is left.
+- The ? on Ping and on the Morse key sits just outside the button's corner
+  (26 px), not on it. In the people list the first row leaves room for the
+  ☰ toggle; the others run full width.
+- The 5G page's header badge (`.brand .g5`) shows the network in use, as
+  the status bar would: Wi-Fi, 5G, 4G+, 4G, 3G, 2G, DATA, OFFLINE.
+  `NetPlugin` (`Capacitor.Plugins.Net`, Android): the default network's
+  transport (ConnectivityManager callback) and, for mobile data,
+  `TelephonyDisplayInfo` (Android 12+, no permission; NR or an NR override
+  = 5G, LTE with carrier aggregation = 4G+). Event-driven, no polling. In a
+  browser only `navigator.connection.type` (Wi-Fi or DATA); unknown = no
+  badge. iOS has no `Net` plugin yet (no badge in the iOS app).
 
 **Next, as discussed with the owner:**
 - Real-phone test of the household at home with no internet.

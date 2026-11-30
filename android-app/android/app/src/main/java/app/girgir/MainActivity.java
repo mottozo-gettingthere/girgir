@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(UpdaterPlugin.class);
         registerPlugin(PttPlugin.class);
         registerPlugin(LanPlugin.class);
+        registerPlugin(NetPlugin.class);
         forgetOldPagesAfterUpdate();
         // Girgir draws its own black header: never a title bar above it.
         try { supportRequestWindowFeature(Window.FEATURE_NO_TITLE); } catch (Exception ignored) { }

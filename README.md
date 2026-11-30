@@ -354,6 +354,17 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **The middle button** (Wi-Fi 0.75, 5G 0.21):
+  - The call bar has a big round button in the middle. On the voice screen
+    it is a Morse key (tap for a dot, hold for a dash); what you key shows
+    just above it with ⌫ and ➤.
+  - Swipe it up for the Morse screen, where it becomes your talk button, so
+    you can talk while keying. Swipe up again to come back. The lever
+    beside it shows this, and tapping the lever switches too.
+  - The badge beside GIRGIR on the Internet screen shows the network in
+    use: Wi-Fi, 5G, 4G+, 4G or 3G (in the Android app; a browser can only
+    tell Wi-Fi from mobile data).
+
 - **A snug call screen** (Wi-Fi 0.74, 5G 0.20):
   - One black header; the app no longer shows a "Girgir" title bar above it.
   - Hold, Latch and Open are a dial beside the talk button: tap to turn it.

@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 74;
+const APP_VERSION = 75;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -1138,6 +1138,7 @@ function updateTalk() {
   if (mode === 'open') ui.talkLabel.textContent = openMuted ? 'MUTED' : 'MIC OPEN';
   else if (mode === 'latch') ui.talkLabel.textContent = live ? 'LIVE — TAP TO STOP' : 'TAP TO TALK';
   else ui.talkLabel.textContent = live ? 'LIVE' : 'HOLD TO TALK';
+  if (typeof updateBarMain === 'function') updateBarMain();
 }
 
 function updateStatus() {
@@ -1831,7 +1832,8 @@ function tourList() {
     ['#talkBtn', 'Hold to talk', 'Hold the big button while you speak, and let go when you are done. They hear a short beep when you finish.'],
     ['#modeDial', 'The talk mode dial', 'Tap to turn it. Hold: talk while pressed. Latch: tap on, tap off. Open: always on, best with earphones.'],
     ['#pingBtn', 'Ping', 'Tap to get their attention. Hold for an urgent ping. Hold 5 seconds, or tap 10 times, for the alarm.'],
-    ['#btnMorse', 'Morse', 'Send a message in dots and dashes. It appears on their screen as you key it.'],
+    ['#barMain', 'The middle button', 'Here it is a Morse key: tap for a dot, hold for a dash. Your words appear on their screen.'],
+    ['#btnMorse', 'Swipe up to switch', 'Swipe the middle button up (or tap here) for the Morse screen, where it becomes your talk button. Swipe up again to come back.'],
     ['#btnAdd', '+ Person', 'Bring someone else into this call.'],
     ['#btnRelink', 'Relink', relinkText],
     ['#btnBarSettings', 'Settings', 'Your name, the ping sound, vibration and the floating talk button.'],
@@ -4132,6 +4134,24 @@ function makeKeyer(root, opts) {
 
   root.append(panel, row, keyRow);
 
+  /* Elsewhere (the voice screen): what is being keyed, with ⌫ and ➤. */
+  const sendBtns = [btnDone];
+  let miniWord = null, miniSyms = null;
+  if (opts.miniEl) {
+    const mb = el('button', 'kx-side kx-back', '⌫');
+    mb.setAttribute('aria-label', 'Delete the last character');
+    mb.onclick = () => backspace();
+    const ms = el('button', 'kx-side kx-send', '➤');
+    ms.setAttribute('aria-label', opts.doneLabel);
+    ms.onclick = () => done();
+    miniWord = el('span', 'bm-word');
+    miniSyms = el('span', 'bm-syms');
+    const txt = el('span', 'bm-text');
+    txt.append(miniWord, miniSyms);
+    opts.miniEl.append(mb, txt, ms);
+    sendBtns.push(ms);
+  }
+
   /* The message box grows, then scrolls; near its limit it asks to be
      cleared (past the limit the oldest words go). */
   const fullBar = el('div', 'kx-full');
@@ -4153,15 +4173,17 @@ function makeKeyer(root, opts) {
   function startWordGap() {
     stopWordGap();
     if (!autoSpace || !word) return;
-    btnDone.style.setProperty('--gap', WORD_GAP + 'ms');
-    void btnDone.offsetWidth;
-    btnDone.classList.add('kx-filling');
+    sendBtns.forEach(b => {
+      b.style.setProperty('--gap', WORD_GAP + 'ms');
+      void b.offsetWidth;
+      b.classList.add('kx-filling');
+    });
     wordTimer = setTimeout(() => { wordTimer = 0; done(); }, WORD_GAP);
   }
   function stopWordGap() {
     clearTimeout(wordTimer);
     wordTimer = 0;
-    btnDone.classList.remove('kx-filling');
+    sendBtns.forEach(b => b.classList.remove('kx-filling'));
   }
 
   function pool() {
@@ -4200,6 +4222,11 @@ function makeKeyer(root, opts) {
     renderWord();
     symsEl.textContent = syms ? morsePretty(syms) : '';
     line.classList.toggle('empty', !word && !syms);
+    if (opts.miniEl) {
+      miniWord.textContent = word;
+      miniSyms.textContent = syms ? morsePretty(syms) : '';
+      opts.miniEl.hidden = !word && !syms;
+    }
 
     const guideOn = Object.values(sets).some(Boolean);
     panel.classList.toggle('no-guide', !guideOn);
@@ -4443,14 +4470,15 @@ function makeKeyer(root, opts) {
   });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => key.addEventListener(t, up));
 
-  btnBack.onclick = () => {
+  function backspace() {
     clearTimeout(gapTimer);
     note = '';
     if (syms) syms = '';
     else word = word.slice(0, -1);
     render();
     if (!syms) startWordGap();
-  };
+  }
+  btnBack.onclick = backspace;
   btnDone.onclick = done;
   /* Clearing reaches the other phone too, so it takes a second tap. */
   btnClear.onclick = () => {
@@ -4482,6 +4510,23 @@ function makeKeyer(root, opts) {
     addBreak,
     clearPhrase,
     count: () => phrase.length,
+    keyDown: down,
+    settle() {
+      downAt = 0;
+      keyToneOff();
+      clearTimeout(gapTimer);
+      if (syms) gapTimer = setTimeout(commit, LETTER_GAP);
+      else startWordGap();
+    },
+    keyUp: up,
+    /* A press that turned into a swipe: no dot or dash. */
+    keyCancel() {
+      if (!downAt) return;
+      downAt = 0;
+      keyToneOff();
+      if (syms) gapTimer = setTimeout(commit, LETTER_GAP);
+      else startWordGap();
+    },
     reset() { stop(); txCancel(me); syms = ''; word = ''; note = ''; phrase = []; render(); renderPhrase(); },
     closeHelp() { if (howSheet.hidden) return false; howSheet.hidden = true; return true; }
   };
@@ -4491,13 +4536,16 @@ function updateCallPhrase() {
   ui.callPhrase.hidden = ui.callKeyer.hidden && !(callKeyer && callKeyer.count());
 }
 
-function openCallKeyer(on) {
+function openCallKeyer(on, switching) {
   ui.callKeyer.hidden = !on;
   /* Morse mode: the call screen folds down to the people, the messages and
      the key, so all three are in view at once. */
   ui.views.live.classList.toggle('morse-on', on);
   ui.btnMorse.setAttribute('aria-pressed', String(on));
-  if (!on && callKeyer) callKeyer.stop();
+  updateBarMain();
+  /* Switching screens keeps a word being keyed going (the middle button
+     keys on the voice screen); ending the call stops it. */
+  if (!on && callKeyer) { if (switching) callKeyer.settle(); else callKeyer.stop(); }
   updateCallPhrase();
   if (on) {
     audio();
@@ -4601,23 +4649,97 @@ if ($('modeDial')) $('modeDial').onclick = () => {
 };
 if ($('btnHelpCall')) $('btnHelpCall').onclick = openHelp;
 
+/* The middle of the call bar: the Morse key on the voice screen, the talk
+   button on the Morse screen. Swiping it up switches screens; the lever
+   beside it shows that, and tapping the lever switches too. */
+function morseScreen() { return !ui.callKeyer.hidden; }
+var barFaceKey = '';
+function updateBarMain() {
+  const b = $('barMain');
+  if (!b) return;
+  const m = morseScreen();
+  b.classList.toggle('as-talk', m);
+  b.classList.toggle('live', m && live);
+  b.classList.toggle('muted', m && mode === 'open' && openMuted);
+  const label = !m ? 'MORSE' : live ? 'LIVE' : mode === 'hold' ? 'HOLD' : mode === 'latch' ? 'TAP' : openMuted ? 'MUTED' : 'OPEN';
+  const key = (m ? 't' : 'k') + label;
+  if (key !== barFaceKey) {
+    barFaceKey = key;
+    $('barMainFace').innerHTML = m
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><small>' + label + '</small>'
+      : '<b>\u00b7\u2013</b><small>MORSE</small>';
+    b.setAttribute('aria-label', m
+      ? 'Talk (' + ({ hold: 'Hold', latch: 'Latch', open: 'Open' })[mode] + '). Swipe up for the voice screen'
+      : 'Morse key: tap for a dot, hold for a dash. Swipe up for the Morse screen');
+  }
+  if ($('leverText')) $('leverText').textContent = m ? 'Voice' : 'Morse';
+  ui.btnMorse.setAttribute('aria-label', m
+    ? 'Switch to the voice screen (or swipe the middle button up)'
+    : 'Switch to the Morse screen (or swipe the middle button up)');
+}
+function switchCallScreen() {
+  openCallKeyer(ui.callKeyer.hidden, true);
+  ui.btnMorse.classList.remove('shift');
+  void ui.btnMorse.offsetWidth;
+  ui.btnMorse.classList.add('shift');
+  setTimeout(() => ui.btnMorse.classList.remove('shift'), 450);
+}
+(function bindBarMain() {
+  const b = $('barMain');
+  if (!b) return;
+  let startY = 0, active = false, asTalk = false;
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { b.setPointerCapture(e.pointerId); } catch (err) {}
+    startY = e.clientY;
+    active = true;
+    asTalk = morseScreen();
+    audio();
+    if (asTalk) talkDown();
+    else if (callKeyer) callKeyer.keyDown();
+    b.classList.add('pressed');
+  });
+  b.addEventListener('pointermove', e => {
+    if (!active || startY - e.clientY < 40) return;
+    active = false;
+    b.classList.remove('pressed');
+    if (asTalk) talkRelease('swipe');
+    else if (callKeyer) callKeyer.keyCancel();
+    switchCallScreen();
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => b.addEventListener(type, () => {
+    if (!active) return;
+    active = false;
+    b.classList.remove('pressed');
+    if (asTalk) talkRelease(type);
+    else if (callKeyer) callKeyer.keyUp();
+  }));
+})();
+
 /* Talk button. Hold mode must treat every possible interruption as a release,
    or the microphone can be left open without anyone noticing. */
 ui.talk.addEventListener('contextmenu', e => e.preventDefault());
-ui.talk.addEventListener('pointerdown', e => {
-  e.preventDefault();
-  try { ui.talk.setPointerCapture(e.pointerId); } catch (err) {}
+/* Shared by the big talk button and, on the Morse screen, the middle of the
+   call bar. */
+function talkDown() {
   /* A press is a user gesture, the moment iOS lets audio restart. */
   audio();
   if (mode === 'hold') setLive(true);
+}
+function talkRelease(type) {
+  if (mode === 'hold') { setLive(false); return; }
+  if (type !== 'pointerup') return;
+  if (mode === 'latch') setLive(!live);
+  else if (mode === 'open') { openMuted = !openMuted; setLive(!openMuted); updateTalk(); }
+}
+ui.talk.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  try { ui.talk.setPointerCapture(e.pointerId); } catch (err) {}
+  talkDown();
 });
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => {
-  ui.talk.addEventListener(type, () => {
-    if (mode === 'hold') { setLive(false); return; }
-    if (type !== 'pointerup') return;
-    if (mode === 'latch') setLive(!live);
-    else if (mode === 'open') { openMuted = !openMuted; setLive(!openMuted); updateTalk(); }
-  });
+  ui.talk.addEventListener(type, () => talkRelease(type));
 });
 
 /* Ping has three strengths: a tap, a half-second hold for the urgent triple,
@@ -4728,12 +4850,13 @@ callKeyer = makeKeyer(ui.callKeyer, {
   doneLabel: 'Send word',
   emptyText: 'Words show here on both phones: yours amber, theirs teal. Tap one to guess it by ear.',
   phraseEl: ui.callPhrase,
+  miniEl: $('barMini'),
   onWord: w => sendAll({ t: 'mword', w }),
   onClear: () => sendAll({ t: 'mclear' }),
   onBreak: () => sendAll({ t: 'mbreak' }),
   onPhrase: updateCallPhrase
 });
-ui.btnMorse.onclick = () => openCallKeyer(ui.callKeyer.hidden);
+ui.btnMorse.onclick = switchCallScreen;
 if ($('btnBarSettings')) $('btnBarSettings').onclick = () => openSheet(true);
 ui.btnAdd.onclick = () => addPerson().catch(e => { toast(e.message || 'Could not add', 5000); cancelAdd(); });
 

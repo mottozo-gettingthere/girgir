@@ -21,7 +21,7 @@
   <button class="icon-btn back-btn" id="btnBack" aria-label="Back" hidden>&#8249;</button>
   <div class="brand">
     <span class="dot" id="brandDot"></span>
-    <span>GIRGIR <b class="g5">5G</b></span>
+    <span>GIRGIR <b class="g5" hidden></b></span>
   </div>
   <div class="bar-right">
     <span class="bars" id="bars" data-q="0" aria-label="Link quality"><i></i><i></i><i></i><i></i></span>
@@ -366,13 +366,21 @@
       </div>
     </div>
 
-    <!-- Always at the bottom of the call screen. -->
+    <!-- Always at the bottom of the call screen. The middle button is the
+         Morse key on the voice screen and the talk button on the Morse
+         screen; swiping it up switches between the two. -->
     <nav class="callbar" aria-label="Call">
-      <button class="cb" id="btnMorse" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="2.4" class="solid"/><rect x="10.5" y="10" width="10.5" height="4" rx="2" class="solid"/></svg><span>Morse</span></button>
-      <button class="cb" id="btnAdd"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/></svg><span>+ Person</span></button>
       <button class="cb danger" id="btnHangup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.3 2.6-3.4-1.6v-2.4a9 9 0 0 0-6.6 0v2.4l-3.4 1.6z" class="solid"/></svg><span>End</span></button>
+      <button class="cb" id="btnAdd"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/></svg><span>+ Person</span></button>
+      <div class="cb-main">
+        <button class="barmain" id="barMain" aria-label="Morse key: tap for a dot, hold for a dash. Swipe up for the Morse screen"><span class="bm-up" aria-hidden="true"></span><span class="bm-face" id="barMainFace"></span></button>
+      </div>
+      <button class="cb lever" id="btnMorse" aria-pressed="false" aria-label="Switch to the Morse screen (or swipe the middle button up)"><svg viewBox="0 0 24 24" aria-hidden="true" class="lever-ic"><path d="M12 1.8l-3 3h6z" class="solid up"/><rect x="8.5" y="6.5" width="7" height="16" rx="3.5"/><circle cx="12" cy="18.9" r="2.6" class="solid knob"/></svg><span id="leverText">Morse</span></button>
       <button class="cb" id="btnBarSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Settings</span></button>
     </nav>
+
+    <!-- What the middle button is keying, on the voice screen. -->
+    <div class="bar-mini" id="barMini" hidden></div>
 
     <div class="kx-phrase" id="callPhrase" aria-live="polite" hidden></div>
     <div id="callKeyer" hidden></div>
