@@ -18,6 +18,7 @@
 <body>
 
 <header class="bar">
+  <button class="icon-btn back-btn" id="btnBack" aria-label="Back" hidden>&#8249;</button>
   <div class="brand">
     <span class="dot" id="brandDot"></span>
     <span>GIRGIR <b class="g5">5G</b></span>
@@ -54,6 +55,10 @@
       </div>
     </div>
     <div class="stack">
+      <nav class="mswitch" aria-label="How to talk">
+        <a class="msw" href="../index.html"><span class="msw-ic" aria-hidden="true">&#128225;</span><b>No internet</b><small>Wi-Fi or hotspot, nearby</small></a>
+        <a class="msw on" aria-current="page" href="index.html"><span class="msw-ic" aria-hidden="true">&#127760;</span><b>Internet</b><small>4G, 5G or Wi-Fi, anywhere</small></a>
+      </nav>
       <h1 class="headline">Talk from anywhere</h1>
       <p class="prose">Send an invite by WhatsApp, AirDrop or Bluetooth. Talk over 4G, 5G or any internet.</p>
       <div class="btn-row">
@@ -81,14 +86,11 @@
 
       <details class="trouble">
         <summary>Trouble connecting?</summary>
-        <dl>
-          <dt>Invite too old</dt>
-          <dd>An invite works for about two minutes. Tap <b>Cancel</b> and send a fresh one.</dd>
-          <dt>The reply opened in a new tab</dt>
-          <dd>Tap <b>Copy reply</b> there, come back here and tap <b>Paste reply</b>.</dd>
-          <dt>No mobile data</dt>
-          <dd>Together? Use <b>Offline mode</b>: it talks over Wi-Fi or a hotspot with no internet.</dd>
-        </dl>
+        <ul class="icon-list">
+          <li><span class="ic">&#9200;</span><span><b>Old invite?</b> Tap <b>Cancel</b> and send a fresh one.</span></li>
+          <li><span class="ic">&#128203;</span><span><b>Reply opened in another tab?</b> Tap <b>Copy reply</b> there, then <b>Paste reply</b> here.</span></li>
+          <li><span class="ic">&#128225;</span><span><b>No internet?</b> Tap <b>No internet</b> at the top, on one Wi-Fi or hotspot.</span></li>
+        </ul>
       </details>
 
       <p class="ver-foot" id="verFoot"></p>
@@ -137,7 +139,6 @@
       <p class="note drill-only" id="drillScore">streak 0 &middot; best 0</p>
       <div class="btn-row">
         <button class="btn" id="btnDrillChart">Full chart</button>
-        <button class="btn ghost" id="btnDrillBack">Back</button>
       </div>
     </div>
   </section>
@@ -145,77 +146,59 @@
   <!-- ============ GUIDE ============ -->
   <section class="view" id="viewHelp" hidden>
     <div class="stack">
-      <h1 class="headline">How to connect</h1>
+      <h1 class="headline">How it works</h1>
 
-      <ol class="guide text-only">
-        <li>
-          <h2>1 &middot; Mobile data on</h2>
-          <p>Both phones online: 4G, 5G or any Wi-Fi with internet. You can be anywhere.</p>
-        </li>
-        <li>
-          <h2>2 &middot; Send an invite</h2>
-          <p>Tap <b>Invite someone</b>, then <b>Send invite</b>, and pick WhatsApp, AirDrop, Bluetooth or anything else.</p>
-        </li>
-        <li>
-          <h2>3 &middot; Join</h2>
-          <p>The other opens the link and taps <b>Join</b>. Linked, nothing to send back.</p>
-          <p class="note">If it shows a <b>Send reply</b> button instead, send that back the same way, and the first phone opens it or taps <b>Paste reply</b>.</p>
-        </li>
-        <li>
-          <h2>4 &middot; Keep talking</h2>
-          <p>Moving between Wi-Fi and mobile data, or losing signal for a while, the call comes back by itself. On the same Wi-Fi or hotspot it carries on even with no internet.</p>
-        </li>
-        <li>
-          <h2>Together, never online?</h2>
-          <p>Tap <b>Switch to offline mode</b>. That is Girgir, the Wi-Fi version: together on one Wi-Fi or a hotspot, it needs no internet. Install it once while you are online.</p>
-        </li>
+      <ol class="steps">
+        <li><span class="big">&#128246;</span><span><b>Both online</b><small>4G, 5G or any Wi-Fi with internet. Anywhere.</small></span></li>
+        <li><span class="big">&#128228;</span><span><b>Send an invite</b><small><b>Invite someone</b>, then send it by WhatsApp or anything.</small></span></li>
+        <li><span class="big">&#128070;</span><span><b>They tap Join</b><small>Linked. Nothing to send back.</small></span></li>
+        <li><span class="big">&#128483;&#65039;</span><span><b>Talk</b><small>Lost signal? The call comes back by itself.</small></span></li>
       </ol>
+      <div class="tip-card"><span class="ic">&#128225;</span><span><b>No internet?</b> Tap <b>No internet</b> at the top. Phones on one Wi-Fi or hotspot talk directly.</span></div>
 
-      <details class="more">
-        <summary>Install it</summary>
-        <p><b>Android:</b> browser menu &rarr; <b>Install</b> or <b>Add to Home screen</b>.</p>
-        <p><b>iPhone, iPad:</b> Safari &rarr; <b>Share</b> &rarr; <b>Add to Home Screen</b>.</p>
-        <p>Install <a href="../?from=5g" target="_blank" rel="noopener">Girgir</a> (Wi-Fi) the same way. They are two separate apps that point to each other.</p>
+      <details class="more web-only">
+        <summary>&#128242; Put it on your home screen</summary>
+        <ul class="icon-list">
+          <li><span class="ic">&#129302;</span><span><b>Android</b> browser menu &rarr; <b>Install</b>.</span></li>
+          <li><span class="ic">&#127822;</span><span><b>iPhone, iPad</b> Safari &rarr; <b>Share</b> &rarr; <b>Add to Home Screen</b>.</span></li>
+          <li><span class="ic">&#128225;</span><span>Do the same for <b>No internet</b> mode, while you are online.</span></li>
+        </ul>
       </details>
-
       <details class="more">
-        <summary>Talk modes</summary>
-        <p><b>Open</b> &mdash; microphone always live. Best with earphones.</p>
-        <p><b>Latch</b> &mdash; tap to talk, tap again to stop.</p>
-        <p><b>Hold</b> &mdash; live only while pressed. Best on a speaker.</p>
-        <p>Each phone picks its own.</p>
+        <summary>&#127908; Talk modes</summary>
+        <ul class="icon-list">
+          <li><span class="ic">&#127897;&#65039;</span><span><b>Open</b> mic always on. Best with earphones.</span></li>
+          <li><span class="ic">&#128070;</span><span><b>Latch</b> tap to talk, tap again to stop.</span></li>
+          <li><span class="ic">&#9995;</span><span><b>Hold</b> talk while you press. Best on a speaker.</span></li>
+        </ul>
       </details>
-
       <details class="more">
-        <summary>More than two phones</summary>
-        <p><b>+ Person</b> on a linked phone makes a new invite. Send it to the new phone; it opens the link, taps <b>Join</b> and sends its reply back.</p>
-        <p>That phone becomes the <b>hub</b>: it passes everyone's voice, Morse and pings to everyone else, so it must stay in the channel. Up to five extra people per hub.</p>
-        <p>Everyone in the channel is a circle with their initial. A ring in their colour grows while they talk.</p>
-        <p>On the hub, tap <b>&times;</b> on a circle to take that phone off the channel.</p>
+        <summary>&#128101; More than two phones</summary>
+        <ul class="icon-list">
+          <li><span class="ic">&#10133;</span><span><b>+ Person</b> on a linked phone makes a new invite. They open it and tap <b>Join</b>.</span></li>
+          <li><span class="ic">&#129517;</span><span>Your phone becomes the <b>hub</b> and passes everyone's voice on. Stay in the call.</span></li>
+          <li><span class="ic">&#128106;</span><span>Up to five more people.</span></li>
+          <li><span class="ic">&#10006;&#65039;</span><span>Tap <b>&times;</b> on a circle to take someone off.</span></li>
+        </ul>
       </details>
-
       <details class="more">
-        <summary>What the readouts mean</summary>
-      <dl class="legend">
-        <dt>Bars, top right</dt><dd>Link quality, worked out from round-trip time, packet loss and jitter. Four bars is a clean link.</dd>
-        <dt>LINK</dt><dd>Round-trip time and the share of audio packets being lost.</dd>
-        <dt>BATT / THEIRS</dt><dd>Battery on each phone. The iPhone cannot report its own level to a web app, so it shows a dash there.</dd>
-        <dt>INPUT</dt><dd>Which microphone is actually open — <b>EARBUD</b>, <b>WIRED</b> or <b>BUILT-IN</b> — so a headset that failed to connect is obvious rather than silent.</dd>
-        <dt>NET</dt><dd>How the voice travels. <b>direct</b>: phone to phone over the internet. <b>same Wi-Fi</b>: both on one network. <b>relay</b>: through a relay, for networks that block direct links. Still encrypted end to end.</dd>
-        <dt>OUT</dt><dd>Where their voice comes out. A picker appears where the phone allows one; otherwise it names what the system does — earpiece on iPhone, loudspeaker on Android.</dd>
-        <dt>Meters</dt><dd>Live audio level — yours in amber, theirs in teal. Set a name in settings and the labels use it instead of YOU and THEM.</dd>
-      </dl>
+        <summary>&#128202; What the numbers mean</summary>
+        <ul class="icon-list">
+          <li><span class="ic">&#128246;</span><span><b>Bars</b> how good the link is. Four is clean.</span></li>
+          <li><span class="ic">&#9201;&#65039;</span><span><b>LINK</b> delay, and how much sound is lost.</span></li>
+          <li><span class="ic">&#128267;</span><span><b>BATT / THEIRS</b> each phone's battery.</span></li>
+          <li><span class="ic">&#127911;</span><span><b>INPUT</b> which microphone is on: earbud, wired or built-in.</span></li>
+          <li><span class="ic">&#127760;</span><span><b>NET</b> direct, same Wi-Fi, or through a relay. Always encrypted.</span></li>
+          <li><span class="ic">&#128266;</span><span><b>OUT</b> where their voice plays.</span></li>
+          <li><span class="ic">&#127898;&#65039;</span><span><b>Meters</b> you in amber, them in teal.</span></li>
+        </ul>
       </details>
-
-      <h2 class="sub">Storage on this phone</h2>
-      <p class="prose">No logs, no history, no recordings. It remembers your name (shared with Girgir) and that it is installed. Invites travel only through the apps you send them with; no Girgir server sees them.</p>
+      <div class="tip-card"><span class="ic">&#128274;</span><span>Nothing is recorded or logged. Only your name is kept on this phone.</span></div>
       <div class="storage">
         <span>Version <b id="verNow">—</b><span id="verLatest"></span></span>
         <span>Using <b id="storeUsed">—</b></span>
         <button class="btn small" id="btnClear">Clear cache</button>
       </div>
-
-      <button class="btn" id="btnHelpBack">Back</button>
     </div>
   </section>
 

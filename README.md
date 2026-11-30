@@ -354,6 +354,21 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **No internet / Internet, a back arrow, and pictures** (Wi-Fi 0.60,
+  5G 0.07).
+  - Two big buttons at the top of both start screens: **📡 No internet**
+    (Wi-Fi or hotspot, phones nearby) and **🌐 Internet** (4G, 5G or Wi-Fi,
+    anywhere). The one in use is lit.
+  - The app opens in No internet mode on Wi-Fi or with no internet, and in
+    Internet mode on mobile data. On the same Wi-Fi, Internet mode talks
+    directly over the Wi-Fi anyway; only the invite uses the internet.
+  - A **‹** arrow at the top left on every screen but the start and the
+    call, and Android's back button works: one step back, or to the
+    background from the start screen (a call keeps going). The Back
+    buttons at the bottom of How to and Morse are gone.
+  - **How to** and **Trouble connecting?** are pictures and short lines
+    instead of paragraphs.
+
 - **The same easier look for Wi-Fi mode** (0.59). Bigger text and buttons,
   the start, code and scan screens centred, updates and reminders as a card
   at the bottom, a highlighted card for *Connected* and for anything that
