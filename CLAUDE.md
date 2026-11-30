@@ -220,11 +220,17 @@ adds to Settings ("Talk without opening Girgir"):
 - *Phone button*: Set, then press the button; its key code is kept in
   SharedPreferences `girgir_ptt`. Power, volume, Home, Back and Recents are
   refused. `MainActivity.dispatchKeyEvent` handles it while Girgir is on
-  screen; in the background only through the accessibility service
-  `PttKeyService` ("Girgir talk button", key events only, nothing on screen
-  read), which the owner turns on under Accessibility. Samsung's side key
-  is the power key and cannot be used; XCover/rugged PTT keys and Bluetooth
-  buttons can.
+  screen only. Samsung's side key is the power key and cannot be used;
+  XCover/rugged PTT keys and Bluetooth buttons can.
+- **Never add an accessibility service** (or notification-listener or SMS
+  permissions) to the APK: Google Play Protect blocks installing a
+  sideloaded app that asks for one, with no "Install anyway" ("App blocked
+  to protect your device ... sensitive data"). Build 30 had one
+  (`PttKeyService`, for the phone button in the background) and could not
+  be installed on a Samsung S23 Ultra on 30 November 2026, with Samsung's
+  Auto Blocker off; it was removed in the next build. Keys in the
+  background need another way (media buttons through a media session for
+  Bluetooth and headset buttons), or the Play Store later.
 - Both send `ptt` → `girgir:ptt`; the pages talk while it is held (any talk
   mode; Open is already live). Open question for the real phone: whether
   the WebView may open the microphone while Girgir is in the background

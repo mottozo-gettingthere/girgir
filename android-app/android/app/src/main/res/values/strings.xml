@@ -4,6 +4,4 @@
     <string name="title_activity_main">Girgir</string>
     <string name="package_name">app.girgir</string>
     <string name="custom_url_scheme">app.girgir</string>
-    <string name="ptt_service_label">Girgir talk button</string>
-    <string name="ptt_service_description">Lets the phone button you picked in Girgir work as its talk button while Girgir is in the background. It only looks at that one button, only during a Girgir call, and reads nothing on your screen.</string>
 </resources>

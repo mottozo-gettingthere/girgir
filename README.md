@@ -362,9 +362,10 @@ as usual. The code is still based on version 12. Twenty-two things have been add
     apps*.
   - **🔘 Phone button**: tap *Set* and press an extra button on the phone
     (an XCover or rugged-phone key) or a Bluetooth button; then hold it to
-    talk. Power and volume buttons are never used. To work while Girgir is
-    in the background, turn on *Girgir talk button* under Accessibility; it
-    looks only at that one button and reads nothing on screen.
+    talk while Girgir is open. Power and volume buttons are never used.
+    (Build 30 also offered it in the background through Accessibility, but
+    Google Play Protect blocks installing an app that asks for that, so
+    the next build took it out.)
 
 - **The microphone stays free for the rest of the phone** (Wi-Fi 0.61,
   5G 0.08), in the Android app:

@@ -218,15 +218,13 @@
       '<b>\u{1FAE7} Floating talk button</b><span>A round Girgir button over other apps during a call. Hold it to talk, drag to move, tap twice to open Girgir.</span>' +
       '<i id="bubbleNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>' +
       '<div class="ptt-key"><span class="sw-text"><b>\u{1F518} Phone button</b>' +
-      '<span>An extra button on the phone, or a Bluetooth button, held to talk. Not power or volume.</span>' +
+      '<span>An extra button on the phone, or a Bluetooth button, held to talk while Girgir is open. Not power or volume.</span>' +
       '<i id="keyNote">Not set</i></span>' +
-      '<button class="btn small" id="btnKeySet">Set</button></div>' +
-      '<button class="btn small ptt-allow" id="btnKeyAllow" hidden>Allow in the background</button>';
+      '<button class="btn small" id="btnKeySet">Set</button></div>';
     const anchor = card.querySelector('#togBg');
     if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling); else card.appendChild(box);
     const tog = box.querySelector('#togBubble'), bubbleNote = box.querySelector('#bubbleNote');
     const keyNote = box.querySelector('#keyNote'), setBtn = box.querySelector('#btnKeySet');
-    const allow = box.querySelector('#btnKeyAllow');
     let learning = false, learnTimer = 0;
 
     const render = () => ptt('info').then(i => {
@@ -234,11 +232,9 @@
       tog.setAttribute('aria-pressed', String(on));
       bubbleNote.textContent = on && !i.overlay ? 'Needs "Display over other apps": tap to allow.' : '';
       if (learning) return;
-      if (!i.keyCode) { keyNote.textContent = 'Not set'; setBtn.textContent = 'Set'; allow.hidden = true; return; }
-      keyNote.textContent = 'Set: ' + String(i.keyName || i.keyCode).replace('KEYCODE_', '').replace(/_/g, ' ').toLowerCase() +
-        (i.keyService ? ' \u2713 works in the background too' : ' \u2713 works while Girgir is open');
+      if (!i.keyCode) { keyNote.textContent = 'Not set'; setBtn.textContent = 'Set'; return; }
+      keyNote.textContent = 'Set: ' + String(i.keyName || i.keyCode).replace('KEYCODE_', '').replace(/_/g, ' ').toLowerCase() + ' \u2713';
       setBtn.textContent = 'Change';
-      allow.hidden = !!i.keyService;
     }).catch(() => {});
 
     tog.onclick = () => ptt('info').then(i => {
@@ -265,7 +261,6 @@
         return ptt('setKey', { code: r.code });
       }).then(() => render(), () => { learning = false; render(); });
     };
-    allow.onclick = () => ptt('openKeySettings').catch(() => {});
     document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
     render();
   }
