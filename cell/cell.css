@@ -1442,3 +1442,11 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 .grp-txt small { font: 13px/1.2 var(--sans); color: var(--muted); }
 .grp .btn.small { min-height: 40px; padding: 0 14px; }
 .grp-more { width: 32px; height: 40px; border: 0; background: none; color: var(--muted); font-size: 22px; cursor: pointer; }
+/* Each group's switch: 🌐 over the internet, 📡 only over the Wi-Fi / hotspot. */
+.grp { grid-template-columns: 44px minmax(0, 1fr) 40px auto 28px; gap: 8px; }
+.grp-via {
+  width: 40px; height: 40px; border-radius: 12px; cursor: pointer; font-size: 19px; line-height: 1; padding: 0;
+  background: var(--panel-2); border: 1px solid rgba(79, 182, 163, 0.5);
+}
+.grp-via.wifi { border-color: rgba(240, 168, 48, 0.6); background: rgba(240, 168, 48, 0.1); }
+.grp-more { width: 28px; }

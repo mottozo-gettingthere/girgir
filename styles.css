@@ -2310,3 +2310,22 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 }
 .snd-health span { flex: 1; min-width: 0; font: 12px/1.35 var(--sans); color: var(--muted); }
 .snd-health span.warn { color: var(--tx); }
+
+/* ---------- Your groups on the No internet screen (Wi-Fi 0.90) ---------- */
+.groups { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.groups-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 2px; }
+.groups-head b { font: 700 13px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tx); }
+.groups-head small { font: 13px/1 var(--sans); color: var(--rx); }
+.groups-list { display: flex; flex-direction: column; gap: 8px; }
+.grp {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 10px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); text-align: left;
+}
+.grp-ic {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--panel-2); color: var(--rx); border: 1.5px solid rgba(79, 182, 163, 0.5); font: 700 19px/1 var(--sans);
+}
+.grp-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.grp-txt b { font: 600 17px/1.2 var(--sans); color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grp-txt small { font: 13px/1.2 var(--sans); color: var(--muted); }
+.grp .btn.small { min-height: 40px; padding: 0 14px; text-decoration: none; display: inline-flex; align-items: center; }

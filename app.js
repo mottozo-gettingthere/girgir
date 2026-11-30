@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 89;
+const APP_VERSION = 90;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -6869,14 +6869,41 @@ initBattery();
 
 /* A household made in Internet mode links up over the Wi-Fi too, with no
    internet (in the Android app): its card here leads to it. */
+/* Every saved group, each linking up over this Wi-Fi or hotspot with no
+   internet (Android app): no codes to swap. */
 try {
+  let groups = JSON.parse(localStorage.getItem('girgir5g-groups') || '[]');
+  if (!Array.isArray(groups)) groups = [];
   const hh = JSON.parse(localStorage.getItem('girgir5g-house') || 'null');
-  const card = $('houseCardW');
-  if (hh && hh.key && card && window.girgirLan) {
-    $('houseNameW').textContent = hh.name || 'Group';
+  if (hh && hh.key && !groups.some(g => g.key === hh.key)) groups.unshift(hh);
+  groups = groups.filter(g => g && g.key && g.me);
+  const card = $('houseCardW'), list = $('groupsListW');
+  if (groups.length && card && list && window.girgirLan) {
+    list.innerHTML = '';
+    groups.forEach(g => {
+      const row = document.createElement('div');
+      row.className = 'grp';
+      const ic = document.createElement('span');
+      ic.className = 'grp-ic';
+      ic.textContent = String(g.name || 'G').trim().charAt(0).toUpperCase();
+      const txt = document.createElement('span');
+      txt.className = 'grp-txt';
+      const b = document.createElement('b');
+      b.textContent = g.name || 'Group';
+      const sm = document.createElement('small');
+      const n = Object.keys(g.members || {}).filter(id => id !== g.me && !(g.removed || []).includes(id)).length;
+      sm.textContent = (n ? (n + 1) + ' people' : 'Just you so far') + ' \u00b7 Wi-Fi, no internet';
+      txt.append(b, sm);
+      const go = document.createElement('a');
+      go.className = 'btn primary small';
+      go.href = 'cell/index.html?house=1&via=wifi&g=' + encodeURIComponent(g.me);
+      go.textContent = 'Link up';
+      row.append(ic, txt, go);
+      list.append(row);
+    });
     card.hidden = false;
   }
-} catch (e) { /* no household */ }
+} catch (e) { /* no groups */ }
 
 /* Sent here by Girgir 5G: to switch because mobile data dropped
    (?from=5g), or to install this app as its offline mode (?install=5g). */

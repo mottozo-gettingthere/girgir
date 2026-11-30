@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 35;
+const APP_VERSION = 36;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -7898,6 +7898,22 @@ function groupUse(key) {
   updateHouseUi();
   setTimeout(() => houseStart(), 300);
 }
+function groupVia(key, via) {
+  if (via === 'wifi' && !window.girgirLan) {
+    pop('Wi-Fi only is in the app', 'Linking with no internet needs the Girgir app on Android.', 'info');
+    return;
+  }
+  const list = groupsLoad();
+  const g = list.find(x => x.key === key);
+  if (!g) return;
+  g.via = via;
+  const cur = houseLoad();
+  const inCall = cur && cur.key === key && (house || channelUp);
+  if (cur && cur.key === key) houseSave(g); else groupsKeep(list);
+  toast((g.name || 'Group') + (via === 'wifi' ? ': Wi-Fi only, no internet' : ': over the internet'), 2200);
+  if (inCall) { hangUp(); setTimeout(() => houseStart(), 400); }
+  updateHouseUi();
+}
 async function groupLeave(key) {
   const g = groupsLoad().find(x => x.key === key);
   if (!g) return;
@@ -8133,21 +8149,30 @@ function houseLost(id) {
 }
 
 /* Into the call screen with the household: everyone online links up. */
-async function houseStart() {
+/* via: 'net' (the internet, and the Wi-Fi too in the Android app) or
+   'wifi' (only phones on the same Wi-Fi or hotspot, never the internet: no
+   data used, works with none). Each group keeps its own; the No internet
+   screen links with 'wifi' for that time. */
+async function houseStart(viaNow) {
   const h = houseLoad();
   if (!h || house || channelUp || pc) return;
   const lanOk = !!window.girgirLan;
-  if (!lanOk && (!HOUSE_URL || !meetReady())) {
+  const via = viaNow || h.via || 'net';
+  if (via === 'wifi' && !lanOk) {
+    pop('Wi-Fi only is in the app', 'Linking with no internet needs the Girgir app on Android. Here the group links over the internet.', 'info');
+    return;
+  }
+  if (via !== 'wifi' && !lanOk && (!HOUSE_URL || !meetReady())) {
     pop('No internet', 'A group links up over the internet here. Connect and try again.', 'info');
     return;
   }
   h.pausedAt = 0;
   houseSave(h);
-  await refreshRelay();
+  if (via !== 'wifi') await refreshRelay();
   if (house || channelUp || pc) return;
   house = { sess: b64u(crypto.getRandomValues(new Uint8Array(9))), keys: await houseKeys(h.key),
     seen: {}, tries: 0, closed: false, ws: null, open: false, retryTimer: 0, pingTimer: 0,
-    lan: false, addrs: {}, nids: new Set(), hereTimer: 0 };
+    lan: false, addrs: {}, nids: new Set(), hereTimer: 0, via };
   const hsNow = house;
   /* The local network: phones on the same Wi-Fi or hotspot find each
      other with no internet. "Here" every 10 s, since nothing keeps notes
@@ -8178,7 +8203,7 @@ async function houseStart() {
   startMeters();
   updateHouseUi();
   if (holdMicForBackground()) acquireMic().catch(() => {});
-  houseConnect();
+  if (via !== 'wifi') houseConnect();
 }
 
 /* Leaving the household call (End): the others are told at once. */
@@ -8313,14 +8338,20 @@ function renderGroups() {
     const n = houseOthers(g).length;
     const ic = mk('span', 'grp-ic', (g.name || 'G').trim().charAt(0).toUpperCase());
     const txt = mk('span', 'grp-txt');
-    txt.append(mk('b', null, g.name || 'Group'), mk('small', null, n ? (n + 1) + ' people' : 'Just you so far'));
+    const wifiOnly = g.via === 'wifi';
+    txt.append(mk('b', null, g.name || 'Group'), mk('small', null, (n ? (n + 1) + ' people' : 'Just you so far') + ' \u00b7 ' + (wifiOnly ? 'Wi-Fi only' : 'Internet')));
+    /* The switch: this group over the internet, or only over the Wi-Fi /
+       hotspot with no internet. No codes either way. */
+    const sw = mk('button', 'grp-via' + (wifiOnly ? ' wifi' : ''), wifiOnly ? '\u{1F4E1}' : '\u{1F310}');
+    sw.setAttribute('aria-label', wifiOnly ? g.name + ': Wi-Fi only. Tap for internet' : g.name + ': internet. Tap for Wi-Fi only, no internet');
+    sw.onclick = () => groupVia(g.key, wifiOnly ? 'net' : 'wifi');
     const inCall = h && h.key === g.key && (house || channelUp);
     const go = mk('button', 'btn small ' + (inCall ? '' : 'primary'), inCall ? 'In call' : 'Link up');
     go.onclick = () => groupUse(g.key);
     const more = mk('button', 'grp-more', '\u22EF');
     more.setAttribute('aria-label', 'Leave ' + (g.name || 'this group'));
     more.onclick = () => groupLeave(g.key);
-    row.append(ic, txt, go, more);
+    row.append(ic, txt, sw, go, more);
     list.append(row);
   });
 }
@@ -8342,8 +8373,9 @@ function updateHouseUi() {
   if (!house) return;
   const linked = joinedExtras().length;
   const name = (h && h.name) || 'Group';
-  if (linked) setPill('linked', clipText(name.toUpperCase(), 14) + ' · ' + (linked + 1));
-  else if (house.open || house.lan) setPill('pairing', 'WAITING');
+  const wifiOnly = house.via === 'wifi';
+  if (linked) setPill('linked', (wifiOnly ? '\u{1F4E1} ' : '') + clipText(name.toUpperCase(), 14) + ' · ' + (linked + 1));
+  else if (house.open || house.lan) setPill('pairing', wifiOnly ? '\u{1F4E1} WAITING' : 'WAITING');
   else setPill('lost', 'NO INTERNET');
   updateStatus();
 }
@@ -8649,12 +8681,19 @@ takeFromUrl(location.href);
 /* Opening Girgir 5G links up with the household by itself (unless End was
    tapped a few minutes ago). */
 (() => {
-  const forced = /[?&]house=1/.test(location.search);
+  const q = new URLSearchParams(location.search);
+  const forced = q.get('house') === '1';
   if (forced) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+  /* From the No internet screen: that group, over the Wi-Fi only. */
+  const gid = q.get('g'), viaNow = q.get('via') === 'wifi' ? 'wifi' : '';
+  if (forced && gid) {
+    const g = groupsLoad().find(x => x.me === gid);
+    if (g) { g.pausedAt = 0; houseSave(g); updateHouseUi(); }
+  }
   const h = houseLoad();
   if (!h || channelUp || pc || ui.views.setup.hidden) return;
   if (!forced && Date.now() - (h.pausedAt || 0) < HOUSE_PAUSE_MS) return;
-  houseStart();
+  houseStart(viaNow);
 })();
 /* The installed app, already open, handed a link by the OS (manifest
    launch_handler: focus-existing). The first call repeats the launch URL,

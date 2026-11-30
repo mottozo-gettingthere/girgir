@@ -354,6 +354,11 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Groups with or without internet** (Wi-Fi 0.90, 5G 0.36): each group has
+  a switch, 🌐 Internet or 📡 Wi-Fi only (no internet, no data), and the No
+  internet screen lists all your groups to link up over the Wi-Fi or a
+  hotspot. No codes to swap either way (Android app).
+
 - **Sound you can rely on, saved groups** (Wi-Fi 0.89, 5G 0.35):
   - Fixed: picking a voice made the next talk fall back to the plain
     microphone (voices off, circles still). The sound now repairs itself in

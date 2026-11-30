@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 89).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 90).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 35, shown "5G 0.35"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 36, shown "5G 0.36"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -772,6 +772,21 @@ Girgir always fixes it; it is the app's main function, so make it robust.
   An existing household becomes the first group. Wording: "household" is
   "group" on screen. The No internet screen still shows only the group in
   use. Tested: Family with Bob, Work with Cat, back to Family in one tap.
+
+**A group over the internet or the Wi-Fi only (Wi-Fi 0.90, 5G 0.36).** The
+owner: switch a group between working with and without internet, with no
+codes, QR or links. Each group keeps `via`: `'net'` (default: the Worker
+room, plus the local network in the Android app) or `'wifi'` (the local
+network only, LanPlugin; never the internet: no Worker socket, no TURN, no
+data). `houseStart(viaNow)`; the group row's switch (🌐 / 📡, `groupVia`)
+saves it and relinks a group in a call; the pill shows 📡 for Wi-Fi only.
+The No internet screen (`app.js`, `#houseCardW` / `#groupsListW`) lists
+every saved group in the Android app, each linking with
+`cell/index.html?house=1&via=wifi&g=<member id>` (that group, Wi-Fi only,
+for that time). On a website Wi-Fi only is not possible (no local network
+access) and says so. Tested in Chrome with the simulated local network:
+Family switched to Wi-Fi only linked with no socket to the Worker; Work
+linked from the No internet screen.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The
