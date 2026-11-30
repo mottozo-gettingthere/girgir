@@ -434,30 +434,45 @@
 
 <!-- Sound: the microphone and the speaker, from the call bar. -->
 <div class="sheet" id="soundSheet" hidden>
-  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Sound">
+  <div class="sheet-card snd-card" role="dialog" aria-modal="true" aria-label="Sound">
     <div class="sheet-head">
       <h2>Sound</h2>
       <button class="icon-btn" id="btnSoundClose" aria-label="Close">&times;</button>
     </div>
-    <div class="snd-row">
-      <button class="snd-tog" id="btnMicOff" aria-pressed="false"><span class="snd-ic" aria-hidden="true">&#127897;&#65039;</span><b>Microphone</b><small id="micOffText">On</small></button>
-      <button class="snd-tog" id="btnSpkOff" aria-pressed="false"><span class="snd-ic" aria-hidden="true">&#128266;</span><b>Speaker</b><small id="spkOffText">On</small></button>
-    </div>
-    <div class="vol">
-      <span class="k">MIC</span>
-      <input type="range" id="micLvl" min="0" max="200" value="100" aria-label="Microphone level">
-      <span class="v" id="micVal">100</span>
-    </div>
-    <p class="note">How loud you are sent. Past 100 lifts a quiet headset; too far distorts.</p>
 
-    <div class="vol" id="volRow" hidden>
-      <span class="k">VOL</span>
-      <input type="range" id="vol" min="0" max="100" value="100" aria-label="Incoming volume">
-      <span class="v" id="volVal">100</span>
+    <div class="snd-line">
+      <button class="snd-ico" id="btnMicOff" aria-pressed="false" aria-label="Microphone on. Tap to turn it off">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path d="M4 4l16 16" class="slash"/></svg>
+      </button>
+      <div class="snd-main">
+        <div class="snd-top"><b>Microphone</b><span class="snd-state" id="micOffText">On</span><span class="v" id="micVal">100</span></div>
+        <div class="snd-track">
+          <span class="snd-meter" id="micMeter" aria-hidden="true"></span>
+          <input type="range" class="slick" id="micLvl" min="0" max="200" value="100" aria-label="Microphone level">
+        </div>
+      </div>
+      <button class="snd-test" id="btnMicTest" aria-label="Test the microphone: say something, then hear it back">Test</button>
     </div>
-    <p class="note" id="volNote" hidden>Use the phone's volume buttons to set the incoming level.</p>
+    <p class="snd-hint" id="micTestText">How loud you are sent. Test: speak for 3 seconds, then hear yourself.</p>
 
-    <div class="vol" id="outRow">
+    <div class="snd-line">
+      <button class="snd-ico" id="btnSpkOff" aria-pressed="false" aria-label="Speaker on. Tap to turn it off">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path d="M4 4l16 16" class="slash"/></svg>
+      </button>
+      <div class="snd-main">
+        <div class="snd-top"><b>Speaker</b><span class="snd-state" id="spkOffText">On</span><span class="v" id="volVal">100</span></div>
+        <div class="snd-track" id="volRow">
+          <input type="range" class="slick" id="vol" min="0" max="100" value="100" aria-label="Incoming volume">
+        </div>
+        <p class="snd-hint tight" id="volNote" hidden>Use the phone's volume buttons for how loud.</p>
+      </div>
+      <button class="snd-test" id="btnSpkTest" aria-label="Test the speaker: play a short sound">Test</button>
+    </div>
+
+    <div class="snd-out">
+      <span class="snd-label">Plays through</span>
+      <div class="chips out-chips" id="outChips" role="radiogroup" aria-label="Where sound comes out" hidden></div>
+      <div class="vol" id="outRow">
       <span class="k">OUT</span>
       <select id="outSel" aria-label="Audio output" hidden></select>
       <span class="routes" id="routeRow" hidden role="group" aria-label="Where sound comes out">
@@ -466,7 +481,7 @@
       </span>
       <span class="outnote" id="outNote">—</span>
     </div>
-
+    </div>
   </div>
 </div>
 

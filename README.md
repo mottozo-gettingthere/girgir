@@ -354,6 +354,16 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Batman and Scary voices, Sound tests, choosing the speaker** (Wi-Fi 0.78,
+  5G 0.24):
+  - Two new voices: 🦇 Batman (deep and gravelly) and 👻 Scary (deeper,
+    with a cave echo).
+  - Sound has a sleek slider for the microphone and the speaker, each with
+    an on/off button and **Test** (the microphone test plays you back; the
+    speaker test plays a chime).
+  - In the Android app, *Plays through* picks the loudspeaker, the earpiece
+    (like a phone call), a Bluetooth headset or headphones, or Auto.
+
 - **PTT and hands-free, Sound, replay** (Wi-Fi 0.77, 5G 0.23):
   - Two talk modes on the dial: PTT (talk while you hold) and Hands-free
     (always on, tap to mute).

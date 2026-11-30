@@ -181,6 +181,8 @@
     if (want === up) return;
     up = want;
     service(want);
+    /* The output chosen in Sound applies only while a channel is up. */
+    if (android) call('AudioRoute', 'call', { on: want }).catch(() => {});
     if (!want) { linked = false; pttFollow(false); }
     /* Never offer an update in the middle of a call. */
     if (want) hideBar();

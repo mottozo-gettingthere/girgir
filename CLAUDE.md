@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 77).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 78).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 23, shown "5G 0.23"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 24, shown "5G 0.24"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -527,6 +527,34 @@ space on the call screen:
   Replay Bob · 4 s"). Over 60 s (hands-free) is not kept. Setting "Replay
   the last message" (`girgir-replay`, default on, in `SHARED_KEEP_KEYS`).
   Nothing is sent or stored beyond this phone's memory; cleared at End.
+
+**New voices, the Sound card, choosing the speaker (Wi-Fi 0.78, 5G 0.24).**
+- Voices `batman` 🦇 (shifter −0.28, grit, low shelf, lowpass,
+  compressor) and `scary` 👻 (shifter −0.45, dark, feedback echo; trim
+  0.38 as it measured twice as loud). Rendered offline from 220 Hz: batman
+  160 Hz, scary 120 Hz, both about the straight voice's level. 8 voices.
+- Sound card (`#soundSheet`): a row each for Microphone and Speaker: round
+  on/off icon (`btnMicOff`/`btnSpkOff`), a sleek slider (`input.slick`,
+  filled to `--pct` by `paintSliders`) and **Test**. Mic test (`micTest`):
+  its own getUserMedia (nothing sent), 3 s with the level in the slider
+  (`#micMeter`), then plays it back at the mic level. Speaker test
+  (`spkTest`): a three-note chime (a WAV made in the page) at the incoming
+  volume and output.
+- *Plays through* (`#outChips`): in the Android app `AudioRoutePlugin`
+  (`Capacitor.Plugins.AudioRoute`: list, set {kind}, call {on}; event
+  `routes`) lists Auto, Loudspeaker, Earpiece, Bluetooth (by name),
+  Headphones, USB from Android 12+'s communication devices (older: loudspeaker
+  and earpiece). The choice is kept (SharedPreferences `girgir_audio`) and
+  applied only while a channel is up (`native.js` sends `call` on
+  `girgir:channel`): `setCommunicationDevice`, with the phone in
+  communication mode for the call; re-applied (at most 6 times in 10 s)
+  when the WebView moves the sound (opening the microphone does) and when a
+  device comes or goes; everything handed back at the end. Auto leaves it to
+  Android and the WebView. Not yet tried on a real phone: whether the
+  WebView's call sound follows the earpiece and Bluetooth choices in every
+  case (the microphone opening and closing changes the audio mode). On
+  iPhone the Earpiece/Speaker buttons and on a computer the output list
+  (`#outRow`) are as before.
 
 **Next, as discussed with the owner:**
 - Real-phone test of the household at home with no internet.

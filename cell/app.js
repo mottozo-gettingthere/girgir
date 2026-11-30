@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 23;
+const APP_VERSION = 24;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -707,6 +707,7 @@ function showDefaultRouting() {
 }
 
 async function initOutput() {
+  if (typeof nativeRoutes === 'function' && nativeRoutes()) return;
   if (hasAudioSession()) {
     ui.routeRow.hidden = false;
     ui.outSel.hidden = true;
@@ -873,7 +874,9 @@ const VOICES = [
   { id: 'helium',  face: '\u{1F388}', name: 'helium'   },
   { id: 'radio',   face: '\u{1F4FB}', name: 'radio'    },
   { id: 'tuner',   face: '\u{1F3A4}', name: 'tuner'    },
-  { id: 'wobble',  face: '\u{1F974}', name: 'wobble'   }
+  { id: 'wobble',  face: '\u{1F974}', name: 'wobble'   },
+  { id: 'batman',  face: '\u{1F987}', name: 'batman'   },
+  { id: 'scary',   face: '\u{1F47B}', name: 'scary'    }
 ];
 
 /* Web Audio has no pitch shifter, so here is one: two delay lines whose delay
@@ -1054,6 +1057,47 @@ function buildVoice(ctx, id) {
     comp.connect(trim);
     nodes.push(dry, wet, comp, trim);
     input = dry; output = trim;
+
+  } else if (id === 'batman') {
+    /* Deep and gravelly: down by about a quarter, a little grit, the low end
+       lifted and the top taken off, then squashed so it growls evenly. */
+    const sh = makeShifter(ctx, -0.28, nodes);
+    const low = ctx.createBiquadFilter();
+    low.type = 'lowshelf'; low.frequency.value = 220; low.gain.value = 6;
+    const ws = ctx.createWaveShaper();
+    ws.curve = distortionCurve(5);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 3200;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -26; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.15;
+    const trim = ctx.createGain();
+    trim.gain.value = 0.8;
+    sh.output.connect(low); low.connect(ws); ws.connect(lp); lp.connect(comp); comp.connect(trim);
+    nodes.push(low, ws, lp, comp, trim);
+    input = sh.input; output = trim;
+
+  } else if (id === 'scary') {
+    /* A monster in a cave: down by almost half, dark, with a short echo that
+       feeds back on itself. */
+    const sh = makeShifter(ctx, -0.45, nodes);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 2200;
+    const low = ctx.createBiquadFilter();
+    low.type = 'lowshelf'; low.frequency.value = 160; low.gain.value = 5;
+    const dly = ctx.createDelay(0.5);
+    dly.delayTime.value = 0.11;
+    const fb = ctx.createGain();
+    fb.gain.value = 0.38;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.45;
+    /* 0.38: the echo and the lifted bass add up to well over the straight
+       voice's level (it measured twice as loud at 0.85). */
+    const trim = ctx.createGain();
+    trim.gain.value = 0.38;
+    sh.output.connect(lp); lp.connect(low); low.connect(trim);
+    low.connect(dly); dly.connect(fb); fb.connect(dly); dly.connect(wet); wet.connect(trim);
+    nodes.push(lp, low, dly, fb, wet, trim);
+    input = sh.input; output = trim;
 
   } else if (id === 'wobble') {
     /* Vibrato: a short delay whose length is wobbled by a slow oscillator. */
@@ -5369,17 +5413,194 @@ if ($('btnHelpCall')) $('btnHelpCall').onclick = openHelp;
    this call only, so nobody is left wondering next time), and the levels and
    earpiece / loudspeaker moved here from Settings. */
 var micOff = false, speakerOff = false;
-function openSound(on) { if ($('soundSheet')) $('soundSheet').hidden = !on; }
+function openSound(on) {
+  if (!$('soundSheet')) return;
+  $('soundSheet').hidden = !on;
+  if (on) paintSliders();
+}
+/* The sliders fill up to their value (a CSS variable, as no browser styles
+   the filled part of a range on its own). */
+function paintSliders() {
+  document.querySelectorAll('input.slick').forEach(inp => {
+    const min = Number(inp.min) || 0, max = Number(inp.max) || 100;
+    inp.style.setProperty('--pct', ((Number(inp.value) - min) / (max - min) * 100).toFixed(1) + '%');
+    if (!inp.dataset.painted) { inp.dataset.painted = '1'; inp.addEventListener('input', paintSliders); }
+  });
+}
 function paintSound() {
   const m = $('btnMicOff'), k = $('btnSpkOff'), bar = $('btnSound');
-  if (m) { m.setAttribute('aria-pressed', String(micOff)); $('micOffText').textContent = micOff ? 'Off' : 'On'; }
-  if (k) { k.setAttribute('aria-pressed', String(speakerOff)); $('spkOffText').textContent = speakerOff ? 'Off' : 'On'; }
+  if (m) {
+    m.setAttribute('aria-pressed', String(micOff));
+    m.setAttribute('aria-label', micOff ? 'Microphone off. Tap to turn it on' : 'Microphone on. Tap to turn it off');
+    $('micOffText').textContent = micOff ? 'Off' : 'On';
+  }
+  if (k) {
+    k.setAttribute('aria-pressed', String(speakerOff));
+    k.setAttribute('aria-label', speakerOff ? 'Speaker off. Tap to turn it on' : 'Speaker on. Tap to turn it off');
+    $('spkOffText').textContent = speakerOff ? 'Off' : 'On';
+  }
   if (bar) {
     bar.classList.toggle('off', micOff || speakerOff);
     bar.querySelector('span').textContent = micOff && speakerOff ? 'All off' : micOff ? 'Mic off' : speakerOff ? 'Muted' : 'Sound';
   }
 }
-if ($('btnSound')) $('btnSound').onclick = () => openSound(true);
+
+/* Test the microphone: 3 seconds with a live level in the slider, then it
+   plays back what it heard (at the chosen level). Nothing is sent. */
+let micTesting = false;
+const MIC_TEST_HINT = 'How loud you are sent. Test: speak for 3 seconds, then hear yourself.';
+async function micTest() {
+  const b = $('btnMicTest'), t = $('micTestText'), meter = $('micMeter');
+  if (micTesting || !b) return;
+  micTesting = true;
+  b.disabled = true;
+  const done = () => {
+    micTesting = false;
+    b.disabled = false;
+    b.textContent = 'Test';
+    b.classList.remove('busy');
+    if (meter) meter.style.setProperty('--lv', '0');
+    t.textContent = MIC_TEST_HINT;
+  };
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { done(); toast(micBlockedText(), 4000); return; }
+  const ctx = audio();
+  if (!ctx) { stream.getTracks().forEach(x => x.stop()); done(); return; }
+  const src = ctx.createMediaStreamSource(stream);
+  const g = ctx.createGain();
+  g.gain.value = micGain / 100;
+  const an = ctx.createAnalyser();
+  an.fftSize = 512;
+  const dest = ctx.createMediaStreamDestination();
+  src.connect(g); g.connect(an); g.connect(dest);
+  let mr = null;
+  const chunks = [];
+  try {
+    mr = new MediaRecorder(dest.stream);
+    mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    mr.start();
+  } catch (e) { mr = null; }
+  b.classList.add('busy');
+  const buf = new Float32Array(an.fftSize);
+  let raf = 0;
+  const draw = () => {
+    an.getFloatTimeDomainData(buf);
+    let peak = 0;
+    for (let i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i]));
+    if (meter) meter.style.setProperty('--lv', Math.min(1, peak * 1.6).toFixed(2));
+    raf = requestAnimationFrame(draw);
+  };
+  draw();
+  for (let n = 3; n > 0; n--) {
+    t.textContent = 'Speak now\u2026 ' + n;
+    b.textContent = String(n);
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  cancelAnimationFrame(raf);
+  if (meter) meter.style.setProperty('--lv', '0');
+  if (mr) await new Promise(r => { mr.onstop = r; try { mr.stop(); } catch (e) { r(); } });
+  stream.getTracks().forEach(x => x.stop());
+  try { src.disconnect(); g.disconnect(); } catch (e) {}
+  if (!mr || !chunks.length) { done(); return; }
+  t.textContent = 'Playing it back\u2026';
+  b.textContent = '\u25b6';
+  const url = URL.createObjectURL(new Blob(chunks, { type: mr.mimeType || 'audio/webm' }));
+  const a = new Audio(url);
+  const end = () => { URL.revokeObjectURL(url); done(); };
+  outputLike(a);
+  a.onended = end;
+  a.onerror = end;
+  a.play().catch(end);
+}
+
+/* Test the speaker: a short three-note chime, at the incoming volume and
+   through the chosen output where the browser allows choosing. */
+function chimeUrl() {
+  const rate = 22050, len = Math.round(rate * 0.75);
+  const pcm = new Int16Array(len);
+  [[660, 0], [880, 0.2], [1320, 0.4]].forEach(([f, at]) => {
+    const s0 = Math.round(at * rate);
+    for (let i = s0; i < len; i++) {
+      const t = (i - s0) / rate;
+      pcm[i] += Math.round(Math.sin(2 * Math.PI * f * t) * Math.exp(-t * 7) * 9000);
+    }
+  });
+  const buf = new ArrayBuffer(44 + len * 2), v = new DataView(buf);
+  const str = (o, x) => { for (let i = 0; i < x.length; i++) v.setUint8(o + i, x.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + len * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, 'data'); v.setUint32(40, len * 2, true);
+  new Int16Array(buf, 44).set(pcm);
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+function outputLike(a) {
+  if (volumeWorks) a.volume = volume / 100;
+  try { if (ui.outSel && !ui.outSel.hidden && ui.outSel.value && a.setSinkId) a.setSinkId(ui.outSel.value).catch(() => {}); } catch (e) {}
+}
+function spkTest() {
+  const b = $('btnSpkTest');
+  const url = chimeUrl();
+  const a = new Audio(url);
+  outputLike(a);
+  if (b) { b.classList.add('busy'); b.textContent = '\u266a'; }
+  const end = () => { URL.revokeObjectURL(url); if (b) { b.classList.remove('busy'); b.textContent = 'Test'; } };
+  a.onended = end;
+  a.onerror = end;
+  a.play().catch(end);
+  if (speakerOff) toast('The speaker is off for the call; this test plays anyway', 2600);
+}
+if ($('btnMicTest')) $('btnMicTest').onclick = () => micTest();
+if ($('btnSpkTest')) $('btnSpkTest').onclick = () => spkTest();
+
+/* Where sound comes out, in the Android app: Auto, the loudspeaker, the
+   earpiece (like a phone call), Bluetooth or headphones, from Android's own
+   list (AudioRoutePlugin). The choice is kept. */
+const ROUTE_LABELS = {
+  auto: ['\u2728', 'Auto'], speaker: ['\u{1F4E2}', 'Loudspeaker'], earpiece: ['\u{1F4DE}', 'Earpiece'],
+  bluetooth: ['\u{1F3A7}', 'Bluetooth'], wired: ['\u{1F3A7}', 'Headphones'], usb: ['\u{1F3A7}', 'USB'],
+  hearing: ['\u{1F9BB}', 'Hearing aid']
+};
+function audioRoutePlugin() {
+  const c = window.Capacitor;
+  return c && c.isNativePlatform && c.isNativePlatform() && c.Plugins && c.Plugins.AudioRoute;
+}
+function renderRoutes(st) {
+  const box = $('outChips');
+  if (!box || !st || !Array.isArray(st.devices)) return;
+  box.hidden = false;
+  if (ui.outRow) ui.outRow.hidden = true;
+  box.innerHTML = '';
+  const seen = new Set();
+  [{ kind: 'auto' }].concat(st.devices).forEach(d => {
+    if (!ROUTE_LABELS[d.kind] || seen.has(d.kind)) return;
+    seen.add(d.kind);
+    const [ic, label] = ROUTE_LABELS[d.kind];
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String((st.chosen || 'auto') === d.kind));
+    b.innerHTML = '<span class="chip-ic">' + ic + '</span><b></b>';
+    b.querySelector('b').textContent = d.kind === 'bluetooth' && d.name ? d.name : label;
+    b.onclick = () => {
+      audioRoutePlugin().set({ kind: d.kind })
+        .then(r => { renderRoutes(r); toast((d.kind === 'auto' ? 'Sound: automatic' : 'Sound through: ' + label), 1600); })
+        .catch(() => toast('This phone would not switch output', 3000));
+    };
+    box.append(b);
+  });
+}
+function nativeRoutes() {
+  const AR = audioRoutePlugin();
+  if (!AR) return false;
+  try {
+    if (!nativeRoutes.wired) { nativeRoutes.wired = true; AR.addListener('routes', renderRoutes); }
+    AR.list().then(renderRoutes).catch(() => {});
+    return true;
+  } catch (e) { return false; }
+}
+if ($('btnSound')) $('btnSound').onclick = () => { openSound(true); const AR = audioRoutePlugin(); if (AR) AR.list().then(renderRoutes).catch(() => {}); };
 if ($('btnSoundClose')) $('btnSoundClose').onclick = () => openSound(false);
 if ($('soundSheet')) $('soundSheet').addEventListener('click', e => { if (e.target === $('soundSheet')) openSound(false); });
 if ($('btnMicOff')) $('btnMicOff').onclick = () => {
