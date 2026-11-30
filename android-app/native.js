@@ -25,6 +25,9 @@
      app comes from Xcode or TestFlight, and keeps going in the background
      through its audio background mode instead. */
   const android = typeof cap.getPlatform === 'function' && cap.getPlatform() === 'android';
+  /* Android's call service keeps the app running in a call, so the pages
+     need not hold the microphone for that (see holdMicForBackground). */
+  window.GIRGIR_KEEPS_ALIVE = android;
 
   window.GIRGIR_NATIVE = true;
   document.documentElement.classList.add('native');
@@ -100,6 +103,26 @@
     if (blank || u !== new URL(href, location.href).href) { ev.preventDefault(); location.href = u; }
   });
 
+  /* Talking without opening Girgir (Android): the floating talk button over
+     other apps, and a phone button picked in Settings. Both work only while
+     a channel is up; each press reaches the page as 'girgir:ptt'. */
+  const BUBBLE_KEY = 'girgir-bubble';
+  const bubbleWanted = () => { try { return localStorage.getItem(BUBBLE_KEY) === '1'; } catch (e) { return false; } };
+  const ptt = (method, options) => call('Ptt', method, options);
+  function pttFollow(on) {
+    if (!android) return;
+    ptt('setActive', { on }).catch(() => {});
+    if (on && bubbleWanted()) ptt('showBubble').catch(() => {});
+    else ptt('hideBubble').catch(() => {});
+  }
+  if (android) {
+    try {
+      cap.addListener('Ptt', 'ptt', d => {
+        document.dispatchEvent(new CustomEvent('girgir:ptt', { detail: { down: !!(d && d.down), source: d && d.source } }));
+      });
+    } catch (e) {}
+  }
+
   /* The call service follows the channel. */
   let up = false;
   const service = on => !android ? Promise.resolve() : call('CallService', on ? 'start' : 'stop', {
@@ -110,11 +133,22 @@
     if (want === up) return;
     up = want;
     service(want);
+    pttFollow(want);
     /* Never offer an update in the middle of a call. */
     if (want) hideBar();
     else setTimeout(offerUpdate, 1500);
   });
   window.addEventListener('pagehide', () => { if (up) { up = false; service(false); } });
+
+  /* A phone call (ringing or talking) while in a Girgir call: the page
+     pauses Girgir until it ends. The call service watches for it. */
+  if (android) {
+    try {
+      cap.addListener('CallService', 'phoneCall', d => {
+        document.dispatchEvent(new CustomEvent('girgir:phonecall', { detail: { active: !!(d && d.active) } }));
+      });
+    } catch (e) {}
+  }
 
   /* A link opened while the app is running. */
   const route = url => {
@@ -171,6 +205,75 @@
     setTimeout(() => { if (!picked) pick(''); }, 1500);
     call('App', 'getLaunchUrl').then(r => pick(r && r.url), () => pick(''));
   }
+  /* Settings, "Talk without opening Girgir" (Android app only). */
+  function pttSettings() {
+    const card = document.querySelector('#sheet .sheet-card');
+    if (!card || document.getElementById('pttBox')) return;
+    const box = document.createElement('div');
+    box.id = 'pttBox';
+    box.className = 'ptt-box';
+    box.innerHTML =
+      '<h3 class="sub">Talk without opening Girgir</h3>' +
+      '<button class="sw" id="togBubble" aria-pressed="false"><span class="sw-text">' +
+      '<b>\u{1FAE7} Floating talk button</b><span>A round Girgir button over other apps during a call. Hold it to talk, drag to move, tap twice to open Girgir.</span>' +
+      '<i id="bubbleNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>' +
+      '<div class="ptt-key"><span class="sw-text"><b>\u{1F518} Phone button</b>' +
+      '<span>An extra button on the phone, or a Bluetooth button, held to talk. Not power or volume.</span>' +
+      '<i id="keyNote">Not set</i></span>' +
+      '<button class="btn small" id="btnKeySet">Set</button></div>' +
+      '<button class="btn small ptt-allow" id="btnKeyAllow" hidden>Allow in the background</button>';
+    const anchor = card.querySelector('#togBg');
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling); else card.appendChild(box);
+    const tog = box.querySelector('#togBubble'), bubbleNote = box.querySelector('#bubbleNote');
+    const keyNote = box.querySelector('#keyNote'), setBtn = box.querySelector('#btnKeySet');
+    const allow = box.querySelector('#btnKeyAllow');
+    let learning = false, learnTimer = 0;
+
+    const render = () => ptt('info').then(i => {
+      const on = bubbleWanted();
+      tog.setAttribute('aria-pressed', String(on));
+      bubbleNote.textContent = on && !i.overlay ? 'Needs "Display over other apps": tap to allow.' : '';
+      if (learning) return;
+      if (!i.keyCode) { keyNote.textContent = 'Not set'; setBtn.textContent = 'Set'; allow.hidden = true; return; }
+      keyNote.textContent = 'Set: ' + String(i.keyName || i.keyCode).replace('KEYCODE_', '').replace(/_/g, ' ').toLowerCase() +
+        (i.keyService ? ' \u2713 works in the background too' : ' \u2713 works while Girgir is open');
+      setBtn.textContent = 'Change';
+      allow.hidden = !!i.keyService;
+    }).catch(() => {});
+
+    tog.onclick = () => ptt('info').then(i => {
+      const on = !bubbleWanted();
+      try { localStorage.setItem(BUBBLE_KEY, on ? '1' : '0'); } catch (e) {}
+      if (on && !i.overlay) ptt('askOverlay').catch(() => {});
+      if (up) pttFollow(true);
+      render();
+    }).catch(() => {});
+
+    setBtn.onclick = () => {
+      if (learning) {
+        learning = false; clearTimeout(learnTimer);
+        ptt('cancelLearn').catch(() => {});
+        render();
+        return;
+      }
+      learning = true;
+      keyNote.textContent = 'Press and let go of the button now\u2026';
+      setBtn.textContent = 'Cancel';
+      learnTimer = setTimeout(() => { if (learning) setBtn.click(); }, 15000);
+      ptt('learnKey').then(r => {
+        learning = false; clearTimeout(learnTimer);
+        return ptt('setKey', { code: r.code });
+      }).then(() => render(), () => { learning = false; render(); });
+    };
+    allow.onclick = () => ptt('openKeySettings').catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+    render();
+  }
+  if (android) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pttSettings);
+    else pttSettings();
+  }
+
   /* Updates. Each time the app is opened or comes back to the screen (at
      most every 30 minutes, never during a call) it looks at its GitHub
      releases. When a newer build is out it downloads

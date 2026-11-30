@@ -1,6 +1,7 @@
 package app.girgir;
 
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 
@@ -10,7 +11,15 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(CallServicePlugin.class);
         registerPlugin(UpdaterPlugin.class);
+        registerPlugin(PttPlugin.class);
         super.onCreate(savedInstanceState);
+    }
+
+    /** The talk button the person picked, while Girgir is on screen. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (PttPlugin.handleKey(event)) return true;
+        return super.dispatchKeyEvent(event);
     }
 
     /**

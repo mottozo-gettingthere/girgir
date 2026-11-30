@@ -271,3 +271,16 @@
 /* Inside the app there is nothing to put on the home screen. */
 .native .web-only { display: none; }
 .bar .brand { margin-right: auto; }
+/* In the Android app the call service keeps the link up; holding the
+   microphone for it is never needed there, so the switch is hidden. */
+.native #togBg { display: none; }
+
+/* Settings, "Talk without opening Girgir" (Android app). */
+.ptt-box { margin-top: 6px; }
+.ptt-box .sub { margin: 18px 0 4px; }
+.ptt-key {
+  display: flex; align-items: center; gap: 14px;
+  padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--fg);
+}
+.ptt-key .btn.small { flex: none; }
+.ptt-allow { margin-top: 10px; width: 100%; }

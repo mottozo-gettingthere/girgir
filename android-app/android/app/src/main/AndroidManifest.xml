@@ -35,6 +35,21 @@
 
         </activity>
 
+        <!-- The talk button the person picks, in the background (only after
+             they turn it on under Accessibility). -->
+        <service
+            android:name=".PttKeyService"
+            android:label="@string/ptt_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/ptt_key_service" />
+        </service>
+
         <service
             android:name=".CallService"
             android:exported="false"
@@ -70,4 +85,6 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Updating itself from its GitHub releases (Android asks each time). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- The floating talk button over other apps (only once the person allows it). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 </manifest>
