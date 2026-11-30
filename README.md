@@ -354,6 +354,12 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Morse keyer: guess by ear, a tidy message box** (Wi-Fi 0.69, 5G 0.15):
+  - The **abc** button goes round: easiest first, then A–Z, then off.
+  - The message box grows to about five lines, then scrolls, with the dots
+    and dashes kept inside it; when it is full it offers **Clear**.
+  - Tap a word to hide it and hear it, guess, then tap again to see it.
+
 - **Households: people who stay linked** (Girgir 5G 0.13), step 1, over
   the internet. *Make a household* on the start screen, give it a name and
   send one invite to each person (anyone in it can invite). From then on,

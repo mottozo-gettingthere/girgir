@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 68;
+const APP_VERSION = 69;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -30,7 +30,7 @@ const LAST_KEY = 'girgir-last';
    vibration, the floating talk button) and the app's update notes. They
    hold no call data. Without them every launch in this mode forgot them. */
 const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
-  'girgir-morse-sort', 'girgir-morse-show',
+  'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide',
   'girgir-update-checked', 'girgir-update-ready'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
@@ -3856,6 +3856,9 @@ function closeDrill() {
    The phrase lives in memory only: it is gone when the call ends, practice is
    closed or the page goes away. Nothing is written anywhere. */
 const PHRASE_MAX = 80;
+/* At this many entries the message box asks to be cleared. */
+const PHRASE_SOFT = 60;
+const GUIDE_ORDER_KEY = 'girgir-morse-guide';
 const WORD_MAX = 40;
 
 let freeKeyer = null, callKeyer = null;
@@ -3890,10 +3893,19 @@ function makeKeyer(root, opts) {
      out of the way. All turns the three on, or back to letters only. */
   const row = el('div', 'kx-row');
   const sets = { Letters: true, Numbers: false, Punctuation: false };
+  /* The letters button goes round: easiest first, then A–Z, then off. */
+  let letterOrder = prefGet(GUIDE_ORDER_KEY, 'easy') === 'az' ? 'az' : 'easy';
   const setBtns = [['Letters', 'abc'], ['Numbers', '123'], ['Punctuation', '.,?']].map(([k, label]) => {
     const b = el('button', 'tog tiny', label);
     b.setAttribute('aria-label', 'Show ' + k.toLowerCase() + ' in the guide');
-    b.onclick = () => { sets[k] = !sets[k]; render(); };
+    b.onclick = () => {
+      if (k !== 'Letters') { sets[k] = !sets[k]; render(); return; }
+      if (sets.Letters && letterOrder === 'easy') letterOrder = 'az';
+      else if (sets.Letters) sets.Letters = false;
+      else { sets.Letters = true; letterOrder = 'easy'; }
+      prefSet(GUIDE_ORDER_KEY, letterOrder);
+      render();
+    };
     row.append(b);
     return [k, b];
   });
@@ -3937,7 +3949,7 @@ function makeKeyer(root, opts) {
     ['short pause', 'Letter lands', 'A brief stop turns the dots and dashes into a letter.'],
     ['long pause', 'Word goes', 'About 2½ s of quiet sends it, like the longer gap between words in real Morse. With Auto off, press ' + doneName + '.'],
     ['– · · · –', '¶ New sentence', 'On its own this is BT, the operator\'s break sign. Starts a new line' + (opts.onWord ? ' on both phones' : '') + '. Inside a word it is still =.'],
-    ['tap a word · ▶', 'Hear it again', 'Letters come back one at a time, each sharpening while its tone plays. Tap a letter you are keying for just that one; ▶ plays the whole sentence.'],
+    ['tap a word', 'Guess it by ear', 'A tap hides the word and plays it; guess, then tap again to see it. ▶ plays the whole sentence; tap a letter you are keying to hear just that one.'],
     ['abc 123 .,?', 'Guide only', 'Choose what the guide suggests. Every character decodes either way.']
   ].forEach(([k, what, why]) => {
     const dt = el('dt', null, k);
@@ -3948,6 +3960,15 @@ function makeKeyer(root, opts) {
   how.append(dl);
 
   root.append(panel, row, key, actions, how);
+
+  /* The message box grows, then scrolls; near its limit it asks to be
+     cleared (past the limit the oldest words go). */
+  const fullBar = el('div', 'kx-full');
+  fullBar.hidden = true;
+  const fullClear = el('button', 'btn small', 'Clear');
+  fullClear.onclick = () => clearPhrase(true);
+  fullBar.append(el('span', null, 'The message box is full.'), fullClear);
+  if (opts.phraseEl && opts.phraseEl.parentNode) opts.phraseEl.after(fullBar);
 
   let syms = '', word = '', phrase = [], note = '';
   let downAt = 0, gapTimer = 0, wordTimer = 0, clearArmed = 0;
@@ -4007,6 +4028,7 @@ function makeKeyer(root, opts) {
     const guideOn = Object.values(sets).some(Boolean);
     panel.classList.toggle('no-guide', !guideOn);
     setBtns.forEach(([k, b]) => b.setAttribute('aria-pressed', String(sets[k])));
+    setBtns[0][1].textContent = sets.Letters ? (letterOrder === 'az' ? 'abc · A–Z' : 'abc · easy') : 'abc';
     togAll.setAttribute('aria-pressed', String(Object.values(sets).every(Boolean)));
     togAuto.setAttribute('aria-pressed', String(autoSpace));
 
@@ -4015,7 +4037,9 @@ function makeKeyer(root, opts) {
     /* Keying a number with numbers switched off still works; the guide just
        follows along once nothing in the chosen set fits. */
     if (!cands.length) cands = Object.keys(MORSE).filter(k => MORSE[k].indexOf(syms) === 0);
-    cands.sort((a, b) => MORSE[a].length - MORSE[b].length || order.indexOf(a) - order.indexOf(b));
+    cands.sort(letterOrder === 'az'
+      ? (a, b) => order.indexOf(a) - order.indexOf(b)
+      : (a, b) => morseEase(MORSE[a]) - morseEase(MORSE[b]) || order.indexOf(a) - order.indexOf(b));
 
     nextEl.textContent = '';
     if (note) {
@@ -4068,8 +4092,16 @@ function makeKeyer(root, opts) {
       } else {
         const b = el('button', 'kx-w ' + e.who);
         txFill(b, e.w);
-        b.setAttribute('aria-label', (e.who === 'them' ? 'their word ' : 'your word ') + e.w + ', tap to hear it');
-        b.onclick = () => replay([e]);
+        const whose = e.who === 'them' ? 'their word' : 'your word';
+        b.setAttribute('aria-label', whose + ' ' + e.w + ', tap to hide it and hear it');
+        /* Guessing by ear: a tap hides the word and plays it; another tap
+           shows it again. */
+        b.onclick = () => {
+          e.masked = !e.masked;
+          b.classList.toggle('kx-masked', e.masked);
+          b.setAttribute('aria-label', e.masked ? whose + ', hidden: tap to see it' : whose + ' ' + e.w + ', tap to hide it and hear it');
+          if (e.masked) replay([e]);
+        };
         e.nodes = [b, document.createTextNode(' ')];
       }
       if (e.queued) e.nodes.forEach(n => n.nodeType === 1 && n.classList.add('tx-queued'));
@@ -4116,7 +4148,10 @@ function makeKeyer(root, opts) {
     let i = 0;
     while (i < want.length && kids[i] === want[i]) i++;
     while (kids.length > i) p.lastChild.remove();
+    const added = i < want.length;
     for (; i < want.length; i++) p.append(want[i]);
+    if (added) p.scrollTop = p.scrollHeight;
+    fullBar.hidden = phrase.length < PHRASE_SOFT;
     if (opts.onPhrase) opts.onPhrase(phrase.length);
     /* The hint line depends on the phrase too (BT only after a word). */
     if (!syms) render();
@@ -4482,12 +4517,12 @@ document.addEventListener('keydown', e => {
 
 freeKeyer = makeKeyer(ui.freeKeyer, {
   doneLabel: 'Word done',
-  emptyText: 'Finished words build up here. Tap one to hear it.',
+  emptyText: 'Finished words build up here. Tap one to hide it and guess it by ear.',
   phraseEl: ui.freePhrase
 });
 callKeyer = makeKeyer(ui.callKeyer, {
   doneLabel: 'Send word',
-  emptyText: 'Finished words show here on both phones: yours amber, theirs teal.',
+  emptyText: 'Words show here on both phones: yours amber, theirs teal. Tap one to guess it by ear.',
   phraseEl: ui.callPhrase,
   onWord: w => sendAll({ t: 'mword', w }),
   onClear: () => sendAll({ t: 'mclear' }),

@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 68).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 69).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 14, shown "5G 0.14"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 15, shown "5G 0.15"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -315,7 +315,15 @@ adds to Settings ("Talk without opening Girgir"):
   `.kx-guide`) keeps its fixed 152 px box so the key does not move, but
   its chips are small (letter over its dots and dashes, `minmax(36px)`),
   so all 26 letters show at once with no scrolling and the controls stay
-  in view; numbers and symbols, when on, scroll inside it. Sort: A–Z, Z–A, Easy
+  in view; numbers and symbols, when on, scroll inside it. From Wi-Fi 0.69 / 5G 0.15:
+  the guide's letters button goes round, as the owner asked: **abc · easy**
+  (by `morseEase`) → **abc · A–Z** → **abc** (off) → easy again (kept in
+  `girgir-morse-guide`). The message box (`.kx-phrase`) grows to about five
+  lines (176 px), then scrolls to the newest; its lines leave room for the
+  dots and dashes under each letter, so nothing spills out. At 60 entries
+  (`PHRASE_SOFT`) "The message box is full." with Clear shows under it
+  (past 80 the oldest go). Tapping a word hides it (`kx-masked`) and plays
+  it, to guess by ear; tapping again shows it. Sort: A–Z, Z–A, Easy
   first (`morseEase`: shorter, then fewer dashes); Show: ABC, 123, ?!&
   (at least one). Groups always in that order with a faint line between
   them. Kept in `girgir-morse-sort` / `girgir-morse-show` (in

@@ -1358,3 +1358,30 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 .kx-chip .done, .kx-chip .left { font-size: 10px; letter-spacing: 1px; line-height: 1.1; }
 .kx-chip .left { margin-left: 0; }
 .kx-chip.now .left { font-size: 8px; letter-spacing: 0.04em; }
+
+/* ---- The Morse message box: neat, grows to about five lines, then
+   scrolls; each line has room under its letters for their dots and
+   dashes, so nothing spills out of the box. ---- */
+.kx-phrase {
+  max-height: 176px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+  line-height: 2.2; padding: 6px 12px 12px; box-sizing: border-box;
+  scrollbar-width: thin;
+}
+.kx-phrase .empty { display: block; padding: 6px 0; line-height: 1.5; font-size: 13px; }
+/* "The message box is full." with Clear, under the box. */
+.kx-full {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 6px; padding: 8px 10px 8px 12px; border-radius: 10px;
+  background: rgba(240, 168, 48, 0.08); border: 1px solid rgba(240, 168, 48, 0.45);
+  font-family: var(--sans); font-size: 14px; color: var(--fg);
+}
+.kx-full[hidden] { display: none; }
+.kx-full .btn.small { flex: none; min-height: 36px; padding: 6px 14px; }
+/* A word hidden for guessing by ear: a box in its colour, letters and
+   their dots and dashes out of sight until it is tapped again. */
+.kx-w.kx-masked {
+  border-radius: 5px; background: color-mix(in srgb, var(--ink) 20%, transparent);
+  outline: 1px dashed color-mix(in srgb, var(--ink) 60%, transparent); outline-offset: -1px;
+}
+.kx-w.kx-masked .tx-ch { color: transparent !important; text-shadow: none !important; }
+.kx-w.kx-masked [data-sy]::after, .kx-w.kx-masked.tx-live::after { display: none; }
