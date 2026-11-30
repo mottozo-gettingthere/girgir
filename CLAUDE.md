@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 83).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 84).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 29, shown "5G 0.29"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 30, shown "5G 0.30"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -615,6 +615,25 @@ screens: under Ping towards the talk button, under the key towards send.
 The voice screen's message box sits close under the buttons with its empty
 note centred. The middle button is a true 74 px circle (the bar's middle
 column is 84 px; on the owner's phone it came out oval).
+
+**Ping: bell, hold ring, instruments (Wi-Fi 0.84, 5G 0.30).**
+- Ping shows a bell (`#pingIc`). While held, a ring fills round the
+  OUTSIDE of the button over 5 s (`.ping-wrap.holding::before`, a conic
+  gradient animated through `@property --ping-p`; amber from the urgent
+  ping at 0.55 s), since a thumb hides the inside; each ping or note sends
+  a ring out (`pingRipple`).
+- Ping can be an instrument (`PING_KINDS`: ping, piano, guitar, marimba,
+  trumpet, drums, clap, cowbell; `pingKind`, not kept between calls),
+  chosen in the Sounds card (the voice button, or ♫ at Ping's top corner,
+  `#btnPingKinds`). A tap plays a note here and sends `{t: 'note', k, n}`
+  to every phone (relayed in hub mode, `RELAY_TYPES`), which plays it with
+  `playInstrument` (Web Audio synths, no files): higher on the button is a
+  higher note of a pentatonic scale (n 0-5); drums are kick / snare /
+  hi-hat bottom to top. No urgent ping or alarm in this mode. Name clash
+  learnt: `playNote(ctx, n, t0)` already plays the ping tones, so the
+  instrument player is `playInstrument`.
+- ↺ (`#btnNormal`, at the voice button's corner) shows whenever the voice
+  or Ping is not normal and puts both back in one tap.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

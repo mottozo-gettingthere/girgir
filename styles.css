@@ -2009,3 +2009,43 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 /* The middle button is a true circle whatever the bar's width. */
 .callbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 84px minmax(0, 1fr) minmax(0, 1fr); }
 .barmain { flex: none; width: 74px; height: 74px; min-width: 74px; aspect-ratio: 1 / 1; border-radius: 50%; }
+
+/* ---------- Ping: bell, a ring outside while held, instruments (Wi-Fi 0.84, 5G 0.30) ---------- */
+.ping-ic { font-size: 19px; line-height: 1; }
+#pingBtn { gap: 1px; }
+#pingBtn.inst { color: var(--tx); border-color: rgba(240, 168, 48, 0.55); }
+
+/* Held: a ring fills round the outside of the button (the thumb hides the
+   inside). Teal to the urgent ping, then amber on to the alarm at 5 s. */
+@property --ping-p { syntax: '<number>'; inherits: false; initial-value: 0; }
+.ping-wrap::before {
+  content: ''; position: absolute; inset: -9px; border-radius: 50%; pointer-events: none;
+  --ping-p: 0;
+  background: conic-gradient(var(--ring, var(--rx)) calc(var(--ping-p) * 1turn), rgba(255, 255, 255, 0.06) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  opacity: 0; transition: opacity .15s ease;
+}
+.ping-wrap.holding::before { opacity: 1; animation: ping-hold 5s linear forwards; }
+.ping-wrap.holding.urgent::before { --ring: var(--tx); }
+@keyframes ping-hold { from { --ping-p: 0; } to { --ping-p: 1; } }
+
+/* Each tap and note sends a ring out from the button. */
+.ping-ripple {
+  position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  border: 3px solid var(--rx); animation: ping-ripple .65s ease-out forwards;
+}
+.ping-ripple.note { border-color: var(--tx); }
+.ping-ripple.urgent { border-color: var(--tx); border-width: 4px; }
+@keyframes ping-ripple { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.55); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ping-wrap.holding::before { animation: none; --ping-p: 1; }
+  .ping-ripple { animation-duration: .01ms; }
+}
+
+/* ♫ (sounds for Ping) at Ping's top corner, ↺ (back to normal) at the
+   voice button's: small, outside the buttons like the ?. */
+.ping-wrap .kind-q { left: auto; bottom: auto; right: -14px; top: -14px; color: var(--tx); }
+.voice-wrap { position: relative; }
+.voice-wrap .normal-q { right: -12px; top: -10px; left: auto; bottom: auto; color: var(--rx); border-color: rgba(79, 182, 163, 0.6); }
+#voiceSheet .snd-label { margin-top: 4px; }

@@ -354,6 +354,12 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Ping plays music** (Wi-Fi 0.84, 5G 0.30): Ping has a bell, and a ring
+  fills round it while you hold. ♫ turns Ping into an instrument (piano,
+  guitar, marimba, trumpet, drums, clap, cowbell) that plays live on every
+  phone; tap higher on the button for a higher note. ↺ on the voice button
+  goes back to the normal voice and ping.
+
 - **Tidier controls** (Wi-Fi 0.83, 5G 0.29): a 3D dial knob with a bold
   pointer and no words under it, the ? placed the same way on both screens,
   a round middle button.

@@ -348,10 +348,13 @@
           <span class="dial-knob" aria-hidden="true"><span class="dial-notch"></span></span>
           <span class="dial-name" id="modeDialName">PTT</span>
         </button>
-        <button class="ping voice" id="voiceBtn" aria-pressed="false">
-          <span class="face" id="voiceFace">&#128528;</span>
-          <small id="voiceName">straight</small>
-        </button>
+        <div class="voice-wrap">
+          <button class="ping voice" id="voiceBtn" aria-pressed="false">
+            <span class="face" id="voiceFace">&#128528;</span>
+            <small id="voiceName">straight</small>
+          </button>
+          <button class="corner-q normal-q" id="btnNormal" aria-label="Back to the normal voice and ping" hidden>&#8634;</button>
+        </div>
       </div>
       <button class="talk" id="talkBtn">
         <span class="talk-label" id="talkLabel">HOLD TO TALK</span>
@@ -359,10 +362,12 @@
       <div class="side right">
         <div class="ping-wrap">
           <button class="ping" id="pingBtn">
-            <span>PING</span>
+            <span class="ping-ic" id="pingIc" aria-hidden="true">&#128276;</span>
+            <span id="pingName">PING</span>
             <small id="pingSub">hold = !</small>
           </button>
           <button class="corner-q" id="btnHelpCall" aria-label="How to">?</button>
+          <button class="corner-q kind-q" id="btnPingKinds" aria-label="Ping sounds and instruments">&#9835;</button>
         </div>
       </div>
     </div>
@@ -443,15 +448,18 @@
   </div>
 </div>
 
-<!-- Voices: tap the voice button, pick one. -->
+<!-- Sounds: tap the voice button (or the &#9835; on Ping), pick a voice and what Ping plays. -->
 <div class="sheet" id="voiceSheet" hidden>
-  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Voice">
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Sounds">
     <div class="sheet-head">
-      <h2>Voice</h2>
+      <h2>Sounds</h2>
       <button class="icon-btn" id="btnVoiceClose" aria-label="Close">&times;</button>
     </div>
+    <span class="snd-label">&#127897;&#65039; Your voice</span>
     <div class="chips voice-chips" id="voiceChips" role="radiogroup" aria-label="Voice"></div>
-    <p class="snd-hint">How the others hear you. Sound &rarr; Test, or &#8635; Mine after you talk, to hear it yourself.</p>
+    <span class="snd-label" id="pingKindsLabel">&#128276; Ping button</span>
+    <div class="chips voice-chips" id="pingChips" role="radiogroup" aria-label="Ping button"></div>
+    <p class="snd-hint">An instrument plays live on every phone as you tap: tap higher on the button for a higher note. &#8634; on the voice button goes back to normal.</p>
   </div>
 </div>
 

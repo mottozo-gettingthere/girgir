@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 29;
+const APP_VERSION = 30;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -1151,6 +1151,7 @@ function updateVoiceBtn() {
   [...dots.children].forEach((d, i) => d.classList.toggle('on', VOICES[i].id === v.id));
   ui.voice.setAttribute('aria-label', 'Voice: ' + v.name + ' (' + (VOICES.indexOf(v) + 1) + ' of ' + VOICES.length + '). Tap to choose another');
   ui.voice.setAttribute('aria-pressed', String(voice !== 'off'));
+  if (typeof paintNormal === 'function') paintNormal();
   ui.voice.classList.toggle('on', voice !== 'off');
 }
 
@@ -1419,6 +1420,7 @@ function wireChannel(channel) {
       updateStatus();
       if (extras.length) { sendMicState(); renderGroup(); }
     }
+    else if (m.t === 'note') playInstrument(String(m.k || ''), Number(m.n) || 0);
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
       receivePing(Math.max(0, Math.min(2, lvl)), cleanList(m.from) || (extras.length ? peerName : ''));
@@ -2058,6 +2060,7 @@ function sendPing(level) {
   buzz(level >= 2 ? [0, 90, 60, 90, 60, 90, 60, 300] : level === 1 ? [0, 60, 50, 60] : 25);
   ui.ping.classList.add('sent');
   setTimeout(() => ui.ping.classList.remove('sent'), 400);
+  if (level === 0) pingRipple();
   if (level >= 2) toast('Alarm sent', 2200);
 }
 
@@ -2077,7 +2080,7 @@ function tourList() {
   return [
     ['#talkBtn', 'Hold to talk', 'Hold the big button while you speak, and let go when you are done. They hear a short beep when you finish.'],
     ['#modeDial', 'PTT or hands-free', 'Tap the dial to turn it. PTT: talk while you hold the big button. Hands-free: always on (tap to mute), best with earphones.'],
-    ['#pingBtn', 'Ping', 'Tap to get their attention. Hold for an urgent ping. Hold 5 seconds, or tap 10 times, for the alarm.'],
+    ['#pingBtn', 'Ping 🔔', 'Tap to get their attention. Hold for an urgent ping (a ring fills round it). Hold 5 seconds, or tap 10 times, for the alarm. ♫ turns it into an instrument.'],
     ['#barMain', 'The middle button', 'A Morse key: tap for a dot, hold for a dash; the words show in the box above. Swipe it up for the Morse screen, where it is your talk button. Swipe up again to come back.'],
     ['#btnSound', 'Sound', 'Turn your microphone or the speaker off, set the levels, earpiece or loudspeaker.'],
     ['#btnAdd', '+ Person', house ? 'Invite someone to the household.' : 'Bring someone else into this call.'],
@@ -3404,7 +3407,7 @@ function hangUp(byThem) {
    A phone that is a member of one hub can be a hub for others; the links
    form a tree, so nothing loops. */
 const GROUP_MAX = 5;
-const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping']);
+const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note']);
 
 function cleanList(v) {
   return clipText(cleanText(v), 40, 160).trim();
@@ -3853,6 +3856,7 @@ function wireExtra(x) {
     }
     else if (m.t === 'name') { x.name = cleanName(m.name); renderGroup(); sendRoster(); }
     else if (m.t === 'hb') sendTo(x, { t: 'hbr', ts: m.ts });
+    else if (m.t === 'note') playInstrument(String(m.k || ''), Number(m.n) || 0);
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
       receivePing(Math.max(0, Math.min(2, lvl)), who);
@@ -5975,11 +5979,22 @@ function countRapidTap() {
 ui.ping.addEventListener('contextmenu', e => e.preventDefault());
 ui.ping.addEventListener('pointerdown', e => {
   e.preventDefault();
+  if (pingKind !== 'ping') {
+    /* An instrument: a note now, here and on every phone. */
+    const r = ui.ping.getBoundingClientRect();
+    const n = Math.max(0, Math.min(5, Math.floor((1 - (e.clientY - r.top) / r.height) * 6)));
+    audio();
+    playInstrument(pingKind, n);
+    if (anyLinkOpen()) sendAll({ t: 'note', k: pingKind, n });
+    pingRipple('note');
+    return;
+  }
   try { ui.ping.setPointerCapture(e.pointerId); } catch (err) {}
   urgentArmed = false;
   clearTimeout(holdTimer);
   clearTimeout(alarmTimer);
-  holdTimer = setTimeout(() => { urgentArmed = true; sendPing(1); }, 550);
+  holdTimer = setTimeout(() => { urgentArmed = true; sendPing(1); if (ui.ping.parentNode) ui.ping.parentNode.classList.add('urgent'); pingRipple('urgent'); }, 550);
+  if (ui.ping.parentNode) { ui.ping.parentNode.classList.remove('urgent'); ui.ping.parentNode.classList.add('holding'); }
   alarmTimer = setTimeout(() => {
     urgentArmed = true;
     ui.ping.classList.remove('arming');
@@ -5989,6 +6004,8 @@ ui.ping.addEventListener('pointerdown', e => {
 });
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => {
   ui.ping.addEventListener(type, () => {
+    if (ui.ping.parentNode) ui.ping.parentNode.classList.remove('holding', 'urgent');
+    if (pingKind !== 'ping') return;
     clearTimeout(holdTimer);
     clearTimeout(alarmTimer);
     ui.ping.classList.remove('arming');
@@ -6000,13 +6017,174 @@ ui.ping.addEventListener('pointerdown', e => {
   });
 });
 
+/* ----- Ping as an instrument -----
+   Ping can play an instrument instead: each tap plays a note on this phone
+   and on every linked phone at once, so a group can keep a rhythm or play a
+   tune. Higher on the button is a higher note (a pentatonic scale, so any
+   order sounds right); for the drums, top to bottom is hi-hat, snare, kick.
+   No urgent ping or alarm in this mode: tapping fast is the point. Not kept
+   between calls; ↺ on the voice button goes back to the normal ping. */
+const PING_KINDS = [
+  { id: 'ping', face: '\u{1F514}', name: 'ping' },
+  { id: 'piano', face: '\u{1F3B9}', name: 'piano', base: 261.63 },
+  { id: 'guitar', face: '\u{1F3B8}', name: 'guitar', base: 164.81 },
+  { id: 'marimba', face: '\u{1F3B6}', name: 'marimba', base: 523.25 },
+  { id: 'trumpet', face: '\u{1F3BA}', name: 'trumpet', base: 392 },
+  { id: 'drums', face: '\u{1F941}', name: 'drums' },
+  { id: 'clap', face: '\u{1F44F}', name: 'clap' },
+  { id: 'cowbell', face: '\u{1F42E}', name: 'cowbell' }
+];
+const PENTA = [0, 2, 4, 7, 9, 12];
+var pingKind = 'ping';
+function pingKindInfo(id) { return PING_KINDS.find(k => k.id === id) || PING_KINDS[0]; }
+function setPingKind(id) {
+  pingKind = pingKindInfo(id).id;
+  updatePingBtn();
+}
+function updatePingBtn() {
+  const k = pingKindInfo(pingKind);
+  if ($('pingIc')) $('pingIc').textContent = k.face;
+  if ($('pingName')) $('pingName').textContent = k.id === 'ping' ? 'PING' : k.name.toUpperCase();
+  if ($('pingSub')) $('pingSub').textContent = k.id === 'ping' ? 'hold = !' : '\u2191 higher';
+  ui.ping.classList.toggle('inst', k.id !== 'ping');
+  ui.ping.setAttribute('aria-label', k.id === 'ping' ? 'Ping: tap to get attention, hold for urgent' : k.name + ': tap to play a note on every phone, higher on the button for a higher note');
+  paintNormal();
+}
+function paintNormal() {
+  const b = $('btnNormal');
+  if (b) b.hidden = voice === 'off' && pingKind === 'ping';
+}
+if ($('btnNormal')) $('btnNormal').onclick = () => {
+  setVoice('off');
+  setPingKind('ping');
+  toast('Normal voice and ping', 1400);
+};
+function instNoise(ctx, dur) {
+  const b = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource();
+  src.buffer = b;
+  return src;
+}
+function instEnv(g, t, attack, peak, decay) {
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+}
+function playInstrument(kind, n) {
+  const k = PING_KINDS.find(x => x.id === kind);
+  if (!k || k.id === 'ping' || speakerOff || phoneBusy) return;
+  n = Math.max(0, Math.min(5, n | 0));
+  const ctx = audio();
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.005;
+  const out = ctx.createGain();
+  out.gain.value = 0.6;
+  out.connect(ctx.destination);
+  const f = k.base ? k.base * Math.pow(2, PENTA[n] / 12) : 0;
+  const tone = (type, freq, peak, decay, at = t) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    instEnv(g, at, 0.005, peak, decay);
+    o.connect(g); g.connect(out);
+    o.start(at); o.stop(at + decay + 0.05);
+  };
+  const hiss = (type, freq, peak, decay, at = t, q = 1) => {
+    const src = instNoise(ctx, decay + 0.05), flt = ctx.createBiquadFilter(), g = ctx.createGain();
+    flt.type = type; flt.frequency.value = freq; flt.Q.value = q;
+    instEnv(g, at, 0.002, peak, decay);
+    src.connect(flt); flt.connect(g); g.connect(out);
+    src.start(at); src.stop(at + decay + 0.05);
+  };
+  if (kind === 'piano') {
+    tone('triangle', f, 0.5, 1.4); tone('sine', f * 2, 0.18, 0.8); tone('sine', f * 3, 0.06, 0.4);
+  } else if (kind === 'marimba') {
+    tone('sine', f, 0.6, 0.5); tone('sine', f * 4, 0.12, 0.08);
+  } else if (kind === 'guitar') {
+    const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = 'sawtooth'; o.frequency.value = f;
+    lp.type = 'lowpass'; lp.Q.value = 2;
+    lp.frequency.setValueAtTime(f * 8, t); lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + 0.6);
+    instEnv(g, t, 0.003, 0.4, 1.0);
+    o.connect(lp); lp.connect(g); g.connect(out);
+    o.start(t); o.stop(t + 1.1);
+  } else if (kind === 'trumpet') {
+    const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = 'sawtooth'; o.frequency.value = f;
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(f * 2, t); lp.frequency.linearRampToValueAtTime(f * 6, t + 0.06);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.35, t + 0.04);
+    g.gain.setValueAtTime(0.35, t + 0.25);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    o.connect(lp); lp.connect(g); g.connect(out);
+    o.start(t); o.stop(t + 0.5);
+  } else if (kind === 'drums') {
+    if (n >= 4) hiss('highpass', 7000, 0.35, 0.05);
+    else if (n >= 2) { hiss('highpass', 1200, 0.5, 0.18); tone('triangle', 190, 0.3, 0.1); }
+    else {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.3);
+      instEnv(g, t, 0.003, 0.9, 0.35);
+      o.connect(g); g.connect(out);
+      o.start(t); o.stop(t + 0.4);
+    }
+  } else if (kind === 'clap') {
+    [0, 0.012, 0.024].forEach(d => hiss('bandpass', 1100 + n * 120, 0.5, 0.03, t + d, 1.2));
+    hiss('bandpass', 1100 + n * 120, 0.3, 0.16, t + 0.036, 1.2);
+  } else if (kind === 'cowbell') {
+    const r = Math.pow(2, (PENTA[n] - 4) / 12);
+    const bp = ctx.createBiquadFilter(), g = ctx.createGain();
+    bp.type = 'bandpass'; bp.frequency.value = 800 * r; bp.Q.value = 1;
+    instEnv(g, t, 0.002, 0.35, 0.35);
+    [540, 800].forEach(fr => {
+      const o = ctx.createOscillator();
+      o.type = 'square'; o.frequency.value = fr * r;
+      o.connect(bp); o.start(t); o.stop(t + 0.4);
+    });
+    bp.connect(g); g.connect(out);
+  }
+  setTimeout(() => { try { out.disconnect(); } catch (e) {} }, 2500);
+}
+/* A ring that spreads out from Ping on each tap and note, outside the
+   button where a thumb does not hide it. */
+function pingRipple(cls) {
+  const w = ui.ping.parentNode;
+  if (!w) return;
+  const r = document.createElement('span');
+  r.className = 'ping-ripple' + (cls ? ' ' + cls : '');
+  w.append(r);
+  setTimeout(() => r.remove(), 700);
+}
+
 /* Voice: a tap opens a picker with every voice; tap one and it is on.
    (Double taps were not obvious, so there are none.) */
-function openVoices(on) {
+function openVoices(on, focus) {
   const sh = $('voiceSheet');
   if (!sh) return;
   sh.hidden = !on;
   if (!on) return;
+  const pbox = $('pingChips');
+  if (pbox) {
+    pbox.innerHTML = '';
+    PING_KINDS.forEach(k => {
+      const b = document.createElement('button');
+      b.className = 'chip voice-chip';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(k.id === pingKind));
+      b.innerHTML = '<span class="chip-ic">' + k.face + '</span><b></b>';
+      b.querySelector('b').textContent = k.name;
+      b.onclick = () => {
+        setPingKind(k.id);
+        if (k.id !== 'ping') playInstrument(k.id, 2);
+        openVoices(false);
+        toast(k.id === 'ping' ? 'Normal ping' : 'Ping plays ' + k.name + ': tap higher for higher notes', 2200);
+      };
+      pbox.append(b);
+    });
+    if (focus === 'ping' && $('pingKindsLabel')) setTimeout(() => $('pingKindsLabel').scrollIntoView({ block: 'start' }), 0);
+  }
   const box = $('voiceChips');
   box.innerHTML = '';
   VOICES.forEach(v => {
@@ -6027,6 +6205,7 @@ function openVoices(on) {
 ui.voice.addEventListener('contextmenu', e => e.preventDefault());
 ui.voice.addEventListener('click', () => openVoices(true));
 if ($('btnVoiceClose')) $('btnVoiceClose').onclick = () => openVoices(false);
+if ($('btnPingKinds')) $('btnPingKinds').onclick = () => openVoices(true, 'ping');
 if ($('voiceSheet')) $('voiceSheet').addEventListener('click', e => { if (e.target === $('voiceSheet')) openVoices(false); });
 
 ui.togHalf.onclick = () => {
