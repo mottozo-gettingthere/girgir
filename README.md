@@ -354,6 +354,17 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Girgir in the status bar, ping sounds, stronger vibration** (Wi-Fi
+  0.63, 5G 0.10):
+  - In the Android app, Girgir's icon shows at the top left of the status
+    bar for as long as a link is up, with a quiet "Linked" notification.
+    On Android 14 and later it can be swiped away.
+  - Settings → **Ping sound**: 🔔 Bell and 🎐 Chime (gentle), 📟 Beep,
+    📯 Buzzer and 🚨 Siren (strong). Tap one to hear it.
+  - Settings → **Vibration**: Off, Gentle, Strong or Max. The buzz follows
+    the ping's notes, so you feel each one as you hear it. In the Android
+    app it is a real strength setting and works with the screen off.
+
 - **Talk without opening Girgir** (Wi-Fi 0.62, 5G 0.09), Android app,
   in Settings:
   - **🫧 Floating talk button**: a round Girgir button over other apps and

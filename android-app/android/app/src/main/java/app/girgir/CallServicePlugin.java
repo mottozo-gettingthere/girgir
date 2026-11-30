@@ -4,7 +4,13 @@ import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.os.VibrationAttributes;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
+import com.getcapacitor.JSArray;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -102,6 +108,54 @@ public class CallServicePlugin extends Plugin {
     public void stop(PluginCall call) {
         getContext().stopService(new Intent(getContext(), CallService.class));
         stopWatching();
+        call.resolve();
+    }
+
+    /**
+     * A ping felt as well as heard: a vibration pattern with a strength for
+     * each step (0-255), so a strong setting really is strong. timings and
+     * amplitudes pair up: [off, on, off, on...] ms with 0 for the off steps.
+     * Marked as an alarm, so it works with the screen off and Girgir in the
+     * background. Phones without strength control just vibrate on and off.
+     */
+    @PluginMethod
+    public void vibrate(PluginCall call) {
+        try {
+            JSArray t = call.getArray("timings");
+            JSArray a = call.getArray("amplitudes");
+            if (t == null || t.length() == 0) { call.resolve(); return; }
+            int n = t.length();
+            long[] timings = new long[n];
+            int[] amps = new int[n];
+            for (int i = 0; i < n; i++) {
+                timings[i] = Math.max(0, Math.min(5000, t.getLong(i)));
+                int v = a != null && i < a.length() ? a.getInt(i) : (i % 2 == 1 ? 255 : 0);
+                amps[i] = Math.max(0, Math.min(255, v));
+            }
+            Vibrator vib;
+            if (Build.VERSION.SDK_INT >= 31) {
+                VibratorManager vm = (VibratorManager) getContext().getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                vib = vm != null ? vm.getDefaultVibrator() : null;
+            } else {
+                vib = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+            }
+            if (vib == null || !vib.hasVibrator()) { call.resolve(); return; }
+            vib.cancel();
+            if (Build.VERSION.SDK_INT >= 26) {
+                VibrationEffect effect = vib.hasAmplitudeControl()
+                    ? VibrationEffect.createWaveform(timings, amps, -1)
+                    : VibrationEffect.createWaveform(timings, -1);
+                if (Build.VERSION.SDK_INT >= 33) {
+                    vib.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM));
+                } else {
+                    vib.vibrate(effect, new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+                }
+            } else {
+                vib.vibrate(timings, -1);
+            }
+        } catch (Exception e) { /* no vibration this time */ }
         call.resolve();
     }
 

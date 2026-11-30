@@ -126,8 +126,17 @@
   /* The call service follows the channel. */
   let up = false;
   const service = on => !android ? Promise.resolve() : call('CallService', on ? 'start' : 'stop', {
-    text: inCell ? 'In a call over mobile data' : 'In a call over Wi-Fi'
+    text: inCell ? 'Linked over the internet' : 'Linked over Wi-Fi'
   }).catch(() => {});
+
+  /* Pings felt at the chosen strength (Android): the pages hand over a
+     pattern with a strength for each step; true when the app took it. */
+  if (android) {
+    window.girgirVibrate = (timings, amplitudes) => {
+      call('CallService', 'vibrate', { timings, amplitudes }).catch(() => {});
+      return true;
+    };
+  }
   document.addEventListener('girgir:channel', ev => {
     const want = !!(ev.detail && ev.detail.up);
     if (want === up) return;

@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 62).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 63).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 9, shown "5G 0.09"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 10, shown "5G 0.10"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -242,6 +242,25 @@ adds to Settings ("Talk without opening Girgir"):
   the WebView may open the microphone while Girgir is in the background
   (the call service is a microphone foreground service, so Android should
   allow it).
+
+**Status bar icon, ping sounds and vibration (Wi-Fi 0.63, 5G 0.10).**
+- The call service's notification moved to a new channel `girgir_link`
+  ("Link"): default importance with no sound or vibration, so Android
+  (Samsung included, which hides icons of silent notifications) shows
+  Girgir's icon at the top left for as long as a link is up. The old
+  low-importance channel `girgir_call` is deleted. Text: "Linked over the
+  internet" / "Linked over Wi-Fi". On Android 14+ the notification can be
+  swiped away (the link stays); long-press → turn off "Link" hides it for
+  good.
+- Settings → *Ping sound*: Bell, Chime (gentle), Beep (firm), Buzzer, Siren
+  (strong); *Vibration*: Off, Gentle, Strong (default), Max. Chosen by the
+  person being paged, kept in `localStorage` `girgir-ping-tone` /
+  `girgir-vibe` (shared by both modes). `PING_TONES`, `pingTimeline`,
+  `vibeFor`, `playPing` in both `app.js` files: one burst per ping, three
+  for urgent, six for the alarm; the vibration pattern is built from the
+  same notes. In the Android app it goes through `CallService.vibrate`
+  (strength 0-255 per step, alarm usage so it works with the screen off);
+  elsewhere `navigator.vibrate` (on/off only).
 
 **Next, as discussed with the owner:**
 - Android: phones finding each other on Wi-Fi or a hotspot with no internet

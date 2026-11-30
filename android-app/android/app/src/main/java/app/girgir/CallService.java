@@ -28,7 +28,13 @@ import androidx.core.app.ServiceCompat;
  */
 public class CallService extends Service {
 
-    static final String CHANNEL_ID = "girgir_call";
+    /* "Link": its own channel at default importance, but with no sound and
+       no vibration, so Android (Samsung too) shows Girgir's icon at the top
+       left of the status bar for as long as the link is up. The first
+       channel, "girgir_call", was low importance, which counts as silent,
+       and silent notifications' icons are hidden there. */
+    static final String CHANNEL_ID = "girgir_link";
+    static final String OLD_CHANNEL_ID = "girgir_call";
     static final int NOTIFICATION_ID = 1;
     static volatile boolean running = false;
 
@@ -42,10 +48,15 @@ public class CallService extends Service {
 
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm != null) {
-            NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "Calls", NotificationManager.IMPORTANCE_LOW);
-            ch.setDescription("Shown while Girgir keeps a call going");
+            NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "Link", NotificationManager.IMPORTANCE_DEFAULT);
+            ch.setDescription("Girgir's icon in the status bar while a link is up");
+            ch.setSound(null, null);
+            ch.enableVibration(false);
+            ch.enableLights(false);
             ch.setShowBadge(false);
+            ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             nm.createNotificationChannel(ch);
+            try { nm.deleteNotificationChannel(OLD_CHANNEL_ID); } catch (Exception ignored) { }
         }
 
         Intent open = new Intent(this, MainActivity.class);
@@ -59,7 +70,9 @@ public class CallService extends Service {
             .setContentText(text)
             .setContentIntent(tap)
             .setOngoing(true)
-            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build();
