@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 15;
+const APP_VERSION = 16;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -183,6 +183,9 @@ function show(name) {
   Object.entries(ui.views).forEach(([k, v]) => { v.hidden = (k !== name); });
   /* The back arrow, top left, on every screen but the start and the call. */
   if (ui.btnBack) ui.btnBack.hidden = name === 'setup' || name === 'live';
+  /* In a call, Relink takes the top right; Settings is in the bar below. */
+  if (ui.btnRelink) ui.btnRelink.hidden = name !== 'live';
+  if (ui.btnSettings) ui.btnSettings.hidden = name === 'live';
 }
 
 /* One step back: the top-left arrow, and Android's back button (through
@@ -193,6 +196,7 @@ function goBack() {
   if (ui.pop && !ui.pop.hidden) { closePop(); return true; }
   if (ui.sheet && !ui.sheet.hidden) { ui.sheet.hidden = true; return true; }
   if ($('houseSheet') && !$('houseSheet').hidden) { $('houseSheet').hidden = true; return true; }
+  if ($('relinkSheet') && !$('relinkSheet').hidden) { $('relinkSheet').hidden = true; return true; }
   if (ui.morseSheet && !ui.morseSheet.hidden) { ui.btnMorseClose.click(); return true; }
   const v = Object.keys(ui.views).find(k => !ui.views[k].hidden) || 'setup';
   if (v === 'help') { show(helpReturn); return true; }
@@ -1372,7 +1376,17 @@ let stayLinked = true;
    it opens only to talk, and other apps (calls, voice notes, the camera)
    can use it the rest of the time. */
 const appKeepsAlive = !!window.GIRGIR_KEEPS_ALIVE;
-function holdMicForBackground() { return stayLinked && !appKeepsAlive; }
+/* With the floating talk button on, though, the microphone is kept ready
+   during a link (muted until the button is held): Android does not let an
+   app in the background start the microphone, so pressing the button from
+   another app would send silence. A phone call still lets it go. */
+function bubbleOn() { return !!(window.girgirBubbleOn && window.girgirBubbleOn()); }
+function holdMicForBackground() { return appKeepsAlive ? bubbleOn() : stayLinked; }
+document.addEventListener('girgir:bubble', () => {
+  if (!channelUp) return;
+  if (holdMicForBackground() && !phoneBusy) acquireMic().catch(() => {});
+  else if (!live) scheduleMicRelease();
+});
 
 /* A phone call (ringing or talking) pauses Girgir: nothing is sent, nothing
    plays, the microphone is let go, and the others see this phone as away.
@@ -2830,6 +2844,13 @@ function runScanLoop(videoEl, detector, handler, filter) {
         }
         /* A one-link invite's QR holds the whole link, so a phone's own
            camera app can open it too. */
+        /* A household invite (or rejoin) QR. */
+        if (text && houseInviteIn(text)) {
+          buzz(30);
+          stopScanner();
+          takeHouseInvite(text);
+          return;
+        }
         const code = text ? (text.startsWith(PROTO) ? text : extractCode(text)) : '';
         if (code && (!filter || filter(code))) {
           buzz(30);
@@ -5288,10 +5309,41 @@ ui.btnDropPair.onclick = () => {
   standby().catch(e => toast(e.message || 'Could not start', 5000));
 };
 
-ui.btnRelink.onclick = () => {
+/* Relink (top right in a call): a QR code and a link that bring someone
+   back, for them to scan or open (in a household, everyone in it can use
+   it), and Reconnect now to try by itself. Without a link to share (the
+   two-way codes) it makes a fresh invite, as before. */
+function rejoinLink() {
+  if (house) { const h = houseLoad(); return h ? houseLink(h.key) : ''; }
+  if (pair && pair.secret && !pair.closed) return linkFor(PAIR_TAG + pair.secret);
+  return '';
+}
+function reconnectNow() {
   if (house) { houseRelink(); return; }
   relink().catch(e => toast(e.message || 'Could not relink', 5000));
-};
+}
+function openRelink() {
+  const url = rejoinLink();
+  const sheet = $('relinkSheet');
+  if (!url || !sheet) { reconnectNow(); return; }
+  const h = house ? houseLoad() : null;
+  $('relinkText').textContent = h
+    ? 'Someone in ' + (h.name || 'the household') + ' dropped out? Let them scan this, or send them the link. Opening it brings them back.'
+    : 'They dropped out? Let them scan this, or send them the link. Opening it links you up again.';
+  try { drawQR(url, $('relinkQR')); } catch (e) { /* too long for a QR: the link still works */ }
+  $('btnRelinkSend').onclick = async () => {
+    const text = 'Girgir: tap to link up again';
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Girgir', text, url }); pop('Link sent', 'They link up again as soon as they open it.', 'ok'); return; }
+      await navigator.clipboard.writeText(text + '\n' + url);
+      pop('Link copied', 'Paste it into WhatsApp or any chat and send it.', 'ok');
+    } catch (e) { if (!(e && e.name === 'AbortError')) window.prompt('Copy this link', url); }
+  };
+  $('btnRelinkNow').onclick = () => { sheet.hidden = true; reconnectNow(); };
+  sheet.hidden = false;
+}
+ui.btnRelink.onclick = openRelink;
+if ($('btnRelinkClose')) $('btnRelinkClose').onclick = () => { $('relinkSheet').hidden = true; };
 
 /* Relink in a household: back to the room, and link again with everyone
    seen there who is not linked. */
@@ -5538,9 +5590,38 @@ function landReply(code) {
   setTimeout(() => finish(false), 1500);
 }
 
+/* An invite opened in Chrome on Android: hand it to the Girgir app when it
+   is installed (an intent:// link to girgir://invite/<code>; when the app
+   is not there Chrome comes back here with ?app=0 and the page carries on),
+   with a button too, in case Chrome wants a tap first. */
+function looksLikeAndroid() { return /Android/i.test(navigator.userAgent); }
+function openInAppOnAndroid(hash) {
+  if (window.GIRGIR_NATIVE || !looksLikeAndroid() || /[?&]app=0/.test(location.search)) return;
+  const m = /(E1[OA][DZP][A-Za-z0-9_-]{16,}|P1[A-Za-z0-9_-]{22}|H1[A-Za-z0-9_-]{22})(~[^#&?\s/]*)?/.exec(String(hash || ''));
+  if (!m) return;
+  const back = location.origin + location.pathname + '?app=0' + hash;
+  const intent = 'intent://invite/' + m[1] + (m[2] || '') + '#Intent;scheme=girgir;package=app.girgir;' +
+    'S.browser_fallback_url=' + encodeURIComponent(back) + ';end';
+  const card = document.createElement('div');
+  card.className = 'open-app';
+  const a = document.createElement('a');
+  a.className = 'btn primary small';
+  a.href = intent;
+  a.textContent = 'Open in the Girgir app';
+  const x = document.createElement('button');
+  x.className = 'icon-btn';
+  x.setAttribute('aria-label', 'Stay in the browser');
+  x.textContent = '\u00d7';
+  x.onclick = () => card.remove();
+  card.append(a, x);
+  document.body.appendChild(card);
+  try { location.href = intent; } catch (e) { /* the button is there */ }
+}
+
 function takeFromUrl(href) {
   let hash = '';
   try { hash = new URL(href).hash; } catch (e) { return; }
+  if (href === location.href) openInAppOnAndroid(hash);
   if (houseInviteIn(hash)) {
     if (href === location.href) {
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
@@ -5826,6 +5907,7 @@ async function houseStart() {
   setSessionState(true);
   startMeters();
   updateHouseUi();
+  if (holdMicForBackground()) acquireMic().catch(() => {});
   houseConnect();
 }
 

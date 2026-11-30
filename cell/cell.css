@@ -440,3 +440,23 @@
 }
 .kx-w.kx-masked .tx-ch { color: transparent !important; text-shadow: none !important; }
 .kx-w.kx-masked [data-sy]::after, .kx-w.kx-masked.tx-live::after { display: none; }
+
+/* "Open in the Girgir app" on an invite opened in Chrome on Android. */
+.open-app {
+  position: fixed; z-index: 45; left: 12px; right: 12px;
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  display: flex; align-items: center; gap: 10px; max-width: 460px; margin: 0 auto;
+  padding: 10px; border-radius: 14px;
+  background: var(--panel-2); border: 1.5px solid var(--rx);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.open-app .btn { flex: 1; min-height: 48px; font-size: 16px; text-decoration: none; text-align: center; }
+
+/* The call bar without Relink (it is at the top right in a call):
+   Morse, + Person, End, Settings. */
+.callbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.relink-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.relink-btn[hidden], #btnSettings[hidden] { display: none; }
+.relink-qr { max-width: 280px; margin: 0 auto; }
+#relinkSheet .prose { text-align: center; }
+#relinkQR { width: 100%; max-width: 256px; height: auto; display: block; image-rendering: pixelated; }

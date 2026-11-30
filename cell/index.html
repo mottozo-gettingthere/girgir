@@ -26,6 +26,7 @@
   <div class="bar-right">
     <span class="bars" id="bars" data-q="0" aria-label="Link quality"><i></i><i></i><i></i><i></i></span>
     <span class="pill" id="statePill" data-state="idle">IDLE</span>
+    <button class="icon-btn relink-btn" id="btnRelink" aria-label="Relink" title="Relink" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20.5V16h-4.5"/></svg></button>
     <button class="icon-btn" id="btnSettings" aria-label="Settings">&#9881;</button>
     <button class="icon-btn" id="btnHelp" aria-label="Setup guide">?</button>
   </div>
@@ -350,11 +351,10 @@
 
     <!-- Always at the bottom of the call screen. -->
     <nav class="callbar" aria-label="Call">
-      <button class="cb" id="btnRelink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20.5V16h-4.5"/></svg><span>Relink</span></button>
       <button class="cb" id="btnMorse" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="2.4" class="solid"/><rect x="10.5" y="10" width="10.5" height="4" rx="2" class="solid"/></svg><span>Morse</span></button>
       <button class="cb" id="btnAdd"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/></svg><span>+ Person</span></button>
-      <button class="cb" id="btnBarSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Settings</span></button>
       <button class="cb danger" id="btnHangup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.3 2.6-3.4-1.6v-2.4a9 9 0 0 0-6.6 0v2.4l-3.4 1.6z" class="solid"/></svg><span>End</span></button>
+      <button class="cb" id="btnBarSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Settings</span></button>
     </nav>
 
     <div class="kx-phrase" id="callPhrase" aria-live="polite" hidden></div>
@@ -386,6 +386,21 @@
     </div>
     <p class="note mc-hint">Tap to hear it &middot; dot: quick tap &middot; dash: hold</p>
     <div id="morseChart"></div>
+  </div>
+</div>
+
+<div class="sheet" id="relinkSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Relink">
+    <div class="sheet-head">
+      <h2>Relink</h2>
+      <button class="icon-btn" id="btnRelinkClose" aria-label="Close">&times;</button>
+    </div>
+    <p class="prose" id="relinkText"></p>
+    <div class="qr-wrap relink-qr"><canvas id="relinkQR"></canvas></div>
+    <div class="btn-row">
+      <button class="btn primary" id="btnRelinkSend">Send link</button>
+      <button class="btn" id="btnRelinkNow">Reconnect now</button>
+    </div>
   </div>
 </div>
 

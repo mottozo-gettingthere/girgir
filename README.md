@@ -354,6 +354,16 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Floating button sends your voice, Relink brings people back, invites
+  open the app** (Wi-Fi 0.70, 5G 0.16):
+  - With the floating talk button on, Girgir keeps the microphone ready
+    during a link, so holding the bubble from another app sends your voice.
+  - In a call, **Relink** is at the top right. It shows a QR code and a
+    link that bring someone back (anyone in a household), and *Reconnect
+    now*. The bar below is Morse · + Person · End · Settings.
+  - An invite opened in Chrome on Android goes straight to the Girgir app
+    when it is installed.
+
 - **Morse keyer: guess by ear, a tidy message box** (Wi-Fi 0.69, 5G 0.15):
   - The **abc** button goes round: easiest first, then A–Z, then off.
   - The message box grows to about five lines, then scrolls, with the dots

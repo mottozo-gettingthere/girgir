@@ -1385,3 +1385,9 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 }
 .kx-w.kx-masked .tx-ch { color: transparent !important; text-shadow: none !important; }
 .kx-w.kx-masked [data-sy]::after, .kx-w.kx-masked.tx-live::after { display: none; }
+
+/* The call bar without Relink (it is at the top right in a call):
+   Morse, + Person, End, Settings. */
+.callbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.relink-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.relink-btn[hidden], #btnSettings[hidden] { display: none; }

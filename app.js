@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 69;
+const APP_VERSION = 70;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -165,6 +165,9 @@ function show(name) {
   Object.entries(ui.views).forEach(([k, v]) => { v.hidden = (k !== name); });
   /* The back arrow, top left, on every screen but the start and the call. */
   if (ui.btnBack) ui.btnBack.hidden = name === 'setup' || name === 'live';
+  /* In a call, Relink takes the top right; Settings is in the bar below. */
+  if (ui.btnRelink) ui.btnRelink.hidden = name !== 'live';
+  if (ui.btnSettings) ui.btnSettings.hidden = name === 'live';
 }
 
 /* One step back: the top-left arrow, and Android's back button (through
@@ -1283,7 +1286,17 @@ let stayLinked = true;
    it opens only to talk, and other apps (calls, voice notes, the camera)
    can use it the rest of the time. */
 const appKeepsAlive = !!window.GIRGIR_KEEPS_ALIVE;
-function holdMicForBackground() { return stayLinked && !appKeepsAlive; }
+/* With the floating talk button on, though, the microphone is kept ready
+   during a link (muted until the button is held): Android does not let an
+   app in the background start the microphone, so pressing the button from
+   another app would send silence. A phone call still lets it go. */
+function bubbleOn() { return !!(window.girgirBubbleOn && window.girgirBubbleOn()); }
+function holdMicForBackground() { return appKeepsAlive ? bubbleOn() : stayLinked; }
+document.addEventListener('girgir:bubble', () => {
+  if (!channelUp) return;
+  if (holdMicForBackground() && !phoneBusy) acquireMic().catch(() => {});
+  else if (!live) scheduleMicRelease();
+});
 
 /* A phone call (ringing or talking) pauses Girgir: nothing is sent, nothing
    plays, the microphone is let go, and the others see this phone as away.

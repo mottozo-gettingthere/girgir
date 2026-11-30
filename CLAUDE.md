@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 69).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 70).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 15, shown "5G 0.15"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 16, shown "5G 0.16"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -278,10 +278,14 @@ adds to Settings ("Talk without opening Girgir"):
   background need another way (media buttons through a media session for
   Bluetooth and headset buttons), or the Play Store later.
 - Both send `ptt` → `girgir:ptt`; the pages talk while it is held (any talk
-  mode; Open is already live). Open question for the real phone: whether
-  the WebView may open the microphone while Girgir is in the background
-  (the call service is a microphone foreground service, so Android should
-  allow it).
+  mode; Open is already live). **Answered on the owner's phone:** the
+  WebView may not START the microphone while Girgir is in the background:
+  holding the bubble sent the talking state and the roger beep but no
+  voice. Since Wi-Fi 0.70 / 5G 0.16, `holdMicForBackground()` in the app is
+  "the floating button is on" (`window.girgirBubbleOn`, `girgir:bubble`):
+  then the microphone is kept open (muted) for the whole link, so the
+  bubble only unmutes it. With the bubble off the microphone stays free for
+  other apps as before; a phone call still lets it go.
 
 **Status bar icon, ping sounds and vibration (Wi-Fi 0.63, 5G 0.10).**
 - The call service's notification moved to a new channel `girgir_link`
@@ -372,6 +376,24 @@ opens (or when someone talks) is fine. "Start with the phone" is an
 optional setting. Test household: 3-5 phones. Steps: 1 over the internet,
 2 on Wi-Fi without internet (local discovery), 3 start with the phone and
 the lock-screen option. Mockup: https://claude.ai/artifact/SFX1uWMqvHPtCKXFUpvg4i
+
+**Relink, the call bar and invites in the app (Wi-Fi 0.70, 5G 0.16).**
+- In a call, Relink (`#btnRelink`) sits at the top right in place of the
+  header's ⚙ (Settings is in the bar). The bar is Morse · + Person · End ·
+  Settings, as the owner asked (Settings in the corner).
+- 5G: Relink opens a card (`#relinkSheet`) with a QR code and *Send link*
+  of a link that brings someone back (the household's H1 link, or the
+  pairing's P1 link), and *Reconnect now* (`houseRelink`/`relink`). With
+  only two-way codes it makes a fresh invite as before. Girgir's own Join
+  scanner takes household QR codes too.
+- Invite links opened in Chrome on Android hand themselves to the app: the
+  5G page tries `intent://invite/<code>#Intent;scheme=girgir;package=app.girgir;
+  S.browser_fallback_url=<page?app=0#code>;end` and shows an "Open in the
+  Girgir app" card; the app's manifest answers `girgir://` links and
+  `native.js` reads a code from `#…` or from the `girgir://invite/<code>`
+  path. Verified App Links (opening https links straight in the app) would
+  need `assetlinks.json` at the root of `mottozo-gettingthere.github.io`,
+  another repository: only with the owner's explicit OK.
 
 **Next, as discussed with the owner:**
 - Android: phones finding each other on Wi-Fi or a hotspot with no internet
