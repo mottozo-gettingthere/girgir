@@ -1325,3 +1325,18 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 .mg b { font-size: 17px; line-height: 1.1; min-width: 0; }
 .mg span { font-size: 11px; letter-spacing: 1px; line-height: 1.2; max-width: 100%; overflow: hidden; }
 .mg-rule { grid-column: 1 / -1; height: 1px; margin: 3px 4px; background: rgba(232, 240, 242, 0.08); }
+
+/* Morse chart, as the owner wants it: a screen of its own, every letter on
+   the first screen at a good size with no box to scroll inside; numbers and
+   symbols, when shown, follow below and the screen scrolls to them. */
+#morseSheet { padding: 0; align-items: stretch; }
+#morseSheet .sheet-card {
+  width: 100%; max-width: none; height: 100%; max-height: none; box-sizing: border-box;
+  border: 0; border-radius: 0; overflow-y: auto;
+  padding: 12px max(12px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+}
+.mg { height: clamp(46px, calc((100vh - 240px) / 5 - 5px), 76px); height: clamp(46px, calc((100dvh - 240px) / 5 - 5px), 76px); }
+.mg b { font-size: clamp(18px, 3.6vh, 26px); }
+.mg span { font-size: 13px; }
+.morse-grid { gap: 5px; }
+@media (min-width: 640px) { #morseSheet .sheet-card > * { width: 100%; max-width: 560px; margin-left: auto; margin-right: auto; } }

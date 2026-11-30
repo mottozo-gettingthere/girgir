@@ -90,7 +90,7 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 66).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 67).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
   same origin: `cell/app.js` (`APP_VERSION`, now 13, shown "5G 0.13"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
@@ -293,8 +293,11 @@ adds to Settings ("Talk without opening Girgir"):
 **Call bar and Morse chart (Wi-Fi 0.66, 5G 0.12).**
 - The call screen's buttons are a bar fixed at the bottom (`.callbar`,
   `.cb`): Relink, Morse, + Person, Settings (`#btnBarSettings`), End.
-- The Morse chart shows all 56 characters on one screen without scrolling
-  (6 columns, cell height from the screen height). Sort: A–Z, Z–A, Easy
+- The Morse chart (from Wi-Fi 0.67 / 5G 0.13) is a screen of its own: all
+  26 letters fit the first screen at a good size (cells sized so 5 rows
+  fit under the controls), with no box to scroll inside; numbers and
+  symbols, when shown, follow below and the screen scrolls to them. The
+  owner's rule: the letters must always be seen at once. Sort: A–Z, Z–A, Easy
   first (`morseEase`: shorter, then fewer dashes); Show: ABC, 123, ?!&
   (at least one). Groups always in that order with a faint line between
   them. Kept in `girgir-morse-sort` / `girgir-morse-show` (in
