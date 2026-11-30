@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 17;
+const APP_VERSION = 18;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -193,6 +193,9 @@ function show(name) {
    on the start screen or in a call there is not, and the app then just
    goes to the background (a call keeps going). */
 function goBack() {
+  if (tourBox) { closeTour(); return true; }
+  const ask = document.querySelector('.tour-ask');
+  if (ask) { ask.remove(); return true; }
   if (ui.pop && !ui.pop.hidden) { closePop(); return true; }
   if (ui.sheet && !ui.sheet.hidden) { ui.sheet.hidden = true; return true; }
   if ($('houseSheet') && !$('houseSheet').hidden) { $('houseSheet').hidden = true; return true; }
@@ -1902,6 +1905,109 @@ function sendPing(level) {
   if (level >= 2) toast('Alarm sent', 2200);
 }
 
+/* ---------------- the tour ---------------- */
+
+/* The first time a call links up, Girgir offers a short tour of the call
+   screen instead of a tip every time: one button lit at a time, a line on
+   what it does, Back / Next and a progress bar. After that a link-up is a
+   quiet "Connected". The How to page can start it again. */
+const TOUR_KEY = 'girgir-tour';
+let tourBox = null, tourStep = 0, tourSteps = [];
+
+function tourList() {
+  const relinkText = $('relinkSheet')
+    ? 'Someone dropped out? This shows a QR code and a link that bring them back.'
+    : 'If the link drops, tap here to link up again.';
+  return [
+    ['#talkBtn', 'Hold to talk', 'Hold the big button while you speak, and let go when you are done. They hear a short beep when you finish.'],
+    ['#viewLive .modes', 'Hold, Latch or Open', 'Hold: talk while pressed. Latch: tap on, tap off. Open: always on, best with earphones.'],
+    ['#pingBtn', 'Ping', 'Tap to get their attention. Hold for an urgent ping. Hold 5 seconds, or tap 10 times, for the alarm.'],
+    ['#btnMorse', 'Morse', 'Send a message in dots and dashes. It appears on their screen as you key it.'],
+    ['#btnAdd', '+ Person', house ? 'Invite someone to the household.' : 'Bring someone else into this call.'],
+    ['#btnRelink', 'Relink', relinkText],
+    ['#btnBarSettings', 'Settings', 'Your name, the ping sound, vibration and the floating talk button.'],
+    ['#btnHangup', 'End', 'Leaves the call. That is the tour: How to can show it again.']
+  ].map(([sel, title, text]) => ({ el: document.querySelector(sel), title, text }))
+   .filter(s => s.el && !s.el.hidden && s.el.offsetParent !== null);
+}
+
+/* The first link-up: ask. Later ones: just a quiet note. */
+function firstLinkTip() {
+  if (prefGet(TOUR_KEY, '')) { toast('Connected', 1800); return; }
+  prefSet(TOUR_KEY, 'offered');
+  const box = document.createElement('div');
+  box.className = 'pop tour-ask';
+  box.dataset.kind = 'ok';
+  box.innerHTML = '<div class="pop-card"><b class="pop-title">Connected</b>' +
+    '<p class="pop-text">New to Girgir? A quick tour shows what each button does.</p>' +
+    '<div class="tour-btns"><button class="btn" data-a="no">No thanks</button>' +
+    '<button class="btn primary" data-a="yes">Show me around</button></div></div>';
+  box.querySelector('[data-a="no"]').onclick = () => box.remove();
+  box.querySelector('[data-a="yes"]').onclick = () => { box.remove(); startTour(); };
+  document.body.appendChild(box);
+}
+
+function startTour() {
+  closeTour();
+  tourSteps = tourList();
+  if (!tourSteps.length) return;
+  tourStep = 0;
+  tourBox = document.createElement('div');
+  tourBox.className = 'tour';
+  tourBox.setAttribute('role', 'dialog');
+  tourBox.setAttribute('aria-label', 'Tour of the call screen');
+  tourBox.innerHTML = '<div class="tour-hole"></div><div class="tour-card">' +
+    '<button class="icon-btn tour-x" aria-label="Skip the tour">×</button>' +
+    '<div class="tour-bar"><i></i></div><span class="tour-n"></span>' +
+    '<b class="tour-title"></b><p class="tour-text"></p>' +
+    '<div class="tour-btns"><button class="btn" data-a="back">Back</button>' +
+    '<button class="btn primary" data-a="next">Next</button></div></div>';
+  tourBox.querySelector('.tour-x').onclick = closeTour;
+  tourBox.querySelector('[data-a="back"]').onclick = () => showTourStep(tourStep - 1);
+  tourBox.querySelector('[data-a="next"]').onclick = () => {
+    if (tourStep >= tourSteps.length - 1) { prefSet(TOUR_KEY, 'done'); closeTour(); return; }
+    showTourStep(tourStep + 1);
+  };
+  document.body.appendChild(tourBox);
+  showTourStep(0);
+}
+
+function showTourStep(i) {
+  if (!tourBox) return;
+  tourStep = Math.max(0, Math.min(tourSteps.length - 1, i));
+  const s = tourSteps[tourStep];
+  const n = tourSteps.length;
+  tourBox.querySelector('.tour-title').textContent = s.title;
+  tourBox.querySelector('.tour-text').textContent = s.text;
+  tourBox.querySelector('.tour-n').textContent = (tourStep + 1) + ' of ' + n;
+  tourBox.querySelector('.tour-bar i').style.width = Math.round((tourStep + 1) / n * 100) + '%';
+  tourBox.querySelector('[data-a="back"]').hidden = tourStep === 0;
+  tourBox.querySelector('[data-a="next"]').textContent = tourStep === n - 1 ? 'Done' : 'Next';
+  try { s.el.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) { /* old browser */ }
+  requestAnimationFrame(() => {
+    if (!tourBox) return;
+    const r = s.el.getBoundingClientRect();
+    const pad = 6;
+    const hole = tourBox.querySelector('.tour-hole');
+    hole.style.left = (r.left - pad) + 'px';
+    hole.style.top = (r.top - pad) + 'px';
+    hole.style.width = (r.width + pad * 2) + 'px';
+    hole.style.height = (r.height + pad * 2) + 'px';
+    /* The card goes where the lit button is not. */
+    tourBox.classList.toggle('card-top', r.top + r.height / 2 > innerHeight / 2);
+  });
+}
+
+function closeTour() {
+  if (tourBox) { tourBox.remove(); tourBox = null; }
+}
+
+if ($('btnTourAgain')) $('btnTourAgain').onclick = () => {
+  if (channelUp) { show('live'); setTimeout(startTour, 120); return; }
+  prefSet(TOUR_KEY, '');
+  pop('Tour', 'It starts the next time you link up with someone.', 'ok');
+};
+
 /* ---------------- peer connection ---------------- */
 
 function newPeer() {
@@ -3026,7 +3132,7 @@ function goLive() {
   if (!ui.views.live.hidden) return;
   stopScanner();
   show('live');
-  pop('Connected', 'Hold the big button to talk.', 'ok', 3500);
+  firstLinkTip();
   setMode(mode);
   updateTalk();
   updateStatus();
@@ -3692,6 +3798,8 @@ function extraJoined(x) {
   /* The name comes over the data channel a moment after the link. */
   setTimeout(() => { if (extras.includes(x)) toast((x.name || 'A new phone') + ' joined', 3000); }, 700);
   afterGroupChange();
+  /* A household's first link-up offers the tour too. */
+  if (house && !prefGet(TOUR_KEY, '')) setTimeout(firstLinkTip, 1500);
 }
 
 /* The same heartbeat as the first link, for the others: a member that hears

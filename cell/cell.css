@@ -475,3 +475,33 @@
 /* Keep the brand on one line next to the back arrow and the pill. */
 .bar .brand { white-space: nowrap; flex: 0 1 auto; min-width: 0; }
 .bar .brand > span:last-child { white-space: nowrap; }
+
+/* ---- The tour of the call screen ---- */
+.tour { position: fixed; inset: 0; z-index: 70; }
+.tour-hole {
+  position: fixed; border-radius: 16px; border: 2px solid var(--rx);
+  box-shadow: 0 0 0 200vmax rgba(4, 7, 8, 0.74), 0 0 18px rgba(79, 182, 163, 0.5);
+  transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease;
+  pointer-events: none;
+}
+.tour-card {
+  position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  max-width: 460px; margin: 0 auto; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 16px 16px 14px; border-radius: 18px;
+  background: var(--panel-2); border: 2px solid var(--rx);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55); font-family: var(--sans);
+}
+.tour.card-top .tour-card { bottom: auto; top: calc(70px + env(safe-area-inset-top, 0px)); }
+.tour-x { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; }
+.tour-bar { height: 6px; margin-right: 44px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.tour-bar i { display: block; height: 100%; width: 0; background: var(--rx); border-radius: 99px; transition: width .25s ease; }
+.tour-n { font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: var(--dim); }
+.tour-title { font-size: 21px; font-weight: 700; color: var(--fg); }
+.tour-text { margin: 0; font-size: 17px; line-height: 1.45; color: var(--fg); }
+.tour-btns { display: flex; gap: 10px; margin-top: 4px; }
+.tour-btns .btn { flex: 1; min-height: 50px; font-size: 16px; }
+.tour-btns .btn[hidden] { display: none; }
+.tour-ask .pop-title::before { content: '\2713'; }
+.tour-again { width: 100%; font-family: var(--sans) !important; font-size: 16px !important; }
+@media (prefers-reduced-motion: reduce) { .tour-hole, .tour-bar i { transition: none; } }
