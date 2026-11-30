@@ -31,6 +31,8 @@
 
   window.GIRGIR_NATIVE = true;
   document.documentElement.classList.add('native');
+  /* Only the Android app checks for its own updates (the ⟳ by the version). */
+  if (!android) document.documentElement.classList.add('no-vercheck');
   window.GIRGIR_PUBLIC_URL = 'https://mottozo-gettingthere.github.io/girgir/cell/';
 
   const inCell = /\/cell\/(index\.html)?$/.test(location.pathname);
@@ -510,6 +512,34 @@
     }
   }
 
+  /* The small refresh beside the version: look at the releases now. */
+  let lastCheckOk = false;
+  function note(text, bad) {
+    const n = document.getElementById('verNote');
+    if (!n) return;
+    n.textContent = text;
+    n.classList.toggle('bad', !!bad);
+    n.hidden = false;
+    n.classList.remove('show');
+    void n.offsetWidth;
+    n.classList.add('show');
+    clearTimeout(note.t);
+    note.t = setTimeout(() => { n.hidden = true; n.classList.remove('show'); }, 2800);
+  }
+  if (android) document.addEventListener('click', async ev => {
+    const b = ev.target.closest && ev.target.closest('#verCheck');
+    if (!b || checking || b.classList.contains('spin')) return;
+    if (navigator.onLine === false) { note('Offline', true); return; }
+    b.classList.add('spin');
+    store.drop(CHECKED_KEY);
+    lastCheckOk = false;
+    await checkUpdate();
+    b.classList.remove('spin');
+    staleReady();
+    if (readyUpdate()) return;
+    note(lastCheckOk ? '\u2713 Latest' : 'Could not check', !lastCheckOk);
+  });
+
   async function checkUpdate() {
     if (checking || up || navigator.onLine === false) return;
     const last = Number(store.get(CHECKED_KEY)) || 0;
@@ -528,12 +558,13 @@
       const m = /^android-(.+)-(\d+)$/.exec(String(rel.tag_name || ''));
       const code = m ? 100 + Number(m[2]) : 0;
       const asset = (rel.assets || []).find(a => a && a.name === 'Girgir.apk');
-      if (!asset || code <= have) return;
+      if (!asset || code <= have) { lastCheckOk = true; return; }
       const ready = readyUpdate();
       if (!ready || ready.code < code) {
         const got = await call('Updater', 'download', { url: String(asset.browser_download_url) });
         store.set(READY_KEY, JSON.stringify({ code: Number(got.versionCode) || code, name: m[1] }));
       }
+      lastCheckOk = true;
     } catch (e) {
       /* Offline, rate limited or no release yet: try again later. */
     } finally {

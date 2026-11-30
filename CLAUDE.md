@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 78).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 79).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 24, shown "5G 0.24"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 25, shown "5G 0.25"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -556,11 +556,51 @@ space on the call screen:
   iPhone the Earpiece/Speaker buttons and on a computer the output list
   (`#outRow`) are as before.
 
+**Check for updates by the version (Wi-Fi 0.79, 5G 0.25).** A small ⟳
+(`#verCheck`) sits beside the version and build at the bottom of the start
+screen. Tapped, it checks at once (it spins): a newer one shows the
+"Update to …" button (`#verUp`); otherwise a small boxed "✓ Latest"
+(`#verNote`, or "Could not check" / "Offline" in amber) fades away after
+about 3 s. Website: `checkVersion()` (now returns the latest version or
+null). Android app: `native.js` (click on `#verCheck`, `checkUpdate()`
+with the 30-minute wait skipped; `lastCheckOk` only when the release was
+read and anything newer downloaded). Hidden in the iOS app (`no-vercheck`),
+which has no updater.
+
 **Next, as discussed with the owner:**
 - Real-phone test of the household at home with no internet.
 - Results of the first real-phone tests (one-link invites, relinking,
   End, the 5-minute give-up).
 - Signing key, then the first family install; later Play Store/TestFlight.
+- Real-phone check of *Plays through* (earpiece and Bluetooth sticking
+  while the microphone opens and closes) and of Replay.
+
+**Planned features (owner, 30 November 2026; not built yet):**
+- **Send things in a call: files, videos, photos, voice notes, location
+  and live location.** As the owner wants it: no preview inside Girgir.
+  What arrives is saved straight to the phone (Downloads / Gallery) and
+  opens in the phone's own app (Photos, video player, Files, Maps); a
+  location opens in the maps app, live location keeps updating its pin
+  until the sender stops it. Likely shape: over the call's data channel
+  (WebRTC, phone to phone, works on Wi-Fi with no internet too), sent in
+  chunks with a progress bar; a household sends to everyone or one person.
+  In the Android app saving and opening need a native piece (MediaStore /
+  Downloads, an Intent to open with the right app, a FileProvider);
+  a voice note can reuse the Replay recorder. Live location needs the
+  location permission only while sharing, and stops when the call ends.
+  Ask first: size limit, who can receive (everyone in a household or one
+  person), whether a receiver must accept before saving.
+- **Tour guide mode: live voice interpretation.** One person (the guide)
+  talks; each listener hears it translated into a language they pick, live.
+  Likely shape: speech to text on the guide's phone (or the listener's),
+  translation, then text to speech on each listener's phone, with the
+  original quietly underneath and captions on screen. On-device options
+  (Android's speech recogniser, ML Kit translation, the phone's TTS) work
+  offline but need native pieces; a cloud service is better quality but
+  needs internet, an API key (through the session's credential form, never
+  in the repo) and costs money per minute. Ask first: on-device or cloud,
+  which languages, one guide to many listeners or both ways, the delay
+  people will accept.
 
 ## Testing without phones
 
