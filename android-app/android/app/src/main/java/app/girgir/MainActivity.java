@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CallServicePlugin.class);
         registerPlugin(UpdaterPlugin.class);
         registerPlugin(PttPlugin.class);
+        registerPlugin(LanPlugin.class);
         forgetOldPagesAfterUpdate();
         super.onCreate(savedInstanceState);
     }

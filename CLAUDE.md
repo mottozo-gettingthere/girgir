@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 72).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 73).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 18, shown "5G 0.18"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 19, shown "5G 0.19"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -368,6 +368,32 @@ adds to Settings ("Talk without opening Girgir"):
   Not on real phones yet. Known limit: a removed phone still knows the key
   (the others ignore its id); a new key would need a fresh household.
 
+**Household step 2, at home with no internet (Wi-Fi 0.73, 5G 0.19, Android).**
+- `LanPlugin` (`Capacitor.Plugins.Lan`): UDP on port 47474, sent to
+  255.255.255.255 and every network's broadcast address (Wi-Fi, or the
+  phone's own hotspot) or straight to one phone; received packets come to
+  the page as `girgir:lan` (`native.js`, `window.girgirLan`). A multicast
+  lock keeps broadcasts arriving with the screen off, only while it runs.
+  Permission `CHANGE_WIFI_MULTICAST_STATE` (normal, no prompt).
+- In a household call the page sends every note both ways: the Worker room
+  and the local network (`{r: room, from, to, body}`, body sealed with the
+  household key). Each note has an id (`nid`) and is taken once
+  (`hs.nids`). On the local network "here" goes out every 10 s
+  (`HOUSE_LAN_HERE_MS`, not to the Worker), since nothing keeps notes there;
+  replies and offers go straight to the sender's address (`hs.addrs`). With
+  no Worker connection the household links use no STUN/TURN servers.
+- A household starts with no internet in the Android app (`houseStart` no
+  longer needs the Worker when `window.girgirLan` exists); with a household
+  `native.js` opens the 5G page at start, internet or not; the No internet
+  screen shows the household card (`#houseCardW`, link `cell/index.html?house=1`,
+  which links up even if paused).
+- Tested in Chrome with a simulated local network between pages (no Worker
+  at all; and Worker plus local network): three phones link, talk, one
+  leaves range and comes back by reopening; the internet-only test still
+  passes. Not yet on real phones: whether home routers pass the broadcasts
+  (some block client-to-client traffic, "AP isolation"; a phone's hotspot
+  does not).
+
 **Household (owner's plan, 30 November).** People stay linked after one
 invite, through Wi-Fi drops, closing the app and restarts; opening Girgir
 reconnects everyone it can reach. Everyone hears everyone (an intercom);
@@ -406,8 +432,7 @@ the lock-screen option. Mockup: https://claude.ai/artifact/SFX1uWMqvHPtCKXFUpvg4
   "Show me around the call screen". Wi-Fi 0.72 / 5G 0.18.
 
 **Next, as discussed with the owner:**
-- Android: phones finding each other on Wi-Fi or a hotspot with no internet
-  (local discovery), so a call relinks offline too.
+- Real-phone test of the household at home with no internet.
 - Results of the first real-phone tests (one-link invites, relinking,
   End, the 5-minute give-up).
 - Signing key, then the first family install; later Play Store/TestFlight.

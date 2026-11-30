@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 72;
+const APP_VERSION = 73;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -4807,6 +4807,17 @@ ui.togRoger.setAttribute('aria-pressed', String(rogerBeep));
 updateTalk();
 setPill('idle', 'IDLE');
 initBattery();
+
+/* A household made in Internet mode links up over the Wi-Fi too, with no
+   internet (in the Android app): its card here leads to it. */
+try {
+  const hh = JSON.parse(localStorage.getItem('girgir5g-house') || 'null');
+  const card = $('houseCardW');
+  if (hh && hh.key && card && window.girgirLan) {
+    $('houseNameW').textContent = hh.name || 'Household';
+    card.hidden = false;
+  }
+} catch (e) { /* no household */ }
 
 /* Sent here by Girgir 5G: to switch because mobile data dropped
    (?from=5g), or to install this app as its offline mode (?install=5g). */

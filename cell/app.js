@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 18;
+const APP_VERSION = 19;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -3593,7 +3593,10 @@ function opusOnly(p) {
 
 function makeExtra(offerer) {
   const ctx = audio();
-  const p = new RTCPeerConnection(iceConfig());
+  /* A household linking over the Wi-Fi with no internet: no servers to
+     wait for, the phones' own addresses are all there is. */
+  const offline = house && !house.open && house.lan;
+  const p = new RTCPeerConnection(offline ? { iceServers: [] } : iceConfig());
   const x = {
     id: ++extraSeq, pc: p, dc: null, offerer, joined: false, name: '', talker: '',
     live: false, stream: null, src: null, srcStream: null, in: null, el: null,
@@ -5777,6 +5780,7 @@ const HOUSE_FRESH_MS = 90 * 1000;
 /* After End, opening Girgir does not link up again by itself for a while. */
 const HOUSE_PAUSE_MS = 10 * 60 * 1000;
 const HOUSE_OFFER_MS = 25000;
+const HOUSE_LAN_HERE_MS = 10000;
 let house = null;
 
 function houseLoad() {
@@ -5816,20 +5820,45 @@ async function houseKeys(secret) {
   return { room, key };
 }
 
-async function houseSend(to, obj) {
+/* A note goes every way there is: the household room on the Worker (over
+   the internet) and, in the Android app, the local network (the same Wi-Fi
+   or hotspot, internet or not). Each carries an id, so one that arrives
+   both ways is taken once. lanOnly is for the frequent "here" on the local
+   network, which the Worker need not store. */
+async function houseSend(to, obj, lanOnly) {
   const hs = house;
-  if (!hs || !hs.open || !hs.ws) return;
+  if (!hs) return;
+  const viaRoom = hs.open && hs.ws && !lanOnly;
+  if (!viaRoom && !hs.lan) return;
   obj.at = Date.now();
+  obj.nid = b64u(crypto.getRandomValues(new Uint8Array(6)));
   const body = await seal(hs.keys, obj);
-  if (house !== hs || !hs.open) return;
-  try { hs.ws.send(JSON.stringify({ to, body })); } catch (e) { /* closing */ }
+  if (house !== hs) return;
+  if (viaRoom && hs.open) { try { hs.ws.send(JSON.stringify({ to, body })); } catch (e) { /* closing */ } }
+  if (hs.lan && window.girgirLan) {
+    const h = houseLoad();
+    if (h) window.girgirLan.send(JSON.stringify({ r: hs.keys.room, from: h.me, to, body }), to !== '*' ? (hs.addrs[to] || '') : '');
+  }
 }
 
-function houseHere(to) {
+function houseHere(to, lanOnly) {
   const h = houseLoad();
   if (!h || !house) return;
-  houseSend(to || '*', { t: 'here', sess: house.sess, name: myName, house: h.name, houseAt: h.nameAt || 0 });
+  houseSend(to || '*', { t: 'here', sess: house.sess, name: myName, house: h.name, houseAt: h.nameAt || 0 }, lanOnly);
 }
+
+/* Notes from household phones on the same Wi-Fi or hotspot. */
+document.addEventListener('girgir:lan', ev => {
+  const hs = house;
+  if (!hs || !hs.lan || !ev.detail) return;
+  let m;
+  try { m = JSON.parse(ev.detail.data); } catch (e) { return; }
+  if (!m || m.r !== hs.keys.room || typeof m.from !== 'string' || typeof m.body !== 'string') return;
+  const h = houseLoad();
+  if (!h || m.from === h.me || (m.to !== '*' && m.to !== h.me)) return;
+  if (ev.detail.addr) hs.addrs[m.from] = String(ev.detail.addr);
+  houseNote(JSON.stringify({ from: m.from, body: m.body }));
+});
 
 function houseConnect() {
   const hs = house;
@@ -5876,6 +5905,12 @@ async function houseNote(raw) {
   const hs = house;
   const n = await unseal(hs.keys, env.body);
   if (!n || house !== hs) return;
+  /* The same note can come over the internet and the Wi-Fi. */
+  if (n.nid) {
+    if (hs.nids.has(n.nid)) return;
+    hs.nids.add(n.nid);
+    if (hs.nids.size > 400) hs.nids = new Set([...hs.nids].slice(-200));
+  }
   const h = houseLoad();
   if (!h) return;
   const from = env.from;
@@ -5989,8 +6024,9 @@ function houseLost(id) {
 async function houseStart() {
   const h = houseLoad();
   if (!h || house || channelUp || pc) return;
-  if (!HOUSE_URL || !meetReady()) {
-    pop('No internet', 'A household links up over the internet. Connect and try again.', 'info');
+  const lanOk = !!window.girgirLan;
+  if (!lanOk && (!HOUSE_URL || !meetReady())) {
+    pop('No internet', 'A household links up over the internet here. Connect and try again.', 'info');
     return;
   }
   h.pausedAt = 0;
@@ -5998,7 +6034,21 @@ async function houseStart() {
   await refreshRelay();
   if (house || channelUp || pc) return;
   house = { sess: b64u(crypto.getRandomValues(new Uint8Array(9))), keys: await houseKeys(h.key),
-    seen: {}, tries: 0, closed: false, ws: null, open: false, retryTimer: 0, pingTimer: 0 };
+    seen: {}, tries: 0, closed: false, ws: null, open: false, retryTimer: 0, pingTimer: 0,
+    lan: false, addrs: {}, nids: new Set(), hereTimer: 0 };
+  const hsNow = house;
+  /* The local network: phones on the same Wi-Fi or hotspot find each
+     other with no internet. "Here" every 10 s, since nothing keeps notes
+     there for a phone that comes later. */
+  if (lanOk) {
+    window.girgirLan.start().then(ok => {
+      if (house !== hsNow || !ok) return;
+      hsNow.lan = true;
+      houseHere(null, true);
+      hsNow.hereTimer = setInterval(() => houseHere(null, true), HOUSE_LAN_HERE_MS);
+      updateHouseUi();
+    });
+  }
   channelUp = true;
   document.dispatchEvent(new CustomEvent('girgir:channel', { detail: { up: true } }));
   armGuard();
@@ -6027,6 +6077,16 @@ function houseStop(sayBye) {
   hs.closed = true;
   clearTimeout(hs.retryTimer);
   clearInterval(hs.pingTimer);
+  clearInterval(hs.hereTimer);
+  if (hs.lan && window.girgirLan) {
+    const h = houseLoad();
+    const stop = () => window.girgirLan.stop();
+    if (h && sayBye) {
+      seal(hs.keys, { t: 'bye', sess: hs.sess, at: Date.now(), nid: b64u(crypto.getRandomValues(new Uint8Array(6))) })
+        .then(body => window.girgirLan.send(JSON.stringify({ r: hs.keys.room, from: h.me, to: '*', body })))
+        .finally(() => setTimeout(stop, 400));
+    } else stop();
+  }
   const ws = hs.ws;
   if (ws && hs.open && sayBye) {
     seal(hs.keys, { t: 'bye', sess: hs.sess, at: Date.now() })
@@ -6135,7 +6195,7 @@ function updateHouseUi() {
     if (h) {
       $('houseName').textContent = h.name || 'Household';
       const n = houseOthers(h).length;
-      $('houseSub').textContent = n ? (n + 1) + ' people · link up with everyone online'
+      $('houseSub').textContent = n ? (n + 1) + ' people · link up with everyone ' + (window.girgirLan ? 'on Wi-Fi or internet' : 'online')
         : 'Just you so far · invite your people';
     }
   }
@@ -6145,7 +6205,8 @@ function updateHouseUi() {
   const linked = joinedExtras().length;
   const name = (h && h.name) || 'Household';
   if (linked) setPill('linked', clipText(name.toUpperCase(), 14) + ' · ' + (linked + 1));
-  else setPill(house.open ? 'pairing' : 'lost', house.open ? 'WAITING' : 'NO INTERNET');
+  else if (house.open || house.lan) setPill('pairing', 'WAITING');
+  else setPill('lost', 'NO INTERNET');
   updateStatus();
 }
 
@@ -6402,9 +6463,11 @@ takeFromUrl(location.href);
 /* Opening Girgir 5G links up with the household by itself (unless End was
    tapped a few minutes ago). */
 (() => {
+  const forced = /[?&]house=1/.test(location.search);
+  if (forced) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
   const h = houseLoad();
   if (!h || channelUp || pc || ui.views.setup.hidden) return;
-  if (Date.now() - (h.pausedAt || 0) < HOUSE_PAUSE_MS) return;
+  if (!forced && Date.now() - (h.pausedAt || 0) < HOUSE_PAUSE_MS) return;
   houseStart();
 })();
 /* The installed app, already open, handed a link by the OS (manifest

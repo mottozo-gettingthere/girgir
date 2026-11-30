@@ -146,6 +146,22 @@
     } catch (e) {}
   }
 
+  /* The local network, for a household at home with no internet (Android):
+     the page's sealed notes go to the other phones on the same Wi-Fi or
+     hotspot, and theirs come back as 'girgir:lan' events. */
+  if (android) {
+    window.girgirLan = {
+      start: () => call('Lan', 'start').then(() => true, () => false),
+      stop: () => call('Lan', 'stop').catch(() => {}),
+      send: (data, addr) => call('Lan', 'send', addr ? { data, addr } : { data }).catch(() => {})
+    };
+    try {
+      cap.addListener('Lan', 'note', d => {
+        document.dispatchEvent(new CustomEvent('girgir:lan', { detail: { addr: d && d.addr, data: d && d.data } }));
+      });
+    } catch (e) {}
+  }
+
   /* The call service follows the channel. */
   let up = false;
   const service = on => !android ? Promise.resolve() : call('CallService', on ? 'start' : 'stop', {
@@ -242,6 +258,9 @@
       if (picked) { route(url); return; }
       picked = true;
       if (hasCode(url)) location.replace(cellUrl + hashOf(url));
+      /* A household links up with or without internet (on Android, over
+         the Wi-Fi when there is none), so with one the app opens on it. */
+      else if (hasHouse() && android) location.replace(cellUrl);
       else if (navigator.onLine === false || (onWifi() && !hasHouse())) stay();
       else internet().then(ok => { if (ok) location.replace(cellUrl); else stay(); });
     };

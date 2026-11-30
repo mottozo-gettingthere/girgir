@@ -354,6 +354,13 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Households at home with no internet** (Wi-Fi 0.73, 5G 0.19), Android
+  app: phones of a household on the same Wi-Fi or a phone's hotspot find
+  each other and link up with no internet at all, and the voice goes
+  straight over the Wi-Fi. With the internet there too, both ways are used.
+  With a household, the app opens on it whether or not there is internet;
+  the No internet screen has its card too.
+
 - **Floating button sends your voice, Relink brings people back, invites
   open the app** (Wi-Fi 0.70, 5G 0.16):
   - With the floating talk button on, Girgir keeps the microphone ready
