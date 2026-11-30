@@ -107,7 +107,72 @@ Rules between them:
 - `README.md` has the version history; `FINDINGS.md` the 2026 pairing
   investigation.
 
-## State (end of November 2026)
+## Now (1 December 2026): read this first
+
+- **Released:** build 85 (`android-0.92-5g0.39-85`); the website is on
+  No internet 0.92 / Internet 0.39 (PR #27, merged 1 December).
+- **Open:** PR #28 (0.93 / 0.40: the call screen uses the whole height on
+  edge-to-edge phones) waits for "merge it". PR #24 (Mac session) is
+  already included in the releases; leave it open unless the owner says to
+  close it. Check open PRs before starting: build on an open PR's branch
+  rather than beside it.
+- **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
+  px inside the app (a 735 px tall call view), drawn edge to edge under
+  the status and navigation bars. Family test phones too; an iPad on the
+  Mac side.
+- **The call screen today, top to bottom:** header (brand, network or
+  "Same Wi-Fi" badge, group pill, Relink, ?) · circles (no list view) ·
+  the link line, or the replay chips in its place · the console (left:
+  REC key, PTT/FREE dial, voice button with its strength ring; middle:
+  the talk button; right: Ping as a full-height pad shaped like its
+  instrument, ♫ beside the talk button) · Pulse (Voices, Morse, Chat,
+  Clips, Music + Share) filling the rest · the call bar (End, + Person,
+  the middle Morse/talk button, Sound, Settings). The Morse screen swaps
+  the console and Pulse for the message box and the key.
+- **Hidden for now, on the owner's word:** Songs together
+  (`SONGS_READY = false`, code complete), the people list view, Share's
+  Text chip. Most "toasts" are gone; only notes with no other sign stay.
+- **How the owner works:** sends screenshots and screen recordings from
+  the phone (look at every frame: `ffmpeg -vf fps=1,scale=360:-1,tile=6x2`
+  makes contact sheets); ends requests with "merge it" when they want a
+  release; wants about five questions at the end of every reply; dislikes
+  clutter, pop-ups and anything that slides or scrolls on the call screen;
+  everything must sit inside the screen at 360 to 412 px wide.
+
+## Lessons learnt (check before writing code)
+
+- **Name clashes** in the one-closure `app.js` files: `playNote` (ping
+  tones), `localOnly(sdp)`, and the CSS class `.pop` (the pop-up card).
+  Grep a name before using it.
+- **Both `app.js` files share most code byte for byte.** Patch them with the
+  same exact-string replacements and check each count is 1 in both; the
+  Wi-Fi page (`index.html`, `styles.css`) gets the same markup and CSS.
+  `cell.css` loads after `styles.css`, so blocks appended to both work.
+- **Storage:** a new `localStorage` key used by both modes or by
+  `native.js` goes in `SHARED_KEEP_KEYS` (`app.js`), or the Wi-Fi page
+  wipes it.
+- **Width:** anything in the header that cannot shrink sets the page's
+  width (0.91 fix). Measure `document.documentElement.scrollWidth` against
+  `innerWidth` at 360 and 412 px after any header or layout change.
+- **Edge to edge:** `body` pads the safe areas; things inside a view must
+  not add `env(safe-area-inset-*)` again; fixed elements (`.callbar`,
+  `.bar-mini`, notices) must (0.93 fix).
+- **Sound in tests:** measure what the other phone gets with `getStats`
+  `inbound-rtp` `audioLevel` (Web Audio levels of remote streams read 0 in
+  headless Chrome). Voice levels: render offline with a voice-like sweep
+  (sawtooth with vibrato through a lowpass); a pure sine is cancelled by
+  the pitch shifter's crossfade and misleads.
+- **GitHub from a cloud session:** the GitHub MCP tools are retired and
+  `gh` porcelain fails (GraphQL is refused): use `gh api` REST (create a
+  draft PR with POST `/pulls`, edit with PATCH, `/pulls/N/ccr/ready_for_review`,
+  merge with PUT `/pulls/N/merge` and `merge_method=squash`, checks at
+  `/commits/<sha>/check-runs`). Force-pushing the working branch was
+  refused; after a squash merge, merge `main` into the branch instead.
+- **Release check after a merge:** wait for `build`, `deploy` and
+  `report-build-status`, then read `/releases/latest` and the live
+  `version.json` files.
+
+## State (history, oldest first; later sections win)
 
 **Girgir 5G pairing.** With the Worker, an invite is one link
 (`#P1<22-char secret>~Name`); the other phone taps Join and its answer goes
@@ -448,7 +513,8 @@ space on the call screen:
   (`data-size` xl ≤2, l ≤4, m ≤10, s above; 20 fit in 186 px, more scroll
   inside). × only on xl/l circles or in the list. `#btnPeopleView`
   switches to a list (`as-list`; status from CSS: you, linked, talking,
-  away), kept in `girgir-people-view` (in `SHARED_KEEP_KEYS`).
+  away), kept in `girgir-people-view` (in `SHARED_KEEP_KEYS`). *(Hidden
+  since 0.92: circles only.)*
 - Morse in a call: `openCallKeyer` sets `#viewLive.morse-on`, which hides
   the readout, meters, strip, NET and the console, and shows the people as
   one strip, so who is talking, the messages and the key are seen at once.
@@ -688,7 +754,7 @@ its top edge ("PULSE · CHAT", `#stageTitle`).
   image, video and audio types), a browser as a download. *Open* shows it
   in the phone's own app. iOS app: no Saver yet; *Save* uses the share
   sheet (`navigator.share` with the file).
-- **Recording**: ⏺ at Ping's top left (`#btnRec`, opposite the ?) records
+- **Recording**: ⏺ (`#btnRec`; since 0.92 the REC key above the dial) records
   a voice note with the voice effect (`recToggle`, up to 5 min), listed in
   Clips with ▶, Send (as a voice note) and ✕.
 - **Circles** (`circleBadges`): a mood emoji (Your circle card: tap your
@@ -809,10 +875,11 @@ From the owner's screen recording (S23 Ultra, about 412 × 800):
   keeps its size and Pulse (`.stage`, `flex: 1 1 0`) takes the height
   left, its open tab filling it. The status line ("QUIET", "YOU'RE LIVE")
   is hidden (circles and the talk button show it); replay chips float at
-  the top so nothing jumps. Measured with no overflow at 412 × 800,
+  the top so nothing jumps *(since 0.92 they take the link line's place)*. Measured with no overflow at 412 × 800,
   412 × 760, 360 × 690, Morse screen too.
 - Ping is 84 px; ⏺ and ♫ moved out of `.ping-wrap` into `.ping-tools`
-  under it (38 px each).
+  under it (38 px each). *(Since 0.92 Ping is a full-height pad, ♫ sits
+  beside the talk button and REC above the dial.)*
 - `holdPick(btn, opts)` (both `app.js`): a tap does `opts.tap`; holding
   330 ms, or sliding 16 px, opens `.hold-pick` (a strip of choices above the
   button); slide onto one and let go to pick; let go without one and it
@@ -940,6 +1007,9 @@ Xcode build on the Mac after each merge). What differs:
 | Household on Wi-Fi with no internet (LAN) | LanPlugin | no | no |
 | Updates | ⟳ + "Update to build N" | App Store / Xcode later (⟳ hidden) | ⟳ + "Update to 0.NN" |
 | Staying linked in the background | call service | not yet (CallKit later) | while the page is open |
+| Saving photos and videos | SaverPlugin (Gallery › Girgir) | share sheet | a download |
+| Auto Blocker / Play Protect help on a failed update | yes (`native.js`) | no updater | no updater |
+| Voices with strength ring, Ping pad, REC, Pulse, groups over the internet | yes | yes (to check on the iPad) | yes |
 
 iPhone rules learnt: a page gets one microphone at a time (asking again
 cuts the call's), so the mic test borrows the call's microphone when it is
@@ -948,13 +1018,21 @@ Web Audio (`decodeAudioData`), not a media element. Test new features in
 WebKit (Safari) as well as Chrome; this cloud container has only Chromium,
 so iPhone checks are done on the Mac (simulator or the iPad).
 
-**Next, as discussed with the owner:**
-- Real-phone test of the household at home with no internet.
-- Results of the first real-phone tests (one-link invites, relinking,
-  End, the 5-minute give-up).
-- Signing key, then the first family install; later Play Store/TestFlight.
-- Real-phone check of *Plays through* (earpiece and Bluetooth sticking
-  while the microphone opens and closes) and of Replay.
+**Next, as discussed with the owner (1 December):**
+- Merge PR #28 when the owner says so, then check the call screen on the
+  S23 Ultra (Pulse reaching the bar, the Morse key screen).
+- Real-phone tests still owed: groups at home with no internet (do home
+  routers pass the broadcasts?), *Plays through* (earpiece and Bluetooth
+  while the microphone opens and closes), saving photos and videos,
+  Replay, the voice strength ring, the Ping pad, the Auto Blocker card.
+- The iPhone app needs a Mac rebuild after each release (`npx cap sync
+  ios`, Xcode) and `NSLocationWhenInUseUsageDescription` in Info.plist.
+- Later: Play Store / TestFlight. Releases are already signed.
+- Open questions asked of the owner: group admin's shape (one admin or
+  several, what happens when the admin leaves, who-speaks as a queue or
+  a pick); songs back with an in-app AI (Claude API credit or Gemini's
+  free tier, through the Worker); whether Ping or Pulse should take extra
+  height on tall screens.
 
 **Planned features (owner, 30 November 2026; not built yet):**
 - **Group admin** (owner, 1 December): an admin per group who can remove
@@ -993,6 +1071,28 @@ so iPhone checks are done on the Mac (simulator or the iPad).
   people will accept.
 
 ## Testing without phones
+
+How the recent sessions tested (Wi-Fi 0.89 to 0.93):
+- `cd android-app && node scripts/build-www.mjs`, then serve `android-app/www`
+  with `python3 -m http.server 8790` (it stops when the session restarts;
+  start it again). Pages: `http://localhost:8790/index.html` (No internet)
+  and `/cell/index.html` (Internet).
+- Two or more phones in one group with no Worker at all: each Playwright
+  context gets `window.GIRGIR_ENDPOINT = 'http://localhost:9'` (unreachable)
+  and a fake local network: `window.girgirLan = { start, stop, send }` whose
+  `send` calls an `exposeBinding('__lanSend')` that dispatches `girgir:lan`
+  events to the other pages. The first phone makes a group (`#btnHouseNew`,
+  `#houseNameIn`, `#btnHouseGo`), + Person gives the invite (stub
+  `navigator.share` to catch the URL), the second opens it and taps
+  `#btnHouseGo`; they link in about 9 s.
+- Reach the closure with the `window.__t = s => eval(s)` route below (also
+  works for `app.js`), e.g. `__t("setVoice('batman')")`, `__t('songRun')`.
+- Phone sizes: 412 × 800 and 360 × 690; the owner's phone with its bars
+  simulated: 411 × 876 plus `body{padding-bottom:48px;padding-top:36px}
+  .callbar{padding-bottom:56px}`. Check no element's right edge passes
+  `innerWidth`, and that `#viewLive` does not scroll.
+- Screenshots go in the scratchpad (never in the repo; `shots/` is
+  ignored). Look at them before saying a layout is right.
 
 - Serve the repo with `python3 -m http.server 8777` and run the Worker
   locally with `npx wrangler dev --var EXTRA_ORIGINS:http://localhost:8777`;
