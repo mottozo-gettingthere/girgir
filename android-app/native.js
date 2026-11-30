@@ -146,6 +146,22 @@
     } catch (e) {}
   }
 
+  /* The local network, for a household at home with no internet (Android):
+     the page's sealed notes go to the other phones on the same Wi-Fi or
+     hotspot, and theirs come back as 'girgir:lan' events. */
+  if (android) {
+    window.girgirLan = {
+      start: () => call('Lan', 'start').then(() => true, () => false),
+      stop: () => call('Lan', 'stop').catch(() => {}),
+      send: (data, addr) => call('Lan', 'send', addr ? { data, addr } : { data }).catch(() => {})
+    };
+    try {
+      cap.addListener('Lan', 'note', d => {
+        document.dispatchEvent(new CustomEvent('girgir:lan', { detail: { addr: d && d.addr, data: d && d.data } }));
+      });
+    } catch (e) {}
+  }
+
   /* The call service follows the channel. */
   let up = false;
   const service = on => !android ? Promise.resolve() : call('CallService', on ? 'start' : 'stop', {
@@ -165,10 +181,21 @@
     if (want === up) return;
     up = want;
     service(want);
-    pttFollow(want);
+    /* The output chosen in Sound applies only while a channel is up. */
+    if (android) call('AudioRoute', 'call', { on: want }).catch(() => {});
+    if (!want) { linked = false; pttFollow(false); }
     /* Never offer an update in the middle of a call. */
     if (want) hideBar();
     else setTimeout(offerUpdate, 1500);
+  });
+  /* The floating button (and a phone button) only while someone else is
+     linked: not for an empty channel or a household waiting alone. */
+  let linked = false;
+  document.addEventListener('girgir:linked', ev => {
+    const on = !!(ev.detail && ev.detail.on) && up;
+    if (on === linked) return;
+    linked = on;
+    pttFollow(on);
   });
   window.addEventListener('pagehide', () => { if (up) { up = false; service(false); } });
 
@@ -227,8 +254,13 @@
   /* Opening the app (not moving between its modes): pick the mode. The page
      stays hidden until then, so Wi-Fi mode does not flash up first. The mode
      is picked once: from the launch link, or after 1.5 s without an answer
-     from whether the phone is online. A link that answers later still opens. */
-  if (!inCell && !location.search && !document.referrer) {
+     from whether the phone is online. A link that answers later still opens.
+     Moving between the modes is told apart from opening by the window's name,
+     which lasts for the app's life: on iPhone and iPad the pages carry no
+     referrer, so without it tapping No internet bounced back to Internet. */
+  const opening = window.name !== 'girgir-app';
+  window.name = 'girgir-app';
+  if (!inCell && opening && !location.search && !document.referrer) {
     const root = document.documentElement;
     root.style.visibility = 'hidden';
     let picked = false;
@@ -237,6 +269,9 @@
       if (picked) { route(url); return; }
       picked = true;
       if (hasCode(url)) location.replace(cellUrl + hashOf(url));
+      /* A household links up with or without internet (on Android, over
+         the Wi-Fi when there is none), so with one the app opens on it. */
+      else if (hasHouse() && android) location.replace(cellUrl);
       else if (navigator.onLine === false || (onWifi() && !hasHouse())) stay();
       else internet().then(ok => { if (ok) location.replace(cellUrl); else stay(); });
     };
@@ -250,7 +285,7 @@
   const ASKED_KEY = 'girgir-bubble-asked';
   let askOpen = false, leftDuringLink = false;
   const asked = () => { try { return localStorage.getItem(ASKED_KEY) === '1'; } catch (e) { return true; } };
-  const shouldAskBubble = () => android && up && !asked() && !bubbleWanted();
+  const shouldAskBubble = () => android && up && linked && !asked() && !bubbleWanted();
   const BUBBLE_ART =
     '<svg class="bubble-art" viewBox="0 0 240 150" aria-hidden="true">' +
     '<rect x="62" y="6" width="116" height="138" rx="16" fill="#0d1417" stroke="#2c3d44" stroke-width="2"/>' +
@@ -324,7 +359,7 @@
     box.innerHTML =
       '<h3 class="sub">Talk without opening Girgir</h3>' +
       '<button class="sw" id="togBubble" aria-pressed="false"><span class="sw-text">' +
-      '<b>\u{1FAE7} Floating talk button</b><span>A round Girgir button over other apps. During a link, hold it to talk (tap twice to open Girgir); with no link, tap it to open Girgir. Drag it anywhere. While it is on, Girgir keeps the microphone ready during a link so it works from other apps; a phone call still pauses it.</span>' +
+      '<b>\u{1FAE7} Floating talk button</b><span>A round Girgir button over other apps, only while someone else is linked. Hold it to talk; tap twice to open Girgir. Drag it anywhere. While it is on, Girgir keeps the microphone ready during a link so it works from other apps; a phone call still pauses it.</span>' +
       '<i id="bubbleNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>' +
       '<div class="ptt-key"><span class="sw-text"><b>\u{1F518} Phone button</b>' +
       '<span>An extra button on the phone, or a Bluetooth button, held to talk while Girgir is open. Not power or volume.</span>' +
@@ -401,33 +436,20 @@
   };
   const readyUpdate = () => { try { return JSON.parse(store.get(READY_KEY) || 'null'); } catch (e) { return null; } };
 
-  function hideBar() { if (bar) bar.hidden = true; }
+  /* Everything about an update lives in one small button beside the version
+     at the bottom of the start screen (#verUp): "Update to build N", then
+     what happened. Never a card over the screen. */
+  function verUp() { return document.getElementById('verUp'); }
+  function hideBar() { const b = verUp(); if (b) b.hidden = true; }
 
-  function showBar(text, label, onTap) {
-    if (!document.body) return;
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.setAttribute('role', 'status');
-      bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));' +
-        'z-index:9999;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:14px;' +
-        'background:#121a1e;color:#e6efed;border:1px solid #4fb6a3;box-shadow:0 8px 28px rgba(0,0,0,.45);' +
-        'font:14px/1.35 system-ui,-apple-system,sans-serif';
-      const msg = document.createElement('span');
-      msg.style.flex = '1';
-      const go = document.createElement('button');
-      go.style.cssText = 'border:0;border-radius:10px;padding:9px 14px;background:#4fb6a3;color:#06110f;font:600 14px system-ui,sans-serif';
-      const later = document.createElement('button');
-      later.textContent = '×';
-      later.setAttribute('aria-label', 'Later');
-      later.style.cssText = 'border:0;background:none;color:#9fb3ae;font:22px/1 system-ui,sans-serif;padding:4px 6px';
-      later.onclick = () => { hideBar(); try { sessionStorage.setItem(LATER_KEY, '1'); } catch (e) {} };
-      bar.append(msg, go, later);
-      document.body.appendChild(bar);
-    }
-    bar.firstChild.textContent = text;
-    bar.children[1].textContent = label;
-    bar.children[1].onclick = onTap;
-    bar.hidden = false;
+  function showBar(text, onTap, why) {
+    const b = verUp();
+    if (!b) return;
+    b.textContent = text;
+    b.title = why || '';
+    b.disabled = false;
+    b.onclick = onTap;
+    b.hidden = false;
   }
 
   /* While Android installs (its "Update this app?" and after), the card
@@ -454,7 +476,7 @@
     let later = false;
     try { later = sessionStorage.getItem(LATER_KEY) === '1'; } catch (e) {}
     if (!r || up || later) { hideBar(); return; }
-    showBar('A new Girgir is ready' + (r.code > 100 ? ': build ' + (r.code - 100) : '') + '.', 'Update', installUpdate);
+    showBar('Update to build ' + (r.code > 100 ? r.code - 100 : r.name || 'new'), installUpdate);
   }
 
   async function installUpdate() {
@@ -474,9 +496,9 @@
       const r = await call('Updater', 'install');
       if (r && r.status === 'needs-permission') {
         installingSince = 0;
-        showBar('Allow Girgir to install its updates, then come back and tap Update.', 'Update', installUpdate);
+        showBar('Allow installs, then tap here', installUpdate, 'Allow Girgir to install its updates in the page Android opened, then come back and tap here.');
       } else {
-        showBar('Installing… Android asks you to confirm.', 'Update', installUpdate);
+        showBar('Installing… confirm on screen', installUpdate);
       }
     } catch (e) {
       installingSince = 0;
@@ -526,6 +548,7 @@
     call('Updater', 'info').then(info => {
       installedCode = Number(info && info.versionCode) || 0;
       if (staleReady()) hideBar();
+      offerUpdate();
       const build = installedCode - 100;
       if (build <= 0) return;
       const st = document.createElement('style');
@@ -546,10 +569,11 @@
       store.set('girgir-update-last', JSON.stringify({ status: d.status, code: d.code, message: why, at: Date.now() }));
       store.drop(CHECKED_KEY);
       if (d.status !== 'cancelled') store.drop(READY_KEY);
-      const text = d.status === 'blocked'
-        ? 'Android blocked the update (Play Protect or Auto Blocker). Get it from the download page instead.'
-        : 'The update did not install' + (why ? ' (' + why + ')' : '') + '. Get it from the download page instead.';
-      showBar(text, 'Download', openDownload);
+      if (d.status === 'cancelled') { offerUpdate(); return; }
+      showBar(d.status === 'blocked' ? 'Blocked · download it' : 'Not installed · download it', openDownload,
+        d.status === 'blocked'
+          ? 'Android blocked the update (Play Protect or Auto Blocker). The download page installs it instead.'
+          : 'The update did not install' + (why ? ' (' + why + ')' : '') + '. The download page installs it instead.');
     });
   } catch (e) {}
   if (android) {

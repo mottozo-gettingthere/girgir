@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 72).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 78).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 18, shown "5G 0.18"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 24, shown "5G 0.24"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -241,8 +241,9 @@ adds to Settings ("Talk without opening Girgir"):
   as soon as Girgir leaves the screen (Home, another app) and goes when
   Girgir is back, like chat bubbles. `MainActivity.onStop`/`onStart` →
   `PttPlugin.appVisible`; needs "Appear on top" (`SYSTEM_ALERT_WINDOW`).
-  Dimmed with no link (a tap opens Girgir); lit during a link: hold to talk
-  (after 120 ms), two taps open Girgir; amber while talking; drag to move
+  Only while someone else is linked (Wi-Fi 0.76 / 5G 0.22; before that it
+  showed dimmed with no link): hold to talk (after 120 ms), two taps open
+  Girgir; amber while talking; drag to move
   (remembered). On/off in `localStorage` `girgir-bubble`, passed to Android
   with `Ptt.setBubble` (kept in SharedPreferences); `Ptt.setActive` says
   whether a link is up.
@@ -368,6 +369,32 @@ adds to Settings ("Talk without opening Girgir"):
   Not on real phones yet. Known limit: a removed phone still knows the key
   (the others ignore its id); a new key would need a fresh household.
 
+**Household step 2, at home with no internet (Wi-Fi 0.73, 5G 0.19, Android).**
+- `LanPlugin` (`Capacitor.Plugins.Lan`): UDP on port 47474, sent to
+  255.255.255.255 and every network's broadcast address (Wi-Fi, or the
+  phone's own hotspot) or straight to one phone; received packets come to
+  the page as `girgir:lan` (`native.js`, `window.girgirLan`). A multicast
+  lock keeps broadcasts arriving with the screen off, only while it runs.
+  Permission `CHANGE_WIFI_MULTICAST_STATE` (normal, no prompt).
+- In a household call the page sends every note both ways: the Worker room
+  and the local network (`{r: room, from, to, body}`, body sealed with the
+  household key). Each note has an id (`nid`) and is taken once
+  (`hs.nids`). On the local network "here" goes out every 10 s
+  (`HOUSE_LAN_HERE_MS`, not to the Worker), since nothing keeps notes there;
+  replies and offers go straight to the sender's address (`hs.addrs`). With
+  no Worker connection the household links use no STUN/TURN servers.
+- A household starts with no internet in the Android app (`houseStart` no
+  longer needs the Worker when `window.girgirLan` exists); with a household
+  `native.js` opens the 5G page at start, internet or not; the No internet
+  screen shows the household card (`#houseCardW`, link `cell/index.html?house=1`,
+  which links up even if paused).
+- Tested in Chrome with a simulated local network between pages (no Worker
+  at all; and Worker plus local network): three phones link, talk, one
+  leaves range and comes back by reopening; the internet-only test still
+  passes. Not yet on real phones: whether home routers pass the broadcasts
+  (some block client-to-client traffic, "AP isolation"; a phone's hotspot
+  does not).
+
 **Household (owner's plan, 30 November).** People stay linked after one
 invite, through Wi-Fi drops, closing the app and restarts; opening Girgir
 reconnects everyone it can reach. Everyone hears everyone (an intercom);
@@ -405,9 +432,132 @@ the lock-screen option. Mockup: https://claude.ai/artifact/SFX1uWMqvHPtCKXFUpvg4
   End) with a line each, Back / Next, a progress bar and ×; How to has
   "Show me around the call screen". Wi-Fi 0.72 / 5G 0.18.
 
+**Snug call screen (Wi-Fi 0.74, 5G 0.20).** The owner wants no empty
+space on the call screen:
+- One black header (`.bar` is #000). `MainActivity` asks for no title bar
+  (`FEATURE_NO_TITLE`, action bar hidden; `styles.xml` `windowNoTitle`,
+  black status bar): Android was showing a black "Girgir" title band above
+  the page. The WebView cache clean-up after an update now deletes the
+  cache folders instead of creating a WebView before `onCreate`.
+- In a call the header's ? is hidden; `#btnHelpCall` (`.corner-q`) sits on
+  the Ping button's bottom-right corner.
+- `.modes` is hidden; the talk mode is a dial (`#modeDial`, `updateDial()`,
+  tap = Hold → Latch → Open) above the voice button, left of the talk
+  button. `setMode` still drives the hidden `.mode` buttons.
+- People (`#groupRow` inside `.people-box`): sizes by count
+  (`data-size` xl ≤2, l ≤4, m ≤10, s above; 20 fit in 186 px, more scroll
+  inside). × only on xl/l circles or in the list. `#btnPeopleView`
+  switches to a list (`as-list`; status from CSS: you, linked, talking,
+  away), kept in `girgir-people-view` (in `SHARED_KEEP_KEYS`).
+- Morse in a call: `openCallKeyer` sets `#viewLive.morse-on`, which hides
+  the readout, meters, strip, NET and the console, and shows the people as
+  one strip, so who is talking, the messages and the key are seen at once.
+  Keyer: `.kx-keyrow` = ⌫ · key (`· tap / – hold`) · ➤ (send, fills during
+  the word gap); a ? on the key opens "How keying works" as a card
+  (`.kx-howsheet`, closed by back); 🗑 Clear (`.kx-clear`, two taps) sits on
+  the message box (`.kx-phrase-wrap`). No "tap the key to start" or "Start
+  with a dot or a dash".
+
+**Call bar middle button, network badge (Wi-Fi 0.75, 5G 0.21).**
+- The call bar is End · + Person · (middle button) · lever · Settings. The
+  middle button (`#barMain`, raised circle) is the Morse key on the voice
+  screen (`callKeyer.keyDown/keyUp`; what is being keyed shows above it in
+  `#barMini` with ⌫ and ➤) and the talk button on the Morse screen
+  (`talkDown`/`talkRelease`, shared with `#talkBtn`; follows the dial).
+  Swiping it up (40 px) switches screens (`switchCallScreen`): the press is
+  cancelled (`keyCancel`, no dot), and a word being keyed carries on
+  (`settle`). The lever (`#btnMorse`, a stick in a slot with an arrow up,
+  labelled with where a swipe goes: Morse / Voice) is the hint and switches
+  too. On the Morse screen the message box takes the room that is left.
+- The ? on Ping and on the Morse key sits just outside the button's corner
+  (26 px), not on it. In the people list the first row leaves room for the
+  ☰ toggle; the others run full width.
+- The 5G page's header badge (`.brand .g5`) shows the network in use, as
+  the status bar would: Wi-Fi, 5G, 4G+, 4G, 3G, 2G, DATA, OFFLINE.
+  `NetPlugin` (`Capacitor.Plugins.Net`, Android): the default network's
+  transport (ConnectivityManager callback) and, for mobile data,
+  `TelephonyDisplayInfo` (Android 12+, no permission; NR or an NR override
+  = 5G, LTE with carrier aggregation = 4G+). Event-driven, no polling. In a
+  browser only `navigator.connection.type` (Wi-Fi or DATA); unknown = no
+  badge. iOS has no `Net` plugin yet (no badge in the iOS app).
+
+**Tuner dots, quiet updates, bubble only when linked (Wi-Fi 0.76, 5G 0.22).**
+- The voice (tuner) button has a dot per voice under it (`.vdots`), the
+  current one lit amber.
+- Updates are never a card any more (owner: "persistent annoying pop up
+  messages"): one small button beside the version at the bottom of the
+  start screen (`#verUp`, next to `#verFoot`, now a span). Website: "Update
+  to 0.NN" (`verUpShow`; `#updateBar` is never shown). App (`native.js`
+  `showBar(text, onTap, why)` now drives `#verUp`): "Update to build N",
+  then "Installing… confirm on screen", "Allow installs, then tap here",
+  or after a refusal "Blocked · download it" / "Not installed · download
+  it" (opens the release; Android's reason in the button's title and in
+  `girgir-update-last`). A cancelled install offers the update again.
+- The floating talk button shows only while someone else is linked (owner:
+  not for an empty channel). Pages send `girgir:linked` {on}
+  (`tellLinked`: `primaryUp() || joinedExtras().length`, checked every 2 s
+  while a channel is up); `native.js` passes it to `Ptt.setActive` (the
+  channel itself no longer does) and asks about the bubble only then.
+  `PttPlugin.followBubble`: shown when Girgir is off screen AND active AND
+  on AND allowed, and not dropped on ✕ (`dismissed`, reset when Girgir is
+  back on screen); it appears or goes by itself when a link comes or goes
+  while Girgir is in the background.
+
+**PTT / hands-free, Sound, replay (Wi-Fi 0.77, 5G 0.23).**
+- No LINK / BATT / THEIRS / INPUT strip (`#viewLive .strip` hidden; the
+  battery cells stay in it for the code). Link (round trip and loss), route
+  (`vNet`) and microphone (`vInput`) are one quiet line (`.linkline`, the
+  old NET row) between the people and the console.
+- Talk modes are two, on the dial: **PTT** (`hold`) and **Hands-free**
+  (`open`; the big button mutes). Latch is gone: a saved `latch` loads as
+  `hold`. The hidden `.mode` buttons stay for `setMode`.
+- The call bar is End · + Person · middle button · **Sound** · Settings (the
+  Morse lever is gone; the ▲ on the middle button and the tour say "swipe
+  up"). Sound (`#soundSheet`) has Microphone and Speaker on/off for this
+  call only (`micOff`: `setLive` refuses; `speakerOff`: in `syncDuck` and
+  `setIncomingMuted`) and the MIC, VOL and OUT (earpiece / loudspeaker)
+  rows moved from Settings. The bar button turns red with "Mic off",
+  "Muted" or "All off".
+- The Morse message box is always on the call screen (`updateCallPhrase`),
+  up to about four lines on the voice screen.
+- Replay: each message someone sends (from their press to their release,
+  watched in `updateStatus` → `replayWatch`) is recorded on this phone with
+  MediaRecorder from their incoming stream and kept until the next one
+  (`lastMsg`, a blob URL); `#btnReplay` under the status plays it ("↻
+  Replay Bob · 4 s"). Over 60 s (hands-free) is not kept. Setting "Replay
+  the last message" (`girgir-replay`, default on, in `SHARED_KEEP_KEYS`).
+  Nothing is sent or stored beyond this phone's memory; cleared at End.
+
+**New voices, the Sound card, choosing the speaker (Wi-Fi 0.78, 5G 0.24).**
+- Voices `batman` 🦇 (shifter −0.28, grit, low shelf, lowpass,
+  compressor) and `scary` 👻 (shifter −0.45, dark, feedback echo; trim
+  0.38 as it measured twice as loud). Rendered offline from 220 Hz: batman
+  160 Hz, scary 120 Hz, both about the straight voice's level. 8 voices.
+- Sound card (`#soundSheet`): a row each for Microphone and Speaker: round
+  on/off icon (`btnMicOff`/`btnSpkOff`), a sleek slider (`input.slick`,
+  filled to `--pct` by `paintSliders`) and **Test**. Mic test (`micTest`):
+  its own getUserMedia (nothing sent), 3 s with the level in the slider
+  (`#micMeter`), then plays it back at the mic level. Speaker test
+  (`spkTest`): a three-note chime (a WAV made in the page) at the incoming
+  volume and output.
+- *Plays through* (`#outChips`): in the Android app `AudioRoutePlugin`
+  (`Capacitor.Plugins.AudioRoute`: list, set {kind}, call {on}; event
+  `routes`) lists Auto, Loudspeaker, Earpiece, Bluetooth (by name),
+  Headphones, USB from Android 12+'s communication devices (older: loudspeaker
+  and earpiece). The choice is kept (SharedPreferences `girgir_audio`) and
+  applied only while a channel is up (`native.js` sends `call` on
+  `girgir:channel`): `setCommunicationDevice`, with the phone in
+  communication mode for the call; re-applied (at most 6 times in 10 s)
+  when the WebView moves the sound (opening the microphone does) and when a
+  device comes or goes; everything handed back at the end. Auto leaves it to
+  Android and the WebView. Not yet tried on a real phone: whether the
+  WebView's call sound follows the earpiece and Bluetooth choices in every
+  case (the microphone opening and closing changes the audio mode). On
+  iPhone the Earpiece/Speaker buttons and on a computer the output list
+  (`#outRow`) are as before.
+
 **Next, as discussed with the owner:**
-- Android: phones finding each other on Wi-Fi or a hotspot with no internet
-  (local discovery), so a call relinks offline too.
+- Real-phone test of the household at home with no internet.
 - Results of the first real-phone tests (one-link invites, relinking,
   End, the 5-minute give-up).
 - Signing key, then the first family install; later Play Store/TestFlight.

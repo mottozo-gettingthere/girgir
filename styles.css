@@ -1436,3 +1436,448 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 .tour-ask .pop-title::before { content: '\2713'; }
 .tour-again { width: 100%; font-family: var(--sans) !important; font-size: 16px !important; }
 @media (prefers-reduced-motion: reduce) { .tour-hole, .tour-bar i { transition: none; } }
+
+/* The household card (made in Internet mode) on the No internet screen. */
+.house-card {
+  display: flex; align-items: center; gap: 12px; text-align: left;
+  padding: 14px 14px 14px 16px; border-radius: 16px;
+  background: rgba(79, 182, 163, 0.1); border: 1.5px solid var(--rx);
+}
+.house-card[hidden] { display: none; }
+.house-ic { width: 30px; height: 30px; flex: none; fill: none; stroke: var(--rx); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.house-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-family: var(--sans); }
+.house-txt b { font-size: 19px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.house-txt small { font-size: 13.5px; color: var(--muted); line-height: 1.35; }
+.house-card .btn.small { flex: none; min-height: 48px; font-size: 16px; text-decoration: none; display: flex; align-items: center; }
+
+/* ---------- Snug call screen (Wi-Fi 0.74, 5G 0.20) ---------- */
+
+/* One black header: the app has no title bar of its own above it. */
+.bar { background: #000; border-bottom-color: #000; }
+#btnHelp[hidden] { display: none; }
+
+/* The talk mode dial replaces the Open / Latch / Hold row. */
+#viewLive .modes { display: none; }
+.console {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center; gap: 10px;
+}
+.console .side { display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; }
+.console .talk { width: min(176px, 44vw); }
+.console .ping { width: min(80px, 21vw); }
+.ping-wrap { position: relative; }
+.corner-q {
+  position: absolute; right: -4px; bottom: -4px; z-index: 2;
+  width: 30px; height: 30px; border-radius: 50%; padding: 0; cursor: pointer;
+  display: grid; place-items: center;
+  background: var(--panel-2); color: var(--fg); border: 1px solid var(--line);
+  font: 700 15px/1 var(--sans);
+  box-shadow: 0 0 0 3px var(--bg);
+}
+
+.dial {
+  --rot: -55deg;
+  position: relative; width: min(80px, 21vw); aspect-ratio: 1; border-radius: 50%;
+  padding: 0; cursor: pointer; color: var(--fg);
+  background: radial-gradient(circle at 50% 38%, #1d2b32, #0b1114 70%);
+  border: 1px solid var(--line);
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.dial[data-mode="latch"] { --rot: 0deg; }
+.dial[data-mode="open"] { --rot: 55deg; }
+.dial-ticks i {
+  --a: -55deg;
+  position: absolute; left: 50%; top: 50%;
+  font: 700 10px/1 var(--mono); font-style: normal; color: var(--dim);
+  transform: translate(-50%, -50%) rotate(var(--a)) translateY(calc(min(80px, 21vw) * -0.39)) rotate(calc(var(--a) * -1));
+  transition: color .15s ease;
+}
+.dial-ticks i[data-m="latch"] { --a: 0deg; }
+.dial-ticks i[data-m="open"] { --a: 55deg; }
+.dial[data-mode="hold"] i[data-m="hold"],
+.dial[data-mode="latch"] i[data-m="latch"] { color: var(--fg); }
+.dial[data-mode="open"] i[data-m="open"] { color: var(--tx); }
+.dial-knob {
+  position: absolute; left: 50%; top: 52%; width: 50%; aspect-ratio: 1; border-radius: 50%;
+  transform: translate(-50%, -50%) rotate(var(--rot));
+  background: radial-gradient(circle at 40% 35%, #2c3c44, #141d22);
+  border: 1px solid #33464e; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+  transition: transform .22s cubic-bezier(.3, 1.4, .5, 1);
+}
+.dial-notch {
+  position: absolute; left: 50%; top: 3px; width: 3px; height: 32%; margin-left: -1.5px;
+  border-radius: 2px; background: var(--rx);
+}
+.dial[data-mode="open"] .dial-notch { background: var(--tx); }
+.dial-name {
+  position: absolute; left: 0; right: 0; bottom: 5px;
+  font: 700 8.5px/1 var(--mono); letter-spacing: 0.08em; color: var(--muted);
+}
+.dial[data-mode="open"] .dial-name { color: var(--tx); }
+@media (prefers-reduced-motion: reduce) { .dial-knob { transition: none; } }
+
+/* People: one box. The circles shrink as people join, so up to 20 fit
+   without scrolling; more scroll inside it. Or a list. */
+.people-box { position: relative; flex: none; }
+.people-view {
+  position: absolute; top: 2px; right: 0; z-index: 3;
+  width: 30px; height: 30px; border-radius: 50%; padding: 0; cursor: pointer;
+  display: grid; place-items: center;
+  background: var(--panel); color: var(--muted); border: 1px solid var(--line);
+}
+.people-view[aria-pressed="true"] { color: var(--rx); border-color: rgba(79, 182, 163, 0.45); }
+.people-view svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.people-view svg .solid { fill: currentColor; stroke: none; }
+.group-row {
+  display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start;
+  gap: 10px 4px; padding: 12px 32px 4px;
+  max-height: 172px; overflow-y: auto; overscroll-behavior: contain;
+}
+.group-row .pp { gap: 12px; }
+.group-row[data-size="xl"] .pp { --sz: 76px; width: 96px; }
+.group-row.duo { gap: 10px 28px; }
+.group-row[data-size="l"] .pp { --sz: 54px; width: 66px; }
+.group-row[data-size="m"] .pp { --sz: 40px; width: 52px; gap: 9px; }
+.group-row[data-size="s"] { gap: 7px 0; }
+.group-row[data-size="s"] .pp { --sz: 30px; width: 38px; gap: 7px; }
+.group-row[data-size="m"] .pp-ring, .group-row[data-size="s"] .pp-ring {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 calc(3px + var(--lv) * 4px) var(--c);
+}
+.group-row[data-size="m"] .pp-name { font-size: 10px; }
+.group-row[data-size="s"] .pp-name { font-size: 9px; letter-spacing: 0; }
+.group-row[data-size="m"] .pp-x, .group-row[data-size="s"] .pp-x { width: 20px; height: 20px; font-size: 12px; top: -7px; right: -2px; }
+.pp-st { display: none; }
+
+/* The list: a row each, with what they are doing. */
+.group-row.as-list {
+  flex-direction: column; flex-wrap: nowrap; align-items: stretch;
+  gap: 4px; padding: 4px 38px 4px 0;
+}
+.group-row.as-list .pp {
+  --sz: 32px; width: auto; flex-direction: row; gap: 12px;
+  padding: 5px 8px; border-radius: 12px; background: var(--panel);
+}
+.group-row.as-list .pp-ring { top: 5px; left: 8px; margin-left: 0; box-shadow: 0 0 0 2px var(--panel), 0 0 0 calc(3px + var(--lv) * 4px) var(--c); }
+.group-row.as-list .pp-name { flex: 1; min-width: 0; font-family: var(--sans); font-size: 16px; letter-spacing: 0; text-align: left; }
+.group-row.as-list .pp-st { display: block; flex: none; font-family: var(--sans); font-size: 13px; color: var(--muted); }
+.group-row.as-list .pp-x { position: static; flex: none; width: 28px; height: 28px; }
+.pp-st::before { content: 'linked'; }
+.pp.me .pp-st::before { content: 'you'; }
+.pp.away .pp-st::before { content: 'away'; }
+.pp.talking .pp-st::before { content: 'talking'; }
+.pp.talking .pp-st { color: var(--rx); }
+.pp.me.talking .pp-st { color: var(--tx); }
+
+/* Morse in a call: just the people (one strip), the messages and the key. */
+#viewLive.morse-on { gap: 10px; }
+#viewLive.morse-on .readout,
+#viewLive.morse-on .meters,
+#viewLive.morse-on .strip,
+#viewLive.morse-on .netrow,
+#viewLive.morse-on .console { display: none; }
+#viewLive.morse-on .group-row,
+#viewLive.morse-on .group-row.as-list {
+  flex-direction: row; flex-wrap: nowrap; align-items: flex-start; justify-content: flex-start;
+  overflow-x: auto; overflow-y: hidden; max-height: none;
+  gap: 0 4px; padding: 8px 36px 2px 4px;
+}
+#viewLive.morse-on .group-row .pp,
+#viewLive.morse-on .group-row.as-list .pp {
+  --sz: 34px; width: 48px; flex: none; flex-direction: column; gap: 7px;
+  padding: 0; background: none;
+}
+#viewLive.morse-on .group-row .pp:first-child { margin-left: auto; }
+#viewLive.morse-on .group-row .pp:last-child { margin-right: auto; }
+#viewLive.morse-on .pp-ring { top: 0; left: 50%; margin-left: calc(var(--sz) / -2); box-shadow: 0 0 0 2px var(--bg), 0 0 0 calc(3px + var(--lv) * 4px) var(--c); }
+#viewLive.morse-on .pp-name { font-family: var(--mono); font-size: 9.5px; text-align: center; flex: none; }
+#viewLive.morse-on .pp-st, #viewLive.morse-on .pp-x { display: none; }
+#viewLive.morse-on .kx-phrase { max-height: 124px; }
+#viewLive.morse-on .kx-guide { height: 128px; }
+#viewLive.morse-on .kx { gap: 8px; }
+#viewLive.morse-on .kx-next { margin: 2px 0 4px; }
+
+/* The keyer: before anything is keyed the line stays quiet. */
+.kx-line.empty::before { content: none; }
+.kx-keyrow {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center; gap: 10px;
+}
+.kx-keywrap { position: relative; }
+.kx-keywrap .kx-key { width: min(150px, 40vw); }
+.kx-keywrap .corner-q { right: 4px; bottom: 4px; }
+.kx-glyphs {
+  display: grid; grid-template-columns: auto auto; align-items: center; justify-items: start;
+  column-gap: 10px; row-gap: 2px;
+}
+.kx-glyphs b { font: 700 34px/0.8 var(--mono); width: 26px; text-align: center; color: var(--tx); }
+.kx-glyphs span { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; }
+.talk.live .kx-glyphs b { color: inherit; }
+.kx-side {
+  justify-self: center; position: relative; overflow: hidden;
+  width: 64px; height: 64px; border-radius: 50%; padding: 0; cursor: pointer;
+  display: grid; place-items: center;
+  background: var(--panel); color: var(--fg); border: 1px solid var(--line);
+  font: 600 24px/1 var(--sans);
+}
+.kx-side:active { background: var(--panel-2); }
+.kx-send { background: var(--rx); color: #06201b; border-color: var(--rx); font-size: 26px; }
+.kx-send:active { background: #63c5b3; }
+.kx-send.kx-filling::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: rgba(255, 255, 255, 0.38); transform-origin: bottom;
+  animation: kx-fillup var(--gap, 2500ms) linear forwards;
+}
+@keyframes kx-fillup { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .kx-send.kx-filling::after { animation: none; transform: scaleY(1); opacity: 0.4; }
+}
+
+/* Clear sits on the message box. */
+.kx-phrase-wrap { position: relative; }
+.kx-phrase-wrap .kx-phrase { padding-right: 48px; }
+.kx-clear {
+  position: absolute; top: 6px; right: 6px; z-index: 2;
+  min-width: 36px; height: 36px; border-radius: 18px; padding: 0 9px; cursor: pointer;
+  display: grid; place-items: center;
+  background: var(--panel-2); color: var(--muted); border: 1px solid var(--line);
+  font: 700 13px/1 var(--sans);
+}
+.kx-clear svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.kx-clear.armed { color: var(--bad); border-color: rgba(226, 87, 76, 0.55); }
+
+/* How keying works: a card from the key's ? */
+.sheet-card.kx-how { border-top: 1px solid var(--line); padding: 18px; }
+.sheet-card.kx-how dl { margin: 0; }
+/* Snug: the call screen sits together in the middle, not spread out. */
+#viewLive { justify-content: center; gap: 14px; }
+#viewLive.morse-on { justify-content: flex-start; }
+.group-row { max-height: 186px; }
+/* With many people, removing someone is done from the list. */
+.group-row[data-size="m"]:not(.as-list) .pp-x,
+.group-row[data-size="s"]:not(.as-list) .pp-x { display: none; }
+.group-row.as-list .pp-name { color: var(--fg); }
+.group-row.as-list .pp.away { opacity: 0.5; }
+#viewLive.morse-on .people-view { display: none; }
+#viewLive.morse-on .group-row, #viewLive.morse-on .group-row.as-list { padding-right: 4px; }
+#viewLive.morse-on .kx-guide { height: 152px; }
+
+/* ---------- The call bar's middle button (Wi-Fi 0.75, 5G 0.21) ---------- */
+
+.view.live { padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)); }
+.callbar { grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; }
+.cb-main { display: flex; justify-content: center; align-items: flex-end; min-width: 0; }
+.barmain {
+  position: relative; width: 76px; height: 76px; margin-top: -32px; border-radius: 50%;
+  display: grid; place-items: center; padding: 0; cursor: pointer;
+  border: 2px solid var(--tx); color: var(--tx);
+  background: radial-gradient(circle at 50% 35%, #2b2314, #120f09);
+  box-shadow: 0 0 0 6px #0d1417, 0 8px 20px rgba(0, 0, 0, 0.55);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  transition: background 90ms ease, color 90ms ease, border-color 90ms ease;
+}
+.bm-face { display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; }
+.bm-face b { font: 700 30px/0.75 var(--mono); letter-spacing: 3px; }
+.bm-face small { font: 700 9px/1 var(--mono); letter-spacing: 0.1em; }
+.bm-face svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+/* A small arrow at the top: it can be swiped up. */
+.bm-up {
+  position: absolute; top: 5px; left: 50%; margin-left: -5px; width: 0; height: 0;
+  border: 5px solid transparent; border-top-width: 0; border-bottom: 6px solid currentColor;
+  opacity: 0.75; pointer-events: none;
+}
+.barmain.pressed { background: var(--tx); color: #2b1a00; }
+.barmain.as-talk {
+  border-color: var(--rx); color: var(--rx);
+  background: radial-gradient(circle at 50% 35%, #173530, #0b1715);
+}
+.barmain.as-talk.live, .barmain.as-talk.pressed { background: var(--tx); border-color: var(--tx); color: #2b1a00; }
+.barmain.as-talk.muted { border-color: rgba(226, 87, 76, 0.6); color: var(--bad); }
+
+/* The lever beside it: a stick in a slot, the arrow above shows it goes up. */
+.cb.lever .lever-ic { width: 26px; height: 26px; }
+.cb.lever .lever-ic .up { fill: var(--tx); stroke: none; }
+.cb.lever .lever-ic .knob { transform-box: fill-box; transform-origin: center; }
+.cb.lever.shift .lever-ic .knob { animation: lever-shift .45s ease; }
+@keyframes lever-shift { 50% { transform: translateY(-9px); } }
+
+/* What the middle button is keying, above it, on the voice screen. */
+.bar-mini {
+  position: fixed; z-index: 29; left: 50%; transform: translateX(-50%);
+  bottom: calc(118px + env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: center; gap: 10px; padding: 6px;
+  max-width: calc(100% - 32px);
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+.bar-mini .kx-side { width: 46px; height: 46px; font-size: 19px; flex: none; }
+.bm-text {
+  display: flex; align-items: baseline; justify-content: center; gap: 8px;
+  min-width: 70px; padding: 0 4px; overflow: hidden; white-space: nowrap; font-family: var(--mono);
+}
+.bm-word { font-size: 22px; letter-spacing: 3px; color: var(--fg); }
+.bm-syms { font-size: 20px; letter-spacing: 4px; color: var(--tx); }
+#viewLive.morse-on .bar-mini { display: none; }
+
+/* The Morse screen: the message box takes whatever room is left. */
+#viewLive.morse-on .kx-phrase-wrap { flex: 1 1 0; min-height: 96px; display: flex; flex-direction: column; }
+#viewLive.morse-on .kx-phrase-wrap .kx-phrase { flex: 1 1 0; min-height: 0; max-height: none; }
+#viewLive.morse-on #callKeyer { flex: none; }
+
+/* The ? stays small at the bottom corner, apart from its button. */
+.console .ping { width: min(72px, 19vw); }
+.ping-wrap .corner-q, .kx-keywrap .corner-q {
+  width: 26px; height: 26px; font-size: 14px; box-shadow: none;
+}
+.ping-wrap .corner-q { right: -16px; bottom: -16px; }
+.kx-keywrap .corner-q { right: -6px; bottom: -6px; }
+
+/* The list: the first row leaves room for the toggle, the rest run full. */
+.group-row.as-list { padding-right: 0; }
+.group-row.as-list .pp:first-child { margin-right: 38px; }
+#viewLive.morse-on .group-row .pp:first-child { margin-right: 0; }
+#viewLive.morse-on .group-row .pp:last-child { margin-right: auto; }
+
+/* ---------- Tuner dots, update button (Wi-Fi 0.76, 5G 0.22) ---------- */
+
+/* A dot for each voice under the voice button; this one lit. */
+.ping.voice { position: relative; overflow: visible; }
+.vdots {
+  position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%);
+  display: flex; gap: 4px; pointer-events: none;
+}
+.vdots i { width: 5px; height: 5px; border-radius: 50%; background: var(--line); }
+.vdots i.on { background: var(--tx); box-shadow: 0 0 6px rgba(240, 168, 48, 0.7); }
+
+/* An update: a small button beside the version, nothing over the screen. */
+.ver-up {
+  margin-left: 8px; padding: 3px 10px; border-radius: 999px; cursor: pointer;
+  background: rgba(79, 182, 163, 0.12); color: var(--rx); border: 1px solid rgba(79, 182, 163, 0.55);
+  font: 600 11px/1.4 var(--sans); letter-spacing: 0.02em; vertical-align: 1px; white-space: nowrap;
+}
+.ver-up:disabled { opacity: 0.6; cursor: default; }
+#updateBar { display: none !important; }
+
+/* ---------- Quiet link line, Sound, PTT / hands-free, replay (Wi-Fi 0.77, 5G 0.23) ---------- */
+
+/* No LINK / BATT / THEIRS / INPUT strip: the link and the microphone are
+   one small line instead. */
+#viewLive .strip { display: none; }
+.linkline {
+  display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: nowrap;
+  padding: 0; border: 0; background: none; min-height: 0;
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em; color: var(--dim);
+  overflow: hidden; white-space: nowrap;
+}
+.linkline .ll { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.linkline .ll .v { overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 11px; }
+.linkline svg { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.linkline .v.warn { color: var(--tx); }
+.linkline .v.bad { color: var(--bad); }
+
+/* The dial has two positions now: PTT and hands-free. */
+.dial { --rot: -45deg; }
+.dial[data-mode="open"] { --rot: 45deg; }
+.dial-ticks i { --a: -45deg; font-size: 8.5px; letter-spacing: 0.02em; }
+.dial-ticks i[data-m="open"] { --a: 45deg; }
+.dial[data-mode="hold"] i[data-m="hold"] { color: var(--fg); }
+.dial-name { font-size: 7.5px; letter-spacing: 0.04em; }
+
+/* Sound in the call bar, and its card. */
+#btnSound .cross { display: none; }
+#btnSound.off { color: var(--bad); }
+#btnSound.off .cross { display: inline; }
+#btnSound.off .waves { display: none; }
+.snd-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.snd-tog {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 14px 8px; border-radius: 14px; cursor: pointer;
+  background: var(--panel-2); color: var(--fg); border: 1px solid rgba(79, 182, 163, 0.5);
+  font-family: var(--sans);
+}
+.snd-tog .snd-ic { font-size: 28px; line-height: 1; }
+.snd-tog b { font-size: 15px; }
+.snd-tog small { font-size: 13px; color: var(--rx); font-weight: 600; }
+.snd-tog[aria-pressed="true"] { border-color: rgba(226, 87, 76, 0.6); background: rgba(226, 87, 76, 0.08); }
+.snd-tog[aria-pressed="true"] small { color: var(--bad); }
+.snd-tog[aria-pressed="true"] .snd-ic { filter: grayscale(1); opacity: 0.6; }
+
+/* Replay the last message. */
+.replay-chip {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 8px;
+  padding: 7px 14px; border-radius: 999px; cursor: pointer;
+  background: rgba(79, 182, 163, 0.12); color: var(--rx); border: 1px solid rgba(79, 182, 163, 0.55);
+  font: 600 13px/1 var(--sans); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.replay-chip.playing { background: var(--rx); color: #06201b; }
+
+/* The message box on the voice screen: a few lines, then it scrolls. */
+#viewLive:not(.morse-on) .kx-phrase { max-height: 112px; }
+
+.linkline .ll .v { flex: none; width: auto; text-align: center; }
+
+/* ---------- Sound card: sleek sliders, tests, where it plays (Wi-Fi 0.78, 5G 0.24) ---------- */
+
+.snd-card { gap: 10px; }
+.snd-line {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) 60px; align-items: center; gap: 12px;
+  padding: 12px; border-radius: 16px; background: var(--panel-2); border: 1px solid var(--line);
+}
+.snd-ico {
+  width: 52px; height: 52px; border-radius: 50%; padding: 0; cursor: pointer;
+  display: grid; place-items: center;
+  background: rgba(79, 182, 163, 0.14); color: var(--rx); border: 1px solid rgba(79, 182, 163, 0.5);
+}
+.snd-ico svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.snd-ico .slash { display: none; }
+.snd-ico[aria-pressed="true"] { background: rgba(226, 87, 76, 0.12); color: var(--bad); border-color: rgba(226, 87, 76, 0.6); }
+.snd-ico[aria-pressed="true"] .slash { display: inline; }
+.snd-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.snd-top { display: flex; align-items: baseline; gap: 8px; font-family: var(--sans); }
+.snd-top b { font-size: 16px; color: var(--fg); }
+.snd-state { font-size: 12px; font-weight: 600; color: var(--rx); }
+.snd-ico[aria-pressed="true"] + .snd-main .snd-state { color: var(--bad); }
+.snd-top .v { margin-left: auto; font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.snd-track { position: relative; height: 26px; display: flex; align-items: center; }
+.snd-meter {
+  --lv: 0;
+  position: absolute; left: 0; top: 50%; height: 22px; transform: translateY(-50%);
+  width: calc(var(--lv) * 100%); border-radius: 11px; pointer-events: none;
+  background: linear-gradient(90deg, rgba(240, 168, 48, 0.15), rgba(240, 168, 48, 0.45));
+  transition: width 60ms linear;
+}
+input.slick {
+  --pct: 50%;
+  -webkit-appearance: none; appearance: none; position: relative; width: 100%; height: 26px; margin: 0;
+  background: transparent; cursor: pointer;
+}
+input.slick::-webkit-slider-runnable-track {
+  height: 8px; border-radius: 4px;
+  background: linear-gradient(90deg, var(--rx) var(--pct), #2a3a41 var(--pct));
+}
+input.slick::-moz-range-track { height: 8px; border-radius: 4px; background: #2a3a41; }
+input.slick::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--rx); }
+input.slick::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 50%;
+  background: #e8f0f2; border: 3px solid var(--rx); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #e8f0f2; border: 3px solid var(--rx); }
+.snd-ico[aria-pressed="true"] + .snd-main input.slick { opacity: 0.4; }
+.snd-test {
+  height: 40px; border-radius: 999px; padding: 0 10px; cursor: pointer;
+  background: transparent; color: var(--fg); border: 1px solid #3b4f57;
+  font: 600 14px/1 var(--sans);
+}
+.snd-test.busy { background: var(--tx); color: #2b1a00; border-color: var(--tx); }
+.snd-test:disabled { cursor: default; }
+.snd-hint { margin: -2px 4px 4px; font: 12.5px/1.4 var(--sans); color: var(--muted); }
+.snd-hint.tight { margin: 0; }
+.snd-out { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.snd-label { font: 600 12px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tx); }
+.out-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.out-chips .chip b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+#soundSheet .vol { margin: 0; }
+
+.out-chips { grid-template-columns: 1fr 1fr; }
+.out-chips .chip { flex-direction: row; justify-content: flex-start; gap: 8px; padding: 12px; min-width: 0; text-align: left; }
+.out-chips .chip .chip-ic { font-size: 20px; flex: none; }
+.out-chips .chip b { font-size: 14.5px; }

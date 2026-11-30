@@ -136,6 +136,7 @@ final class TalkBubble {
                             hideDrop();
                             if (gone) {
                                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                                PttPlugin.dismissed = true;
                                 hide();
                                 return true;
                             }

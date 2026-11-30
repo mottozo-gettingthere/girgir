@@ -5,7 +5,9 @@ import android.content.pm.PackageInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.KeyEvent;
+import android.view.Window;
 import android.webkit.WebView;
+import java.io.File;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -15,8 +17,15 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CallServicePlugin.class);
         registerPlugin(UpdaterPlugin.class);
         registerPlugin(PttPlugin.class);
+        registerPlugin(LanPlugin.class);
+        registerPlugin(NetPlugin.class);
+        registerPlugin(AudioRoutePlugin.class);
         forgetOldPagesAfterUpdate();
+        // Girgir draws its own black header: never a title bar above it.
+        try { supportRequestWindowFeature(Window.FEATURE_NO_TITLE); } catch (Exception ignored) { }
         super.onCreate(savedInstanceState);
+        try { if (getSupportActionBar() != null) getSupportActionBar().hide(); } catch (Exception ignored) { }
+        try { if (getActionBar() != null) getActionBar().hide(); } catch (Exception ignored) { }
     }
 
     /**
@@ -32,11 +41,23 @@ public class MainActivity extends BridgeActivity {
             long code = Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
             SharedPreferences prefs = getSharedPreferences("girgir_app", MODE_PRIVATE);
             if (prefs.getLong("pagesFor", -1) == code) return;
-            WebView w = new WebView(getApplicationContext());
-            w.clearCache(true);
-            w.destroy();
+            // The WebView's HTTP cache folders, removed before any WebView
+            // starts (creating one this early also brought up a title bar).
+            deleteTree(new File(getCacheDir(), "WebView"));
+            deleteTree(new File(getCacheDir(), "org.chromium.android_webview"));
+            File webview = new File(getDataDir(), "app_webview");
+            deleteTree(new File(webview, "Default/HTTP Cache"));
+            deleteTree(new File(webview, "HTTP Cache"));
+            deleteTree(new File(webview, "Cache"));
             prefs.edit().putLong("pagesFor", code).apply();
         } catch (Exception ignored) { }
+    }
+
+    private static void deleteTree(File f) {
+        if (f == null || !f.exists()) return;
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) deleteTree(k);
+        try { f.delete(); } catch (Exception ignored) { }
     }
 
     /** The talk button the person picked, while Girgir is on screen. */

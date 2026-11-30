@@ -59,6 +59,13 @@
         <a class="msw on" aria-current="page" href="index.html"><span class="msw-ic" aria-hidden="true">&#128225;</span><b>No internet</b><small>Wi-Fi or hotspot, nearby</small></a>
         <a class="msw" href="cell/index.html"><span class="msw-ic" aria-hidden="true">&#127760;</span><b>Internet</b><small>4G, 5G or Wi-Fi, anywhere</small></a>
       </nav>
+      <!-- Your household (made in Internet mode): it links up here too, over
+           the Wi-Fi, with no internet. -->
+      <div class="house-card" id="houseCardW" hidden>
+        <svg class="house-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg>
+        <span class="house-txt"><b id="houseNameW">Household</b><small>Works with or without internet</small></span>
+        <a class="btn primary small" href="cell/index.html?house=1">Link up</a>
+      </div>
       <h1 class="headline">Open a channel</h1>
       <p class="prose">One phone creates, the other joins. Two scans and you are linked. Both on the same Wi-Fi or hotspot.</p>
       <div class="btn-row">
@@ -94,7 +101,7 @@
         </ul>
       </details>
 
-      <p class="ver-foot" id="verFoot"></p>
+      <p class="ver-foot"><span id="verFoot"></span><button class="ver-up" id="verUp" hidden></button></p>
     </div>
   </section>
 
@@ -220,9 +227,9 @@
       <details class="more">
         <summary>&#127908; Talk modes</summary>
         <ul class="icon-list">
-          <li><span class="ic">&#127897;&#65039;</span><span><b>Open</b> mic always on. Best with earphones.</span></li>
-          <li><span class="ic">&#128070;</span><span><b>Latch</b> tap to talk, tap again to stop.</span></li>
-          <li><span class="ic">&#9995;</span><span><b>Hold</b> talk while you press. Best on a speaker.</span></li>
+          <li><span class="ic">&#9995;</span><span><b>PTT</b> talk while you hold. Best on a speaker.</span></li>
+          <li><span class="ic">&#127911;</span><span><b>Hands-free</b> mic always on; tap to mute. Best with earphones.</span></li>
+          <li><span class="ic">&#127899;&#65039;</span><span>Turn the dial beside the talk button to switch.</span></li>
         </ul>
       </details>
       <details class="more">
@@ -308,6 +315,7 @@
     <div class="readout">
       <div class="status" id="statusText">QUIET</div>
       <div class="live-banner" id="liveBanner" hidden>MIC LIVE</div>
+      <button class="replay-chip" id="btnReplay" hidden></button>
     </div>
 
     <div class="meters">
@@ -322,22 +330,25 @@
     </div>
 
     <div class="strip">
-      <div class="cell"><span class="k">LINK</span><span class="v" id="vLink">—</span></div>
       <div class="cell"><span class="k">BATT</span><span class="v" id="vBattYou">—</span></div>
       <div class="cell"><span class="k">THEIRS</span><span class="v" id="vBattThem">—</span></div>
-      <div class="cell"><span class="k">INPUT</span><span class="v" id="vInput">—</span></div>
     </div>
 
-    <div class="group-row" id="groupRow" aria-label="Phones in this channel" hidden></div>
+    <div class="people-box">
+      <div class="group-row" id="groupRow" aria-label="Phones in this channel" hidden></div>
+      <button class="people-view" id="btnPeopleView" aria-pressed="false" aria-label="Show people as a list" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.4" class="solid"/><circle cx="4.5" cy="12" r="1.4" class="solid"/><circle cx="4.5" cy="18" r="1.4" class="solid"/></svg></button>
+    </div>
 
     <div class="install" id="dropBar" hidden>
       <p class="install-text" id="dropText"></p>
       <button class="btn small" id="btnDropPair">Stand by now</button>
     </div>
 
-    <div class="vol netrow">
-      <span class="k">NET</span>
-      <span class="v" id="vNet">&mdash;</span>
+    <!-- The link and the microphone in one quiet line. -->
+    <div class="netrow linkline" aria-label="Link">
+      <span class="ll" title="Round trip and loss"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg><span class="v" id="vLink">&mdash;</span></span>
+      <span class="ll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg><span class="v" id="vNet">&mdash;</span></span>
+      <span class="ll" title="Microphone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span class="v" id="vInput">&mdash;</span></span>
     </div>
 
     <div class="modes" role="group" aria-label="Talk mode">
@@ -347,26 +358,47 @@
     </div>
 
     <div class="console">
-      <button class="ping voice" id="voiceBtn" aria-pressed="false">
-        <span class="face" id="voiceFace">&#128528;</span>
-        <small id="voiceName">straight</small>
-      </button>
+      <div class="side left">
+        <!-- Talk mode: a dial that turns PTT / Hands-free. -->
+        <button class="dial" id="modeDial" data-mode="hold" aria-label="Talk mode: PTT. Tap to change">
+          <span class="dial-ticks" aria-hidden="true"><i data-m="hold">PTT</i><i data-m="open">FREE</i></span>
+          <span class="dial-knob" aria-hidden="true"><span class="dial-notch"></span></span>
+          <span class="dial-name" id="modeDialName">PTT</span>
+        </button>
+        <button class="ping voice" id="voiceBtn" aria-pressed="false">
+          <span class="face" id="voiceFace">&#128528;</span>
+          <small id="voiceName">straight</small>
+        </button>
+      </div>
       <button class="talk" id="talkBtn">
         <span class="talk-label" id="talkLabel">HOLD TO TALK</span>
       </button>
-      <button class="ping" id="pingBtn">
-        <span>PING</span>
-        <small id="pingSub">hold = !</small>
-      </button>
+      <div class="side right">
+        <div class="ping-wrap">
+          <button class="ping" id="pingBtn">
+            <span>PING</span>
+            <small id="pingSub">hold = !</small>
+          </button>
+          <button class="corner-q" id="btnHelpCall" aria-label="How to">?</button>
+        </div>
+      </div>
     </div>
 
-    <!-- Always at the bottom of the call screen. -->
+    <!-- Always at the bottom of the call screen. The middle button is the
+         Morse key on the voice screen and the talk button on the Morse
+         screen; swiping it up switches between the two. -->
     <nav class="callbar" aria-label="Call">
-      <button class="cb" id="btnMorse" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="2.4" class="solid"/><rect x="10.5" y="10" width="10.5" height="4" rx="2" class="solid"/></svg><span>Morse</span></button>
-      <button class="cb" id="btnAdd"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/></svg><span>+ Person</span></button>
       <button class="cb danger" id="btnHangup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.3 2.6-3.4-1.6v-2.4a9 9 0 0 0-6.6 0v2.4l-3.4 1.6z" class="solid"/></svg><span>End</span></button>
+      <button class="cb" id="btnAdd"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/></svg><span>+ Person</span></button>
+      <div class="cb-main">
+        <button class="barmain" id="barMain" aria-label="Morse key: tap for a dot, hold for a dash. Swipe up for the Morse screen"><span class="bm-up" aria-hidden="true"></span><span class="bm-face" id="barMainFace"></span></button>
+      </div>
+      <button class="cb" id="btnSound" aria-label="Microphone and speaker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" class="solid"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" class="waves"/><path d="M15 9l6 6M21 9l-6 6" class="cross"/></svg><span>Sound</span></button>
       <button class="cb" id="btnBarSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Settings</span></button>
     </nav>
+
+    <!-- What the middle button is keying, on the voice screen. -->
+    <div class="bar-mini" id="barMini" hidden></div>
 
     <div class="kx-phrase" id="callPhrase" aria-live="polite" hidden></div>
     <div id="callKeyer" hidden></div>
@@ -400,6 +432,59 @@
   </div>
 </div>
 
+<!-- Sound: the microphone and the speaker, from the call bar. -->
+<div class="sheet" id="soundSheet" hidden>
+  <div class="sheet-card snd-card" role="dialog" aria-modal="true" aria-label="Sound">
+    <div class="sheet-head">
+      <h2>Sound</h2>
+      <button class="icon-btn" id="btnSoundClose" aria-label="Close">&times;</button>
+    </div>
+
+    <div class="snd-line">
+      <button class="snd-ico" id="btnMicOff" aria-pressed="false" aria-label="Microphone on. Tap to turn it off">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path d="M4 4l16 16" class="slash"/></svg>
+      </button>
+      <div class="snd-main">
+        <div class="snd-top"><b>Microphone</b><span class="snd-state" id="micOffText">On</span><span class="v" id="micVal">100</span></div>
+        <div class="snd-track">
+          <span class="snd-meter" id="micMeter" aria-hidden="true"></span>
+          <input type="range" class="slick" id="micLvl" min="0" max="200" value="100" aria-label="Microphone level">
+        </div>
+      </div>
+      <button class="snd-test" id="btnMicTest" aria-label="Test the microphone: say something, then hear it back">Test</button>
+    </div>
+    <p class="snd-hint" id="micTestText">How loud you are sent. Test: speak for 3 seconds, then hear yourself.</p>
+
+    <div class="snd-line">
+      <button class="snd-ico" id="btnSpkOff" aria-pressed="false" aria-label="Speaker on. Tap to turn it off">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path d="M4 4l16 16" class="slash"/></svg>
+      </button>
+      <div class="snd-main">
+        <div class="snd-top"><b>Speaker</b><span class="snd-state" id="spkOffText">On</span><span class="v" id="volVal">100</span></div>
+        <div class="snd-track" id="volRow">
+          <input type="range" class="slick" id="vol" min="0" max="100" value="100" aria-label="Incoming volume">
+        </div>
+        <p class="snd-hint tight" id="volNote" hidden>Use the phone's volume buttons for how loud.</p>
+      </div>
+      <button class="snd-test" id="btnSpkTest" aria-label="Test the speaker: play a short sound">Test</button>
+    </div>
+
+    <div class="snd-out">
+      <span class="snd-label">Plays through</span>
+      <div class="chips out-chips" id="outChips" role="radiogroup" aria-label="Where sound comes out" hidden></div>
+      <div class="vol" id="outRow">
+      <span class="k">OUT</span>
+      <select id="outSel" aria-label="Audio output" hidden></select>
+      <span class="routes" id="routeRow" hidden role="group" aria-label="Where sound comes out">
+        <button class="tog" id="btnEarpiece" aria-pressed="true">Earpiece</button>
+        <button class="tog" id="btnSpeaker" aria-pressed="false">Speaker</button>
+      </span>
+      <span class="outnote" id="outNote">—</span>
+    </div>
+    </div>
+  </div>
+</div>
+
 <div class="sheet" id="sheet" hidden>
   <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Settings">
     <div class="sheet-head">
@@ -415,30 +500,6 @@
     </div>
     <p class="note">Shown on their phone instead of THEM. Optional.</p>
 
-    <div class="vol">
-      <span class="k">MIC</span>
-      <input type="range" id="micLvl" min="0" max="200" value="100" aria-label="Microphone level">
-      <span class="v" id="micVal">100</span>
-    </div>
-    <p class="note">How loud you are sent. Past 100 lifts a quiet headset; too far distorts.</p>
-
-    <div class="vol" id="volRow" hidden>
-      <span class="k">VOL</span>
-      <input type="range" id="vol" min="0" max="100" value="100" aria-label="Incoming volume">
-      <span class="v" id="volVal">100</span>
-    </div>
-    <p class="note" id="volNote" hidden>Use the phone's volume buttons to set the incoming level.</p>
-
-    <div class="vol" id="outRow">
-      <span class="k">OUT</span>
-      <select id="outSel" aria-label="Audio output" hidden></select>
-      <span class="routes" id="routeRow" hidden role="group" aria-label="Where sound comes out">
-        <button class="tog" id="btnEarpiece" aria-pressed="true">Earpiece</button>
-        <button class="tog" id="btnSpeaker" aria-pressed="false">Speaker</button>
-      </span>
-      <span class="outnote" id="outNote">—</span>
-    </div>
-
     <div class="switches">
       <div class="pref">
         <span class="k">PING SOUND</span>
@@ -450,7 +511,7 @@
       </div>
       <p class="note pref-note">Tap one to try it. Pings and alarms sound and buzz like this on this phone.</p>
       <button class="sw" id="togHalf" aria-pressed="true">
-        <span class="sw-text"><b>Half duplex</b><span>Mutes them while you talk.</span><i>So your own voice never echoes back. Hold and Latch only.</i></span>
+        <span class="sw-text"><b>Half duplex</b><span>Mutes them while you talk.</span><i>So your own voice never echoes back. PTT only.</i></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togRoger" aria-pressed="true">
@@ -459,6 +520,10 @@
       </button>
       <button class="sw" id="togBg" aria-pressed="true">
         <span class="sw-text"><b>Stay linked in the background</b><span>Keeps the link up while you use other apps.</span><i>Holds the microphone (nothing is sent unless you talk), so Android does not put Girgir to sleep. Other apps cannot record until you tap End. An iPhone still pauses it.</i></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togReplay" aria-pressed="true">
+        <span class="sw-text"><b>Replay the last message</b><span>A &#8635; button under the status plays again what someone just said.</span><i>Kept on this phone only, until the next message replaces it.</i></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togAwake" aria-pressed="true">

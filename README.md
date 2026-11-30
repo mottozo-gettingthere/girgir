@@ -354,6 +354,62 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Batman and Scary voices, Sound tests, choosing the speaker** (Wi-Fi 0.78,
+  5G 0.24):
+  - Two new voices: 🦇 Batman (deep and gravelly) and 👻 Scary (deeper,
+    with a cave echo).
+  - Sound has a sleek slider for the microphone and the speaker, each with
+    an on/off button and **Test** (the microphone test plays you back; the
+    speaker test plays a chime).
+  - In the Android app, *Plays through* picks the loudspeaker, the earpiece
+    (like a phone call), a Bluetooth headset or headphones, or Auto.
+
+- **PTT and hands-free, Sound, replay** (Wi-Fi 0.77, 5G 0.23):
+  - Two talk modes on the dial: PTT (talk while you hold) and Hands-free
+    (always on, tap to mute).
+  - The readout strip is gone; the link and microphone are one small line.
+  - **Sound** in the call bar: microphone and speaker on/off, levels, and
+    earpiece or loudspeaker.
+  - The Morse message box is always on the call screen.
+  - **↻ Replay**: play again the last message someone sent, until the next
+    one arrives (can be turned off in Settings).
+
+- **Quieter** (Wi-Fi 0.76, 5G 0.22):
+  - Dots under the voice button show how many voices there are and which
+    one is on.
+  - An update is a small "Update to …" button beside the version at the
+    bottom of the start screen, never a card over the screen.
+  - The floating talk button shows only while someone else is linked.
+
+- **The middle button** (Wi-Fi 0.75, 5G 0.21):
+  - The call bar has a big round button in the middle. On the voice screen
+    it is a Morse key (tap for a dot, hold for a dash); what you key shows
+    just above it with ⌫ and ➤.
+  - Swipe it up for the Morse screen, where it becomes your talk button, so
+    you can talk while keying. Swipe up again to come back. The lever
+    beside it shows this, and tapping the lever switches too.
+  - The badge beside GIRGIR on the Internet screen shows the network in
+    use: Wi-Fi, 5G, 4G+, 4G or 3G (in the Android app; a browser can only
+    tell Wi-Fi from mobile data).
+
+- **A snug call screen** (Wi-Fi 0.74, 5G 0.20):
+  - One black header; the app no longer shows a "Girgir" title bar above it.
+  - Hold, Latch and Open are a dial beside the talk button: tap to turn it.
+  - The **?** for How to sits on the Ping button's corner during a call.
+  - Everyone in the call is in one box: the circles shrink as people join,
+    so up to 20 fit; more scroll inside it. The ☰ button switches to a
+    list with who is talking.
+  - Morse in a call shows just the people, the messages and the key:
+    ⌫ on the key's left, ➤ (send) on its right, 🗑 on the message box, and
+    a small **?** on the key for how keying works.
+
+- **Households at home with no internet** (Wi-Fi 0.73, 5G 0.19), Android
+  app: phones of a household on the same Wi-Fi or a phone's hotspot find
+  each other and link up with no internet at all, and the voice goes
+  straight over the Wi-Fi. With the internet there too, both ways are used.
+  With a household, the app opens on it whether or not there is internet;
+  the No internet screen has its card too.
+
 - **Floating button sends your voice, Relink brings people back, invites
   open the app** (Wi-Fi 0.70, 5G 0.16):
   - With the floating talk button on, Girgir keeps the microphone ready
@@ -740,13 +796,13 @@ scan. Two scans, and you are linked.
 
 ### Talk modes
 
-Each phone picks its own mode; they do not have to match.
+Each phone picks its own mode with the dial beside the talk button (tap to
+turn it); they do not have to match.
 
 | Mode | Behaviour | Best with |
 |---|---|---|
-| **Open** | Microphone always live; the button mutes | Earphones |
-| **Latch** | Tap to go live, tap to stop | Either |
-| **Hold** | Live only while pressed | Loudspeaker |
+| **PTT** | Live only while pressed | Loudspeaker |
+| **Hands-free** | Microphone always live; the button mutes | Earphones |
 
 ### Earphones
 
