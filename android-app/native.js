@@ -428,8 +428,19 @@
   let installingSince = 0;
   const openDownload = () => { hideBar(); location.href = DOWNLOAD_URL; };
 
+  /* The build this phone runs. A saved "ready" update that is not newer
+     (the app was installed or updated another way, from the download page
+     for example) is forgotten, never offered. */
+  let installedCode = 0;
+  function staleReady() {
+    const r = readyUpdate();
+    if (r && installedCode && r.code <= installedCode) { store.drop(READY_KEY); return true; }
+    return false;
+  }
+
   function offerUpdate() {
     if (Date.now() - installingSince < 120000) return;
+    staleReady();
     const r = readyUpdate();
     let later = false;
     try { later = sessionStorage.getItem(LATER_KEY) === '1'; } catch (e) {}
@@ -447,6 +458,8 @@
       store.drop(CHECKED_KEY);
       await checkUpdate();
     }
+    /* Nothing newer left to install (it turned out to be old). */
+    if (staleReady() || !readyUpdate()) { hideBar(); return; }
     try {
       installingSince = Date.now();
       const r = await call('Updater', 'install');
@@ -474,6 +487,7 @@
     try {
       const info = await call('Updater', 'info');
       const have = Number(info && info.versionCode) || 0;
+      if (have) installedCode = have;
       const r = readyUpdate();
       if (r && r.code <= have) store.drop(READY_KEY);
       const res = await fetch(LATEST, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
@@ -501,7 +515,9 @@
      so it is easy to tell which build a phone has. */
   function showBuild() {
     call('Updater', 'info').then(info => {
-      const build = (Number(info && info.versionCode) || 0) - 100;
+      installedCode = Number(info && info.versionCode) || 0;
+      if (staleReady()) hideBar();
+      const build = installedCode - 100;
       if (build <= 0) return;
       const st = document.createElement('style');
       st.textContent = '#verFoot::after{content:" \\00b7  build ' + build + '"}';

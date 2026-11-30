@@ -162,7 +162,13 @@ re-checked and re-offered, hiding Android's answer. Since then the card
 stays on "Installing…" for up to 2 minutes, and a refusal shows Android's
 reason (`code`, `message`; "blocked" for Play Protect or Auto Blocker) with
 a Download button that opens the release in Chrome; the last result is kept
-in `girgir-update-last`. The cause of that refusal is not known yet.
+in `girgir-update-last`. The cause of that refusal is not known yet. After the
+owner installed build 49 from the download page, the card still offered
+build 44 (a saved "ready" note, offered without comparing it with the
+installed build). Since then `native.js` reads the installed version code
+at start (`installedCode`, from `Updater.info`) and forgets any saved update
+that is not newer (`staleReady`), and Update does nothing if nothing newer
+is left.
 
 **iPhone/iPad app.** `android-app/ios`, opened with `npm run ios` on the
 owner's Mac (Xcode 27.1). Builds and runs in the iPhone 18 Pro simulator;
