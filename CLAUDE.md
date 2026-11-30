@@ -92,7 +92,7 @@ Rules between them:
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
   `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 90).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 36, shown "5G 0.36"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 37, shown "5G 0.37"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -787,6 +787,14 @@ for that time). On a website Wi-Fi only is not possible (no local network
 access) and says so. Tested in Chrome with the simulated local network:
 Family switched to Wi-Fi only linked with no socket to the Worker; Work
 linked from the No internet screen.
+
+**Same Wi-Fi in the header (5G 0.37).** The owner: show when no data is
+used. Every 5 s in a call `checkLocalRoute` reads each link's selected
+candidate pair; when all are host to host (straight between phones on the
+local network), the header badge says **Same Wi-Fi** (`sameWifi`, teal;
+title "no internet data used"), else the network as before. The owner's
+choices: new groups default to 🌐 Internet; the No internet screen keeps
+Create / Join channel. Name clash learnt: `localOnly(sdp)` already exists.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

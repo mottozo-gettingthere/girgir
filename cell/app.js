@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 36;
+const APP_VERSION = 37;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -8599,8 +8599,18 @@ async function dropOwnCaches() {
    back on a change); a browser can only tell Wi-Fi from mobile data, and
    often not even that, in which case the badge stays out of the way. */
 const netBadge = document.querySelector('.brand .g5');
+let lastNet = { kind: '', gen: '' }, sameWifi = false;
 function showNet(kind, gen) {
   if (!netBadge) return;
+  lastNet = { kind, gen };
+  /* Every link straight over this Wi-Fi or hotspot: say so, no data used. */
+  if (sameWifi) {
+    netBadge.hidden = false;
+    netBadge.textContent = 'Same Wi-Fi';
+    netBadge.dataset.kind = 'local';
+    netBadge.title = 'Linked straight over this Wi-Fi: no internet data used';
+    return;
+  }
   const text = kind === 'wifi' ? 'Wi-Fi' : kind === 'cell' ? (gen || 'DATA')
     : kind === 'ethernet' ? 'LAN' : kind === 'none' ? 'OFFLINE' : '';
   netBadge.hidden = !text;
@@ -8630,6 +8640,39 @@ function showNet(kind, gen) {
     Net.watch().then(d => showNet(d.kind, d.gen)).catch(fromBrowser);
   } catch (e) { fromBrowser(); }
 })();
+
+/* Same Wi-Fi: every 5 s in a call, look at the route each link took. When
+   all of them go straight between phones on the local network (both ends
+   local addresses, no server in between), the header says Same Wi-Fi. */
+let localTimer = 0;
+function setLocalOnly(on) {
+  if (on === sameWifi) return;
+  sameWifi = on;
+  showNet(lastNet.kind, lastNet.gen);
+}
+async function checkLocalRoute() {
+  const links = joinedExtras().map(x => x.pc).concat(primaryUp() ? [pc] : []);
+  if (!links.length) { setLocalOnly(false); return; }
+  let all = true;
+  for (const p of links) {
+    try {
+      const st = await p.getStats();
+      const byId = {};
+      let pair = null;
+      st.forEach(r => { byId[r.id] = r; });
+      st.forEach(r => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = byId[r.selectedCandidatePairId]; });
+      if (!pair) st.forEach(r => { if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r; });
+      const lc = pair && byId[pair.localCandidateId], rc = pair && byId[pair.remoteCandidateId];
+      if (!lc || !rc || lc.candidateType !== 'host' || rc.candidateType !== 'host') { all = false; break; }
+    } catch (e) { all = false; break; }
+  }
+  setLocalOnly(all);
+}
+document.addEventListener('girgir:channel', ev => {
+  clearInterval(localTimer);
+  if (ev.detail && ev.detail.up) { localTimer = setInterval(checkLocalRoute, 5000); return; }
+  setLocalOnly(false);
+});
 
 /* ---------------- boot ---------------- */
 

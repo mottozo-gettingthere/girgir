@@ -354,6 +354,9 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Same Wi-Fi** (5G 0.37): the header says so when every link goes straight
+  between phones on the local network, so no internet data is used.
+
 - **Groups with or without internet** (Wi-Fi 0.90, 5G 0.36): each group has
   a switch, 🌐 Internet or 📡 Wi-Fi only (no internet, no data), and the No
   internet screen lists all your groups to link up over the Wi-Fi or a

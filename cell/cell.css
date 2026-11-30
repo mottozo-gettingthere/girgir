@@ -1450,3 +1450,4 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 }
 .grp-via.wifi { border-color: rgba(240, 168, 48, 0.6); background: rgba(240, 168, 48, 0.1); }
 .grp-more { width: 28px; }
+.brand .g5[data-kind="local"] { background: var(--rx); }
