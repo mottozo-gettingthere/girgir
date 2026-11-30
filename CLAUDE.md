@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 60).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 61).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 7, shown "5G 0.07"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 8, shown "5G 0.08"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -191,6 +191,23 @@ invite uses the internet. `goBack()` in both `app.js` files closes a
 pop-up or sheet, leaves How to, Morse, a pairing screen (Cancel) or
 + Person; on the start screen or in a call, Android's back sends the app to
 the background (`App.minimizeApp`), so a call keeps going.
+
+**Microphone and speaker for other apps (Wi-Fi 0.61, 5G 0.08).** The
+owner's rule: Girgir in the background must never lock the microphone or
+speaker away from the rest of the phone. In the Android app
+(`window.GIRGIR_KEEPS_ALIVE`, set by `native.js`) the call service keeps
+Girgir running, so the microphone opens only to talk and is let go 15 s
+after, or at once when the app goes to the background
+(`holdMicForBackground()`); the "Stay linked in the background" switch,
+which holds the microphone for the whole call, is hidden there (it stays on
+the website, where a page needs it to stay alive). Exception by design:
+Open mode keeps the microphone live. A phone call (ringing, a mobile
+network call, call screening) pauses Girgir: `CallServicePlugin` reads
+Android's audio mode every 1.5 s during a Girgir call and sends
+`phoneCall`; the pages (`girgir:phonecall`) stop sending, let go of the
+microphone, mute incoming sound, show this phone as away, and carry on when
+it ends ("Back on Girgir"). Not handled yet: another app's internet call
+(WhatsApp etc.) while Girgir plays incoming sound.
 
 **Next, as discussed with the owner:**
 - Android: phones finding each other on Wi-Fi or a hotspot with no internet

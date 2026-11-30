@@ -354,6 +354,16 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **The microphone stays free for the rest of the phone** (Wi-Fi 0.61,
+  5G 0.08), in the Android app:
+  - The microphone opens only while you talk and is let go right after, so
+    phone calls, voice notes and the camera work while Girgir is linked.
+    The app's call service keeps the link up, so the website's *Stay linked
+    in the background* switch (which holds the microphone) is not needed
+    there and is hidden. Open mode still keeps it live, as it is meant to.
+  - A phone call pauses Girgir: nothing is sent or played and the others see
+    you as away; when it ends, Girgir carries on.
+
 - **No internet / Internet, a back arrow, and pictures** (Wi-Fi 0.60,
   5G 0.07).
   - Two big buttons at the top of both start screens: **📡 No internet**

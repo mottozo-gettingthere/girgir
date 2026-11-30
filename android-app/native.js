@@ -25,6 +25,9 @@
      app comes from Xcode or TestFlight, and keeps going in the background
      through its audio background mode instead. */
   const android = typeof cap.getPlatform === 'function' && cap.getPlatform() === 'android';
+  /* Android's call service keeps the app running in a call, so the pages
+     need not hold the microphone for that (see holdMicForBackground). */
+  window.GIRGIR_KEEPS_ALIVE = android;
 
   window.GIRGIR_NATIVE = true;
   document.documentElement.classList.add('native');
@@ -115,6 +118,16 @@
     else setTimeout(offerUpdate, 1500);
   });
   window.addEventListener('pagehide', () => { if (up) { up = false; service(false); } });
+
+  /* A phone call (ringing or talking) while in a Girgir call: the page
+     pauses Girgir until it ends. The call service watches for it. */
+  if (android) {
+    try {
+      cap.addListener('CallService', 'phoneCall', d => {
+        document.dispatchEvent(new CustomEvent('girgir:phonecall', { detail: { active: !!(d && d.active) } }));
+      });
+    } catch (e) {}
+  }
 
   /* A link opened while the app is running. */
   const route = url => {

@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 60;
+const APP_VERSION = 61;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -597,6 +597,10 @@ function attachCapture() {
 
 function acquireMic() {
   clearTimeout(micReleaseTimer);
+  if (phoneBusy) {
+    toast('On a phone call. Girgir carries on when it ends.', 4000);
+    return Promise.reject(new Error('On a phone call. Girgir carries on when it ends.'));
+  }
   if (micIsOpen()) return Promise.resolve();
   if (micOpening) return micOpening;
   micOpening = (async () => {
@@ -630,7 +634,7 @@ function releaseMic() {
 
 function scheduleMicRelease(ms = MIC_IDLE_MS) {
   clearTimeout(micReleaseTimer);
-  if (stayLinked && channelUp) return;
+  if (holdMicForBackground() && channelUp) return;
   micReleaseTimer = setTimeout(() => { if (!live) releaseMic(); }, ms);
 }
 
@@ -915,7 +919,7 @@ function setLive(on) {
     audio();
     acquireMic()
       .then(() => { if (micTrack) micTrack.enabled = live; })
-      .catch(() => toast('Microphone blocked. Allow it in site settings.', 5000));
+      .catch(() => toast(micBlockedText(), 5000));
     watchMic();
   } else {
     clearInterval(micWatch);
@@ -1144,6 +1148,44 @@ function stillThere(p, heard) {
    as soon as you switch apps, which is what dropped links. Off brings back
    0.49's behaviour of freeing the microphone for other apps. */
 let stayLinked = true;
+
+/* In the Android app the call service (its "In a call" notification) keeps
+   Girgir running, so the microphone is never held just to stay alive there:
+   it opens only to talk, and other apps (calls, voice notes, the camera)
+   can use it the rest of the time. */
+const appKeepsAlive = !!window.GIRGIR_KEEPS_ALIVE;
+function holdMicForBackground() { return stayLinked && !appKeepsAlive; }
+
+/* A phone call (ringing or talking) pauses Girgir: nothing is sent, nothing
+   plays, the microphone is let go, and the others see this phone as away.
+   It carries on when the phone call ends. (Android app only.) */
+let phoneBusy = false;
+function micBlockedText() {
+  return phoneBusy ? 'On a phone call. Girgir carries on when it ends.'
+    : 'Microphone blocked. Allow it in site settings.';
+}
+function setIncomingMuted(on) {
+  ui.remoteAudio.muted = on;
+  extras.forEach(x => { if (x.el) x.el.muted = on; });
+  try { if (actx) { if (on) actx.suspend(); else actx.resume(); } } catch (e) { /* ignore */ }
+}
+document.addEventListener('girgir:phonecall', ev => {
+  const on = !!(ev.detail && ev.detail.active);
+  if (on === phoneBusy) return;
+  phoneBusy = on;
+  if (on) {
+    setLive(false);
+    releaseMic();
+    setIncomingMuted(true);
+    if (channelUp) sendAll({ t: 'away' });
+    return;
+  }
+  setIncomingMuted(false);
+  if (!channelUp) return;
+  sendAll({ t: 'back' });
+  if (mode === 'open' && !openMuted) setLive(true);
+  pop('Back on Girgir', 'Your phone call ended. The channel is still on.', 'ok');
+});
 
 function startHeartbeat() {
   stopHeartbeat();
@@ -1709,7 +1751,7 @@ async function host(step, hint) {
   try {
     await ensureMic();
   } catch (e) {
-    toast('Microphone blocked. Allow it in site settings.', 5000);
+    toast(micBlockedText(), 5000);
     return;
   }
   checkLocalNetwork();
@@ -1767,7 +1809,7 @@ async function joinChannel() {
   try {
     await ensureMic();
   } catch (e) {
-    toast('Microphone blocked. Allow it in site settings.', 5000);
+    toast(micBlockedText(), 5000);
     return;
   }
   checkLocalNetwork();
@@ -2186,7 +2228,7 @@ function goLive() {
   else renderGroup();
   /* Linked: from here the microphone is held for the whole channel when
      staying linked in the background, otherwise only while talking. */
-  if (stayLinked) acquireMic().catch(() => {});
+  if (holdMicForBackground()) acquireMic().catch(() => {});
   else if (!live) scheduleMicRelease();
   if (!ui.views.live.hidden) return;
   stopScanner();
@@ -2881,7 +2923,7 @@ async function addPerson() {
     /* Safari only shows its address while capturing. */
     await ensureMic();
   } catch (e) {
-    toast('Microphone blocked. Allow it in site settings.', 5000);
+    toast(micBlockedText(), 5000);
     return;
   }
   const x = makeExtra(true);
@@ -4326,7 +4368,7 @@ ui.togBg.onclick = () => {
   stayLinked = !stayLinked;
   ui.togBg.setAttribute('aria-pressed', String(stayLinked));
   if (!channelUp) return;
-  if (stayLinked) acquireMic().catch(() => {});
+  if (holdMicForBackground()) acquireMic().catch(() => {});
   else if (!live) scheduleMicRelease();
 };
 
@@ -4396,13 +4438,13 @@ document.addEventListener('visibilitychange', () => {
     /* Without "stay linked", switching to another app frees the microphone
        for it straight away - unless this phone is live in Open mode, which
        is meant to carry on from a pocket. */
-    if (!live && channelUp && !stayLinked) releaseMic();
+    if (!live && channelUp && !holdMicForBackground()) releaseMic();
   } else {
     requestWakeLock();
     if (channelUp) {
       sendAll({ t: 'back' });
       /* Another app (a phone call) may have taken the microphone meanwhile. */
-      if (stayLinked) acquireMic().catch(() => {});
+      if (holdMicForBackground() && !phoneBusy) acquireMic().catch(() => {});
     }
   }
 });
