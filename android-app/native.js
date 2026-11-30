@@ -109,11 +109,19 @@
   const BUBBLE_KEY = 'girgir-bubble';
   const bubbleWanted = () => { try { return localStorage.getItem(BUBBLE_KEY) === '1'; } catch (e) { return false; } };
   const ptt = (method, options) => call('Ptt', method, options);
+  /* The floating button shows whenever it is turned on and Girgir is
+     running: dimmed with no link (a tap opens Girgir), lit during a link
+     (hold to talk). Shown again on coming back to Girgir, for example right
+     after allowing "Appear on top" in Android's settings. */
   function pttFollow(on) {
     if (!android) return;
     ptt('setActive', { on }).catch(() => {});
-    if (on && bubbleWanted()) ptt('showBubble').catch(() => {});
-    else ptt('hideBubble').catch(() => {});
+    showBubbleIfWanted();
+  }
+  function showBubbleIfWanted() {
+    if (!android) return Promise.resolve(false);
+    if (!bubbleWanted()) return ptt('hideBubble').then(() => false, () => false);
+    return ptt('showBubble', { linked: up }).then(() => true, () => false);
   }
   if (android) {
     try {
@@ -224,7 +232,7 @@
     box.innerHTML =
       '<h3 class="sub">Talk without opening Girgir</h3>' +
       '<button class="sw" id="togBubble" aria-pressed="false"><span class="sw-text">' +
-      '<b>\u{1FAE7} Floating talk button</b><span>A round Girgir button over other apps during a call. Hold it to talk, drag to move, tap twice to open Girgir.</span>' +
+      '<b>\u{1FAE7} Floating talk button</b><span>A round Girgir button over other apps. During a link, hold it to talk (tap twice to open Girgir); with no link, tap it to open Girgir. Drag it anywhere.</span>' +
       '<i id="bubbleNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>' +
       '<div class="ptt-key"><span class="sw-text"><b>\u{1F518} Phone button</b>' +
       '<span>An extra button on the phone, or a Bluetooth button, held to talk while Girgir is open. Not power or volume.</span>' +
@@ -250,7 +258,7 @@
       const on = !bubbleWanted();
       try { localStorage.setItem(BUBBLE_KEY, on ? '1' : '0'); } catch (e) {}
       if (on && !i.overlay) ptt('askOverlay').catch(() => {});
-      if (up) pttFollow(true);
+      else showBubbleIfWanted();
       render();
     }).catch(() => {});
 
@@ -272,6 +280,10 @@
     };
     document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
     render();
+  }
+  if (android) {
+    showBubbleIfWanted();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) showBubbleIfWanted(); });
   }
   if (android) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pttSettings);

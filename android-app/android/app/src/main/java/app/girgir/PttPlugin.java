@@ -150,8 +150,10 @@ public class PttPlugin extends Plugin {
     @PluginMethod
     public void showBubble(PluginCall call) {
         if (!canOverlay(getContext())) { call.reject("Not allowed to show over other apps"); return; }
+        boolean linked = call.getBoolean("linked", false);
         getActivity().runOnUiThread(() -> {
             TalkBubble.show(getContext().getApplicationContext());
+            TalkBubble.setLinked(linked);
             call.resolve();
         });
     }
