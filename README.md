@@ -354,6 +354,10 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Tidier controls** (Wi-Fi 0.83, 5G 0.29): a 3D dial knob with a bold
+  pointer and no words under it, the ? placed the same way on both screens,
+  a round middle button.
+
 - **Morse fits the screen, groups in colour** (Wi-Fi 0.82, 5G 0.28): the
   Morse screen shows the people, messages, guide and key without
   scrolling; numbers are green and symbols yellow in the chart and the guide.

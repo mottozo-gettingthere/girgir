@@ -1962,3 +1962,50 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 #viewLive.morse-on .kx-keywrap .corner-q { width: 24px; height: 24px; font-size: 13px; }
 .kx-row .tog { white-space: nowrap; }
 .kx-row .tog.g-letters { flex: 1.5 1 0; }
+
+/* ---------- Dial, ?, message box, round middle button (Wi-Fi 0.83, 5G 0.29) ---------- */
+
+/* The dial: no words under the knob (PTT / FREE above say it), and a knob
+   that looks like one - lit from the top left, a rim, a deep shadow - with
+   a bold pointer. */
+.dial-name { display: none; }
+.dial {
+  background: radial-gradient(circle at 50% 42%, #1a262c 0%, #0b1013 72%);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.dial-knob {
+  top: 56%; width: 58%;
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 38%),
+    radial-gradient(circle at 50% 50%, #33444c 0%, #1c272d 62%, #121a1e 100%);
+  border: 1px solid #47606a;
+  box-shadow:
+    0 6px 12px rgba(0, 0, 0, 0.65),
+    0 2px 3px rgba(0, 0, 0, 0.5),
+    inset 0 2px 1px rgba(255, 255, 255, 0.16),
+    inset 0 -4px 6px rgba(0, 0, 0, 0.55);
+}
+.dial-notch {
+  top: 4px; width: 6px; height: 42%; margin-left: -3px; border-radius: 3px;
+  background: var(--rx); box-shadow: 0 0 6px rgba(79, 182, 163, 0.8);
+}
+.dial[data-mode="open"] .dial-notch { background: var(--tx); box-shadow: 0 0 6px rgba(240, 168, 48, 0.8); }
+.dial-ticks i { font-size: 9px; }
+
+/* The ? sits low, in the gap between the button and its neighbour: under
+   Ping towards the talk button here, as on the Morse screen it sits under
+   the key towards send. */
+.ping-wrap .corner-q { right: auto; left: -17px; bottom: -18px; }
+.kx-keywrap .corner-q { right: -10px; bottom: -10px; }
+
+/* The message box on the voice screen sits close under the buttons, its
+   empty note centred in it. */
+#viewLive:not(.morse-on) .kx-phrase-wrap { margin-top: -2px; }
+#viewLive:not(.morse-on) .kx-phrase .empty {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  min-height: 44px; padding: 4px 0;
+}
+
+/* The middle button is a true circle whatever the bar's width. */
+.callbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 84px minmax(0, 1fr) minmax(0, 1fr); }
+.barmain { flex: none; width: 74px; height: 74px; min-width: 74px; aspect-ratio: 1 / 1; border-radius: 50%; }

@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 82).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 83).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 28, shown "5G 0.28"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 29, shown "5G 0.29"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -606,6 +606,15 @@ never wraps. Measured with no scrolling at 410 × 786 and 360 × 690. Morse
 groups are coloured everywhere: numbers green, symbols yellow (`g-numbers`,
 `g-punctuation` on the chart's cells and filter buttons, the guide's chips
 and its 123 / .,? buttons); letters unchanged.
+
+**Dial, ?, message box, round middle button (Wi-Fi 0.83, 5G 0.29).** The
+dial has no words under the knob (`.dial-name` hidden; PTT / FREE above),
+a 3D knob (lit top left, rim, shadow) and a bold 6 px pointer. The ? sits
+low in the gap between a button and its neighbour, the same on both
+screens: under Ping towards the talk button, under the key towards send.
+The voice screen's message box sits close under the buttons with its empty
+note centred. The middle button is a true 74 px circle (the bar's middle
+column is 84 px; on the owner's phone it came out oval).
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The
