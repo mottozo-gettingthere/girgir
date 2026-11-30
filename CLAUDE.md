@@ -115,22 +115,39 @@ secret of the owner's cloud environment "girgir" and is injected by the
 proxy; never ask for it in chat. That environment also allows
 `girgir-turn.mottozo.workers.dev` and `mottozo-gettingthere.github.io`.
 
-**Android app.** Builds on GitHub. Not yet installable: the owner still has
-to add `ANDROID_KEYSTORE_B64` and `ANDROID_KEYSTORE_PASSWORD` (steps in
-`android-app/README.md`); until then builds are unsigned check builds and no
-release is published. The app updates itself from the latest release
-(`UpdaterPlugin` + `native.js`; version code = 100 + build number). Not yet
-run on a real phone.
+**Android app.** Signed releases are published on GitHub (signing secrets
+`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD` are set). Install link:
+`https://github.com/mottozo-gettingthere/girgir/releases/latest/download/Girgir.apk`.
+First release `android-0.58-5g0.03-13` (code 113), installed on the owner's
+main Android phone on 30 November 2026. It showed the 5G page's script on
+the Wi-Fi page's markup ("Cannot set properties of null", a blank QR box,
+`https://localhost/...` links, "Test this phone" opening a missing
+`cell/diag.html`): Android's Capacitor server also answers `cell/` with the
+root `index.html`, not only iOS. Fixed by naming pages in full (PR #7);
+the next release must carry that fix, and is the first real test of the
+self-updater (`UpdaterPlugin` + `native.js`; version code = 100 + build
+number).
 
 **iPhone/iPad app.** `android-app/ios`, opened with `npm run ios` on the
 owner's Mac (Xcode 27.1). Builds and runs in the iPhone 18 Pro simulator;
 not yet on a real device (the owner tests on a Wi-Fi-only iPad, on an
-iPhone hotspot for mobile data). On iOS, Capacitor's file server answers
+iPhone hotspot for mobile data). On iOS (and Android), Capacitor's file server answers
 any address without a file name (`cell/`) with the root `index.html`, so
 links inside the app name pages in full (`cell/index.html`). The app
 answers `girgir://invite#<code>` links, which the 5G invite screen in
 Safari offers as *Open in the Girgir app*. Unknown: whether the call
 survives a locked screen; CallKit is the next step if not.
+
+**Girgir 5G look (0.05).** The owner wants it plain and big: bigger text
+and buttons on the setup, invite and join screens (`cell/cell.css` only, the
+Wi-Fi app unchanged); a highlighted pop-up card (`pop(title, text, kind)`
+in `cell/app.js`; kinds ok, info, err) for the steps that matter (invite
+sent, link copied, connected, errors); programming errors are never shown
+as such (`friendly()`). The invite screen opens at once ("Making your
+link…") and the one-link invite is ready as soon as the meeting point
+answers (about 0.3 s), with the offer sent after it. In the app, Join picks
+up an invite already on the clipboard; a link pasted into the box joins
+straight away.
 
 **Next, as discussed with the owner:**
 - Android: phones finding each other on Wi-Fi or a hotspot with no internet

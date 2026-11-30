@@ -256,10 +256,14 @@
       <p class="step" id="scanStep">JOIN</p>
       <p class="prose" id="scanHint">Open the invite link they sent you, or paste it here.</p>
       <div id="pasteBox">
+        <ol class="steps-card" id="joinSteps">
+          <li>In WhatsApp (or wherever it came), <b>copy</b> the link they sent you.</li>
+          <li>Tap <b>Paste invite</b>. You link up by yourself.</li>
+        </ol>
         <div class="btn-row">
           <button class="btn primary" id="btnPasteClip">Paste invite</button>
         </div>
-        <textarea class="paste-area" id="pasteText" rows="3" spellcheck="false" placeholder="Or paste the link or code here"></textarea>
+        <textarea class="paste-area" id="pasteText" rows="3" spellcheck="false" placeholder="Or paste the link here"></textarea>
         <div class="btn-row">
           <button class="btn" id="btnPaste">Use this</button>
           <button class="btn ghost" id="btnScanQR">Scan a QR</button>
@@ -450,6 +454,13 @@
 
 <div class="flash" id="flash" hidden></div>
 <div class="toast" id="toast" hidden></div>
+<div class="pop" id="pop" role="alert" hidden>
+  <div class="pop-card">
+    <b class="pop-title" id="popTitle"></b>
+    <p class="pop-text" id="popText"></p>
+    <button class="btn primary" id="btnPopOk">OK</button>
+  </div>
+</div>
 <audio id="remoteAudio" autoplay playsinline></audio>
 
 <script src="../vendor/qrcode.js"></script>
