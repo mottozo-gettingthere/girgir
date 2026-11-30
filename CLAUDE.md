@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 88).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 89).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 34, shown "5G 0.34"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 35, shown "5G 0.35"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -722,6 +722,56 @@ its top edge ("PULSE · CHAT", `#stageTitle`).
   redundant.
 - `shots/` (test screenshots) is in `.gitignore`: one had been committed
   by mistake and was removed.
+
+**Sound you can rely on, saved groups (Wi-Fi 0.89, 5G 0.35).** The owner:
+the microphone drops, voices stop, circles ignore voices, and restarting
+Girgir always fixes it; it is the app's main function, so make it robust.
+- **The bug behind it (0.81-0.88):** `setVoice` disconnects the level node,
+  which also cut the stall check's tap (`micTap`); with any voice picked,
+  the check heard silence and sent the plain microphone (`micGoDirect`):
+  voices off, own circle dead. `setVoice` now reconnects the tap.
+- **No more loop in a group:** the hub took this phone's voice back out of
+  the engine through its own stream (engine → stream → engine), which went
+  silent on Android now and then. It is now node to node (`micHead` →
+  `hub.micOut`), gated by talking (`hub.micOut.gain`, set in `setLive`).
+- **Self-repair (`audioRebuild`)**, what a restart did, with the call kept:
+  a new AudioContext, the microphone graph, the voice, every link's
+  outgoing sound (`replaceTrack` on the pair and on each extra's sender,
+  new `x.dest`) and the level readers. Run when the engine will not run for
+  3 s (`healthCheck`, every 2 s in a call), when the voice goes silent while
+  the microphone is not (after rewiring the voice once), when sound devices
+  change (`devicechange`: headset, Bluetooth), and from Sound → 🔧 Fix
+  sound. Level readers that read nothing while their person talks are
+  reconnected on their own. Back on screen after over a minute, a check.
+- A microphone that will not open gets a second try after 0.45 s
+  (`acquireMic`); `micProblem` (blocked / busy) shows in Sound and on the
+  circle.
+- Sound shows its health (`#soundHealth`: engine, microphone, the last
+  repair and why) and 🔧 Fix sound.
+- Circles show sound trouble in red (`.pp-warn`): microphone off (a struck
+  🎙️), microphone not opening (⚠️), speaker off (🔇), from `prof.mic` /
+  `prof.spk`. Your own circle has a ✎ until you pick a mood (tap it).
+- The ? is in the header on every screen (36 px, top right); in a call it
+  opens the call help, on the Morse screen the keying help. The small ones
+  on Ping and the key are gone.
+- A received voice note stays in Girgir (▶, 💾 Save) instead of filling the
+  phone's Music; photos and videos still save straight away.
+- Tested in Chrome, two phones in a group, measuring what the other phone
+  receives (`inbound-rtp` audioLevel): Batman talking 4.5 s stays processed
+  and is heard (0.25), nothing when not talking (the gate), still heard
+  after a rebuild mid-talk, the engine stopped by the phone rebuilt by
+  itself within about 4 s, a dead level reader reconnected.
+- **Saved groups** (owner: several groups, family, colleagues, a partner, to
+  reconnect fast from a saved list): households are now groups. All are
+  kept in `girgir5g-groups` (in `KEEP_KEYS`, up to 12); the one in use is
+  still `girgir5g-house`, so everything else is unchanged, and `houseSave`
+  keeps the list in step. The start screen lists them (`renderGroups`:
+  initial, name, people, **Link up**, ⋯ to leave); `groupUse` ends any call
+  and links that group. A new invite adds a group (nobody leaves one), an
+  invite for a saved group just links it, and "+ New group" makes another.
+  An existing household becomes the first group. Wording: "household" is
+  "group" on screen. The No internet screen still shows only the group in
+  use. Tested: Family with Bob, Work with Cat, back to Family in one tap.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

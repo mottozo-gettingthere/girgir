@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 34;
+const APP_VERSION = 35;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -42,7 +42,7 @@ const NAME_KEY = 'girgir-name';
 const LAST_KEY = 'girgir5g-last';
 const WIFI_OK_KEY = 'girgir5g-wifi-ok';
 const WIFI_INSTALLED_KEY = 'girgir-installed';
-const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY, OWN_PREFIX + 'house'];
+const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY, OWN_PREFIX + 'house', OWN_PREFIX + 'groups'];
 
 /* The Worker: a small Cloudflare Worker (turn-worker/ in this repository)
    that hands out TURN relay credentials good for a few hours, and is the
@@ -124,7 +124,7 @@ let myName = '', peerName = '';
 let amOfferer = false, recoverTimer = 0, recovering = false;
 let standbyCode = '', standbyTimer = 0, lastHeard = 0;
 let route = 'earpiece';
-let micDest = null, voice = 'off', voiceNodes = [];
+let micDest = null, voice = 'off', voiceNodes = [], micHead = null;
 let voiceTapTimer = 0, lastVoiceTap = 0, pingTaps = [];
 let mode = 'hold', live = false, openMuted = false, remoteLive = false;
 let halfDuplex = false, rogerBeep = true, volume = 100, keepAwake = true;
@@ -189,8 +189,9 @@ function show(name) {
   /* In a call, Relink takes the top right; Settings is in the bar below. */
   if (ui.btnRelink) ui.btnRelink.hidden = name !== 'live';
   if (ui.btnSettings) ui.btnSettings.hidden = name === 'live';
-  /* In a call the ? sits on the Ping button's corner instead. */
-  if (ui.help) ui.help.hidden = name === 'live';
+  /* The ? stays in the header on every screen; in a call it explains the
+     call screen (or, on the Morse screen, keying). */
+  if (ui.help) ui.help.hidden = false;
 }
 
 /* One step back: the top-left arrow, and Android's back button (through
@@ -794,6 +795,7 @@ function buildGraph() {
     micDest = ctx.createMediaStreamDestination();
     micGainNode.connect(micAnalyser);
     micGainNode.connect(micDest);
+    micHead = micGainNode;
     /* What the microphone gives, before any voice: the check for a stalled
        graph listens here (a voice can add a faint constant of its own). */
     micTap = ctx.createAnalyser();
@@ -831,7 +833,17 @@ function acquireMic() {
   if (micIsOpen()) return Promise.resolve();
   if (micOpening) return micOpening;
   micOpening = (async () => {
-    const s = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS);
+    /* Android sometimes refuses a microphone it has just let go of; a
+       second try a moment later usually gets it. */
+    let s;
+    try { s = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS); }
+    catch (e) {
+      if (e && e.name === 'NotAllowedError') { micProblem = 'blocked'; sendProfileSoon(); throw e; }
+      await new Promise(r => setTimeout(r, 450));
+      try { s = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS); }
+      catch (e2) { micProblem = 'busy'; sendProfileSoon(); soundLog('microphone would not open (' + (e2 && e2.name) + ')'); throw e2; }
+    }
+    if (micProblem) { micProblem = ''; sendProfileSoon(); }
     micRaw = s;
     micRawTrack = s.getAudioTracks()[0];
     micRawTrack.addEventListener('ended', () => toast('Microphone disconnected', 5000));
@@ -1185,6 +1197,11 @@ function setVoice(id) {
   }
   head.connect(micDest);
   if (micAnalyser) head.connect(micAnalyser);
+  /* Disconnecting the level node above also cut the stall check's tap; left
+     cut, the check heard silence and dropped the voices (Wi-Fi 0.81-0.88). */
+  if (micTap) micGainNode.connect(micTap);
+  micHead = head;
+  if (hub) hubWire();
 }
 
 function cycleVoice() {
@@ -1202,6 +1219,7 @@ function setLive(on) {
   const wasLive = live;
   live = on;
   if (micTrack) micTrack.enabled = on;
+  if (hub && hub.headLinked) hub.micOut.gain.value = on ? 1 : 0;
   if (on) {
     audio();
     leaveDirect();
@@ -1262,6 +1280,7 @@ function watchMic() {
         return;
       }
       micGoDirectWhy = actx ? 'engine ' + actx.state : 'no engine';
+      soundLog('voices paused (' + micGoDirectWhy + ')');
       micGoDirect();
     }
   }, 500);
@@ -1301,6 +1320,149 @@ function leaveDirect() {
   paintEngine();
   return true;
 }
+/* ----- keeping the sound engine healthy -----
+   Everything Girgir sends and every level the circles show goes through one
+   sound engine (the AudioContext). When a phone stalls it (switching to a
+   headset, a call, a long time in the background), reopening Girgir fixed
+   it because that builds a new one. This does the same in place, with the
+   call kept up: a new engine, the microphone, voice, levels and every
+   link's outgoing sound rewired to it. Run when the engine will not run,
+   when the microphone's path or someone's level goes dead while they talk,
+   when audio devices change, and from Sound -> Fix sound. */
+var micProblem = '';
+const soundEvents = [];
+function soundLog(what) {
+  soundEvents.unshift({ at: Date.now(), what });
+  if (soundEvents.length > 12) soundEvents.length = 12;
+  if (typeof paintHealth === 'function') paintHealth();
+}
+let profSoonT = 0;
+function sendProfileSoon() {
+  clearTimeout(profSoonT);
+  profSoonT = setTimeout(() => { if (typeof sendProfile === 'function') { sendProfile(); renderGroup(); } }, 300);
+}
+let rebuilding = false, lastRebuild = 0;
+function audioRebuild(why, force) {
+  if (rebuilding || (!force && Date.now() - lastRebuild < 8000)) return false;
+  rebuilding = true;
+  lastRebuild = Date.now();
+  try {
+    const old = actx;
+    if (micSource) { try { micSource.disconnect(); } catch (e) {} micSource = null; }
+    voiceNodes.forEach(n => { try { if (n.stop) n.stop(); } catch (e) {} });
+    voiceNodes = [];
+    hub = null;
+    actx = null;
+    graphReady = false;
+    micGainNode = micAnalyser = micDest = micTap = micHead = null;
+    micDirect = false; micRetried = false; micDeadSince = 0;
+    remoteAnalyser = null;
+    const ctx = audio();
+    if (!ctx) return false;
+    buildGraph();
+    if (micIsOpen()) attachCapture();
+    setVoice(voice);
+    if (micTrack) micTrack.enabled = live;
+    if (!extras.length) {
+      const snd = audioSender();
+      if (snd && micTrack) snd.replaceTrack(micTrack).catch(() => {});
+    }
+    attachRemoteAnalyser();
+    extras.forEach(x => {
+      x.in = null; x.src = null; x.srcStream = null; x.an = null;
+      x.dest = ctx.createMediaStreamDestination();
+      const tr = x.pc.getTransceivers().find(t => (t.sender.track && t.sender.track.kind === 'audio') || (t.receiver && t.receiver.track && t.receiver.track.kind === 'audio'));
+      if (tr) tr.sender.replaceTrack(x.dest.stream.getAudioTracks()[0]).catch(() => {});
+    });
+    if (extras.length) hubWire();
+    try { if (old && old.state !== 'closed') old.close(); } catch (e) {}
+    soundLog('sound engine rebuilt (' + why + ')');
+    paintEngine();
+    return true;
+  } catch (e) {
+    soundLog('rebuild failed');
+    return false;
+  } finally {
+    rebuilding = false;
+  }
+}
+/* Every 2 s during a call: is the engine running, and do the levels of
+   whoever says they are talking actually move? */
+let healthTimer = 0, engineDownSince = 0;
+const healthBuf = new Float32Array(512);
+function deadAnalyser(an) {
+  if (!an) return false;
+  an.getFloatTimeDomainData(healthBuf);
+  for (let i = 0; i < healthBuf.length; i++) if (healthBuf[i] !== 0) return false;
+  return true;
+}
+function healthCheck() {
+  if (!channelUp || rebuilding) return;
+  if (!actx || actx.state !== 'running') {
+    audio();
+    if (!engineDownSince) engineDownSince = Date.now();
+    else if (Date.now() - engineDownSince > 3000 && audioRebuild('the phone stopped it')) engineDownSince = 0;
+    return;
+  }
+  engineDownSince = 0;
+  /* Someone talking whose level reads nothing at all: their level reader
+     went dead (the voice itself is played by the phone, not the engine). */
+  if (remoteLive && remoteAnalyser && remoteStream && deadAnalyser(remoteAnalyser)) {
+    healthCheck.pDead = (healthCheck.pDead || 0) + 1;
+    if (healthCheck.pDead >= 2) { healthCheck.pDead = 0; attachRemoteAnalyser(); soundLog('their level reader reconnected'); }
+  } else healthCheck.pDead = 0;
+  extras.forEach(x => {
+    if (x.live && x.an && x.stream && deadAnalyser(x.an)) {
+      x.deadN = (x.deadN || 0) + 1;
+      if (x.deadN >= 2) { x.deadN = 0; x.srcStream = null; hubWire(); soundLog((x.name || 'someone') + '’s level reader reconnected'); }
+    } else x.deadN = 0;
+  });
+  /* Talking with a voice on, sound going in but none coming out of the
+     voice: rebuild the voice, then the engine. */
+  if (live && !micDirect && micTap && micAnalyser && !deadAnalyser(micTap) && deadAnalyser(micAnalyser)) {
+    healthCheck.vDead = (healthCheck.vDead || 0) + 1;
+    if (healthCheck.vDead === 2) { setVoice(voice); soundLog('voice rewired'); }
+    else if (healthCheck.vDead >= 4) { healthCheck.vDead = 0; audioRebuild('voice went silent'); }
+  } else healthCheck.vDead = 0;
+}
+document.addEventListener('girgir:channel', ev => {
+  clearInterval(healthTimer);
+  if (ev.detail && ev.detail.up) healthTimer = setInterval(healthCheck, 2000);
+});
+/* A headset or Bluetooth coming or going changes the sound devices under
+   the engine: rebuild it so nothing is left pointing at the old one. */
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+  let devT = 0;
+  navigator.mediaDevices.addEventListener('devicechange', () => {
+    clearTimeout(devT);
+    devT = setTimeout(() => { if (channelUp) audioRebuild('sound devices changed'); }, 1500);
+  });
+}
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (channelUp && hiddenAt && Date.now() - hiddenAt > 60000) setTimeout(healthCheck, 800);
+  hiddenAt = 0;
+});
+function paintHealth() {
+  const h = $('soundHealth');
+  if (!h) return;
+  const engine = actx ? actx.state : 'not started';
+  const mic = micOff ? 'off (you)' : micProblem === 'blocked' ? 'blocked' : micProblem ? 'would not open' : micIsOpen() ? 'open' : 'free (opens when you talk)';
+  const last = soundEvents[0];
+  const ago = last ? Math.max(0, Math.round((Date.now() - last.at) / 60000)) : 0;
+  h.textContent = 'Engine ' + engine + ' · microphone ' + mic + (micDirect ? ' · voices paused' : '') +
+    (last ? ' · last: ' + last.what + ' (' + (ago ? ago + ' min ago' : 'just now') + ')' : '');
+  h.classList.toggle('warn', engine !== 'running' || !!micProblem || micDirect);
+}
+if ($('btnFixSound')) $('btnFixSound').onclick = () => {
+  audio();
+  const ok = audioRebuild('by hand', true);
+  if (micProblem) { micProblem = ''; if (live) acquireMic().catch(() => {}); }
+  paintHealth();
+  toast(ok ? 'Sound rebuilt. Try talking again.' : 'Could not rebuild the sound here', 2500);
+};
+
 function paintEngine() {
   const n = $('engineNote');
   if (!n) return;
@@ -2102,7 +2264,7 @@ function tourList() {
     ['#pingBtn', 'Ping 🔔', 'Tap to get their attention. Hold for an urgent ping (a ring fills round it). Hold 5 seconds, or tap 10 times, for the alarm. ♫ turns it into an instrument.'],
     ['#barMain', 'The middle button', 'A Morse key: tap for a dot, hold for a dash; the words show in the box above. Swipe it up for the Morse screen, where it is your talk button. Swipe up again to come back.'],
     ['#btnSound', 'Sound', 'Turn your microphone or the speaker off, set the levels, earpiece or loudspeaker.'],
-    ['#btnAdd', '+ Person', house ? 'Invite someone to the household.' : 'Bring someone else into this call.'],
+    ['#btnAdd', '+ Person', house ? 'Invite someone to the group.' : 'Bring someone else into this call.'],
     ['#btnRelink', 'Relink', relinkText],
     ['#btnBarSettings', 'Settings', 'Your name, the ping sound, vibration and the floating talk button.'],
     ['#btnHangup', 'End', 'Leaves the call. That is the tour: How to can show it again.']
@@ -3648,7 +3810,7 @@ function renderGroup() {
       const b = document.createElement('button');
       b.className = 'pp-x';
       b.textContent = '×';
-      b.setAttribute('aria-label', 'Remove ' + label + (p.member ? ' from the household' : ' from the channel'));
+      b.setAttribute('aria-label', 'Remove ' + label + (p.member ? ' from the group' : ' from the channel'));
       b.onclick = () => p.member ? houseRemoveAsk(p.member, p.name || label) : removeExtra(p.x);
       d.append(b);
     }
@@ -3731,7 +3893,19 @@ function hubWire() {
   };
   /* The outgoing microphone stream is muted while this phone is not live, so
      taking it as the hub's microphone keeps the talk button in charge. */
-  feed(micStream, hub, 'micSrc', 'micStream', hub.micOut);
+  /* This phone's voice goes in node to node, not round through a stream
+     (engine -> stream -> engine went silent on Android now and then), and a
+     gate opens it only while talking. Sending the raw microphone (direct),
+     the track itself is the gate. */
+  if (micDest && !micDirect && micHead) {
+    if (hub.micSrc) { try { hub.micSrc.disconnect(); } catch (e) {} hub.micSrc = null; hub.micStream = null; }
+    if (hub.headLinked !== micHead) { try { micHead.connect(hub.micOut); } catch (e) {} hub.headLinked = micHead; }
+    hub.micOut.gain.value = live ? 1 : 0;
+  } else {
+    hub.headLinked = null;
+    hub.micOut.gain.value = 1;
+    feed(micStream, hub, 'micSrc', 'micStream', hub.micOut);
+  }
   feed(remoteStream, hub, 'pSrc', 'pStream', hub.pIn);
   extras.forEach(x => {
     if (!x.in) x.in = ctx.createGain();
@@ -5399,7 +5573,8 @@ function makeKeyer(root, opts) {
       else startWordGap();
     },
     reset() { stop(); txCancel(me); syms = ''; word = ''; note = ''; phrase = []; render(); renderPhrase(); },
-    closeHelp() { if (howSheet.hidden) return false; howSheet.hidden = true; return true; }
+    closeHelp() { if (howSheet.hidden) return false; howSheet.hidden = true; return true; },
+    openHelp() { howSheet.hidden = false; }
   };
 }
 
@@ -5550,7 +5725,14 @@ function openHelp() {
   show('help');
   renderStorage();
 }
-ui.help.onclick = openHelp;
+ui.help.onclick = () => {
+  if (!ui.views.live.hidden) {
+    if (ui.views.live.classList.contains('morse-on') && callKeyer) callKeyer.openHelp();
+    else openCallHelp(true);
+    return;
+  }
+  openHelp();
+};
 ui.btnGuide.onclick = openHelp;
 if (ui.helpBack) ui.helpBack.onclick = () => show(helpReturn);
 if (ui.btnBack) ui.btnBack.onclick = () => goBack();
@@ -5590,7 +5772,7 @@ var micOff = false, speakerOff = false;
 function openSound(on) {
   if (!$('soundSheet')) return;
   $('soundSheet').hidden = !on;
-  if (on) { paintSliders(); paintEngine(); }
+  if (on) { paintSliders(); paintEngine(); paintHealth(); }
 }
 /* The sliders fill up to their value (a CSS variable, as no browser styles
    the filled part of a range on its own). */
@@ -5804,6 +5986,7 @@ if ($('btnSoundClose')) $('btnSoundClose').onclick = () => openSound(false);
 if ($('soundSheet')) $('soundSheet').addEventListener('click', e => { if (e.target === $('soundSheet')) openSound(false); });
 if ($('btnMicOff')) $('btnMicOff').onclick = () => {
   micOff = !micOff;
+  sendProfileSoon();
   if (micOff) setLive(false);
   else if (mode === 'open' && !openMuted && channelUp) setLive(true);
   paintSound();
@@ -5811,6 +5994,7 @@ if ($('btnMicOff')) $('btnMicOff').onclick = () => {
 };
 if ($('btnSpkOff')) $('btnSpkOff').onclick = () => {
   speakerOff = !speakerOff;
+  sendProfileSoon();
   syncDuck();
   paintSound();
   toast(speakerOff ? 'Speaker off: you hear nothing' : 'Speaker on', 1600);
@@ -6288,7 +6472,12 @@ function renderChat() {
         const open = mk('button', 'st-mini', it.kind === 'voice' && it.url ? '▶' : 'Open');
         open.onclick = () => openMedia(it);
         row.append(open);
-        if (!it.me && !it.uri && it.blob && navigator.canShare) {
+        if (!it.me && it.kind === 'voice' && it.blob) {
+          const sv = mk('button', 'st-mini', '\u{1F4BE}');
+          sv.setAttribute('aria-label', 'Save this voice note on the phone');
+          sv.onclick = () => saveBlob(it.blob, it.name);
+          row.append(sv);
+        } else if (!it.me && !it.uri && it.blob && navigator.canShare) {
           const sv = mk('button', 'st-mini', 'Save');
           sv.onclick = () => saveByShare(it);
           row.append(sv);
@@ -6414,7 +6603,9 @@ function takeFile(m, who) {
     const item = { type: 'media', who, kind, name: cleanText(m.name).replace(/[\\/]/g, '_').slice(0, 80) || kind, size: Number(m.size) || 0, got: 0, state: 'receiving', mime };
     const inc = { item, parts: [], chain: Promise.resolve(), nid: null, failed: false };
     stg.incoming[m.id] = inc;
-    if (S) inc.chain = S.start({ name: item.name, mime }).then(r => { inc.nid = r.id; }).catch(() => { inc.failed = true; });
+    /* Photos and videos save straight to the phone; a voice note stays in
+       Girgir (▶ in Chat) unless they tap Save: quieter for the phone. */
+    if (S && kind !== 'voice') inc.chain = S.start({ name: item.name, mime }).then(r => { inc.nid = r.id; }).catch(() => { inc.failed = true; });
     chatAdd(item);
     stageShow('chat', true);
     toast(MEDIA_ICON[kind] + ' ' + who + ' is sending a ' + (kind === 'voice' ? 'voice note' : kind), 2500);
@@ -6423,7 +6614,7 @@ function takeFile(m, who) {
     if (!inc || inc.failed) return;
     const d = String(m.d || '');
     inc.item.got += Math.floor(d.length * 3 / 4);
-    if (S) inc.chain = inc.chain.then(() => inc.failed ? null : S.append({ id: inc.nid, b64: d })).catch(() => { inc.failed = true; });
+    if (S && inc.item.kind !== 'voice') inc.chain = inc.chain.then(() => inc.failed ? null : S.append({ id: inc.nid, b64: d })).catch(() => { inc.failed = true; });
     if (!S || inc.item.kind === 'voice') inc.parts.push(d);
     renderChatSoon();
   } else if (m.t === 'fend') {
@@ -6436,7 +6627,7 @@ function takeFile(m, who) {
       item.blob = blob;
       item.url = URL.createObjectURL(blob);
     }
-    if (S) {
+    if (S && item.kind !== 'voice') {
       inc.chain.then(() => { if (inc.failed) throw new Error('failed'); return S.finish({ id: inc.nid }); })
         .then(r => { item.state = 'saved'; item.uri = r.uri; item.where = r.where; buzz(30); renderChat(); })
         .catch(() => { item.state = item.url ? 'ready' : 'failed'; if (inc.nid) S.cancel({ id: inc.nid }).catch(() => {}); renderChat(); });
@@ -6600,7 +6791,9 @@ function myProfile() {
     batt: prefGet('girgir-show-batt', '0') === '1' && typeof myBattery !== 'undefined' && myBattery ? myBattery : null,
     net: prefGet('girgir-show-net', '0') === '1' ? myNetText() : '',
     voice: voice,
-    inst: pingKind
+    inst: pingKind,
+    mic: micOff ? 'off' : micProblem ? 'err' : 'on',
+    spk: speakerOff ? 'off' : 'on'
   };
 }
 let profTimer = 0;
@@ -6628,7 +6821,9 @@ function takeProfile(m, id) {
     batt: isFinite(lvl) && lvl >= 0 && lvl <= 100 ? { lvl: Math.round(lvl), chg: !!m.batt.chg } : null,
     net: /^[\w+. -]{1,8}$/.test(String(m.net || '')) ? String(m.net) : '',
     voice: VOICES.some(v => v.id === m.voice) ? m.voice : 'off',
-    inst: PING_KINDS.some(k => k.id === m.inst) ? m.inst : 'ping'
+    inst: PING_KINDS.some(k => k.id === m.inst) ? m.inst : 'ping',
+    mic: m.mic === 'off' || m.mic === 'err' ? m.mic : 'on',
+    spk: m.spk === 'off' ? 'off' : 'on'
   };
   renderGroup();
 }
@@ -6657,6 +6852,19 @@ function circleBadges(d, p) {
     s.title = prof.mode === 'free' ? 'Hands-free' : 'PTT';
     d.append(s);
   }
+  /* Sound trouble shows plainly, so a silent person is easy to explain:
+     their microphone off or not opening, or their speaker off. */
+  const warn = [];
+  if (prof.mic === 'off') warn.push(['\u{1F399}\uFE0F', 'Microphone off']);
+  if (prof.mic === 'err') warn.push(['\u26A0\uFE0F', 'Microphone not opening']);
+  if (prof.spk === 'off') warn.push(['\u{1F507}', 'Speaker off']);
+  if (warn.length) {
+    const w = mk('pp-warn', '');
+    warn.forEach(([ic, t]) => { const e = mk(ic === '\u{1F399}\uFE0F' ? 'mic-off' : '', ic); e.title = t; w.append(e); });
+    w.title = warn.map(x => x[1]).join(', ');
+    d.append(w);
+  }
+  if (p.me && !prof.mood) d.append(mk('pp-edit', '\u270E'));
   const bits = [];
   if (prof.batt) bits.push((prof.batt.chg ? '⚡' : '\u{1F50B}') + prof.batt.lvl + '%');
   if (prof.net) bits.push(prof.net);
@@ -7292,7 +7500,7 @@ function openRelink() {
   if (!url || !sheet) { reconnectNow(); return; }
   const h = house ? houseLoad() : null;
   $('relinkText').textContent = h
-    ? 'Someone in ' + (h.name || 'the household') + ' dropped out? Let them scan this, or send them the link. Opening it brings them back.'
+    ? 'Someone in ' + (h.name || 'the group') + ' dropped out? Let them scan this, or send them the link. Opening it brings them back.'
     : 'They dropped out? Let them scan this, or send them the link. Opening it links you up again.';
   try { drawQR(url, $('relinkQR')); } catch (e) { /* too long for a QR: the link still works */ }
   $('btnRelinkSend').onclick = async () => {
@@ -7647,9 +7855,60 @@ function houseLoad() {
 }
 function houseSave(h) {
   try {
+    const old = h ? null : houseLoad();
     if (h) localStorage.setItem(HOUSE_KEY, JSON.stringify(h));
     else localStorage.removeItem(HOUSE_KEY);
+    /* The saved groups follow: the one in use is updated (or added); one
+       left or removed from goes. */
+    const list = groupsLoad();
+    if (h) {
+      const i = list.findIndex(g => g.key === h.key);
+      if (i >= 0) list[i] = h; else list.unshift(h);
+    } else if (old) {
+      const i = list.findIndex(g => g.key === old.key);
+      if (i >= 0) list.splice(i, 1);
+    }
+    groupsKeep(list);
   } catch (e) { /* storage blocked */ }
+}
+
+/* Groups: several households saved on this phone (family, work, a
+   partner...). One is in use at a time (HOUSE_KEY, which everything else
+   reads); the others wait in GROUPS_KEY and link up with one tap. */
+const GROUPS_KEY = OWN_PREFIX + 'groups';
+const GROUPS_MAX = 12;
+function groupsLoad() {
+  try {
+    const l = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
+    return Array.isArray(l) ? l.filter(g => g && typeof g.key === 'string' && typeof g.me === 'string') : [];
+  } catch (e) { return []; }
+}
+function groupsKeep(list) {
+  try { localStorage.setItem(GROUPS_KEY, JSON.stringify(list.slice(0, GROUPS_MAX))); } catch (e) { /* full */ }
+}
+/* Use another saved group: end the call in progress, then link up. */
+function groupUse(key) {
+  const g = groupsLoad().find(x => x.key === key);
+  if (!g) return;
+  const cur = houseLoad();
+  if (cur && cur.key === key && (house || channelUp)) { show('live'); return; }
+  if (channelUp || pc || house) hangUp();
+  g.pausedAt = 0;
+  houseSave(g);
+  updateHouseUi();
+  setTimeout(() => houseStart(), 300);
+}
+async function groupLeave(key) {
+  const g = groupsLoad().find(x => x.key === key);
+  if (!g) return;
+  const ok = await askCard('Leave ' + (g.name || 'this group') + '?', 'You will need a new invite to come back. The others stay in it.', 'Leave', 'Keep it');
+  if (!ok) return;
+  const cur = houseLoad();
+  if (cur && cur.key === key) {
+    if (house) hangUp();
+    houseSave(null);
+  } else groupsKeep(groupsLoad().filter(x => x.key !== key));
+  updateHouseUi();
 }
 function cleanHouseName(v) { return clipText(cleanText(v), 32, 64).trim(); }
 function newMemberId() {
@@ -7879,7 +8138,7 @@ async function houseStart() {
   if (!h || house || channelUp || pc) return;
   const lanOk = !!window.girgirLan;
   if (!lanOk && (!HOUSE_URL || !meetReady())) {
-    pop('No internet', 'A household links up over the internet here. Connect and try again.', 'info');
+    pop('No internet', 'A group links up over the internet here. Connect and try again.', 'info');
     return;
   }
   h.pausedAt = 0;
@@ -7963,7 +8222,8 @@ function takeHouseInvite(text) {
   if (!key) return false;
   const h = houseLoad();
   if (h && h.key === key) { if (!channelUp && !pc) houseStart(); return true; }
-  if (channelUp || pc) { toast('A household invite arrived. End this call first, then open it again.', 6000); return true; }
+  if (groupsLoad().some(g => g.key === key)) { if (!channelUp && !pc) groupUse(key); else toast('That group is saved: tap it on the start screen after this call.', 5000); return true; }
+  if (channelUp || pc) { toast('A group invite arrived. End this call first, then open it again.', 6000); return true; }
   show('setup');
   openHouseSheet(key, nameInLink(text));
   return true;
@@ -7975,7 +8235,7 @@ async function shareHouseInvite() {
   const h = houseLoad();
   if (!h) return;
   const url = houseLink(h.key);
-  const name = h.name || 'our household';
+  const name = h.name || 'our group';
   const text = 'Girgir: join ' + name + '. Tap to link up; you stay linked after that.';
   if (navigator.share) {
     try {
@@ -7994,7 +8254,7 @@ async function shareHouseInvite() {
 function houseRemoveAsk(id, label) {
   const h = houseLoad();
   if (!h) return;
-  if (!window.confirm('Remove ' + (label || 'this phone') + ' from ' + (h.name || 'the household') +
+  if (!window.confirm('Remove ' + (label || 'this phone') + ' from ' + (h.name || 'the group') +
       '? They will need a new invite to come back.')) return;
   if (!h.removed.includes(id)) h.removed.push(id);
   delete h.members[id];
@@ -8009,7 +8269,7 @@ function houseRemoveAsk(id, label) {
 function houseTakeRemove(h, id, by) {
   if (!id) return;
   if (id === h.me) {
-    const name = h.name || 'the household';
+    const name = h.name || 'the group';
     houseSave(null);
     if (house) hangUp(true);
     pop('Removed from ' + name, 'Someone in it took this phone out. A new invite brings you back.', 'err');
@@ -8040,23 +8300,48 @@ function houseCircles() {
 }
 
 /* The start screen's household card, and the pill in a household call. */
+function renderGroups() {
+  const box = $('groupsBox'), list = $('groupsList');
+  if (!box || !list) return;
+  const h = houseLoad();
+  const all = groupsLoad();
+  box.hidden = !all.length;
+  list.innerHTML = '';
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  all.forEach(g => {
+    const row = mk('div', 'grp' + (h && h.key === g.key ? ' current' : ''));
+    const n = houseOthers(g).length;
+    const ic = mk('span', 'grp-ic', (g.name || 'G').trim().charAt(0).toUpperCase());
+    const txt = mk('span', 'grp-txt');
+    txt.append(mk('b', null, g.name || 'Group'), mk('small', null, n ? (n + 1) + ' people' : 'Just you so far'));
+    const inCall = h && h.key === g.key && (house || channelUp);
+    const go = mk('button', 'btn small ' + (inCall ? '' : 'primary'), inCall ? 'In call' : 'Link up');
+    go.onclick = () => groupUse(g.key);
+    const more = mk('button', 'grp-more', '\u22EF');
+    more.setAttribute('aria-label', 'Leave ' + (g.name || 'this group'));
+    more.onclick = () => groupLeave(g.key);
+    row.append(ic, txt, go, more);
+    list.append(row);
+  });
+}
 function updateHouseUi() {
   const h = houseLoad();
+  renderGroups();
   const card = $('houseCard'), make = $('btnHouseNew'), leave = $('btnHouseLeave');
   if (card) {
-    card.hidden = !h;
+    card.hidden = true;
     if (h) {
-      $('houseName').textContent = h.name || 'Household';
+      $('houseName').textContent = h.name || 'Group';
       const n = houseOthers(h).length;
       $('houseSub').textContent = n ? (n + 1) + ' people · link up with everyone ' + (window.girgirLan ? 'on Wi-Fi or internet' : 'online')
         : 'Just you so far · invite your people';
     }
   }
-  if (make) make.hidden = !!h;
-  if (leave) leave.hidden = !h;
+  if (make) make.hidden = groupsLoad().length > 0;
+  if (leave) leave.hidden = true;
   if (!house) return;
   const linked = joinedExtras().length;
-  const name = (h && h.name) || 'Household';
+  const name = (h && h.name) || 'Group';
   if (linked) setPill('linked', clipText(name.toUpperCase(), 14) + ' · ' + (linked + 1));
   else if (house.open || house.lan) setPill('pairing', 'WAITING');
   else setPill('lost', 'NO INTERNET');
@@ -8068,19 +8353,19 @@ function openHouseSheet(joinKey, from) {
   const sheet = $('houseSheet');
   if (!sheet) return;
   const joining = !!joinKey;
-  $('houseSheetTitle').textContent = joining ? 'Join a household' : 'New household';
+  $('houseSheetTitle').textContent = joining ? 'Join a group' : 'New group';
   $('houseSheetText').textContent = joining
-    ? (from ? from + ' invites you to their household.' : 'You are invited to a household.') +
-      ' You stay linked: open Girgir and you link up with everyone online.'
-    : 'Phones in a household stay linked. Open Girgir and everyone online links up, with no invites to send again.';
+    ? (from ? from + ' invites you to a group.' : 'You are invited to a group.') +
+      ' It is saved on this phone: tap it any time to link up with everyone in it.'
+    : 'A group is saved on everyone\u2019s phone: family, work, a partner. Tap it to link up with everyone in it, with no invites to send again.';
   $('houseNameIn').hidden = joining;
   $('houseNameIn').value = '';
   $('btnHouseGo').textContent = joining ? 'Join' : 'Make it';
   $('btnHouseGo').onclick = () => {
     if (joining) {
-      const old = houseLoad();
-      if (old && old.key !== joinKey && !window.confirm('Leave ' + (old.name || 'your household') + ' and join this one?')) return;
-      houseSave(old && old.key === joinKey ? old : newHouseRecord(joinKey, ''));
+      /* A new group joins the saved ones; nobody leaves anything. */
+      const saved = groupsLoad().find(g => g.key === joinKey);
+      houseSave(saved || newHouseRecord(joinKey, ''));
     } else {
       const name = cleanHouseName($('houseNameIn').value) || 'Home';
       houseSave(newHouseRecord(b64u(crypto.getRandomValues(new Uint8Array(16))), name));
@@ -8088,7 +8373,7 @@ function openHouseSheet(joinKey, from) {
     sheet.hidden = true;
     updateHouseUi();
     houseStart().then(() => {
-      if (!joining) pop('Household ready', 'Tap + Person in the bar below to invite your people.', 'ok');
+      if (!joining) pop('Group ready', 'Tap + Person in the bar below to invite your people.', 'ok');
     });
   };
   sheet.hidden = false;
@@ -8096,14 +8381,21 @@ function openHouseSheet(joinKey, from) {
 }
 
 if ($('btnHouseNew')) $('btnHouseNew').onclick = () => openHouseSheet();
+if ($('btnGroupNew')) $('btnGroupNew').onclick = () => { if (channelUp || house) { toast('End this call first', 2500); return; } openHouseSheet(); };
 if ($('btnHouseOpen')) $('btnHouseOpen').onclick = () => houseStart();
 if ($('btnHouseSheetClose')) $('btnHouseSheetClose').onclick = () => { $('houseSheet').hidden = true; };
 if ($('btnHouseLeave')) $('btnHouseLeave').onclick = () => {
   const h = houseLoad();
-  if (!h || !window.confirm('Leave ' + (h.name || 'the household') + '? You will need a new invite to come back.')) return;
+  if (!h || !window.confirm('Leave ' + (h.name || 'the group') + '? You will need a new invite to come back.')) return;
   houseSave(null);
   updateHouseUi();
 };
+/* The list says which group is in a call; refresh it as calls start and end. */
+document.addEventListener('girgir:channel', () => setTimeout(updateHouseUi, 50));
+(function migrateGroups() {
+  const h = houseLoad();
+  if (h && !groupsLoad().some(g => g.key === h.key)) houseSave(h);
+})();
 updateHouseUi();
 
 /* ---------------- Girgir, the Wi-Fi version ---------------- */

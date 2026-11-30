@@ -354,6 +354,16 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Sound you can rely on, saved groups** (Wi-Fi 0.89, 5G 0.35):
+  - Fixed: picking a voice made the next talk fall back to the plain
+    microphone (voices off, circles still). The sound now repairs itself in
+    a call when the phone stalls it or a headset comes or goes, and Sound
+    has 🔧 Fix sound and a health line.
+  - Circles show when someone's microphone or speaker is off.
+  - The ? sits at the top right on every screen.
+  - Groups: keep several (Family, Work, Us…) and link up with one tap from
+    the start screen.
+
 - **Voices and instruments on circles** (Wi-Fi 0.88, 5G 0.34): everyone's
   circle shows the voice and Ping instrument they picked, glowing while
   they talk or play; recordings can be saved on the phone (Music › Girgir).
