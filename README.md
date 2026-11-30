@@ -354,6 +354,17 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **A snug call screen** (Wi-Fi 0.74, 5G 0.20):
+  - One black header; the app no longer shows a "Girgir" title bar above it.
+  - Hold, Latch and Open are a dial beside the talk button: tap to turn it.
+  - The **?** for How to sits on the Ping button's corner during a call.
+  - Everyone in the call is in one box: the circles shrink as people join,
+    so up to 20 fit; more scroll inside it. The ☰ button switches to a
+    list with who is talking.
+  - Morse in a call shows just the people, the messages and the key:
+    ⌫ on the key's left, ➤ (send) on its right, 🗑 on the message box, and
+    a small **?** on the key for how keying works.
+
 - **Households at home with no internet** (Wi-Fi 0.73, 5G 0.19), Android
   app: phones of a household on the same Wi-Fi or a phone's hotspot find
   each other and link up with no internet at all, and the voice goes
@@ -747,7 +758,8 @@ scan. Two scans, and you are linked.
 
 ### Talk modes
 
-Each phone picks its own mode; they do not have to match.
+Each phone picks its own mode with the dial beside the talk button (tap to
+turn it); they do not have to match.
 
 | Mode | Behaviour | Best with |
 |---|---|---|

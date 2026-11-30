@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 73).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 74).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 19, shown "5G 0.19"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 20, shown "5G 0.20"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -430,6 +430,32 @@ the lock-screen option. Mockup: https://claude.ai/artifact/SFX1uWMqvHPtCKXFUpvg4
   at a time (talk, talk modes, Ping, Morse, + Person, Relink, Settings,
   End) with a line each, Back / Next, a progress bar and ×; How to has
   "Show me around the call screen". Wi-Fi 0.72 / 5G 0.18.
+
+**Snug call screen (Wi-Fi 0.74, 5G 0.20).** The owner wants no empty
+space on the call screen:
+- One black header (`.bar` is #000). `MainActivity` asks for no title bar
+  (`FEATURE_NO_TITLE`, action bar hidden; `styles.xml` `windowNoTitle`,
+  black status bar): Android was showing a black "Girgir" title band above
+  the page. The WebView cache clean-up after an update now deletes the
+  cache folders instead of creating a WebView before `onCreate`.
+- In a call the header's ? is hidden; `#btnHelpCall` (`.corner-q`) sits on
+  the Ping button's bottom-right corner.
+- `.modes` is hidden; the talk mode is a dial (`#modeDial`, `updateDial()`,
+  tap = Hold → Latch → Open) above the voice button, left of the talk
+  button. `setMode` still drives the hidden `.mode` buttons.
+- People (`#groupRow` inside `.people-box`): sizes by count
+  (`data-size` xl ≤2, l ≤4, m ≤10, s above; 20 fit in 186 px, more scroll
+  inside). × only on xl/l circles or in the list. `#btnPeopleView`
+  switches to a list (`as-list`; status from CSS: you, linked, talking,
+  away), kept in `girgir-people-view` (in `SHARED_KEEP_KEYS`).
+- Morse in a call: `openCallKeyer` sets `#viewLive.morse-on`, which hides
+  the readout, meters, strip, NET and the console, and shows the people as
+  one strip, so who is talking, the messages and the key are seen at once.
+  Keyer: `.kx-keyrow` = ⌫ · key (`· tap / – hold`) · ➤ (send, fills during
+  the word gap); a ? on the key opens "How keying works" as a card
+  (`.kx-howsheet`, closed by back); 🗑 Clear (`.kx-clear`, two taps) sits on
+  the message box (`.kx-phrase-wrap`). No "tap the key to start" or "Start
+  with a dot or a dash".
 
 **Next, as discussed with the owner:**
 - Real-phone test of the household at home with no internet.

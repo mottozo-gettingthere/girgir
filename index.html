@@ -335,7 +335,10 @@
       <div class="cell"><span class="k">INPUT</span><span class="v" id="vInput">—</span></div>
     </div>
 
-    <div class="group-row" id="groupRow" aria-label="Phones in this channel" hidden></div>
+    <div class="people-box">
+      <div class="group-row" id="groupRow" aria-label="Phones in this channel" hidden></div>
+      <button class="people-view" id="btnPeopleView" aria-pressed="false" aria-label="Show people as a list" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.4" class="solid"/><circle cx="4.5" cy="12" r="1.4" class="solid"/><circle cx="4.5" cy="18" r="1.4" class="solid"/></svg></button>
+    </div>
 
     <div class="install" id="dropBar" hidden>
       <p class="install-text" id="dropText"></p>
@@ -354,17 +357,30 @@
     </div>
 
     <div class="console">
-      <button class="ping voice" id="voiceBtn" aria-pressed="false">
-        <span class="face" id="voiceFace">&#128528;</span>
-        <small id="voiceName">straight</small>
-      </button>
+      <div class="side left">
+        <!-- Talk mode: a dial that turns Hold, Latch, Open. -->
+        <button class="dial" id="modeDial" data-mode="hold" aria-label="Talk mode: Hold. Tap to change">
+          <span class="dial-ticks" aria-hidden="true"><i data-m="hold">H</i><i data-m="latch">L</i><i data-m="open">O</i></span>
+          <span class="dial-knob" aria-hidden="true"><span class="dial-notch"></span></span>
+          <span class="dial-name" id="modeDialName">HOLD</span>
+        </button>
+        <button class="ping voice" id="voiceBtn" aria-pressed="false">
+          <span class="face" id="voiceFace">&#128528;</span>
+          <small id="voiceName">straight</small>
+        </button>
+      </div>
       <button class="talk" id="talkBtn">
         <span class="talk-label" id="talkLabel">HOLD TO TALK</span>
       </button>
-      <button class="ping" id="pingBtn">
-        <span>PING</span>
-        <small id="pingSub">hold = !</small>
-      </button>
+      <div class="side right">
+        <div class="ping-wrap">
+          <button class="ping" id="pingBtn">
+            <span>PING</span>
+            <small id="pingSub">hold = !</small>
+          </button>
+          <button class="corner-q" id="btnHelpCall" aria-label="How to">?</button>
+        </div>
+      </div>
     </div>
 
     <!-- Always at the bottom of the call screen. -->

@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 19;
+const APP_VERSION = 20;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -186,6 +186,8 @@ function show(name) {
   /* In a call, Relink takes the top right; Settings is in the bar below. */
   if (ui.btnRelink) ui.btnRelink.hidden = name !== 'live';
   if (ui.btnSettings) ui.btnSettings.hidden = name === 'live';
+  /* In a call the ? sits on the Ping button's corner instead. */
+  if (ui.help) ui.help.hidden = name === 'live';
 }
 
 /* One step back: the top-left arrow, and Android's back button (through
@@ -194,6 +196,7 @@ function show(name) {
    goes to the background (a call keeps going). */
 function goBack() {
   if (tourBox) { closeTour(); return true; }
+  if ((callKeyer && callKeyer.closeHelp()) || (freeKeyer && freeKeyer.closeHelp())) return true;
   const ask = document.querySelector('.tour-ask');
   if (ask) { ask.remove(); return true; }
   if (ui.pop && !ui.pop.hidden) { closePop(); return true; }
@@ -1194,6 +1197,7 @@ function setMode(m) {
   save();
   document.querySelectorAll('.mode').forEach(b =>
     b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+  updateDial();
   if (m === 'open') { openMuted = false; setLive(true); }
   else setLive(false);
   updateTalk();
@@ -1920,7 +1924,7 @@ function tourList() {
     : 'If the link drops, tap here to link up again.';
   return [
     ['#talkBtn', 'Hold to talk', 'Hold the big button while you speak, and let go when you are done. They hear a short beep when you finish.'],
-    ['#viewLive .modes', 'Hold, Latch or Open', 'Hold: talk while pressed. Latch: tap on, tap off. Open: always on, best with earphones.'],
+    ['#modeDial', 'The talk mode dial', 'Tap to turn it. Hold: talk while pressed. Latch: tap on, tap off. Open: always on, best with earphones.'],
     ['#pingBtn', 'Ping', 'Tap to get their attention. Hold for an urgent ping. Hold 5 seconds, or tap 10 times, for the alarm.'],
     ['#btnMorse', 'Morse', 'Send a message in dots and dashes. It appears on their screen as you key it.'],
     ['#btnAdd', '+ Person', house ? 'Invite someone to the household.' : 'Bring someone else into this call.'],
@@ -3416,8 +3420,20 @@ function renderGroup() {
   ui.meters.hidden = !!list;
   row.innerHTML = '';
   updateNames();
+  const viewBtn = $('btnPeopleView');
+  if (viewBtn) viewBtn.hidden = !list;
   if (!list) return;
-  row.classList.toggle('duo', list.length === 2);
+  /* One fixed box: the circles shrink as people join, so up to 20 fit
+     without scrolling; more scroll inside it. Or a list, if chosen. */
+  const n = list.length;
+  row.classList.toggle('duo', n === 2);
+  row.dataset.size = n <= 2 ? 'xl' : n <= 4 ? 'l' : n <= 10 ? 'm' : 's';
+  const asList = prefGet(PEOPLE_VIEW_KEY, 'circles') === 'list';
+  row.classList.toggle('as-list', asList);
+  if (viewBtn) {
+    viewBtn.setAttribute('aria-pressed', String(asList));
+    viewBtn.setAttribute('aria-label', asList ? 'Show people as circles' : 'Show people as a list');
+  }
   list.forEach((p, i) => {
     const d = document.createElement('div');
     d.className = 'pp' + (p.me ? ' me' : '') + (p.away ? ' away' : '');
@@ -3442,7 +3458,9 @@ function renderGroup() {
       name.append(b);
       if (p.me) name.append(' (me)');
     } else name.textContent = label;
-    d.append(ring, face, name);
+    const st = document.createElement('span');
+    st.className = 'pp-st';
+    d.append(ring, face, name, st);
     d.setAttribute('aria-label', label);
     if (p.x || p.member) {
       const b = document.createElement('button');
@@ -3455,6 +3473,12 @@ function renderGroup() {
     row.append(d);
   });
 }
+
+const PEOPLE_VIEW_KEY = 'girgir-people-view';
+if ($('btnPeopleView')) $('btnPeopleView').onclick = () => {
+  prefSet(PEOPLE_VIEW_KEY, prefGet(PEOPLE_VIEW_KEY, 'circles') === 'list' ? 'circles' : 'list');
+  renderGroup();
+};
 
 /* Called from the meter loop, about sixty times a second. */
 function updateRings() {
@@ -4710,32 +4734,45 @@ function makeKeyer(root, opts) {
     if (!autoSpace) stopWordGap();
     else if (word && !syms) startWordGap();
     render();
-    toast(autoSpace ? 'A long pause sends the word' : 'Words go only on ' + opts.doneLabel, 2200);
+    toast(autoSpace ? 'A long pause sends the word' : 'Words go only when you tap ➤', 2200);
   };
   row.append(togAuto);
 
+  /* The key in the middle: delete on its left, send on its right, and a
+     small ? at its corner for how it works. */
   const key = el('button', 'talk kx-key');
-  key.append(el('span', 'talk-label', 'KEY · TAP = DOT · HOLD = DASH'));
-
-  const actions = el('div', 'kx-actions');
-  const btnBack = el('button', 'tog kx-back', '⌫');
+  const glyphs = el('span', 'talk-label kx-glyphs');
+  glyphs.append(el('b', null, '·'), el('span', null, 'tap'), el('b', null, '–'), el('span', null, 'hold'));
+  key.append(glyphs);
+  key.setAttribute('aria-label', 'Morse key: tap for a dot, hold for a dash');
+  const keyRow = el('div', 'kx-keyrow');
+  const btnBack = el('button', 'kx-side kx-back', '⌫');
   btnBack.setAttribute('aria-label', 'Delete the last character');
-  const btnDone = el('button', 'btn primary', opts.doneLabel);
-  const btnClear = el('button', 'tog', 'Clear');
-  actions.append(btnBack, btnDone, btnClear);
+  const btnDone = el('button', 'kx-side kx-send', '➤');
+  btnDone.setAttribute('aria-label', opts.doneLabel);
+  btnDone.title = opts.doneLabel;
+  const keyWrap = el('div', 'kx-keywrap');
+  const btnHow = el('button', 'corner-q kx-q', '?');
+  btnHow.setAttribute('aria-label', 'How keying works');
+  keyWrap.append(key, btnHow);
+  keyRow.append(btnBack, keyWrap, btnDone);
 
-  /* How it works, folded away until asked for: what each move does, and in
-     grey why it is there. */
-  const how = el('details', 'kx-how');
-  how.append(el('summary', null, 'How keying works'));
+  /* Clear sits on the message box itself. */
+  const CLEAR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>';
+  const btnClear = el('button', 'kx-clear');
+  btnClear.innerHTML = CLEAR_ICON;
+  btnClear.setAttribute('aria-label', 'Clear the messages');
+
+  /* How it works, in a card opened by the ?: each move, and in grey why. */
   const dl = el('dl');
-  const doneName = opts.doneLabel;
   [
-    ['tap · hold', 'Dot · dash', 'A tap is a dot, a hold is a dash.'],
+    ['· tap  – hold', 'Dot · dash', 'A tap is a dot, a hold is a dash.'],
     ['short pause', 'Letter lands', 'A brief stop turns the dots and dashes into a letter.'],
-    ['long pause', 'Word goes', 'About 2½ s of quiet sends it, like the longer gap between words in real Morse. With Auto off, press ' + doneName + '.'],
+    ['long pause', 'Word goes', 'About 2½ s of quiet sends it, like the longer gap between words in real Morse. With Auto off, tap ➤.'],
+    ['⌫  ➤', 'Delete · send', '⌫ takes back the last dot, dash or letter. ➤ sends the word now.'],
     ['– · · · –', '¶ New sentence', 'On its own this is BT, the operator\'s break sign. Starts a new line' + (opts.onWord ? ' on both phones' : '') + '. Inside a word it is still =.'],
     ['tap a word', 'Guess it by ear', 'A tap hides the word and plays it; guess, then tap again to see it. ▶ plays the whole sentence; tap a letter you are keying to hear just that one.'],
+    ['🗑', 'Clear', 'Empties the message box' + (opts.onWord ? ' on both phones' : '') + '. Tap it twice.'],
     ['abc 123 .,?', 'Guide only', 'Choose what the guide suggests. Every character decodes either way.']
   ].forEach(([k, what, why]) => {
     const dt = el('dt', null, k);
@@ -4743,9 +4780,24 @@ function makeKeyer(root, opts) {
     dd.append(el('b', null, what), el('span', null, why));
     dl.append(dt, dd);
   });
-  how.append(dl);
+  const howSheet = el('div', 'sheet kx-howsheet');
+  howSheet.hidden = true;
+  const howCard = el('div', 'sheet-card kx-how');
+  howCard.setAttribute('role', 'dialog');
+  howCard.setAttribute('aria-modal', 'true');
+  howCard.setAttribute('aria-label', 'How keying works');
+  const howHead = el('div', 'sheet-head');
+  const howX = el('button', 'icon-btn', '×');
+  howX.setAttribute('aria-label', 'Close');
+  howX.onclick = () => { howSheet.hidden = true; };
+  howHead.append(el('h2', null, 'How keying works'), howX);
+  howCard.append(howHead, dl);
+  howSheet.append(howCard);
+  howSheet.addEventListener('click', e => { if (e.target === howSheet) howSheet.hidden = true; });
+  document.body.append(howSheet);
+  btnHow.onclick = () => { howSheet.hidden = false; };
 
-  root.append(panel, row, key, actions, how);
+  root.append(panel, row, keyRow);
 
   /* The message box grows, then scrolls; near its limit it asks to be
      cleared (past the limit the oldest words go). */
@@ -4754,7 +4806,12 @@ function makeKeyer(root, opts) {
   const fullClear = el('button', 'btn small', 'Clear');
   fullClear.onclick = () => clearPhrase(true);
   fullBar.append(el('span', null, 'The message box is full.'), fullClear);
-  if (opts.phraseEl && opts.phraseEl.parentNode) opts.phraseEl.after(fullBar);
+  if (opts.phraseEl && opts.phraseEl.parentNode) {
+    const wrap = el('div', 'kx-phrase-wrap');
+    opts.phraseEl.before(wrap);
+    wrap.append(opts.phraseEl, btnClear);
+    wrap.after(fullBar);
+  }
 
   let syms = '', word = '', phrase = [], note = '';
   let downAt = 0, gapTimer = 0, wordTimer = 0, clearArmed = 0;
@@ -4833,10 +4890,10 @@ function makeKeyer(root, opts) {
     } else if (!syms) {
       nextEl.textContent = word
         ? (autoSpace ? 'Next character, or pause to send the word'
-                     : 'Next character, or ' + opts.doneLabel.toLowerCase() + ' to finish the word')
+                     : 'Next character, or ➤ to send the word')
         : (phrase.length && !phrase[phrase.length - 1].br
           ? 'Next word, or – · · · – for a new sentence'
-          : 'Start with a dot or a dash');
+          : '');
     } else if (syms === BT && !word) {
       nextEl.append(el('b', null, 'pause'), ' → new sentence (BT)');
     } else if (!cands.length) {
@@ -4938,6 +4995,7 @@ function makeKeyer(root, opts) {
     for (; i < want.length; i++) p.append(want[i]);
     if (added) p.scrollTop = p.scrollHeight;
     fullBar.hidden = phrase.length < PHRASE_SOFT;
+    btnClear.hidden = !phrase.length;
     if (opts.onPhrase) opts.onPhrase(phrase.length);
     /* The hint line depends on the phrase too (BT only after a word). */
     if (!syms) render();
@@ -5067,11 +5125,17 @@ function makeKeyer(root, opts) {
     if (Date.now() - clearArmed > 3000) {
       clearArmed = Date.now();
       btnClear.textContent = 'Sure?';
-      setTimeout(() => { if (Date.now() - clearArmed >= 3000) btnClear.textContent = 'Clear'; }, 3100);
+      btnClear.classList.add('armed');
+      setTimeout(() => {
+        if (Date.now() - clearArmed < 3000) return;
+        btnClear.innerHTML = CLEAR_ICON;
+        btnClear.classList.remove('armed');
+      }, 3100);
       return;
     }
     clearArmed = 0;
-    btnClear.textContent = 'Clear';
+    btnClear.innerHTML = CLEAR_ICON;
+    btnClear.classList.remove('armed');
     clearPhrase(true);
   };
 
@@ -5085,7 +5149,8 @@ function makeKeyer(root, opts) {
     addBreak,
     clearPhrase,
     count: () => phrase.length,
-    reset() { stop(); txCancel(me); syms = ''; word = ''; note = ''; phrase = []; render(); renderPhrase(); }
+    reset() { stop(); txCancel(me); syms = ''; word = ''; note = ''; phrase = []; render(); renderPhrase(); },
+    closeHelp() { if (howSheet.hidden) return false; howSheet.hidden = true; return true; }
   };
 }
 
@@ -5095,6 +5160,9 @@ function updateCallPhrase() {
 
 function openCallKeyer(on) {
   ui.callKeyer.hidden = !on;
+  /* Morse mode: the call screen folds down to the people, the messages and
+     the key, so all three are in view at once. */
+  ui.views.live.classList.toggle('morse-on', on);
   ui.btnMorse.setAttribute('aria-pressed', String(on));
   if (!on && callKeyer) callKeyer.stop();
   updateCallPhrase();
@@ -5189,6 +5257,23 @@ ui.btnCopy.onclick = async () => {
 document.querySelectorAll('.mode').forEach(b => {
   b.onclick = () => setMode(b.dataset.mode);
 });
+
+/* The talk mode dial: each tap turns it one step, Hold → Latch → Open. */
+const DIAL_ORDER = ['hold', 'latch', 'open'];
+const DIAL_NAMES = { hold: 'Hold', latch: 'Latch', open: 'Open' };
+function updateDial() {
+  const d = $('modeDial');
+  if (!d) return;
+  d.dataset.mode = mode;
+  $('modeDialName').textContent = mode.toUpperCase();
+  d.setAttribute('aria-label', 'Talk mode: ' + DIAL_NAMES[mode] + '. Tap to change');
+}
+if ($('modeDial')) $('modeDial').onclick = () => {
+  const next = DIAL_ORDER[(DIAL_ORDER.indexOf(mode) + 1) % DIAL_ORDER.length];
+  setMode(next);
+  toast(DIAL_NAMES[next] + (next === 'hold' ? ': talk while pressed' : next === 'latch' ? ': tap on, tap off' : ': always on'), 1800);
+};
+if ($('btnHelpCall')) $('btnHelpCall').onclick = openHelp;
 
 /* Talk button. Hold mode must treat every possible interruption as a release,
    or the microphone can be left open without anyone noticing. */
@@ -6422,6 +6507,7 @@ load();
 ui.verFoot.textContent = 'Girgir ' + verText(APP_VERSION);
 document.querySelectorAll('.mode').forEach(b =>
   b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+updateDial();
 setMicGain(micGain);
 updateVoiceBtn();
 checkVersion();
