@@ -1145,3 +1145,44 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 .voice-wrap { position: relative; }
 .voice-wrap .normal-q { right: -12px; top: -10px; left: auto; bottom: auto; color: var(--rx); border-color: rgba(79, 182, 163, 0.6); }
 #voiceSheet .snd-label { margin-top: 4px; }
+
+/* ---------- Help cards and the ? (Wi-Fi 0.85, 5G 0.31) ---------- */
+
+/* Both help cards (the call screen's ? and the Morse key's ?) look the
+   same: a picture in a fixed column, a bold title and one line beside it,
+   a faint line between rows, everything lined up. */
+.sheet-card.kx-how { gap: 6px; }
+.sheet-card.kx-how .help-dl {
+  display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 0; margin: 4px 0 0; align-items: stretch;
+}
+.sheet-card.kx-how .help-dl dt {
+  display: flex; align-items: center; justify-content: center;
+  padding: 10px 0; border-bottom: 1px solid rgba(36, 52, 59, 0.7);
+  font-family: var(--sans); font-size: 24px; line-height: 1; letter-spacing: 0; color: var(--fg); white-space: nowrap;
+}
+.sheet-card.kx-how .help-dl dd {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  padding: 10px 0 10px 12px; border-bottom: 1px solid rgba(36, 52, 59, 0.7);
+}
+.sheet-card.kx-how .help-dl dt:nth-last-of-type(1),
+.sheet-card.kx-how .help-dl dd:last-of-type { border-bottom: 0; }
+.sheet-card.kx-how .help-dl dd b { font-size: 15px; }
+.sheet-card.kx-how .help-dl dd span { font-size: 13px; line-height: 1.4; }
+.help-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 6px; }
+.help-foot .btn { width: 100%; font-family: var(--sans); font-size: 15px; }
+
+/* The ? (and its ♫ and ↺ neighbours): one look everywhere - a small round
+   button with a teal ring and a soft shadow, the sign centred in it. */
+.corner-q {
+  width: 28px; height: 28px; padding: 0; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 35%, #1f2e35, #121a1e);
+  color: var(--rx); border: 1.5px solid rgba(79, 182, 163, 0.6);
+  font: 700 15px/1 var(--sans); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+.ping-wrap .corner-q, .kx-keywrap .corner-q, .voice-wrap .corner-q,
+#viewLive.morse-on .kx-keywrap .corner-q { width: 28px; height: 28px; font-size: 15px; }
+.corner-q:active { transform: scale(0.94); }
+.ping-wrap .kind-q { color: var(--tx); border-color: rgba(240, 168, 48, 0.6); }
+
+/* How to: the "Show me around" button is a button, not a tall box. */
+.tour-again { flex: none !important; height: auto !important; min-height: 52px; padding: 14px 16px; }

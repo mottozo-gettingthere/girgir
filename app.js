@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 84;
+const APP_VERSION = 85;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -182,6 +182,7 @@ function show(name) {
 function goBack() {
   if (tourBox) { closeTour(); return true; }
   if ((callKeyer && callKeyer.closeHelp()) || (freeKeyer && freeKeyer.closeHelp())) return true;
+  if (callHelpEl && !callHelpEl.hidden) { openCallHelp(false); return true; }
   const ask = document.querySelector('.tour-ask');
   if (ask) { ask.remove(); return true; }
   if (ui.pop && !ui.pop.hidden) { closePop(); return true; }
@@ -4272,16 +4273,16 @@ function makeKeyer(root, opts) {
   btnClear.setAttribute('aria-label', 'Clear the messages');
 
   /* How it works, in a card opened by the ?: each move, and in grey why. */
-  const dl = el('dl');
+  const dl = el('dl', 'help-dl');
   [
-    ['· tap  – hold', 'Dot · dash', 'A tap is a dot, a hold is a dash.'],
-    ['short pause', 'Letter lands', 'A brief stop turns the dots and dashes into a letter.'],
-    ['long pause', 'Word goes', 'About 2½ s of quiet sends it, like the longer gap between words in real Morse. With Auto off, tap ➤.'],
-    ['⌫  ➤', 'Delete · send', '⌫ takes back the last dot, dash or letter. ➤ sends the word now.'],
-    ['– · · · –', '¶ New sentence', 'On its own this is BT, the operator\'s break sign. Starts a new line' + (opts.onWord ? ' on both phones' : '') + '. Inside a word it is still =.'],
-    ['tap a word', 'Guess it by ear', 'A tap hides the word and plays it; guess, then tap again to see it. ▶ plays the whole sentence; tap a letter you are keying to hear just that one.'],
-    ['🗑', 'Clear', 'Empties the message box' + (opts.onWord ? ' on both phones' : '') + '. Tap it twice.'],
-    ['abc 123 .,?', 'Guide only', 'Choose what the guide suggests. Every character decodes either way.']
+    ['\u{1F446}', 'Dot · dash', 'A tap is a dot, a hold is a dash.'],
+    ['\u23F8\uFE0F', 'Letter lands', 'A short pause turns the dots and dashes into a letter.'],
+    ['\u23F3', 'Word goes', 'About 2½ s of quiet sends it, like the longer gap between words in real Morse. With Auto off, tap ➤.'],
+    ['\u232B', 'Delete · send', '⌫ takes back the last dot, dash or letter. ➤ sends the word now.'],
+    ['\u00B6', 'New sentence (– · · · –)', 'On its own this is BT, the operator\'s break sign. Starts a new line' + (opts.onWord ? ' on both phones' : '') + '. Inside a word it is still =.'],
+    ['\u{1F648}', 'Guess it by ear', 'A tap hides the word and plays it; guess, then tap again to see it. ▶ plays the whole sentence; tap a letter you are keying to hear just that one.'],
+    ['\u{1F5D1}\uFE0F', 'Clear', 'Empties the message box' + (opts.onWord ? ' on both phones' : '') + '. Tap it twice.'],
+    ['\u{1F524}', 'Guide only', 'Choose what the guide suggests. Every character decodes either way.']
   ].forEach(([k, what, why]) => {
     const dt = el('dt', null, k);
     const dd = el('dd');
@@ -4787,6 +4788,58 @@ ui.cancel1.onclick = hangUp;
 ui.cancel2.onclick = () => { stopScanner(); hangUp(); };
 ui.hangup.onclick = hangUp;
 
+/* The ? on the call screen: what each control does, a picture and a line
+   each, in the same card as the Morse key's ?. More help leads to How to. */
+const CALL_HELP = [
+  ['\u{1F5E3}\uFE0F', 'Talk', 'PTT: hold the big button while you speak. Hands-free: always on; tap it to mute.'],
+  ['\u{1F39B}\uFE0F', 'The dial', 'Tap it to switch between PTT and Hands-free.'],
+  ['\u{1F610}', 'Voice', 'Tap to pick a voice; the dots show which. \u21BA puts everything back to normal.'],
+  ['\u{1F514}', 'Ping', 'Tap to call them. Hold: urgent (the ring fills). Hold 5 s: the alarm.'],
+  ['\u{1F3B9}', 'Ping instruments', '\u266B turns Ping into piano, drums and more, live on every phone. Tap higher for higher notes.'],
+  ['\u2022\u2013', 'The middle button', 'A Morse key: tap = dot, hold = dash. Swipe it up for the Morse screen, where it talks.'],
+  ['\u21BB', 'Replay', 'Hear the last message again. \u21BB Mine plays your own, voice and all.'],
+  ['\u{1F50A}', 'Sound', 'Microphone and speaker on or off, levels, tests, and where it plays.'],
+  ['\u{1F504}', 'Relink', 'Top right: a QR code or link that brings someone back.'],
+  ['\u2795', '+ Person', 'Invite someone into this call.'],
+  ['\u{1F4DE}', 'End', 'Leave the call.']
+];
+let callHelpEl = null;
+function openCallHelp(on) {
+  if (!callHelpEl) {
+    const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+    callHelpEl = mk('div', 'sheet kx-howsheet');
+    callHelpEl.hidden = true;
+    const card = mk('div', 'sheet-card kx-how');
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-label', 'The call screen');
+    const head = mk('div', 'sheet-head');
+    const x = mk('button', 'icon-btn', '\u00d7');
+    x.setAttribute('aria-label', 'Close');
+    x.onclick = () => openCallHelp(false);
+    head.append(mk('h2', null, 'The call screen'), x);
+    const dl = mk('dl', 'help-dl');
+    CALL_HELP.forEach(([ic, what, why]) => {
+      const dt = mk('dt', null, ic);
+      dt.setAttribute('aria-hidden', 'true');
+      const dd = mk('dd');
+      dd.append(mk('b', null, what), mk('span', null, why));
+      dl.append(dt, dd);
+    });
+    const foot = mk('div', 'help-foot');
+    const tour = mk('button', 'btn primary', '\u2728 Show me around');
+    tour.onclick = () => { openCallHelp(false); startTour(); };
+    const more = mk('button', 'btn', 'More help');
+    more.onclick = () => { openCallHelp(false); openHelp(); };
+    foot.append(tour, more);
+    card.append(head, dl, foot);
+    callHelpEl.append(card);
+    callHelpEl.addEventListener('click', e => { if (e.target === callHelpEl) openCallHelp(false); });
+    document.body.append(callHelpEl);
+  }
+  callHelpEl.hidden = !on;
+}
+
 function openHelp() {
   if (!ui.views.help.hidden) { show(helpReturn); return; }
   helpReturn = Object.keys(ui.views).find(k => !ui.views[k].hidden) || 'setup';
@@ -4824,7 +4877,7 @@ if ($('modeDial')) $('modeDial').onclick = () => {
   setMode(next);
   toast(next === 'hold' ? 'PTT: talk while you hold' : 'Hands-free: always on, tap to mute', 1800);
 };
-if ($('btnHelpCall')) $('btnHelpCall').onclick = openHelp;
+if ($('btnHelpCall')) $('btnHelpCall').onclick = () => openCallHelp(true);
 
 /* Sound, from the call bar: the microphone and the speaker on or off (for
    this call only, so nobody is left wondering next time), and the levels and

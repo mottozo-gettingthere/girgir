@@ -354,6 +354,10 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Help that fits the call** (Wi-Fi 0.85, 5G 0.31): the ? on the call
+  screen opens a neat card with a picture and a line for each button, like
+  the Morse key's ?, with *Show me around* and *More help*.
+
 - **Ping plays music** (Wi-Fi 0.84, 5G 0.30): Ping has a bell, and a ring
   fills round it while you hold. ♫ turns Ping into an instrument (piano,
   guitar, marimba, trumpet, drums, clap, cowbell) that plays live on every

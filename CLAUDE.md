@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 84).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 85).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 30, shown "5G 0.30"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 31, shown "5G 0.31"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -634,6 +634,18 @@ column is 84 px; on the owner's phone it came out oval).
   instrument player is `playInstrument`.
 - ↺ (`#btnNormal`, at the voice button's corner) shows whenever the voice
   or Ping is not normal and puts both back in one tap.
+
+**Help cards and the ? (Wi-Fi 0.85, 5G 0.31).** The call screen's ? used
+to open the whole How to page (pairing steps, a tall "Show me around" box,
+folding rows): not about the call, and not lined up. Now it opens "The call
+screen" (`openCallHelp`, `CALL_HELP`): a card like the Morse key's "How
+keying works", one emoji, a bold title and a line per control (talk, dial,
+voice, Ping, instruments, middle button, Replay, Sound, Relink, + Person,
+End), with *Show me around* (the tour) and *More help* (How to). Both cards
+share `.help-dl` (a 48 px picture column, rows divided by a faint line);
+the keying card's keys are emoji too. Every small round button (`?`, ♫,
+↺; `.corner-q`) has one look: 28 px, teal ring, soft shadow. On How to,
+*Show me around* is a normal button again (`.tour-again`).
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The
