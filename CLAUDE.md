@@ -149,7 +149,13 @@ contents as 22). The owner's phone showed 5G 0.06 working on 30 November.
 After the next release the app checks on each open or return to the screen
 (at most every 30 minutes; builds 20-24 wait 6 hours), the card names the
 build ("A new Girgir is ready: build N") and the start screen's bottom line
-shows the installed build ("· build N").
+shows the installed build ("· build N"). Builds 30 and 32 share a name (0.62-5g0.09):
+the owner's first phone (on build 22/24, 6-hour checks) had quietly
+downloaded build 30, which Play Protect refuses, and kept offering it; the
+fix was a manual install of 32. Since then `installUpdate` looks at the
+releases again if the last check is over 10 minutes old (fetching only a
+newer build), and a refused or cancelled install clears the check so the
+next try fetches the latest.
 
 **iPhone/iPad app.** `android-app/ios`, opened with `npm run ios` on the
 owner's Mac (Xcode 27.1). Builds and runs in the iPhone 18 Pro simulator;

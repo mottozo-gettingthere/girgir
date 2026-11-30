@@ -277,6 +277,7 @@
      its updates). Android keeps the name and settings. */
   const LATEST = 'https://api.github.com/repos/mottozo-gettingthere/girgir/releases/latest';
   const CHECK_EVERY_MS = 30 * 60 * 1000;
+  const RECHECK_BEFORE_INSTALL_MS = 10 * 60 * 1000;
   const CHECKED_KEY = 'girgir-update-checked';
   const READY_KEY = 'girgir-update-ready';
   const LATER_KEY = 'girgir-update-later';
@@ -328,6 +329,14 @@
 
   async function installUpdate() {
     if (up) return;
+    /* A download from an earlier check can be out of date: a newer build
+       may be out, or Android may refuse that one. Look again first (it
+       fetches only if there is something newer). */
+    const last = Number(store.get(CHECKED_KEY)) || 0;
+    if (Date.now() - last > RECHECK_BEFORE_INSTALL_MS) {
+      store.drop(CHECKED_KEY);
+      await checkUpdate();
+    }
     try {
       const r = await call('Updater', 'install');
       if (r && r.status === 'needs-permission') {
@@ -389,8 +398,16 @@
 
   try {
     cap.addListener('Updater', 'updateStatus', d => {
-      if (d && d.status === 'failed') showBar('The update did not install. Try again later.', 'Retry', installUpdate);
-      else if (d && d.status === 'cancelled') offerUpdate();
+      /* Not installed (refused, or cancelled): look at the releases again
+         before the next try, in case a newer, installable build is out. */
+      if (d && d.status === 'failed') {
+        store.drop(READY_KEY);
+        store.drop(CHECKED_KEY);
+        showBar('The update did not install. Tap Retry to fetch it again.', 'Retry', () => { hideBar(); checkUpdate(); });
+      } else if (d && d.status === 'cancelled') {
+        store.drop(CHECKED_KEY);
+        offerUpdate();
+      }
     });
   } catch (e) {}
   if (android) {
