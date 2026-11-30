@@ -20,7 +20,8 @@ import android.widget.ImageView;
 
 /**
  * The floating talk button: a round Girgir button over other apps and the
- * home screen, shown while Girgir is running and the person turned it on.
+ * home screen, shown as soon as Girgir leaves the screen (when the person
+ * turned it on) and gone when Girgir is back.
  * During a link it is lit: hold it to talk, let go to stop, two quick taps
  * open Girgir. With no link it is dimmed and a tap opens Girgir. Drag it to
  * move it; it remembers where.

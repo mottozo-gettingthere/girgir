@@ -39,9 +39,18 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    /** The floating talk button: gone while Girgir is on screen... */
+    @Override
+    public void onStart() {
+        super.onStart();
+        PttPlugin.appVisible(this, true);
+    }
+
+    /** ...and there as soon as Girgir leaves it (Home, another app). */
     @Override
     public void onStop() {
         super.onStop();
+        PttPlugin.appVisible(this, false);
         if (CallService.running && bridge != null) {
             WebView wv = bridge.getWebView();
             if (wv != null) {

@@ -218,13 +218,15 @@ it ends ("Back on Girgir"). Not handled yet: another app's internet call
 **Talking without opening Girgir (Wi-Fi 0.62, 5G 0.09, Android app).**
 `PttPlugin` (`Capacitor.Plugins.Ptt`), set up from a section `native.js`
 adds to Settings ("Talk without opening Girgir"):
-- *Floating talk button* (`TalkBubble`): a round button over other apps
-  and the home screen whenever Girgir is running and it is turned on (once
-  the owner allows "Display over other apps", `SYSTEM_ALERT_WINDOW`).
-  Dimmed with no link (a tap opens Girgir); lit during a link: hold to
-  talk (after 120 ms), two taps open Girgir; amber while talking; drag to
-  move (remembered). Setting in `localStorage` `girgir-bubble`; shown again
-  on returning to Girgir (after allowing the permission).
+- *Floating talk button* (`TalkBubble`), as the owner wants it: it pops up
+  as soon as Girgir leaves the screen (Home, another app) and goes when
+  Girgir is back, like chat bubbles. `MainActivity.onStop`/`onStart` →
+  `PttPlugin.appVisible`; needs "Appear on top" (`SYSTEM_ALERT_WINDOW`).
+  Dimmed with no link (a tap opens Girgir); lit during a link: hold to talk
+  (after 120 ms), two taps open Girgir; amber while talking; drag to move
+  (remembered). On/off in `localStorage` `girgir-bubble`, passed to Android
+  with `Ptt.setBubble` (kept in SharedPreferences); `Ptt.setActive` says
+  whether a link is up.
 - **Storage gotcha:** the Wi-Fi page (`app.js`, `purgeStoredData`) wipes
   every `localStorage` key at launch except `KEEP_KEYS`. Any new setting
   shared by both modes or used by `native.js` must be added to
