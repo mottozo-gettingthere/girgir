@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 92).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 93).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 39, shown "5G 0.39"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 40, shown "5G 0.40"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -909,6 +909,20 @@ From the owner's screen recording (S23 Ultra, about 412 × 800):
   steps (Settings › Security and privacy › Auto Blocker off, tap the update
   again, turn it back on) and *Download it instead*. Android gives apps no
   way to read the Auto Blocker switch, so it is told, not detected.
+
+**The call screen uses the whole height (Wi-Fi 0.93, 5G 0.40).** On the
+owner's S23 Ultra (build 85) Pulse was only ~105 px tall with ~60 px empty
+above the call bar, and the Morse screen had the same gap. The app draws
+edge to edge (the WebView runs under the status and navigation bars), so
+`body`'s safe-area padding already keeps the page clear of the navigation
+bar; `.view.live`'s bottom padding added `env(safe-area-inset-bottom)`
+again. Now `.view.live { padding-bottom: 100px }` (the bar, its raised
+middle button and air; the fixed `.callbar` and `.bar-mini` still add the
+inset themselves, being placed against the viewport). The empty
+`.readout` (only `#liveBanner` lives there now) no longer takes a flex gap.
+Test with the insets simulated: `body{padding-bottom:48px;padding-top:36px}
+.callbar{padding-bottom:56px}` at 411 × 876 gives the phone's 735 px view;
+Pulse 225 px.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

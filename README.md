@@ -354,6 +354,11 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **The call screen uses the whole height** (Wi-Fi 0.93, 5G 0.40): on
+  phones that draw under the navigation bar (the S23 Ultra) the room for
+  the bottom bar was counted twice, leaving ~60 px empty under Pulse and
+  the Morse key. Pulse and the Morse message box now reach the bar.
+
 - **Songs together, Ping as an instrument pad, new replays marked** (Wi-Fi
   0.92, 5G 0.39):
   - Songs together is shown as **coming soon** for now (it returns with

@@ -2628,3 +2628,13 @@ body:not([data-view="setup"]) .bar .bars { display: none; }
 .song-open[disabled] { opacity: 0.55; cursor: default; }
 /* People: circles only for now. */
 #btnPeopleView { display: none !important; }
+
+/* ---------- The call screen uses the whole height (Wi-Fi 0.93, 5G 0.40) ---------- */
+/* body already keeps clear of the phone's navigation bar (its bottom
+   padding is the safe area), so the room left for the call bar must not
+   add it again: on an edge-to-edge Android phone that wasted ~50 px under
+   Pulse and the Morse key. 100 px = the bar, its raised middle button and
+   a little air. */
+.view.live { padding-bottom: 100px; }
+/* The empty status line still took a gap of its own above the circles. */
+#viewLive .readout:not(:has(#liveBanner:not([hidden]))) { display: none; }
