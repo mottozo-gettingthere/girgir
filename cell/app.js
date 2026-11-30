@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 13;
+const APP_VERSION = 14;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -1811,6 +1811,10 @@ function showUpdate(latest) {
 
 async function checkVersion() {
   ui.verNow.textContent = verText(APP_VERSION);
+  /* In the app the pages come with the app, and updates come as a whole
+     new app (its own card). The website's check would compare against files
+     it cannot replace, and nag for ever. */
+  if (window.GIRGIR_NATIVE) { ui.verLatest.textContent = ''; ui.updateBar.hidden = true; return; }
   if (!navigator.onLine) { ui.verLatest.textContent = ' \u00b7 offline'; return; }
   try {
     const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1848,7 +1852,7 @@ function watchWorkerUpdates() {
       const sw = reg.installing;
       if (!sw) return;
       sw.addEventListener('statechange', () => {
-        if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+        if (sw.state === 'installed' && navigator.serviceWorker.controller && !window.GIRGIR_NATIVE) {
           ui.updateText.textContent = 'A new version is ready. Update to use it.';
           ui.updateBar.hidden = false;
         }

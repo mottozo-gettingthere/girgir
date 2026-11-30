@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 67).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 68).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 13, shown "5G 0.13"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 14, shown "5G 0.14"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -168,7 +168,13 @@ build 44 (a saved "ready" note, offered without comparing it with the
 installed build). Since then `native.js` reads the installed version code
 at start (`installedCode`, from `Updater.info`) and forgets any saved update
 that is not newer (`staleReady`), and Update does nothing if nothing newer
-is left.
+is left. **The WebView cache outlives app updates:** in build 49 the Internet
+page said "You have 5G 0.11" (an old cached `app.js`) while the app ships
+0.13, and the website's own update card nagged for ever. Since then
+`MainActivity.forgetOldPagesAfterUpdate` clears the WebView's HTTP cache
+the first time a new build starts (version code kept in SharedPreferences
+`girgir_app`; localStorage untouched), and inside the app `checkVersion`
+in both pages shows no website update card (`window.GIRGIR_NATIVE`).
 
 **iPhone/iPad app.** `android-app/ios`, opened with `npm run ios` on the
 owner's Mac (Xcode 27.1). Builds and runs in the iPhone 18 Pro simulator;
