@@ -124,9 +124,13 @@ the Wi-Fi page's markup ("Cannot set properties of null", a blank QR box,
 `https://localhost/...` links, "Test this phone" opening a missing
 `cell/diag.html`): Android's Capacitor server also answers `cell/` with the
 root `index.html`, not only iOS. Fixed by naming pages in full (PR #7);
-the next release must carry that fix, and is the first real test of the
-self-updater (`UpdaterPlugin` + `native.js`; version code = 100 + build
-number).
+the self-updater is `UpdaterPlugin` + `native.js` (version code = 100 +
+build number). Build 13 cannot update itself: at `cell/` its wrong page
+loaded `cell/native.js` (missing), and the Wi-Fi page moves on to 5G mode
+after 1.5 s, before the 5 s update check. Phones on build 13 reinstall once
+from the install link (same key, settings kept). From build 20 the check
+runs on the 5G page; tested in Chrome against the real release (download
+and the "A new Girgir is ready" card). Latest: `android-0.59-5g0.06-22`.
 
 **iPhone/iPad app.** `android-app/ios`, opened with `npm run ios` on the
 owner's Mac (Xcode 27.1). Builds and runs in the iPhone 18 Pro simulator;
