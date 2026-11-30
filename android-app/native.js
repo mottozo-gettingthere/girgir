@@ -421,7 +421,15 @@
     bar.hidden = false;
   }
 
+  /* While Android installs (its "Update this app?" and after), the card
+     says so and is not replaced by a fresh "ready" when Girgir comes back on
+     screen; the answer from Android decides what it says next. */
+  const DOWNLOAD_URL = 'https://github.com/mottozo-gettingthere/girgir/releases/latest/download/Girgir.apk';
+  let installingSince = 0;
+  const openDownload = () => { hideBar(); location.href = DOWNLOAD_URL; };
+
   function offerUpdate() {
+    if (Date.now() - installingSince < 120000) return;
     const r = readyUpdate();
     let later = false;
     try { later = sessionStorage.getItem(LATER_KEY) === '1'; } catch (e) {}
@@ -440,13 +448,16 @@
       await checkUpdate();
     }
     try {
+      installingSince = Date.now();
       const r = await call('Updater', 'install');
       if (r && r.status === 'needs-permission') {
+        installingSince = 0;
         showBar('Allow Girgir to install its updates, then come back and tap Update.', 'Update', installUpdate);
       } else {
         showBar('Installing… Android asks you to confirm.', 'Update', installUpdate);
       }
     } catch (e) {
+      installingSince = 0;
       /* The download is gone (cleared cache): fetch it again next time. */
       store.drop(READY_KEY);
       store.drop(CHECKED_KEY);
@@ -500,16 +511,20 @@
 
   try {
     cap.addListener('Updater', 'updateStatus', d => {
-      /* Not installed (refused, or cancelled): look at the releases again
-         before the next try, in case a newer, installable build is out. */
-      if (d && d.status === 'failed') {
-        store.drop(READY_KEY);
-        store.drop(CHECKED_KEY);
-        showBar('The update did not install. Tap Retry to fetch it again.', 'Retry', () => { hideBar(); checkUpdate(); });
-      } else if (d && d.status === 'cancelled') {
-        store.drop(CHECKED_KEY);
-        offerUpdate();
-      }
+      installingSince = 0;
+      if (!d || d.status === 'installed') return;
+      /* Not installed. Say why, in Android's words, and offer the download
+         page (Chrome installs it the way it was installed the first time).
+         Look at the releases again before the next try, in case a newer,
+         installable build is out. */
+      const why = String((d && d.message) || '').replace(/^INSTALL_FAILED_/, '').slice(0, 90);
+      store.set('girgir-update-last', JSON.stringify({ status: d.status, code: d.code, message: why, at: Date.now() }));
+      store.drop(CHECKED_KEY);
+      if (d.status !== 'cancelled') store.drop(READY_KEY);
+      const text = d.status === 'blocked'
+        ? 'Android blocked the update (Play Protect or Auto Blocker). Get it from the download page instead.'
+        : 'The update did not install' + (why ? ' (' + why + ')' : '') + '. Get it from the download page instead.';
+      showBar(text, 'Download', openDownload);
     });
   } catch (e) {}
   if (android) {

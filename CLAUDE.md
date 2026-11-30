@@ -155,7 +155,14 @@ downloaded build 30, which Play Protect refuses, and kept offering it; the
 fix was a manual install of 32. Since then `installUpdate` looks at the
 releases again if the last check is over 10 minutes old (fetching only a
 newer build), and a refused or cancelled install clears the check so the
-next try fetches the latest.
+next try fetches the latest. On 30 November (build 41 → 44) the owner
+tapped Update, confirmed Android's "Update this app?", and the "ready"
+card came straight back with nothing installed: coming back on screen
+re-checked and re-offered, hiding Android's answer. Since then the card
+stays on "Installing…" for up to 2 minutes, and a refusal shows Android's
+reason (`code`, `message`; "blocked" for Play Protect or Auto Blocker) with
+a Download button that opens the release in Chrome; the last result is kept
+in `girgir-update-last`. The cause of that refusal is not known yet.
 
 **iPhone/iPad app.** `android-app/ios`, opened with `npm run ios` on the
 owner's Mac (Xcode 27.1). Builds and runs in the iPhone 18 Pro simulator;
