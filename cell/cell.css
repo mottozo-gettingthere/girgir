@@ -541,3 +541,10 @@
   #viewSetup .tools { grid-area: tools; }
   #viewSetup .ver-foot { grid-area: foot; }
 }
+
+/* ---- Join screen (5G 0.18+): the paste box and Scan a QR are easy to see,
+   not dim grey. The box shows a clipboard picture and reads in full white;
+   Scan a QR has a solid outline and white text. ---- */
+#pasteBox .paste-area { border: 1.5px solid var(--muted); background: var(--panel-2); }
+#pasteBox .paste-area::placeholder { color: var(--fg); opacity: 0.85; font-size: 17px; }
+#pasteBox #btnScanQR { color: var(--fg); border-style: solid; border-color: var(--muted); font-weight: 600; }
