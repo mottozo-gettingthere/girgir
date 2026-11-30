@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 75).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 76).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 21, shown "5G 0.21"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 22, shown "5G 0.22"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -241,8 +241,9 @@ adds to Settings ("Talk without opening Girgir"):
   as soon as Girgir leaves the screen (Home, another app) and goes when
   Girgir is back, like chat bubbles. `MainActivity.onStop`/`onStart` →
   `PttPlugin.appVisible`; needs "Appear on top" (`SYSTEM_ALERT_WINDOW`).
-  Dimmed with no link (a tap opens Girgir); lit during a link: hold to talk
-  (after 120 ms), two taps open Girgir; amber while talking; drag to move
+  Only while someone else is linked (Wi-Fi 0.76 / 5G 0.22; before that it
+  showed dimmed with no link): hold to talk (after 120 ms), two taps open
+  Girgir; amber while talking; drag to move
   (remembered). On/off in `localStorage` `girgir-bubble`, passed to Android
   with `Ptt.setBubble` (kept in SharedPreferences); `Ptt.setActive` says
   whether a link is up.
@@ -479,6 +480,28 @@ space on the call screen:
   = 5G, LTE with carrier aggregation = 4G+). Event-driven, no polling. In a
   browser only `navigator.connection.type` (Wi-Fi or DATA); unknown = no
   badge. iOS has no `Net` plugin yet (no badge in the iOS app).
+
+**Tuner dots, quiet updates, bubble only when linked (Wi-Fi 0.76, 5G 0.22).**
+- The voice (tuner) button has a dot per voice under it (`.vdots`), the
+  current one lit amber.
+- Updates are never a card any more (owner: "persistent annoying pop up
+  messages"): one small button beside the version at the bottom of the
+  start screen (`#verUp`, next to `#verFoot`, now a span). Website: "Update
+  to 0.NN" (`verUpShow`; `#updateBar` is never shown). App (`native.js`
+  `showBar(text, onTap, why)` now drives `#verUp`): "Update to build N",
+  then "Installing… confirm on screen", "Allow installs, then tap here",
+  or after a refusal "Blocked · download it" / "Not installed · download
+  it" (opens the release; Android's reason in the button's title and in
+  `girgir-update-last`). A cancelled install offers the update again.
+- The floating talk button shows only while someone else is linked (owner:
+  not for an empty channel). Pages send `girgir:linked` {on}
+  (`tellLinked`: `primaryUp() || joinedExtras().length`, checked every 2 s
+  while a channel is up); `native.js` passes it to `Ptt.setActive` (the
+  channel itself no longer does) and asks about the bubble only then.
+  `PttPlugin.followBubble`: shown when Girgir is off screen AND active AND
+  on AND allowed, and not dropped on ✕ (`dismissed`, reset when Girgir is
+  back on screen); it appears or goes by itself when a link comes or goes
+  while Girgir is in the background.
 
 **Next, as discussed with the owner:**
 - Real-phone test of the household at home with no internet.

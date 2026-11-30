@@ -5,6 +5,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.view.KeyEvent;
 import com.getcapacitor.JSObject;
@@ -42,6 +44,10 @@ public class PttPlugin extends Plugin {
     /* The floating talk button is turned on (Settings). It shows when Girgir
        leaves the screen (Home, another app) and goes when Girgir is back. */
     private static volatile boolean bubbleOn = false;
+    /* Girgir is on screen (MainActivity onStart / onStop). */
+    private static volatile boolean appShown = true;
+    /* Dropped on the ✕: gone until Girgir is next left. */
+    static volatile boolean dismissed = false;
     private static final String BUBBLE_ON = "bubbleOn";
     private static PluginCall learning;
     private static boolean keyDown = false;
@@ -128,9 +134,21 @@ public class PttPlugin extends Plugin {
             r.put("visible", visible);
             p.notifyListeners("appVisible", r);
         }
-        if (visible || !bubbleOn || !canOverlay(ctx)) { TalkBubble.hide(); return; }
-        TalkBubble.show(ctx.getApplicationContext());
-        TalkBubble.setLinked(active);
+        appShown = visible;
+        if (visible) dismissed = false;
+        followBubble(ctx);
+    }
+
+    /* The bubble shows only while Girgir is off screen AND someone else is
+       linked; an empty channel or a household waiting alone shows nothing. */
+    private static void followBubble(Context ctx) {
+        if (ctx == null) return;
+        final Context app = ctx.getApplicationContext();
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (appShown || dismissed || !active || !bubbleOn || !canOverlay(app)) { TalkBubble.hide(); return; }
+            TalkBubble.show(app);
+            TalkBubble.setLinked(true);
+        });
     }
 
     static boolean canOverlay(Context ctx) {
@@ -151,7 +169,7 @@ public class PttPlugin extends Plugin {
     public void setActive(PluginCall call) {
         active = call.getBoolean("on", false);
         if (!active && keyDown) { keyDown = false; emit(false, "key"); }
-        TalkBubble.setLinked(active);
+        followBubble(getContext());
         call.resolve();
     }
 

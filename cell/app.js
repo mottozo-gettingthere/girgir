@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 21;
+const APP_VERSION = 22;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -1082,6 +1082,17 @@ function updateVoiceBtn() {
   const v = voiceInfo(voice);
   ui.voiceFace.textContent = v.face;
   ui.voiceName.textContent = v.name;
+  /* A dot for each voice under the button, this one lit: there are more. */
+  let dots = ui.voice.querySelector('.vdots');
+  if (!dots) {
+    dots = document.createElement('span');
+    dots.className = 'vdots';
+    dots.setAttribute('aria-hidden', 'true');
+    VOICES.forEach(() => dots.append(document.createElement('i')));
+    ui.voice.append(dots);
+  }
+  [...dots.children].forEach((d, i) => d.classList.toggle('on', VOICES[i].id === v.id));
+  ui.voice.setAttribute('aria-label', 'Voice: ' + v.name + ' (' + (VOICES.indexOf(v) + 1) + ' of ' + VOICES.length + '). Tap to turn on or off, tap twice for the next');
   ui.voice.setAttribute('aria-pressed', String(voice !== 'off'));
   ui.voice.classList.toggle('on', voice !== 'off');
 }
@@ -1826,9 +1837,18 @@ async function takeReanswer(sdp, gen) {
    rather than what was cached - otherwise the app could only ever confirm its
    own version to itself. */
 function showUpdate(latest) {
-  ui.updateText.textContent = 'Version ' + verText(latest) + ' is out. You have ' +
-    verText(APP_VERSION) + '. Update while you have internet.';
-  ui.updateBar.hidden = false;
+  verUpShow('Update to ' + verText(latest));
+}
+
+/* Updates are a small button beside the version at the bottom of the start
+   screen, never a card that sits over everything. */
+function verUpShow(text) {
+  const b = $('verUp');
+  if (!b) return;
+  b.textContent = text;
+  b.disabled = false;
+  b.onclick = () => applyUpdate();
+  b.hidden = false;
 }
 
 async function checkVersion() {
@@ -1861,6 +1881,7 @@ async function checkVersion() {
 async function applyUpdate() {
   ui.btnUpdate.disabled = true;
   ui.updateText.textContent = 'Updating\u2026';
+  if ($('verUp')) { $('verUp').disabled = true; $('verUp').textContent = 'Updating\u2026'; }
   await dropOwnCaches();
   location.reload();
 }
@@ -1875,8 +1896,7 @@ function watchWorkerUpdates() {
       if (!sw) return;
       sw.addEventListener('statechange', () => {
         if (sw.state === 'installed' && navigator.serviceWorker.controller && !window.GIRGIR_NATIVE) {
-          ui.updateText.textContent = 'A new version is ready. Update to use it.';
-          ui.updateBar.hidden = false;
+          verUpShow('Update now');
         }
       });
     });
@@ -3481,6 +3501,22 @@ if ($('btnPeopleView')) $('btnPeopleView').onclick = () => {
   prefSet(PEOPLE_VIEW_KEY, prefGet(PEOPLE_VIEW_KEY, 'circles') === 'list' ? 'circles' : 'list');
   renderGroup();
 };
+
+/* Whether anyone else is linked right now (the floating talk button shows
+   only then): checked every 2 s while a channel is open. */
+let linkedTold = null, linkedTimer = 0;
+function tellLinked() {
+  const on = !!(primaryUp() || joinedExtras().length);
+  if (on === linkedTold) return;
+  linkedTold = on;
+  document.dispatchEvent(new CustomEvent('girgir:linked', { detail: { on } }));
+}
+document.addEventListener('girgir:channel', ev => {
+  clearInterval(linkedTimer);
+  if (ev.detail && ev.detail.up) { linkedTimer = setInterval(tellLinked, 2000); tellLinked(); return; }
+  linkedTold = false;
+  document.dispatchEvent(new CustomEvent('girgir:linked', { detail: { on: false } }));
+});
 
 /* Called from the meter loop, about sixty times a second. */
 function updateRings() {

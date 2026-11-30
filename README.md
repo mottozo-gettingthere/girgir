@@ -354,6 +354,13 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Quieter** (Wi-Fi 0.76, 5G 0.22):
+  - Dots under the voice button show how many voices there are and which
+    one is on.
+  - An update is a small "Update to …" button beside the version at the
+    bottom of the start screen, never a card over the screen.
+  - The floating talk button shows only while someone else is linked.
+
 - **The middle button** (Wi-Fi 0.75, 5G 0.21):
   - The call bar has a big round button in the middle. On the voice screen
     it is a Morse key (tap for a dot, hold for a dash); what you key shows

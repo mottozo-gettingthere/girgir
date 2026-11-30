@@ -1736,3 +1736,23 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 .group-row.as-list .pp:first-child { margin-right: 38px; }
 #viewLive.morse-on .group-row .pp:first-child { margin-right: 0; }
 #viewLive.morse-on .group-row .pp:last-child { margin-right: auto; }
+
+/* ---------- Tuner dots, update button (Wi-Fi 0.76, 5G 0.22) ---------- */
+
+/* A dot for each voice under the voice button; this one lit. */
+.ping.voice { position: relative; overflow: visible; }
+.vdots {
+  position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%);
+  display: flex; gap: 4px; pointer-events: none;
+}
+.vdots i { width: 5px; height: 5px; border-radius: 50%; background: var(--line); }
+.vdots i.on { background: var(--tx); box-shadow: 0 0 6px rgba(240, 168, 48, 0.7); }
+
+/* An update: a small button beside the version, nothing over the screen. */
+.ver-up {
+  margin-left: 8px; padding: 3px 10px; border-radius: 999px; cursor: pointer;
+  background: rgba(79, 182, 163, 0.12); color: var(--rx); border: 1px solid rgba(79, 182, 163, 0.55);
+  font: 600 11px/1.4 var(--sans); letter-spacing: 0.02em; vertical-align: 1px; white-space: nowrap;
+}
+.ver-up:disabled { opacity: 0.6; cursor: default; }
+#updateBar { display: none !important; }
