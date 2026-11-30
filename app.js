@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 79;
+const APP_VERSION = 80;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -4815,11 +4815,16 @@ async function micTest() {
     if (meter) meter.style.setProperty('--lv', '0');
     t.textContent = MIC_TEST_HINT;
   };
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-  catch (e) { done(); toast(micBlockedText(), 4000); return; }
+  /* The call's own microphone when it is open: an iPhone gives a page one
+     microphone at a time, and asking for a second would cut the call's. */
+  let stream = micIsOpen() ? micRaw : null, own = false;
+  if (!stream) {
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); own = true; }
+    catch (e) { done(); toast(micBlockedText(), 4000); return; }
+  }
+  const letGo = () => { if (own) stream.getTracks().forEach(x => x.stop()); };
   const ctx = audio();
-  if (!ctx) { stream.getTracks().forEach(x => x.stop()); done(); return; }
+  if (!ctx) { letGo(); done(); return; }
   const src = ctx.createMediaStreamSource(stream);
   const g = ctx.createGain();
   g.gain.value = micGain / 100;
@@ -4853,12 +4858,26 @@ async function micTest() {
   cancelAnimationFrame(raf);
   if (meter) meter.style.setProperty('--lv', '0');
   if (mr) await new Promise(r => { mr.onstop = r; try { mr.stop(); } catch (e) { r(); } });
-  stream.getTracks().forEach(x => x.stop());
+  letGo();
   try { src.disconnect(); g.disconnect(); } catch (e) {}
   if (!mr || !chunks.length) { done(); return; }
   t.textContent = 'Playing it back\u2026';
   b.textContent = '\u25b6';
-  const url = URL.createObjectURL(new Blob(chunks, { type: mr.mimeType || 'audio/webm' }));
+  const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+  /* Played through Web Audio, which the tap already unlocked: an iPhone may
+     refuse to start a media element this long after the tap. */
+  try {
+    const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+    const play = ctx.createBufferSource();
+    play.buffer = decoded;
+    const vol = ctx.createGain();
+    vol.gain.value = volumeWorks ? volume / 100 : 1;
+    play.connect(vol); vol.connect(ctx.destination);
+    play.onended = () => { try { vol.disconnect(); } catch (e) {} done(); };
+    play.start();
+    return;
+  } catch (e) { /* fall back to a media element */ }
+  const url = URL.createObjectURL(blob);
   const a = new Audio(url);
   const end = () => { URL.revokeObjectURL(url); done(); };
   outputLike(a);

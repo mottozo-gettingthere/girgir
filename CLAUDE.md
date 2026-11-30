@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 79).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 80).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 25, shown "5G 0.25"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 26, shown "5G 0.26"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -566,6 +566,30 @@ null). Android app: `native.js` (click on `#verCheck`, `checkUpdate()`
 with the 30-minute wait skipped; `lastCheckOk` only when the release was
 read and anything newer downloaded). Hidden in the iOS app (`no-vercheck`),
 which has no updater.
+
+**Cross-platform (owner, 30 November: the website and the iPhone app must
+stay in step with the Android app, at least the main functions).** The
+pages are the same everywhere: the website (GitHub Pages, updated on every
+merge to main by `deploy`), the Android app and the iOS app (`www/`, copied
+by `scripts/build-www.mjs`; the iOS app needs `npx cap sync ios` and an
+Xcode build on the Mac after each merge). What differs:
+
+| Feature | Android app | iOS app | Website (Chrome / Safari) |
+|---|---|---|---|
+| Invite / join, talk, PTT / hands-free, ping, Morse, middle button, replay, voices, Sound sliders and tests, household over the internet | yes | yes (to check on the iPad) | yes |
+| Plays through (speaker choice) | AudioRoutePlugin | Earpiece / Speaker (audioSession) | Safari: Earpiece / Speaker; Chrome on a computer: output list; Chrome on Android: none |
+| Network badge (5G / Wi-Fi) | NetPlugin | none (hidden) | Wi-Fi / DATA where the browser says |
+| Floating talk button, phone button, phone-call pause | yes | no | no |
+| Household on Wi-Fi with no internet (LAN) | LanPlugin | no | no |
+| Updates | ⟳ + "Update to build N" | App Store / Xcode later (⟳ hidden) | ⟳ + "Update to 0.NN" |
+| Staying linked in the background | call service | not yet (CallKit later) | while the page is open |
+
+iPhone rules learnt: a page gets one microphone at a time (asking again
+cuts the call's), so the mic test borrows the call's microphone when it is
+open (`micIsOpen()`/`micRaw`); sound started long after a tap goes through
+Web Audio (`decodeAudioData`), not a media element. Test new features in
+WebKit (Safari) as well as Chrome; this cloud container has only Chromium,
+so iPhone checks are done on the Mac (simulator or the iPad).
 
 **Next, as discussed with the owner:**
 - Real-phone test of the household at home with no internet.

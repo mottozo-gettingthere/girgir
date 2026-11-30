@@ -354,6 +354,10 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **iPhone fixes** (Wi-Fi 0.80, 5G 0.26): the Sound microphone test no
+  longer cuts the call's microphone on an iPhone, and its playback works
+  there.
+
 - **Check for updates** (Wi-Fi 0.79, 5G 0.25): a small ⟳ beside the version
   checks right away; "✓ Latest" shows briefly if nothing is newer.
 
