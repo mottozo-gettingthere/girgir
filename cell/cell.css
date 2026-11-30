@@ -1572,3 +1572,138 @@ body:not([data-view="setup"]) .bar .bars { display: none; }
 #groupSheet .btn { flex: none; height: auto; min-height: 50px; }
 /* Pulse: the open tab fills the panel. */
 #viewLive:not(.morse-on) .stage .st-pane:not([hidden]) { flex: 1 1 0; height: auto; min-height: 0; }
+
+/* ---------- Ping fills the right side, shaped like its instrument (Wi-Fi 0.92, 5G 0.39) ---------- */
+#viewLive .console { align-items: stretch; }
+#viewLive .console .talk, #viewLive .console .side.left { align-self: center; }
+#viewLive .console .side.right { position: relative; align-self: stretch; display: flex; flex-direction: column; gap: 0; min-height: 168px; }
+#viewLive .console .side.right .ping-wrap { flex: 1 1 auto; display: flex; width: 100%; }
+#viewLive .console #pingBtn {
+  width: 100%; height: 100%; aspect-ratio: auto; border-radius: 24px; position: relative; overflow: hidden;
+  background: radial-gradient(120% 80% at 50% 30%, #1d2b30, #11191c); border: 1.5px solid rgba(79, 182, 163, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+#pingBtn > :not(.pz) { position: relative; z-index: 1; }
+#pingBtn .ping-ic { font-size: 30px; }
+#pingBtn #pingName { font-size: 13px; }
+#pingBtn.pressed { transform: scale(1.04); }
+.pz { position: absolute; inset: 0; display: flex; flex-direction: column; z-index: 0; pointer-events: none; }
+.pz i { flex: 1 1 0; position: relative; display: block; }
+/* An instrument: its name in a small tag at the top; the zones say the rest. */
+#pingBtn[data-kind]:not([data-kind="ping"]) { justify-content: flex-start; padding-top: 7px; gap: 0; }
+#pingBtn[data-kind]:not([data-kind="ping"]) .ping-ic { font-size: 20px; }
+#pingBtn[data-kind]:not([data-kind="ping"]) #pingName {
+  font-size: 9.5px; letter-spacing: 0.08em; padding: 1px 7px; border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55); color: #fff;
+}
+#pingBtn[data-kind]:not([data-kind="ping"]) #pingSub { display: none; }
+/* Piano: white keys, black keys between some. */
+#pingBtn[data-kind="piano"] { background: #e9e5dc; border-color: #bdb6a6; }
+#pingBtn[data-kind="piano"] .pz i { background: linear-gradient(90deg, #fbf9f4, #e2ddd2); border-bottom: 1px solid #a8a194; }
+#pingBtn[data-kind="piano"] .pz i:nth-child(2)::before,
+#pingBtn[data-kind="piano"] .pz i:nth-child(4)::before,
+#pingBtn[data-kind="piano"] .pz i:nth-child(5)::before {
+  content: ''; position: absolute; left: 0; width: 55%; top: -16%; height: 32%; z-index: 1;
+  background: linear-gradient(90deg, #2a2a2a, #111); border-radius: 0 4px 4px 0; box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+}
+/* Guitar: a wooden neck and six strings, thicker lower down. */
+#pingBtn[data-kind="guitar"] { background: linear-gradient(90deg, #5a3519, #8a5a2e 50%, #5a3519); border-color: #b07a40; }
+#pingBtn[data-kind="guitar"] .pz i::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px;
+  background: linear-gradient(#f3f3f3, #9a9a9a); box-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
+}
+#pingBtn[data-kind="guitar"] .pz i:nth-child(4)::after { height: 2px; }
+#pingBtn[data-kind="guitar"] .pz i:nth-child(5)::after { height: 2.5px; background: linear-gradient(#e2c79a, #8d6c3a); }
+#pingBtn[data-kind="guitar"] .pz i:nth-child(6)::after { height: 3px; background: linear-gradient(#e2c79a, #8d6c3a); }
+/* Marimba: rosewood bars, shorter towards the top. */
+#pingBtn[data-kind="marimba"] { background: #1a1410; border-color: #7a4a2a; }
+#pingBtn[data-kind="marimba"] .pz { padding: 30px 6px 6px; gap: 4px; }
+#pingBtn[data-kind="marimba"] .pz i { border-radius: 6px; background: linear-gradient(#b0643a, #6e3618); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+#pingBtn[data-kind="marimba"] .pz i:nth-child(1) { margin: 0 16px; }
+#pingBtn[data-kind="marimba"] .pz i:nth-child(2) { margin: 0 13px; }
+#pingBtn[data-kind="marimba"] .pz i:nth-child(3) { margin: 0 10px; }
+#pingBtn[data-kind="marimba"] .pz i:nth-child(4) { margin: 0 7px; }
+#pingBtn[data-kind="marimba"] .pz i:nth-child(5) { margin: 0 4px; }
+/* Trumpet: brass, ringed like valves. */
+#pingBtn[data-kind="trumpet"] { background: linear-gradient(90deg, #8a6418, #e8c25a 45%, #9a7020); border-color: #f0cf70; }
+#pingBtn[data-kind="trumpet"] .pz i { border-bottom: 1px solid rgba(90, 60, 10, 0.55); }
+#pingBtn[data-kind="trumpet"] .pz i::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff3c4, #b88a2a); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+/* Drums: hi-hat at the top, snare in the middle, the kick at the bottom. */
+#pingBtn[data-kind="drums"] { background: #111; border-color: #555; }
+#pingBtn[data-kind="drums"] .pz { padding: 28px 5px 5px; gap: 5px; }
+#pingBtn[data-kind="drums"] .pz i { border-radius: 14px; }
+#pingBtn[data-kind="drums"] .pz i:nth-child(1) { background: radial-gradient(circle at 50% 50%, #f6dc8a, #b8902a 60%, #6e5414); }
+#pingBtn[data-kind="drums"] .pz i:nth-child(2) { background: radial-gradient(circle, #f4f4f0 55%, #c9c9c2 70%, #7a1d1d 72%); }
+#pingBtn[data-kind="drums"] .pz i:nth-child(3) { background: radial-gradient(circle, #2c2c34 50%, #b02a2a 52%, #6a1414); }
+/* Clap and cowbell: warm or metal bands. */
+#pingBtn[data-kind="clap"] .pz i { background: linear-gradient(90deg, #6e4a2e, #9a6a44); border-bottom: 1px solid rgba(0, 0, 0, 0.35); }
+#pingBtn[data-kind="clap"] .pz i:nth-child(odd) { filter: brightness(1.12); }
+#pingBtn[data-kind="cowbell"] .pz i { background: linear-gradient(90deg, #5c6166, #b9bec2 45%, #6a6f74); border-bottom: 1px solid rgba(0, 0, 0, 0.4); }
+/* The ring that fills while Ping is held follows the pad's shape. */
+#viewLive .ping-wrap::before {
+  inset: -8px; border-radius: 30px; padding: 5px;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+#viewLive .ping-ripple { border-radius: 26px; }
+@keyframes ping-ripple { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.18); opacity: 0; } }
+/* ⏺ and ♫ sit in the free corners beside the talk button, clear of Ping. */
+#viewLive .ping-tools { position: absolute; inset: 0; pointer-events: none; display: block; }
+#viewLive .ping-tools .corner-q { position: absolute; left: -36px; pointer-events: auto; }
+#viewLive .ping-tools .kind-q { top: -4px; }
+#viewLive .ping-tools .rec-q { bottom: -4px; }
+/* A song: Ping glows when one of your notes is due. */
+#pingBtn.songmode { border-color: var(--tx); }
+#pingBtn.cue { box-shadow: 0 0 0 4px var(--tx), 0 0 30px rgba(240, 168, 48, 0.85); transform: scale(1.03); }
+#pingBtn.cue::after { content: ''; position: absolute; inset: 0; z-index: 2; background: rgba(240, 168, 48, 0.28); pointer-events: none; }
+
+/* Replay: NEW until played, and how long ago. */
+.replay-chip .rp-new {
+  font-style: normal; margin-left: 6px; padding: 0 5px; border-radius: 6px;
+  background: var(--tx); color: #1a1206; font: 800 9.5px/16px var(--mono); letter-spacing: 0.06em; vertical-align: 1px;
+}
+.replay-chip.fresh { border-color: var(--tx); box-shadow: 0 0 10px rgba(240, 168, 48, 0.45); }
+.replay-chip.rp-in { animation: rp-pop .5s ease; }
+@keyframes rp-pop { 0% { transform: scale(0.85); } 55% { transform: scale(1.08); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .replay-chip.rp-in { animation: none; } }
+
+/* A group song in Pulse: the tune coming and the words. */
+.song-lane {
+  position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; gap: 4px;
+  background: #0d1417; border-radius: 10px; padding: 4px 6px 6px;
+}
+.song-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.song-top b { font: 700 13px/1.2 var(--sans); color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
+.song-top span { font: 12px/1.2 var(--sans); color: var(--tx); flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.song-top .st-mini { flex: none; }
+#songCanvas { flex: 1 1 0; min-height: 40px; width: 100%; display: block; }
+.song-lyrics { flex: none; text-align: center; font: 600 19px/1.3 var(--sans); color: var(--muted); min-height: 2.6em; }
+.song-lyrics .sl-line.next { font-size: 14px; opacity: 0.55; }
+.song-lyrics span { transition: color .12s ease; }
+.song-lyrics span.mine { text-decoration: underline 2px rgba(240, 168, 48, 0.6); text-underline-offset: 4px; }
+.song-lyrics span.sung { color: var(--fg); }
+.song-lyrics span.now { color: var(--tx); text-shadow: 0 0 12px rgba(240, 168, 48, 0.6); }
+.st-pane[data-pane="music"] { position: relative; }
+
+/* The songs card. */
+.songs-head { display: flex; align-items: center; justify-content: space-between; }
+.songs-head .link { font: 600 15px/1 var(--sans); color: var(--rx); background: none; border: 0; cursor: pointer; padding: 6px 2px; }
+.gsong .gs-play, .gsong .gs-sing { width: 40px; height: 36px; font-size: 18px; }
+.song-ai { display: flex; gap: 8px; }
+.song-ai .btn { flex: 1 1 0; min-height: 46px; height: auto; }
+.song-text { width: 100%; box-sizing: border-box; min-height: 110px; resize: vertical; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); font: 13px/1.4 var(--mono); padding: 10px; }
+#songAddSheet .sheet-card { gap: 10px; }
+#songAddSheet .btn { flex: none; height: auto; min-height: 48px; }
+.song-steps li { font-size: 15px; }
+.song-open { width: 100%; margin-top: 6px; flex: none; height: auto; min-height: 46px; }
+/* Replays sit where the link line is, and take its place while shown. */
+#viewLive .replay-row { position: static; min-height: 32px; align-items: center; pointer-events: auto; }
+#viewLive .replay-row .replay-chip { margin-top: 0; max-width: calc(50% - 4px); }
+#viewLive .replay-row .replay-chip:only-child, #viewLive .replay-row .replay-chip:not([hidden]):first-child:has(+ [hidden]) { max-width: 100%; }
+#viewLive .linkline { min-height: 32px; }
+#viewLive:has(.replay-row .replay-chip:not([hidden])) .linkline { display: none; }
+#viewLive.morse-on .replay-row { display: none; }
+#viewLive .replay-row:not(:has(.replay-chip:not([hidden]))) { display: none; }

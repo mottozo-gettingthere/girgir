@@ -430,6 +430,12 @@
       <div class="st-pane" data-pane="clips"><div class="st-clips" id="stageClips"></div></div>
       <div class="st-pane" data-pane="music">
         <canvas id="stageMusic" aria-hidden="true"></canvas>
+        <!-- A group song while it plays: the tune coming (yours in amber) and the words. -->
+        <div class="song-lane" id="songLane" hidden>
+          <div class="song-top"><b id="songName"></b><span id="songPart"></span><button class="st-mini" id="btnSongStop" aria-label="Stop the song">&#9632;</button></div>
+          <canvas id="songCanvas" aria-hidden="true"></canvas>
+          <div class="song-lyrics" id="songLyrics" aria-live="off"></div>
+        </div>
         <div class="st-music-bar"><span id="musicCount">Tap Ping on an instrument (&#9835;) and the notes land here</span><button class="st-mini" id="btnMusicPlay" hidden aria-label="Play back">&#9654;</button><button class="st-mini" id="btnMusicSave" hidden aria-label="Save as a song">&#128190; Save</button><button class="st-mini" id="btnSongs" aria-label="Your songs">&#128214;</button><button class="st-mini" id="btnMusicClear" hidden aria-label="Clear">&#10005;</button></div>
       </div>
     </section>
@@ -472,6 +478,7 @@
       <button class="icon-btn" id="btnVoiceClose" aria-label="Close">&times;</button>
     </div>
     <div class="chips voice-chips" id="pingChips" role="radiogroup" aria-label="Ping button"></div>
+    <button class="btn song-open" id="btnSongsFromPing">&#127926; Play a song together</button>
     <p class="snd-hint">An instrument plays live on every phone: tap higher on Ping for a higher note. Tip: hold &#9835; and slide to pick one.</p>
   </div>
 </div>
@@ -499,7 +506,33 @@
       <h2>Songs</h2>
       <button class="icon-btn" id="btnSongsClose" aria-label="Close">&times;</button>
     </div>
+    <div class="songs-head"><span class="snd-label">&#127926; Play together</span><button class="link" id="btnSongAdd">+ Add a song</button></div>
+    <div class="songs" id="groupSongsList"></div>
+    <span class="snd-label">&#128190; Your Ping tunes</span>
     <div class="songs" id="songsList"></div>
+  </div>
+</div>
+
+<!-- Add a song: an AI chat writes the notes and words from Girgir's prompt. -->
+<div class="sheet" id="songAddSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Add a song">
+    <div class="sheet-head">
+      <h2>Add a song</h2>
+      <button class="icon-btn" id="btnSongAddClose" aria-label="Close">&times;</button>
+    </div>
+    <ul class="icon-list song-steps">
+      <li><span>&#9999;&#65039;</span><span>Type the song&#8217;s name</span></li>
+      <li><span>&#10024;</span><span><b>Ask Claude</b> (or copy the prompt into any AI chat)</span></li>
+      <li><span>&#128203;</span><span>Copy its answer, paste it below, Save</span></li>
+    </ul>
+    <input type="text" id="songAddName" class="house-name-in" maxlength="60" dir="auto" autocomplete="off" placeholder="Song name" aria-label="Song name">
+    <div class="song-ai">
+      <button class="btn primary" id="btnSongAskAi">&#10024; Ask Claude</button>
+      <button class="btn" id="btnSongCopy">Copy prompt</button>
+    </div>
+    <textarea id="songAddText" class="song-text" rows="5" spellcheck="false" placeholder="Paste the answer here (title:, bpm:, then notes like C4-1:Twin-)" aria-label="The song's notes"></textarea>
+    <p class="snd-hint" id="songAddNote" aria-live="polite"></p>
+    <button class="btn primary" id="btnSongSave">Save</button>
   </div>
 </div>
 
@@ -514,7 +547,6 @@
       <button class="chip" id="sharePhoto"><span class="chip-ic">&#128444;&#65039;</span><b>Photo</b></button>
       <button class="chip" id="shareVideo"><span class="chip-ic">&#127916;</span><b>Video</b></button>
       <button class="chip" id="shareLoc"><span class="chip-ic">&#128205;</span><b>Location</b></button>
-      <button class="chip" id="shareText"><span class="chip-ic">&#9997;&#65039;</span><b>Text</b></button>
       <button class="chip" id="shareVoice"><span class="chip-ic">&#127897;&#65039;</span><b>Voice note</b></button>
       <button class="chip soon" disabled><span class="chip-ic">&#128225;</span><b>Live location</b><small>soon</small></button>
       <button class="chip soon" disabled><span class="chip-ic">&#128100;</span><b>Contact</b><small>soon</small></button>

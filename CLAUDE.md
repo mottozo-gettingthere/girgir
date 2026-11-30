@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 91).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 92).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 38, shown "5G 0.38"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 39, shown "5G 0.39"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -839,6 +839,55 @@ From the owner's screen recording (S23 Ultra, about 412 × 800):
   (`g.icon`, `GROUP_ICONS`) and colour (`g.color`, `GROUP_COLORS`) kept on
   this phone only, Leave. The No internet screen's list shows them too.
   Tested: renamed to Home, linked again, the other phone took the name.
+
+**Songs together, Ping pad, replays marked (Wi-Fi 0.92, 5G 0.39).**
+- **Group songs** (song section after `openSongs`, both `app.js`): songs are
+  text, `title:`, `bpm:`, then `NOTE-BEATS:syllable` items (`C4-1:Twin-`,
+  `R-1` a rest; a syllable ending in `-` joins the next; `,.;!?` end a
+  lyric line); `songParse` skips anything else, so a chatty AI answer
+  works. Notes are kept as `[semitones from C4 | null, beats, syllable]`.
+  Built in (`SONGS_BUILTIN`, public domain only): Twinkle, Happy Birthday,
+  Jingle Bells, Frère Jacques, Ode to Joy (Schiller's German), Mary Had a
+  Little Lamb, Row Row Row. Added songs in `girgir-songbook` (in
+  `SHARED_KEEP_KEYS`, up to 40).
+- `songStart(song, mode)` sends `{t: 'song', id, name, bpm, notes, k, mode,
+  of, part, in: 3200}` to each directly open link with its own `part`
+  (this phone 0, then the pair link, then extras); not relayed, so in a
+  Wi-Fi hub tree only phones linked to the starter take part. `songParts`
+  deals the song's pitches out low to high (handbell style); more phones
+  than pitches: the rest sing. `songMsg` checks everything (`songClean`).
+  `songBegin` starts after `in` ms with three count-in ticks; mode `play`:
+  Ping gets `.songmode`, `.cue` while one of your notes is within ±0.3
+  beat, and a tap (`songTap`) plays your note nearest the beat (window
+  −0.75 to +0.6 beat), sent as `{t: 'note', k, n, s}` (`s` the exact pitch;
+  `n` the nearest pentatonic step for older phones); `songHeard(s)` marks
+  others' notes. Mode `sing`: every phone plays the whole tune itself.
+  `{t: 'songstop', id}` stops it everywhere; End stops it (`clearReplay`).
+  The lane (`#songLane` over the Music pane: `#songCanvas`, `#songLyrics`,
+  `songFrame`) shows 7 beats, yours amber with the note name.
+- `playInstrument(kind, n, who, me, semi)`: `semi` overrides the
+  pentatonic step (semitones from the instrument's base).
+- Add a song (`#songAddSheet`): ✨ Ask Claude opens
+  `https://claude.ai/new?q=<prompt>` (and copies it), Copy prompt for any
+  AI chat (`songPrompt(name)`), paste the answer, Save. No API key: an
+  in-app AI call would need a key through the Worker and costs per use
+  (owner to decide).
+- **Ping pad**: `#pingBtn` fills the right column (`.side.right` stretches;
+  24 px corners), `data-kind` and a `.pz` of zones (6, drums 3) styled per
+  instrument (piano keys, guitar strings, marimba bars, brass, drum pads,
+  clap, cowbell); top = highest, as before. The hold ring and ripple
+  follow the rounded shape. ⏺ and ♫ (`.ping-tools`) sit in the free
+  corners beside the talk button (`left: -36px`). Name clash learnt: a
+  `.pop` class is the pop-up card's, so the chip's bounce is `.rp-in`.
+- **Replay chip**: `lastMsg.at`, `fresh` (NEW until played), age
+  (`replayAge`: now, 25 s ago, 3 min ago, then the clock), refreshed every
+  5 s; a bounce when a new one lands. The replay row is moved after
+  `.linkline` and takes its place while shown.
+- Share: the Text chip is gone (Chat).
+- Tested in Chrome with two phones: Twinkle split C E G / D F A, both
+  tapping on cue, each lit the other's notes, words followed; Sing along
+  on both; Stop from the other phone ended it on both; a pasted answer
+  with chat text around it parsed; no overflow at 412 × 800 and 360 × 690.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

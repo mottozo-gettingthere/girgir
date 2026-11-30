@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 91;
+const APP_VERSION = 92;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -31,7 +31,7 @@ const LAST_KEY = 'girgir-last';
    hold no call data. Without them every launch in this mode forgot them. */
 const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
-  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt'];
+  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
    this storage. Its keys start with this and are left alone. */
@@ -195,6 +195,7 @@ function goBack() {
   if ($('voiceSheet') && !$('voiceSheet').hidden) { $('voiceSheet').hidden = true; return true; }
   if ($('shareSheet') && !$('shareSheet').hidden) { $('shareSheet').hidden = true; return true; }
   if ($('profileSheet') && !$('profileSheet').hidden) { $('profileSheet').hidden = true; return true; }
+  if ($('songAddSheet') && !$('songAddSheet').hidden) { $('songAddSheet').hidden = true; return true; }
   if ($('songsSheet') && !$('songsSheet').hidden) { $('songsSheet').hidden = true; return true; }
   const askOpen = document.querySelector('.ask-sheet');
   if (askOpen) { askOpen.remove(); return true; }
@@ -1575,7 +1576,8 @@ function wireChannel(channel) {
       updateStatus();
       if (extras.length) { sendMicState(); renderGroup(); }
     }
-    else if (m.t === 'note') { noteGlow(primaryCircleId(m), String(m.k || '')); playInstrument(String(m.k || ''), Number(m.n) || 0, cleanList(m.from) || peerName || 'They'); }
+    else if (m.t === 'note') { noteGlow(primaryCircleId(m), String(m.k || '')); playInstrument(String(m.k || ''), Number(m.n) || 0, cleanList(m.from) || peerName || 'They', false, typeof m.s === 'number' ? m.s : undefined); songHeard(m.s); }
+    else if (m.t === 'song' || m.t === 'songstop') songMsg(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'loc') takeShared(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'txt') takeText(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, cleanList(m.from) || peerName || 'They');
@@ -3455,7 +3457,8 @@ function wireExtra(x) {
     }
     else if (m.t === 'name') { x.name = cleanName(m.name); renderGroup(); sendRoster(); }
     else if (m.t === 'hb') sendTo(x, { t: 'hbr', ts: m.ts });
-    else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); playInstrument(String(m.k || ''), Number(m.n) || 0, who); }
+    else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); playInstrument(String(m.k || ''), Number(m.n) || 0, who, false, typeof m.s === 'number' ? m.s : undefined); songHeard(m.s); }
+    else if (m.t === 'song' || m.t === 'songstop') songMsg(m, who);
     else if (m.t === 'loc') takeShared(m, who);
     else if (m.t === 'txt') takeText(m, who);
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, who);
@@ -5066,7 +5069,8 @@ const CALL_HELP = [
   ['\u{1F3B9}', 'Ping instruments', '\u266B turns Ping into piano, drums and more, live on every phone (hold \u266B and slide to pick). Tap higher for higher notes.'],
   ['\u23FA', 'Record', 'A voice note with your voice effect; it shows in Pulse \u203a Clips.'],
   ['\u2022\u2013', 'The middle button', 'A Morse key: tap = dot, hold = dash. Swipe it up for the Morse screen, where it talks.'],
-  ['\u21BB', 'Replay', 'Hear the last message again. \u21BB Mine plays your own, voice and all.'],
+  ['\u21BB', 'Replay', 'Hear the last message again (NEW until you play it, and how long ago). \u21BB Mine plays your own, voice and all.'],
+  ['\u{1F3B6}', 'Songs together', 'Pulse \u203a Music \u203a \u{1F4D6} (or \u266B): \u{1F514} each phone plays its notes when Ping lights up; \u{1F3A4} sing along with the words.'],
   ['\u{1F50A}', 'Sound', 'Microphone and speaker on or off, levels, tests, and where it plays.'],
   ['\u{1F504}', 'Relink', 'Top right: a QR code or link that brings someone back.'],
   ['\u2795', '+ Person', 'Invite someone into this call.'],
@@ -5392,6 +5396,7 @@ if ($('btnSpkOff')) $('btnSpkOff').onclick = () => {
    Long open-mic stretches (hands-free) are not kept. */
 var REPLAY_KEY = 'girgir-replay';
 var REPLAY_MAX_MS = 60000;
+var replaySeq = 0, replayAgeTimer = 0;
 var rec = null, recSkip = '', lastMsg = null, replayEl = null, ownRec = null, lastOwn = null, replaying = '';
 function replayOn() { return prefGet(REPLAY_KEY, '1') === '1'; }
 function replayWatch() {
@@ -5426,8 +5431,9 @@ function finishRec(drop) {
   r.mr.onstop = () => {
     if (drop || ms < 500 || !r.chunks.length) return;
     if (lastMsg) URL.revokeObjectURL(lastMsg.url);
-    lastMsg = { url: URL.createObjectURL(new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' })), who: r.who, ms };
+    lastMsg = { url: URL.createObjectURL(new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' })), who: r.who, ms, at: Date.now(), fresh: true, n: ++replaySeq };
     paintReplay();
+    replayFlash();
   };
   try { r.mr.stop(); } catch (e) { /* already stopped */ }
 }
@@ -5465,8 +5471,13 @@ function paintReplay() {
     b.hidden = !lastMsg || !on;
     if (lastMsg) {
       const secs = Math.max(1, Math.round(lastMsg.ms / 1000));
-      b.textContent = (replaying === 'them' ? '\u25a0 Stop' : '\u21bb Replay') + (lastMsg.who ? ' ' + lastMsg.who : '') + ' \u00b7 ' + secs + ' s';
+      /* Which message this is: NEW until played, and how long ago it came
+         (two messages of the same length otherwise look the same). */
+      b.textContent = (replaying === 'them' ? '\u25a0 Stop' : '\u21bb Replay') + (lastMsg.who ? ' ' + lastMsg.who : '') + ' \u00b7 ' + secs + ' s \u00b7 ' + replayAge(lastMsg.at);
+      if (lastMsg.fresh) { const nw = document.createElement('i'); nw.className = 'rp-new'; nw.textContent = 'NEW'; b.append(nw); }
+      b.classList.toggle('fresh', !!lastMsg.fresh);
       b.classList.toggle('playing', replaying === 'them');
+      b.setAttribute('aria-label', (lastMsg.fresh ? 'New message. ' : '') + 'Replay ' + (lastMsg.who || 'the last message') + ', ' + secs + ' seconds, ' + replayAge(lastMsg.at));
     }
   }
   const m = $('btnReplayMe');
@@ -5480,7 +5491,22 @@ function paintReplay() {
     }
   }
 }
+function replayAge(at) {
+  const s = Math.round((Date.now() - (at || Date.now())) / 1000);
+  if (s < 10) return 'now';
+  if (s < 60) return s + ' s ago';
+  if (s < 3600) return Math.floor(s / 60) + ' min ago';
+  return new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+/* A new message: the chip pops once, and its age keeps itself up to date. */
+function replayFlash() {
+  const b = $('btnReplay');
+  if (b) { b.classList.remove('rp-in'); void b.offsetWidth; b.classList.add('rp-in'); }
+  clearInterval(replayAgeTimer);
+  replayAgeTimer = setInterval(() => { if (!lastMsg) { clearInterval(replayAgeTimer); return; } paintReplay(); }, 5000);
+}
 function clearReplay() {
+  if (typeof songEnd === 'function') songEnd(false);
   if (rec) finishRec(true);
   if (ownRec) ownRecStop(true);
   if (replayEl) { replayEl.pause(); replayEl = null; }
@@ -5493,6 +5519,7 @@ function clearReplay() {
 }
 function playClip(which) {
   const clip = which === 'me' ? lastOwn : lastMsg;
+  if (clip && which === 'them') clip.fresh = false;
   if (replayEl) {
     replayEl.pause();
     replayEl = null;
@@ -5514,6 +5541,12 @@ function playClip(which) {
     requestAnimationFrame(clipProgress);
   }).catch(() => { replayEl = null; replaying = ''; paintReplay(); });
 }
+/* The replay chips live in the link line's place (that line is the least
+   needed thing on the call screen), so they never cover the circles. */
+(function () {
+  const ll = document.querySelector('#viewLive .linkline'), rr = document.querySelector('#viewLive .replay-row');
+  if (ll && rr) ll.after(rr);
+})();
 if ($('btnReplay')) $('btnReplay').onclick = () => playClip('them');
 if ($('btnReplayMe')) $('btnReplayMe').onclick = () => playClip('me');
 if ($('togReplay')) {
@@ -5726,7 +5759,7 @@ function renderClips() {
   if (!box) return;
   box.innerHTML = '';
   const rows = [];
-  if (lastMsg) rows.push({ kind: 'them', clip: lastMsg, label: lastMsg.who || 'Them' });
+  if (lastMsg) rows.push({ kind: 'them', clip: lastMsg, label: (lastMsg.who || 'Them') + ' \u00b7 ' + replayAge(lastMsg.at) + (lastMsg.fresh ? ' \u00b7 NEW' : '') });
   if (lastOwn) rows.push({ kind: 'me', clip: lastOwn, label: 'Mine' + (lastOwn.voice && lastOwn.voice !== 'off' ? ' ' + voiceInfo(lastOwn.voice).face : '') });
   rows.forEach(r => {
     const row = document.createElement('button');
@@ -6041,7 +6074,6 @@ if ($('mediaPick')) $('mediaPick').onchange = async () => {
   openShare(false);
   for (const f of files) await sendMedia(f, f.name);
 };
-if ($('shareText')) $('shareText').onclick = () => { openShare(false); stg.pinnedAt = Date.now(); stageShow('chat'); setTimeout(() => $('chatIn').focus(), 50); };
 if ($('shareVoice')) $('shareVoice').onclick = () => { openShare(false); recToggle(); };
 
 /* A small question card: two buttons, or a box to type in. */
@@ -6341,11 +6373,38 @@ function openSongs(on) {
   if (!sh) return;
   sh.hidden = !on;
   if (!on) return;
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  /* Group songs: everyone plays a part, or everyone sings along. */
+  const gbox = $('groupSongsList');
+  if (gbox) {
+    gbox.innerHTML = '';
+    const mineList = songbookLoad();
+    songsAll().forEach(s => {
+      const row = mk('div', 'st-clip song gsong');
+      const beats = s.notes.reduce((a, x) => a + x[1], 0);
+      const play = mk('button', 'st-mini gs-play', '\u{1F514}');
+      play.setAttribute('aria-label', 'Play ' + s.name + ' together: each phone plays some of the notes');
+      play.title = 'Play together';
+      play.onclick = () => songStart(s, 'play');
+      const sing = mk('button', 'st-mini gs-sing', '\u{1F3A4}');
+      sing.setAttribute('aria-label', 'Sing ' + s.name + ' along: the tune plays and the words light up');
+      sing.title = 'Sing along';
+      sing.onclick = () => songStart(s, 'sing');
+      row.append(mk('span', 'st-clip-ic', s.builtIn ? '\u{1F3B6}' : '✨'), mk('b', null, s.name), mk('small', null, Math.round(beats * 60 / s.bpm) + ' s'), play, sing);
+      if (!s.builtIn) {
+        const del = mk('button', 'st-mini', '✕');
+        del.setAttribute('aria-label', 'Delete ' + s.name);
+        del.onclick = () => { const l = songbookLoad(); const i = l.findIndex(x => x.name === s.name && x.notes.length === s.notes.length); if (i >= 0) { l.splice(i, 1); songbookKeep(l); } openSongs(true); };
+        row.append(del);
+      }
+      gbox.append(row);
+    });
+    if (!mineList.length) gbox.append(mk('p', 'st-empty', '\u{1F514} each phone plays its notes when Ping lights up. \u{1F3A4} plays the tune with the words to sing.'));
+  }
   const box = $('songsList');
   box.innerHTML = '';
   const list = songsLoad();
-  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-  if (!list.length) box.append(mk('p', 'st-empty', 'No songs yet. Play Ping on an instrument, then \u{1F4BE} Save in Music.'));
+  if (!list.length) box.append(mk('p', 'st-empty', 'Play Ping on an instrument, then \u{1F4BE} Save in Music.'));
   list.forEach((s, i) => {
     const row = mk('div', 'st-clip song');
     const len = s.notes.length ? Math.round(s.notes[s.notes.length - 1][0] / 1000) : 0;
@@ -6365,6 +6424,385 @@ function openSongs(on) {
 if ($('btnSongs')) $('btnSongs').onclick = () => openSongs(true);
 if ($('btnSongsClose')) $('btnSongsClose').onclick = () => openSongs(false);
 if ($('songsSheet')) $('songsSheet').addEventListener('click', e => { if (e.target === $('songsSheet')) openSongs(false); });
+
+/* ----- Group songs: a tune played together, or sung along (Wi-Fi 0.92, 5G 0.39) -----
+   Like a handbell choir: whoever starts a song splits its notes between the
+   phones in the call by pitch, so each phone owns a few notes. Every phone
+   shows the tune coming (its own notes in amber), Ping lights up when one
+   of yours is due, and a tap on Ping plays it, on every phone. "Sing along"
+   instead plays the whole tune quietly on every phone with the words lit
+   up, karaoke style. Songs are text (NOTE-BEATS:syllable), so new ones can
+   be written by any AI chat from a prompt Girgir copies; the ones built in
+   are old songs free for anyone to use. */
+const SONG_NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const SONG_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const SONGBOOK_KEY = 'girgir-songbook';
+const SONG_MAX_NOTES = 400;
+const SONGS_BUILTIN = [
+  `title: Twinkle Twinkle Little Star
+bpm: 100
+C4-1:Twin- C4-1:kle G4-1:twin- G4-1:kle A4-1:lit- A4-1:tle G4-2:star, F4-1:how F4-1:I E4-1:won- E4-1:der D4-1:what D4-1:you C4-2:are. G4-1:Up G4-1:a- F4-1:bove F4-1:the E4-1:world E4-1:so D4-2:high, G4-1:like G4-1:a F4-1:dia- F4-1:mond E4-1:in E4-1:the D4-2:sky. C4-1:Twin- C4-1:kle G4-1:twin- G4-1:kle A4-1:lit- A4-1:tle G4-2:star, F4-1:how F4-1:I E4-1:won- E4-1:der D4-1:what D4-1:you C4-2:are.`,
+  `title: Happy Birthday
+bpm: 120
+G3-0.75:Hap- G3-0.25:py A3-1:birth- G3-1:day C4-1:to B3-2:you, G3-0.75:hap- G3-0.25:py A3-1:birth- G3-1:day D4-1:to C4-2:you, G3-0.75:hap- G3-0.25:py G4-1:birth- E4-1:day C4-1:dear B3-1:Gir- A3-2:gir, F4-0.75:hap- F4-0.25:py E4-1:birth- C4-1:day D4-1:to C4-3:you!`,
+  `title: Jingle Bells
+bpm: 140
+E4-1:Jin- E4-1:gle E4-2:bells, E4-1:jin- E4-1:gle E4-2:bells, E4-1:jin- G4-1:gle C4-1.5:all D4-0.5:the E4-4:way. F4-1:Oh F4-1:what F4-1.5:fun F4-0.5:it F4-1:is E4-1:to E4-1:ride E4-0.5:in E4-0.5:a E4-1:one D4-1:horse D4-1:o- E4-1:pen D4-2:sleigh, G4-2:hey! E4-1:Jin- E4-1:gle E4-2:bells, E4-1:jin- E4-1:gle E4-2:bells, E4-1:jin- G4-1:gle C4-1.5:all D4-0.5:the E4-4:way. F4-1:Oh F4-1:what F4-1:fun F4-1:it F4-1:is E4-1:to E4-1:ride E4-0.5:in E4-0.5:a G4-1:one G4-1:horse F4-1:o- D4-1:pen C4-4:sleigh!`,
+  `title: Frère Jacques (Are You Sleeping)
+bpm: 110
+C4-1:Are D4-1:you E4-1:sleep- C4-1:ing, C4-1:are D4-1:you E4-1:sleep- C4-1:ing, E4-1:Bro- F4-1:ther G4-2:John? E4-1:Bro- F4-1:ther G4-2:John? G4-0.5:Morn- A4-0.5:ing G4-0.5:bells F4-0.5:are E4-1:ring- C4-1:ing, G4-0.5:morn- A4-0.5:ing G4-0.5:bells F4-0.5:are E4-1:ring- C4-1:ing. C4-1:Ding G3-1:dang C4-2:dong, C4-1:ding G3-1:dang C4-2:dong.`,
+  `title: Ode to Joy
+bpm: 112
+E4-1:Freu- E4-1:de, F4-1:schö- G4-1:ner G4-1:Göt- F4-1:ter- E4-1:fun- D4-1:ken, C4-1:Toch- C4-1:ter D4-1:aus E4-1:E- E4-1.5:ly- D4-0.5:si- D4-2:um, E4-1:wir E4-1:be- F4-1:tre- G4-1:ten G4-1:feu- F4-1:er- E4-1:trun- D4-1:ken, C4-1:himm- C4-1:li- D4-1:sche, E4-1:dein D4-1.5:Hei- C4-0.5:lig- C4-2:tum!`,
+  `title: Mary Had a Little Lamb
+bpm: 110
+E4-1:Ma- D4-1:ry C4-1:had D4-1:a E4-1:lit- E4-1:tle E4-2:lamb, D4-1:lit- D4-1:tle D4-2:lamb, E4-1:lit- G4-1:tle G4-2:lamb. E4-1:Ma- D4-1:ry C4-1:had D4-1:a E4-1:lit- E4-1:tle E4-1:lamb, E4-1:its D4-1:fleece D4-1:was E4-1:white D4-1:as C4-4:snow.`,
+  `title: Row, Row, Row Your Boat
+bpm: 100
+C4-1.5:Row, C4-1.5:row, C4-1:row D4-0.5:your E4-1.5:boat, E4-1:gent- D4-0.5:ly E4-1:down F4-0.5:the G4-3:stream. C5-0.5:Mer- C5-0.5:ri- C5-0.5:ly, G4-0.5:mer- G4-0.5:ri- G4-0.5:ly, E4-0.5:mer- E4-0.5:ri- E4-0.5:ly, C4-0.5:mer- C4-0.5:ri- C4-0.5:ly, G4-1:life F4-0.5:is E4-1:but D4-0.5:a C4-3:dream.`
+];
+function songNoteName(s) { return SONG_NAMES[((s % 12) + 12) % 12]; }
+/* Text to a song: "title:", "bpm:", then NOTE-BEATS:syllable items. Anything
+   it cannot read is skipped, so a chatty AI reply still works. */
+function songParse(text) {
+  const t = String(text || '');
+  const title = (t.match(/title\s*:\s*(.+)/i) || [])[1];
+  const bpm = Number((t.match(/bpm\s*:\s*(\d+(?:\.\d+)?)/i) || [])[1]) || 100;
+  const notes = [];
+  t.replace(/(?:^|\s)(R|[A-Ga-g][#b♯♭]?\d)(?:-(\d+(?:\.\d+)?|\.\d+))?(?::(\S+))?(?=\s|$)/g, (all, n, b, syl) => {
+    if (notes.length >= SONG_MAX_NOTES) return all;
+    let s = null;
+    if (!/^r$/i.test(n)) {
+      const m = n.match(/^([A-Ga-g])([#b♯♭]?)(\d)$/);
+      if (!m) return all;
+      s = SONG_NOTE[m[1].toUpperCase()] + (m[2] === '#' || m[2] === '♯' ? 1 : m[2] ? -1 : 0) + (Number(m[3]) - 4) * 12;
+      if (s < -24 || s > 36) return all;
+    }
+    const beats = Math.max(0.125, Math.min(8, Number(b) || 1));
+    notes.push([s, beats, cleanText(syl || '').slice(0, 16)]);
+    return all;
+  });
+  if (!notes.some(x => x[0] !== null)) return null;
+  return { name: clipText(cleanText(title || 'New song'), 40, 80).trim() || 'New song', bpm: Math.max(40, Math.min(220, bpm)), notes };
+}
+/* A song that came over the call: checked like anything else from outside. */
+function songClean(m) {
+  if (!m || !Array.isArray(m.notes) || !m.notes.length || m.notes.length > SONG_MAX_NOTES) return null;
+  const notes = [];
+  for (const x of m.notes) {
+    if (!Array.isArray(x)) return null;
+    const s = x[0] === null ? null : Math.round(Number(x[0]));
+    if (s !== null && !(s >= -24 && s <= 36)) return null;
+    notes.push([s, Math.max(0.125, Math.min(8, Number(x[1]) || 1)), cleanText(String(x[2] || '')).slice(0, 16)]);
+  }
+  return { name: clipText(cleanText(String(m.name || 'Song')), 40, 80).trim() || 'Song', bpm: Math.max(40, Math.min(220, Number(m.bpm) || 100)), notes };
+}
+function songbookLoad() {
+  try { const l = JSON.parse(localStorage.getItem(SONGBOOK_KEY) || '[]'); return Array.isArray(l) ? l.map(songClean).filter(Boolean) : []; } catch (e) { return []; }
+}
+function songbookKeep(list) {
+  try { localStorage.setItem(SONGBOOK_KEY, JSON.stringify(list.slice(0, 40))); return true; } catch (e) { toast('No room to save on this phone', 3000); return false; }
+}
+function songsAll() { return SONGS_BUILTIN.map(songParse).filter(Boolean).map(s => Object.assign(s, { builtIn: true })).concat(songbookLoad()); }
+/* The instrument a song is played on: Ping's, if it plays notes; else piano. */
+function songInstrument() {
+  const k = pingKindInfo(pingKind);
+  return k.base ? k.id : 'piano';
+}
+/* The nearest of Ping's six notes to a pitch, for phones from before songs. */
+function songPentaIndex(s) {
+  const r = ((s % 12) + 12) % 12;
+  let best = 0;
+  PENTA.forEach((p, i) => { if (Math.abs(p - r) < Math.abs(PENTA[best] - r)) best = i; });
+  return best;
+}
+
+var songRun = null, songSeq = 0;
+/* Who plays which pitch: the song's pitches low to high, dealt out in turn. */
+function songParts(song, of) {
+  const pitches = [...new Set(song.notes.map(x => x[0]).filter(s => s !== null))].sort((a, b) => a - b);
+  const owner = {};
+  const n = Math.max(1, Math.min(of, pitches.length));
+  pitches.forEach((p, i) => { owner[p] = i % n; });
+  return owner;
+}
+/* Start a song for everyone in the call. Each linked phone is told its part
+   (a part each, this phone first); "sing" needs no parts. */
+function songStart(song, mode) {
+  audio();
+  const links = [];
+  if (primaryUp()) links.push(null);
+  extras.forEach(x => { if (x.joined && x.dc && x.dc.readyState === 'open') links.push(x); });
+  const of = 1 + links.length;
+  const k = songInstrument();
+  const id = Date.now().toString(36) + (++songSeq);
+  const base = { t: 'song', id, name: song.name, bpm: song.bpm, notes: song.notes, k, mode, of, in: 3200, from: myName };
+  links.forEach((x, i) => {
+    const m = Object.assign({}, base, { part: i + 1 });
+    if (x) sendTo(x, m); else sendCtl(m);
+  });
+  openSongs(false);
+  songBegin(song, { id, k, mode, part: 0, of, delay: 3200, by: 'You' });
+}
+function songMsg(m, who) {
+  if (m.t === 'songstop') { if (songRun && songRun.id === String(m.id || '')) songEnd(true, who + ' stopped the song'); return; }
+  const song = songClean(m);
+  if (!song) return;
+  const k = PING_KINDS.find(x => x.id === m.k && x.base) ? m.k : 'piano';
+  const of = Math.max(1, Math.min(32, Number(m.of) || 1));
+  const part = Math.max(0, Math.min(of - 1, Number(m.part) || 0));
+  audio();
+  songBegin(song, { id: String(m.id || ''), k, mode: m.mode === 'sing' ? 'sing' : 'play', part, of, delay: Math.max(800, Math.min(6000, Number(m.in) || 3000)), by: who });
+}
+function songBegin(song, o) {
+  songEnd(false);
+  const beatMs = 60000 / song.bpm;
+  const starts = [];
+  let b = 0;
+  song.notes.forEach(x => { starts.push(b); b += x[1]; });
+  const owner = songParts(song, o.of);
+  const mine = new Set();
+  if (o.mode === 'play') song.notes.forEach((x, i) => { if (x[0] !== null && owner[x[0]] === o.part) mine.add(i); });
+  /* The words: lines end after , . ; ! ? and syllables ending in - join. */
+  const lineOf = [], lines = [[]];
+  song.notes.forEach((x, i) => {
+    lineOf.push(lines.length - 1);
+    if (x[2]) { lines[lines.length - 1].push(i); if (/[,.;!?]$/.test(x[2]) && i < song.notes.length - 1) lines.push([]); }
+  });
+  songRun = {
+    id: o.id, song, k: o.k, mode: o.mode, part: o.part, of: o.of, by: o.by,
+    beatMs, starts, total: b, mine, played: new Set(), heard: new Set(), lineOf, lines,
+    t0: performance.now() + o.delay, timers: [], raf: 0, done: false, hits: 0, lineShown: -1
+  };
+  /* Sing along: the tune plays itself, quietly, on every phone. */
+  if (o.mode === 'sing') {
+    song.notes.forEach((x, i) => {
+      if (x[0] === null) return;
+      songRun.timers.push(setTimeout(() => { playInstrument(o.k, songPentaIndex(x[0]), undefined, false, x[0]); if (songRun) songRun.heard.add(i); }, o.delay + starts[i] * beatMs));
+    });
+  }
+  /* A count-in: three soft ticks before the first note. */
+  [3, 2, 1].forEach(n => {
+    const at = o.delay - n * beatMs;
+    if (at > 0) songRun.timers.push(setTimeout(() => songTick(n === 1), at));
+  });
+  songRun.timers.push(setTimeout(() => songEnd(true), o.delay + b * beatMs + 1800));
+  const lane = $('songLane');
+  if (lane) lane.hidden = false;
+  if ($('songName')) $('songName').textContent = song.name;
+  const pitches = [...new Set([...mine].map(i => song.notes[i][0]))].sort((a, c) => a - c);
+  if ($('songPart')) {
+    $('songPart').textContent = o.mode === 'sing'
+      ? '\u{1F3A4} Sing along' + (mode === 'hold' ? ': hold talk to sing' : '')
+      : pitches.length ? 'Your notes: ' + pitches.map(songNoteName).join(' ') + ' · tap Ping when lit' : '\u{1F3A4} No notes for you: sing!';
+  }
+  ui.ping.classList.toggle('songmode', o.mode === 'play' && mine.size > 0);
+  stg.pinnedAt = Date.now();
+  stageShow('music');
+  if (o.by && o.by !== 'You') toast('\u{1F3B6} ' + o.by + ' started ' + song.name, 2600);
+  songRun.raf = requestAnimationFrame(songFrame);
+}
+function songTick(last) {
+  const ctx = audio();
+  if (!ctx || speakerOff) return;
+  const t = ctx.currentTime + 0.005, o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.value = last ? 1320 : 990;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.18, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(t); o.stop(t + 0.1);
+}
+function songEnd(show, why) {
+  const r = songRun;
+  if (!r) return;
+  songRun = null;
+  r.timers.forEach(clearTimeout);
+  cancelAnimationFrame(r.raf);
+  ui.ping.classList.remove('songmode', 'cue');
+  updatePingBtn();
+  const lane = $('songLane');
+  if (!lane) return;
+  if (show && !why && r.mode === 'play' && r.mine.size) {
+    if ($('songPart')) $('songPart').textContent = '\u{1F389} Well played! ' + r.hits + ' of ' + r.mine.size + ' notes';
+    setTimeout(() => { if (!songRun) lane.hidden = true; }, 3500);
+  } else {
+    lane.hidden = true;
+    if (why) toast(why, 2200);
+  }
+}
+/* A tap on Ping during a song plays this phone's note nearest the beat. */
+function songTap() {
+  const r = songRun;
+  if (!r) return;
+  const b = (performance.now() - r.t0) / r.beatMs;
+  let best = -1, gap = 1e9;
+  r.mine.forEach(i => {
+    if (r.played.has(i)) return;
+    const d = b - r.starts[i];
+    if (d < -0.75 || d > Math.max(0.6, r.song.notes[i][1] * 0.8)) return;
+    if (Math.abs(d) < gap) { gap = Math.abs(d); best = i; }
+  });
+  pingRipple('note');
+  if (best < 0) return;
+  r.played.add(best);
+  if (gap < 0.35) r.hits++;
+  const s = r.song.notes[best][0];
+  const n = songPentaIndex(s);
+  playInstrument(r.k, n, 'You', true, s);
+  noteGlow('', r.k, true);
+  if (anyLinkOpen()) sendAll({ t: 'note', k: r.k, n, s });
+}
+/* Someone else's note: light it up in the lane. */
+function songHeard(s) {
+  const r = songRun;
+  if (!r || typeof s !== 'number') return;
+  const b = (performance.now() - r.t0) / r.beatMs;
+  let best = -1, gap = 1e9;
+  r.song.notes.forEach((x, i) => {
+    if (x[0] !== s || r.heard.has(i) || r.mine.has(i)) return;
+    const d = Math.abs(b - r.starts[i]);
+    if (d < 2 && d < gap) { gap = d; best = i; }
+  });
+  if (best >= 0) r.heard.add(best);
+}
+function songFrame() {
+  const r = songRun;
+  if (!r) return;
+  r.raf = requestAnimationFrame(songFrame);
+  const c = $('songCanvas');
+  if (!c || c.offsetParent === null) return;
+  const { w, h, d } = fitCanvas(c);
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, w, h);
+  const b = (performance.now() - r.t0) / r.beatMs;
+  const ppb = w / 7, nowX = w * 0.2;
+  const ss = r.song.notes.map(x => x[0]).filter(s => s !== null);
+  const lo = Math.min(...ss), hi = Math.max(...ss);
+  const top = 6 * d, bot = h - 6 * d;
+  const yOf = s => hi === lo ? (top + bot) / 2 : bot - (s - lo) / (hi - lo) * (bot - top);
+  const bh = Math.max(6 * d, Math.min(14 * d, (bot - top) / Math.max(4, hi - lo + 1) * 1.6));
+  /* The "now" line. */
+  g.fillStyle = 'rgba(255,255,255,0.18)';
+  g.fillRect(nowX - d, 0, 2 * d, h);
+  r.song.notes.forEach((x, i) => {
+    if (x[0] === null) return;
+    const x0 = nowX + (r.starts[i] - b) * ppb;
+    const len = Math.max(4 * d, x[1] * ppb - 4 * d);
+    if (x0 + len < 0 || x0 > w) return;
+    const mine = r.mine.has(i);
+    const done = r.played.has(i) || r.heard.has(i);
+    const y = yOf(x[0]) - bh / 2;
+    g.fillStyle = mine ? (done ? '#ffd27a' : 'rgba(240,168,48,0.9)') : (done ? 'rgba(160,240,225,0.95)' : 'rgba(79,182,163,0.45)');
+    if (mine && !done && Math.abs(b - r.starts[i]) < 0.35) { g.shadowColor = '#f0a830'; g.shadowBlur = 14 * d; }
+    g.beginPath();
+    if (g.roundRect) g.roundRect(x0, y, len, bh, bh / 2); else g.rect(x0, y, len, bh);
+    g.fill();
+    g.shadowBlur = 0;
+    if (mine && len > 16 * d) {
+      g.fillStyle = '#1a1206';
+      g.font = '700 ' + Math.round(bh * 0.72) + 'px system-ui, sans-serif';
+      g.textBaseline = 'middle';
+      g.fillText(songNoteName(x[0]), x0 + 4 * d, y + bh / 2 + d * 0.5);
+    }
+  });
+  /* The count-in, big. */
+  if (b < 0) {
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    g.font = '800 ' + Math.round(42 * d) + 'px system-ui, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(Math.min(3, Math.ceil(-b))), w / 2, h / 2);
+    g.textAlign = 'start';
+  }
+  /* Ping lights up when one of this phone's notes is due. */
+  let cue = false;
+  r.mine.forEach(i => { if (!r.played.has(i) && b - r.starts[i] > -0.3 && b - r.starts[i] < 0.3) cue = true; });
+  ui.ping.classList.toggle('cue', cue);
+  /* The words: the line being sung, the syllable now in bright. */
+  let cur = -1;
+  r.song.notes.forEach((x, i) => { if (r.starts[i] <= b + 0.05) cur = i; });
+  const li = cur < 0 ? 0 : r.lineOf[cur];
+  const box = $('songLyrics');
+  if (box && (li !== r.lineShown || cur !== r.cur)) {
+    r.cur = cur;
+    if (li !== r.lineShown) {
+      r.lineShown = li;
+      box.innerHTML = '';
+      [li, li + 1].forEach((L, row) => {
+        const line = document.createElement('div');
+        line.className = 'sl-line' + (row ? ' next' : '');
+        (r.lines[L] || []).forEach(i => {
+          const sp = document.createElement('span');
+          const syl = r.song.notes[i][2];
+          sp.textContent = syl.replace(/-$/, '') + (/-$/.test(syl) ? '' : ' ');
+          sp.dataset.i = i;
+          if (r.mine.has(i)) sp.className = 'mine';
+          line.append(sp);
+        });
+        box.append(line);
+      });
+      if (!box.textContent.trim()) box.textContent = '♪';
+    }
+    box.querySelectorAll('.sl-line:first-child span').forEach(sp => {
+      const i = Number(sp.dataset.i);
+      sp.classList.toggle('sung', i < cur);
+      sp.classList.toggle('now', i === cur);
+    });
+  }
+}
+if ($('btnSongsFromPing')) $('btnSongsFromPing').onclick = () => { openVoices(false); openSongs(true); };
+if ($('btnSongStop')) $('btnSongStop').onclick = () => {
+  const r = songRun;
+  if (!r) { if ($('songLane')) $('songLane').hidden = true; return; }
+  if (anyLinkOpen()) sendAll({ t: 'songstop', id: r.id });
+  songEnd(false);
+};
+
+/* Adding a song: name it, let an AI chat write the notes from Girgir's
+   prompt (Ask Claude opens it ready; Copy works with any AI), paste the
+   answer back. */
+function songPrompt(name) {
+  return 'Write the melody and words of the song "' + (name || 'Twinkle Twinkle Little Star') + '" for the Girgir app. ' +
+    'Reply with only this, no other text:\n' +
+    'title: <the song name>\nbpm: <tempo, 60 to 180>\n' +
+    'then every note of the main tune, separated by spaces, each written NOTE-BEATS:syllable. ' +
+    'NOTE is a letter A to G, an optional # or b, and the octave (from G3 to C6), or R for a rest. ' +
+    'BEATS is how long it lasts in quarter notes (1, 0.5, 1.5, 2...). The syllable is the bit of the words sung on that note; ' +
+    'end it with - when the word carries on to the next note, and keep the commas and full stops at the ends of lines. ' +
+    'Example: C4-1:Twin- C4-1:kle G4-1:twin- G4-1:kle A4-1:lit- A4-1:tle G4-2:star,\n' +
+    'Keep it under 300 notes.';
+}
+function openSongAdd(on) {
+  const sh = $('songAddSheet');
+  if (!sh) return;
+  sh.hidden = !on;
+  if (!on) return;
+  $('songAddName').value = '';
+  $('songAddText').value = '';
+  $('songAddNote').textContent = '';
+}
+if ($('btnSongAdd')) $('btnSongAdd').onclick = () => openSongAdd(true);
+if ($('btnSongAddClose')) $('btnSongAddClose').onclick = () => openSongAdd(false);
+if ($('songAddSheet')) $('songAddSheet').addEventListener('click', e => { if (e.target === $('songAddSheet')) openSongAdd(false); });
+if ($('btnSongAskAi')) $('btnSongAskAi').onclick = () => {
+  const p = songPrompt($('songAddName').value.trim());
+  try { if (navigator.clipboard) navigator.clipboard.writeText(p).catch(() => {}); } catch (e) { /* no clipboard */ }
+  window.open('https://claude.ai/new?q=' + encodeURIComponent(p), '_blank', 'noopener');
+};
+if ($('btnSongCopy')) $('btnSongCopy').onclick = async () => {
+  const p = songPrompt($('songAddName').value.trim());
+  try { await navigator.clipboard.writeText(p); $('songAddNote').textContent = '✓ Copied. Paste it into any AI chat, then paste its answer below.'; }
+  catch (e) { $('songAddText').value = p; $('songAddNote').textContent = 'Copy the text below into an AI chat, then replace it with the answer.'; }
+};
+if ($('btnSongSave')) $('btnSongSave').onclick = () => {
+  const s = songParse($('songAddText').value);
+  if (!s) { $('songAddNote').textContent = 'No notes found. Paste the AI’s answer (lines like C4-1:Twin-).'; return; }
+  const typed = cleanText($('songAddName').value.trim());
+  if (typed && s.name === 'New song') s.name = clipText(typed, 40, 80);
+  const list = songbookLoad();
+  list.unshift(s);
+  if (songbookKeep(list)) { openSongAdd(false); openSongs(true); toast('Added: ' + s.name + ' (' + s.notes.length + ' notes)', 2200); }
+};
 
 /* The middle of the call bar: the Morse key on the voice screen, the talk
    button on the Morse screen. Swiping it up switches screens; the lever
@@ -6481,6 +6919,13 @@ ui.ping.addEventListener('contextmenu', e => e.preventDefault());
 ui.ping.addEventListener('pointerdown', e => {
   e.preventDefault();
   ui.ping.classList.add('pressed');
+  if (songRun && songRun.mode === 'play' && songRun.mine.size) {
+    /* In a song, Ping plays this phone's next note, wherever it is tapped. */
+    audio();
+    songTap();
+    setTimeout(() => ui.ping.classList.remove('pressed'), 140);
+    return;
+  }
   if (pingKind !== 'ping') {
     /* An instrument: a note now, here and on every phone. */
     const r = ui.ping.getBoundingClientRect();
@@ -6510,7 +6955,7 @@ ui.ping.addEventListener('pointerdown', e => {
   ui.ping.addEventListener(type, () => {
     ui.ping.classList.remove('pressed');
     if (ui.ping.parentNode) ui.ping.parentNode.classList.remove('holding', 'urgent');
-    if (pingKind !== 'ping') return;
+    if (pingKind !== 'ping' || (songRun && songRun.mode === 'play' && songRun.mine.size)) return;
     clearTimeout(holdTimer);
     clearTimeout(alarmTimer);
     ui.ping.classList.remove('arming');
@@ -6552,6 +6997,13 @@ function updatePingBtn() {
   if ($('pingIc')) $('pingIc').textContent = k.face;
   if ($('pingName')) $('pingName').textContent = k.id === 'ping' ? 'PING' : k.name.toUpperCase();
   if ($('pingSub')) $('pingSub').textContent = k.id === 'ping' ? 'hold = !' : '\u2191 higher';
+  /* Ping takes the look of what it plays: keys, strings, bars, pads, with
+     a zone per note (top = highest), so where to tap is plain to see. */
+  ui.ping.dataset.kind = k.id;
+  let pz = ui.ping.querySelector('.pz');
+  if (!pz) { pz = document.createElement('span'); pz.className = 'pz'; pz.setAttribute('aria-hidden', 'true'); ui.ping.prepend(pz); }
+  const zones = k.id === 'ping' ? 0 : k.id === 'drums' ? 3 : 6;
+  if (pz.childElementCount !== zones) { pz.innerHTML = ''; for (let i = 0; i < zones; i++) pz.append(document.createElement('i')); }
   ui.ping.classList.toggle('inst', k.id !== 'ping');
   ui.ping.setAttribute('aria-label', k.id === 'ping' ? 'Ping: tap to get attention, hold for urgent' : k.name + ': tap to play a note on every phone, higher on the button for a higher note');
   paintNormal();
@@ -6577,7 +7029,7 @@ function instEnv(g, t, attack, peak, decay) {
   g.gain.exponentialRampToValueAtTime(peak, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
 }
-function playInstrument(kind, n, who, me) {
+function playInstrument(kind, n, who, me, semi) {
   const k = PING_KINDS.find(x => x.id === kind);
   if (!k || k.id === 'ping') return;
   n = Math.max(0, Math.min(5, n | 0));
@@ -6589,7 +7041,9 @@ function playInstrument(kind, n, who, me) {
   const out = ctx.createGain();
   out.gain.value = 0.6;
   out.connect(ctx.destination);
-  const f = k.base ? k.base * Math.pow(2, PENTA[n] / 12) : 0;
+  /* semi: an exact pitch (a song's note), in semitones from the base. */
+  const step = typeof semi === 'number' && isFinite(semi) ? Math.max(-24, Math.min(36, semi)) : PENTA[n];
+  const f = k.base ? k.base * Math.pow(2, step / 12) : 0;
   const tone = (type, freq, peak, decay, at = t) => {
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.value = freq;

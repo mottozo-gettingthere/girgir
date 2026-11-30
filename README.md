@@ -354,6 +354,24 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Songs together, Ping as an instrument pad, new replays marked** (Wi-Fi
+  0.92, 5G 0.39):
+  - Songs: Pulse › Music › 📖 (or ♫ › Play a song together). 🔔 Play
+    together splits the tune between the phones by pitch, like handbells:
+    each phone sees the notes coming (its own in amber) and Ping lights up
+    when one of its notes is due; a tap plays it on every phone. 🎤 Sing
+    along plays the tune quietly on every phone with the words lit up,
+    karaoke style. Built in: seven old songs free for anyone to use.
+  - Add a song: type its name, ✨ Ask Claude (or copy the prompt into any
+    AI chat), paste the answer back. Kept on the phone.
+  - Ping fills the right side and looks like what it plays: piano keys,
+    guitar strings, marimba bars, brass, three drum pads; a zone per note.
+    ⏺ and ♫ sit beside the talk button.
+  - Replay: NEW until you play it, and how long ago it came ("25 s ago"),
+    so two messages of the same length can be told apart. It sits where
+    the link line is, clear of the circles.
+  - Share no longer has Text (Chat does that).
+
 - **Snug call screen, voice strength, slow-mo, group pictures** (Wi-Fi 0.91,
   5G 0.38):
   - Fixed: the header (badge, group pill, Relink, ?) set the page's width,
