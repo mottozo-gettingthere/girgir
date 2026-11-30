@@ -354,6 +354,12 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Floating talk button: asked once, drag to ✕, glows when they talk**
+  (Wi-Fi 0.65, 5G 0.11): the first time you leave Girgir during a link it
+  offers the button, with a picture of it. Drag the button onto the ✕ at
+  the bottom to remove it (it comes back the next time you leave Girgir).
+  It glows teal while the other person talks.
+
 - **The floating talk button pops up when you leave Girgir** (Wi-Fi 0.64,
   then app build 39): turned on, it appears as soon as you go Home or to
   another app and goes away when you come back to Girgir. Dimmed with no

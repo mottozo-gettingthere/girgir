@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 64;
+const APP_VERSION = 65;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -1199,6 +1199,7 @@ function wireChannel(channel) {
     if (m.t === 'mic') {
       const spoke = remoteLive;
       remoteLive = !!m.live;
+      if (spoke !== remoteLive) document.dispatchEvent(new CustomEvent('girgir:hearing', { detail: { on: remoteLive } }));
       /* "Over" is for whoever is listening, so the beep belongs here - on the
          phone that just stopped receiving - not on the talker's own handset. */
       peerTalker = cleanList(m.who);
