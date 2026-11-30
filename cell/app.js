@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 4;
+const APP_VERSION = 5;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -111,7 +111,8 @@ const ui = {
   btnResume: $('btnResume'), btnResumeHide: $('btnResumeHide'),
   labelYou: $('labelYou'), labelThem: $('labelThem'),
   micLvl: $('micLvl'), micVal: $('micVal'), togAwake: $('togAwake'), togBg: $('togBg'),
-  flash: $('flash'), toast: $('toast'), remoteAudio: $('remoteAudio')
+  flash: $('flash'), toast: $('toast'),
+  joinSteps: $('joinSteps'), pop: $('pop'), popTitle: $('popTitle'), popText: $('popText'), btnPopOk: $('btnPopOk'), remoteAudio: $('remoteAudio')
 };
 
 /* ---------------- state ---------------- */
@@ -195,6 +196,39 @@ function toast(msg, ms = 2600) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { ui.toast.hidden = true; }, ms);
 }
+
+/* A highlighted card for the steps that matter (invite sent, connected,
+   something went wrong). It goes by itself after a while, or on a tap. */
+let popTimer = 0;
+function pop(title, text, kind, ms) {
+  if (!ui.pop) { toast(title + (text ? '. ' + text : ''), ms || 5000); return; }
+  ui.popTitle.textContent = title;
+  ui.popText.textContent = text || '';
+  ui.popText.hidden = !text;
+  ui.pop.dataset.kind = kind || 'info';
+  ui.toast.hidden = true;
+  ui.pop.hidden = false;
+  clearTimeout(popTimer);
+  popTimer = setTimeout(closePop, ms || 6000);
+}
+function closePop() {
+  clearTimeout(popTimer);
+  if (ui.pop) ui.pop.hidden = true;
+}
+if (ui.pop) {
+  ui.pop.addEventListener('click', closePop);
+  ui.btnPopOk.addEventListener('click', closePop);
+}
+
+/* What a person reads when something fails: the reason when it is one of
+   ours, never a programming error. */
+function friendly(e, what) {
+  const msg = e && e.message ? String(e.message) : '';
+  const internal = !msg || e instanceof TypeError || e instanceof ReferenceError ||
+    /\b(null|undefined|propert(y|ies)|is not a function)\b/i.test(msg);
+  return internal ? what + '. Try again; if it keeps happening, close Girgir and open it again.' : msg;
+}
+function oops(what) { return e => pop('Something went wrong', friendly(e, what), 'err', 9000); }
 
 function buzz(pattern) {
   try { navigator.vibrate && navigator.vibrate(pattern); } catch (e) { /* iOS has no vibration */ }
@@ -1735,12 +1769,14 @@ async function capBitrate(bps) {
 }
 
 function gatheringDone(timeout = GATHER_MS) {
-  if (pc.iceGatheringState === 'complete') return Promise.resolve();
+  /* Held here: Cancel can drop the connection while this waits. */
+  const conn = pc;
+  if (!conn || conn.iceGatheringState === 'complete') return Promise.resolve();
   return new Promise(resolve => {
-    const done = () => { clearTimeout(t); pc.removeEventListener('icegatheringstatechange', check); resolve(); };
-    const check = () => { if (pc.iceGatheringState === 'complete') done(); };
+    const done = () => { clearTimeout(t); conn.removeEventListener('icegatheringstatechange', check); resolve(); };
+    const check = () => { if (conn.iceGatheringState === 'complete') done(); };
     const t = setTimeout(done, timeout);
-    pc.addEventListener('icegatheringstatechange', check);
+    conn.addEventListener('icegatheringstatechange', check);
   });
 }
 
@@ -2119,40 +2155,60 @@ async function joinPair(code) {
    the same time, so both ends can do exactly this and still link up. That is
    what makes standby work - neither phone has to be told which one is
    hosting, and nothing has to be pressed in between. */
+let hostRun = 0;
 async function host(step, hint, oneLinkHint) {
+  const run = ++hostRun;
   try {
     await ensureMic();
   } catch (e) {
     toast('Microphone blocked. Allow it in site settings.', 5000);
     return;
   }
-  await refreshRelay();
   teardownPeer();
   pairClose(false);
   setPill('pairing', 'PAIRING');
+  /* Something on screen at once, while the link is made. */
+  showMaking(step);
+  /* The meeting point opens while this phone works out its addresses, and
+     the link goes up as soon as the meeting point answers; the offer follows
+     it there a few seconds later. Whoever opens the link in between simply
+     waits for it. */
+  const pairing = meetReady() ? startPair('O').catch(() => null) : Promise.resolve(null);
+  await refreshRelay();
+  /* Cancelled while the relay answered. */
+  if (run !== hostRun) { const q = await pairing; if (q && pair === q) pairClose(false); return; }
   amOfferer = true;
   newPeer();
+  const mine = pc;
   wireChannel(pc.createDataChannel('ctl', { ordered: true }));
   micStream.getTracks().forEach(t => pc.addTrack(t, micStream));
   preferOpus();
   await pc.setLocalDescription(await pc.createOffer({ offerToReceiveAudio: true }));
-  await gatheringDone();
-  /* One link when the meeting point answers; the two-way codes otherwise. */
+  const gathered = gatheringDone();
+  const p = await pairing;
+  /* Cancelled meanwhile: Cancel has already closed everything. */
+  if (pc !== mine) return;
   let code = '';
-  if (meetReady()) {
-    try {
-      const p = await startPair('O');
-      offerGen = 1;
-      await meetSend(p, { t: 'offer', gen: 1, sdp: localOnly(pc.localDescription.sdp), name: myName });
-      if (pair === p) code = PAIR_TAG + p.secret;
-    } catch (e) { pairClose(false); }
+  if (p && pair === p) {
+    code = PAIR_TAG + p.secret;
+    hint = oneLinkHint || hint;
+  } else {
+    pairClose(false);
+    await gathered;
+    if (pc !== mine) return;
+    code = await packDesc('O', pc.localDescription.sdp);
   }
-  if (!code) code = await packDesc('O', pc.localDescription.sdp);
-  else hint = oneLinkHint || hint;
   standbyCode = code;
   showCode(standbyCode, step, hint, 'Scan their code',
     () => openScanner(step, 'Scan the code the other phone shows.', takeStandby, '', true),
     takeStandby, standbyFilter);
+  if (isPairCode(code)) {
+    await gathered;
+    if (pc === mine && pair === p) {
+      offerGen = 1;
+      meetSend(p, { t: 'offer', gen: 1, sdp: localOnly(pc.localDescription.sdp), name: myName }).catch(() => {});
+    }
+  }
   /* The code already carries this phone's address, so a long wait - standby
      can last until the other person comes back - need not hold the
      microphone. A quick pairing finishes well before this. */
@@ -2269,6 +2325,8 @@ function showCode(code, step, hint, nextLabel, onNext, watchHandler, watchFilter
   ui.codeHint.textContent = hint;
   ui.codeText.value = linkFor(code);
   ui.btnShare.textContent = invite ? 'Send invite' : 'Send reply';
+  ui.btnShare.disabled = false;
+  ui.qrBox.hidden = false;
   ui.btnShare.onclick = () => shareCode(code, !invite);
   /* A one-link invite needs nothing back. */
   ui.replyRow.hidden = !invite || isPairCode(code);
@@ -2285,6 +2343,29 @@ function showCode(code, step, hint, nextLabel, onNext, watchHandler, watchFilter
   };
   show('code');
   tickAge();
+}
+
+/* The invite screen while its link is being made: a second or two, longer
+   on a slow network. Nothing to tap yet except Cancel. */
+function showMaking(step) {
+  stopScanner();
+  shownCode = '';
+  pendingHandler = pendingFilter = null;
+  ui.codeStep.textContent = step;
+  ui.codeHint.textContent = 'Making your invite link…';
+  ui.codeText.value = '';
+  ui.btnShare.textContent = 'Making link…';
+  ui.btnShare.disabled = true;
+  ui.btnShare.onclick = null;
+  ui.replyRow.hidden = true;
+  ui.btnNext.hidden = true;
+  ui.qrBox.open = false;
+  ui.qrBox.hidden = true;
+  ui.watching.hidden = true;
+  ui.codeAge.textContent = '';
+  ui.codeAge.className = 'note wait-card making';
+  clearInterval(ageTimer);
+  show('code');
 }
 
 function drawQR(text, canvas) {
@@ -2584,6 +2665,7 @@ async function openScanner(step, hint, handler, prefill, camera) {
   ui.scanHint.classList.toggle('headline', !!prefill);
   ui.scanHint.classList.toggle('prose', !prefill);
   ui.btnPaste.hidden = false;
+  if (ui.joinSteps) ui.joinSteps.hidden = !!prefill || step !== 'JOIN';
   /* An invite opened in Safari on an iPhone or iPad: offer to carry it into
      the Girgir app, where a call keeps going with the screen locked. The app
      answers girgir:// links; without it, Safari stays here and says so. */
@@ -2602,10 +2684,18 @@ async function openScanner(step, hint, handler, prefill, camera) {
   ui.btnPasteClip.onclick = () => pasteInto(handler, false);
   ui.btnPaste.onclick = () => {
     const code = extractCode(ui.pasteText.value);
-    if (!code) { toast('That is not a Girgir 5G link or code', 4000); return; }
+    if (!code) { pop('Not a Girgir link', 'Copy the whole link they sent you, then paste it here.', 'err', 6000); return; }
     consume(code, handler);
   };
   ui.btnScanQR.onclick = () => startScanCam(handler);
+  /* A link pasted (or typed) into the box is used straight away. */
+  ui.pasteText.oninput = () => {
+    const code = extractCode(ui.pasteText.value);
+    if (!code || prefill) return;
+    ui.pasteText.oninput = null;
+    ui.pasteText.blur();
+    consume(code, handler);
+  };
   show('scan');
   if (camera) startScanCam(handler);
 }
@@ -2642,7 +2732,7 @@ async function consume(code, handler) {
   try {
     await handler(String(code).trim());
   } catch (e) {
-    toast(e.message || 'That code could not be read', 5000);
+    pop('That did not work', friendly(e, 'That link could not be used'), 'err', 9000);
     show('setup');
     setPill('idle', 'IDLE');
   }
@@ -2705,6 +2795,7 @@ function goLive() {
   if (!ui.views.live.hidden) return;
   stopScanner();
   show('live');
+  pop('Connected', 'Hold the big button to talk.', 'ok', 3500);
   setMode(mode);
   updateTalk();
   updateStatus();
@@ -2761,6 +2852,7 @@ async function requestWakeLock() {
 /* byThem: they ended it (their goodbye came through the meeting point), so
    there is no goodbye to send back. */
 function hangUp(byThem) {
+  hostRun++;
   /* With a pairing the meeting point socket sleeps while the call is up, so
      the goodbye goes over the call too. */
   if (byThem !== true && pairLive() && pair.since) sendCtl({ t: 'end' });
@@ -4628,8 +4720,22 @@ async function clearData() {
 
 /* ---------------- input wiring ---------------- */
 
-ui.btnCreate.onclick = () => createChannel().catch(e => toast(e.message || 'Could not start', 5000));
-ui.btnJoin.onclick = () => joinChannel().catch(e => toast(e.message || 'Could not start', 5000));
+ui.btnCreate.onclick = () => createChannel().catch(oops('The invite could not be made'));
+/* Join: in the app, an invite already copied from a chat is picked up
+   straight away (reading the clipboard asks nothing there). */
+ui.btnJoin.onclick = async () => {
+  if (window.GIRGIR_NATIVE) {
+    try {
+      const text = await navigator.clipboard.readText();
+      const code = extractCode(text);
+      if (code && isInviteCode(code) && code !== shownCode && !handled.has(code)) {
+        handled.add(code);
+        return joinChannel(code, nameInLink(text)).catch(oops('Could not join'));
+      }
+    } catch (e) { /* nothing copied */ }
+  }
+  joinChannel().catch(oops('Could not join'));
+};
 ui.cancel1.onclick = hangUp;
 ui.cancel2.onclick = () => { stopScanner(); hangUp(); };
 ui.hangup.onclick = hangUp;
@@ -4965,8 +5071,8 @@ async function shareCode(code, isReply) {
   if (navigator.share) {
     try {
       await navigator.share({ title: 'Girgir 5G', text, url });
-      toast(isReply || oneLink ? 'Sent. You link up as soon as they open it.'
-        : 'Sent. Now open their reply, or paste it here.', 5000);
+      if (isReply || oneLink) pop('Invite sent', 'Keep Girgir open. You link up by yourself as soon as they open it.', 'ok', 7000);
+      else pop('Invite sent', 'When their reply comes back, open it, or paste it here.', 'ok', 7000);
       return;
     } catch (e) {
       if (e && e.name === 'AbortError') return;
@@ -4975,7 +5081,7 @@ async function shareCode(code, isReply) {
   }
   try {
     await navigator.clipboard.writeText(text + '\n' + url);
-    toast('Link copied. Paste it into WhatsApp or any chat.', 5000);
+    pop('Link copied', 'Paste it into WhatsApp or any chat and send it. Then keep Girgir open.', 'ok', 7000);
   } catch (e) {
     ui.codeText.closest('details').open = true;
     ui.codeText.select();
@@ -4990,10 +5096,16 @@ async function pasteInto(handler, isReply) {
   } catch (e) { /* not allowed: ask instead */ }
   let code = extractCode(text);
   if (!code) {
+    if (!isReply && !ui.views.scan.hidden && !ui.pasteText.hidden) {
+      /* Nothing copied: the box is right there. */
+      pop('Nothing copied yet', 'Copy the invite link from the chat, then tap Paste invite again. Or paste it into the box.', 'info', 7000);
+      ui.pasteText.focus();
+      return;
+    }
     const typed = window.prompt(isReply ? 'Paste their reply here' : 'Paste the invite here');
     if (!typed) return;
     code = extractCode(typed);
-    if (!code) { toast('That is not a Girgir 5G link or code', 4000); return; }
+    if (!code) { pop('Not a Girgir link', 'Copy the whole link they sent you, then try again.', 'err', 6000); return; }
   }
   if (code === shownCode) {
     toast(isReply ? 'That is your own invite. Send it to them, then paste their reply.'
@@ -5014,11 +5126,12 @@ function tickAge() {
     /* A one-link invite does not go stale: the phones relink if its
        addresses have aged. */
     if (isPairCode(shownCode)) {
-      ui.codeAge.textContent = 'No reply needed. Keep Girgir 5G open until they join.';
-      ui.codeAge.classList.remove('warn');
+      ui.codeAge.textContent = 'Waiting for them to open it. Keep Girgir open; you link up by yourself.';
+      ui.codeAge.className = 'note wait-card waiting';
       return;
     }
     const s = Math.round((Date.now() - codeMadeAt) / 1000);
+    ui.codeAge.className = 'note';
     ui.codeAge.textContent = s < 15 ? 'Made just now. Send it within about two minutes.'
       : s < CODE_FRESH_S ? 'Made ' + s + ' s ago. Send it within about two minutes.'
       : 'Made ' + Math.round(s / 60) + ' min ago. If linking fails, Cancel and make a fresh one.';

@@ -354,6 +354,27 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Bigger, clearer, quicker** (Girgir 5G 0.05). From the first install on
+  a real Android phone:
+  - **Bigger text and buttons** on the start, invite and join screens.
+  - **A highlighted card for the steps that matter**: *Invite sent*, *Link
+    copied*, *Connected*, and a plain message when something fails
+    (never a programming error such as "Cannot set properties of null").
+  - **Invites in about a third of a second.** The invite screen opens at
+    once (*Making your link…*), and the link is ready as soon as the
+    meeting point answers, instead of after the phone has worked out all
+    its addresses (up to 8 seconds). A pulsing card says it is waiting for
+    them.
+  - **Joining is two numbered steps** on screen: copy the link, tap *Paste
+    invite*. In the app, Join picks up an invite already copied, and a link
+    pasted into the box joins straight away.
+  - The app's broken 5G screen (the Wi-Fi screen's layout under the 5G
+    script) was Android doing what iOS does; fixed by the app naming its
+    pages in full (app change, in the same release).
+  Tested in Chrome with two app-like pages and a local meeting point: link
+  ready in 0.3 s, linked; the fallback codes and Cancel while the link is
+  being made. Not tested on phones yet.
+
 - **One-link invites, and calls that come back by themselves** (Girgir 5G
   0.03). Two things made the 5G version hard work: every invite needed a
   reply sent back, and a call that dropped because a phone changed network
