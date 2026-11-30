@@ -139,13 +139,14 @@
     setTimeout(() => { if (!picked) pick(''); }, 1500);
     call('App', 'getLaunchUrl').then(r => pick(r && r.url), () => pick(''));
   }
-  /* Updates. Now and then (at most every 6 hours, never during a call) the
-     app looks at its GitHub releases. When a newer build is out it downloads
+  /* Updates. Each time the app is opened or comes back to the screen (at
+     most every 30 minutes, never during a call) it looks at its GitHub
+     releases. When a newer build is out it downloads
      it quietly, then offers it in a small bar. Update hands it to Android,
      which asks to confirm (and the first time, to allow Girgir to install
      its updates). Android keeps the name and settings. */
   const LATEST = 'https://api.github.com/repos/mottozo-gettingthere/girgir/releases/latest';
-  const CHECK_EVERY_MS = 6 * 3600 * 1000;
+  const CHECK_EVERY_MS = 30 * 60 * 1000;
   const CHECKED_KEY = 'girgir-update-checked';
   const READY_KEY = 'girgir-update-ready';
   const LATER_KEY = 'girgir-update-later';
@@ -192,7 +193,7 @@
     let later = false;
     try { later = sessionStorage.getItem(LATER_KEY) === '1'; } catch (e) {}
     if (!r || up || later) { hideBar(); return; }
-    showBar('A new Girgir is ready' + (r.name ? ' (' + r.name + ')' : '') + '.', 'Update', installUpdate);
+    showBar('A new Girgir is ready' + (r.code > 100 ? ': build ' + (r.code - 100) : '') + '.', 'Update', installUpdate);
   }
 
   async function installUpdate() {
@@ -244,6 +245,18 @@
     offerUpdate();
   }
 
+  /* The build number, under the version at the bottom of the start screen,
+     so it is easy to tell which build a phone has. */
+  function showBuild() {
+    call('Updater', 'info').then(info => {
+      const build = (Number(info && info.versionCode) || 0) - 100;
+      if (build <= 0) return;
+      const st = document.createElement('style');
+      st.textContent = '#verFoot::after{content:" \\00b7  build ' + build + '"}';
+      document.head.appendChild(st);
+    }).catch(() => {});
+  }
+
   try {
     cap.addListener('Updater', 'updateStatus', d => {
       if (d && d.status === 'failed') showBar('The update did not install. Try again later.', 'Retry', installUpdate);
@@ -251,6 +264,7 @@
     });
   } catch (e) {}
   if (android) {
+    showBuild();
     setTimeout(checkUpdate, 5000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkUpdate, 1500); });
   }

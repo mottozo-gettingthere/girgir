@@ -130,7 +130,12 @@ loaded `cell/native.js` (missing), and the Wi-Fi page moves on to 5G mode
 after 1.5 s, before the 5 s update check. Phones on build 13 reinstall once
 from the install link (same key, settings kept). From build 20 the check
 runs on the 5G page; tested in Chrome against the real release (download
-and the "A new Girgir is ready" card). Latest: `android-0.59-5g0.06-22`.
+and the "A new Girgir is ready" card). Build 24 was a test update (same
+contents as 22). The owner's phone showed 5G 0.06 working on 30 November.
+After the next release the app checks on each open or return to the screen
+(at most every 30 minutes; builds 20-24 wait 6 hours), the card names the
+build ("A new Girgir is ready: build N") and the start screen's bottom line
+shows the installed build ("· build N").
 
 **iPhone/iPad app.** `android-app/ios`, opened with `npm run ios` on the
 owner's Mac (Xcode 27.1). Builds and runs in the iPhone 18 Pro simulator;
