@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 63;
+const APP_VERSION = 64;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -26,7 +26,12 @@ const REMEMBER_SETTINGS = false;
 const INSTALLED_KEY = 'girgir-installed';
 const NAME_KEY = 'girgir-name';
 const LAST_KEY = 'girgir-last';
-const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY];
+/* Also kept: choices the person made that both modes share (ping sound,
+   vibration, the floating talk button) and the app's update notes. They
+   hold no call data. Without them every launch in this mode forgot them. */
+const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-vibe', 'girgir-bubble',
+  'girgir-update-checked', 'girgir-update-ready'];
+const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
    this storage. Its keys start with this and are left alone. */
 const OTHER_APP_PREFIX = 'girgir5g-';

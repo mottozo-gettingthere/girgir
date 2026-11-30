@@ -20,9 +20,10 @@ import android.widget.ImageView;
 
 /**
  * The floating talk button: a round Girgir button over other apps and the
- * home screen, shown only while a Girgir call is up (and the person turned it
- * on). Hold it to talk, let go to stop. Drag it to move it; it remembers
- * where. Two quick taps open Girgir.
+ * home screen, shown while Girgir is running and the person turned it on.
+ * During a link it is lit: hold it to talk, let go to stop, two quick taps
+ * open Girgir. With no link it is dimmed and a tap opens Girgir. Drag it to
+ * move it; it remembers where.
  */
 final class TalkBubble {
 
@@ -31,6 +32,8 @@ final class TalkBubble {
     private static final long DOUBLE_TAP_MS = 350;
     private static final int TEAL = Color.rgb(79, 182, 163);
     private static final int AMBER = Color.rgb(240, 168, 48);
+    private static final int DIM = Color.rgb(75, 95, 104);
+    private static volatile boolean linked = false;
 
     private static WindowManager wm;
     private static ImageView view;
@@ -80,7 +83,7 @@ final class TalkBubble {
             long downAt, lastTapAt;
             boolean dragging, talking;
             final Runnable startTalk = () -> {
-                if (dragging || view == null) return;
+                if (dragging || view == null || !linked) return;
                 talking = true;
                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 PttPlugin.emit(true, "bubble");
@@ -119,7 +122,8 @@ final class TalkBubble {
                             PttPlugin.prefs(app).edit().putInt("bubbleX", lp.x).putInt("bubbleY", lp.y).apply();
                         } else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
                             long now = System.currentTimeMillis();
-                            if (now - lastTapAt < DOUBLE_TAP_MS) { lastTapAt = 0; open(app); }
+                            if (!linked) open(app);
+                            else if (now - lastTapAt < DOUBLE_TAP_MS) { lastTapAt = 0; open(app); }
                             else lastTapAt = now;
                         }
                         return true;
@@ -142,14 +146,22 @@ final class TalkBubble {
         view = null;
     }
 
+    /** Lit during a link, dimmed without one. */
+    static void setLinked(boolean on) {
+        linked = on;
+        setTalking(false);
+    }
+
     /** Amber and a little bigger while talking. */
     static void setTalking(boolean on) {
         ui.post(() -> {
             if (view == null || ring == null) return;
             float dp = view.getResources().getDisplayMetrics().density;
-            ring.setStroke(Math.round((on ? 6 : 4) * dp), on ? AMBER : TEAL);
-            view.setScaleX(on ? 1.12f : 1f);
-            view.setScaleY(on ? 1.12f : 1f);
+            boolean talk = on && linked;
+            ring.setStroke(Math.round((talk ? 6 : 4) * dp), talk ? AMBER : linked ? TEAL : DIM);
+            view.setAlpha(linked ? 1f : 0.6f);
+            view.setScaleX(talk ? 1.12f : 1f);
+            view.setScaleY(talk ? 1.12f : 1f);
         });
     }
 

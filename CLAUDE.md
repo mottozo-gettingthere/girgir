@@ -90,7 +90,7 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 63).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 64).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
   same origin: `cell/app.js` (`APP_VERSION`, now 10, shown "5G 0.10"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
@@ -219,10 +219,18 @@ it ends ("Back on Girgir"). Not handled yet: another app's internet call
 `PttPlugin` (`Capacitor.Plugins.Ptt`), set up from a section `native.js`
 adds to Settings ("Talk without opening Girgir"):
 - *Floating talk button* (`TalkBubble`): a round button over other apps
-  and the home screen, only during a call and once the owner allows
-  "Display over other apps" (`SYSTEM_ALERT_WINDOW`). Hold to talk (after
-  120 ms), drag to move (remembered), two taps open Girgir; amber while
-  talking. Setting in `localStorage` `girgir-bubble`.
+  and the home screen whenever Girgir is running and it is turned on (once
+  the owner allows "Display over other apps", `SYSTEM_ALERT_WINDOW`).
+  Dimmed with no link (a tap opens Girgir); lit during a link: hold to
+  talk (after 120 ms), two taps open Girgir; amber while talking; drag to
+  move (remembered). Setting in `localStorage` `girgir-bubble`; shown again
+  on returning to Girgir (after allowing the permission).
+- **Storage gotcha:** the Wi-Fi page (`app.js`, `purgeStoredData`) wipes
+  every `localStorage` key at launch except `KEEP_KEYS`. Any new setting
+  shared by both modes or used by `native.js` must be added to
+  `SHARED_KEEP_KEYS` there, or it is forgotten whenever the app opens in
+  No internet mode. Until Wi-Fi 0.64 this erased the floating button
+  setting, the ping sound and vibration, and the updater's notes.
 - *Phone button*: Set, then press the button; its key code is kept in
   SharedPreferences `girgir_ptt`. Power, volume, Home, Back and Recents are
   refused. `MainActivity.dispatchKeyEvent` handles it while Girgir is on
