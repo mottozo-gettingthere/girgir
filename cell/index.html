@@ -59,12 +59,20 @@
         <a class="msw" href="../index.html"><span class="msw-ic" aria-hidden="true">&#128225;</span><b>No internet</b><small>Wi-Fi or hotspot, nearby</small></a>
         <a class="msw on" aria-current="page" href="index.html"><span class="msw-ic" aria-hidden="true">&#127760;</span><b>Internet</b><small>4G, 5G or Wi-Fi, anywhere</small></a>
       </nav>
+      <!-- The household: people who stay linked. -->
+      <div class="house-card" id="houseCard" hidden>
+        <svg class="house-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg>
+        <span class="house-txt"><b id="houseName">Home</b><small id="houseSub"></small></span>
+        <button class="btn primary small" id="btnHouseOpen">Link up</button>
+      </div>
       <h1 class="headline">Talk from anywhere</h1>
       <p class="prose">Send an invite by WhatsApp, AirDrop or Bluetooth. Talk over 4G, 5G or any internet.</p>
       <div class="btn-row">
         <button class="btn primary" id="btnCreate">Invite someone</button>
         <button class="btn" id="btnJoin">Join</button>
       </div>
+      <button class="btn ghost house-new" id="btnHouseNew" hidden><svg class="house-ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg><span>Make a household: people who stay linked</span></button>
+      <button class="link house-leave" id="btnHouseLeave" hidden>Leave household</button>
 
       <div class="backup" hidden>
         <svg class="backup-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5a12 12 0 0 1 17 0"/><path d="M6.5 12.8a7.5 7.5 0 0 1 11 0"/><path d="M9.6 16a3 3 0 0 1 4.8 0"/><circle cx="12" cy="19" r="1.2" class="solid"/></svg>
@@ -378,6 +386,19 @@
     </div>
     <p class="note mc-hint">Tap to hear it &middot; dot: quick tap &middot; dash: hold</p>
     <div id="morseChart"></div>
+  </div>
+</div>
+
+<div class="sheet" id="houseSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Household">
+    <div class="sheet-head">
+      <h2 id="houseSheetTitle">New household</h2>
+      <button class="icon-btn" id="btnHouseSheetClose" aria-label="Close">&times;</button>
+    </div>
+    <p class="prose" id="houseSheetText"></p>
+    <input type="text" id="houseNameIn" class="house-name-in" maxlength="32" dir="auto" autocomplete="off"
+           autocapitalize="words" spellcheck="false" placeholder="Its name, for example Home" aria-label="Household name">
+    <button class="btn primary" id="btnHouseGo">Make it</button>
   </div>
 </div>
 

@@ -62,7 +62,10 @@ public class UpdaterPlugin extends Plugin {
                 }
                 JSObject r = new JSObject();
                 r.put("status", status == PackageInstaller.STATUS_SUCCESS ? "installed"
-                    : status == PackageInstaller.STATUS_FAILURE_ABORTED ? "cancelled" : "failed");
+                    : status == PackageInstaller.STATUS_FAILURE_ABORTED ? "cancelled"
+                    : status == PackageInstaller.STATUS_FAILURE_BLOCKED ? "blocked" : "failed");
+                // Android's own code and words, so a failed update can say why.
+                r.put("code", status);
                 r.put("message", intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
                 notifyListeners("updateStatus", r);
             }

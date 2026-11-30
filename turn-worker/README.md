@@ -22,6 +22,11 @@ included in Cloudflare's free plans at family scale.
   go in the app, which is a public web page, so the Worker holds it as a
   secret and hands each pairing credentials that expire after 6 hours.
 
+- **Household rooms.** Up to 8 phones of one household meet in a room of
+  their own (`/house/<id>?id=<member>`): each note goes to one member or to
+  everyone and is kept for whoever connects later. Sealed on the phones with
+  the household's key, like the pair notes.
+
 The relay is optional. Without its secrets, the meeting point still works and
 phones use direct routes only.
 
