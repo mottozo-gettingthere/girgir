@@ -46,6 +46,33 @@ Worker's secrets, or the session's secure credential form.
 - Merge a PR only when they say so ("merge it"). PRs are opened as drafts;
   mark one ready before merging.
 
+## Which session does what
+
+Two kinds of Claude sessions work on Girgir, through this same repository:
+
+- **Cloud sessions** (started from the phone or claude.ai, running on a
+  temporary computer at Anthropic, in the owner's cloud environment
+  "girgir"): the website (Wi-Fi mode and Girgir 5G), the Cloudflare Worker
+  (deploys use the token saved in that environment), the Android app and its
+  GitHub builds and releases, and Android-only features such as finding the
+  other phone on local Wi-Fi. They cannot reach the Mac.
+- **Mac sessions** (the pinned project "4G/5G cellular data version" in the
+  Claude desktop app, whose chat hands work to threads on the owner's Mac):
+  the iPhone and iPad app in `android-app/ios`, Xcode, the simulator and the
+  plugged-in iPad, and fixes found while testing there.
+
+Rules between them:
+- Each works on its own branch and opens a draft PR; nothing merges until
+  the owner says so.
+- Before changing a file the other side is working on (often
+  `android-app/native.js`, which both apps share), check for its open PR
+  and wait for it to merge, or build on its branch.
+- Whichever PR merges second first updates its branch from `main`, so
+  nothing is overwritten.
+- What either side learns that the other needs (a bug, a changed rule, a new
+  state) goes into this file in its PR, so the next session of either kind
+  starts from it.
+
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
