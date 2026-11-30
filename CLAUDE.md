@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 90).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 92).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 37, shown "5G 0.37"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 39, shown "5G 0.39"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -796,6 +796,120 @@ title "no internet data used"), else the network as before. The owner's
 choices: new groups default to 🌐 Internet; the No internet screen keeps
 Create / Join channel. Name clash learnt: `localOnly(sdp)` already exists.
 
+**Snug and firm, voice strength, slow-mo, group cards (Wi-Fi 0.91, 5G 0.38).**
+From the owner's screen recording (S23 Ultra, about 412 × 800):
+- **The cut-off right side:** `body` is a grid, and its one column took the
+  header's width (back, brand, badge, bars, group pill, Relink, ?), about
+  445 px on a 412 px screen, so every screen was wider than the phone and
+  slid around. Now `body { grid-template-columns: minmax(0, 1fr) }`,
+  `html` hides overflow, the header's parts may shrink, and the signal bars
+  show only on the start screen (`body[data-view]`, set by `show()`).
+  Check new header items at 360 px wide.
+- The call screen (`#viewLive:not(.morse-on)`) never scrolls: everything
+  keeps its size and Pulse (`.stage`, `flex: 1 1 0`) takes the height
+  left, its open tab filling it. The status line ("QUIET", "YOU'RE LIVE")
+  is hidden (circles and the talk button show it); replay chips float at
+  the top so nothing jumps. Measured with no overflow at 412 × 800,
+  412 × 760, 360 × 690, Morse screen too.
+- Ping is 84 px; ⏺ and ♫ moved out of `.ping-wrap` into `.ping-tools`
+  under it (38 px each).
+- `holdPick(btn, opts)` (both `app.js`): a tap does `opts.tap`; holding
+  330 ms, or sliding 16 px, opens `.hold-pick` (a strip of choices above the
+  button); slide onto one and let go to pick; let go without one and it
+  stays for a tap. Voice button: tap = next voice (`cycleVoice`, no
+  toast), hold = voices. ♫: tap = the instruments card (`#voiceSheet`, now
+  instruments only), hold = instruments. Back closes the strip.
+- Voice strength: `buildVoice(ctx, id, k)`, k 0-1 from `voiceAmt(id)`
+  (`girgir-voice-amt`, per voice, in `SHARED_KEEP_KEYS`; 0.5 = the old
+  sound). Each voice maps k onto a moderate range (shift amounts, mix,
+  grit, echo); batman and slow-mo trims compensate so a voice-like sweep
+  stays within about −4 to +6 dB of the straight voice at every k. The
+  ring (`.vring`, SVG, 270° arc, drag on `.vr-hit`; hidden for the
+  straight voice) rebuilds the voice at most every 220 ms while dragged.
+- New voice `slowmo` 🐢: shifter −(0.22+0.2k), lowpass, a two-tap echo
+  trail with feedback. 9 voices.
+- Toasts dropped where the screen already shows it: ping delivered, alarm
+  sent, connected, joined, PTT/Hands-free, Plays through, mic/speaker on
+  or off, voice and instrument picks, playing notes, location sent,
+  recording, cleared phrase, a group's via. A plain incoming ping has no
+  toast (sound, vibration and the circle's nudge); urgent and alarm do.
+- Group card (`#groupSheet`, `openGroupSheet`, 5G page): ⋯ or the group's
+  picture. Rename (new `nameAt`, so it reaches everyone through `here`;
+  sent at once with `houseHere()` if that group is in a call), a picture
+  (`g.icon`, `GROUP_ICONS`) and colour (`g.color`, `GROUP_COLORS`) kept on
+  this phone only, Leave. The No internet screen's list shows them too.
+  Tested: renamed to Home, linked again, the other phone took the name.
+
+**Songs together, Ping pad, replays marked (Wi-Fi 0.92, 5G 0.39).**
+- **Group songs** (song section after `openSongs`, both `app.js`): songs are
+  text, `title:`, `bpm:`, then `NOTE-BEATS:syllable` items (`C4-1:Twin-`,
+  `R-1` a rest; a syllable ending in `-` joins the next; `,.;!?` end a
+  lyric line); `songParse` skips anything else, so a chatty AI answer
+  works. Notes are kept as `[semitones from C4 | null, beats, syllable]`.
+  Built in (`SONGS_BUILTIN`, public domain only): Twinkle, Happy Birthday,
+  Jingle Bells, Frère Jacques, Ode to Joy (Schiller's German), Mary Had a
+  Little Lamb, Row Row Row. Added songs in `girgir-songbook` (in
+  `SHARED_KEEP_KEYS`, up to 40).
+- `songStart(song, mode)` sends `{t: 'song', id, name, bpm, notes, k, mode,
+  of, part, in: 3200}` to each directly open link with its own `part`
+  (this phone 0, then the pair link, then extras); not relayed, so in a
+  Wi-Fi hub tree only phones linked to the starter take part. `songParts`
+  deals the song's pitches out low to high (handbell style); more phones
+  than pitches: the rest sing. `songMsg` checks everything (`songClean`).
+  `songBegin` starts after `in` ms with three count-in ticks; mode `play`:
+  Ping gets `.songmode`, `.cue` while one of your notes is within ±0.3
+  beat, and a tap (`songTap`) plays your note nearest the beat (window
+  −0.75 to +0.6 beat), sent as `{t: 'note', k, n, s}` (`s` the exact pitch;
+  `n` the nearest pentatonic step for older phones); `songHeard(s)` marks
+  others' notes. Mode `sing`: every phone plays the whole tune itself.
+  `{t: 'songstop', id}` stops it everywhere; End stops it (`clearReplay`).
+  The lane (`#songLane` over the Music pane: `#songCanvas`, `#songLyrics`,
+  `songFrame`) shows 7 beats, yours amber with the note name.
+- `playInstrument(kind, n, who, me, semi)`: `semi` overrides the
+  pentatonic step (semitones from the instrument's base).
+- Add a song (`#songAddSheet`): ✨ Ask Claude opens
+  `https://claude.ai/new?q=<prompt>` (and copies it), Copy prompt for any
+  AI chat (`songPrompt(name)`), paste the answer, Save. No API key: an
+  in-app AI call would need a key through the Worker and costs per use
+  (owner to decide).
+- **Ping pad**: `#pingBtn` fills the right column (`.side.right` stretches;
+  24 px corners), `data-kind` and a `.pz` of zones (6, drums 3) styled per
+  instrument (piano keys, guitar strings, marimba bars, brass, drum pads,
+  clap, cowbell); top = highest, as before. The hold ring and ripple
+  follow the rounded shape. ⏺ and ♫ (`.ping-tools`) sit in the free
+  corners beside the talk button (`left: -36px`). Name clash learnt: a
+  `.pop` class is the pop-up card's, so the chip's bounce is `.rp-in`.
+- **Replay chip**: `lastMsg.at`, `fresh` (NEW until played), age
+  (`replayAge`: now, 25 s ago, 3 min ago, then the clock), refreshed every
+  5 s; a bounce when a new one lands. The replay row is moved after
+  `.linkline` and takes its place while shown.
+- Share: the Text chip is gone (Chat).
+- Tested in Chrome with two phones: Twinkle split C E G / D F A, both
+  tapping on cue, each lit the other's notes, words followed; Sing along
+  on both; Stop from the other phone ended it on both; a pasted answer
+  with chat text around it parsed; no overflow at 412 × 800 and 360 × 690.
+
+**Before release 0.92 / 0.39, as the owner asked:**
+- **Songs together is "coming soon"** (`SONGS_READY = false` in the song
+  section): the songs card shows a coming-soon box, + Add a song is hidden,
+  ♫'s "Play a song together" is disabled, the call help has no songs line.
+  All the code above stays and works (true brings it back). The owner wants
+  it back with an in-app AI: they have Claude API credit, and Gemini has a
+  free tier; the key would live in the Worker's secrets, never the app.
+- **People: circles only.** The list view (☰, `#btnPeopleView`) is hidden
+  and `renderGroup` always draws circles; the saved `girgir-people-view`
+  is ignored for now.
+- **REC above the dial** (`#btnRec`, `.rec-deck`): a field recorder's key,
+  brushed metal, a red dome in a chrome ring and a small light that blinks
+  red while recording (`.on`). Moved out of `.ping-tools` (only ♫ left
+  there). Left column: REC, dial, voice (12 px gaps); fits at 360 × 690.
+- **Auto Blocker help** (`native.js`, `updateHelp`): when an update is
+  blocked, or on a Samsung phone (`SM-`/`Samsung` in the user agent) does
+  not install (not cancelled), a card says Auto Blocker may be on, with the
+  steps (Settings › Security and privacy › Auto Blocker off, tap the update
+  again, turn it back on) and *Download it instead*. Android gives apps no
+  way to read the Auto Blocker switch, so it is told, not detected.
+
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The
 pages are the same everywhere: the website (GitHub Pages, updated on every
@@ -829,6 +943,15 @@ so iPhone checks are done on the Mac (simulator or the iPad).
   while the microphone opens and closes) and of Replay.
 
 **Planned features (owner, 30 November 2026; not built yet):**
+- **Group admin** (owner, 1 December): an admin per group who can remove
+  people, choose public or private invites (private: the admin lets each
+  invited person in), set rules, silence everyone and choose who may
+  speak. Needs: an admin id in the group record, signed admin notes (the
+  group key is shared, so admin actions need their own key pair), and the
+  others obeying them. Ask first: one admin or several, what happens when
+  the admin leaves, and whether "who speaks" is a queue or a pick.
+- **Songs from an AI inside Girgir**: see "coming soon" above (Claude API
+  credit or Gemini's free tier, through the Worker).
 - **Send things in a call: files, videos, photos, voice notes, location
   and live location.** As the owner wants it: no preview inside Girgir.
   What arrives is saved straight to the phone (Downloads / Gallery) and

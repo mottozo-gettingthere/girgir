@@ -354,6 +354,48 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Songs together, Ping as an instrument pad, new replays marked** (Wi-Fi
+  0.92, 5G 0.39):
+  - Songs together is shown as **coming soon** for now (it returns with
+    an AI to add songs inside the app). What it does: 🔔 Play
+    together splits the tune between the phones by pitch, like handbells:
+    each phone sees the notes coming (its own in amber) and Ping lights up
+    when one of its notes is due; a tap plays it on every phone. 🎤 Sing
+    along plays the tune quietly on every phone with the words lit up,
+    karaoke style. Built in: seven old songs free for anyone to use.
+  - Add a song: type its name, ✨ Ask Claude (or copy the prompt into any
+    AI chat), paste the answer back. Kept on the phone.
+  - Ping fills the right side and looks like what it plays: piano keys,
+    guitar strings, marimba bars, brass, three drum pads; a zone per note.
+    ⏺ and ♫ sit beside the talk button.
+  - Replay: NEW until you play it, and how long ago it came ("25 s ago"),
+    so two messages of the same length can be told apart. It sits where
+    the link line is, clear of the circles.
+  - Share no longer has Text (Chat does that).
+  - REC sits above the dial, like a recorder's key; its light blinks red
+    while recording. People show as circles only (the list view is off).
+  - When an update is blocked or does not install, a card explains
+    Samsung's Auto Blocker (or Play Protect) and how to get past it.
+
+- **Snug call screen, voice strength, slow-mo, group pictures** (Wi-Fi 0.91,
+  5G 0.38):
+  - Fixed: the header (badge, group pill, Relink, ?) set the page's width,
+    so on a phone the right side was cut off and the screen slid around.
+    The page now always matches the screen, and the call screen fills it
+    exactly: Pulse takes the height that is left, and nothing scrolls.
+  - Voice button: a tap is the next voice; hold (or slide off it) for a
+    strip of every voice, slide onto one and let go. A ring round it sets
+    how strong the voice is (mild to strong, never extreme); kept per voice.
+  - New voice: 🐢 slow-mo (pitched down with a drawn-out trail).
+  - Ping is a little bigger; ⏺ (record) and ♫ (instrument) are proper
+    buttons under it. ♫: tap for the list, hold and slide to pick.
+  - Voices and instruments are picked separately (the Sounds card is now
+    instruments only).
+  - Fewer small notes: no "Ping delivered", "PTT…", "Connected", "Voice:…",
+    "Microphone on" and the like; the screen already shows them.
+  - Groups: ⋯ or a group's picture opens its card: rename it (everyone in
+    it gets the new name), pick a picture and colour (this phone), leave.
+
 - **Same Wi-Fi** (5G 0.37): the header says so when every link goes straight
   between phones on the local network, so no internet data is used.
 

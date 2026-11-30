@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 37;
+const APP_VERSION = 39;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -184,6 +184,8 @@ function save() {
 
 function show(name) {
   Object.entries(ui.views).forEach(([k, v]) => { v.hidden = (k !== name); });
+  /* Which screen is up, for the header (it is tighter in a call). */
+  document.body.dataset.view = name;
   /* The back arrow, top left, on every screen but the start and the call. */
   if (ui.btnBack) ui.btnBack.hidden = name === 'setup' || name === 'live';
   /* In a call, Relink takes the top right; Settings is in the bar below. */
@@ -199,6 +201,7 @@ function show(name) {
    on the start screen or in a call there is not, and the app then just
    goes to the background (a call keeps going). */
 function goBack() {
+  if (holdPickClose()) return true;
   if (tourBox) { closeTour(); return true; }
   if ((callKeyer && callKeyer.closeHelp()) || (freeKeyer && freeKeyer.closeHelp())) return true;
   if (callHelpEl && !callHelpEl.hidden) { openCallHelp(false); return true; }
@@ -210,10 +213,12 @@ function goBack() {
   if ($('voiceSheet') && !$('voiceSheet').hidden) { $('voiceSheet').hidden = true; return true; }
   if ($('shareSheet') && !$('shareSheet').hidden) { $('shareSheet').hidden = true; return true; }
   if ($('profileSheet') && !$('profileSheet').hidden) { $('profileSheet').hidden = true; return true; }
+  if ($('songAddSheet') && !$('songAddSheet').hidden) { $('songAddSheet').hidden = true; return true; }
   if ($('songsSheet') && !$('songsSheet').hidden) { $('songsSheet').hidden = true; return true; }
   const askOpen = document.querySelector('.ask-sheet');
   if (askOpen) { askOpen.remove(); return true; }
   if ($('houseSheet') && !$('houseSheet').hidden) { $('houseSheet').hidden = true; return true; }
+  if ($('groupSheet') && !$('groupSheet').hidden) { $('groupSheet').hidden = true; return true; }
   if ($('relinkSheet') && !$('relinkSheet').hidden) { $('relinkSheet').hidden = true; return true; }
   if (ui.morseSheet && !ui.morseSheet.hidden) { ui.btnMorseClose.click(); return true; }
   const v = Object.keys(ui.views).find(k => !ui.views[k].hidden) || 'setup';
@@ -895,6 +900,25 @@ function setMicGain(v) {
    Audio has no pitch shifter, so none of these transpose; they colour the
    voice with ring modulation, filtering and distortion instead, which is
    cheap, stable and still daft enough to be worth having. */
+/* How strong each voice is (the ring around the voice button), 0 to 1,
+   kept on this phone and shared by both modes; 0.5 is how the voices
+   always sounded. */
+const VOICE_AMT_KEY = 'girgir-voice-amt';
+var voiceAmts = null;
+var vrReady = false;
+function voiceAmt(id) {
+  if (!voiceAmts) {
+    try { voiceAmts = JSON.parse(localStorage.getItem(VOICE_AMT_KEY)) || {}; } catch (e) { voiceAmts = {}; }
+  }
+  const v = voiceAmts[id];
+  return typeof v === 'number' && isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.5;
+}
+function setVoiceAmt(id, k) {
+  voiceAmt(id);
+  voiceAmts[id] = k;
+  try { localStorage.setItem(VOICE_AMT_KEY, JSON.stringify(voiceAmts)); } catch (e) { /* storage unavailable */ }
+}
+
 const VOICES = [
   { id: 'off',     face: '\u{1F610}', name: 'straight' },
   { id: 'robot',   face: '\u{1F916}', name: 'robot'    },
@@ -903,7 +927,8 @@ const VOICES = [
   { id: 'tuner',   face: '\u{1F3A4}', name: 'tuner'    },
   { id: 'wobble',  face: '\u{1F974}', name: 'wobble'   },
   { id: 'batman',  face: '\u{1F987}', name: 'batman'   },
-  { id: 'scary',   face: '\u{1F47B}', name: 'scary'    }
+  { id: 'scary',   face: '\u{1F47B}', name: 'scary'    },
+  { id: 'slowmo',  face: '\u{1F422}', name: 'slow-mo'  }
 ];
 
 /* Web Audio has no pitch shifter, so here is one: two delay lines whose delay
@@ -1015,19 +1040,38 @@ function ringMod(ctx, hz, nodes) {
   return g;
 }
 
-function buildVoice(ctx, id) {
+/* k is how strong the voice is, 0 to 1, from the ring around the voice
+   button (0.5, the middle, is how each voice always sounded). The ends are
+   kept sensible on purpose: the mildest still sounds like the voice, the
+   strongest is never painful or unintelligible. */
+function buildVoice(ctx, id, k) {
+  if (k === undefined) k = voiceAmt(id);
+  k = Math.max(0, Math.min(1, Number(k) || 0));
   const nodes = [];
   let input, output;
 
   if (id === 'robot') {
-    input = output = ringMod(ctx, 48, nodes);
+    /* Up to the middle, more of the ringing mixed in; past it, a higher,
+       more metallic ring. */
+    const inG = ctx.createGain();
+    const dry = ctx.createGain();
+    const mix = Math.min(1, 0.45 + k * 1.1);
+    dry.gain.value = 1 - mix;
+    const rm = ringMod(ctx, 48 + Math.max(0, k - 0.5) * 50, nodes);
+    const wet = ctx.createGain();
+    wet.gain.value = mix;
+    const out = ctx.createGain();
+    inG.connect(dry); dry.connect(out);
+    inG.connect(rm); rm.connect(wet); wet.connect(out);
+    nodes.push(inG, dry, wet, out);
+    input = inG; output = out;
 
   } else if (id === 'helium') {
     /* Up about half again, which is squeaky and still intelligible. The
        highpass clears the rumble the sweep leaves at the bottom, and the
        shelf puts back the brightness that makes it read as helium rather
        than as a slowed-down tape played fast. */
-    const sh = makeShifter(ctx, 0.5, nodes);
+    const sh = makeShifter(ctx, 0.35 + 0.3 * k, nodes);
     const hp = ctx.createBiquadFilter();
     hp.type = 'highpass'; hp.frequency.value = 180;
     const shelf = ctx.createBiquadFilter();
@@ -1043,11 +1087,11 @@ function buildVoice(ctx, id) {
 
   } else if (id === 'radio') {
     const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass'; hp.frequency.value = 400;
+    hp.type = 'highpass'; hp.frequency.value = 250 + 300 * k;
     const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 2600;
+    lp.type = 'lowpass'; lp.frequency.value = 3400 - 1600 * k;
     const ws = ctx.createWaveShaper();
-    ws.curve = distortionCurve(12);
+    ws.curve = distortionCurve(4 + 16 * k);
     const trim = ctx.createGain();
     trim.gain.value = 0.7;
     hp.connect(lp); lp.connect(ws); ws.connect(trim);
@@ -1058,7 +1102,7 @@ function buildVoice(ctx, id) {
     /* Not real autotune - that needs pitch tracking and a scale to snap to,
        neither of which these nodes can do. What it does have is the part
        people actually recognise: the voice doubled a few semitones above
-       itself. 0.2 is about three.
+       itself. 0.2 is about three. The ring sets how loud the double is.
 
        The compressor is there for the other half of that sound, the squashed
        vocal: measured across a 20 dB range of input it holds the output
@@ -1069,7 +1113,7 @@ function buildVoice(ctx, id) {
     dry.gain.value = 0.75;
     const sh = makeShifter(ctx, 0.2, nodes);
     const wet = ctx.createGain();
-    wet.gain.value = 0.9;
+    wet.gain.value = 0.5 + 0.8 * k;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -24;
     comp.knee.value = 6;
@@ -1089,19 +1133,21 @@ function buildVoice(ctx, id) {
     /* Deep but clear: down by about a fifth, the chest lifted, the words
        kept crisp (a presence lift where speech is understood), a touch of
        grit, then squashed so it growls evenly. */
-    const sh = makeShifter(ctx, -0.2, nodes);
+    const sh = makeShifter(ctx, -(0.1 + 0.2 * k), nodes);
     const hp = ctx.createBiquadFilter();
     hp.type = 'highpass'; hp.frequency.value = 70;
     const low = ctx.createBiquadFilter();
-    low.type = 'lowshelf'; low.frequency.value = 200; low.gain.value = 4;
+    low.type = 'lowshelf'; low.frequency.value = 200; low.gain.value = 2 + 4 * k;
     const pres = ctx.createBiquadFilter();
     pres.type = 'peaking'; pres.frequency.value = 2600; pres.Q.value = 0.9; pres.gain.value = 5;
     const ws = ctx.createWaveShaper();
-    ws.curve = distortionCurve(1.5);
+    ws.curve = distortionCurve(0.5 + 2 * k);
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -24; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.15;
+    /* The strong end grows louder with the grit and the bass: held back to
+       the middle's level (measured, a voice-like sweep through it). */
     const trim = ctx.createGain();
-    trim.gain.value = 0.8;
+    trim.gain.value = 0.8 * (k > 0.5 ? 1 - 0.6 * (k - 0.5) : 1);
     sh.output.connect(hp); hp.connect(low); low.connect(pres); pres.connect(ws); ws.connect(comp); comp.connect(trim);
     nodes.push(hp, low, pres, ws, comp, trim);
     input = sh.input; output = trim;
@@ -1109,7 +1155,7 @@ function buildVoice(ctx, id) {
   } else if (id === 'scary') {
     /* A monster in a cave: down by almost half, dark, with a short echo that
        feeds back on itself. */
-    const sh = makeShifter(ctx, -0.45, nodes);
+    const sh = makeShifter(ctx, -(0.3 + 0.3 * k), nodes);
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = 2200;
     const low = ctx.createBiquadFilter();
@@ -1117,7 +1163,7 @@ function buildVoice(ctx, id) {
     const dly = ctx.createDelay(0.5);
     dly.delayTime.value = 0.11;
     const fb = ctx.createGain();
-    fb.gain.value = 0.38;
+    fb.gain.value = 0.2 + 0.36 * k;
     const wet = ctx.createGain();
     wet.gain.value = 0.45;
     /* 0.38: the echo and the lifted bass add up to well over the straight
@@ -1129,14 +1175,41 @@ function buildVoice(ctx, id) {
     nodes.push(lp, low, dly, fb, wet, trim);
     input = sh.input; output = trim;
 
+  } else if (id === 'slowmo') {
+    /* Slow motion, as in a film: a live voice cannot really be slowed (it
+       would fall further and further behind), so it is pitched down, the
+       top rolled off, and every word smeared into a long trail of echoes,
+       which is what makes it sound drawn out. */
+    const sh = makeShifter(ctx, -(0.22 + 0.2 * k), nodes);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 3000 - 1000 * k;
+    const dry = ctx.createGain();
+    dry.gain.value = 0.8;
+    const d1 = ctx.createDelay(1);
+    d1.delayTime.value = 0.09 + 0.06 * k;
+    const d2 = ctx.createDelay(1);
+    d2.delayTime.value = 0.21 + 0.1 * k;
+    const fb = ctx.createGain();
+    fb.gain.value = 0.3 + 0.25 * k;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.35 + 0.3 * k;
+    const trim = ctx.createGain();
+    trim.gain.value = 0.62 * (k < 0.5 ? 1 + 0.8 * (0.5 - k) : 1);
+    sh.output.connect(lp);
+    lp.connect(dry); dry.connect(trim);
+    lp.connect(d1); d1.connect(d2); d2.connect(fb); fb.connect(d1);
+    d1.connect(wet); d2.connect(wet); wet.connect(trim);
+    nodes.push(lp, dry, d1, d2, fb, wet, trim);
+    input = sh.input; output = trim;
+
   } else if (id === 'wobble') {
     /* Vibrato: a short delay whose length is wobbled by a slow oscillator. */
     const dly = ctx.createDelay(0.05);
     dly.delayTime.value = 0.012;
     const lfo = ctx.createOscillator();
-    lfo.frequency.value = 5.5;
+    lfo.frequency.value = 4 + 3 * k;
     const depth = ctx.createGain();
-    depth.gain.value = 0.004;
+    depth.gain.value = 0.0015 + 0.005 * k;
     lfo.connect(depth); depth.connect(dly.delayTime);
     lfo.start();
     nodes.push(dly, lfo, depth);
@@ -1167,11 +1240,12 @@ function updateVoiceBtn() {
     ui.voice.append(dots);
   }
   [...dots.children].forEach((d, i) => d.classList.toggle('on', VOICES[i].id === v.id));
-  ui.voice.setAttribute('aria-label', 'Voice: ' + v.name + ' (' + (VOICES.indexOf(v) + 1) + ' of ' + VOICES.length + '). Tap to choose another');
+  ui.voice.setAttribute('aria-label', 'Voice: ' + v.name + ' (' + (VOICES.indexOf(v) + 1) + ' of ' + VOICES.length + '). Tap for the next voice, hold to pick one');
   ui.voice.setAttribute('aria-pressed', String(voice !== 'off'));
   if (typeof paintNormal === 'function') paintNormal();
   if (typeof sendProfile === 'function' && channelUp) { sendProfile(); renderGroup(); }
   ui.voice.classList.toggle('on', voice !== 'off');
+  if (vrReady) paintVoiceRing();
 }
 
 function setVoice(id) {
@@ -1207,7 +1281,6 @@ function setVoice(id) {
 function cycleVoice() {
   const i = VOICES.findIndex(v => v.id === voice);
   setVoice(VOICES[(i + 1) % VOICES.length].id);
-  toast('Voice: ' + voiceInfo(voice).name, 1600);
 }
 
 /* ---------------- transmit gate ---------------- */
@@ -1524,7 +1597,7 @@ function updateStatus() {
       const b = document.createElement('bdi');
       b.textContent = clipText((peerName || 'THEY').toUpperCase(), 22);
       s.append(b, peerName ? ' IS IN ANOTHER APP' : '\u2019RE IN ANOTHER APP');
-    } else s.textContent = 'QUIET';
+    } else s.textContent = '';
   }
 }
 
@@ -1591,7 +1664,8 @@ function wireChannel(channel) {
       updateStatus();
       if (extras.length) { sendMicState(); renderGroup(); }
     }
-    else if (m.t === 'note') { noteGlow(primaryCircleId(m), String(m.k || '')); playInstrument(String(m.k || ''), Number(m.n) || 0, cleanList(m.from) || peerName || 'They'); }
+    else if (m.t === 'note') { noteGlow(primaryCircleId(m), String(m.k || '')); playInstrument(String(m.k || ''), Number(m.n) || 0, cleanList(m.from) || peerName || 'They', false, typeof m.s === 'number' ? m.s : undefined); songHeard(m.s); }
+    else if (m.t === 'song' || m.t === 'songstop') songMsg(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'loc') takeShared(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'txt') takeText(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, cleanList(m.from) || peerName || 'They');
@@ -1618,7 +1692,7 @@ function wireChannel(channel) {
     else if (m.t === 'bye') {
       toast((peerName || 'They') + ' are re-pairing - tap Join channel', 8000);
     }
-    else if (m.t === 'ack') { if (String(m.id).charAt(0) !== 'r') toast('Ping delivered'); }
+    else if (m.t === 'ack') { /* the sender's circle shows it */ }
     else if (m.t === 'group') { groupSize = Math.max(0, Math.min(99, m.size | 0)); updateNames(); }
     else if (m.t === 'removed') { toast('You were taken off the channel', 5000); hangUp(); return; }
     else if (m.t === 'range') {
@@ -2220,8 +2294,7 @@ function receivePing(level, who) {
   void ui.flash.offsetWidth;
   ui.flash.hidden = false;
   setTimeout(() => { ui.flash.hidden = true; }, Math.max(level >= 2 ? 1700 : 540, ms));
-  toast((who ? who + ': ' : '') + (level >= 2 ? 'ALARM' : level === 1 ? 'Urgent ping' : 'Ping'),
-        level >= 2 ? 3000 : 2500);
+  if (level >= 1) toast((who ? who + ': ' : '') + (level >= 2 ? 'ALARM' : 'Urgent ping'), level >= 2 ? 3000 : 2500);
 }
 
 let lastPingAt = 0;
@@ -2242,7 +2315,6 @@ function sendPing(level) {
   ui.ping.classList.add('nudge');
   setTimeout(() => ui.ping.classList.remove('nudge'), 700);
   nudgeCircle('', true);
-  if (level >= 2) toast('Alarm sent', 2200);
 }
 
 /* ---------------- the tour ---------------- */
@@ -2274,7 +2346,7 @@ function tourList() {
 
 /* The first link-up: ask. Later ones: just a quiet note. */
 function firstLinkTip() {
-  if (prefGet(TOUR_KEY, '')) { toast('Connected', 1800); return; }
+  if (prefGet(TOUR_KEY, '')) return;
   prefSet(TOUR_KEY, 'offered');
   const box = document.createElement('div');
   box.className = 'pop tour-ask';
@@ -3764,14 +3836,15 @@ function renderGroup() {
   row.innerHTML = '';
   updateNames();
   const viewBtn = $('btnPeopleView');
-  if (viewBtn) viewBtn.hidden = !list;
+  if (viewBtn) viewBtn.hidden = true;
   if (!list) return;
   /* One fixed box: the circles shrink as people join, so up to 20 fit
      without scrolling; more scroll inside it. Or a list, if chosen. */
   const n = list.length;
   row.classList.toggle('duo', n === 2);
   row.dataset.size = n <= 2 ? 'xl' : n <= 4 ? 'l' : n <= 10 ? 'm' : 's';
-  const asList = prefGet(PEOPLE_VIEW_KEY, 'circles') === 'list';
+  /* The list view is off for now (owner): circles only. */
+  const asList = false;
   row.classList.toggle('as-list', asList);
   if (viewBtn) {
     viewBtn.setAttribute('aria-pressed', String(asList));
@@ -4054,7 +4127,8 @@ function wireExtra(x) {
     }
     else if (m.t === 'name') { x.name = cleanName(m.name); renderGroup(); sendRoster(); }
     else if (m.t === 'hb') sendTo(x, { t: 'hbr', ts: m.ts });
-    else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); playInstrument(String(m.k || ''), Number(m.n) || 0, who); }
+    else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); playInstrument(String(m.k || ''), Number(m.n) || 0, who, false, typeof m.s === 'number' ? m.s : undefined); songHeard(m.s); }
+    else if (m.t === 'song' || m.t === 'songstop') songMsg(m, who);
     else if (m.t === 'loc') takeShared(m, who);
     else if (m.t === 'txt') takeText(m, who);
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, who);
@@ -4065,7 +4139,7 @@ function wireExtra(x) {
       receivePing(Math.max(0, Math.min(2, lvl)), who);
       sendTo(x, { t: 'ack', id: m.id });
     }
-    else if (m.t === 'ack') { if (String(m.id).charAt(0) !== 'r') toast('Ping delivered'); }
+    else if (m.t === 'ack') { /* the sender's circle shows it */ }
     else if (m.t === 'range') {
       const on = !!m.long;
       if (on !== longRange) {
@@ -4105,7 +4179,6 @@ function showShared(m, who) {
   }
   else if (m.t === 'mclear') {
     callKeyer.clearPhrase(false);
-    toast(who + ' cleared the phrase');
   }
 }
 
@@ -4202,7 +4275,6 @@ function extraJoined(x) {
   extraBitrate(x);
   startHubBeat();
   /* The name comes over the data channel a moment after the link. */
-  setTimeout(() => { if (extras.includes(x)) toast((x.name || 'A new phone') + ' joined', 3000); }, 700);
   afterGroupChange();
   /* A household's first link-up offers the tour too. */
   if (house && !prefGet(TOUR_KEY, '')) setTimeout(firstLinkTip, 1500);
@@ -5672,11 +5744,12 @@ ui.hangup.onclick = hangUp;
 const CALL_HELP = [
   ['\u{1F5E3}\uFE0F', 'Talk', 'PTT: hold the big button while you speak. Hands-free: always on; tap it to mute.'],
   ['\u{1F39B}\uFE0F', 'The dial', 'Tap it to switch between PTT and Hands-free.'],
-  ['\u{1F610}', 'Voice', 'Tap to pick a voice; the dots show which. \u21BA puts everything back to normal.'],
+  ['\u{1F610}', 'Voice', 'Tap: the next voice. Hold and slide: pick one. Drag the ring round it: how strong. \u21BA: back to normal.'],
   ['\u{1F514}', 'Ping', 'Tap to call them. Hold: urgent (the ring fills). Hold 5 s: the alarm.'],
-  ['\u{1F3B9}', 'Ping instruments', '\u266B turns Ping into piano, drums and more, live on every phone. Tap higher for higher notes.'],
+  ['\u{1F3B9}', 'Ping instruments', '\u266B turns Ping into piano, drums and more, live on every phone (hold \u266B and slide to pick). Tap higher for higher notes.'],
+  ['\u23FA', 'REC', 'Above the dial: a voice note with your voice effect (its light blinks while recording); it shows in Pulse \u203a Clips.'],
   ['\u2022\u2013', 'The middle button', 'A Morse key: tap = dot, hold = dash. Swipe it up for the Morse screen, where it talks.'],
-  ['\u21BB', 'Replay', 'Hear the last message again. \u21BB Mine plays your own, voice and all.'],
+  ['\u21BB', 'Replay', 'Hear the last message again (NEW until you play it, and how long ago). \u21BB Mine plays your own, voice and all.'],
   ['\u{1F50A}', 'Sound', 'Microphone and speaker on or off, levels, tests, and where it plays.'],
   ['\u{1F504}', 'Relink', 'Top right: a QR code or link that brings someone back.'],
   ['\u2795', '+ Person', 'Invite someone into this call.'],
@@ -5761,7 +5834,6 @@ function updateDial() {
 if ($('modeDial')) $('modeDial').onclick = () => {
   const next = DIAL_ORDER[(DIAL_ORDER.indexOf(mode) + 1) % DIAL_ORDER.length];
   setMode(next);
-  toast(next === 'hold' ? 'PTT: talk while you hold' : 'Hands-free: always on, tap to mute', 1800);
 };
 if ($('btnHelpCall')) $('btnHelpCall').onclick = () => openCallHelp(true);
 
@@ -5966,7 +6038,7 @@ function renderRoutes(st) {
     b.querySelector('b').textContent = d.kind === 'bluetooth' && d.name ? d.name : label;
     b.onclick = () => {
       audioRoutePlugin().set({ kind: d.kind })
-        .then(r => { renderRoutes(r); toast((d.kind === 'auto' ? 'Sound: automatic' : 'Sound through: ' + label), 1600); })
+        .then(r => renderRoutes(r))
         .catch(() => toast('This phone would not switch output', 3000));
     };
     box.append(b);
@@ -5990,14 +6062,12 @@ if ($('btnMicOff')) $('btnMicOff').onclick = () => {
   if (micOff) setLive(false);
   else if (mode === 'open' && !openMuted && channelUp) setLive(true);
   paintSound();
-  toast(micOff ? 'Microphone off: nothing is sent' : 'Microphone on', 1600);
 };
 if ($('btnSpkOff')) $('btnSpkOff').onclick = () => {
   speakerOff = !speakerOff;
   sendProfileSoon();
   syncDuck();
   paintSound();
-  toast(speakerOff ? 'Speaker off: you hear nothing' : 'Speaker on', 1600);
 };
 
 /* Replay: each message someone sends (from pressing to letting go) is kept
@@ -6005,6 +6075,7 @@ if ($('btnSpkOff')) $('btnSpkOff').onclick = () => {
    Long open-mic stretches (hands-free) are not kept. */
 var REPLAY_KEY = 'girgir-replay';
 var REPLAY_MAX_MS = 60000;
+var replaySeq = 0, replayAgeTimer = 0;
 var rec = null, recSkip = '', lastMsg = null, replayEl = null, ownRec = null, lastOwn = null, replaying = '';
 function replayOn() { return prefGet(REPLAY_KEY, '1') === '1'; }
 function replayWatch() {
@@ -6039,8 +6110,9 @@ function finishRec(drop) {
   r.mr.onstop = () => {
     if (drop || ms < 500 || !r.chunks.length) return;
     if (lastMsg) URL.revokeObjectURL(lastMsg.url);
-    lastMsg = { url: URL.createObjectURL(new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' })), who: r.who, ms };
+    lastMsg = { url: URL.createObjectURL(new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' })), who: r.who, ms, at: Date.now(), fresh: true, n: ++replaySeq };
     paintReplay();
+    replayFlash();
   };
   try { r.mr.stop(); } catch (e) { /* already stopped */ }
 }
@@ -6078,8 +6150,13 @@ function paintReplay() {
     b.hidden = !lastMsg || !on;
     if (lastMsg) {
       const secs = Math.max(1, Math.round(lastMsg.ms / 1000));
-      b.textContent = (replaying === 'them' ? '\u25a0 Stop' : '\u21bb Replay') + (lastMsg.who ? ' ' + lastMsg.who : '') + ' \u00b7 ' + secs + ' s';
+      /* Which message this is: NEW until played, and how long ago it came
+         (two messages of the same length otherwise look the same). */
+      b.textContent = (replaying === 'them' ? '\u25a0 Stop' : '\u21bb Replay') + (lastMsg.who ? ' ' + lastMsg.who : '') + ' \u00b7 ' + secs + ' s \u00b7 ' + replayAge(lastMsg.at);
+      if (lastMsg.fresh) { const nw = document.createElement('i'); nw.className = 'rp-new'; nw.textContent = 'NEW'; b.append(nw); }
+      b.classList.toggle('fresh', !!lastMsg.fresh);
       b.classList.toggle('playing', replaying === 'them');
+      b.setAttribute('aria-label', (lastMsg.fresh ? 'New message. ' : '') + 'Replay ' + (lastMsg.who || 'the last message') + ', ' + secs + ' seconds, ' + replayAge(lastMsg.at));
     }
   }
   const m = $('btnReplayMe');
@@ -6093,7 +6170,22 @@ function paintReplay() {
     }
   }
 }
+function replayAge(at) {
+  const s = Math.round((Date.now() - (at || Date.now())) / 1000);
+  if (s < 10) return 'now';
+  if (s < 60) return s + ' s ago';
+  if (s < 3600) return Math.floor(s / 60) + ' min ago';
+  return new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+/* A new message: the chip pops once, and its age keeps itself up to date. */
+function replayFlash() {
+  const b = $('btnReplay');
+  if (b) { b.classList.remove('rp-in'); void b.offsetWidth; b.classList.add('rp-in'); }
+  clearInterval(replayAgeTimer);
+  replayAgeTimer = setInterval(() => { if (!lastMsg) { clearInterval(replayAgeTimer); return; } paintReplay(); }, 5000);
+}
 function clearReplay() {
+  if (typeof songEnd === 'function') songEnd(false);
   if (rec) finishRec(true);
   if (ownRec) ownRecStop(true);
   if (replayEl) { replayEl.pause(); replayEl = null; }
@@ -6106,6 +6198,7 @@ function clearReplay() {
 }
 function playClip(which) {
   const clip = which === 'me' ? lastOwn : lastMsg;
+  if (clip && which === 'them') clip.fresh = false;
   if (replayEl) {
     replayEl.pause();
     replayEl = null;
@@ -6127,6 +6220,12 @@ function playClip(which) {
     requestAnimationFrame(clipProgress);
   }).catch(() => { replayEl = null; replaying = ''; paintReplay(); });
 }
+/* The replay chips live in the link line's place (that line is the least
+   needed thing on the call screen), so they never cover the circles. */
+(function () {
+  const ll = document.querySelector('#viewLive .linkline'), rr = document.querySelector('#viewLive .replay-row');
+  if (ll && rr) ll.after(rr);
+})();
 if ($('btnReplay')) $('btnReplay').onclick = () => playClip('them');
 if ($('btnReplayMe')) $('btnReplayMe').onclick = () => playClip('me');
 if ($('togReplay')) {
@@ -6313,7 +6412,6 @@ if ($('btnMusicPlay')) $('btnMusicPlay').onclick = () => {
   const run = stg.notes.slice(i), t0 = run[0].at;
   audio();
   run.forEach(x => musicTimers.push(setTimeout(() => playInstrument(x.k, x.n), x.at - t0)));
-  toast('Playing ' + run.length + ' notes', 1400);
 };
 if ($('btnMusicClear')) $('btnMusicClear').onclick = () => { stg.notes = []; stageMusicKick(); const c = $('stageMusic'); if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height); };
 
@@ -6340,7 +6438,7 @@ function renderClips() {
   if (!box) return;
   box.innerHTML = '';
   const rows = [];
-  if (lastMsg) rows.push({ kind: 'them', clip: lastMsg, label: lastMsg.who || 'Them' });
+  if (lastMsg) rows.push({ kind: 'them', clip: lastMsg, label: (lastMsg.who || 'Them') + ' \u00b7 ' + replayAge(lastMsg.at) + (lastMsg.fresh ? ' \u00b7 NEW' : '') });
   if (lastOwn) rows.push({ kind: 'me', clip: lastOwn, label: 'Mine' + (lastOwn.voice && lastOwn.voice !== 'off' ? ' ' + voiceInfo(lastOwn.voice).face : '') });
   rows.forEach(r => {
     const row = document.createElement('button');
@@ -6370,7 +6468,7 @@ function renderClips() {
   if (!box.children.length) {
     const p = document.createElement('p');
     p.className = 'st-empty';
-    p.textContent = 'Replays of the last messages, and your recordings (\u23fa above Ping), show here.';
+    p.textContent = 'Replays of the last messages, and your recordings (REC above the dial), show here.';
     box.append(p);
   }
 }
@@ -6401,7 +6499,6 @@ if ($('shareLoc')) $('shareLoc').onclick = () => {
     sendAll({ t: 'loc', lat, lng, acc: Math.round(p.coords.accuracy || 0) });
     takeShared({ lat, lng }, 'You', true);
     openShare(false);
-    toast('Location sent', 1600);
   }, err => {
     pop('Location not shared', err && err.code === 1 ? 'Girgir is not allowed to see your location. Allow it in the phone’s settings for Girgir, then try again.' : 'Could not find where you are. Try again outside or with Wi-Fi on.', 'err');
   }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
@@ -6656,7 +6753,6 @@ if ($('mediaPick')) $('mediaPick').onchange = async () => {
   openShare(false);
   for (const f of files) await sendMedia(f, f.name);
 };
-if ($('shareText')) $('shareText').onclick = () => { openShare(false); stg.pinnedAt = Date.now(); stageShow('chat'); setTimeout(() => $('chatIn').focus(), 50); };
 if ($('shareVoice')) $('shareVoice').onclick = () => { openShare(false); recToggle(); };
 
 /* A small question card: two buttons, or a box to type in. */
@@ -6696,7 +6792,7 @@ function askCard(title, text, yes, no, input) {
   });
 }
 
-/* Record: ⏺ above Ping records a voice note (with your voice effect) on
+/* Record: ⏺ under Ping records a voice note (with your voice effect) on
    this phone; it lands in Clips to play, send to everyone or delete. */
 let recSession = null;
 const REC_MAX_MS = 5 * 60 * 1000;
@@ -6726,7 +6822,6 @@ async function recToggle() {
   if (b) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-label', 'Stop recording'); }
   stg.pinnedAt = Date.now();
   stageShow('clips');
-  toast('Recording… tap ⏺ again to stop', 2000);
 }
 function recStop() {
   const r = recSession;
@@ -6957,11 +7052,44 @@ function openSongs(on) {
   if (!sh) return;
   sh.hidden = !on;
   if (!on) return;
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  /* Group songs: everyone plays a part, or everyone sings along. */
+  const gbox = $('groupSongsList');
+  if ($('btnSongAdd')) $('btnSongAdd').hidden = !SONGS_READY;
+  if (gbox && !SONGS_READY) {
+    gbox.innerHTML = '';
+    const soon = mk('div', 'song-soon');
+    soon.append(mk('b', null, '\u{1F3B6} Songs together \u00b7 coming soon'), mk('span', null, 'Play a song as a group, each phone its own notes, or sing along with the words.'));
+    gbox.append(soon);
+  } else if (gbox) {
+    gbox.innerHTML = '';
+    const mineList = songbookLoad();
+    songsAll().forEach(s => {
+      const row = mk('div', 'st-clip song gsong');
+      const beats = s.notes.reduce((a, x) => a + x[1], 0);
+      const play = mk('button', 'st-mini gs-play', '\u{1F514}');
+      play.setAttribute('aria-label', 'Play ' + s.name + ' together: each phone plays some of the notes');
+      play.title = 'Play together';
+      play.onclick = () => songStart(s, 'play');
+      const sing = mk('button', 'st-mini gs-sing', '\u{1F3A4}');
+      sing.setAttribute('aria-label', 'Sing ' + s.name + ' along: the tune plays and the words light up');
+      sing.title = 'Sing along';
+      sing.onclick = () => songStart(s, 'sing');
+      row.append(mk('span', 'st-clip-ic', s.builtIn ? '\u{1F3B6}' : '✨'), mk('b', null, s.name), mk('small', null, Math.round(beats * 60 / s.bpm) + ' s'), play, sing);
+      if (!s.builtIn) {
+        const del = mk('button', 'st-mini', '✕');
+        del.setAttribute('aria-label', 'Delete ' + s.name);
+        del.onclick = () => { const l = songbookLoad(); const i = l.findIndex(x => x.name === s.name && x.notes.length === s.notes.length); if (i >= 0) { l.splice(i, 1); songbookKeep(l); } openSongs(true); };
+        row.append(del);
+      }
+      gbox.append(row);
+    });
+    if (!mineList.length) gbox.append(mk('p', 'st-empty', '\u{1F514} each phone plays its notes when Ping lights up. \u{1F3A4} plays the tune with the words to sing.'));
+  }
   const box = $('songsList');
   box.innerHTML = '';
   const list = songsLoad();
-  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-  if (!list.length) box.append(mk('p', 'st-empty', 'No songs yet. Play Ping on an instrument, then \u{1F4BE} Save in Music.'));
+  if (!list.length) box.append(mk('p', 'st-empty', 'Play Ping on an instrument, then \u{1F4BE} Save in Music.'));
   list.forEach((s, i) => {
     const row = mk('div', 'st-clip song');
     const len = s.notes.length ? Math.round(s.notes[s.notes.length - 1][0] / 1000) : 0;
@@ -6970,7 +7098,7 @@ function openSongs(on) {
     here.onclick = () => playSong(s.notes, false);
     const all = mk('button', 'st-mini', '\u{1F4E2}');
     all.setAttribute('aria-label', 'Play ' + s.name + ' to everyone');
-    all.onclick = () => { if (!anyLinkOpen()) { toast('Not linked'); return; } playSong(s.notes, true); toast('Playing to everyone', 1500); };
+    all.onclick = () => { if (!anyLinkOpen()) { toast('Not linked'); return; } playSong(s.notes, true); };
     const del = mk('button', 'st-mini', '✕');
     del.setAttribute('aria-label', 'Delete ' + s.name);
     del.onclick = () => { const l = songsLoad(); l.splice(i, 1); songsKeep(l); openSongs(true); };
@@ -6981,6 +7109,388 @@ function openSongs(on) {
 if ($('btnSongs')) $('btnSongs').onclick = () => openSongs(true);
 if ($('btnSongsClose')) $('btnSongsClose').onclick = () => openSongs(false);
 if ($('songsSheet')) $('songsSheet').addEventListener('click', e => { if (e.target === $('songsSheet')) openSongs(false); });
+
+/* ----- Group songs: a tune played together, or sung along (Wi-Fi 0.92, 5G 0.39) -----
+   Like a handbell choir: whoever starts a song splits its notes between the
+   phones in the call by pitch, so each phone owns a few notes. Every phone
+   shows the tune coming (its own notes in amber), Ping lights up when one
+   of yours is due, and a tap on Ping plays it, on every phone. "Sing along"
+   instead plays the whole tune quietly on every phone with the words lit
+   up, karaoke style. Songs are text (NOTE-BEATS:syllable), so new ones can
+   be written by any AI chat from a prompt Girgir copies; the ones built in
+   are old songs free for anyone to use. */
+/* Off until the song picker and adding songs with an AI are ready (owner:
+   later, with the AI linked in). Everything below works; true shows it. */
+const SONGS_READY = false;
+const SONG_NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const SONG_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const SONGBOOK_KEY = 'girgir-songbook';
+const SONG_MAX_NOTES = 400;
+const SONGS_BUILTIN = [
+  `title: Twinkle Twinkle Little Star
+bpm: 100
+C4-1:Twin- C4-1:kle G4-1:twin- G4-1:kle A4-1:lit- A4-1:tle G4-2:star, F4-1:how F4-1:I E4-1:won- E4-1:der D4-1:what D4-1:you C4-2:are. G4-1:Up G4-1:a- F4-1:bove F4-1:the E4-1:world E4-1:so D4-2:high, G4-1:like G4-1:a F4-1:dia- F4-1:mond E4-1:in E4-1:the D4-2:sky. C4-1:Twin- C4-1:kle G4-1:twin- G4-1:kle A4-1:lit- A4-1:tle G4-2:star, F4-1:how F4-1:I E4-1:won- E4-1:der D4-1:what D4-1:you C4-2:are.`,
+  `title: Happy Birthday
+bpm: 120
+G3-0.75:Hap- G3-0.25:py A3-1:birth- G3-1:day C4-1:to B3-2:you, G3-0.75:hap- G3-0.25:py A3-1:birth- G3-1:day D4-1:to C4-2:you, G3-0.75:hap- G3-0.25:py G4-1:birth- E4-1:day C4-1:dear B3-1:Gir- A3-2:gir, F4-0.75:hap- F4-0.25:py E4-1:birth- C4-1:day D4-1:to C4-3:you!`,
+  `title: Jingle Bells
+bpm: 140
+E4-1:Jin- E4-1:gle E4-2:bells, E4-1:jin- E4-1:gle E4-2:bells, E4-1:jin- G4-1:gle C4-1.5:all D4-0.5:the E4-4:way. F4-1:Oh F4-1:what F4-1.5:fun F4-0.5:it F4-1:is E4-1:to E4-1:ride E4-0.5:in E4-0.5:a E4-1:one D4-1:horse D4-1:o- E4-1:pen D4-2:sleigh, G4-2:hey! E4-1:Jin- E4-1:gle E4-2:bells, E4-1:jin- E4-1:gle E4-2:bells, E4-1:jin- G4-1:gle C4-1.5:all D4-0.5:the E4-4:way. F4-1:Oh F4-1:what F4-1:fun F4-1:it F4-1:is E4-1:to E4-1:ride E4-0.5:in E4-0.5:a G4-1:one G4-1:horse F4-1:o- D4-1:pen C4-4:sleigh!`,
+  `title: Frère Jacques (Are You Sleeping)
+bpm: 110
+C4-1:Are D4-1:you E4-1:sleep- C4-1:ing, C4-1:are D4-1:you E4-1:sleep- C4-1:ing, E4-1:Bro- F4-1:ther G4-2:John? E4-1:Bro- F4-1:ther G4-2:John? G4-0.5:Morn- A4-0.5:ing G4-0.5:bells F4-0.5:are E4-1:ring- C4-1:ing, G4-0.5:morn- A4-0.5:ing G4-0.5:bells F4-0.5:are E4-1:ring- C4-1:ing. C4-1:Ding G3-1:dang C4-2:dong, C4-1:ding G3-1:dang C4-2:dong.`,
+  `title: Ode to Joy
+bpm: 112
+E4-1:Freu- E4-1:de, F4-1:schö- G4-1:ner G4-1:Göt- F4-1:ter- E4-1:fun- D4-1:ken, C4-1:Toch- C4-1:ter D4-1:aus E4-1:E- E4-1.5:ly- D4-0.5:si- D4-2:um, E4-1:wir E4-1:be- F4-1:tre- G4-1:ten G4-1:feu- F4-1:er- E4-1:trun- D4-1:ken, C4-1:himm- C4-1:li- D4-1:sche, E4-1:dein D4-1.5:Hei- C4-0.5:lig- C4-2:tum!`,
+  `title: Mary Had a Little Lamb
+bpm: 110
+E4-1:Ma- D4-1:ry C4-1:had D4-1:a E4-1:lit- E4-1:tle E4-2:lamb, D4-1:lit- D4-1:tle D4-2:lamb, E4-1:lit- G4-1:tle G4-2:lamb. E4-1:Ma- D4-1:ry C4-1:had D4-1:a E4-1:lit- E4-1:tle E4-1:lamb, E4-1:its D4-1:fleece D4-1:was E4-1:white D4-1:as C4-4:snow.`,
+  `title: Row, Row, Row Your Boat
+bpm: 100
+C4-1.5:Row, C4-1.5:row, C4-1:row D4-0.5:your E4-1.5:boat, E4-1:gent- D4-0.5:ly E4-1:down F4-0.5:the G4-3:stream. C5-0.5:Mer- C5-0.5:ri- C5-0.5:ly, G4-0.5:mer- G4-0.5:ri- G4-0.5:ly, E4-0.5:mer- E4-0.5:ri- E4-0.5:ly, C4-0.5:mer- C4-0.5:ri- C4-0.5:ly, G4-1:life F4-0.5:is E4-1:but D4-0.5:a C4-3:dream.`
+];
+function songNoteName(s) { return SONG_NAMES[((s % 12) + 12) % 12]; }
+/* Text to a song: "title:", "bpm:", then NOTE-BEATS:syllable items. Anything
+   it cannot read is skipped, so a chatty AI reply still works. */
+function songParse(text) {
+  const t = String(text || '');
+  const title = (t.match(/title\s*:\s*(.+)/i) || [])[1];
+  const bpm = Number((t.match(/bpm\s*:\s*(\d+(?:\.\d+)?)/i) || [])[1]) || 100;
+  const notes = [];
+  t.replace(/(?:^|\s)(R|[A-Ga-g][#b♯♭]?\d)(?:-(\d+(?:\.\d+)?|\.\d+))?(?::(\S+))?(?=\s|$)/g, (all, n, b, syl) => {
+    if (notes.length >= SONG_MAX_NOTES) return all;
+    let s = null;
+    if (!/^r$/i.test(n)) {
+      const m = n.match(/^([A-Ga-g])([#b♯♭]?)(\d)$/);
+      if (!m) return all;
+      s = SONG_NOTE[m[1].toUpperCase()] + (m[2] === '#' || m[2] === '♯' ? 1 : m[2] ? -1 : 0) + (Number(m[3]) - 4) * 12;
+      if (s < -24 || s > 36) return all;
+    }
+    const beats = Math.max(0.125, Math.min(8, Number(b) || 1));
+    notes.push([s, beats, cleanText(syl || '').slice(0, 16)]);
+    return all;
+  });
+  if (!notes.some(x => x[0] !== null)) return null;
+  return { name: clipText(cleanText(title || 'New song'), 40, 80).trim() || 'New song', bpm: Math.max(40, Math.min(220, bpm)), notes };
+}
+/* A song that came over the call: checked like anything else from outside. */
+function songClean(m) {
+  if (!m || !Array.isArray(m.notes) || !m.notes.length || m.notes.length > SONG_MAX_NOTES) return null;
+  const notes = [];
+  for (const x of m.notes) {
+    if (!Array.isArray(x)) return null;
+    const s = x[0] === null ? null : Math.round(Number(x[0]));
+    if (s !== null && !(s >= -24 && s <= 36)) return null;
+    notes.push([s, Math.max(0.125, Math.min(8, Number(x[1]) || 1)), cleanText(String(x[2] || '')).slice(0, 16)]);
+  }
+  return { name: clipText(cleanText(String(m.name || 'Song')), 40, 80).trim() || 'Song', bpm: Math.max(40, Math.min(220, Number(m.bpm) || 100)), notes };
+}
+function songbookLoad() {
+  try { const l = JSON.parse(localStorage.getItem(SONGBOOK_KEY) || '[]'); return Array.isArray(l) ? l.map(songClean).filter(Boolean) : []; } catch (e) { return []; }
+}
+function songbookKeep(list) {
+  try { localStorage.setItem(SONGBOOK_KEY, JSON.stringify(list.slice(0, 40))); return true; } catch (e) { toast('No room to save on this phone', 3000); return false; }
+}
+function songsAll() { return SONGS_BUILTIN.map(songParse).filter(Boolean).map(s => Object.assign(s, { builtIn: true })).concat(songbookLoad()); }
+/* The instrument a song is played on: Ping's, if it plays notes; else piano. */
+function songInstrument() {
+  const k = pingKindInfo(pingKind);
+  return k.base ? k.id : 'piano';
+}
+/* The nearest of Ping's six notes to a pitch, for phones from before songs. */
+function songPentaIndex(s) {
+  const r = ((s % 12) + 12) % 12;
+  let best = 0;
+  PENTA.forEach((p, i) => { if (Math.abs(p - r) < Math.abs(PENTA[best] - r)) best = i; });
+  return best;
+}
+
+var songRun = null, songSeq = 0;
+/* Who plays which pitch: the song's pitches low to high, dealt out in turn. */
+function songParts(song, of) {
+  const pitches = [...new Set(song.notes.map(x => x[0]).filter(s => s !== null))].sort((a, b) => a - b);
+  const owner = {};
+  const n = Math.max(1, Math.min(of, pitches.length));
+  pitches.forEach((p, i) => { owner[p] = i % n; });
+  return owner;
+}
+/* Start a song for everyone in the call. Each linked phone is told its part
+   (a part each, this phone first); "sing" needs no parts. */
+function songStart(song, mode) {
+  audio();
+  const links = [];
+  if (primaryUp()) links.push(null);
+  extras.forEach(x => { if (x.joined && x.dc && x.dc.readyState === 'open') links.push(x); });
+  const of = 1 + links.length;
+  const k = songInstrument();
+  const id = Date.now().toString(36) + (++songSeq);
+  const base = { t: 'song', id, name: song.name, bpm: song.bpm, notes: song.notes, k, mode, of, in: 3200, from: myName };
+  links.forEach((x, i) => {
+    const m = Object.assign({}, base, { part: i + 1 });
+    if (x) sendTo(x, m); else sendCtl(m);
+  });
+  openSongs(false);
+  songBegin(song, { id, k, mode, part: 0, of, delay: 3200, by: 'You' });
+}
+function songMsg(m, who) {
+  if (m.t === 'songstop') { if (songRun && songRun.id === String(m.id || '')) songEnd(true, who + ' stopped the song'); return; }
+  const song = songClean(m);
+  if (!song) return;
+  const k = PING_KINDS.find(x => x.id === m.k && x.base) ? m.k : 'piano';
+  const of = Math.max(1, Math.min(32, Number(m.of) || 1));
+  const part = Math.max(0, Math.min(of - 1, Number(m.part) || 0));
+  audio();
+  songBegin(song, { id: String(m.id || ''), k, mode: m.mode === 'sing' ? 'sing' : 'play', part, of, delay: Math.max(800, Math.min(6000, Number(m.in) || 3000)), by: who });
+}
+function songBegin(song, o) {
+  songEnd(false);
+  const beatMs = 60000 / song.bpm;
+  const starts = [];
+  let b = 0;
+  song.notes.forEach(x => { starts.push(b); b += x[1]; });
+  const owner = songParts(song, o.of);
+  const mine = new Set();
+  if (o.mode === 'play') song.notes.forEach((x, i) => { if (x[0] !== null && owner[x[0]] === o.part) mine.add(i); });
+  /* The words: lines end after , . ; ! ? and syllables ending in - join. */
+  const lineOf = [], lines = [[]];
+  song.notes.forEach((x, i) => {
+    lineOf.push(lines.length - 1);
+    if (x[2]) { lines[lines.length - 1].push(i); if (/[,.;!?]$/.test(x[2]) && i < song.notes.length - 1) lines.push([]); }
+  });
+  songRun = {
+    id: o.id, song, k: o.k, mode: o.mode, part: o.part, of: o.of, by: o.by,
+    beatMs, starts, total: b, mine, played: new Set(), heard: new Set(), lineOf, lines,
+    t0: performance.now() + o.delay, timers: [], raf: 0, done: false, hits: 0, lineShown: -1
+  };
+  /* Sing along: the tune plays itself, quietly, on every phone. */
+  if (o.mode === 'sing') {
+    song.notes.forEach((x, i) => {
+      if (x[0] === null) return;
+      songRun.timers.push(setTimeout(() => { playInstrument(o.k, songPentaIndex(x[0]), undefined, false, x[0]); if (songRun) songRun.heard.add(i); }, o.delay + starts[i] * beatMs));
+    });
+  }
+  /* A count-in: three soft ticks before the first note. */
+  [3, 2, 1].forEach(n => {
+    const at = o.delay - n * beatMs;
+    if (at > 0) songRun.timers.push(setTimeout(() => songTick(n === 1), at));
+  });
+  songRun.timers.push(setTimeout(() => songEnd(true), o.delay + b * beatMs + 1800));
+  const lane = $('songLane');
+  if (lane) lane.hidden = false;
+  if ($('songName')) $('songName').textContent = song.name;
+  const pitches = [...new Set([...mine].map(i => song.notes[i][0]))].sort((a, c) => a - c);
+  if ($('songPart')) {
+    $('songPart').textContent = o.mode === 'sing'
+      ? '\u{1F3A4} Sing along' + (mode === 'hold' ? ': hold talk to sing' : '')
+      : pitches.length ? 'Your notes: ' + pitches.map(songNoteName).join(' ') + ' · tap Ping when lit' : '\u{1F3A4} No notes for you: sing!';
+  }
+  ui.ping.classList.toggle('songmode', o.mode === 'play' && mine.size > 0);
+  stg.pinnedAt = Date.now();
+  stageShow('music');
+  if (o.by && o.by !== 'You') toast('\u{1F3B6} ' + o.by + ' started ' + song.name, 2600);
+  songRun.raf = requestAnimationFrame(songFrame);
+}
+function songTick(last) {
+  const ctx = audio();
+  if (!ctx || speakerOff) return;
+  const t = ctx.currentTime + 0.005, o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.value = last ? 1320 : 990;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.18, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(t); o.stop(t + 0.1);
+}
+function songEnd(show, why) {
+  const r = songRun;
+  if (!r) return;
+  songRun = null;
+  r.timers.forEach(clearTimeout);
+  cancelAnimationFrame(r.raf);
+  ui.ping.classList.remove('songmode', 'cue');
+  updatePingBtn();
+  const lane = $('songLane');
+  if (!lane) return;
+  if (show && !why && r.mode === 'play' && r.mine.size) {
+    if ($('songPart')) $('songPart').textContent = '\u{1F389} Well played! ' + r.hits + ' of ' + r.mine.size + ' notes';
+    setTimeout(() => { if (!songRun) lane.hidden = true; }, 3500);
+  } else {
+    lane.hidden = true;
+    if (why) toast(why, 2200);
+  }
+}
+/* A tap on Ping during a song plays this phone's note nearest the beat. */
+function songTap() {
+  const r = songRun;
+  if (!r) return;
+  const b = (performance.now() - r.t0) / r.beatMs;
+  let best = -1, gap = 1e9;
+  r.mine.forEach(i => {
+    if (r.played.has(i)) return;
+    const d = b - r.starts[i];
+    if (d < -0.75 || d > Math.max(0.6, r.song.notes[i][1] * 0.8)) return;
+    if (Math.abs(d) < gap) { gap = Math.abs(d); best = i; }
+  });
+  pingRipple('note');
+  if (best < 0) return;
+  r.played.add(best);
+  if (gap < 0.35) r.hits++;
+  const s = r.song.notes[best][0];
+  const n = songPentaIndex(s);
+  playInstrument(r.k, n, 'You', true, s);
+  noteGlow('', r.k, true);
+  if (anyLinkOpen()) sendAll({ t: 'note', k: r.k, n, s });
+}
+/* Someone else's note: light it up in the lane. */
+function songHeard(s) {
+  const r = songRun;
+  if (!r || typeof s !== 'number') return;
+  const b = (performance.now() - r.t0) / r.beatMs;
+  let best = -1, gap = 1e9;
+  r.song.notes.forEach((x, i) => {
+    if (x[0] !== s || r.heard.has(i) || r.mine.has(i)) return;
+    const d = Math.abs(b - r.starts[i]);
+    if (d < 2 && d < gap) { gap = d; best = i; }
+  });
+  if (best >= 0) r.heard.add(best);
+}
+function songFrame() {
+  const r = songRun;
+  if (!r) return;
+  r.raf = requestAnimationFrame(songFrame);
+  const c = $('songCanvas');
+  if (!c || c.offsetParent === null) return;
+  const { w, h, d } = fitCanvas(c);
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, w, h);
+  const b = (performance.now() - r.t0) / r.beatMs;
+  const ppb = w / 7, nowX = w * 0.2;
+  const ss = r.song.notes.map(x => x[0]).filter(s => s !== null);
+  const lo = Math.min(...ss), hi = Math.max(...ss);
+  const top = 6 * d, bot = h - 6 * d;
+  const yOf = s => hi === lo ? (top + bot) / 2 : bot - (s - lo) / (hi - lo) * (bot - top);
+  const bh = Math.max(6 * d, Math.min(14 * d, (bot - top) / Math.max(4, hi - lo + 1) * 1.6));
+  /* The "now" line. */
+  g.fillStyle = 'rgba(255,255,255,0.18)';
+  g.fillRect(nowX - d, 0, 2 * d, h);
+  r.song.notes.forEach((x, i) => {
+    if (x[0] === null) return;
+    const x0 = nowX + (r.starts[i] - b) * ppb;
+    const len = Math.max(4 * d, x[1] * ppb - 4 * d);
+    if (x0 + len < 0 || x0 > w) return;
+    const mine = r.mine.has(i);
+    const done = r.played.has(i) || r.heard.has(i);
+    const y = yOf(x[0]) - bh / 2;
+    g.fillStyle = mine ? (done ? '#ffd27a' : 'rgba(240,168,48,0.9)') : (done ? 'rgba(160,240,225,0.95)' : 'rgba(79,182,163,0.45)');
+    if (mine && !done && Math.abs(b - r.starts[i]) < 0.35) { g.shadowColor = '#f0a830'; g.shadowBlur = 14 * d; }
+    g.beginPath();
+    if (g.roundRect) g.roundRect(x0, y, len, bh, bh / 2); else g.rect(x0, y, len, bh);
+    g.fill();
+    g.shadowBlur = 0;
+    if (mine && len > 16 * d) {
+      g.fillStyle = '#1a1206';
+      g.font = '700 ' + Math.round(bh * 0.72) + 'px system-ui, sans-serif';
+      g.textBaseline = 'middle';
+      g.fillText(songNoteName(x[0]), x0 + 4 * d, y + bh / 2 + d * 0.5);
+    }
+  });
+  /* The count-in, big. */
+  if (b < 0) {
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    g.font = '800 ' + Math.round(42 * d) + 'px system-ui, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(Math.min(3, Math.ceil(-b))), w / 2, h / 2);
+    g.textAlign = 'start';
+  }
+  /* Ping lights up when one of this phone's notes is due. */
+  let cue = false;
+  r.mine.forEach(i => { if (!r.played.has(i) && b - r.starts[i] > -0.3 && b - r.starts[i] < 0.3) cue = true; });
+  ui.ping.classList.toggle('cue', cue);
+  /* The words: the line being sung, the syllable now in bright. */
+  let cur = -1;
+  r.song.notes.forEach((x, i) => { if (r.starts[i] <= b + 0.05) cur = i; });
+  const li = cur < 0 ? 0 : r.lineOf[cur];
+  const box = $('songLyrics');
+  if (box && (li !== r.lineShown || cur !== r.cur)) {
+    r.cur = cur;
+    if (li !== r.lineShown) {
+      r.lineShown = li;
+      box.innerHTML = '';
+      [li, li + 1].forEach((L, row) => {
+        const line = document.createElement('div');
+        line.className = 'sl-line' + (row ? ' next' : '');
+        (r.lines[L] || []).forEach(i => {
+          const sp = document.createElement('span');
+          const syl = r.song.notes[i][2];
+          sp.textContent = syl.replace(/-$/, '') + (/-$/.test(syl) ? '' : ' ');
+          sp.dataset.i = i;
+          if (r.mine.has(i)) sp.className = 'mine';
+          line.append(sp);
+        });
+        box.append(line);
+      });
+      if (!box.textContent.trim()) box.textContent = '♪';
+    }
+    box.querySelectorAll('.sl-line:first-child span').forEach(sp => {
+      const i = Number(sp.dataset.i);
+      sp.classList.toggle('sung', i < cur);
+      sp.classList.toggle('now', i === cur);
+    });
+  }
+}
+if ($('btnSongsFromPing')) $('btnSongsFromPing').onclick = () => { openVoices(false); openSongs(true); };
+if ($('btnSongStop')) $('btnSongStop').onclick = () => {
+  const r = songRun;
+  if (!r) { if ($('songLane')) $('songLane').hidden = true; return; }
+  if (anyLinkOpen()) sendAll({ t: 'songstop', id: r.id });
+  songEnd(false);
+};
+
+/* Adding a song: name it, let an AI chat write the notes from Girgir's
+   prompt (Ask Claude opens it ready; Copy works with any AI), paste the
+   answer back. */
+function songPrompt(name) {
+  return 'Write the melody and words of the song "' + (name || 'Twinkle Twinkle Little Star') + '" for the Girgir app. ' +
+    'Reply with only this, no other text:\n' +
+    'title: <the song name>\nbpm: <tempo, 60 to 180>\n' +
+    'then every note of the main tune, separated by spaces, each written NOTE-BEATS:syllable. ' +
+    'NOTE is a letter A to G, an optional # or b, and the octave (from G3 to C6), or R for a rest. ' +
+    'BEATS is how long it lasts in quarter notes (1, 0.5, 1.5, 2...). The syllable is the bit of the words sung on that note; ' +
+    'end it with - when the word carries on to the next note, and keep the commas and full stops at the ends of lines. ' +
+    'Example: C4-1:Twin- C4-1:kle G4-1:twin- G4-1:kle A4-1:lit- A4-1:tle G4-2:star,\n' +
+    'Keep it under 300 notes.';
+}
+function openSongAdd(on) {
+  const sh = $('songAddSheet');
+  if (!sh) return;
+  sh.hidden = !on;
+  if (!on) return;
+  $('songAddName').value = '';
+  $('songAddText').value = '';
+  $('songAddNote').textContent = '';
+}
+if ($('btnSongAdd')) $('btnSongAdd').onclick = () => openSongAdd(true);
+if ($('btnSongAddClose')) $('btnSongAddClose').onclick = () => openSongAdd(false);
+if ($('songAddSheet')) $('songAddSheet').addEventListener('click', e => { if (e.target === $('songAddSheet')) openSongAdd(false); });
+if ($('btnSongAskAi')) $('btnSongAskAi').onclick = () => {
+  const p = songPrompt($('songAddName').value.trim());
+  try { if (navigator.clipboard) navigator.clipboard.writeText(p).catch(() => {}); } catch (e) { /* no clipboard */ }
+  window.open('https://claude.ai/new?q=' + encodeURIComponent(p), '_blank', 'noopener');
+};
+if ($('btnSongCopy')) $('btnSongCopy').onclick = async () => {
+  const p = songPrompt($('songAddName').value.trim());
+  try { await navigator.clipboard.writeText(p); $('songAddNote').textContent = '✓ Copied. Paste it into any AI chat, then paste its answer below.'; }
+  catch (e) { $('songAddText').value = p; $('songAddNote').textContent = 'Copy the text below into an AI chat, then replace it with the answer.'; }
+};
+if ($('btnSongSave')) $('btnSongSave').onclick = () => {
+  const s = songParse($('songAddText').value);
+  if (!s) { $('songAddNote').textContent = 'No notes found. Paste the AI’s answer (lines like C4-1:Twin-).'; return; }
+  const typed = cleanText($('songAddName').value.trim());
+  if (typed && s.name === 'New song') s.name = clipText(typed, 40, 80);
+  const list = songbookLoad();
+  list.unshift(s);
+  if (songbookKeep(list)) { openSongAdd(false); openSongs(true); toast('Added: ' + s.name + ' (' + s.notes.length + ' notes)', 2200); }
+};
 
 /* The middle of the call bar: the Morse key on the voice screen, the talk
    button on the Morse screen. Swiping it up switches screens; the lever
@@ -7097,6 +7607,13 @@ ui.ping.addEventListener('contextmenu', e => e.preventDefault());
 ui.ping.addEventListener('pointerdown', e => {
   e.preventDefault();
   ui.ping.classList.add('pressed');
+  if (songRun && songRun.mode === 'play' && songRun.mine.size) {
+    /* In a song, Ping plays this phone's next note, wherever it is tapped. */
+    audio();
+    songTap();
+    setTimeout(() => ui.ping.classList.remove('pressed'), 140);
+    return;
+  }
   if (pingKind !== 'ping') {
     /* An instrument: a note now, here and on every phone. */
     const r = ui.ping.getBoundingClientRect();
@@ -7126,7 +7643,7 @@ ui.ping.addEventListener('pointerdown', e => {
   ui.ping.addEventListener(type, () => {
     ui.ping.classList.remove('pressed');
     if (ui.ping.parentNode) ui.ping.parentNode.classList.remove('holding', 'urgent');
-    if (pingKind !== 'ping') return;
+    if (pingKind !== 'ping' || (songRun && songRun.mode === 'play' && songRun.mine.size)) return;
     clearTimeout(holdTimer);
     clearTimeout(alarmTimer);
     ui.ping.classList.remove('arming');
@@ -7168,6 +7685,13 @@ function updatePingBtn() {
   if ($('pingIc')) $('pingIc').textContent = k.face;
   if ($('pingName')) $('pingName').textContent = k.id === 'ping' ? 'PING' : k.name.toUpperCase();
   if ($('pingSub')) $('pingSub').textContent = k.id === 'ping' ? 'hold = !' : '\u2191 higher';
+  /* Ping takes the look of what it plays: keys, strings, bars, pads, with
+     a zone per note (top = highest), so where to tap is plain to see. */
+  ui.ping.dataset.kind = k.id;
+  let pz = ui.ping.querySelector('.pz');
+  if (!pz) { pz = document.createElement('span'); pz.className = 'pz'; pz.setAttribute('aria-hidden', 'true'); ui.ping.prepend(pz); }
+  const zones = k.id === 'ping' ? 0 : k.id === 'drums' ? 3 : 6;
+  if (pz.childElementCount !== zones) { pz.innerHTML = ''; for (let i = 0; i < zones; i++) pz.append(document.createElement('i')); }
   ui.ping.classList.toggle('inst', k.id !== 'ping');
   ui.ping.setAttribute('aria-label', k.id === 'ping' ? 'Ping: tap to get attention, hold for urgent' : k.name + ': tap to play a note on every phone, higher on the button for a higher note');
   paintNormal();
@@ -7179,7 +7703,6 @@ function paintNormal() {
 if ($('btnNormal')) $('btnNormal').onclick = () => {
   setVoice('off');
   setPingKind('ping');
-  toast('Normal voice and ping', 1400);
 };
 function instNoise(ctx, dur) {
   const b = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
@@ -7194,7 +7717,7 @@ function instEnv(g, t, attack, peak, decay) {
   g.gain.exponentialRampToValueAtTime(peak, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
 }
-function playInstrument(kind, n, who, me) {
+function playInstrument(kind, n, who, me, semi) {
   const k = PING_KINDS.find(x => x.id === kind);
   if (!k || k.id === 'ping') return;
   n = Math.max(0, Math.min(5, n | 0));
@@ -7206,7 +7729,9 @@ function playInstrument(kind, n, who, me) {
   const out = ctx.createGain();
   out.gain.value = 0.6;
   out.connect(ctx.destination);
-  const f = k.base ? k.base * Math.pow(2, PENTA[n] / 12) : 0;
+  /* semi: an exact pitch (a song's note), in semitones from the base. */
+  const step = typeof semi === 'number' && isFinite(semi) ? Math.max(-24, Math.min(36, semi)) : PENTA[n];
+  const f = k.base ? k.base * Math.pow(2, step / 12) : 0;
   const tone = (type, freq, peak, decay, at = t) => {
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.value = freq;
@@ -7282,8 +7807,8 @@ function pingRipple(cls) {
   setTimeout(() => r.remove(), 700);
 }
 
-/* Voice: a tap opens a picker with every voice; tap one and it is on.
-   (Double taps were not obvious, so there are none.) */
+/* The instruments for Ping, as a list (a tap on \u266b). The voices have
+   their own strip: hold the voice button. */
 function openVoices(on, focus) {
   const sh = $('voiceSheet');
   if (!sh) return;
@@ -7303,34 +7828,215 @@ function openVoices(on, focus) {
         setPingKind(k.id);
         if (k.id !== 'ping') playInstrument(k.id, 2);
         openVoices(false);
-        toast(k.id === 'ping' ? 'Normal ping' : 'Ping plays ' + k.name + ': tap higher for higher notes', 2200);
       };
       pbox.append(b);
     });
-    if (focus === 'ping' && $('pingKindsLabel')) setTimeout(() => $('pingKindsLabel').scrollIntoView({ block: 'start' }), 0);
   }
-  const box = $('voiceChips');
-  box.innerHTML = '';
-  VOICES.forEach(v => {
-    const b = document.createElement('button');
-    b.className = 'chip voice-chip';
-    b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', String(v.id === voice));
-    b.innerHTML = '<span class="chip-ic">' + v.face + '</span><b></b>';
-    b.querySelector('b').textContent = v.id === 'off' ? 'normal' : v.name;
-    b.onclick = () => {
-      setVoice(v.id);
-      openVoices(false);
-      toast(v.id === 'off' ? 'Normal voice' : 'Voice: ' + v.name, 1400);
-    };
-    box.append(b);
+}
+if ($('btnVoiceClose')) $('btnVoiceClose').onclick = () => openVoices(false);
+if ($('voiceSheet')) $('voiceSheet').addEventListener('click', e => { if (e.target === $('voiceSheet')) openVoices(false); });
+
+/* ----- Tap, or hold and slide (Wi-Fi 0.91, 5G 0.38) -----
+   The voice button and ♫ work the same way: a tap does the quick thing (the
+   next voice; the instrument list), and holding a moment - or sliding off
+   the button straight away - opens a strip of every choice above it. Slide
+   the finger onto one and let go to pick it. Let go without sliding and the
+   strip stays, to tap a choice; a tap anywhere else closes it. */
+var holdPanel = null;
+function holdPickClose() {
+  if (!holdPanel) return false;
+  holdPanel.remove();
+  holdPanel = null;
+  return true;
+}
+function holdPick(btn, opts) {
+  if (!btn) return;
+  let timer = 0, hot = null, sx = 0, sy = 0, down = false, opened = false;
+  const open = () => {
+    holdPickClose();
+    opened = true;
+    const p = document.createElement('div');
+    p.className = 'hold-pick';
+    p.setAttribute('role', 'listbox');
+    p.setAttribute('aria-label', opts.label);
+    opts.items().forEach(it => {
+      const c = document.createElement('button');
+      c.className = 'hp-it' + (it.id === opts.current() ? ' cur' : '');
+      c.dataset.id = it.id;
+      c.setAttribute('role', 'option');
+      c.innerHTML = '<i>' + it.face + '</i><b></b>';
+      c.querySelector('b').textContent = it.name;
+      c.onclick = ev => { ev.stopPropagation(); holdPickClose(); opts.pick(it.id); };
+      p.append(c);
+    });
+    document.body.append(p);
+    holdPanel = p;
+    const r = btn.getBoundingClientRect();
+    const pw = p.offsetWidth, ph = p.offsetHeight;
+    const x = Math.max(8, Math.min(innerWidth - pw - 8, r.left + r.width / 2 - pw / 2));
+    let y = r.top - ph - 12;
+    if (y < 8) y = Math.min(innerHeight - ph - 8, r.bottom + 12);
+    p.style.left = x + 'px';
+    p.style.top = y + 'px';
+    buzz(10);
+  };
+  const over = e => {
+    if (!holdPanel) return;
+    let best = null;
+    [...holdPanel.children].forEach(c => {
+      const q = c.getBoundingClientRect();
+      const inside = e.clientX >= q.left - 3 && e.clientX <= q.right + 3 && e.clientY >= q.top - 3 && e.clientY <= q.bottom + 3;
+      c.classList.toggle('hot', inside);
+      if (inside) best = c;
+    });
+    if (best !== hot) { hot = best; if (hot) buzz(5); }
+  };
+  btn.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    down = true; opened = false; hot = null;
+    sx = e.clientX; sy = e.clientY;
+    if (holdPanel) { holdPickClose(); opened = true; return; }
+    try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+    clearTimeout(timer);
+    timer = setTimeout(open, 330);
+  });
+  btn.addEventListener('pointermove', e => {
+    if (!down) return;
+    if (!opened && Math.hypot(e.clientX - sx, e.clientY - sy) > 16) { clearTimeout(timer); open(); }
+    over(e);
+  });
+  btn.addEventListener('pointerup', e => {
+    if (!down) return;
+    down = false;
+    clearTimeout(timer);
+    if (holdPanel) {
+      over(e);
+      const id = hot && hot.dataset.id;
+      if (id) { holdPickClose(); opts.pick(id); }
+      /* Let go without a choice: the strip stays for a tap. */
+    } else if (!opened) opts.tap();
+  });
+  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(timer); });
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+  /* A keyboard or screen reader "click" has no pointer: the tap. */
+  btn.addEventListener('click', e => { if (e.detail === 0) opts.tap(); });
+}
+document.addEventListener('pointerdown', e => {
+  if (holdPanel && !holdPanel.contains(e.target)) setTimeout(holdPickClose, 0);
+}, true);
+
+holdPick(ui.voice, {
+  label: 'Voices',
+  items: () => VOICES.map(v => ({ id: v.id, face: v.face, name: v.id === 'off' ? 'normal' : v.name })),
+  current: () => voice,
+  tap: cycleVoice,
+  pick: id => setVoice(id)
+});
+holdPick($('btnPingKinds'), {
+  label: 'Ping instruments',
+  items: () => PING_KINDS.map(k => ({ id: k.id, face: k.face, name: k.name })),
+  current: () => pingKind,
+  tap: () => openVoices(true, 'ping'),
+  pick: id => { setPingKind(id); if (id !== 'ping') playInstrument(id, 2); }
+});
+
+/* ----- How strong the voice is: a ring around the voice button -----
+   Drag along the ring (clockwise is stronger). Kept per voice on this
+   phone; the middle is how the voice always sounded. Hidden for the
+   straight voice, which has nothing to turn. */
+const VR_START = 135, VR_SWEEP = 270;
+function vrPoint(k, r) {
+  const a = (VR_START + VR_SWEEP * k) * Math.PI / 180;
+  return [50 + r * Math.cos(a), 50 + r * Math.sin(a)];
+}
+function vrArc(r) {
+  const [x0, y0] = vrPoint(0, r), [x1, y1] = vrPoint(1, r);
+  return 'M' + x0.toFixed(2) + ' ' + y0.toFixed(2) + 'A' + r + ' ' + r + ' 0 1 1 ' + x1.toFixed(2) + ' ' + y1.toFixed(2);
+}
+var vring = null;
+function makeVoiceRing() {
+  const wrap = ui.voice && ui.voice.parentNode;
+  if (!wrap || vring) return;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'vring');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('role', 'slider');
+  svg.setAttribute('aria-label', 'How strong the voice is');
+  svg.setAttribute('aria-valuemin', '0');
+  svg.setAttribute('aria-valuemax', '100');
+  svg.setAttribute('tabindex', '0');
+  const d = vrArc(45);
+  svg.innerHTML = '<path class="vr-track" d="' + d + '" pathLength="100"/>' +
+    '<path class="vr-fill" d="' + d + '" pathLength="100"/>' +
+    '<circle class="vr-knob" r="5.5"/>' +
+    '<path class="vr-hit" d="' + d + '"/>';
+  wrap.append(svg);
+  vring = svg;
+  const hit = svg.querySelector('.vr-hit');
+  let dragging = false, lastApply = 0, applyT = 0;
+  const fromEvent = e => {
+    const r = svg.getBoundingClientRect();
+    const a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI;
+    const rel = ((a - VR_START) % 360 + 360) % 360;
+    if (rel > VR_SWEEP) return rel - VR_SWEEP < (360 - VR_SWEEP) / 2 ? 1 : 0;
+    return rel / VR_SWEEP;
+  };
+  const apply = now => {
+    clearTimeout(applyT);
+    if (now || Date.now() - lastApply > 220) { lastApply = Date.now(); setVoice(voice); }
+    else applyT = setTimeout(() => apply(true), 220);
+  };
+  const set = (k, final) => {
+    k = Math.round(Math.max(0, Math.min(1, k)) * 20) / 20;
+    if (k !== voiceAmt(voice)) { setVoiceAmt(voice, k); paintVoiceRing(); apply(final); buzz(4); }
+    else if (final) apply(true);
+  };
+  hit.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation();
+    dragging = true;
+    try { hit.setPointerCapture(e.pointerId); } catch (_) {}
+    wrap.classList.add('vr-drag');
+    set(fromEvent(e));
+  });
+  hit.addEventListener('pointermove', e => { if (dragging) set(fromEvent(e)); });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    wrap.classList.remove('vr-drag');
+    set(voiceAmt(voice), true);
+    updateVoiceBtn();
+  };
+  hit.addEventListener('pointerup', end);
+  hit.addEventListener('pointercancel', end);
+  svg.addEventListener('keydown', e => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 0.1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -0.1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    set(voiceAmt(voice) + step, true);
   });
 }
-ui.voice.addEventListener('contextmenu', e => e.preventDefault());
-ui.voice.addEventListener('click', () => openVoices(true));
-if ($('btnVoiceClose')) $('btnVoiceClose').onclick = () => openVoices(false);
-if ($('btnPingKinds')) $('btnPingKinds').onclick = () => openVoices(true, 'ping');
-if ($('voiceSheet')) $('voiceSheet').addEventListener('click', e => { if (e.target === $('voiceSheet')) openVoices(false); });
+function paintVoiceRing() {
+  makeVoiceRing();
+  if (!vring) return;
+  const on = voice !== 'off';
+  vring.parentNode.classList.toggle('v-on', on);
+  const k = voiceAmt(voice);
+  vring.querySelector('.vr-fill').style.strokeDasharray = (k * 100).toFixed(1) + ' 100';
+  const [x, y] = vrPoint(k, 45);
+  const knob = vring.querySelector('.vr-knob');
+  knob.setAttribute('cx', x.toFixed(2));
+  knob.setAttribute('cy', y.toFixed(2));
+  vring.setAttribute('aria-valuenow', String(Math.round(k * 100)));
+  vring.setAttribute('aria-valuetext', voiceStrengthWord(k));
+  if (vring.parentNode.classList.contains('vr-drag')) ui.voiceName.textContent = voiceStrengthWord(k);
+}
+function voiceStrengthWord(k) {
+  return k < 0.2 ? 'subtle' : k < 0.4 ? 'light' : k < 0.6 ? 'medium' : k < 0.8 ? 'strong' : 'max';
+}
+paintVoiceRing();
+
+vrReady = true;
 
 ui.togHalf.onclick = () => {
   halfDuplex = !halfDuplex;
@@ -7910,7 +8616,6 @@ function groupVia(key, via) {
   const cur = houseLoad();
   const inCall = cur && cur.key === key && (house || channelUp);
   if (cur && cur.key === key) houseSave(g); else groupsKeep(list);
-  toast((g.name || 'Group') + (via === 'wifi' ? ': Wi-Fi only, no internet' : ': over the internet'), 2200);
   if (inCall) { hangUp(); setTimeout(() => houseStart(), 400); }
   updateHouseUi();
 }
@@ -7926,6 +8631,89 @@ async function groupLeave(key) {
   } else groupsKeep(groupsLoad().filter(x => x.key !== key));
   updateHouseUi();
 }
+/* Renaming and personalising a group. The name goes to everyone in it
+   (newest wins, as when it was made); the picture and colour stay on this
+   phone, so each person can mark their groups their own way. */
+const GROUP_ICONS = ['', '\u{1F46A}', '\u{1F3E0}', '\u{1F4BC}', '\u2764\uFE0F', '\u26BD', '\u{1F3AE}',
+  '\u{1F697}', '\u{1F3D5}\uFE0F', '\u{1F3B5}', '\u2B50', '\u{1F43E}', '\u{1F355}', '\u{1F393}'];
+const GROUP_COLORS = ['', '#c8644f', '#d39b3a', '#4fb6a3', '#4f86c8', '#8a6cc8', '#c85f9c', '#6a9c4f'];
+function groupPaintIc(el, g) {
+  el.textContent = g.icon || (g.name || 'G').trim().charAt(0).toUpperCase();
+  el.classList.toggle('emoji', !!g.icon);
+  el.style.setProperty('--gc', g.color || '');
+  el.classList.toggle('tinted', !!g.color);
+}
+let grpEdit = null;
+function openGroupSheet(key) {
+  const g = groupsLoad().find(x => x.key === key);
+  const sh = $('groupSheet');
+  if (!g || !sh) return;
+  grpEdit = { key, icon: GROUP_ICONS.includes(g.icon) ? g.icon || '' : '', color: GROUP_COLORS.includes(g.color) ? g.color || '' : '' };
+  $('grpNameIn').value = g.name || '';
+  const paint = () => {
+    groupPaintIc($('grpPrevIc'), { name: $('grpNameIn').value || g.name, icon: grpEdit.icon, color: grpEdit.color });
+    [...$('grpIcons').children].forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === grpEdit.icon)));
+    [...$('grpColors').children].forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === grpEdit.color)));
+  };
+  const icons = $('grpIcons');
+  icons.innerHTML = '';
+  GROUP_ICONS.forEach(v => {
+    const b = document.createElement('button');
+    b.className = 'grp-pick';
+    b.dataset.v = v;
+    b.setAttribute('role', 'radio');
+    b.textContent = v || 'Aa';
+    b.setAttribute('aria-label', v ? 'Picture ' + v : 'First letter of the name');
+    b.onclick = () => { grpEdit.icon = v; paint(); };
+    icons.append(b);
+  });
+  const cols = $('grpColors');
+  cols.innerHTML = '';
+  GROUP_COLORS.forEach(v => {
+    const b = document.createElement('button');
+    b.className = 'grp-sw' + (v ? '' : ' none');
+    b.dataset.v = v;
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-label', v ? 'Colour' : 'No colour');
+    if (v) b.style.background = v;
+    b.onclick = () => { grpEdit.color = v; paint(); };
+    cols.append(b);
+  });
+  $('grpNameIn').oninput = paint;
+  paint();
+  sh.hidden = false;
+}
+function groupSaveEdit() {
+  if (!grpEdit) return;
+  const list = groupsLoad();
+  const g = list.find(x => x.key === grpEdit.key);
+  if (!g) { $('groupSheet').hidden = true; return; }
+  const name = cleanHouseName($('grpNameIn').value);
+  const renamed = !!name && name !== g.name;
+  const apply = x => {
+    if (renamed) { x.name = name; x.nameAt = Date.now(); }
+    x.icon = grpEdit.icon || undefined;
+    x.color = grpEdit.color || undefined;
+  };
+  const cur = houseLoad();
+  if (cur && cur.key === g.key) { apply(cur); houseSave(cur); }
+  else { apply(g); groupsKeep(list); }
+  $('groupSheet').hidden = true;
+  /* In a call with this group: tell the others now (otherwise on the next
+     link-up, when the name travels with "here"). */
+  if (renamed && house && cur && cur.key === g.key) houseHere();
+  updateHouseUi();
+}
+if ($('btnGroupSave')) $('btnGroupSave').onclick = groupSaveEdit;
+if ($('btnGroupSheetClose')) $('btnGroupSheetClose').onclick = () => { $('groupSheet').hidden = true; };
+if ($('groupSheet')) $('groupSheet').addEventListener('click', e => { if (e.target === $('groupSheet')) $('groupSheet').hidden = true; });
+if ($('btnGroupLeave')) $('btnGroupLeave').onclick = () => {
+  const key = grpEdit && grpEdit.key;
+  $('groupSheet').hidden = true;
+  if (key) groupLeave(key);
+};
+if ($('grpNameIn')) $('grpNameIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); groupSaveEdit(); } });
+
 function cleanHouseName(v) { return clipText(cleanText(v), 32, 64).trim(); }
 function newMemberId() {
   const r = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => (b % 36).toString(36)).join('');
@@ -8336,7 +9124,10 @@ function renderGroups() {
   all.forEach(g => {
     const row = mk('div', 'grp' + (h && h.key === g.key ? ' current' : ''));
     const n = houseOthers(g).length;
-    const ic = mk('span', 'grp-ic', (g.name || 'G').trim().charAt(0).toUpperCase());
+    const ic = mk('button', 'grp-ic');
+    groupPaintIc(ic, g);
+    ic.setAttribute('aria-label', 'Change ' + (g.name || 'this group') + ': name, picture, colour');
+    ic.onclick = () => openGroupSheet(g.key);
     const txt = mk('span', 'grp-txt');
     const wifiOnly = g.via === 'wifi';
     txt.append(mk('b', null, g.name || 'Group'), mk('small', null, (n ? (n + 1) + ' people' : 'Just you so far') + ' \u00b7 ' + (wifiOnly ? 'Wi-Fi only' : 'Internet')));
@@ -8349,8 +9140,8 @@ function renderGroups() {
     const go = mk('button', 'btn small ' + (inCall ? '' : 'primary'), inCall ? 'In call' : 'Link up');
     go.onclick = () => groupUse(g.key);
     const more = mk('button', 'grp-more', '\u22EF');
-    more.setAttribute('aria-label', 'Leave ' + (g.name || 'this group'));
-    more.onclick = () => groupLeave(g.key);
+    more.setAttribute('aria-label', (g.name || 'This group') + ': name, picture, colour, leave');
+    more.onclick = () => openGroupSheet(g.key);
     row.append(ic, txt, sw, go, more);
     list.append(row);
   });
