@@ -2251,3 +2251,25 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 .ask-in { height: 44px; padding: 0 14px; border-radius: 12px; background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); font: 16px var(--sans); }
 .share-chips .chip small { font-size: 10px; }
 .st-pane[data-pane="chat"] { height: 136px; }
+
+/* ---------- Voice and instrument on circles (Wi-Fi 0.88, 5G 0.34) ---------- */
+/* What someone picked sits at their circle's bottom left: their voice and
+   their Ping instrument. The voice glows while they talk; a note flashes
+   the circle in the instrument's colour and makes its badge jump. */
+.pp-fx {
+  position: absolute; z-index: 3; top: calc(var(--sz) - 16px); right: calc(50% + var(--sz) / 2 - 14px);
+  display: flex; gap: 1px; padding: 1px 3px; border-radius: 999px;
+  background: var(--panel-2); border: 1px solid var(--line); pointer-events: none;
+}
+.pp-fx span { font-size: 12px; line-height: 18px; display: inline-block; transition: transform .15s ease; }
+.pp.talking .pp-fx { border-color: var(--c); box-shadow: 0 0 10px var(--c); }
+.pp.talking .pp-fx .fx-v { animation: fx-pulse .7s ease-in-out infinite; }
+@keyframes fx-pulse { 50% { transform: scale(1.35); } }
+.pp.noted .pp-face { box-shadow: 0 0 0 3px var(--bg), 0 0 0 7px var(--nc), 0 0 22px 6px var(--nc); }
+.pp.noted .pp-fx { border-color: var(--nc); box-shadow: 0 0 12px var(--nc); }
+.pp.noted .pp-fx .fx-i { animation: fx-jump .4s ease; }
+@keyframes fx-jump { 40% { transform: translateY(-6px) scale(1.3); } }
+.group-row[data-size="s"] .pp-fx, #viewLive.morse-on .pp-fx { display: none; }
+.group-row.as-list .pp-fx { position: static; }
+@media (prefers-reduced-motion: reduce) { .pp.talking .pp-fx .fx-v, .pp.noted .pp-fx .fx-i { animation: none; } }
+.st-clip.rec { grid-template-columns: 28px minmax(0, 1fr) auto auto auto auto; }

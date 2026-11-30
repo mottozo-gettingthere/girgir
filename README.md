@@ -354,6 +354,12 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Voices and instruments on circles** (Wi-Fi 0.88, 5G 0.34): everyone's
+  circle shows the voice and Ping instrument they picked, glowing while
+  they talk or play; recordings can be saved on the phone (Music › Girgir).
+  Also the iPhone/iPad fixes: No internet stays put, the iPad's landscape
+  start screen and a simpler Join screen.
+
 - **Pulse 2** (Wi-Fi 0.87, 5G 0.33): the panel is called Pulse, with its
   view written on its edge. Chat with everyone; send photos and videos
   (saved straight to their phone; asks first on mobile data); record voice

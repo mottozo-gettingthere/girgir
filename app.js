@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 87;
+const APP_VERSION = 88;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -1085,6 +1085,7 @@ function updateVoiceBtn() {
   ui.voice.setAttribute('aria-label', 'Voice: ' + v.name + ' (' + (VOICES.indexOf(v) + 1) + ' of ' + VOICES.length + '). Tap to choose another');
   ui.voice.setAttribute('aria-pressed', String(voice !== 'off'));
   if (typeof paintNormal === 'function') paintNormal();
+  if (typeof sendProfile === 'function' && channelUp) { sendProfile(); renderGroup(); }
   ui.voice.classList.toggle('on', voice !== 'off');
 }
 
@@ -1341,7 +1342,7 @@ function wireChannel(channel) {
       updateStatus();
       if (extras.length) { sendMicState(); renderGroup(); }
     }
-    else if (m.t === 'note') playInstrument(String(m.k || ''), Number(m.n) || 0, cleanList(m.from) || peerName || 'They');
+    else if (m.t === 'note') { noteGlow(primaryCircleId(m), String(m.k || '')); playInstrument(String(m.k || ''), Number(m.n) || 0, cleanList(m.from) || peerName || 'They'); }
     else if (m.t === 'loc') takeShared(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'txt') takeText(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, cleanList(m.from) || peerName || 'They');
@@ -3211,7 +3212,7 @@ function wireExtra(x) {
     }
     else if (m.t === 'name') { x.name = cleanName(m.name); renderGroup(); sendRoster(); }
     else if (m.t === 'hb') sendTo(x, { t: 'hbr', ts: m.ts });
-    else if (m.t === 'note') playInstrument(String(m.k || ''), Number(m.n) || 0, who);
+    else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); playInstrument(String(m.k || ''), Number(m.n) || 0, who); }
     else if (m.t === 'loc') takeShared(m, who);
     else if (m.t === 'txt') takeText(m, who);
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, who);
@@ -5701,6 +5702,26 @@ async function sendMedia(blob, name) {
   item.state = 'sent';
   renderChat();
 }
+/* Keeps something on this phone: the app puts it in the Girgir folder
+   (Music for sound, Pictures or Movies); a browser downloads it. */
+async function saveBlob(blob, name) {
+  const S = saverPlugin();
+  if (!S) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    return;
+  }
+  try {
+    const { id } = await S.start({ name, mime: (blob.type || 'audio/webm').split(';')[0] });
+    for (let off = 0; off < blob.size; off += FT_CHUNK) await S.append({ id, b64: b64of(await blob.slice(off, off + FT_CHUNK).arrayBuffer()) });
+    const r = await S.finish({ id });
+    toast('Saved in ' + (r.where || 'the phone') + ' \u203a Girgir', 2500);
+  } catch (e) { toast('Could not save it on this phone', 3000); }
+}
 function saverPlugin() {
   const c = window.Capacitor;
   return c && c.isNativePlatform && c.isNativePlatform() && c.Plugins && c.Plugins.Saver;
@@ -5874,11 +5895,14 @@ function recRows(box) {
     play.onclick = () => { new Audio(r.url).play().catch(() => {}); };
     const send = mk('button', 'st-mini', 'Send');
     send.onclick = () => sendMedia(new File([r.blob], 'voice-note-' + r.n + '.' + (/mp4/.test(r.blob.type) ? 'm4a' : 'webm'), { type: r.blob.type }), 'voice note ' + r.n);
+    const keep = mk('button', 'st-mini', '\u{1F4BE}');
+    keep.setAttribute('aria-label', 'Save recording ' + r.n + ' on this phone');
+    keep.onclick = () => saveBlob(r.blob, 'recording-' + r.n + '.' + (/mp4/.test(r.blob.type) ? 'm4a' : 'webm'));
     const del = mk('button', 'st-mini', '✕');
     del.setAttribute('aria-label', 'Delete recording ' + r.n);
     del.onclick = () => { stg.recs = stg.recs.filter(x => x !== r); URL.revokeObjectURL(r.url); renderClips(); };
     const face = r.voice && r.voice !== 'off' ? ' ' + voiceInfo(r.voice).face : '';
-    row.append(mk('span', 'st-clip-ic', '\u{1F399}️'), mk('b', null, 'Recording ' + r.n + face + ' · ' + mmss(r.ms)), play, send, del);
+    row.append(mk('span', 'st-clip-ic', '\u{1F399}️'), mk('b', null, 'Recording ' + r.n + face + ' · ' + mmss(r.ms)), play, send, keep, del);
     box.append(row);
   });
 }
@@ -5896,7 +5920,9 @@ function myProfile() {
     mood: MOODS.includes(prefGet('girgir-mood', '')) ? prefGet('girgir-mood', '') : '',
     mode: mode === 'open' ? 'free' : 'ptt',
     batt: prefGet('girgir-show-batt', '0') === '1' && typeof myBattery !== 'undefined' && myBattery ? myBattery : null,
-    net: prefGet('girgir-show-net', '0') === '1' ? myNetText() : ''
+    net: prefGet('girgir-show-net', '0') === '1' ? myNetText() : '',
+    voice: voice,
+    inst: pingKind
   };
 }
 let profTimer = 0;
@@ -5922,7 +5948,9 @@ function takeProfile(m, id) {
     mood: MOODS.includes(m.mood) ? m.mood : '',
     mode: m.mode === 'free' ? 'free' : m.mode === 'ptt' ? 'ptt' : '',
     batt: isFinite(lvl) && lvl >= 0 && lvl <= 100 ? { lvl: Math.round(lvl), chg: !!m.batt.chg } : null,
-    net: /^[\w+. -]{1,8}$/.test(String(m.net || '')) ? String(m.net) : ''
+    net: /^[\w+. -]{1,8}$/.test(String(m.net || '')) ? String(m.net) : '',
+    voice: VOICES.some(v => v.id === m.voice) ? m.voice : 'off',
+    inst: PING_KINDS.some(k => k.id === m.inst) ? m.inst : 'ping'
   };
   renderGroup();
 }
@@ -5936,6 +5964,16 @@ function circleBadges(d, p) {
   if (!prof) return;
   const mk = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; return s; };
   if (prof.mood) d.append(mk('pp-mood', prof.mood));
+  /* The voice and the instrument they picked, under the circle's left
+     edge; they light up while in use. */
+  const fx = [];
+  if (prof.voice && prof.voice !== 'off') fx.push(['v', voiceInfo(prof.voice).face, voiceInfo(prof.voice).name]);
+  if (prof.inst && prof.inst !== 'ping') fx.push(['i', pingKindInfo(prof.inst).face, pingKindInfo(prof.inst).name]);
+  if (fx.length) {
+    const box = mk('pp-fx', '');
+    fx.forEach(([k, face, name]) => { const e = mk('fx-' + k, face); e.title = name; box.append(e); });
+    d.append(box);
+  }
   if (prof.mode) {
     const s = mk('pp-mode', prof.mode === 'free' ? '\u{1F3A7}' : '✋');
     s.title = prof.mode === 'free' ? 'Hands-free' : 'PTT';
@@ -5945,6 +5983,18 @@ function circleBadges(d, p) {
   if (prof.batt) bits.push((prof.batt.chg ? '⚡' : '\u{1F50B}') + prof.batt.lvl + '%');
   if (prof.net) bits.push(prof.net);
   if (bits.length) d.append(mk('pp-stat' + (prof.batt && prof.batt.lvl <= 15 && !prof.batt.chg ? ' low' : ''), bits.join(' · ')));
+}
+/* A note played: the player's circle flashes in the instrument's colour
+   and its instrument badge jumps. */
+function noteGlow(id, kind, me) {
+  const d = me ? document.querySelector('#groupRow .pp.me') : document.querySelector('#groupRow .pp[data-id="' + id + '"]');
+  if (!d) return;
+  d.style.setProperty('--nc', NOTE_COLORS[kind] || '#4fb6a3');
+  d.classList.remove('noted');
+  void d.offsetWidth;
+  d.classList.add('noted');
+  clearTimeout(d.notedT);
+  d.notedT = setTimeout(() => d.classList.remove('noted'), 420);
 }
 function nudgeCircle(id, me) {
   const d = me ? document.querySelector('#groupRow .pp.me') : document.querySelector('#groupRow .pp[data-id="' + id + '"]');
@@ -6167,6 +6217,7 @@ ui.ping.addEventListener('pointerdown', e => {
     const n = Math.max(0, Math.min(5, Math.floor((1 - (e.clientY - r.top) / r.height) * 6)));
     audio();
     playInstrument(pingKind, n, 'You', true);
+    noteGlow('', pingKind, true);
     if (anyLinkOpen()) sendAll({ t: 'note', k: pingKind, n });
     pingRipple('note');
     setTimeout(() => ui.ping.classList.remove('pressed'), 140);
@@ -6224,6 +6275,7 @@ function pingKindInfo(id) { return PING_KINDS.find(k => k.id === id) || PING_KIN
 function setPingKind(id) {
   pingKind = pingKindInfo(id).id;
   updatePingBtn();
+  if (typeof sendProfile === 'function') { sendProfile(); renderGroup(); }
 }
 function updatePingBtn() {
   const k = pingKindInfo(pingKind);

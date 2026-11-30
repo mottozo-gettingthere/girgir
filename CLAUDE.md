@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 87).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 88).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 33, shown "5G 0.33"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 34, shown "5G 0.34"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -700,6 +700,28 @@ its top edge ("PULSE · CHAT", `#stageTitle`).
 - **Songs**: Music → 💾 Save names the last run of notes and keeps it on the
   phone (`girgir-songs`, up to 30); 📖 lists them with ▶ (here) and 📢 (to
   everyone, sent as notes).
+
+**Voice and instrument on circles; one release with the iPad fixes (Wi-Fi
+0.88, 5G 0.34).**
+- The profile (`{t: 'prof'}`) also carries `voice` and `inst`; a circle
+  shows them at its bottom left (`.pp-fx`: e.g. 🦇🥁). The voice badge
+  pulses and glows while they talk; each note they play flashes their
+  circle in the instrument's colour and makes the instrument jump
+  (`noteGlow`, also for your own notes). Sent again whenever either changes.
+- Recordings (⏺) have 💾 Save (`saveBlob`): into Music › Girgir in the app
+  (Saver), a download in a browser.
+- Where things are kept on an Android phone (made by Android itself on the
+  first save, nothing to set up): received photos in Pictures › Girgir,
+  videos in Movies › Girgir, voice notes and saved recordings in Music ›
+  Girgir; the Gallery shows a "Girgir" album. Before Android 10 they go in
+  Girgir's own storage instead.
+- The Mac session's PR #24 (No internet stays put on iPhone/iPad via
+  `window.name`, iPad landscape start screen, the plain Join screen with
+  "Paste link" and its field) was merged into this branch so everything
+  shipped in one release, as the owner asked; PR #24 itself is then
+  redundant.
+- `shots/` (test screenshots) is in `.gitignore`: one had been committed
+  by mistake and was removed.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The
