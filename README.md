@@ -354,6 +354,18 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Talk without opening Girgir** (Wi-Fi 0.62, 5G 0.09), Android app,
+  in Settings:
+  - **🫧 Floating talk button**: a round Girgir button over other apps and
+    the home screen during a call. Hold it to talk, drag it anywhere, tap it
+    twice to open Girgir. Android asks once to allow *Display over other
+    apps*.
+  - **🔘 Phone button**: tap *Set* and press an extra button on the phone
+    (an XCover or rugged-phone key) or a Bluetooth button; then hold it to
+    talk. Power and volume buttons are never used. To work while Girgir is
+    in the background, turn on *Girgir talk button* under Accessibility; it
+    looks only at that one button and reads nothing on screen.
+
 - **The microphone stays free for the rest of the phone** (Wi-Fi 0.61,
   5G 0.08), in the Android app:
   - The microphone opens only while you talk and is let go right after, so

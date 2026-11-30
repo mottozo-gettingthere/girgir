@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 61).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 62).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 8, shown "5G 0.08"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 9, shown "5G 0.09"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -208,6 +208,28 @@ Android's audio mode every 1.5 s during a Girgir call and sends
 microphone, mute incoming sound, show this phone as away, and carry on when
 it ends ("Back on Girgir"). Not handled yet: another app's internet call
 (WhatsApp etc.) while Girgir plays incoming sound.
+
+**Talking without opening Girgir (Wi-Fi 0.62, 5G 0.09, Android app).**
+`PttPlugin` (`Capacitor.Plugins.Ptt`), set up from a section `native.js`
+adds to Settings ("Talk without opening Girgir"):
+- *Floating talk button* (`TalkBubble`): a round button over other apps
+  and the home screen, only during a call and once the owner allows
+  "Display over other apps" (`SYSTEM_ALERT_WINDOW`). Hold to talk (after
+  120 ms), drag to move (remembered), two taps open Girgir; amber while
+  talking. Setting in `localStorage` `girgir-bubble`.
+- *Phone button*: Set, then press the button; its key code is kept in
+  SharedPreferences `girgir_ptt`. Power, volume, Home, Back and Recents are
+  refused. `MainActivity.dispatchKeyEvent` handles it while Girgir is on
+  screen; in the background only through the accessibility service
+  `PttKeyService` ("Girgir talk button", key events only, nothing on screen
+  read), which the owner turns on under Accessibility. Samsung's side key
+  is the power key and cannot be used; XCover/rugged PTT keys and Bluetooth
+  buttons can.
+- Both send `ptt` → `girgir:ptt`; the pages talk while it is held (any talk
+  mode; Open is already live). Open question for the real phone: whether
+  the WebView may open the microphone while Girgir is in the background
+  (the call service is a microphone foreground service, so Android should
+  allow it).
 
 **Next, as discussed with the owner:**
 - Android: phones finding each other on Wi-Fi or a hotspot with no internet

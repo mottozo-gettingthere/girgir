@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 8;
+const APP_VERSION = 9;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -1248,6 +1248,15 @@ function holdMicForBackground() { return stayLinked && !appKeepsAlive; }
    plays, the microphone is let go, and the others see this phone as away.
    It carries on when the phone call ends. (Android app only.) */
 let phoneBusy = false;
+
+/* The floating talk button and the phone button picked in Settings (Android
+   app): held to talk, in any talk mode; Open mode is already live. */
+document.addEventListener('girgir:ptt', ev => {
+  if (!channelUp) return;
+  const down = !!(ev.detail && ev.detail.down);
+  if (mode === 'open') return;
+  if (down) { audio(); setLive(true); } else setLive(false);
+});
 function micBlockedText() {
   return phoneBusy ? 'On a phone call. Girgir carries on when it ends.'
     : 'Microphone blocked. Allow it in site settings.';
