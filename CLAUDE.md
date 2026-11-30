@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 78).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 79).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 24, shown "5G 0.24"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 25, shown "5G 0.25"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -555,6 +555,17 @@ space on the call screen:
   case (the microphone opening and closing changes the audio mode). On
   iPhone the Earpiece/Speaker buttons and on a computer the output list
   (`#outRow`) are as before.
+
+**Check for updates by the version (Wi-Fi 0.79, 5G 0.25).** A small ⟳
+(`#verCheck`) sits beside the version and build at the bottom of the start
+screen. Tapped, it checks at once (it spins): a newer one shows the
+"Update to …" button (`#verUp`); otherwise a small boxed "✓ Latest"
+(`#verNote`, or "Could not check" / "Offline" in amber) fades away after
+about 3 s. Website: `checkVersion()` (now returns the latest version or
+null). Android app: `native.js` (click on `#verCheck`, `checkUpdate()`
+with the 30-minute wait skipped; `lastCheckOk` only when the release was
+read and anything newer downloaded). Hidden in the iOS app (`no-vercheck`),
+which has no updater.
 
 **Next, as discussed with the owner:**
 - Real-phone test of the household at home with no internet.

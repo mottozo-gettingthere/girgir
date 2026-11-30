@@ -354,6 +354,9 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Check for updates** (Wi-Fi 0.79, 5G 0.25): a small ⟳ beside the version
+  checks right away; "✓ Latest" shows briefly if nothing is newer.
+
 - **Batman and Scary voices, Sound tests, choosing the speaker** (Wi-Fi 0.78,
   5G 0.24):
   - Two new voices: 🦇 Batman (deep and gravelly) and 👻 Scary (deeper,

@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 78;
+const APP_VERSION = 79;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -1809,12 +1809,12 @@ async function checkVersion() {
      new app (its own card). The website's check would compare against files
      it cannot replace, and nag for ever. */
   if (window.GIRGIR_NATIVE) { ui.verLatest.textContent = ''; ui.updateBar.hidden = true; return; }
-  if (!navigator.onLine) { ui.verLatest.textContent = ' \u00b7 offline'; return; }
+  if (!navigator.onLine) { ui.verLatest.textContent = ' \u00b7 offline'; return null; }
   try {
     const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
     const data = await res.json();
     const latest = Number(data && data.version);
-    if (!latest) return;
+    if (!latest) return null;
     if (latest > APP_VERSION) {
       ui.verLatest.textContent = ' \u00b7 ' + verText(latest) + ' available';
       ui.verLatest.className = 'stale';
@@ -1823,10 +1823,37 @@ async function checkVersion() {
       ui.verLatest.textContent = ' \u00b7 up to date';
       ui.verLatest.className = '';
     }
+    return latest;
   } catch (e) {
     ui.verLatest.textContent = ' \u00b7 could not check';
   }
+  return null;
 }
+
+/* The small refresh beside the version: check now. A newer version shows
+   the Update button; otherwise a little "✓ Latest" box fades away. (In the
+   app, native.js checks the app's releases instead.) */
+function verNote(text, bad) {
+  const n = $('verNote');
+  if (!n) return;
+  n.textContent = text;
+  n.classList.toggle('bad', !!bad);
+  n.hidden = false;
+  n.classList.remove('show');
+  void n.offsetWidth;
+  n.classList.add('show');
+  clearTimeout(verNote.t);
+  verNote.t = setTimeout(() => { n.hidden = true; n.classList.remove('show'); }, 2800);
+}
+if ($('verCheck') && !window.GIRGIR_NATIVE) $('verCheck').onclick = async () => {
+  const b = $('verCheck');
+  if (b.classList.contains('spin')) return;
+  b.classList.add('spin');
+  const latest = await checkVersion();
+  b.classList.remove('spin');
+  if (latest == null) verNote(navigator.onLine === false ? 'Offline' : 'Could not check', true);
+  else if (latest <= APP_VERSION) verNote('\u2713 Latest');
+};
 
 /* Clearing the caches and dropping the worker is the only way to be certain
    the new files land rather than being served from the old set. */
