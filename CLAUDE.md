@@ -40,6 +40,20 @@ Worker's secrets, or the session's secure credential form.
   the objective, whenever it helps.
 - They want the experience seamless and intuitive, with no clutter, and
   easy on the battery. Write for non-developers: plain steps, no jargon.
+- **Design rules (from the owner):**
+  - Pictures before paragraphs. Any page with more than a few lines of
+    text (How to, Trouble connecting, help sections) uses emoji or
+    illustrations with one short line each (`.steps` cards, `.icon-list`
+    rows, `.tip-card`), never blocks of prose.
+  - Big text and buttons, content centred on screen, notices at the
+    bottom, pop-up cards for the steps that matter (see State).
+  - The two modes are named for what they need, not the technology:
+    **No internet** (Wi-Fi mode, `/`) and **Internet** (5G mode,
+    `/cell/`), switched by the two big buttons at the top of both start
+    screens (`.mswitch`/`.msw`; `.mode`/`.modes` are the talk modes).
+  - Going back: the arrow at the top left (`#btnBack`) and Android's back
+    button (through `native.js` to `window.girgirBack`), never a Back
+    button at the bottom of a long page.
 - Testing is with family for now; monetizing comes later (Play Store,
   TestFlight, a private repository). Keep the app ID `app.girgir` unless
   they decide otherwise before the Play Store.
@@ -76,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 59).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 60).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 6, shown "5G 0.06"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 7, shown "5G 0.07"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -166,6 +180,17 @@ word), then go.
 The Wi-Fi app has the same look from 0.59 (appended at the end of the root
 `styles.css`; `pop()`/`friendly()` in `app.js`), and its *Camera not
 working?* text way in is a clear box instead of small print.
+
+**Modes and going back (Wi-Fi 0.60, 5G 0.07).** In the app, `native.js`
+picks the opening mode: an invite link opens Internet mode; on Wi-Fi
+(`navigator.connection.type === 'wifi'`, Android only) or with no internet,
+No internet mode; otherwise Internet mode if the Worker answers within
+1.5 s. In Internet mode, two phones on the same Wi-Fi still talk directly
+over it (WebRTC picks the local route; NET says "same Wi-Fi"); only the
+invite uses the internet. `goBack()` in both `app.js` files closes a
+pop-up or sheet, leaves How to, Morse, a pairing screen (Cancel) or
++ Person; on the start screen or in a call, Android's back sends the app to
+the background (`App.minimizeApp`), so a call keeps going.
 
 **Next, as discussed with the owner:**
 - Android: phones finding each other on Wi-Fi or a hotspot with no internet

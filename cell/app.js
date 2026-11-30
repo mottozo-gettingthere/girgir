@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 6;
+const APP_VERSION = 7;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -112,7 +112,7 @@ const ui = {
   labelYou: $('labelYou'), labelThem: $('labelThem'),
   micLvl: $('micLvl'), micVal: $('micVal'), togAwake: $('togAwake'), togBg: $('togBg'),
   flash: $('flash'), toast: $('toast'),
-  joinSteps: $('joinSteps'), pop: $('pop'), popTitle: $('popTitle'), popText: $('popText'), btnPopOk: $('btnPopOk'), remoteAudio: $('remoteAudio')
+  joinSteps: $('joinSteps'), btnBack: $('btnBack'), pop: $('pop'), popTitle: $('popTitle'), popText: $('popText'), btnPopOk: $('btnPopOk'), remoteAudio: $('remoteAudio')
 };
 
 /* ---------------- state ---------------- */
@@ -181,7 +181,28 @@ function save() {
 
 function show(name) {
   Object.entries(ui.views).forEach(([k, v]) => { v.hidden = (k !== name); });
+  /* The back arrow, top left, on every screen but the start and the call. */
+  if (ui.btnBack) ui.btnBack.hidden = name === 'setup' || name === 'live';
 }
+
+/* One step back: the top-left arrow, and Android's back button (through
+   android-app/native.js). Says whether there was anywhere to go back to;
+   on the start screen or in a call there is not, and the app then just
+   goes to the background (a call keeps going). */
+function goBack() {
+  if (ui.pop && !ui.pop.hidden) { closePop(); return true; }
+  if (ui.sheet && !ui.sheet.hidden) { ui.sheet.hidden = true; return true; }
+  if (ui.morseSheet && !ui.morseSheet.hidden) { ui.btnMorseClose.click(); return true; }
+  const v = Object.keys(ui.views).find(k => !ui.views[k].hidden) || 'setup';
+  if (v === 'help') { show(helpReturn); return true; }
+  if (v === 'drill') { closeDrill(); return true; }
+  if (v === 'code') { ui.cancel1.click(); return true; }
+  if (v === 'scan') { ui.cancel2.click(); return true; }
+  if (v === 'landing' && ui.btnLandHome) { ui.btnLandHome.click(); return true; }
+  if (v === 'live' && adding) { cancelAdd(); return true; }
+  return false;
+}
+window.girgirBack = goBack;
 
 function setPill(state, text) {
   ui.pill.dataset.state = state;
@@ -4752,7 +4773,8 @@ function openHelp() {
 }
 ui.help.onclick = openHelp;
 ui.btnGuide.onclick = openHelp;
-ui.helpBack.onclick = () => show(helpReturn);
+if (ui.helpBack) ui.helpBack.onclick = () => show(helpReturn);
+if (ui.btnBack) ui.btnBack.onclick = () => goBack();
 ui.btnClear.onclick = clearData;
 
 ui.btnCopy.onclick = async () => {
@@ -4903,7 +4925,7 @@ ui.btnAdd.onclick = () => addPerson().catch(e => { toast(e.message || 'Could not
 
 ui.btnDrill.onclick = openDrill;
 ui.btnDrillLive.onclick = () => setDrillMode('live');
-ui.btnDrillBack.onclick = closeDrill;
+if (ui.btnDrillBack) ui.btnDrillBack.onclick = closeDrill;
 ui.btnDrillSend.onclick = () => setDrillMode('send');
 ui.btnDrillHear.onclick = () => setDrillMode('hear');
 ui.btnDrillDigits.onclick = () => {
@@ -5289,7 +5311,9 @@ function renderBackup() {
     if (!online) state = 'offline';
     else if (!wifiInstalled) state = 'install';
     else state = 'ready';
-    el.hidden = onInvite ? (!joiningByLink || state === 'ready') : false;
+    /* Ready needs no card: the No internet button at the top is the way
+       there. */
+    el.hidden = onInvite ? (!joiningByLink || state === 'ready') : state === 'ready';
     el.dataset.state = state;
     if (state === 'offline') {
       title.textContent = 'No internet';

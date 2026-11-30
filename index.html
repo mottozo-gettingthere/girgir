@@ -17,6 +17,7 @@
 <body>
 
 <header class="bar">
+  <button class="icon-btn back-btn" id="btnBack" aria-label="Back" hidden>&#8249;</button>
   <div class="brand">
     <span class="dot" id="brandDot"></span>
     <span>GIRGIR</span>
@@ -53,13 +54,16 @@
       </div>
     </div>
     <div class="stack">
+      <nav class="mswitch" aria-label="How to talk">
+        <a class="msw on" aria-current="page" href="index.html"><span class="msw-ic" aria-hidden="true">&#128225;</span><b>No internet</b><small>Wi-Fi or hotspot, nearby</small></a>
+        <a class="msw" href="cell/index.html"><span class="msw-ic" aria-hidden="true">&#127760;</span><b>Internet</b><small>4G, 5G or Wi-Fi, anywhere</small></a>
+      </nav>
       <h1 class="headline">Open a channel</h1>
       <p class="prose">One phone creates, the other joins. Two scans and you are linked. Both on the same Wi-Fi or hotspot.</p>
       <div class="btn-row">
         <button class="btn primary" id="btnCreate">Create channel</button>
         <button class="btn" id="btnJoin">Join channel</button>
       </div>
-      <a class="link" id="link5g" href="cell/">Far apart? Girgir 5G talks over mobile data &rarr;</a>
 
       <nav class="tools" aria-label="More">
         <button class="tool" id="btnGuide">
@@ -78,22 +82,15 @@
 
       <details class="trouble">
         <summary>Trouble connecting?</summary>
-        <dl>
-          <dt>Stuck on &ldquo;Linking up&rdquo; &middot; Android</dt>
-          <dd>Settings &rarr; Apps &rarr; your browser &rarr; Permissions &rarr; <b>Nearby devices</b> &rarr; Allow. Then force-stop the browser and open it again.</dd>
-          <dt>Stuck on &ldquo;Linking up&rdquo; &middot; iPhone, iPad</dt>
-          <dd>Settings &rarr; Privacy &amp; Security &rarr; <b>Local Network</b> &rarr; turn your browser on. Safari needs nothing.</dd>
-          <dt>Not the same network</dt>
-          <dd>Join both to one Wi-Fi, or one phone&rsquo;s hotspot. On a hotspot, pick 2.4&nbsp;GHz and turn off auto-off. On iPhone, turn off Wi-Fi Assist.</dd>
-          <dt>Camera blurry</dt>
-          <dd>Tap <b>Switch camera</b>. Hold the phones 20&ndash;30&nbsp;cm apart with the other screen bright.</dd>
-          <dt>Camera won&rsquo;t read</dt>
-          <dd>Open <b>Use text</b> under the code and paste it on the other phone.</dd>
-          <dt>Far apart, or no shared Wi-Fi</dt>
-          <dd><a href="cell/">Girgir 5G</a> pairs over mobile data instead, with invites sent by WhatsApp, AirDrop or Bluetooth.</dd>
-          <dt>Still stuck</dt>
-          <dd><a href="diag.html">Test this phone</a> checks the microphone, camera and network.</dd>
-        </dl>
+        <ul class="icon-list">
+          <li><span class="ic">&#129302;</span><span><b>Stuck on &ldquo;Linking up&rdquo;, Android:</b> Settings &rarr; Apps &rarr; Girgir (or your browser) &rarr; Permissions &rarr; <b>Nearby devices</b> &rarr; Allow.</span></li>
+          <li><span class="ic">&#127822;</span><span><b>Stuck, iPhone or iPad:</b> Settings &rarr; Privacy &amp; Security &rarr; <b>Local Network</b> &rarr; on.</span></li>
+          <li><span class="ic">&#128246;</span><span><b>Not the same network?</b> One Wi-Fi, or one phone&rsquo;s hotspot (2.4&nbsp;GHz).</span></li>
+          <li><span class="ic">&#128247;</span><span><b>Camera blurry?</b> Tap <b>Switch camera</b>. Hold 20&ndash;30&nbsp;cm apart.</span></li>
+          <li><span class="ic">&#9000;&#65039;</span><span><b>Camera won&rsquo;t read?</b> Use the <b>Camera not working?</b> box.</span></li>
+          <li><span class="ic">&#127760;</span><span><b>Far apart?</b> Tap <b>Internet</b> at the top.</span></li>
+          <li><span class="ic">&#129658;</span><span><b>Still stuck?</b> <a href="diag.html">Test this phone</a>.</span></li>
+        </ul>
       </details>
 
       <p class="ver-foot" id="verFoot"></p>
@@ -142,7 +139,6 @@
       <p class="note drill-only" id="drillScore">streak 0 &middot; best 0</p>
       <div class="btn-row">
         <button class="btn" id="btnDrillChart">Full chart</button>
-        <button class="btn ghost" id="btnDrillBack">Back</button>
       </div>
     </div>
   </section>
@@ -165,8 +161,8 @@
             <path d="M44 62 l6 6 11 -12" class="tick t1"/>
             <path d="M178 62 l6 6 11 -12" class="tick t2"/>
           </svg>
-          <h2>1 &middot; Same Wi-Fi</h2>
-          <p>Put both phones on one Wi-Fi, or on one phone&rsquo;s hotspot. No internet needed.</p>
+          <h2>&#128246; 1 &middot; Same Wi-Fi</h2>
+          <p>One Wi-Fi, or one phone&rsquo;s hotspot. No internet needed.</p>
         </li>
         <li>
           <svg viewBox="0 0 240 120" class="ill anim" aria-hidden="true">
@@ -175,8 +171,8 @@
             <rect x="105" y="74" width="30" height="10" rx="5" class="cta"/>
             <circle cx="120" cy="79" r="9" class="tap"/>
           </svg>
-          <h2>2 &middot; Create</h2>
-          <p>One phone taps <b>Create channel</b> and shows its code.</p>
+          <h2>&#10133; 2 &middot; Create</h2>
+          <p>One phone taps <b>Create channel</b>.</p>
         </li>
         <li>
           <svg viewBox="0 0 240 120" class="ill anim" aria-hidden="true">
@@ -188,8 +184,8 @@
             <g class="second"><path d="M148 60 H94" class="ray"/><path d="M101 53 l-8 7 8 7" class="ray"/>
               <rect x="34" y="27" width="38" height="2.5" rx="1" class="sweep"/></g>
           </svg>
-          <h2>3 &middot; Scan both ways</h2>
-          <p>The other taps <b>Join channel</b> and scans it, then shows its own code back. The first phone reads it by itself.</p>
+          <h2>&#128247; 3 &middot; Scan both ways</h2>
+          <p>The other taps <b>Join channel</b> and scans. Then point the phones at each other.</p>
         </li>
         <li>
           <svg viewBox="0 0 240 120" class="ill anim" aria-hidden="true">
@@ -205,56 +201,55 @@
               <path d="M137.9 45.9 A20 20 0 0 0 137.9 74.1" class="in w3"/>
             </g>
           </svg>
-          <h2>4 &middot; Talk</h2>
-          <p>Linked. Earphones on each phone work best.</p>
+          <h2>&#128483;&#65039; 4 &middot; Talk</h2>
+          <p>Linked. Earphones work best.</p>
         </li>
       </ol>
+      <div class="tip-card"><span class="ic">&#127760;</span><span><b>Far apart?</b> Tap <b>Internet</b> at the top and send an invite by WhatsApp.</span></div>
 
-      <details class="more">
-        <summary>Use it offline</summary>
-        <p><b>Android:</b> browser menu &rarr; <b>Install</b> or <b>Add to Home screen</b>.</p>
-        <p><b>iPhone, iPad:</b> Safari &rarr; <b>Share</b> &rarr; <b>Add to Home Screen</b>.</p>
-        <p>Open it once from the home screen while online. After that it needs no internet.</p>
+      <details class="more web-only">
+        <summary>&#128242; Put it on your home screen</summary>
+        <ul class="icon-list">
+          <li><span class="ic">&#129302;</span><span><b>Android</b> browser menu &rarr; <b>Install</b>.</span></li>
+          <li><span class="ic">&#127822;</span><span><b>iPhone, iPad</b> Safari &rarr; <b>Share</b> &rarr; <b>Add to Home Screen</b>.</span></li>
+          <li><span class="ic">&#128225;</span><span>Open it once from the home screen while online. Then it needs no internet.</span></li>
+        </ul>
       </details>
-
       <details class="more">
-        <summary>Talk modes</summary>
-        <p><b>Open</b> &mdash; microphone always live. Best with earphones.</p>
-        <p><b>Latch</b> &mdash; tap to talk, tap again to stop.</p>
-        <p><b>Hold</b> &mdash; live only while pressed. Best on a speaker.</p>
-        <p>Each phone picks its own.</p>
+        <summary>&#127908; Talk modes</summary>
+        <ul class="icon-list">
+          <li><span class="ic">&#127897;&#65039;</span><span><b>Open</b> mic always on. Best with earphones.</span></li>
+          <li><span class="ic">&#128070;</span><span><b>Latch</b> tap to talk, tap again to stop.</span></li>
+          <li><span class="ic">&#9995;</span><span><b>Hold</b> talk while you press. Best on a speaker.</span></li>
+        </ul>
       </details>
-
       <details class="more">
-        <summary>More than two phones</summary>
-        <p><b>+ Person</b> on a linked phone shows a new code. The new phone taps <b>Join channel</b> and scans it, then this phone scans their reply.</p>
-        <p>That phone becomes the <b>hub</b>: it passes everyone's voice, Morse and pings to everyone else, so it must stay in the channel. Up to five extra people per hub.</p>
-        <p>Everyone in the channel is a circle with their initial. A ring in their colour grows while they talk.</p>
-        <p>On the hub, tap <b>&times;</b> on a circle to take that phone off the channel.</p>
+        <summary>&#128101; More than two phones</summary>
+        <ul class="icon-list">
+          <li><span class="ic">&#10133;</span><span><b>+ Person</b> on a linked phone shows a new code. The new phone taps <b>Join channel</b> and scans it.</span></li>
+          <li><span class="ic">&#129517;</span><span>Your phone becomes the <b>hub</b> and passes everyone's voice on. Stay in the call.</span></li>
+          <li><span class="ic">&#128106;</span><span>Up to five more people.</span></li>
+          <li><span class="ic">&#10006;&#65039;</span><span>Tap <b>&times;</b> on a circle to take someone off.</span></li>
+        </ul>
       </details>
-
       <details class="more">
-        <summary>What the readouts mean</summary>
-      <dl class="legend">
-        <dt>Bars, top right</dt><dd>Link quality, worked out from round-trip time, packet loss and jitter. Four bars is a clean link.</dd>
-        <dt>LINK</dt><dd>Round-trip time and the share of audio packets being lost.</dd>
-        <dt>BATT / THEIRS</dt><dd>Battery on each phone. The iPhone cannot report its own level to a web app, so it shows a dash there.</dd>
-        <dt>INPUT</dt><dd>Which microphone is actually open — <b>EARBUD</b>, <b>WIRED</b> or <b>BUILT-IN</b> — so a headset that failed to connect is obvious rather than silent.</dd>
-        <dt>NET</dt><dd>The network you share, and each phone's last number. No browser can read a Wi-Fi name, so this is how you confirm you are on the same one. Amber means different networks, and audio will not flow.</dd>
-        <dt>OUT</dt><dd>Where their voice comes out. A picker appears where the phone allows one; otherwise it names what the system does — earpiece on iPhone, loudspeaker on Android.</dd>
-        <dt>Meters</dt><dd>Live audio level — yours in amber, theirs in teal. Set a name in settings and the labels use it instead of YOU and THEM.</dd>
-      </dl>
+        <summary>&#128202; What the numbers mean</summary>
+        <ul class="icon-list">
+          <li><span class="ic">&#128246;</span><span><b>Bars</b> how good the link is. Four is clean.</span></li>
+          <li><span class="ic">&#9201;&#65039;</span><span><b>LINK</b> delay, and how much sound is lost.</span></li>
+          <li><span class="ic">&#128267;</span><span><b>BATT / THEIRS</b> each phone's battery.</span></li>
+          <li><span class="ic">&#127911;</span><span><b>INPUT</b> which microphone is on: earbud, wired or built-in.</span></li>
+          <li><span class="ic">&#127760;</span><span><b>NET</b> your shared network. Amber means different networks: no sound.</span></li>
+          <li><span class="ic">&#128266;</span><span><b>OUT</b> where their voice plays.</span></li>
+          <li><span class="ic">&#127898;&#65039;</span><span><b>Meters</b> you in amber, them in teal.</span></li>
+        </ul>
       </details>
-
-      <h2 class="sub">Storage on this phone</h2>
-      <p class="prose">Only the app is kept, so it runs offline. No logs, no history, no recordings. It remembers just your name and that it is installed.</p>
+      <div class="tip-card"><span class="ic">&#128274;</span><span>Nothing is recorded or logged. Only your name is kept on this phone.</span></div>
       <div class="storage">
         <span>Version <b id="verNow">—</b><span id="verLatest"></span></span>
         <span>Using <b id="storeUsed">—</b></span>
         <button class="btn small" id="btnClear">Clear cache</button>
       </div>
-
-      <button class="btn" id="btnHelpBack">Back</button>
     </div>
   </section>
 

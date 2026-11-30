@@ -5,8 +5,10 @@
    nothing, so the same pages still work as the website.
 
    What it changes inside the app:
-   - Opening: online, the app opens on 5G mode; offline, on Wi-Fi mode.
-     Opened from an invite or reply link, it goes straight to 5G mode with it.
+   - Opening: on Wi-Fi or with no internet, the app opens on No internet
+     (Wi-Fi) mode; on mobile data, on Internet (5G) mode. Opened from an
+     invite or reply link, it goes straight to 5G mode with it.
+   - Android's back button goes one step back in the page.
    - Offline mode is always installed (it is part of the app).
    - Links between the modes open in the app, not a browser.
    - Send invite uses Android's share sheet; Paste reply reads the clipboard.
@@ -25,6 +27,7 @@
   const android = typeof cap.getPlatform === 'function' && cap.getPlatform() === 'android';
 
   window.GIRGIR_NATIVE = true;
+  document.documentElement.classList.add('native');
   window.GIRGIR_PUBLIC_URL = 'https://mottozo-gettingthere.github.io/girgir/cell/';
 
   const inCell = /\/cell\/(index\.html)?$/.test(location.pathname);
@@ -121,6 +124,34 @@
   };
   try { cap.addListener('App', 'appUrlOpen', d => route(d && d.url)); } catch (e) {}
 
+  /* Android's back button: one step back in the page (a pop-up, settings,
+     a screen such as How to or Join); with nowhere to go back to, the app
+     goes to the background, like Home, so a call keeps going. */
+  if (android) {
+    try {
+      cap.addListener('App', 'backButton', () => {
+        let handled = false;
+        try { handled = !!(window.girgirBack && window.girgirBack()); } catch (e) {}
+        if (!handled) call('App', 'minimizeApp').catch(() => {});
+      });
+    } catch (e) {}
+  }
+
+  /* Which mode the app opens in:
+     - opened from an invite link: Internet (5G) mode, with the invite;
+     - on Wi-Fi: No internet (Wi-Fi) mode, phone to phone over the Wi-Fi,
+       whether or not that Wi-Fi has internet (Android tells; iPhone does
+       not, and goes by the next rule);
+     - online otherwise: Internet mode, if the internet answers within
+       1.5 s; a Wi-Fi or hotspot with no internet gets No internet mode.
+     The buttons at the top switch any time. */
+  const onWifi = () => { const c = navigator.connection; return !!(c && c.type === 'wifi'); };
+  const internet = () => new Promise(done => {
+    const t = setTimeout(() => done(false), 1500);
+    fetch('https://girgir-turn.mottozo.workers.dev/', { mode: 'no-cors', cache: 'no-store' })
+      .then(() => { clearTimeout(t); done(true); }, () => { clearTimeout(t); done(false); });
+  });
+
   /* Opening the app (not moving between its modes): pick the mode. The page
      stays hidden until then, so Wi-Fi mode does not flash up first. The mode
      is picked once: from the launch link, or after 1.5 s without an answer
@@ -129,12 +160,13 @@
     const root = document.documentElement;
     root.style.visibility = 'hidden';
     let picked = false;
+    const stay = () => { root.style.visibility = ''; };
     const pick = url => {
       if (picked) { route(url); return; }
       picked = true;
       if (hasCode(url)) location.replace(cellUrl + hashOf(url));
-      else if (navigator.onLine !== false) location.replace(cellUrl);
-      else root.style.visibility = '';
+      else if (navigator.onLine === false || onWifi()) stay();
+      else internet().then(ok => { if (ok) location.replace(cellUrl); else stay(); });
     };
     setTimeout(() => { if (!picked) pick(''); }, 1500);
     call('App', 'getLaunchUrl').then(r => pick(r && r.url), () => pick(''));

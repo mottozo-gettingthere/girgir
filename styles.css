@@ -1170,3 +1170,76 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 .pop[data-kind="err"] .btn.primary { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 @keyframes pop-in { from { transform: translateY(24px) scale(0.96); opacity: 0; } }
 @keyframes pop-fade { from { opacity: 0; } }
+
+/* ---- Modes, going back, and pictures instead of paragraphs ---- */
+
+/* Back, top left, on every screen but the start and the call. */
+.back-btn {
+  flex: none; width: 40px; height: 40px; margin-right: 10px;
+  font-size: 30px; line-height: 1; padding-bottom: 4px;
+  color: var(--fg); border-color: var(--line);
+}
+.back-btn[hidden] { display: none; }
+
+/* No internet / Internet: two big buttons at the top of both start
+   screens; the one in use is lit. */
+.mswitch {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  padding: 5px; border-radius: 18px;
+  background: var(--panel); border: 1px solid var(--line);
+}
+.msw {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 12px 6px 10px; border-radius: 14px; text-decoration: none;
+  color: var(--muted); border: 1.5px solid transparent; text-align: center;
+}
+.msw-ic { font-size: 26px; line-height: 1.1; filter: grayscale(0.6); opacity: 0.8; }
+.msw b { font-family: var(--sans); font-size: 17px; font-weight: 700; }
+.msw small { font-family: var(--sans); font-size: 12.5px; line-height: 1.3; color: var(--dim); }
+.msw.on {
+  background: rgba(79, 182, 163, 0.14); border-color: var(--rx); color: var(--fg);
+  box-shadow: 0 0 0 4px rgba(79, 182, 163, 0.08);
+}
+.msw.on .msw-ic { filter: none; opacity: 1; }
+.msw.on small { color: var(--muted); }
+.msw:not(.on):active { background: var(--panel-2); }
+
+/* How-to steps as picture cards. */
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; counter-reset: st; }
+.steps li {
+  counter-increment: st; position: relative;
+  display: flex; align-items: center; gap: 14px; text-align: left;
+  padding: 14px 16px; border-radius: 16px;
+  background: var(--panel); border: 1px solid var(--line);
+}
+.steps li::after {
+  content: counter(st); position: absolute; top: 8px; right: 12px;
+  font: 700 12px/1 var(--mono); color: var(--dim);
+}
+.steps .big { font-size: 38px; line-height: 1; flex: none; width: 48px; text-align: center; }
+.steps li > span:last-child { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.steps b { font-family: var(--sans); font-size: 18px; color: var(--fg); }
+.steps small { font-family: var(--sans); font-size: 15.5px; line-height: 1.4; color: var(--muted); }
+.steps small b { font-size: inherit; }
+
+/* One line with a picture in front. */
+.icon-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.icon-list li { display: flex; gap: 12px; align-items: flex-start; font-family: var(--sans); font-size: 16px; line-height: 1.45; color: var(--muted); }
+.icon-list .ic { flex: none; width: 28px; font-size: 22px; line-height: 1.1; text-align: center; }
+.icon-list b { color: var(--fg); }
+.icon-list a { color: var(--rx); }
+.more summary, .trouble summary { font-family: var(--sans); font-size: 16px; color: var(--fg); padding: 6px 0; }
+.trouble .icon-list { margin-top: 14px; }
+
+.tip-card {
+  display: flex; gap: 12px; align-items: center; text-align: left;
+  padding: 14px 16px; border-radius: 14px;
+  background: rgba(240, 168, 48, 0.07); border: 1px solid rgba(240, 168, 48, 0.4);
+  font-family: var(--sans); font-size: 16px; line-height: 1.45; color: var(--fg);
+}
+.tip-card .ic { font-size: 26px; flex: none; }
+#viewHelp .headline { text-align: center; }
+
+/* Inside the app there is nothing to put on the home screen. */
+.native .web-only { display: none; }
+.bar .brand { margin-right: auto; }
