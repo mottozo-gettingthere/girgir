@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 79).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 90).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 25, shown "5G 0.25"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 37, shown "5G 0.37"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -566,6 +566,259 @@ null). Android app: `native.js` (click on `#verCheck`, `checkUpdate()`
 with the 30-minute wait skipped; `lastCheckOk` only when the release was
 read and anything newer downloaded). Hidden in the iOS app (`no-vercheck`),
 which has no updater.
+
+**First real-phone report and fixes (Wi-Fi 0.81, 5G 0.27).** In a live
+call on the owner's phones: no circle glowed (own or theirs) though voices
+went through, the microphone dropped sometimes, every voice effect stopped
+mid-call, Batman was hard to understand, and the floating button did not
+let them hear others while talking. Likely cause of the first three: the
+sound engine (AudioContext) stopped or went silent, so `watchMic` sent the
+plain microphone (`micGoDirect`) for the rest of the call, which also
+starved the level meters. Since then:
+- A phone call no longer suspends the AudioContext (`setIncomingMuted`
+  only mutes).
+- `watchMic` listens on `micTap` (straight off the microphone; a voice's
+  waveshaper adds a faint constant that fooled the zero check), first
+  reconnects the microphone (`micRetried`), and only then goes direct,
+  noting why (`micGoDirectWhy`, shown in Sound as `#engineNote`).
+- Going direct lasts until the next press: `leaveDirect()` in `setLive`
+  puts the engine and the voice back.
+- The meter loop cannot die from one bad frame (try/catch), and talking is
+  a full breathing ring with a glow (`.pp.talking`), level or not.
+- Batman: −0.2, presence lift at 2.6 kHz, light grit (180 Hz from 220).
+- Voice button: a tap opens a picker of all 8 voices (`#voiceSheet`,
+  `openVoices`); no double taps.
+- Replay your own message: what you sent (with the voice) is recorded
+  from `micTrack` while you talk (`ownRecStart`/`ownRecStop`) and plays
+  with "↻ Mine 🦇 · 3 s" (`#btnReplayMe`, `playClip`). The Sound mic test
+  also goes through the chosen voice.
+- Half duplex is off by default (was on): you hear everyone while you
+  talk, in Girgir and with the floating button. Settings saved before
+  (no `hd2`) start off; it can still be turned on in Settings.
+
+**Morse screen fits, groups in colour (Wi-Fi 0.82, 5G 0.28).** On the
+owner's phone (about 410 × 786) the Morse screen scrolled: the key hid
+behind the call bar and the household pill wrapped the header onto two
+lines. Now `#viewLive.morse-on` is tightened (smaller people, a message box
+of at least 58 px that takes the room left, a 112 px key, 54 px ⌫ / ➤),
+the guide keeps its 152 px (all 26 letters at once), and `.bar .pill`
+never wraps. Measured with no scrolling at 410 × 786 and 360 × 690. Morse
+groups are coloured everywhere: numbers green, symbols yellow (`g-numbers`,
+`g-punctuation` on the chart's cells and filter buttons, the guide's chips
+and its 123 / .,? buttons); letters unchanged.
+
+**Dial, ?, message box, round middle button (Wi-Fi 0.83, 5G 0.29).** The
+dial has no words under the knob (`.dial-name` hidden; PTT / FREE above),
+a 3D knob (lit top left, rim, shadow) and a bold 6 px pointer. The ? sits
+low in the gap between a button and its neighbour, the same on both
+screens: under Ping towards the talk button, under the key towards send.
+The voice screen's message box sits close under the buttons with its empty
+note centred. The middle button is a true 74 px circle (the bar's middle
+column is 84 px; on the owner's phone it came out oval).
+
+**Ping: bell, hold ring, instruments (Wi-Fi 0.84, 5G 0.30).**
+- Ping shows a bell (`#pingIc`). While held, a ring fills round the
+  OUTSIDE of the button over 5 s (`.ping-wrap.holding::before`, a conic
+  gradient animated through `@property --ping-p`; amber from the urgent
+  ping at 0.55 s), since a thumb hides the inside; each ping or note sends
+  a ring out (`pingRipple`).
+- Ping can be an instrument (`PING_KINDS`: ping, piano, guitar, marimba,
+  trumpet, drums, clap, cowbell; `pingKind`, not kept between calls),
+  chosen in the Sounds card (the voice button, or ♫ at Ping's top corner,
+  `#btnPingKinds`). A tap plays a note here and sends `{t: 'note', k, n}`
+  to every phone (relayed in hub mode, `RELAY_TYPES`), which plays it with
+  `playInstrument` (Web Audio synths, no files): higher on the button is a
+  higher note of a pentatonic scale (n 0-5); drums are kick / snare /
+  hi-hat bottom to top. No urgent ping or alarm in this mode. Name clash
+  learnt: `playNote(ctx, n, t0)` already plays the ping tones, so the
+  instrument player is `playInstrument`.
+- ↺ (`#btnNormal`, at the voice button's corner) shows whenever the voice
+  or Ping is not normal and puts both back in one tap.
+
+**Help cards and the ? (Wi-Fi 0.85, 5G 0.31).** The call screen's ? used
+to open the whole How to page (pairing steps, a tall "Show me around" box,
+folding rows): not about the call, and not lined up. Now it opens "The call
+screen" (`openCallHelp`, `CALL_HELP`): a card like the Morse key's "How
+keying works", one emoji, a bold title and a line per control (talk, dial,
+voice, Ping, instruments, middle button, Replay, Sound, Relink, + Person,
+End), with *Show me around* (the tour) and *More help* (How to). Both cards
+share `.help-dl` (a 48 px picture column, rows divided by a faint line);
+the keying card's keys are emoji too. Every small round button (`?`, ♫,
+↺; `.corner-q`) has one look: 28 px, teal ring, soft shadow. On How to,
+*Show me around* is a normal button again (`.tour-again`).
+
+**The stage (Wi-Fi 0.86, 5G 0.32).** The owner's idea: one panel between
+the talk button and the bar that changes with what is happening. `#stage`
+(stage section in both `app.js`, `stg`) has tabs Voices · Morse · Clips ·
+Music and a Share button, and switches by itself (`stageShow(tab, true)`;
+a tab tapped by hand stays 15 s, `STAGE_PIN_MS`):
+- **Voices** (`stageVoiceFrame`): the talker's sound as a 3D ridge, 32
+  pitch bands (80 Hz-5 kHz) by 22 steps back in time, amber for you, teal
+  for others, from `micAnalyser` / `remoteAnalyser` / `x.an`. Draws only
+  while someone talks and 1.5 s after (battery).
+- **Morse**: the message box (`#callPhrase` lives in this pane; on the
+  Morse screen the stage is only this box, filling the room).
+- **Clips**: the replays as sound waves (`clipPeaks` decodes the clip; the
+  bars light up as it plays) and shared locations ("Open in Maps").
+- **Music**: Ping instrument notes as dots on six lines scrolling over
+  8 s (`stageNote`, from `playInstrument(kind, n, who, me)`), with *Play
+  back* (the last run, notes under 4 s apart; here only) and *Clear*.
+- **Share** (`#shareSheet`): **Location** works now: `geolocation` →
+  `{t: 'loc', lat, lng, acc}` to everyone (relayed in hub mode), shown in
+  Clips with a Google Maps link that opens the maps app. The Android app
+  asks for location (manifest: ACCESS_COARSE/FINE_LOCATION, asked only when
+  sharing). **iOS app: needs `NSLocationWhenInUseUsageDescription` in
+  `ios/App/App/Info.plist`** (Mac session). Live location, photo, video,
+  file, voice note and contact show greyed with "soon" (planned features).
+
+**Pulse 2: chat, photos and videos, recording, circles, songs (Wi-Fi 0.87,
+5G 0.33).** The stage is called **Pulse**; its current view is written on
+its top edge ("PULSE · CHAT", `#stageTitle`).
+- **Chat** tab: text to everyone (`{t: 'txt', s}`, 500 characters), and
+  shared things (location, photos, videos, voice notes) as rows.
+- **Photos and videos** (Share; files are left out on purpose, for safety):
+  sent over the call's data channels in 48 KB base64 pieces (`sendMedia`:
+  `fstart`, `fchunk`, `fend`; waits while a link has over 512 KB queued, so
+  talking keeps up; relayed in hub mode). On mobile data (the badge, or
+  `navigator.connection`) anything over 1 MB asks first (`askCard`); no
+  size limit on Wi-Fi. The receiver saves it straight away, no preview:
+  the Android app through **`SaverPlugin`** (`Capacitor.Plugins.Saver`:
+  start / append / finish / cancel / open; MediaStore Pictures, Movies,
+  Music / Girgir on Android 10+, app storage + FileProvider before; only
+  image, video and audio types), a browser as a download. *Open* shows it
+  in the phone's own app. iOS app: no Saver yet; *Save* uses the share
+  sheet (`navigator.share` with the file).
+- **Recording**: ⏺ at Ping's top left (`#btnRec`, opposite the ?) records
+  a voice note with the voice effect (`recToggle`, up to 5 min), listed in
+  Clips with ▶, Send (as a voice note) and ✕.
+- **Circles** (`circleBadges`): a mood emoji (Your circle card: tap your
+  own circle, or Settings → Your circle; `girgir-mood`), the talk mode (✋
+  PTT / 🎧 Hands-free, always), and if chosen battery and network
+  (`girgir-show-batt`, `girgir-show-net`), sent as `{t: 'prof'}` on change
+  and every 20 s. A ping nudges the sender's circle on every phone with a
+  🔔 (`nudgeCircle`), and Ping grows while pressed and wiggles when sent.
+- **Songs**: Music → 💾 Save names the last run of notes and keeps it on the
+  phone (`girgir-songs`, up to 30); 📖 lists them with ▶ (here) and 📢 (to
+  everyone, sent as notes).
+
+**Voice and instrument on circles; one release with the iPad fixes (Wi-Fi
+0.88, 5G 0.34).**
+- The profile (`{t: 'prof'}`) also carries `voice` and `inst`; a circle
+  shows them at its bottom left (`.pp-fx`: e.g. 🦇🥁). The voice badge
+  pulses and glows while they talk; each note they play flashes their
+  circle in the instrument's colour and makes the instrument jump
+  (`noteGlow`, also for your own notes). Sent again whenever either changes.
+- Recordings (⏺) have 💾 Save (`saveBlob`): into Music › Girgir in the app
+  (Saver), a download in a browser.
+- Where things are kept on an Android phone (made by Android itself on the
+  first save, nothing to set up): received photos in Pictures › Girgir,
+  videos in Movies › Girgir, voice notes and saved recordings in Music ›
+  Girgir; the Gallery shows a "Girgir" album. Before Android 10 they go in
+  Girgir's own storage instead.
+- The Mac session's PR #24 (No internet stays put on iPhone/iPad via
+  `window.name`, iPad landscape start screen, the plain Join screen with
+  "Paste link" and its field) was merged into this branch so everything
+  shipped in one release, as the owner asked; PR #24 itself is then
+  redundant.
+- `shots/` (test screenshots) is in `.gitignore`: one had been committed
+  by mistake and was removed.
+
+**Sound you can rely on, saved groups (Wi-Fi 0.89, 5G 0.35).** The owner:
+the microphone drops, voices stop, circles ignore voices, and restarting
+Girgir always fixes it; it is the app's main function, so make it robust.
+- **The bug behind it (0.81-0.88):** `setVoice` disconnects the level node,
+  which also cut the stall check's tap (`micTap`); with any voice picked,
+  the check heard silence and sent the plain microphone (`micGoDirect`):
+  voices off, own circle dead. `setVoice` now reconnects the tap.
+- **No more loop in a group:** the hub took this phone's voice back out of
+  the engine through its own stream (engine → stream → engine), which went
+  silent on Android now and then. It is now node to node (`micHead` →
+  `hub.micOut`), gated by talking (`hub.micOut.gain`, set in `setLive`).
+- **Self-repair (`audioRebuild`)**, what a restart did, with the call kept:
+  a new AudioContext, the microphone graph, the voice, every link's
+  outgoing sound (`replaceTrack` on the pair and on each extra's sender,
+  new `x.dest`) and the level readers. Run when the engine will not run for
+  3 s (`healthCheck`, every 2 s in a call), when the voice goes silent while
+  the microphone is not (after rewiring the voice once), when sound devices
+  change (`devicechange`: headset, Bluetooth), and from Sound → 🔧 Fix
+  sound. Level readers that read nothing while their person talks are
+  reconnected on their own. Back on screen after over a minute, a check.
+- A microphone that will not open gets a second try after 0.45 s
+  (`acquireMic`); `micProblem` (blocked / busy) shows in Sound and on the
+  circle.
+- Sound shows its health (`#soundHealth`: engine, microphone, the last
+  repair and why) and 🔧 Fix sound.
+- Circles show sound trouble in red (`.pp-warn`): microphone off (a struck
+  🎙️), microphone not opening (⚠️), speaker off (🔇), from `prof.mic` /
+  `prof.spk`. Your own circle has a ✎ until you pick a mood (tap it).
+- The ? is in the header on every screen (36 px, top right); in a call it
+  opens the call help, on the Morse screen the keying help. The small ones
+  on Ping and the key are gone.
+- A received voice note stays in Girgir (▶, 💾 Save) instead of filling the
+  phone's Music; photos and videos still save straight away.
+- Tested in Chrome, two phones in a group, measuring what the other phone
+  receives (`inbound-rtp` audioLevel): Batman talking 4.5 s stays processed
+  and is heard (0.25), nothing when not talking (the gate), still heard
+  after a rebuild mid-talk, the engine stopped by the phone rebuilt by
+  itself within about 4 s, a dead level reader reconnected.
+- **Saved groups** (owner: several groups, family, colleagues, a partner, to
+  reconnect fast from a saved list): households are now groups. All are
+  kept in `girgir5g-groups` (in `KEEP_KEYS`, up to 12); the one in use is
+  still `girgir5g-house`, so everything else is unchanged, and `houseSave`
+  keeps the list in step. The start screen lists them (`renderGroups`:
+  initial, name, people, **Link up**, ⋯ to leave); `groupUse` ends any call
+  and links that group. A new invite adds a group (nobody leaves one), an
+  invite for a saved group just links it, and "+ New group" makes another.
+  An existing household becomes the first group. Wording: "household" is
+  "group" on screen. The No internet screen still shows only the group in
+  use. Tested: Family with Bob, Work with Cat, back to Family in one tap.
+
+**A group over the internet or the Wi-Fi only (Wi-Fi 0.90, 5G 0.36).** The
+owner: switch a group between working with and without internet, with no
+codes, QR or links. Each group keeps `via`: `'net'` (default: the Worker
+room, plus the local network in the Android app) or `'wifi'` (the local
+network only, LanPlugin; never the internet: no Worker socket, no TURN, no
+data). `houseStart(viaNow)`; the group row's switch (🌐 / 📡, `groupVia`)
+saves it and relinks a group in a call; the pill shows 📡 for Wi-Fi only.
+The No internet screen (`app.js`, `#houseCardW` / `#groupsListW`) lists
+every saved group in the Android app, each linking with
+`cell/index.html?house=1&via=wifi&g=<member id>` (that group, Wi-Fi only,
+for that time). On a website Wi-Fi only is not possible (no local network
+access) and says so. Tested in Chrome with the simulated local network:
+Family switched to Wi-Fi only linked with no socket to the Worker; Work
+linked from the No internet screen.
+
+**Same Wi-Fi in the header (5G 0.37).** The owner: show when no data is
+used. Every 5 s in a call `checkLocalRoute` reads each link's selected
+candidate pair; when all are host to host (straight between phones on the
+local network), the header badge says **Same Wi-Fi** (`sameWifi`, teal;
+title "no internet data used"), else the network as before. The owner's
+choices: new groups default to 🌐 Internet; the No internet screen keeps
+Create / Join channel. Name clash learnt: `localOnly(sdp)` already exists.
+
+**Cross-platform (owner, 30 November: the website and the iPhone app must
+stay in step with the Android app, at least the main functions).** The
+pages are the same everywhere: the website (GitHub Pages, updated on every
+merge to main by `deploy`), the Android app and the iOS app (`www/`, copied
+by `scripts/build-www.mjs`; the iOS app needs `npx cap sync ios` and an
+Xcode build on the Mac after each merge). What differs:
+
+| Feature | Android app | iOS app | Website (Chrome / Safari) |
+|---|---|---|---|
+| Invite / join, talk, PTT / hands-free, ping, Morse, middle button, replay, voices, Sound sliders and tests, household over the internet | yes | yes (to check on the iPad) | yes |
+| Plays through (speaker choice) | AudioRoutePlugin | Earpiece / Speaker (audioSession) | Safari: Earpiece / Speaker; Chrome on a computer: output list; Chrome on Android: none |
+| Network badge (5G / Wi-Fi) | NetPlugin | none (hidden) | Wi-Fi / DATA where the browser says |
+| Floating talk button, phone button, phone-call pause | yes | no | no |
+| Household on Wi-Fi with no internet (LAN) | LanPlugin | no | no |
+| Updates | ⟳ + "Update to build N" | App Store / Xcode later (⟳ hidden) | ⟳ + "Update to 0.NN" |
+| Staying linked in the background | call service | not yet (CallKit later) | while the page is open |
+
+iPhone rules learnt: a page gets one microphone at a time (asking again
+cuts the call's), so the mic test borrows the call's microphone when it is
+open (`micIsOpen()`/`micRaw`); sound started long after a tap goes through
+Web Audio (`decodeAudioData`), not a media element. Test new features in
+WebKit (Safari) as well as Chrome; this cloud container has only Chromium,
+so iPhone checks are done on the Mac (simulator or the iPad).
 
 **Next, as discussed with the owner:**
 - Real-phone test of the household at home with no internet.

@@ -1902,3 +1902,430 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 @keyframes ver-note { 0% { opacity: 0; transform: translateY(3px); } 10%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ver-check.spin svg { animation: none; } }
 .no-vercheck .ver-check { display: none; }
+
+/* ---------- Voice picker, own replay, a clear talking glow (Wi-Fi 0.81, 5G 0.27) ---------- */
+.voice-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.voice-chips .chip { min-width: 0; padding: 10px 4px; }
+.voice-chips .chip .chip-ic { font-size: 26px; line-height: 1.1; }
+.voice-chips .chip b { font-size: 13px; }
+.replay-row { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.replay-row:not(:has(.replay-chip:not([hidden]))) { display: none; }
+.replay-chip.mine { background: rgba(240, 168, 48, 0.1); color: var(--tx); border-color: rgba(240, 168, 48, 0.5); }
+.replay-chip.mine.playing { background: var(--tx); color: #2b1a00; }
+.snd-hint.warn { color: var(--tx); }
+/* Talking shows plainly even when the voice level cannot be read: a full
+   ring that breathes, growing with the voice when it can. */
+.pp.talking .pp-ring { opacity: calc(0.75 + var(--lv) * 0.25); animation: pp-breathe 1.1s ease-in-out infinite; }
+.pp.talking .pp-face { box-shadow: 0 0 14px 2px var(--c); }
+@keyframes pp-breathe { 50% { filter: brightness(1.35); } }
+@media (prefers-reduced-motion: reduce) { .pp.talking .pp-ring { animation: none; } }
+
+/* ---------- Morse groups in colour, a Morse screen that fits (Wi-Fi 0.82, 5G 0.28) ---------- */
+
+/* Numbers green, symbols yellow: the chart's cells, the guide's chips and
+   the buttons that show or hide them. Letters stay as they are. */
+.mg.g-numbers, .kx-chip.g-numbers { background: rgba(74, 190, 110, 0.15); border-color: rgba(74, 190, 110, 0.5); }
+.mg.g-punctuation, .kx-chip.g-punctuation { background: rgba(235, 200, 60, 0.14); border-color: rgba(235, 200, 60, 0.5); }
+.mg.g-numbers b, .kx-chip.g-numbers b { color: #8fe0a8; }
+.mg.g-punctuation b, .kx-chip.g-punctuation b { color: #f2d872; }
+.mc-filter.g-numbers, .tog.g-numbers { color: #7ccf95; border-color: rgba(74, 190, 110, 0.35); }
+.mc-filter.g-punctuation, .tog.g-punctuation { color: #e6cc66; border-color: rgba(235, 200, 60, 0.35); }
+.mc-filter.g-numbers[aria-pressed="true"], .tog.g-numbers[aria-pressed="true"] {
+  background: rgba(74, 190, 110, 0.2); color: #9be8b3; border-color: rgba(74, 190, 110, 0.7);
+}
+.mc-filter.g-punctuation[aria-pressed="true"], .tog.g-punctuation[aria-pressed="true"] {
+  background: rgba(235, 200, 60, 0.18); color: #f5dc7a; border-color: rgba(235, 200, 60, 0.7);
+}
+
+/* The header never wraps (a long household name is cut short). */
+.bar .pill { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+
+/* The Morse screen fits a phone: people, messages, guide, buttons and the
+   key all above the call bar, with no scrolling. */
+#viewLive.morse-on { padding-top: 8px; gap: 8px; }
+#viewLive.morse-on .group-row, #viewLive.morse-on .group-row.as-list { padding-top: 4px; padding-bottom: 0; }
+#viewLive.morse-on .group-row .pp, #viewLive.morse-on .group-row.as-list .pp { --sz: 30px; gap: 5px; }
+#viewLive.morse-on .kx-phrase-wrap { min-height: 58px; }
+#viewLive.morse-on .kx-phrase-wrap .kx-phrase { padding-top: 2px; padding-bottom: 4px; }
+#viewLive.morse-on .kx { gap: 6px; }
+#viewLive.morse-on .kx-panel { padding: 6px 10px 8px; }
+#viewLive.morse-on .kx-line { min-height: 24px; }
+#viewLive.morse-on .kx-word { font-size: 20px; }
+#viewLive.morse-on .kx-syms { font-size: 18px; }
+#viewLive.morse-on .kx-next { margin: 0 0 4px; min-height: 1.3em; font-size: 11.5px; }
+#viewLive.morse-on .kx-row .tog { padding: 7px 4px; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#viewLive.morse-on .kx-keywrap .kx-key { width: min(112px, 29vw); }
+#viewLive.morse-on .kx-side { width: 54px; height: 54px; font-size: 21px; }
+#viewLive.morse-on .kx-glyphs { column-gap: 8px; }
+#viewLive.morse-on .kx-glyphs b { font-size: 28px; width: 20px; }
+#viewLive.morse-on .kx-glyphs span { font-size: 12px; }
+#viewLive.morse-on .kx-keywrap .corner-q { width: 24px; height: 24px; font-size: 13px; }
+.kx-row .tog { white-space: nowrap; }
+.kx-row .tog.g-letters { flex: 1.5 1 0; }
+
+/* ---------- Dial, ?, message box, round middle button (Wi-Fi 0.83, 5G 0.29) ---------- */
+
+/* The dial: no words under the knob (PTT / FREE above say it), and a knob
+   that looks like one - lit from the top left, a rim, a deep shadow - with
+   a bold pointer. */
+.dial-name { display: none; }
+.dial {
+  background: radial-gradient(circle at 50% 42%, #1a262c 0%, #0b1013 72%);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.dial-knob {
+  top: 56%; width: 58%;
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 38%),
+    radial-gradient(circle at 50% 50%, #33444c 0%, #1c272d 62%, #121a1e 100%);
+  border: 1px solid #47606a;
+  box-shadow:
+    0 6px 12px rgba(0, 0, 0, 0.65),
+    0 2px 3px rgba(0, 0, 0, 0.5),
+    inset 0 2px 1px rgba(255, 255, 255, 0.16),
+    inset 0 -4px 6px rgba(0, 0, 0, 0.55);
+}
+.dial-notch {
+  top: 4px; width: 6px; height: 42%; margin-left: -3px; border-radius: 3px;
+  background: var(--rx); box-shadow: 0 0 6px rgba(79, 182, 163, 0.8);
+}
+.dial[data-mode="open"] .dial-notch { background: var(--tx); box-shadow: 0 0 6px rgba(240, 168, 48, 0.8); }
+.dial-ticks i { font-size: 9px; }
+
+/* The ? sits low, in the gap between the button and its neighbour: under
+   Ping towards the talk button here, as on the Morse screen it sits under
+   the key towards send. */
+.ping-wrap .corner-q { right: auto; left: -17px; bottom: -18px; }
+.kx-keywrap .corner-q { right: -10px; bottom: -10px; }
+
+/* The message box on the voice screen sits close under the buttons, its
+   empty note centred in it. */
+#viewLive:not(.morse-on) .kx-phrase-wrap { margin-top: -2px; }
+#viewLive:not(.morse-on) .kx-phrase .empty {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  min-height: 44px; padding: 4px 0;
+}
+
+/* The middle button is a true circle whatever the bar's width. */
+.callbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 84px minmax(0, 1fr) minmax(0, 1fr); }
+.barmain { flex: none; width: 74px; height: 74px; min-width: 74px; aspect-ratio: 1 / 1; border-radius: 50%; }
+
+/* ---------- Ping: bell, a ring outside while held, instruments (Wi-Fi 0.84, 5G 0.30) ---------- */
+.ping-ic { font-size: 19px; line-height: 1; }
+#pingBtn { gap: 1px; }
+#pingBtn.inst { color: var(--tx); border-color: rgba(240, 168, 48, 0.55); }
+
+/* Held: a ring fills round the outside of the button (the thumb hides the
+   inside). Teal to the urgent ping, then amber on to the alarm at 5 s. */
+@property --ping-p { syntax: '<number>'; inherits: false; initial-value: 0; }
+.ping-wrap::before {
+  content: ''; position: absolute; inset: -9px; border-radius: 50%; pointer-events: none;
+  --ping-p: 0;
+  background: conic-gradient(var(--ring, var(--rx)) calc(var(--ping-p) * 1turn), rgba(255, 255, 255, 0.06) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  opacity: 0; transition: opacity .15s ease;
+}
+.ping-wrap.holding::before { opacity: 1; animation: ping-hold 5s linear forwards; }
+.ping-wrap.holding.urgent::before { --ring: var(--tx); }
+@keyframes ping-hold { from { --ping-p: 0; } to { --ping-p: 1; } }
+
+/* Each tap and note sends a ring out from the button. */
+.ping-ripple {
+  position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  border: 3px solid var(--rx); animation: ping-ripple .65s ease-out forwards;
+}
+.ping-ripple.note { border-color: var(--tx); }
+.ping-ripple.urgent { border-color: var(--tx); border-width: 4px; }
+@keyframes ping-ripple { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.55); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ping-wrap.holding::before { animation: none; --ping-p: 1; }
+  .ping-ripple { animation-duration: .01ms; }
+}
+
+/* ♫ (sounds for Ping) at Ping's top corner, ↺ (back to normal) at the
+   voice button's: small, outside the buttons like the ?. */
+.ping-wrap .kind-q { left: auto; bottom: auto; right: -14px; top: -14px; color: var(--tx); }
+.voice-wrap { position: relative; }
+.voice-wrap .normal-q { right: -12px; top: -10px; left: auto; bottom: auto; color: var(--rx); border-color: rgba(79, 182, 163, 0.6); }
+#voiceSheet .snd-label { margin-top: 4px; }
+
+/* ---------- Help cards and the ? (Wi-Fi 0.85, 5G 0.31) ---------- */
+
+/* Both help cards (the call screen's ? and the Morse key's ?) look the
+   same: a picture in a fixed column, a bold title and one line beside it,
+   a faint line between rows, everything lined up. */
+.sheet-card.kx-how { gap: 6px; }
+.sheet-card.kx-how .help-dl {
+  display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 0; margin: 4px 0 0; align-items: stretch;
+}
+.sheet-card.kx-how .help-dl dt {
+  display: flex; align-items: center; justify-content: center;
+  padding: 10px 0; border-bottom: 1px solid rgba(36, 52, 59, 0.7);
+  font-family: var(--sans); font-size: 24px; line-height: 1; letter-spacing: 0; color: var(--fg); white-space: nowrap;
+}
+.sheet-card.kx-how .help-dl dd {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  padding: 10px 0 10px 12px; border-bottom: 1px solid rgba(36, 52, 59, 0.7);
+}
+.sheet-card.kx-how .help-dl dt:nth-last-of-type(1),
+.sheet-card.kx-how .help-dl dd:last-of-type { border-bottom: 0; }
+.sheet-card.kx-how .help-dl dd b { font-size: 15px; }
+.sheet-card.kx-how .help-dl dd span { font-size: 13px; line-height: 1.4; }
+.help-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 6px; }
+.help-foot .btn { width: 100%; font-family: var(--sans); font-size: 15px; }
+
+/* The ? (and its ♫ and ↺ neighbours): one look everywhere - a small round
+   button with a teal ring and a soft shadow, the sign centred in it. */
+.corner-q {
+  width: 28px; height: 28px; padding: 0; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 35%, #1f2e35, #121a1e);
+  color: var(--rx); border: 1.5px solid rgba(79, 182, 163, 0.6);
+  font: 700 15px/1 var(--sans); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+.ping-wrap .corner-q, .kx-keywrap .corner-q, .voice-wrap .corner-q,
+#viewLive.morse-on .kx-keywrap .corner-q { width: 28px; height: 28px; font-size: 15px; }
+.corner-q:active { transform: scale(0.94); }
+.ping-wrap .kind-q { color: var(--tx); border-color: rgba(240, 168, 48, 0.6); }
+
+/* How to: the "Show me around" button is a button, not a tall box. */
+.tour-again { flex: none !important; height: auto !important; min-height: 52px; padding: 14px 16px; }
+
+/* ---------- The stage (Wi-Fi 0.86, 5G 0.32) ---------- */
+.stage {
+  display: flex; flex-direction: column; gap: 6px; flex: none;
+  border: 1px solid var(--line); border-radius: 14px; background: #0d1417; padding: 6px;
+}
+.stage-tabs { display: flex; align-items: center; gap: 4px; }
+.st-tab {
+  position: relative; width: 40px; height: 32px; border-radius: 10px; padding: 0; cursor: pointer;
+  display: grid; place-items: center; background: transparent; color: var(--dim); border: 1px solid transparent;
+}
+.st-tab svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.st-tab svg .solid { fill: currentColor; stroke: none; }
+.st-tab[aria-selected="true"] { color: var(--rx); background: var(--panel-2); border-color: rgba(79, 182, 163, 0.4); }
+.st-dot { position: absolute; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--tx); }
+.st-share {
+  margin-left: auto; height: 32px; padding: 0 12px 0 10px; border-radius: 999px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(79, 182, 163, 0.12); color: var(--rx); border: 1px solid rgba(79, 182, 163, 0.5);
+  font: 600 13px/1 var(--sans);
+}
+.st-share svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.st-pane { position: relative; height: 112px; }
+.st-pane canvas { display: block; width: 100%; height: 100%; }
+.st-who {
+  position: absolute; left: 8px; top: 4px; font: 600 11px/1.2 var(--mono); letter-spacing: 0.06em;
+  color: var(--dim); pointer-events: none;
+}
+/* The Morse box fills its pane (its own border is the stage's). */
+.st-pane[data-pane="morse"] .kx-phrase-wrap { height: 100%; }
+.st-pane[data-pane="morse"] .kx-phrase { height: 100%; max-height: none !important; border: 0; background: transparent; }
+#viewLive:not(.morse-on) .kx-phrase-wrap { margin-top: 0; }
+/* Music: dots on six lines, a bar under them. */
+.st-pane[data-pane="music"] canvas { height: calc(100% - 30px); }
+.st-music-bar { display: flex; align-items: center; gap: 8px; height: 30px; font: 12px/1.2 var(--sans); color: var(--muted); }
+.st-music-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-mini {
+  height: 26px; padding: 0 10px; border-radius: 999px; cursor: pointer; flex: none;
+  background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); font: 600 12px/1 var(--sans);
+}
+/* Clips and shared things: a row each. */
+.st-clips { height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.st-clip {
+  display: grid; grid-template-columns: 28px auto minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  min-height: 44px; padding: 6px 10px; border-radius: 10px; cursor: pointer; text-decoration: none;
+  background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); font-family: var(--sans);
+}
+.st-clip.shared { grid-template-columns: 28px minmax(0, 1fr) auto; }
+.st-clip b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-clip small { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.st-clip.shared small { color: var(--rx); }
+.st-clip-ic { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(79, 182, 163, 0.15); color: var(--rx); font-size: 12px; }
+.st-clip.me .st-clip-ic { background: rgba(240, 168, 48, 0.15); color: var(--tx); }
+.st-clip.shared .st-clip-ic { background: none; font-size: 20px; }
+.st-wave { display: flex; align-items: center; gap: 2px; height: 28px; min-width: 0; overflow: hidden; }
+.st-wave i { flex: 1 1 0; min-width: 2px; border-radius: 2px; background: rgba(79, 182, 163, 0.35); }
+.st-clip.me .st-wave i { background: rgba(240, 168, 48, 0.35); }
+.st-wave i.on { background: var(--rx); }
+.st-clip.me .st-wave i.on { background: var(--tx); }
+.st-empty { margin: auto; padding: 0 12px; text-align: center; font: 13px/1.4 var(--sans); color: var(--muted); }
+/* Share card: the planned ones are shown, greyed, with "soon". */
+.share-chips .chip.soon { opacity: 0.45; cursor: default; }
+.share-chips .chip small { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--tx); }
+
+/* On the Morse screen the stage is just the message box, filling the room. */
+#viewLive.morse-on .stage { flex: 1 1 0; min-height: 58px; padding: 0; border: 0; background: none; }
+#viewLive.morse-on .stage-tabs { display: none; }
+#viewLive.morse-on .st-pane[data-pane="morse"] { flex: 1 1 0; height: auto; min-height: 0; }
+#viewLive.morse-on .st-pane[data-pane="morse"] .kx-phrase { border: 1px solid var(--line); background: var(--panel-2); }
+
+/* ---------- Pulse 2: title, chat, sharing, recording, circles, songs (Wi-Fi 0.87, 5G 0.33) ---------- */
+
+/* The stage is called Pulse; what it shows sits on its top edge. */
+.stage { position: relative; margin-top: 6px; }
+.stage-title {
+  position: absolute; top: -8px; left: 14px; padding: 0 6px; z-index: 1;
+  background: var(--bg); color: var(--tx); pointer-events: none;
+  font: 700 10px/16px var(--mono); letter-spacing: 0.16em;
+}
+#viewLive.morse-on .stage-title { display: none; }
+
+/* Chat: messages above, a box to write in below. */
+.st-pane[data-pane="chat"] { display: flex; flex-direction: column; gap: 6px; }
+.st-pane[data-pane="chat"][hidden] { display: none; }
+.st-chat { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 2px; }
+.st-msg {
+  align-self: flex-start; max-width: 86%; padding: 6px 10px; border-radius: 12px 12px 12px 4px;
+  background: rgba(79, 182, 163, 0.14); border: 1px solid rgba(79, 182, 163, 0.35);
+  font: 14px/1.35 var(--sans); color: var(--fg); overflow-wrap: anywhere;
+  display: flex; flex-direction: column; gap: 1px;
+}
+.st-msg b { font-size: 11px; color: var(--rx); }
+.st-msg.me { align-self: flex-end; border-radius: 12px 12px 4px 12px; background: rgba(240, 168, 48, 0.14); border-color: rgba(240, 168, 48, 0.4); }
+.st-say { display: flex; gap: 6px; flex: none; }
+.st-say input {
+  flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: 999px;
+  background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); font: 15px var(--sans);
+}
+.st-send { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--rx); color: #06201b; font-size: 16px; cursor: pointer; flex: none; }
+.st-clip.file { position: relative; grid-template-columns: 28px minmax(0, 1fr) auto auto auto; overflow: hidden; }
+.st-clip.file small { color: var(--muted); }
+.st-prog { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--rx); transition: width .2s linear; }
+.st-clip.rec { grid-template-columns: 28px minmax(0, 1fr) auto auto auto; }
+.st-clip.rec.live { grid-template-columns: 28px minmax(0, 1fr) auto; border-color: rgba(226, 87, 76, 0.6); }
+.rec-dot::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--bad); animation: rec-blink 1s ease-in-out infinite; }
+@keyframes rec-blink { 50% { opacity: 0.25; } }
+
+/* ⏺ above Ping, opposite the ? */
+.ping-wrap .rec-q { left: -14px; top: -14px; right: auto; bottom: auto; border-color: rgba(226, 87, 76, 0.6); }
+.rec-q i { width: 11px; height: 11px; border-radius: 50%; background: var(--bad); }
+.rec-q.on { background: var(--bad); }
+.rec-q.on i { background: #fff; border-radius: 2px; animation: rec-blink 1s ease-in-out infinite; }
+
+/* Ping grows while pressed; a ping wiggles it like a nudge. */
+#pingBtn { transition: transform .12s ease; }
+#pingBtn.pressed { transform: scale(1.22); }
+#pingBtn.nudge { animation: nudge .6s ease; }
+@keyframes nudge {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(-14deg) scale(1.1); } 30% { transform: rotate(12deg) scale(1.1); }
+  45% { transform: rotate(-9deg); } 60% { transform: rotate(6deg); } 75% { transform: rotate(-3deg); }
+}
+
+/* Circles: a mood, the talk mode, battery and network; a nudge on a ping. */
+.pp { position: relative; }
+.pp-mood {
+  position: absolute; z-index: 3; top: -6px; left: calc(50% - var(--sz) / 2 - 8px);
+  font-size: max(15px, calc(var(--sz) * 0.32)); line-height: 1; pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+.pp-mode {
+  position: absolute; z-index: 3; top: calc(var(--sz) - 16px); left: calc(50% + var(--sz) / 2 - 12px);
+  width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--panel-2); border: 1px solid var(--line); font-size: 11px; line-height: 1; pointer-events: none;
+}
+.pp-stat { font: 600 9.5px/1.2 var(--mono); color: var(--muted); white-space: nowrap; margin-top: -10px; }
+.pp-stat.low { color: var(--bad); }
+.group-row[data-size="m"] .pp-stat, .group-row[data-size="s"] .pp-stat,
+.group-row[data-size="s"] .pp-mode, #viewLive.morse-on .pp-stat, #viewLive.morse-on .pp-mode { display: none; }
+.group-row.as-list .pp-mood { position: static; order: -1; font-size: 18px; filter: none; }
+.group-row.as-list .pp-mode { position: static; width: 22px; height: 22px; }
+.group-row.as-list .pp-stat { margin: 0; }
+.pp.mine { cursor: pointer; }
+.pp.nudged .pp-face { animation: nudge .6s ease; }
+.pp-bell { position: absolute; z-index: 4; top: -10px; left: 50%; font-size: 18px; animation: bell-up .9s ease-out forwards; pointer-events: none; }
+@keyframes bell-up { from { transform: translate(-50%, 0) scale(0.6); opacity: 0; } 20% { opacity: 1; transform: translate(-50%, -6px) scale(1.1); } to { transform: translate(-50%, -26px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #pingBtn.nudge, .pp.nudged .pp-face { animation: none; } }
+
+/* Your circle card: moods to pick. */
+.mood-chips { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.mood-chips .chip { min-width: 0; padding: 8px 0; font-size: 22px; line-height: 1; }
+.your-circle { width: 100%; margin: 2px 0 6px; font-family: var(--sans); }
+
+/* Songs and the little question cards. */
+.songs { display: flex; flex-direction: column; gap: 6px; }
+.st-clip.song { grid-template-columns: 28px minmax(0, 1fr) auto auto auto auto; cursor: default; }
+.ask-sheet { z-index: 60; }
+.ask-title { margin: 0; font: 700 18px/1.3 var(--sans); color: var(--fg); }
+.ask-in { height: 44px; padding: 0 14px; border-radius: 12px; background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); font: 16px var(--sans); }
+.share-chips .chip small { font-size: 10px; }
+.st-pane[data-pane="chat"] { height: 136px; }
+
+/* ---------- Voice and instrument on circles (Wi-Fi 0.88, 5G 0.34) ---------- */
+/* What someone picked sits at their circle's bottom left: their voice and
+   their Ping instrument. The voice glows while they talk; a note flashes
+   the circle in the instrument's colour and makes its badge jump. */
+.pp-fx {
+  position: absolute; z-index: 3; top: calc(var(--sz) - 16px); right: calc(50% + var(--sz) / 2 - 14px);
+  display: flex; gap: 1px; padding: 1px 3px; border-radius: 999px;
+  background: var(--panel-2); border: 1px solid var(--line); pointer-events: none;
+}
+.pp-fx span { font-size: 12px; line-height: 18px; display: inline-block; transition: transform .15s ease; }
+.pp.talking .pp-fx { border-color: var(--c); box-shadow: 0 0 10px var(--c); }
+.pp.talking .pp-fx .fx-v { animation: fx-pulse .7s ease-in-out infinite; }
+@keyframes fx-pulse { 50% { transform: scale(1.35); } }
+.pp.noted .pp-face { box-shadow: 0 0 0 3px var(--bg), 0 0 0 7px var(--nc), 0 0 22px 6px var(--nc); }
+.pp.noted .pp-fx { border-color: var(--nc); box-shadow: 0 0 12px var(--nc); }
+.pp.noted .pp-fx .fx-i { animation: fx-jump .4s ease; }
+@keyframes fx-jump { 40% { transform: translateY(-6px) scale(1.3); } }
+.group-row[data-size="s"] .pp-fx, #viewLive.morse-on .pp-fx { display: none; }
+.group-row.as-list .pp-fx { position: static; }
+@media (prefers-reduced-motion: reduce) { .pp.talking .pp-fx .fx-v, .pp.noted .pp-fx .fx-i { animation: none; } }
+.st-clip.rec { grid-template-columns: 28px minmax(0, 1fr) auto auto auto auto; }
+
+/* ---------- ? in the header, sound health on circles (Wi-Fi 0.89, 5G 0.35) ---------- */
+/* The ? lives at the top right on every screen, a little bigger; the small
+   ones on Ping and the Morse key are gone. */
+#btnHelpCall, .kx-keywrap .kx-q { display: none; }
+.bar #btnHelp {
+  width: 36px; height: 36px; font: 700 17px/1 var(--sans);
+  color: var(--rx); border: 1.5px solid rgba(79, 182, 163, 0.6);
+  background: radial-gradient(circle at 50% 35%, #1f2e35, #121a1e);
+}
+/* Trouble on a circle: microphone off, not opening, or speaker off. */
+.pp-warn {
+  display: inline-flex; gap: 2px; padding: 0 5px; margin-top: -8px; border-radius: 999px;
+  background: rgba(226, 87, 76, 0.16); border: 1px solid rgba(226, 87, 76, 0.6);
+  font-size: 11px; line-height: 17px;
+}
+.pp-warn .mic-off { position: relative; }
+.pp-warn .mic-off::after {
+  content: ''; position: absolute; left: -1px; right: -1px; top: 50%; height: 2px;
+  background: var(--bad); transform: rotate(-40deg);
+}
+.group-row[data-size="s"] .pp-warn span:not(:first-child) { display: none; }
+/* Your own circle: a small pencil until you pick a mood (tap to edit). */
+.pp-edit {
+  position: absolute; z-index: 3; top: -4px; left: calc(50% + var(--sz) / 2 - 14px);
+  width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--panel-2); border: 1px solid rgba(79, 182, 163, 0.6); color: var(--rx);
+  font-size: 11px; pointer-events: none;
+}
+.group-row[data-size="s"] .pp-edit, #viewLive.morse-on .pp-edit { display: none; }
+/* Sound: how it is doing, and a way to rebuild it. */
+.snd-health {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px;
+  background: var(--panel-2); border: 1px solid var(--line);
+}
+.snd-health span { flex: 1; min-width: 0; font: 12px/1.35 var(--sans); color: var(--muted); }
+.snd-health span.warn { color: var(--tx); }
+
+/* ---------- Your groups on the No internet screen (Wi-Fi 0.90) ---------- */
+.groups { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.groups-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 2px; }
+.groups-head b { font: 700 13px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tx); }
+.groups-head small { font: 13px/1 var(--sans); color: var(--rx); }
+.groups-list { display: flex; flex-direction: column; gap: 8px; }
+.grp {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 10px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); text-align: left;
+}
+.grp-ic {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--panel-2); color: var(--rx); border: 1.5px solid rgba(79, 182, 163, 0.5); font: 700 19px/1 var(--sans);
+}
+.grp-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.grp-txt b { font: 600 17px/1.2 var(--sans); color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grp-txt small { font: 13px/1.2 var(--sans); color: var(--muted); }
+.grp .btn.small { min-height: 40px; padding: 0 14px; text-decoration: none; display: inline-flex; align-items: center; }

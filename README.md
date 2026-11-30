@@ -354,6 +354,73 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Same Wi-Fi** (5G 0.37): the header says so when every link goes straight
+  between phones on the local network, so no internet data is used.
+
+- **Groups with or without internet** (Wi-Fi 0.90, 5G 0.36): each group has
+  a switch, 🌐 Internet or 📡 Wi-Fi only (no internet, no data), and the No
+  internet screen lists all your groups to link up over the Wi-Fi or a
+  hotspot. No codes to swap either way (Android app).
+
+- **Sound you can rely on, saved groups** (Wi-Fi 0.89, 5G 0.35):
+  - Fixed: picking a voice made the next talk fall back to the plain
+    microphone (voices off, circles still). The sound now repairs itself in
+    a call when the phone stalls it or a headset comes or goes, and Sound
+    has 🔧 Fix sound and a health line.
+  - Circles show when someone's microphone or speaker is off.
+  - The ? sits at the top right on every screen.
+  - Groups: keep several (Family, Work, Us…) and link up with one tap from
+    the start screen.
+
+- **Voices and instruments on circles** (Wi-Fi 0.88, 5G 0.34): everyone's
+  circle shows the voice and Ping instrument they picked, glowing while
+  they talk or play; recordings can be saved on the phone (Music › Girgir).
+  Also the iPhone/iPad fixes: No internet stays put, the iPad's landscape
+  start screen and a simpler Join screen.
+
+- **Pulse 2** (Wi-Fi 0.87, 5G 0.33): the panel is called Pulse, with its
+  view written on its edge. Chat with everyone; send photos and videos
+  (saved straight to their phone; asks first on mobile data); record voice
+  notes with ⏺ above Ping; a mood, talk mode, battery and network on your
+  circle; a ping nudges the sender's circle; save Ping music as named songs.
+
+- **The stage** (Wi-Fi 0.86, 5G 0.32): one panel under the talk button that
+  follows the call: a 3D picture of the voice of whoever talks, the Morse
+  messages, replays drawn as sound waves, and the notes of Ping instruments
+  (play them back). **Share** sends your location to everyone (opens in
+  their maps app); photos, files and more come next.
+
+- **Help that fits the call** (Wi-Fi 0.85, 5G 0.31): the ? on the call
+  screen opens a neat card with a picture and a line for each button, like
+  the Morse key's ?, with *Show me around* and *More help*.
+
+- **Ping plays music** (Wi-Fi 0.84, 5G 0.30): Ping has a bell, and a ring
+  fills round it while you hold. ♫ turns Ping into an instrument (piano,
+  guitar, marimba, trumpet, drums, clap, cowbell) that plays live on every
+  phone; tap higher on the button for a higher note. ↺ on the voice button
+  goes back to the normal voice and ping.
+
+- **Tidier controls** (Wi-Fi 0.83, 5G 0.29): a 3D dial knob with a bold
+  pointer and no words under it, the ? placed the same way on both screens,
+  a round middle button.
+
+- **Morse fits the screen, groups in colour** (Wi-Fi 0.82, 5G 0.28): the
+  Morse screen shows the people, messages, guide and key without
+  scrolling; numbers are green and symbols yellow in the chart and the guide.
+
+- **Fixes from the first real call** (Wi-Fi 0.81, 5G 0.27):
+  - Voices and the talking glow come back by themselves if the phone
+    pauses Girgir's sound (they used to stop for the rest of the call).
+  - Talking glows plainly on everyone's circle.
+  - Tap the voice button to pick a voice from all eight; Batman is clearer.
+  - **↻ Mine** plays back your own last message, voice and all.
+  - You hear everyone while you talk (half duplex is off by default), with
+    the floating button too.
+
+- **iPhone fixes** (Wi-Fi 0.80, 5G 0.26): the Sound microphone test no
+  longer cuts the call's microphone on an iPhone, and its playback works
+  there.
+
 - **Check for updates** (Wi-Fi 0.79, 5G 0.25): a small ⟳ beside the version
   checks right away; "✓ Latest" shows briefly if nothing is newer.
 
