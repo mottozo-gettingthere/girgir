@@ -184,7 +184,10 @@ npm ci && npm run ios`, then **Run** in Xcode.
   keeps running in the background has not been tested yet; if the call
   drops when the screen locks, the next step is CallKit.
 - No updater: Xcode (or later TestFlight) installs updates.
-- Invite links open in Safari (the web version) rather than the app.
+- Invite links open in Safari first. On an iPhone or iPad, the invite there
+  has an **Open in the Girgir app** button that hands it to the app (through
+  the app's `girgir://` link). Without the app, Safari says so and Join works
+  right there.
 - It asks for the microphone, the camera (QR codes only) and the local
   network (talking to the other phone on the same Wi-Fi or hotspot).
 
