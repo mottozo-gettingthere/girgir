@@ -28,7 +28,10 @@
   window.GIRGIR_PUBLIC_URL = 'https://mottozo-gettingthere.github.io/girgir/cell/';
 
   const inCell = /\/cell\/(index\.html)?$/.test(location.pathname);
-  const cellUrl = inCell ? './' : 'cell/';
+  /* Pages are named in full (cell/index.html, not cell/): on iPhone and iPad
+     the app's file server answers any address without a file name with the
+     Wi-Fi page, so cell/ would show Wi-Fi mode. */
+  const cellUrl = inCell ? 'index.html' : 'cell/index.html';
   /* A two-way code (E1...) or a one-link invite (P1...). */
   const hasCode = url => /#(E1[OA][DZP]|P1[A-Za-z0-9_-]{22})/.test(String(url || ''));
   const hashOf = url => String(url).slice(String(url).indexOf('#'));
@@ -67,10 +70,15 @@
     } catch (e) {}
   }
 
-  /* Same-app links stay in this window. */
+  /* Same-app links stay in this window, and a link to a folder (cell/, ../)
+     names its page, for the same reason as cellUrl. */
   const inApp = href => {
-    try { const u = new URL(href, location.href); return u.origin === location.origin ? u.href : null; }
-    catch (e) { return null; }
+    try {
+      const u = new URL(href, location.href);
+      if (u.origin !== location.origin) return null;
+      if (u.pathname !== location.pathname && u.pathname.endsWith('/')) u.pathname += 'index.html';
+      return u.href;
+    } catch (e) { return null; }
   };
   const openWindow = window.open;
   window.open = function (url) {
@@ -80,10 +88,13 @@
   };
   document.addEventListener('click', ev => {
     if (ev.defaultPrevented) return;
-    const a = ev.target && ev.target.closest && ev.target.closest('a[target="_blank"]');
+    const a = ev.target && ev.target.closest && ev.target.closest('a[href]');
     if (!a) return;
-    const u = inApp(a.getAttribute('href'));
-    if (u) { ev.preventDefault(); location.href = u; }
+    const href = a.getAttribute('href');
+    const u = inApp(href);
+    if (!u) return;
+    const blank = a.getAttribute('target') === '_blank';
+    if (blank || u !== new URL(href, location.href).href) { ev.preventDefault(); location.href = u; }
   });
 
   /* The call service follows the channel. */
@@ -111,19 +122,22 @@
   try { cap.addListener('App', 'appUrlOpen', d => route(d && d.url)); } catch (e) {}
 
   /* Opening the app (not moving between its modes): pick the mode. The page
-     stays hidden until then, so Wi-Fi mode does not flash up first. */
+     stays hidden until then, so Wi-Fi mode does not flash up first. The mode
+     is picked once: from the launch link, or after 1.5 s without an answer
+     from whether the phone is online. A link that answers later still opens. */
   if (!inCell && !location.search && !document.referrer) {
     const root = document.documentElement;
     root.style.visibility = 'hidden';
-    const stay = () => { root.style.visibility = ''; };
-    const go = hash => location.replace(cellUrl + (hash || ''));
-    setTimeout(stay, 1500);
-    call('App', 'getLaunchUrl').then(r => {
-      const url = r && r.url;
-      if (hasCode(url)) go(hashOf(url));
-      else if (navigator.onLine !== false) go('');
-      else stay();
-    }).catch(() => { if (navigator.onLine !== false) go(''); else stay(); });
+    let picked = false;
+    const pick = url => {
+      if (picked) { route(url); return; }
+      picked = true;
+      if (hasCode(url)) location.replace(cellUrl + hashOf(url));
+      else if (navigator.onLine !== false) location.replace(cellUrl);
+      else root.style.visibility = '';
+    };
+    setTimeout(() => { if (!picked) pick(''); }, 1500);
+    call('App', 'getLaunchUrl').then(r => pick(r && r.url), () => pick(''));
   }
   /* Updates. Now and then (at most every 6 hours, never during a call) the
      app looks at its GitHub releases. When a newer build is out it downloads
