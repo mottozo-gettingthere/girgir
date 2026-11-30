@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 65).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 66).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 11, shown "5G 0.11"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 12, shown "5G 0.12"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -282,6 +282,26 @@ adds to Settings ("Talk without opening Girgir"):
   same notes. In the Android app it goes through `CallService.vibrate`
   (strength 0-255 per step, alarm usage so it works with the screen off);
   elsewhere `navigator.vibrate` (on/off only).
+
+**Call bar and Morse chart (Wi-Fi 0.66, 5G 0.12).**
+- The call screen's buttons are a bar fixed at the bottom (`.callbar`,
+  `.cb`): Relink, Morse, + Person, Settings (`#btnBarSettings`), End.
+- The Morse chart shows all 56 characters on one screen without scrolling
+  (6 columns, cell height from the screen height). Sort: A–Z, Z–A, Easy
+  first (`morseEase`: shorter, then fewer dashes); Show: ABC, 123, ?!&
+  (at least one). Groups always in that order with a faint line between
+  them. Kept in `girgir-morse-sort` / `girgir-morse-show` (in
+  `SHARED_KEEP_KEYS`, as is `girgir-bubble-asked`, which the Wi-Fi page
+  was wiping so the bubble question could come back).
+
+**Household (owner's plan, 30 November).** People stay linked after one
+invite, through Wi-Fi drops, closing the app and restarts; opening Girgir
+reconnects everyone it can reach. Everyone hears everyone (an intercom);
+choosing who to talk to comes later. For home use, connecting when the app
+opens (or when someone talks) is fine. "Start with the phone" is an
+optional setting. Test household: 3-5 phones. Steps: 1 over the internet,
+2 on Wi-Fi without internet (local discovery), 3 start with the phone and
+the lock-screen option. Mockup: https://claude.ai/artifact/SFX1uWMqvHPtCKXFUpvg4i
 
 **Next, as discussed with the owner:**
 - Android: phones finding each other on Wi-Fi or a hotspot with no internet

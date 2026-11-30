@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 65;
+const APP_VERSION = 66;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -29,7 +29,8 @@ const LAST_KEY = 'girgir-last';
 /* Also kept: choices the person made that both modes share (ping sound,
    vibration, the floating talk button) and the app's update notes. They
    hold no call data. Without them every launch in this mode forgot them. */
-const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-vibe', 'girgir-bubble',
+const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
+  'girgir-morse-sort', 'girgir-morse-show',
   'girgir-update-checked', 'girgir-update-ready'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
@@ -3602,15 +3603,37 @@ function txCancel(owner, kind) {
 
 /* Every character, grouped the way charts print them. Tapping one plays it,
    because a chart you can hear teaches the rhythm and not just the shape. */
+function morseEase(code) { return code.length * 2 + (code.match(/-/g) || []).length; }
+const MORSE_SORT_KEY = 'girgir-morse-sort', MORSE_SHOW_KEY = 'girgir-morse-show';
+const MORSE_ALL = MORSE_GROUPS.map(g => g[0]);
+let morseSort = ['az', 'za', 'easy'].includes(prefGet(MORSE_SORT_KEY, 'az')) ? prefGet(MORSE_SORT_KEY, 'az') : 'az';
+let morseShow = prefGet(MORSE_SHOW_KEY, MORSE_ALL.join(',')).split(',').filter(g => MORSE_ALL.includes(g));
+if (!morseShow.length) morseShow = MORSE_ALL.slice();
+
+/* The whole chart on one screen: letters, numbers and symbols in that order,
+   a faint line between groups, each group sorted A-Z, Z-A, or easiest first
+   (shortest, then fewest dashes: E T I A N M S U R W D K G O ...). */
 function renderMorseChart() {
-  if (ui.morseChart.childElementCount) return;
+  document.querySelectorAll('.mc-sort').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sort === morseSort)));
+  document.querySelectorAll('.mc-filter').forEach(b => b.setAttribute('aria-pressed', String(morseShow.includes(b.dataset.group))));
+  ui.morseChart.innerHTML = '';
+  const grid = document.createElement('div');
+  grid.className = 'morse-grid';
+  let first = true;
   MORSE_GROUPS.forEach(([title, table]) => {
-    const h = document.createElement('h3');
-    h.className = 'mg-title';
-    h.textContent = title;
-    const grid = document.createElement('div');
-    grid.className = 'morse-grid';
-    Object.keys(table).forEach(k => {
+    if (!morseShow.includes(title)) return;
+    if (!first) {
+      const rule = document.createElement('div');
+      rule.className = 'mg-rule';
+      rule.setAttribute('aria-hidden', 'true');
+      grid.appendChild(rule);
+    }
+    first = false;
+    const keys = Object.keys(table);
+    const abc = (a, b) => a.localeCompare(b, undefined, { numeric: true });
+    if (morseSort === 'easy') keys.sort((a, b) => morseEase(table[a]) - morseEase(table[b]) || abc(a, b));
+    else keys.sort(morseSort === 'za' ? (a, b) => abc(b, a) : abc);
+    keys.forEach(k => {
       const b = document.createElement('button');
       b.className = 'mg';
       b.setAttribute('aria-label', k + ', ' + table[k].replace(/\./g, 'dot ').replace(/-/g, 'dash ').trim());
@@ -3623,10 +3646,22 @@ function renderMorseChart() {
       b.onclick = () => playMorseCode(table[k]);
       grid.appendChild(b);
     });
-    ui.morseChart.appendChild(h);
-    ui.morseChart.appendChild(grid);
   });
+  ui.morseChart.appendChild(grid);
 }
+document.querySelectorAll('.mc-sort').forEach(b => {
+  b.onclick = () => { morseSort = b.dataset.sort; prefSet(MORSE_SORT_KEY, morseSort); renderMorseChart(); };
+});
+document.querySelectorAll('.mc-filter').forEach(b => {
+  b.onclick = () => {
+    const g = b.dataset.group;
+    const next = morseShow.includes(g) ? morseShow.filter(x => x !== g) : morseShow.concat(g);
+    if (!next.length) return;
+    morseShow = MORSE_ALL.filter(x => next.includes(x));
+    prefSet(MORSE_SHOW_KEY, morseShow.join(','));
+    renderMorseChart();
+  };
+});
 
 function openMorseChart(on) {
   if (on) renderMorseChart();
@@ -4456,6 +4491,7 @@ callKeyer = makeKeyer(ui.callKeyer, {
   onPhrase: updateCallPhrase
 });
 ui.btnMorse.onclick = () => openCallKeyer(ui.callKeyer.hidden);
+if ($('btnBarSettings')) $('btnBarSettings').onclick = () => openSheet(true);
 ui.btnAdd.onclick = () => addPerson().catch(e => { toast(e.message || 'Could not add', 5000); cancelAdd(); });
 
 ui.btnDrill.onclick = openDrill;

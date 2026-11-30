@@ -354,6 +354,13 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Call bar and a one-screen Morse chart** (Wi-Fi 0.66, 5G 0.12):
+  - The call screen keeps **Relink, Morse, + Person, Settings and End** in a
+    bar along the bottom, always in reach.
+  - The Morse chart shows every character on one screen. **Sort** A–Z, Z–A
+    or easiest first (to learn), and **show** letters, numbers and symbols
+    in any mix, with a faint line between groups.
+
 - **Floating talk button: asked once, drag to ✕, glows when they talk**
   (Wi-Fi 0.65, 5G 0.11): the first time you leave Girgir during a link it
   offers the button, with a picture of it. Drag the button onto the ✕ at
