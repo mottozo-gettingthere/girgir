@@ -1919,6 +1919,7 @@ function wireChannel(channel) {
     else if (m.t === 'txt') takeText(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'prof') takeProfile(m, primaryCircleId(m));
+    else if ((m.t === 'frq' || m.t === 'fra' || m.t === 'frk') && typeof friendMsg === 'function') friendMsg(m, primaryCircleId(m));
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
       nudgeCircle(primaryCircleId(m));
@@ -2580,6 +2581,7 @@ function tourList() {
     ? 'Someone dropped out? This shows a QR code and a link that bring them back.'
     : 'If the link drops, tap here to link up again.';
   return [
+    ['#groupRow', 'People', 'Double-tap someone\u2019s circle to see their card: their mood, status and bio, and their last message. Tap your own circle to set yours.'],
     ['#talkBtn', 'Hold to talk', 'Hold the big button while you speak, and let go when you are done. They hear a short beep when you finish.'],
     ['#modeDial', 'PTT or hands-free', 'Tap the dial to turn it. PTT: talk while you hold the big button. Hands-free: always on (tap to mute), best with earphones.'],
     ['#pingBtn', 'Ping 🔔', 'Tap to get their attention. Hold for an urgent ping (a ring fills round it). Hold 5 seconds, or tap 10 times, for the alarm. ♫ turns it into an instrument.'],
@@ -4534,6 +4536,7 @@ function wireExtra(x) {
     else if (m.t === 'txt') takeText(m, who);
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, who);
     else if (m.t === 'prof') takeProfile(m, 'x' + x.id);
+    else if ((m.t === 'frq' || m.t === 'fra' || m.t === 'frk') && typeof friendMsg === 'function') friendMsg(m, 'x' + x.id);
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
       nudgeCircle('x' + x.id);
@@ -7853,8 +7856,23 @@ function myProfile() {
     inst: pingKind,
     mic: micOff ? 'off' : micProblem ? 'err' : 'on',
     spk: speakerOff ? 'off' : 'on',
-    status: statusClean(prefGet(STATUS_KEY, ''))
+    status: statusLive(),
+    bio: bioClean(prefGet(BIO_KEY, '')),
+    fr: prefGet(FRIENDABLE_KEY, '1') === '1' && typeof friendTag === 'function' ? 1 : 0,
+    ft: typeof friendTag === 'function' ? friendTag() : ''
   };
+}
+/* Bio: a fixed line about you. Status: what you are up to now; it clears
+   itself after three hours (owner, 0.99 / 0.46). */
+var BIO_KEY = 'girgir-bio', STATUS_AT_KEY = 'girgir-status-at', FRIENDABLE_KEY = 'girgir-friendable';
+var STATUS_MS = 3 * 3600 * 1000;
+function bioClean(s) { return String(s || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 120); }
+function statusLive() {
+  const s = statusClean(prefGet(STATUS_KEY, ''));
+  if (!s) return '';
+  const at = Number(prefGet(STATUS_AT_KEY, '0')) || 0;
+  if (Date.now() - at > STATUS_MS) { prefSet(STATUS_KEY, ''); return ''; }
+  return s;
 }
 /* A line about yourself (0.99 / 0.46): "driving, back at 6". Shown on your
    card on everyone's phone (double-tap a circle). */
@@ -7888,7 +7906,10 @@ function takeProfile(m, id) {
     inst: PING_KINDS.some(k => k.id === m.inst) ? m.inst : 'ping',
     mic: m.mic === 'off' || m.mic === 'err' ? m.mic : 'on',
     spk: m.spk === 'off' ? 'off' : 'on',
-    status: statusClean(m.status)
+    status: statusClean(m.status),
+    bio: bioClean(m.bio),
+    fr: m.fr === 1 ? 1 : 0,
+    ft: /^[a-z0-9]{12}$/.test(String(m.ft || '')) ? String(m.ft) : ''
   };
   renderGroup();
   if (personOpen() === id) personShow(id);
@@ -7986,7 +8007,17 @@ function openProfile(on) {
     box.append(b);
   });
   const si = $('statusIn');
-  if (si && document.activeElement !== si) si.value = prefGet(STATUS_KEY, '');
+  if (si && document.activeElement !== si) si.value = statusLive();
+  const bi = $('bioIn');
+  if (bi && document.activeElement !== bi) bi.value = prefGet(BIO_KEY, '');
+  if ($('statusLeft')) {
+    const at = Number(prefGet(STATUS_AT_KEY, '0')) || 0, left = STATUS_MS - (Date.now() - at);
+    $('statusLeft').textContent = statusLive() ? 'Clears by itself in ' + (left > 3600000 ? Math.ceil(left / 3600000) + ' h' : Math.max(1, Math.ceil(left / 60000)) + ' min') + '.' : 'Clears by itself after 3 hours.';
+  }
+  if ($('togFriendable')) {
+    $('togFriendable').hidden = typeof friendTag !== 'function';
+    $('togFriendable').setAttribute('aria-pressed', String(prefGet(FRIENDABLE_KEY, '1') === '1'));
+  }
   $('togShowBatt').setAttribute('aria-pressed', String(prefGet('girgir-show-batt', '0') === '1'));
   $('togShowNet').setAttribute('aria-pressed', String(prefGet('girgir-show-net', '0') === '1'));
 }
@@ -7995,10 +8026,27 @@ if ($('statusIn')) {
   let stT = 0;
   $('statusIn').addEventListener('input', () => {
     clearTimeout(stT);
-    stT = setTimeout(() => { prefSet(STATUS_KEY, statusClean($('statusIn').value)); sendProfile(); }, 700);
+    stT = setTimeout(statusTake, 700);
   });
-  $('statusIn').addEventListener('change', () => { clearTimeout(stT); prefSet(STATUS_KEY, statusClean($('statusIn').value)); sendProfile(); });
+  $('statusIn').addEventListener('change', () => { clearTimeout(stT); statusTake(); });
 }
+function statusTake() {
+  prefSet(STATUS_KEY, statusClean($('statusIn').value));
+  prefSet(STATUS_AT_KEY, String(Date.now()));
+  sendProfile();
+  if ($('statusLeft')) $('statusLeft').textContent = statusLive() ? 'Clears by itself in 3 h.' : 'Clears by itself after 3 hours.';
+}
+if ($('bioIn')) {
+  let bT = 0;
+  const take = () => { prefSet(BIO_KEY, bioClean($('bioIn').value)); sendProfile(); };
+  $('bioIn').addEventListener('input', () => { clearTimeout(bT); bT = setTimeout(take, 700); });
+  $('bioIn').addEventListener('change', () => { clearTimeout(bT); take(); });
+}
+if ($('togFriendable')) $('togFriendable').onclick = () => {
+  prefSet(FRIENDABLE_KEY, prefGet(FRIENDABLE_KEY, '1') === '1' ? '0' : '1');
+  openProfile(true);
+  sendProfile();
+};
 
 /* ----- Someone's card (0.99 / 0.46): double-tap their circle -----
    Their name, mood and the line they wrote, whether they are talking, their
@@ -8035,7 +8083,8 @@ function personShow(id) {
   const talking = d.classList.contains('talking'), away = d.classList.contains('away');
   top.append(face, mk('span', 'pc-state ' + (talking ? 'talk' : away ? 'away' : ''), talking ? '\u{1F399}\uFE0F Talking now' : away ? '\u{1F4A4} Away' : '\u25CF Linked'));
   body.append(top);
-  body.append(mk('p', 'pc-status' + (prof.status ? '' : ' empty'), prof.status ? '\u201C' + prof.status + '\u201D' : 'No status line yet.'));
+  if (prof.status || !prof.bio) body.append(mk('p', 'pc-status' + (prof.status ? '' : ' empty'), prof.status ? '\u201C' + prof.status + '\u201D' : 'No status yet.'));
+  if (prof.bio) body.append(mk('p', 'pc-bio', prof.bio));
   const rows = [];
   if (prof.voice && prof.voice !== 'off') rows.push([voiceInfo(prof.voice).face, 'Voice: ' + voiceInfo(prof.voice).name]);
   if (prof.inst && prof.inst !== 'ping') rows.push([pingKindInfo(prof.inst).face, 'Plays: ' + pingKindInfo(prof.inst).name]);
@@ -8056,6 +8105,7 @@ function personShow(id) {
     b.onclick = () => playClip(msgBy.get(id) ? id : 'them');
     body.append(b);
   }
+  if (typeof friendButton === 'function') friendButton(body, id, prof);
   sh.hidden = false;
 }
 if ($('profileSheet')) $('profileSheet').addEventListener('click', e => { if (e.target === $('profileSheet')) openProfile(false); });
@@ -9779,10 +9829,10 @@ function landReply(code) {
 function looksLikeAndroid() { return /Android/i.test(navigator.userAgent); }
 function openInAppOnAndroid(hash) {
   if (window.GIRGIR_NATIVE || !looksLikeAndroid() || /[?&]app=0/.test(location.search)) return;
-  const m = /(E1[OA][DZP][A-Za-z0-9_-]{16,}|P1[A-Za-z0-9_-]{22}|H1[A-Za-z0-9_-]{22})(~[^#&?\s/]*)?/.exec(String(hash || ''));
+  const m = /(E1[OA][DZP][A-Za-z0-9_-]{16,}|P1[A-Za-z0-9_-]{22}|H1[A-Za-z0-9_-]{22})(~[^#&?\s/]*)?(&f=1)?/.exec(String(hash || ''));
   if (!m) return;
   const back = location.origin + location.pathname + '?app=0' + hash;
-  const intent = 'intent://invite/' + m[1] + (m[2] || '') + '#Intent;scheme=girgir;package=app.girgir;' +
+  const intent = 'intent://invite/' + m[1] + (m[2] || '') + (m[3] || '') + '#Intent;scheme=girgir;package=app.girgir;' +
     'S.browser_fallback_url=' + encodeURIComponent(back) + ';end';
   const card = document.createElement('div');
   card.className = 'open-app';
@@ -9886,7 +9936,7 @@ function houseSave(h) {
    partner...). One is in use at a time (HOUSE_KEY, which everything else
    reads); the others wait in GROUPS_KEY and link up with one tap. */
 const GROUPS_KEY = OWN_PREFIX + 'groups';
-const GROUPS_MAX = 12;
+const GROUPS_MAX = 40;
 function groupsLoad() {
   try {
     const l = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
@@ -9904,6 +9954,7 @@ function groupUse(key) {
   if (cur && cur.key === key && (house || channelUp)) { show('live'); return; }
   if (channelUp || pc || house) hangUp();
   g.pausedAt = 0;
+  g.usedAt = Date.now();
   houseSave(g);
   updateHouseUi();
   setTimeout(() => houseStart(), 300);
@@ -10086,7 +10137,8 @@ async function houseSend(to, obj, lanOnly) {
 function houseHere(to, lanOnly) {
   const h = houseLoad();
   if (!h || !house) return;
-  houseSend(to || '*', { t: 'here', sess: house.sess, name: myName, house: h.name, houseAt: h.nameAt || 0, desc: h.desc || '', descAt: h.descAt || 0 }, lanOnly);
+  houseSend(to || '*', { t: 'here', sess: house.sess, name: myName, house: h.name, houseAt: h.nameAt || 0, desc: h.desc || '', descAt: h.descAt || 0,
+    kind: h.kind === 'friend' ? 'friend' : '', ft: friendTag() }, lanOnly);
 }
 
 /* Notes from household phones on the same Wi-Fi or hotspot. */
@@ -10162,7 +10214,13 @@ async function houseNote(raw) {
   if (n.t === 'here') {
     const known = h.members[from] || {};
     h.members[from] = { name: cleanName(n.name) || known.name || '', seen: Number(n.at) || Date.now() };
-    if (n.house && (Number(n.houseAt) || 0) > (h.nameAt || 0)) {
+    /* A friend link: each phone names it after the other person. */
+    if (n.kind === 'friend') h.kind = 'friend';
+    if (h.kind === 'friend') {
+      if (cleanName(n.name)) h.name = h.peer = cleanName(n.name);
+      if (/^[a-z0-9]{12}$/.test(String(n.ft || ''))) h.peerTag = String(n.ft);
+    }
+    if (h.kind !== 'friend' && n.house && (Number(n.houseAt) || 0) > (h.nameAt || 0)) {
       h.name = cleanHouseName(n.house);
       h.nameAt = Number(n.houseAt) || 0;
     }
@@ -10368,8 +10426,169 @@ function takeHouseInvite(text) {
   if (groupsLoad().some(g => g.key === key)) { if (!channelUp && !pc) groupUse(key); else toast('That group is saved: tap it on the start screen after this call.', 5000); return true; }
   if (channelUp || pc) { toast('A group invite arrived. End this call first, then open it again.', 6000); return true; }
   show('setup');
+  if (/[#&?]f=1(?![\w])/.test(String(text))) { friendInviteAsk(key, nameInLink(text)); return true; }
   openHouseSheet(key, nameInLink(text));
   return true;
+}
+
+/* ----- Friends (5G 0.46): a saved private link between two people -----
+   A friend is a group of two (kind 'friend'): the same key and meeting
+   point as groups, so nothing new about anyone is stored or sent to a
+   server. It is made in a call (someone's card \u2192 Add friend, only if they
+   are open to requests; they Accept) or with a friend invite link (a group
+   link plus &f=1). Friends show as circles on the start screen: a tap links
+   up just the two of you; holding one opens its card (rename, leave). */
+const FRIEND_TAG_KEY = 'girgir-ftag';
+function friendTag() {
+  let t = prefGet(FRIEND_TAG_KEY, '');
+  if (!/^[a-z0-9]{12}$/.test(t)) { t = newMemberId(); prefSet(FRIEND_TAG_KEY, t); }
+  return t;
+}
+function friendsLoad() { return groupsLoad().filter(g => g.kind === 'friend'); }
+function friendByTag(t) { return t ? friendsLoad().find(g => g.peerTag === t) : null; }
+function friendName(g) {
+  const o = houseOthers(g).map(id => g.members[id] && g.members[id].name).find(Boolean);
+  return o || g.peer || g.name || 'Friend';
+}
+function friendRecord(key, who, tag) {
+  const g = newHouseRecord(key, who);
+  g.kind = 'friend';
+  g.peer = who || '';
+  if (tag) g.peerTag = tag;
+  g.nameAt = 0;
+  return g;
+}
+function friendSave(rec) {
+  const list = groupsLoad();
+  const i = list.findIndex(g => g.key === rec.key);
+  if (i >= 0) list[i] = rec; else list.push(rec);
+  groupsKeep(list);
+}
+function sendToCircle(id, obj) {
+  if (id === 'p' || id === 'them') return sendCtl(obj);
+  const x = extras.find(e => 'x' + e.id === id);
+  return x ? sendTo(x, obj) : false;
+}
+const friendAsked = {}, friendAccepted = {};
+function friendButton(body, id, prof) {
+  if (!prof || prof.fr !== 1 || !prof.ft) return;
+  const have = friendByTag(prof.ft);
+  const b = document.createElement('button');
+  b.className = 'btn pc-friend' + (have || friendAsked[id] ? '' : ' primary');
+  if (have) { b.textContent = '\u{1F91D} Friends'; b.disabled = true; }
+  else if (friendAsked[id]) { b.textContent = 'Friend request sent'; b.disabled = true; }
+  else {
+    b.textContent = '\u{1F91D} Add friend';
+    b.onclick = () => {
+      if (!sendToCircle(id, { t: 'frq', name: myName, ft: friendTag() })) { toast('Not linked', 2500); return; }
+      friendAsked[id] = Date.now();
+      personShow(id);
+    };
+  }
+  body.append(b);
+}
+async function friendMsg(m, id) {
+  const ft = /^[a-z0-9]{12}$/.test(String(m.ft || '')) ? String(m.ft) : '';
+  const who = cleanName(m.name) || 'Friend';
+  if (!ft) return;
+  if (m.t === 'frq') {
+    if (prefGet('girgir-friendable', '1') !== '1' || friendByTag(ft)) return;
+    const yes = await askCard('\u{1F91D} ' + who + ' wants to be friends',
+      'You get a private link with ' + who + ': their circle on the start screen links just the two of you, any time.', 'Accept', 'Not now');
+    if (yes && sendToCircle(id, { t: 'fra', name: myName, ft: friendTag() })) friendAccepted[id] = Date.now();
+    return;
+  }
+  if (m.t === 'fra') {
+    if (!friendAsked[id]) return;
+    delete friendAsked[id];
+    let g = friendByTag(ft);
+    if (!g) { g = friendRecord(b64u(crypto.getRandomValues(new Uint8Array(16))), who, ft); friendSave(g); }
+    sendToCircle(id, { t: 'frk', key: g.key, name: myName, ft: friendTag() });
+    pop('\u{1F91D} Friends with ' + who, 'Their circle is on the start screen: tap it to talk, just the two of you.', 'ok');
+    updateHouseUi();
+    if (personOpen() === id) personShow(id);
+    return;
+  }
+  if (m.t === 'frk') {
+    const key = String(m.key || '');
+    if (!friendAccepted[id] || !/^[A-Za-z0-9_-]{22}$/.test(key)) return;
+    delete friendAccepted[id];
+    if (!friendByTag(ft) && !groupsLoad().some(g => g.key === key)) friendSave(friendRecord(key, who, ft));
+    pop('\u{1F91D} Friends with ' + who, 'Their circle is on the start screen: tap it to talk, just the two of you.', 'ok');
+    updateHouseUi();
+    if (personOpen() === id) personShow(id);
+  }
+}
+/* A friend invite link opened: accept, and link up with them now. */
+async function friendInviteAsk(key, from) {
+  const who = from || 'Someone';
+  const yes = await askCard('\u{1F91D} ' + who + ' wants to be friends',
+    'Accept to link up with ' + who + ' now. Their circle stays on your start screen: tap it any time to talk, just the two of you.', 'Accept', 'Not now');
+  if (!yes) return;
+  const g = friendRecord(key, from, '');
+  g.usedAt = Date.now();
+  houseSave(g);
+  updateHouseUi();
+  houseStart();
+}
+/* Invite a friend from the start screen: a private link of two, opened now
+   (waiting for them), and its invite sent. */
+async function friendInvite() {
+  if (channelUp || pc || house) { toast('End this call first', 2500); return; }
+  const g = friendRecord(b64u(crypto.getRandomValues(new Uint8Array(16))), '', '');
+  g.usedAt = Date.now();
+  houseSave(g);
+  updateHouseUi();
+  const url = houseLink(g.key) + '&f=1';
+  const text = 'Girgir: be my friend. Tap to link up, just the two of us.';
+  houseStart();
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Girgir', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(text + '\n' + url); pop('Link copied', 'Paste it into WhatsApp or any chat and send it.', 'ok'); }
+  catch (e) { window.prompt('Copy this invite', url); }
+}
+function renderFriends() {
+  const box = $('friendsBox'), row = $('friendsRow');
+  if (!box || !row) return;
+  const h = houseLoad();
+  const list = friendsLoad().sort((a, b) => (b.usedAt || 0) - (a.usedAt || 0));
+  row.innerHTML = '';
+  const open = row.dataset.open === '1', SHOW = 4;
+  list.forEach((g, i) => {
+    const name = friendName(g);
+    const b = document.createElement('button');
+    b.className = 'fr-c' + (h && h.key === g.key && (house || channelUp) ? ' current' : '') + (!open && i >= SHOW ? ' fold-hide' : '');
+    const face = document.createElement('span');
+    face.className = 'fr-face';
+    face.textContent = g.icon || String(name).trim().charAt(0).toUpperCase() || '?';
+    face.style.setProperty('--c', g.color || RING_COLORS[[...g.key].reduce((s, c) => s + c.charCodeAt(0), 0) % RING_COLORS.length]);
+    const lab = document.createElement('span');
+    lab.className = 'fr-name';
+    lab.textContent = name;
+    b.append(face, lab);
+    b.setAttribute('aria-label', 'Talk with ' + name + '. Hold for more');
+    let held = 0, ht = 0;
+    b.addEventListener('pointerdown', () => { held = 0; clearTimeout(ht); ht = setTimeout(() => { held = 1; openGroupSheet(g.key); }, 550); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => clearTimeout(ht)));
+    b.addEventListener('contextmenu', e => e.preventDefault());
+    b.onclick = () => { if (held) return; groupUse(g.key); };
+    row.append(b);
+  });
+  if (list.length > SHOW) {
+    const more = document.createElement('button');
+    more.className = 'fr-c fr-more';
+    more.innerHTML = '<span class="fr-face">' + (open ? '\u25B4' : '+' + (list.length - SHOW)) + '</span><span class="fr-name">' + (open ? 'Less' : 'All ' + list.length) + '</span>';
+    more.onclick = () => { row.dataset.open = open ? '' : '1'; renderFriends(); };
+    row.append(more);
+  }
+  const add = document.createElement('button');
+  add.className = 'fr-c fr-add';
+  add.innerHTML = '<span class="fr-face">+</span><span class="fr-name">Invite</span>';
+  add.setAttribute('aria-label', 'Invite a friend: a private link, just the two of you');
+  add.onclick = friendInvite;
+  row.append(add);
+  box.hidden = false;
 }
 
 function houseLink(key) { return APP_URL + '#' + HOUSE_TAG + key + (myName ? '~' + encodeURIComponent(myName) : ''); }
@@ -10447,8 +10666,9 @@ function renderGroups() {
   const box = $('groupsBox'), list = $('groupsList');
   if (!box || !list) return;
   const h = houseLoad();
-  const all = groupsLoad();
+  const all = groupsLoad().filter(g => g.kind !== 'friend');
   box.hidden = !all.length;
+  renderFriends();
   list.innerHTML = '';
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   all.forEach(g => {

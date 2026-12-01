@@ -1300,8 +1300,37 @@ and the automatic enable/disable rules backfired.
   face and mood, Talking now / Away / Linked, the status line, voice,
   instrument, talk mode, sound trouble, battery and network if shared,
   and ↻ their last message. Back or × closes it; it refreshes when their
-  profile arrives. Friending is not built: asked the owner what it should
-  do.
+  profile arrives. The tour's first step now points at the circles.
+- **Bio and status** (owner: a bio stays; a status resets every few
+  hours): Your circle has Status (`girgir-status`, `girgir-status-at`;
+  `statusLive()` drops it after `STATUS_MS`, 3 hours, and the card says
+  when it clears) and Bio (`girgir-bio`, 120 characters, stays). Both go
+  in `prof` (`status`, `bio`).
+- **Friends** (owner: a saved private link between two people, so no
+  user ids are kept; 1-on-1 channels show as circles on the start screen;
+  no private pings inside groups). Internet page only (`cell/app.js`,
+  friends section after `takeHouseInvite`). A friend is a group of two
+  with `kind: 'friend'` in `girgir5g-groups` (now up to 40, `GROUPS_MAX`),
+  left out of the groups list and drawn by `renderFriends()` as circles
+  (`#friendsBox`, `#friendsRow`; recently used first, four then `+N`,
+  then + Invite): a tap is `groupUse` (links just the two), holding opens
+  `openGroupSheet` (rename, picture, leave = unfriend). Each phone names the
+  link after the other person (`here` carries `kind` and `ft`; a friend
+  record never takes the group name from `here`).
+  - In a call: `prof` carries `fr` (open to requests, Your circle switch
+    `girgir-friendable`, default on) and `ft` (`girgir-ftag`, a random
+    12-letter tag per phone, used only to tell "already friends").
+    Their card shows 🤝 Add friend → `{t: 'frq'}` straight to them
+    (`sendToCircle`), they get an Accept card → `fra` → the asker makes
+    the key and sends `frk` (only to someone who just accepted). Not
+    relayed (no hub).
+  - By link: + Invite (`friendInvite`) saves the friend link, links it up
+    (waiting) and shares `houseLink(key) + '&f=1'`; opening it shows the
+    Accept card (`friendInviteAsk`) and links up. Android's intent keeps
+    `&f=1`.
+  - Tested in Chrome: request, accept, both saved with the same key, the
+    1-on-1 linked from the circles (heard), headers named after each
+    other; a friend link to a third phone linked and saved both sides.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

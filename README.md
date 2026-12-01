@@ -380,6 +380,10 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   - Your circle has a status line ("driving, back at 6"). Double-tap
     anyone's circle to see their card: mood, status, talking or away,
     their voice and sound, and their last message.
+  - Your circle has a Status (clears after 3 hours) and a Bio (stays).
+  - Friends (Internet): 🤝 Add friend on someone's card, or + Invite on
+    the start screen. Friends show as circles under your groups; tap one
+    to talk, just the two of you.
 
 - **More room for Pulse, compact chat, received photos kept** (Wi-Fi 0.98,
   5G 0.45):

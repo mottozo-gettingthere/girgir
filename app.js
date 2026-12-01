@@ -31,7 +31,7 @@ const LAST_KEY = 'girgir-last';
    hold no call data. Without them every launch in this mode forgot them. */
 const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
-  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status'];
+  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
    this storage. Its keys start with this and are left alone. */
@@ -1831,6 +1831,7 @@ function wireChannel(channel) {
     else if (m.t === 'txt') takeText(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'prof') takeProfile(m, primaryCircleId(m));
+    else if ((m.t === 'frq' || m.t === 'fra' || m.t === 'frk') && typeof friendMsg === 'function') friendMsg(m, primaryCircleId(m));
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
       nudgeCircle(primaryCircleId(m));
@@ -2484,6 +2485,7 @@ function tourList() {
     ? 'Someone dropped out? This shows a QR code and a link that bring them back.'
     : 'If the link drops, tap here to link up again.';
   return [
+    ['#groupRow', 'People', 'Double-tap someone\u2019s circle to see their card: their mood, status and bio, and their last message. Tap your own circle to set yours.'],
     ['#talkBtn', 'Hold to talk', 'Hold the big button while you speak, and let go when you are done. They hear a short beep when you finish.'],
     ['#modeDial', 'PTT or hands-free', 'Tap the dial to turn it. PTT: talk while you hold the big button. Hands-free: always on (tap to mute), best with earphones.'],
     ['#pingBtn', 'Ping 🔔', 'Tap to get their attention. Hold for an urgent ping (a ring fills round it). Hold 5 seconds, or tap 10 times, for the alarm. ♫ turns it into an instrument.'],
@@ -3865,6 +3867,7 @@ function wireExtra(x) {
     else if (m.t === 'txt') takeText(m, who);
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, who);
     else if (m.t === 'prof') takeProfile(m, 'x' + x.id);
+    else if ((m.t === 'frq' || m.t === 'fra' || m.t === 'frk') && typeof friendMsg === 'function') friendMsg(m, 'x' + x.id);
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
       nudgeCircle('x' + x.id);
@@ -7174,8 +7177,23 @@ function myProfile() {
     inst: pingKind,
     mic: micOff ? 'off' : micProblem ? 'err' : 'on',
     spk: speakerOff ? 'off' : 'on',
-    status: statusClean(prefGet(STATUS_KEY, ''))
+    status: statusLive(),
+    bio: bioClean(prefGet(BIO_KEY, '')),
+    fr: prefGet(FRIENDABLE_KEY, '1') === '1' && typeof friendTag === 'function' ? 1 : 0,
+    ft: typeof friendTag === 'function' ? friendTag() : ''
   };
+}
+/* Bio: a fixed line about you. Status: what you are up to now; it clears
+   itself after three hours (owner, 0.99 / 0.46). */
+var BIO_KEY = 'girgir-bio', STATUS_AT_KEY = 'girgir-status-at', FRIENDABLE_KEY = 'girgir-friendable';
+var STATUS_MS = 3 * 3600 * 1000;
+function bioClean(s) { return String(s || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 120); }
+function statusLive() {
+  const s = statusClean(prefGet(STATUS_KEY, ''));
+  if (!s) return '';
+  const at = Number(prefGet(STATUS_AT_KEY, '0')) || 0;
+  if (Date.now() - at > STATUS_MS) { prefSet(STATUS_KEY, ''); return ''; }
+  return s;
 }
 /* A line about yourself (0.99 / 0.46): "driving, back at 6". Shown on your
    card on everyone's phone (double-tap a circle). */
@@ -7209,7 +7227,10 @@ function takeProfile(m, id) {
     inst: PING_KINDS.some(k => k.id === m.inst) ? m.inst : 'ping',
     mic: m.mic === 'off' || m.mic === 'err' ? m.mic : 'on',
     spk: m.spk === 'off' ? 'off' : 'on',
-    status: statusClean(m.status)
+    status: statusClean(m.status),
+    bio: bioClean(m.bio),
+    fr: m.fr === 1 ? 1 : 0,
+    ft: /^[a-z0-9]{12}$/.test(String(m.ft || '')) ? String(m.ft) : ''
   };
   renderGroup();
   if (personOpen() === id) personShow(id);
@@ -7307,7 +7328,17 @@ function openProfile(on) {
     box.append(b);
   });
   const si = $('statusIn');
-  if (si && document.activeElement !== si) si.value = prefGet(STATUS_KEY, '');
+  if (si && document.activeElement !== si) si.value = statusLive();
+  const bi = $('bioIn');
+  if (bi && document.activeElement !== bi) bi.value = prefGet(BIO_KEY, '');
+  if ($('statusLeft')) {
+    const at = Number(prefGet(STATUS_AT_KEY, '0')) || 0, left = STATUS_MS - (Date.now() - at);
+    $('statusLeft').textContent = statusLive() ? 'Clears by itself in ' + (left > 3600000 ? Math.ceil(left / 3600000) + ' h' : Math.max(1, Math.ceil(left / 60000)) + ' min') + '.' : 'Clears by itself after 3 hours.';
+  }
+  if ($('togFriendable')) {
+    $('togFriendable').hidden = typeof friendTag !== 'function';
+    $('togFriendable').setAttribute('aria-pressed', String(prefGet(FRIENDABLE_KEY, '1') === '1'));
+  }
   $('togShowBatt').setAttribute('aria-pressed', String(prefGet('girgir-show-batt', '0') === '1'));
   $('togShowNet').setAttribute('aria-pressed', String(prefGet('girgir-show-net', '0') === '1'));
 }
@@ -7316,10 +7347,27 @@ if ($('statusIn')) {
   let stT = 0;
   $('statusIn').addEventListener('input', () => {
     clearTimeout(stT);
-    stT = setTimeout(() => { prefSet(STATUS_KEY, statusClean($('statusIn').value)); sendProfile(); }, 700);
+    stT = setTimeout(statusTake, 700);
   });
-  $('statusIn').addEventListener('change', () => { clearTimeout(stT); prefSet(STATUS_KEY, statusClean($('statusIn').value)); sendProfile(); });
+  $('statusIn').addEventListener('change', () => { clearTimeout(stT); statusTake(); });
 }
+function statusTake() {
+  prefSet(STATUS_KEY, statusClean($('statusIn').value));
+  prefSet(STATUS_AT_KEY, String(Date.now()));
+  sendProfile();
+  if ($('statusLeft')) $('statusLeft').textContent = statusLive() ? 'Clears by itself in 3 h.' : 'Clears by itself after 3 hours.';
+}
+if ($('bioIn')) {
+  let bT = 0;
+  const take = () => { prefSet(BIO_KEY, bioClean($('bioIn').value)); sendProfile(); };
+  $('bioIn').addEventListener('input', () => { clearTimeout(bT); bT = setTimeout(take, 700); });
+  $('bioIn').addEventListener('change', () => { clearTimeout(bT); take(); });
+}
+if ($('togFriendable')) $('togFriendable').onclick = () => {
+  prefSet(FRIENDABLE_KEY, prefGet(FRIENDABLE_KEY, '1') === '1' ? '0' : '1');
+  openProfile(true);
+  sendProfile();
+};
 
 /* ----- Someone's card (0.99 / 0.46): double-tap their circle -----
    Their name, mood and the line they wrote, whether they are talking, their
@@ -7356,7 +7404,8 @@ function personShow(id) {
   const talking = d.classList.contains('talking'), away = d.classList.contains('away');
   top.append(face, mk('span', 'pc-state ' + (talking ? 'talk' : away ? 'away' : ''), talking ? '\u{1F399}\uFE0F Talking now' : away ? '\u{1F4A4} Away' : '\u25CF Linked'));
   body.append(top);
-  body.append(mk('p', 'pc-status' + (prof.status ? '' : ' empty'), prof.status ? '\u201C' + prof.status + '\u201D' : 'No status line yet.'));
+  if (prof.status || !prof.bio) body.append(mk('p', 'pc-status' + (prof.status ? '' : ' empty'), prof.status ? '\u201C' + prof.status + '\u201D' : 'No status yet.'));
+  if (prof.bio) body.append(mk('p', 'pc-bio', prof.bio));
   const rows = [];
   if (prof.voice && prof.voice !== 'off') rows.push([voiceInfo(prof.voice).face, 'Voice: ' + voiceInfo(prof.voice).name]);
   if (prof.inst && prof.inst !== 'ping') rows.push([pingKindInfo(prof.inst).face, 'Plays: ' + pingKindInfo(prof.inst).name]);
@@ -7377,6 +7426,7 @@ function personShow(id) {
     b.onclick = () => playClip(msgBy.get(id) ? id : 'them');
     body.append(b);
   }
+  if (typeof friendButton === 'function') friendButton(body, id, prof);
   sh.hidden = false;
 }
 if ($('profileSheet')) $('profileSheet').addEventListener('click', e => { if (e.target === $('profileSheet')) openProfile(false); });
@@ -8903,7 +8953,7 @@ try {
       b.textContent = g.name || 'Group';
       const sm = document.createElement('small');
       const n = Object.keys(g.members || {}).filter(id => id !== g.me && !(g.removed || []).includes(id)).length;
-      sm.textContent = (n ? (n + 1) + ' people' : 'Just you so far') + ' \u00b7 Wi-Fi, no internet';
+      sm.textContent = (g.kind === 'friend' ? '\u{1F91D} Friend' : n ? (n + 1) + ' people' : 'Just you so far') + ' \u00b7 Wi-Fi, no internet';
       txt.append(b, sm);
       const go = document.createElement('a');
       go.className = 'btn primary small';

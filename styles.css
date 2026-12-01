@@ -3144,3 +3144,22 @@ body.typing #viewLive .pm-face { width: 34px; height: 34px; font-size: 12px; }
 .pc-row:last-child { border-bottom: 0; }
 .pc-ic { width: 28px; text-align: center; font-size: 20px; }
 .pc-play { width: 100%; }
+
+/* ---- Bio and friends (Wi-Fi 0.99, 5G 0.46) ---- */
+.pc-bio { margin: 0 0 12px; padding: 0 4px; font: 15px/1.45 var(--sans); color: var(--muted); overflow-wrap: anywhere; }
+.pc-friend { width: 100%; margin-top: 8px; }
+.friends-row { display: flex; flex-wrap: wrap; gap: 12px 8px; justify-content: flex-start; }
+.fr-c {
+  width: 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0;
+  background: none; border: 0; cursor: pointer; color: var(--fg);
+  -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
+}
+.fr-face {
+  width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--c, #4fb6a3); color: #0b0f11; font: 700 20px/1 var(--mono);
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px rgba(255, 255, 255, 0.12);
+}
+.fr-c.current .fr-face { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--rx); }
+.fr-name { max-width: 64px; font: 11px/1.2 var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-c:active .fr-face { transform: scale(0.94); }
+.fr-add .fr-face, .fr-more .fr-face { background: #0d1417; color: var(--rx); border: 1.5px dashed rgba(79, 182, 163, 0.6); box-shadow: none; }

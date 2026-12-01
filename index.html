@@ -497,10 +497,14 @@
     <span class="snd-label">Mood</span>
     <div class="chips mood-chips" id="moodChips" role="radiogroup" aria-label="Mood"></div>
     <span class="snd-label">Status</span>
-    <input class="status-in" id="statusIn" maxlength="80" placeholder="A line about you: &ldquo;driving, back at 6&rdquo;" autocomplete="off" enterkeyhint="done" aria-label="Your status line">
-    <p class="snd-hint">Others see it when they double-tap your circle.</p>
+    <input class="status-in" id="statusIn" maxlength="80" placeholder="Now: &ldquo;driving, back at 6&rdquo;" autocomplete="off" enterkeyhint="done" aria-label="Your status: what you are up to now">
+    <p class="snd-hint" id="statusLeft">Clears by itself after 3 hours.</p>
+    <span class="snd-label">Bio</span>
+    <input class="status-in" id="bioIn" maxlength="120" placeholder="About you: &ldquo;Mum, nurse, loves hiking&rdquo;" autocomplete="off" enterkeyhint="done" aria-label="Your bio: stays until you change it">
+    <p class="snd-hint">Stays until you change it. Others see both when they double-tap your circle.</p>
     <span class="snd-label">Others see</span>
     <button class="sw" id="togShowBatt" aria-pressed="false"><span class="sw-text"><b>&#128267; My battery</b><span>Under your circle on their phones.</span></span><span class="sw-knob" aria-hidden="true"></span></button>
+    <button class="sw" id="togFriendable" aria-pressed="true" hidden><span class="sw-text"><b>&#129309; Friend requests</b><span>People in a call can ask to be your friend.</span></span><span class="sw-knob" aria-hidden="true"></span></button>
     <button class="sw" id="togShowNet" aria-pressed="false"><span class="sw-text"><b>&#128246; My network</b><span>Wi-Fi, 5G, 4G&hellip; under your circle.</span></span><span class="sw-knob" aria-hidden="true"></span></button>
     <p class="snd-hint">Your talk mode (&#9995; PTT or &#127911; Hands-free) always shows on your circle.</p>
   </div>
