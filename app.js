@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 96;
+const APP_VERSION = 97;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -804,7 +804,16 @@ function acquireMic() {
     /* The phone paused the microphone (an iPhone interruption, another app):
        the chip says so; pressing talk, or tapping the chip, opens it again
        (Wi-Fi 0.96, 5G 0.43: no timers). */
-    myTrack.addEventListener('mute', () => { if (myTrack === micRawTrack) { micMutedAt = Date.now(); paintMicChip(); } });
+    /* Silent repair (0.97 / 0.44, the owner: "auto fix it asap silently"):
+       a microphone the phone pauses while it is needed and Girgir is on
+       screen is replaced at once if it is still paused a moment later (an
+       iPhone interruption ends by itself within that moment); off screen,
+       it is replaced on coming back (micPolicy). */
+    myTrack.addEventListener('mute', () => {
+      if (myTrack !== micRawTrack) return;
+      micMutedAt = Date.now();
+      setTimeout(() => { if (myTrack === micRawTrack && myTrack.muted && micNeeded() && !document.hidden) renewMic('the phone paused it'); }, 700);
+    });
     myTrack.addEventListener('unmute', () => { if (myTrack === micRawTrack) { micMutedAt = 0; paintMicChip(); } });
     micMutedAt = myTrack.muted ? Date.now() : 0;
     setTimeout(paintMicChip, 0);
@@ -850,6 +859,8 @@ function micNeeded() {
 }
 function micPolicy() {
   if (micOpening || micRenewing) return;
+  /* A paused or stopped microphone that is needed: replace it quietly. */
+  if (micNeeded() && !document.hidden && micRawTrack && (micRawTrack.readyState === 'ended' || micRawTrack.muted)) { renewMic('found it paused'); return; }
   const busy = live || micTesting || (typeof recSession !== 'undefined' && recSession);
   if (micNeeded() && !micIsOpen()) {
     acquireMic().then(() => { if (micTrack) micTrack.enabled = live; }).catch(() => {}).finally(paintMicChip);
@@ -863,11 +874,8 @@ function micState() {
   if (micYield) return ['lent', 'Other app', 'Another app is recording. Girgir takes the microphone back when it is done, or when you talk.'];
   if (micProblem === 'blocked') return ['bad', 'Mic blocked', 'The microphone is not allowed for Girgir. Tap for help.'];
   if (micProblem) return ['bad', 'Mic · Fix', 'The microphone would not open. Tap to try again.'];
-  if (micRawTrack && micRawTrack.readyState === 'ended' && micNeeded()) return ['bad', 'Stopped \u00b7 Fix', 'The phone stopped the microphone. Tap, or press talk, to get it back.'];
-  if (micRawTrack && micRawTrack.readyState === 'live' && micRawTrack.muted) return ['bad', 'Paused · Fix', 'The phone paused the microphone. Tap, or press talk, to get it back.'];
-  if (micDirect) return ['warn', 'No voice fx · Fix', 'The sound engine stopped, so your plain voice is sent. Tap to fix.'];
   if (live) return ['live', 'Live', 'You are talking.'];
-  if (micIsOpen()) return ['ready', 'Ready', 'Girgir holds the microphone, muted, so talking starts at once.'];
+  if (micIsOpen() || micRenewing || micOpening) return ['ready', 'Ready', 'Girgir holds the microphone, muted, so talking starts at once.'];
   return ['free', 'Free', 'Other apps can use the microphone. It opens when you talk.'];
 }
 function paintMicChip() {
@@ -1471,8 +1479,10 @@ function micGoDirect() {
   const sender = audioSender();
   if (sender) sender.replaceTrack(micRawTrack).catch(() => {});
   if (extras.length) hubWire();
-  toast('Voices paused: the phone stopped Girgir\u2019s sound engine. They come back next time you talk.', 6000);
+  /* Your plain voice goes out meanwhile; the engine is rebuilt at once so
+     the voice effect comes back without anyone noticing (0.97 / 0.44). */
   paintEngine();
+  setTimeout(() => { if (micDirect && audioRebuild('voices paused')) soundLog('voices back'); }, 400);
 }
 
 /* Back from sending the microphone straight: the next press tries the
@@ -1531,6 +1541,9 @@ function audioRebuild(why, force) {
     graphReady = false;
     micGainNode = micAnalyser = micDest = micTap = micHead = null;
     micDirect = false; micRetried = false; micDeadSince = 0;
+    /* The plain-voice fallback gates the raw microphone itself; the engine
+       needs it running (talking is gated further on). */
+    if (micRawTrack) micRawTrack.enabled = true;
     remoteAnalyser = null;
     const ctx = audio();
     if (!ctx) return false;
@@ -1839,7 +1852,10 @@ const appKeepsAlive = !!window.GIRGIR_KEEPS_ALIVE;
    app in the background start the microphone, so pressing the button from
    another app would send silence. A phone call still lets it go. */
 function bubbleOn() { return !!(window.girgirBubbleOn && window.girgirBubbleOn()); }
-function holdMicForBackground() { return !micYield && (appKeepsAlive ? bubbleOn() : stayLinked); }
+/* In the app, leaving Girgir always frees the microphone (0.97 / 0.44: the
+   floating button only opens Girgir); a web page has to keep it to stay
+   alive ("Stay linked in the background"). */
+function holdMicForBackground() { return !micYield && !appKeepsAlive && stayLinked; }
 document.addEventListener('girgir:bubble', () => { if (channelUp) micPolicy(); });
 
 /* A phone call (ringing or talking) pauses Girgir: nothing is sent, nothing
@@ -3390,6 +3406,7 @@ function renderGroup() {
     d.append(ring, face, name, st);
     d.setAttribute('aria-label', label);
     if (typeof circleBadges === 'function') circleBadges(d, p);
+    setTimeout(paintReplayBadges, 0);
     if (p.x) {
       const b = document.createElement('button');
       b.className = 'pp-x';
@@ -5244,7 +5261,7 @@ const CALL_HELP = [
   ['\u{1F3B6}', 'Songs together', 'In the instrument list: Play a song together. Each phone plays its own notes, or everyone sings along.'],
   ['\u23FA', 'REC', 'Above the dial: a voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
   ['\u2022\u2013', 'The middle button', 'A Morse key: tap = dot, hold = dash. Swipe it up for the Morse screen, where it talks.'],
-  ['\u21BB', 'Replay', 'Hear the last message again (NEW until you play it, and how long ago). \u21BB Mine plays your own, voice and all.'],
+  ['\u21BB', 'Replay', 'The \u21BB on someone\u2019s circle plays their last message again (a red dot while it is new); on your own circle, yours, voice and all.'],
   ['\u{1F50A}', 'Sound', 'Microphone and speaker on or off, levels, tests, and where it plays.'],
   ['\u{1F504}', 'Relink', 'Top right: a QR code or link that brings someone back.'],
   ['\u{1F465}', 'Share', 'Invite someone, or send a photo, video or your location.'],
@@ -5574,10 +5591,21 @@ var REPLAY_MAX_MS = 60000;
 var replaySeq = 0, replayAgeTimer = 0;
 var rec = null, recSkip = '', lastMsg = null, replayEl = null, ownRec = null, lastOwn = null, replaying = '';
 function replayOn() { return prefGet(REPLAY_KEY, '1') === '1'; }
+/* Replay records only when it is cheap (0.97 / 0.44): not on a low battery
+   (20% or less, not charging), not while Girgir is off screen, not in a
+   big group (over six others). */
+function replayRecOk() {
+  if (!replayOn() || document.hidden) return false;
+  if (myBattery && myBattery.lvl <= 20 && !myBattery.chg) return false;
+  return joinedExtras().length <= 6;
+}
+/* The last message of each person, kept on their circle (0.97 / 0.44): a
+   ↻ badge on the circle plays it; a dot while it is new. */
+var msgBy = new Map();
 function replayWatch() {
   if (typeof MediaRecorder === 'undefined') return;
   let src = null;
-  if (replayOn()) {
+  if (replayRecOk()) {
     if (remoteLive && remoteStream) src = { key: 'p', who: peerTalker || peerName, stream: remoteStream };
     else {
       const x = joinedExtras().find(x => x.live && x.stream);
@@ -5605,8 +5633,10 @@ function finishRec(drop) {
   const ms = Date.now() - r.start;
   r.mr.onstop = () => {
     if (drop || ms < 500 || !r.chunks.length) return;
-    if (lastMsg) URL.revokeObjectURL(lastMsg.url);
-    lastMsg = { url: URL.createObjectURL(new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' })), who: r.who, ms, at: Date.now(), fresh: true, n: ++replaySeq };
+    const old = msgBy.get(r.key);
+    if (old) URL.revokeObjectURL(old.url);
+    lastMsg = { url: URL.createObjectURL(new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' })), who: r.who, ms, at: Date.now(), fresh: true, n: ++replaySeq, key: r.key };
+    msgBy.set(r.key, lastMsg);
     paintReplay();
     replayFlash();
   };
@@ -5615,7 +5645,7 @@ function finishRec(drop) {
 /* Your own last message too, as they heard it (with the voice), to check
    how a voice sounds. Recorded from what is sent while you talk. */
 function ownRecStart() {
-  if (!replayOn() || ownRec || !live || typeof MediaRecorder === 'undefined' || !micTrack) return;
+  if (!replayRecOk() || ownRec || !live || typeof MediaRecorder === 'undefined' || !micTrack) return;
   let mr;
   try { mr = new MediaRecorder(new MediaStream([micTrack])); } catch (e) { return; }
   const r = { mr, chunks: [], start: Date.now(), voice: voice };
@@ -5638,7 +5668,33 @@ function ownRecStop(drop) {
   };
   try { r.mr.stop(); } catch (e) { /* already stopped */ }
 }
+/* The ↻ badge on each circle with a message to play again. */
+function paintReplayBadges() {
+  if (!ui.groupRow) return;
+  ui.groupRow.querySelectorAll('.pp').forEach(d => {
+    const key = d.classList.contains('me') ? 'me' : d.dataset.id;
+    const clip = replayOn() ? (key === 'me' ? lastOwn : msgBy.get(key)) : null;
+    let b = d.querySelector('.pp-rp');
+    if (!clip) { if (b) b.remove(); return; }
+    if (!b) {
+      b = document.createElement('button');
+      b.className = 'pp-rp';
+      b.onclick = ev => { ev.stopPropagation(); playClip(key); };
+      d.append(b);
+    }
+    const secs = Math.max(1, Math.round(clip.ms / 1000));
+    const playing = replaying === key;
+    const icon = playing ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" class="solid"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1"/><path d="M5 4.5V9h4.5"/><path d="M10.5 9.5v5l4-2.5z" class="solid"/></svg>';
+    if (b.dataset.icon !== String(playing)) { b.innerHTML = icon; b.dataset.icon = String(playing); }
+    b.classList.toggle('fresh', !!clip.fresh);
+    b.classList.toggle('playing', playing);
+    b.setAttribute('aria-label', (playing ? 'Stop' : (clip.fresh ? 'New message. ' : '') + 'Play again') + ': ' +
+      (key === 'me' ? 'your last message' : (clip.who || 'their last message')) + ', ' + secs + ' seconds');
+  });
+}
 function paintReplay() {
+  paintReplayBadges();
   if (typeof renderClips === 'function' && stg.tab === 'clips') renderClips();
   const on = replayOn();
   const b = $('btnReplay');
@@ -5675,7 +5731,7 @@ function replayAge(at) {
 }
 /* A new message: the chip pops once, and its age keeps itself up to date. */
 function replayFlash() {
-  const b = $('btnReplay');
+  const b = lastMsg && ui.groupRow && ui.groupRow.querySelector('.pp[data-id="' + lastMsg.key + '"] .pp-rp');
   if (b) { b.classList.remove('rp-in'); void b.offsetWidth; b.classList.add('rp-in'); }
   clearInterval(replayAgeTimer);
   replayAgeTimer = setInterval(() => { if (!lastMsg) { clearInterval(replayAgeTimer); return; } paintReplay(); }, 5000);
@@ -5686,15 +5742,17 @@ function clearReplay() {
   if (ownRec) ownRecStop(true);
   if (replayEl) { replayEl.pause(); replayEl = null; }
   replaying = '';
-  if (lastMsg) URL.revokeObjectURL(lastMsg.url);
+  msgBy.forEach(c => URL.revokeObjectURL(c.url));
+  msgBy.clear();
   if (lastOwn) URL.revokeObjectURL(lastOwn.url);
   lastMsg = null;
   lastOwn = null;
   paintReplay();
 }
+/* which: 'me', 'them' (the latest message), or a circle's id. */
 function playClip(which) {
-  const clip = which === 'me' ? lastOwn : lastMsg;
-  if (clip && which === 'them') clip.fresh = false;
+  const clip = which === 'me' ? lastOwn : which === 'them' ? lastMsg : msgBy.get(which);
+  if (clip && which !== 'me') clip.fresh = false;
   if (replayEl) {
     replayEl.pause();
     replayEl = null;
@@ -5971,7 +6029,7 @@ function renderClips() {
 /* While a replay plays, its sound wave lights up as it goes. */
 function clipProgress() {
   if (!replayEl || !replaying) return;
-  const clip = replaying === 'me' ? lastOwn : lastMsg;
+  const clip = replaying === 'me' ? lastOwn : replaying === 'them' ? lastMsg : (msgBy.get(replaying) || lastMsg);
   const row = document.querySelector('.st-clip.' + replaying + ' .st-wave');
   if (clip && row) {
     const done = Math.min(1, (replayEl.currentTime * 1000) / clip.ms);

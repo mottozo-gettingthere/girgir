@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 96).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 97).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 43, shown "5G 0.43"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 44, shown "5G 0.44"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -116,7 +116,10 @@ Rules between them:
   screen sizes, landscape, Share, group card, real slow-mo, recorder pause,
   songs on) and 0.95 / 0.42 (the microphone lent to other apps and
   self-repairing, held notes) and 0.96 / 0.43 (one microphone, clear
-  states, no timers; see State), waits for "merge it". The owner's Mac
+  states, no timers) and 0.97 / 0.44 (replay on circles, silent repair,
+  floating button opens only; see State), waits for "merge it". **Owner
+  (1 December): push only when they say so**, after consolidating fixes;
+  0.97 / 0.44 is committed locally, not pushed. The owner's Mac
   pushes with a fine-grained token (Contents: read and write on girgir
   only) saved in its keychain; it cannot edit PR titles. PR #24 (Mac session) is
   already included in the releases; leave it open unless the owner says to
@@ -152,7 +155,14 @@ Rules between them:
   `getUserMedia` for audio outside `acquireMic`. Change what `micNeeded()`
   says and call `micPolicy()` on the event. The chip (`paintMicChip`,
   `micState`) must show any new state. The owner found hidden automatic
-  sound behaviour confusing.
+  sound behaviour confusing, then asked (0.97) for repairs to be automatic
+  and silent: repairs react to events at once; the chip turns red only
+  when the microphone cannot be had. Never add a timer that switches the
+  microphone on or off.
+- **After the plain-voice fallback (`micGoDirect`) the raw microphone
+  track may be disabled** (it is gated as the outgoing track between
+  talks). `audioRebuild` now re-enables `micRawTrack` before rewiring;
+  before 0.97 a rebuild after the fallback sent silence until a restart.
 
 - **Name clashes** in the one-closure `app.js` files: `playNote` (ping
   tones), `localOnly(sdp)`, and the CSS class `.pop` (the pop-up card).
@@ -1139,6 +1149,35 @@ and the automatic enable/disable rules backfired.
   Stopped · Fix after the track stopped, Fix and talk both bring it back,
   REC on the same microphone, Mic off; never more than one live microphone
   track; the microphone is free after End.
+
+**Replay on circles, silent repair, floating button only opens (Wi-Fi 0.97,
+5G 0.44).** The owner's answers to the sound questions:
+- **Ready between talks** kept (on screen in a call), after the pros and
+  cons (instant first word, steady route, fewer refusals vs a held
+  microphone dot while Girgir is on screen).
+- **The floating button only opens Girgir** (`TalkBubble`: any tap opens;
+  no hold-to-talk; glows teal while someone talks). In the app,
+  `holdMicForBackground()` is false, so leaving Girgir always frees the
+  microphone (calls, WhatsApp voice notes). The website keeps "Stay linked
+  in the background". The offer card and the Settings text say so.
+- **Silent repair**: `mute` on a needed microphone with the page on screen
+  → `renewMic` 0.7 s later if still muted; `micPolicy` replaces a paused or
+  ended microphone it finds while needed and on screen (so coming back to
+  Girgir repairs it); `micGoDirect` no longer toasts and asks for an engine
+  rebuild 0.4 s later. The chip's paused / stopped / no-effects states are
+  gone (shown as Ready while repairing); red only for blocked or would-not-
+  open, where a tap runs `soundFix`.
+- **Replay on circles**: `msgBy` (circle id → last clip; `lastMsg` is the
+  newest, with `key`), `paintReplayBadges()` puts `.pp-rp` (28 px, replay
+  icon; red dot while fresh; ■ while playing) on each circle with a clip,
+  own circle = `lastOwn`; `playClip(key)` takes 'me', 'them' or a circle id.
+  `.replay-row` is hidden. `replayRecOk()`: Replay on, page on screen,
+  battery over 20% or charging, at most six others.
+- Tested in Chrome, two phones: Ann's message on her circle on Bob's phone
+  (fresh, then playing on tap), Ann's own on hers; no clip on a 15% battery;
+  a stopped microphone replaced by `micPolicy` with the chip Ready; the
+  plain-voice fallback rebuilt within a second and heard by Bob (it was
+  silent before the raw-track fix).
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

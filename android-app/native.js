@@ -343,8 +343,8 @@
     box.dataset.kind = 'ok';
     box.setAttribute('role', 'dialog');
     box.innerHTML = '<div class="pop-card">' + BUBBLE_ART +
-      '<b class="pop-title">Talk from any app \u{1FAE7}</b>' +
-      '<p class="pop-text">A round Girgir button floats over your other apps and the home screen while you are linked. Hold it to talk, without opening Girgir.</p>' +
+      '<b class="pop-title">Back to Girgir in one tap \u{1FAE7}</b>' +
+      '<p class="pop-text">A round Girgir button floats over your other apps while you are linked. It glows when someone talks; tap it to go straight back.</p>' +
       '<button class="btn primary" data-a="yes">Yes, show it</button>' +
       '<button class="btn" data-a="no">Not now</button>' +
       '<p class="note" style="margin:2px 0 0;text-align:center">You can change this any time in Settings.</p></div>';
@@ -384,7 +384,7 @@
     box.innerHTML =
       '<h3 class="sub">Talk without opening Girgir</h3>' +
       '<button class="sw" id="togBubble" aria-pressed="false"><span class="sw-text">' +
-      '<b>\u{1FAE7} Floating talk button</b><span>A round Girgir button over other apps, only while someone else is linked. Hold it to talk; tap twice to open Girgir. Drag it anywhere. While it is on, Girgir keeps the microphone ready during a link so it works from other apps; a phone call still pauses it.</span>' +
+      '<b>\u{1FAE7} Floating talk button</b><span>A round Girgir button over other apps, only while someone else is linked. It glows when someone talks; tap it to go back to Girgir. Drag it anywhere. Your microphone is free for other apps while you are away.</span>' +
       '<i id="bubbleNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>' +
       '<div class="ptt-key"><span class="sw-text"><b>\u{1F518} Phone button</b>' +
       '<span>An extra button on the phone, or a Bluetooth button, held to talk while Girgir is open. Not power or volume.</span>' +

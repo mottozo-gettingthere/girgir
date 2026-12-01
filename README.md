@@ -354,6 +354,22 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Replay on the circles, quiet repairs, the microphone free when you
+  leave** (Wi-Fi 0.97, 5G 0.44):
+  - Each person's last message is on their circle: tap the ↻ on it to hear
+    it again (a red dot while it is new). Your own is on your circle. The
+    replay buttons under the link line are gone.
+  - Replay does not record on a low battery (20% or less, not charging),
+    while Girgir is off screen, or in a group of more than six.
+  - Sound problems are fixed straight away without asking: a microphone the
+    phone paused or stopped is replaced, and a stopped sound engine is
+    rebuilt. The chip turns red only if the microphone cannot be had at all.
+    Fixed an old bug where a rebuild after such a stop left the microphone
+    silent until Girgir was restarted.
+  - The floating button now only brings you back to Girgir (it glows when
+    someone talks). Leaving Girgir always frees the microphone, so WhatsApp
+    voice notes and phone calls work.
+
 - **One microphone, clear states, no hidden timers** (Wi-Fi 0.96, 5G 0.43):
   - A chip on the call screen always says what the microphone is doing:
     **Ready** (Girgir holds it, talking is instant), **Live**, **Free**

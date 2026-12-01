@@ -1991,3 +1991,28 @@ body.typing #viewLive .group-row .pp { --sz: 34px; }
 @media (prefers-reduced-motion: reduce) { .mic-chip { animation: none !important; } }
 /* The old microphone item on the link line names the device only now. */
 #viewLive .linkline { gap: 10px; }
+
+/* Replay on the circles (Wi-Fi 0.97, 5G 0.44): the old chips under the
+   link line are gone; each circle with a message to hear again has a ↻ at
+   its top right (a dot while new; ■ while playing). */
+#viewLive .replay-row { display: none !important; }
+.pp-rp {
+  position: absolute; z-index: 3; top: -4px; right: 2px; width: 24px; height: 24px; padding: 0;
+  border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  font: 700 14px/1 var(--sans); color: #071513; background: var(--rx);
+  border: 2px solid var(--bg); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+.pp.me .pp-rp { background: var(--tx); color: #1a0f00; }
+.pp-rp.fresh::after {
+  content: ''; position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%;
+  background: #e2574c; border: 2px solid var(--bg);
+}
+.pp-rp.playing { background: var(--fg); color: var(--bg); }
+.pp-rp.rp-in { animation: rpIn .45s ease-out; }
+@keyframes rpIn { 0% { transform: scale(0.3); } 60% { transform: scale(1.25); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pp-rp.rp-in { animation: none; } }
+.pp-rp svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.pp-rp svg .solid { fill: currentColor; stroke: none; }
+.pp-rp { width: 28px; height: 28px; top: -8px; right: -2px; }
+.pp-rp svg { width: 19px; height: 19px; }
+.pp-rp.fresh::after { top: -4px; right: -4px; width: 10px; height: 10px; }
