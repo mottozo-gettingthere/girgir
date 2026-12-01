@@ -109,13 +109,14 @@ Rules between them:
 
 ## Now (1 December 2026): read this first
 
-- **Released:** build 92 (`android-0.98-5g0.45-92`, 1 December 2026); the
-  website is on No internet 0.98 / Internet 0.45. Merges are merge commits
+- **Released:** build 93 (`android-0.99-5g0.46-93`, 1 December 2026); the
+  website is on No internet 0.99 / Internet 0.46. Merges are merge commits
   pushed to main from the owner's Mac (its token can push code, not use
   the PR buttons). PR #24 (Mac session) is already included; leave it open
   unless the owner says to close it. **Push only when the owner says so**
   (they collect fixes first). Work continues on branch
-  `ccr-32eee641-m96r46`; 0.99 / 0.46 is committed there, not pushed.
+  `ccr-32eee641-m96r46`. Next version: 1.00 / 0.47 (or bump as the owner
+  prefers; `APP_VERSION` 99 shows "0.99").
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.
