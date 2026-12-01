@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 45;
+const APP_VERSION = 46;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -791,6 +791,18 @@ const MIC_CONSTRAINTS = {
   video: false
 };
 let graphReady = false, micSource = null, micOpening = null, micReleaseTimer = 0;
+/* Wind and noise cleaner (Wi-Fi 0.99, 5G 0.46): a high-pass filter takes out
+   wind rumble, traffic and handling noise below the voice, a low-pass the
+   hiss above it. Switched in Sound; off, both filters pass everything. */
+var micClean = null, micHiss = null;
+var cleanOn = prefGet('girgir-clean', '0') === '1';
+function micInput() { return micClean || micGainNode; }
+function setCleanFilters() {
+  if (!micClean || !micHiss) return;
+  const t = micClean.context.currentTime;
+  micClean.frequency.setTargetAtTime(cleanOn ? 170 : 20, t, 0.05);
+  micHiss.frequency.setTargetAtTime(cleanOn ? 6500 : 20000, t, 0.05);
+}
 
 function audioSender() {
   if (!pc) return null;
@@ -811,6 +823,12 @@ function buildGraph() {
   try {
     micGainNode = ctx.createGain();
     micGainNode.gain.value = micGain / 100;
+    micClean = ctx.createBiquadFilter();
+    micClean.type = 'highpass'; micClean.Q.value = 0.7; micClean.frequency.value = 20;
+    micHiss = ctx.createBiquadFilter();
+    micHiss.type = 'lowpass'; micHiss.Q.value = 0.7; micHiss.frequency.value = 20000;
+    micClean.connect(micHiss); micHiss.connect(micGainNode);
+    setCleanFilters();
     micAnalyser = ctx.createAnalyser();
     micAnalyser.fftSize = 512;
     micDest = ctx.createMediaStreamDestination();
@@ -835,7 +853,7 @@ function buildGraph() {
 function attachCapture() {
   if (micDest && !micDirect) {
     micSource = actx.createMediaStreamSource(micRaw);
-    micSource.connect(micGainNode);
+    micSource.connect(micInput());
     return;
   }
   micStream = micRaw;
@@ -1533,7 +1551,7 @@ function watchMic() {
         micRetried = true;
         micDeadSince = 0;
         try { micSource.disconnect(); } catch (e) {}
-        try { micSource = actx.createMediaStreamSource(micRaw); micSource.connect(micGainNode); } catch (e) {}
+        try { micSource = actx.createMediaStreamSource(micRaw); micSource.connect(micInput()); } catch (e) {}
         return;
       }
       micGoDirectWhy = actx ? 'engine ' + actx.state : 'no engine';
@@ -1571,7 +1589,7 @@ function leaveDirect() {
   micTrack = micStream.getAudioTracks()[0];
   micTrack.enabled = live;
   if (micIsOpen()) {
-    try { micSource = actx.createMediaStreamSource(micRaw); micSource.connect(micGainNode); } catch (e) {}
+    try { micSource = actx.createMediaStreamSource(micRaw); micSource.connect(micInput()); } catch (e) {}
   }
   const sender = audioSender();
   if (sender) sender.replaceTrack(micTrack).catch(() => {});
@@ -1614,6 +1632,7 @@ function audioRebuild(why, force) {
     actx = null;
     graphReady = false;
     micGainNode = micAnalyser = micDest = micTap = micHead = null;
+    micClean = micHiss = null;
     micDirect = false; micRetried = false; micDeadSince = 0;
     /* The plain-voice fallback gates the raw microphone itself; the engine
        needs it running (talking is gated further on). */
@@ -1658,9 +1677,46 @@ function deadAnalyser(an) {
   for (let i = 0; i < healthBuf.length; i++) if (healthBuf[i] !== 0) return false;
   return true;
 }
+/* Battery saver (Wi-Fi 0.99, 5G 0.46): after 10 minutes in a call, or on a
+   battery of 30% or less that is not charging, the moving pictures stop
+   (Pulse's voice picture, the circles' level rings, glows); sound and the
+   buttons are untouched. Settings › Battery saver turns it off. Pulse's
+   title says SAVER while it is on. */
+var saverPref = prefGet('girgir-saver', '1') === '1', saverOn = false, callStartedAt = 0;
+function saverCheck() {
+  const low = myBattery && myBattery.lvl <= 30 && !myBattery.chg;
+  const on = saverPref && channelUp && (Date.now() - callStartedAt > 600000 || !!low);
+  if (on === saverOn) return;
+  saverOn = on;
+  document.body.classList.toggle('saver', on);
+  if (stg.tab) stageShow(stg.tab);
+}
+document.addEventListener('girgir:channel', ev => {
+  callStartedAt = ev.detail && ev.detail.up ? Date.now() : 0;
+  saverCheck();
+});
+if ($('togSaver')) {
+  $('togSaver').setAttribute('aria-pressed', String(saverPref));
+  $('togSaver').onclick = () => {
+    saverPref = !saverPref;
+    prefSet('girgir-saver', saverPref ? '1' : '0');
+    $('togSaver').setAttribute('aria-pressed', String(saverPref));
+    saverCheck();
+  };
+}
+if ($('togClean')) {
+  $('togClean').setAttribute('aria-pressed', String(cleanOn));
+  $('togClean').onclick = () => {
+    cleanOn = !cleanOn;
+    prefSet('girgir-clean', cleanOn ? '1' : '0');
+    $('togClean').setAttribute('aria-pressed', String(cleanOn));
+    setCleanFilters();
+  };
+}
 function healthCheck() {
   if (!channelUp || rebuilding) return;
   paintMicChip();
+  saverCheck();
   if (!actx || actx.state !== 'running') {
     audio();
     if (!engineDownSince) engineDownSince = Date.now();
@@ -1855,6 +1911,7 @@ function wireChannel(channel) {
     }
     else if (m.t === 'note') { noteGlow(primaryCircleId(m), String(m.k || '')); noteIn(m, cleanList(m.from) || peerName || 'They'); songHeard(m.s); }
     else if (m.t === 'noteoff') noteOff(m);
+    else if (GAME_TYPES.has(m.t)) gameMsg(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'loc') takeShared(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'txt') takeText(m, cleanList(m.from) || peerName || 'They');
@@ -3776,7 +3833,9 @@ function startMeters() {
         ui.meterThem.style.width = Math.min(100, l * 320) + '%';
       }
     } catch (e) { /* keep going */ }
-    if (!ui.views.live.hidden) {
+    /* Battery saver: the circles' rings move four times a second, not sixty. */
+    if (!ui.views.live.hidden && (!saverOn || performance.now() - (step.last || 0) > 250)) {
+      step.last = performance.now();
       try { updateRings(); } catch (e) { /* one bad frame must not stop the circles */ }
     }
     meterRaf = requestAnimationFrame(step);
@@ -3853,7 +3912,7 @@ function hangUp(byThem) {
    A phone that is a member of one hub can be a hub for others; the links
    form a tree, so nothing loops. */
 const GROUP_MAX = 5;
-const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof']);
+const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof']);
 
 function cleanList(v) {
   return clipText(cleanText(v), 40, 160).trim();
@@ -4322,6 +4381,7 @@ function wireExtra(x) {
     else if (m.t === 'hb') sendTo(x, { t: 'hbr', ts: m.ts });
     else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); noteIn(m, who); songHeard(m.s); }
     else if (m.t === 'noteoff') noteOff(m);
+    else if (GAME_TYPES.has(m.t)) gameMsg(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, who);
     else if (m.t === 'loc') takeShared(m, who);
     else if (m.t === 'txt') takeText(m, who);
@@ -6498,7 +6558,7 @@ function stageShow(tab, auto) {
   if (tab === 'voice') stageVoiceKick();
   if (tab === 'clips') { renderClips(); if ($('clipsDot')) $('clipsDot').hidden = true; }
   if (tab === 'chat') { renderChat(); if ($('chatDot')) $('chatDot').hidden = true; }
-  if ($('stageTitle')) $('stageTitle').textContent = 'PULSE \u00b7 ' + (STAGE_TITLES[tab] || '').toUpperCase();
+  if ($('stageTitle')) $('stageTitle').textContent = 'PULSE \u00b7 ' + (STAGE_TITLES[tab] || '').toUpperCase() + (saverOn ? ' \u00b7 SAVER' : '');
   if (tab === 'music') stageMusicKick();
 }
 document.querySelectorAll('.st-tab').forEach(b => {
@@ -6535,6 +6595,12 @@ function stageVoiceFrame() {
   stg.voiceRaf = 0;
   const c = $('stageVoice');
   if (!c || stg.tab !== 'voice' || ui.views.live.hidden) return;
+  if (saverOn) {
+    const g = c.getContext('2d');
+    if (g) g.clearRect(0, 0, c.width, c.height);
+    if ($('stageWho')) $('stageWho').textContent = 'Battery saver: pictures paused, sound is on';
+    return;
+  }
   const t = stageTalker();
   const band = new Array(STAGE_BANDS).fill(0);
   if (t) {
@@ -6767,7 +6833,223 @@ document.addEventListener('girgir:channel', ev => {
 });
 
 /* ----- Pulse: chat, photos / videos / voice notes, recording ----- */
-const STAGE_TITLES = { voice: 'Voices', morse: 'Morse', chat: 'Chat', clips: 'Clips', music: 'Music' };
+const STAGE_TITLES = { voice: 'Voices', morse: 'Morse', chat: 'Chat', clips: 'Clips', music: 'Music', games: 'Games' };
+
+/* ----- Games in Pulse (Wi-Fi 0.99, 5G 0.46) -----
+   Whoever starts a game is its host: their phone decides who was first.
+   Quiz buzzer: everyone gets a big BUZZ; the first buzz the host receives
+   wins. Trivia: the host's phone asks a question with four answers; the
+   first right answer the host receives scores a point; after 15 s (or when
+   everyone has answered) the answer is shown. Scores live on the host and
+   are sent with each result. Messages: gbuzz / gbz / gbzwin, gq / gans /
+   gres, gend (relayed in a Wi-Fi hub). */
+const GAME_TYPES = new Set(['gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend']);
+const TRIVIA = [
+  ['Largest planet in our solar system?', 'Jupiter', 'Saturn', 'Neptune', 'Earth'],
+  ['How many continents are there?', '7', '5', '6', '8'],
+  ['Chemical symbol for gold?', 'Au', 'Ag', 'Gd', 'Go'],
+  ['Fastest land animal?', 'Cheetah', 'Lion', 'Horse', 'Greyhound'],
+  ['Largest ocean?', 'Pacific', 'Atlantic', 'Indian', 'Arctic'],
+  ['How many legs does a spider have?', '8', '6', '10', '12'],
+  ['Capital of Japan?', 'Tokyo', 'Kyoto', 'Osaka', 'Seoul'],
+  ['Who painted the Mona Lisa?', 'Leonardo da Vinci', 'Michelangelo', 'Picasso', 'Van Gogh'],
+  ['Which gas do plants take in?', 'Carbon dioxide', 'Oxygen', 'Nitrogen', 'Helium'],
+  ['How many days in a leap year?', '366', '365', '364', '360'],
+  ['Highest mountain above sea level?', 'Everest', 'K2', 'Kilimanjaro', 'Mont Blanc'],
+  ['Water boils at sea level at how many °C?', '100', '90', '80', '120'],
+  ['Which planet is called the Red Planet?', 'Mars', 'Venus', 'Jupiter', 'Mercury'],
+  ['Longest river in Africa?', 'Nile', 'Congo', 'Niger', 'Zambezi'],
+  ['How many sides does a hexagon have?', '6', '5', '7', '8'],
+  ['Hardest natural material?', 'Diamond', 'Gold', 'Iron', 'Quartz'],
+  ['Capital of Turkey?', 'Ankara', 'Istanbul', 'Izmir', 'Bursa'],
+  ['Which instrument has 88 keys?', 'Piano', 'Organ', 'Accordion', 'Harp'],
+  ['Smallest prime number?', '2', '1', '3', '0'],
+  ['Which animal is called the ship of the desert?', 'Camel', 'Horse', 'Donkey', 'Elephant'],
+  ['What do bees make?', 'Honey', 'Milk', 'Silk', 'Wax only'],
+  ['Largest mammal?', 'Blue whale', 'Elephant', 'Giraffe', 'Orca'],
+  ['In which country are the pyramids of Giza?', 'Egypt', 'Mexico', 'Sudan', 'Peru'],
+  ['Which language has the most native speakers?', 'Mandarin Chinese', 'English', 'Spanish', 'Hindi'],
+  ['Blue and yellow make…', 'Green', 'Purple', 'Orange', 'Brown'],
+  ['Players per side on a football (soccer) pitch?', '11', '10', '9', '12'],
+  ['Which planet has the best-known rings?', 'Saturn', 'Uranus', 'Mars', 'Venus'],
+  ['H\u2082O is…', 'Water', 'Salt', 'Hydrogen', 'Air'],
+  ['Capital of France?', 'Paris', 'Lyon', 'Nice', 'Marseille'],
+  ['Which of these birds cannot fly?', 'Penguin', 'Eagle', 'Sparrow', 'Owl'],
+  ['How many hearts does an octopus have?', '3', '1', '2', '4'],
+  ['Largest hot desert?', 'Sahara', 'Gobi', 'Kalahari', 'Atacama'],
+  ['Who wrote Romeo and Juliet?', 'Shakespeare', 'Dickens', 'Tolstoy', 'Cervantes'],
+  ['Water freezes at how many °F?', '32', '0', '10', '100'],
+  ['SOS in Morse code?', '\u00b7\u00b7\u00b7 \u2013\u2013\u2013 \u00b7\u00b7\u00b7', '\u2013\u2013\u2013 \u00b7\u00b7\u00b7 \u2013\u2013\u2013', '\u00b7\u2013 \u00b7\u2013 \u00b7\u2013', '\u00b7\u00b7 \u2013\u2013 \u00b7\u00b7'],
+  ['Which metal is liquid at room temperature?', 'Mercury', 'Lead', 'Tin', 'Aluminium'],
+  ['Strings on a standard guitar?', '6', '4', '5', '7'],
+  ['Closest star to Earth?', 'The Sun', 'Sirius', 'Polaris', 'Alpha Centauri A'],
+  ['Capital of Egypt?', 'Cairo', 'Alexandria', 'Giza', 'Luxor'],
+  ['How many minutes in two hours?', '120', '100', '60', '200']
+];
+var game = null, gameScores = {}, gameAsked = [];
+function gameMe() { return myName || 'Me'; }
+function gamePlayers() { return 1 + (primaryUp() ? 1 : 0) + joinedExtras().length; }
+function gameSend(m) { if (anyLinkOpen()) sendAll(m); }
+function gameSound(kind) {
+  const ctx = audio();
+  if (!ctx || speakerOff) return;
+  const t = ctx.currentTime + 0.01;
+  if (kind === 'buzz') { blip(ctx, 196, t, 0.28, 0.32); blip(ctx, 147, t + 0.05, 0.26, 0.28); }
+  else if (kind === 'win') { blip(ctx, 784, t, 0.12, 0.2); blip(ctx, 1047, t + 0.12, 0.2, 0.2); }
+  else { blip(ctx, 660, t, 0.08, 0.15); }
+}
+function gameStartBuzz() {
+  game = { kind: 'buzz', id: Math.random().toString(36).slice(2, 9), host: true, hostName: gameMe(), phase: 'open', mine: false, win: '' };
+  gameSend({ t: 'gbuzz', id: game.id, host: gameMe() });
+  gameSound('go');
+  gameShow();
+}
+function gameBuzz() {
+  if (!game || game.kind !== 'buzz' || game.phase !== 'open' || game.mine) return;
+  game.mine = true;
+  buzz(25);
+  gameSound('buzz');
+  if (game.host) gameTakeBuzz(gameMe());
+  else gameSend({ t: 'gbz', id: game.id, who: gameMe() });
+  gameRender();
+}
+function gameTakeBuzz(who) {
+  if (!game || !game.host || game.phase !== 'open') return;
+  game.phase = 'won'; game.win = who;
+  gameScores[who] = (gameScores[who] || 0) + 1;
+  gameSend({ t: 'gbzwin', id: game.id, who, scores: gameScores });
+  gameSound('win');
+  gameRender();
+}
+function gameAsk() {
+  const left = TRIVIA.map((q, i) => i).filter(i => !gameAsked.includes(i));
+  if (!left.length) gameAsked = [];
+  const pool = left.length ? left : TRIVIA.map((q, i) => i);
+  const qi = pool[Math.floor(Math.random() * pool.length)];
+  gameAsked.push(qi);
+  const row = TRIVIA[qi];
+  const opts = row.slice(1).map((s, i) => ({ s, ok: i === 0 })).sort(() => Math.random() - 0.5);
+  const n = (game && game.kind === 'quiz' ? game.n : 0) + 1;
+  game = { kind: 'quiz', id: Math.random().toString(36).slice(2, 9), host: true, hostName: gameMe(), phase: 'ask', n,
+    q: row[0], a: opts.map(o => o.s), c: opts.findIndex(o => o.ok), pick: -1, answers: [], win: '', ends: Date.now() + 15000 };
+  gameSend({ t: 'gq', id: game.id, n, q: game.q, a: game.a, host: gameMe(), secs: 15 });
+  clearTimeout(gameAsk.t);
+  gameAsk.t = setTimeout(gameReveal, 15000);
+  gameSound('go');
+  gameShow();
+}
+function gameAnswer(i) {
+  if (!game || game.kind !== 'quiz' || game.phase !== 'ask' || game.pick >= 0) return;
+  game.pick = i;
+  buzz(15);
+  if (game.host) gameTakeAnswer(gameMe(), i);
+  else gameSend({ t: 'gans', id: game.id, i, who: gameMe() });
+  gameRender();
+}
+function gameTakeAnswer(who, i) {
+  if (!game || !game.host || game.phase !== 'ask' || game.answers.some(a => a.who === who)) return;
+  game.answers.push({ who, i });
+  if (!game.win && i === game.c) game.win = who;
+  if (game.answers.length >= gamePlayers()) gameReveal();
+}
+function gameReveal() {
+  clearTimeout(gameAsk.t);
+  if (!game || game.kind !== 'quiz' || !game.host || game.phase !== 'ask') return;
+  game.phase = 'shown';
+  if (game.win) gameScores[game.win] = (gameScores[game.win] || 0) + 1;
+  gameSend({ t: 'gres', id: game.id, c: game.c, win: game.win, scores: gameScores });
+  gameSound(game.win ? 'win' : 'go');
+  gameRender();
+}
+function gameEnd(send) {
+  clearTimeout(gameAsk.t);
+  if (send && game && game.host) gameSend({ t: 'gend' });
+  game = null;
+  gameRender();
+}
+function gameMsg(m) {
+  const id = String(m.id || '').slice(0, 12);
+  const name = s => cleanName(String(s || '')).slice(0, 24) || 'Someone';
+  const scores = s => { const o = {}; if (s && typeof s === 'object') Object.keys(s).slice(0, 30).forEach(k => { o[name(k)] = Math.max(0, Math.min(999, Number(s[k]) | 0)); }); return o; };
+  if (m.t === 'gbuzz') {
+    game = { kind: 'buzz', id, host: false, hostName: name(m.host), phase: 'open', mine: false, win: '' };
+    gameSound('go');
+    gameShow();
+  } else if (m.t === 'gbz') { if (game && game.id === id) gameTakeBuzz(name(m.who)); }
+  else if (m.t === 'gbzwin') {
+    if (!game || game.id !== id) return;
+    game.phase = 'won'; game.win = name(m.who); gameScores = scores(m.scores);
+    gameSound(game.win === gameMe() ? 'win' : 'buzz');
+    gameRender();
+  } else if (m.t === 'gq') {
+    const a = Array.isArray(m.a) ? m.a.slice(0, 4).map(x => clipText(cleanText(String(x)), 40, 80)) : [];
+    if (a.length < 2) return;
+    game = { kind: 'quiz', id, host: false, hostName: name(m.host), phase: 'ask', n: Number(m.n) | 0, q: clipText(cleanText(String(m.q || '')), 120, 240), a, c: -1, pick: -1, win: '', ends: Date.now() + 1000 * Math.max(5, Math.min(30, Number(m.secs) || 15)) };
+    gameSound('go');
+    gameShow();
+  } else if (m.t === 'gans') { if (game && game.id === id) gameTakeAnswer(name(m.who), Number(m.i) | 0); }
+  else if (m.t === 'gres') {
+    if (!game || game.id !== id) return;
+    game.phase = 'shown'; game.c = Number(m.c) | 0; game.win = m.win ? name(m.win) : ''; gameScores = scores(m.scores);
+    gameSound(game.win === gameMe() ? 'win' : 'go');
+    gameRender();
+  } else if (m.t === 'gend') { game = null; gameRender(); }
+}
+function gameShow() { stg.pinnedAt = Date.now(); stageShow('games'); gameRender(); }
+function gameRender() {
+  const box = $('gameBox');
+  if (!box) return;
+  box.innerHTML = '';
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const btn = (cls, text, fn) => { const b = mk('button', cls, text); b.onclick = fn; return b; };
+  const board = () => {
+    const names = Object.keys(gameScores).sort((a, b) => gameScores[b] - gameScores[a]);
+    if (!names.length) return null;
+    return mk('div', 'gm-score', names.map(n => n + ' ' + gameScores[n]).join('  \u00b7  '));
+  };
+  if (!game) {
+    const row = mk('div', 'gm-pick');
+    row.append(btn('gm-start', '\u{1F6CE}\uFE0F Quiz buzzer', gameStartBuzz), btn('gm-start', '\u2753 Trivia', gameAsk));
+    box.append(row, mk('p', 'gm-hint', anyLinkOpen() ? 'You host: your phone decides who was first.' : 'Link up with someone to play.'));
+    const b = board(); if (b) box.append(b);
+    return;
+  }
+  const top = mk('div', 'gm-top', (game.kind === 'buzz' ? '\u{1F6CE}\uFE0F Buzzer' : '\u2753 Question ' + game.n) + ' \u00b7 ' + (game.host ? 'you host' : game.hostName + ' hosts'));
+  box.append(top);
+  if (game.kind === 'buzz') {
+    if (game.phase === 'open') {
+      const b = btn('gm-buzz' + (game.mine ? ' done' : ''), game.mine ? 'BUZZED!' : 'BUZZ', gameBuzz);
+      b.addEventListener('pointerdown', e => { e.preventDefault(); gameBuzz(); });
+      box.append(b);
+    } else box.append(mk('div', 'gm-win', '\u{1F3C6} ' + (game.win === gameMe() ? 'You were first!' : game.win + ' was first')));
+  } else {
+    box.append(mk('div', 'gm-q', game.q));
+    const grid = mk('div', 'gm-ans');
+    game.a.forEach((s, i) => {
+      let cls = 'gm-a';
+      if (game.pick === i) cls += ' picked';
+      if (game.phase === 'shown' && i === game.c) cls += ' right';
+      else if (game.phase === 'shown' && game.pick === i) cls += ' wrong';
+      const b = btn(cls, s, () => gameAnswer(i));
+      b.disabled = game.phase !== 'ask' || game.pick >= 0;
+      grid.append(b);
+    });
+    box.append(grid);
+    if (game.phase === 'ask') {
+      const bar = mk('i', 'gm-time');
+      bar.style.animationDuration = Math.max(0, game.ends - Date.now()) + 'ms';
+      box.append(bar);
+    } else box.append(mk('div', 'gm-win', game.win ? '\u{1F3C6} ' + (game.win === gameMe() ? 'You got it first!' : game.win + ' got it first') : 'Nobody got it'));
+  }
+  const b = board(); if (b) box.append(b);
+  if (game.host && game.phase !== 'open' && game.phase !== 'ask') {
+    const row = mk('div', 'gm-pick');
+    row.append(btn('gm-next', game.kind === 'buzz' ? 'Next round' : 'Next question', game.kind === 'buzz' ? gameStartBuzz : gameAsk), btn('gm-stop', 'End game', () => gameEnd(true)));
+    box.append(row);
+  } else if (!game.host && game.phase !== 'open' && game.phase !== 'ask') box.append(mk('p', 'gm-hint', 'Waiting for ' + game.hostName + '\u2026'));
+}
+document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) { game = null; gameScores = {}; gameRender(); } });
+setTimeout(gameRender, 0);
 stg.chat = [];
 stg.recs = [];
 stg.incoming = {};
@@ -8466,10 +8748,33 @@ function holdPickClose() {
   holdPanel = null;
   return true;
 }
+/* Hold hints (Wi-Fi 0.99, 5G 0.46): a button that does more when held has a
+   small hold mark at its corner; pressing it, a ring fills round it until
+   its choices open, so holding is something you can see coming. The mark
+   pulses at the first few calls. */
+function holdMark(btn) {
+  btn.classList.add('hold-hint');
+  if (btn.querySelector('.hold-mark')) return;
+  const m = document.createElement('span');
+  m.className = 'hold-mark';
+  m.setAttribute('aria-hidden', 'true');
+  m.innerHTML = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.4" class="solid"/><path d="M8 2.2a5.8 5.8 0 1 1-5.8 5.8"/></svg>';
+  btn.append(m);
+}
+document.addEventListener('girgir:channel', ev => {
+  if (!(ev.detail && ev.detail.up)) return;
+  const n = Number(prefGet('girgir-holdhint', '0')) || 0;
+  if (n >= 5) return;
+  prefSet('girgir-holdhint', String(n + 1));
+  document.body.classList.add('hold-teach');
+  setTimeout(() => document.body.classList.remove('hold-teach'), 5000);
+});
 function holdPick(btn, opts) {
   if (!btn) return;
+  holdMark(btn);
   let timer = 0, hot = null, sx = 0, sy = 0, down = false, opened = false;
   const open = () => {
+    btn.classList.remove('hold-charging');
     holdPickClose();
     opened = true;
     const p = document.createElement('div');
@@ -8515,6 +8820,7 @@ function holdPick(btn, opts) {
     if (holdPanel) { holdPickClose(); opened = true; return; }
     try { btn.setPointerCapture(e.pointerId); } catch (_) {}
     clearTimeout(timer);
+    btn.classList.remove('hold-charging'); void btn.offsetWidth; btn.classList.add('hold-charging');
     timer = setTimeout(open, 330);
   });
   btn.addEventListener('pointermove', e => {
@@ -8523,6 +8829,7 @@ function holdPick(btn, opts) {
     over(e);
   });
   btn.addEventListener('pointerup', e => {
+    btn.classList.remove('hold-charging');
     if (!down) return;
     down = false;
     clearTimeout(timer);
@@ -8533,7 +8840,7 @@ function holdPick(btn, opts) {
       /* Let go without a choice: the strip stays for a tap. */
     } else if (!opened) opts.tap();
   });
-  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(timer); });
+  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(timer); btn.classList.remove('hold-charging'); });
   btn.addEventListener('contextmenu', e => e.preventDefault());
   /* A keyboard or screen reader "click" has no pointer: the tap. */
   btn.addEventListener('click', e => { if (e.detail === 0) opts.tap(); });

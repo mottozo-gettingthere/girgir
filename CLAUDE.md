@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 98).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 99).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 45, shown "5G 0.45"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 46, shown "5G 0.46"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -109,15 +109,18 @@ Rules between them:
 
 ## Now (1 December 2026): read this first
 
-- **Released:** build 91 (`android-0.97-5g0.44-91`, 1 December 2026); the
-  website is on No internet 0.97 / Internet 0.44 (PR #28, merged 1 December
-  as a merge commit pushed from the owner's Mac: its token can push code but
-  not use the PR buttons). PR #24 (Mac session) is already included; leave
-  it open unless the owner says to close it. Check open PRs before
-  starting: build on an open PR's branch rather than beside it. **Push only
-  when the owner says so** (they collect fixes first). The owner keeps
-  working on branch `ccr-32eee641-m96r46` (fast-forwarded to main after
-  #28); 0.98 / 0.45 is committed there, not pushed.
+- **Released:** build 92 (`android-0.98-5g0.45-92`, 1 December 2026); the
+  website is on No internet 0.98 / Internet 0.45. Merges are merge commits
+  pushed to main from the owner's Mac (its token can push code, not use
+  the PR buttons). PR #24 (Mac session) is already included; leave it open
+  unless the owner says to close it. **Push only when the owner says so**
+  (they collect fixes first). Work continues on branch
+  `ccr-32eee641-m96r46`; 0.99 / 0.46 is committed there, not pushed.
+- **Pulse as a gadget (proposed, not built):** prototype canvas
+  https://claude.ai/artifact/3rAdBFHUMZ6wywkPRFy6yy with three looks
+  (Pocket / Game Boy, Wheel / iPod, Board / Raspberry Pi): Pulse as a
+  built-in screen, hardware keys replacing the bottom bar, a side rocker
+  for the MIC level. Waiting for the owner's pick.
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
   px inside the app (a 735 px tall call view), drawn edge to edge under
   the status and navigation bars. Family test phones too; an iPad on the
@@ -1210,6 +1213,30 @@ and the automatic enable/disable rules backfired.
   while big, so the middle button talks; a swipe up on it makes Pulse
   normal (instead of the Morse screen). Landscape: the columns become
   0.55 / 1.45. Not kept between calls; hidden on the Morse screen.
+
+**Games, wind cleaner, battery saver, hold hints (Wi-Fi 0.99, 5G 0.46).**
+- **Games** (Pulse tab `games`, `#gameBox`, game section after
+  `STAGE_TITLES`): `game` state, `gameScores`, `TRIVIA` (40 rows: question,
+  right answer, three wrong; shuffled per ask). The starter hosts and
+  decides: buzzer `gbuzz` → others' `gbz` → host's `gbzwin` (first
+  received, +1); trivia `gq` (15 s) → `gans` → `gres` (first right
+  received, +1; early when everyone answered: `gamePlayers()`); `gend`.
+  All in `GAME_TYPES` and `RELAY_TYPES`. Tested with two phones: Bob's
+  buzz beat Ann's; Bob's right answer scored, Ann's wrong one showed red.
+- **Wind and noise cleaner** (Sound, `#togClean`, `girgir-clean`, default
+  off): `micClean` (high-pass) → `micHiss` (low-pass) → `micGainNode`, built
+  in `buildGraph`; every `micSource` connects to `micInput()`. On: 170 Hz /
+  6.5 kHz; off: 20 Hz / 20 kHz.
+- **Battery saver** (Settings, `#togSaver`, `girgir-saver`, default on):
+  `saverCheck()` (healthCheck and channel events): on after 10 min in a
+  call (`callStartedAt`) or battery ≤ 30% not charging. `body.saver`: no
+  voice picture (`stageVoiceFrame`), circles' rings 4 times a second (meter
+  loop), decorative animations off; Pulse's title adds SAVER. Sound
+  untouched.
+- **Hold hints**: `holdPick` adds `.hold-mark` (corner icon) to its button
+  and `.hold-charging` (a ring filling over the 330 ms) while pressed; the
+  marks pulse (`body.hold-teach`) for 5 s at the first five call starts
+  (`girgir-holdhint`).
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

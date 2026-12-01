@@ -2926,3 +2926,62 @@ body.typing #viewLive .group-row .pp { --sz: 34px; }
 @media (orientation: landscape) and (max-height: 560px) {
   #viewLive.pulse-big.view.live:not([hidden]) { grid-template-columns: minmax(0, 0.55fr) minmax(0, 1.45fr); }
 }
+
+/* ---- Battery saver and hold hints (Wi-Fi 0.99, 5G 0.46) ---- */
+/* Saver: the moving decorations stop; buttons, the hold ring on Ping and
+   the recorder's light keep working. */
+body.saver #viewLive .pp, body.saver #viewLive .pp *, body.saver #viewLive .pp-rp,
+body.saver #viewLive .mic-chip, body.saver #viewLive .vring, body.saver #viewLive .talk,
+body.saver #viewLive .stage-title, body.saver .ping-ripple { animation: none !important; transition: none !important; }
+body.saver #viewLive .pp.talking .pp-ring { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--c) !important; }
+/* A button that does more when held: a small mark at its corner, and a ring
+   that fills while it is pressed. */
+.hold-hint { position: relative; }
+.hold-mark {
+  position: absolute; right: -3px; bottom: -3px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--bg); display: grid; place-items: center; pointer-events: none; z-index: 2;
+}
+.hold-mark svg { width: 13px; height: 13px; fill: none; stroke: var(--tx); stroke-width: 1.8; stroke-linecap: round; }
+.hold-mark svg .solid { fill: var(--tx); stroke: none; }
+body.hold-teach .hold-mark { animation: holdTeach 1.2s ease-in-out 4; }
+@keyframes holdTeach { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.5); box-shadow: 0 0 0 4px rgba(240, 168, 48, 0.35); } }
+.hold-charging { animation: holdCharge .33s linear forwards; }
+@keyframes holdCharge { from { box-shadow: 0 0 0 0 rgba(240, 168, 48, 0.0); } to { box-shadow: 0 0 0 6px rgba(240, 168, 48, 0.75); } }
+@media (prefers-reduced-motion: reduce) { body.hold-teach .hold-mark, .hold-charging { animation: none; } }
+
+/* ---- Games in Pulse (Wi-Fi 0.99, 5G 0.46) ---- */
+.st-pane[data-pane="games"] { display: flex; flex-direction: column; }
+.st-pane[data-pane="games"][hidden] { display: none; }
+.gm { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
+.gm-pick { display: flex; gap: 8px; }
+.gm-pick > button { flex: 1 1 0; min-width: 0; }
+.gm-start, .gm-next, .gm-stop {
+  min-height: 48px; border-radius: 14px; font: 600 15px/1.2 var(--sans); cursor: pointer;
+  background: var(--panel-2); color: var(--fg); border: 1px solid var(--line);
+}
+.gm-start { min-height: 64px; font-size: 16px; border-color: rgba(240, 168, 48, 0.5); }
+.gm-next { background: var(--rx); color: #071513; border-color: var(--rx); }
+.gm-hint { margin: 0; font: 12px var(--sans); color: var(--muted); text-align: center; }
+.gm-top { font: 600 11px var(--mono); letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; }
+.gm-buzz {
+  flex: 1 1 auto; min-height: 90px; border-radius: 20px; cursor: pointer; touch-action: manipulation;
+  font: 700 34px/1 var(--mono); letter-spacing: 0.12em; color: #1a0400;
+  background: radial-gradient(circle at 50% 35%, #ff7a5c, #d9402a); border: 0;
+  box-shadow: 0 6px 0 #8f2312, 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+.gm-buzz:active { transform: translateY(4px); box-shadow: 0 2px 0 #8f2312; }
+.gm-buzz.done { background: #3a2a26; color: #f0a830; box-shadow: none; font-size: 24px; }
+.gm-win { font: 700 18px/1.3 var(--sans); color: var(--tx); text-align: center; padding: 6px 0; }
+.gm-q { font: 600 16px/1.35 var(--sans); color: var(--fg); }
+.gm-ans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.gm-a {
+  min-height: 44px; padding: 6px 8px; border-radius: 12px; cursor: pointer; overflow-wrap: anywhere;
+  font: 500 14px/1.25 var(--sans); background: var(--panel-2); color: var(--fg); border: 1px solid var(--line);
+}
+.gm-a:disabled { cursor: default; }
+.gm-a.picked { border-color: var(--tx); }
+.gm-a.right { background: rgba(79, 182, 163, 0.25); border-color: var(--rx); }
+.gm-a.wrong { background: rgba(226, 87, 76, 0.2); border-color: #e2574c; }
+.gm-time { display: block; height: 4px; border-radius: 2px; background: var(--tx); transform-origin: left; animation: gmTime linear forwards; }
+@keyframes gmTime { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.gm-score { font: 600 12px var(--mono); color: var(--fg); text-align: center; padding: 4px; border-top: 1px dashed var(--line); }
