@@ -150,6 +150,15 @@ Rules between them:
   builds need it, and a secret would need a workflow change this Mac's token
   cannot push). A copy is in Drive → Girgir. The private service-account key is
   separate: only into the Worker's secrets, by the owner in Terminal.
+  The key in that file ("Android key (auto created by Firebase)" in Google
+  Cloud → APIs & Services → Credentials) is locked (1 December): Android apps
+  only, `app.girgir` with the release key's SHA-1
+  `1C:C1:A1:DC:B4:0C:C3:6A:0A:7D:CC:D6:9F:2F:FC:50:B2:38:A5:17`, and only the
+  FCM Registration and Firebase Installations APIs. So local debug builds
+  (debug key) get no wake-up address; test wake-ups on GitHub builds. A new
+  Firebase feature later (AI Logic for songs, App Check) needs its API added
+  to that key. GitHub's "Google API key" alert, if it comes, is closed as
+  restricted.
 - **Name (owner, 1 December): "GirGir" from now on** for what people see. The
   app id `app.girgir`, storage keys, the repository and the Worker keep their
   lowercase names. **No big rename:** whenever a session edits or adds visible
