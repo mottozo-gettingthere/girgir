@@ -417,7 +417,10 @@
       '<div class="ptt-key"><span class="sw-text"><b>\u{1F518} Phone button</b>' +
       '<span>An extra button on the phone, or a Bluetooth button, held to talk while Girgir is open. Not power or volume.</span>' +
       '<i id="keyNote">Not set</i></span>' +
-      '<button class="btn small" id="btnKeySet">Set</button></div>';
+      '<button class="btn small" id="btnKeySet">Set</button></div>' +
+      '<button class="sw" id="togNativeVoice" aria-pressed="false" hidden><span class="sw-text">' +
+      '<b>\u{1F9EA} New voice engine (test)</b><span>The voice runs in the app itself: it keeps working with the screen off and uses the phone\u2019s own echo and noise cleaning. Voice effects pause while it is on. Girgir restarts the page to switch.</span>' +
+      '<i id="nativeVoiceNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>';
     const anchor = card.querySelector('#togBg');
     if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling); else card.appendChild(box);
     const tog = box.querySelector('#togBubble'), bubbleNote = box.querySelector('#bubbleNote');
@@ -461,6 +464,26 @@
     };
     document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
     render();
+
+    /* The new voice engine (test, 1.00 / 0.47): shown when the app has it. */
+    const nv = box.querySelector('#togNativeVoice'), nvNote = box.querySelector('#nativeVoiceNote');
+    const V = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Voice;
+    if (nv && V && V.available) {
+      V.available().then(() => {
+        const on = (() => { try { return localStorage.getItem('girgir-native-voice') === '1'; } catch (e) { return false; } })();
+        nv.hidden = false;
+        nv.setAttribute('aria-pressed', String(on));
+        nvNote.textContent = on ? (window.girgirNativeVoice ? '\u2713 On' : 'On after a restart') : '';
+        nv.onclick = () => {
+          const now = nv.getAttribute('aria-pressed') !== 'true';
+          try { localStorage.setItem('girgir-native-voice', now ? '1' : '0'); } catch (e) {}
+          nv.setAttribute('aria-pressed', String(now));
+          nvNote.textContent = 'Restarting\u2026';
+          if (window.girgirEndCall) { try { window.girgirEndCall(); } catch (e) {} }
+          setTimeout(() => location.reload(), 600);
+        };
+      }).catch(() => {});
+    }
   }
   syncBubble();
   if (android) {

@@ -1429,6 +1429,42 @@ call); a clean minimal call screen with a way into the full Girgir tools;
 Wi-Fi Direct / Wi-Fi Aware as a No internet way to connect. Later: iPhone
 CallKit.
 
+**Native voice engine, step 1 built (not yet compiled or on a phone).**
+- `VoicePlugin.java` (`Capacitor.Plugins.Voice`, registered in
+  `MainActivity`): Google's WebRTC from `io.getstream:stream-webrtc-android:1.3.10`
+  (`app/build.gradle`). One `PeerConnectionFactory` with
+  `JavaAudioDeviceModule` (VOICE_COMMUNICATION source, hardware echo and noise
+  cancelling), one microphone track shared by every link and enabled only while
+  talking (`talk`), links by the page's id: `create` (ice servers), `createOffer`
+  (`iceRestart`), `createAnswer`, `setLocal` (answers with the current local
+  description, gathering state and a round number `seq`), `setRemote`,
+  `dcCreate`/`dcSend`/`dcClose` (text data channels), `incoming` (mute, volume),
+  `bitrate` (max bitrate, network priority high), `stats`, `close`. Events:
+  state, gather (with seq and the full sdp when complete), track, dcnew, dcstate,
+  dcmsg. Call audio mode while any link is up, loudspeaker unless a headset or
+  Bluetooth is there.
+- `android-app/native-voice.js` (copied and loaded right after `native.js` on
+  both pages by `build-www.mjs`): when `girgir-native-voice` is '1' and the
+  Voice plugin exists on Android, `window.RTCPeerConnection` becomes a
+  stand-in (`NPC`, data channels `NDC`, senders, receivers, getStats mapped
+  to candidate-pair / inbound-rtp / media-source), so the pages run unchanged.
+  The page's microphone is a silent stand-in (the real `getUserMedia` is called
+  once for Android's permission); incoming sound plays in the engine.
+  `window.girgirNativeVoice` {talk, incoming}; the pages call it from `setLive`
+  and `setIncomingMuted`, skip `watchMic`, and the effects rule pauses effects
+  ("new voice engine"). Engine events go to the log (`engine:`).
+- Settings (native.js, "Talk without opening Girgir" box): **🧪 New voice engine
+  (test)**, `#togNativeVoice`, shown when the plugin answers; switching ends the
+  call and reloads the page.
+- Tested in Chrome with a mock Voice plugin built on Chrome's WebRTC (`nv.mjs` in
+  the scratchpad): link-up through the stand-in, Bob heard Ann, Ann heard Bob,
+  data channel messages, stats, effects paused, End closed the engine's links.
+  Not tested: the Java itself (no Android SDK on the Mac; GitHub's build compiles
+  it), real microphone in the background, audio routing.
+- Not yet in the engine: own-circle and remote level rings (the page's analysers
+  read the silent stand-ins; talking still shows from the data channel), Replay
+  recordings, REC, the mic test, voice effects, the volume slider.
+
 **Native voice engine sooner (owner, 1 December), before the calls work.**
 Android first: the voice (and, the owner wants, chat, photos and games too)
 moves from the page's WebRTC into the app's own code (Google's WebRTC
@@ -1447,6 +1483,21 @@ website. The website may fall behind the app ("quality over features").
   never using the very bottom of the screen (the phone's own gestures).
   Prototypes A Ridge, B Halo, C Deck:
   https://claude.ai/artifact/LBMK9FeisbmKro23H431Gp
+- **Clean call screen, the owner's pick (1 December): "Your mix"** on the
+  prototype canvas (Mix.dc.html): B's calm look, the circles on a flat strip
+  (expands with +N past five), C's 3D ridge with "BOB · 0:04" and "42 MS" just
+  under it (not over it), the gradient bar, a full-width short PTT | HANDS-FREE
+  "hologram" toggle, then mic · the big button (halo bars round it) · End, and
+  A's up arrow over "PULSE · PING · GAMES".
+- **Ringtones** (owner): five of Girgir's own, cyberpunk / futuristic, one of them
+  gentle and one high alert.
+- **Show when I'm on a phone call** (Settings, `girgir-show-call`, default off):
+  `prof.ph` → a 📞 on your circle (`.pp-call`) while a phone call holds Girgir.
+- **Data saver** (Settings, `girgir-datasaver`, default off): voice at 20 kbps
+  (`SAVER_BPS`, through `rangeBps` / `capBitrate` / `extraBitrate`). Normal is
+  now 40 kbps (`NORMAL_BPS`). **The Internet page had long range (12 kbps) on by
+  default since 0.57**, so every internet call was thin; `DEFAULT_LONG` is now
+  false there (the owner: clearest voice first).
 - **Girgir calls** (owner's answers): answering opens Hands-free, like a
   normal call; Bluetooth headset and car buttons answer and hang up; a
   normal phone call holds Girgir, then the slim "Back on Girgir" card (above);

@@ -1609,7 +1609,8 @@ async function fxCheck() {
   voiceBuffer(weakNow);
   let why = '';
   const batt = typeof myBattery !== 'undefined' && myBattery;
-  if (document.body.classList.contains('saver')) why = 'battery saver';
+  if (window.girgirNativeVoice) why = 'new voice engine';
+  else if (document.body.classList.contains('saver')) why = 'battery saver';
   else if (batt && batt.lvl <= 20 && !batt.chg) why = 'low battery';
   else if (loadLevel >= 2) why = 'phone busy';
   else if (weakNow) why = 'weak connection';
@@ -1705,7 +1706,8 @@ window.addEventListener('unhandledrejection', e => glog('error', 'promise: ' + (
 document.addEventListener('girgir:channel', ev => glog('link', ev.detail && ev.detail.up ? 'channel up' : 'channel down'));
 document.addEventListener('girgir:phonecall', ev => glog('phone', ev.detail && ev.detail.active ? 'phone call: Girgir paused' : 'phone call over'));
 document.addEventListener('visibilitychange', () => glog('screen', document.hidden ? 'left the screen' : 'back on screen'));
-glog('start', 'page opened ' + APP_VERSION);
+glog('start', 'page opened ' + APP_VERSION + (window.girgirNativeVoice ? ' · new voice engine' : ''));
+window.girgirVoiceLog = s => glog('engine', s);
 if (typeof $ === 'function' && $('btnLogCopy')) $('btnLogCopy').onclick = async () => {
   try { await navigator.clipboard.writeText(glogText()); toast('Log copied', 1800); } catch (e) { toast('Could not copy the log', 2000); }
 };
@@ -1797,6 +1799,7 @@ function setLive(on) {
   if (on === live) return;
   const wasLive = live;
   live = on;
+  if (window.girgirNativeVoice) window.girgirNativeVoice.talk(on);
   gateOut(on);
   if (on) {
     audio();
@@ -1834,6 +1837,7 @@ function setLive(on) {
 let micDirect = false, micWatch = 0, micDeadSince = 0, micRetried = false, micGoDirectWhy = '', micTap = null;
 
 function watchMic() {
+  if (window.girgirNativeVoice) return; // the app's engine has the microphone
   clearInterval(micWatch);
   micDeadSince = 0;
   if (micDirect || !micDest || !micRawTrack) return;
@@ -2005,6 +2009,28 @@ document.addEventListener('girgir:channel', ev => {
   callStartedAt = ev.detail && ev.detail.up ? Date.now() : 0;
   saverCheck();
 });
+/* Data saver (owner, 1 December): the voice at about half the data (20 kbps
+   while talking instead of up to 40), a little less clear; applied to every
+   link at once, no reconnect. Show when on a phone call: a 📞 on your circle
+   for the others while a phone call holds Girgir. Both off by default. */
+function dataSaverOn() { return prefGet('girgir-datasaver', '0') === '1'; }
+function prefSwitch(id, key, after) {
+  const b = $(id);
+  if (!b) return;
+  b.setAttribute('aria-pressed', String(prefGet(key, '0') === '1'));
+  b.onclick = () => {
+    const on = prefGet(key, '0') !== '1';
+    prefSet(key, on ? '1' : '0');
+    b.setAttribute('aria-pressed', String(on));
+    glog('setting', key + ' ' + (on ? 'on' : 'off'));
+    if (after) after(on);
+  };
+}
+prefSwitch('togData', 'girgir-datasaver', () => {
+  if (typeof pc !== 'undefined' && pc) capBitrate(rangeBps());
+  if (typeof extras !== 'undefined') extras.forEach(x => { if (x.pc) extraBitrate(x); });
+});
+prefSwitch('togShowCall', 'girgir-show-call', () => { if (typeof sendProfileSoon === 'function') sendProfileSoon(); });
 if ($('togSaver')) {
   $('togSaver').setAttribute('aria-pressed', String(saverPref));
   $('togSaver').onclick = () => {
@@ -2338,6 +2364,7 @@ function micBlockedText() {
     : 'Microphone blocked. Allow it in site settings.';
 }
 function setIncomingMuted(on) {
+  if (window.girgirNativeVoice) window.girgirNativeVoice.incoming(on);
   ui.remoteAudio.muted = on || speakerOff;
   extras.forEach(x => { if (x.el) x.el.muted = on || speakerOff; });
   /* The sound engine is not suspended (a phone may refuse to start it
@@ -2348,6 +2375,7 @@ document.addEventListener('girgir:phonecall', ev => {
   const on = !!(ev.detail && ev.detail.active);
   if (on === phoneBusy) return;
   phoneBusy = on;
+  if (prefGet('girgir-show-call', '0') === '1' && typeof sendProfileSoon === 'function') sendProfileSoon();
   if (on) {
     setLive(false);
     releaseMic();
@@ -3045,13 +3073,17 @@ function preferOpus() {
    stay at 50 a second, since browsers ignore a longer packet time here. It is
    a setting for this session only, and both phones follow whichever of them
    turns it on or off. */
-const NORMAL_BPS = 32000;
+/* 1.00 / 0.47 (owner: the clearest voice first): normal is 40 kbps; the
+   Data saver setting gives 20 kbps; long range stays 12 kbps. */
+const NORMAL_BPS = 40000;
+const SAVER_BPS = 20000;
 const LONG_BPS = 12000;
-/* On by default here: mobile data costs money and a weak signal carries
+/* Off by default since 0.47 (owner: clear voice first; Data saver in
+   Settings halves the data). Was on: mobile data costs money and a weak signal carries
    less. Either phone can turn it off for both. */
-const DEFAULT_LONG = true;
+const DEFAULT_LONG = false;
 let longRange = DEFAULT_LONG;
-function rangeBps() { return longRange ? LONG_BPS : NORMAL_BPS; }
+function rangeBps() { return longRange ? LONG_BPS : dataSaverOn() ? SAVER_BPS : NORMAL_BPS; }
 function setLongRange(on, tell) {
   longRange = on;
   ui.togRange.setAttribute('aria-pressed', String(on));
@@ -8173,7 +8205,8 @@ function myProfile() {
     status: statusLive(),
     bio: bioClean(prefGet(BIO_KEY, '')),
     fr: prefGet(FRIENDABLE_KEY, '1') === '1' && typeof friendTag === 'function' ? 1 : 0,
-    ft: typeof friendTag === 'function' ? friendTag() : ''
+    ft: typeof friendTag === 'function' ? friendTag() : '',
+    ph: phoneBusy && prefGet('girgir-show-call', '0') === '1' ? 1 : 0
   };
 }
 /* Bio: a fixed line about you. Status: what you are up to now; it clears
@@ -8223,7 +8256,8 @@ function takeProfile(m, id) {
     status: statusClean(m.status),
     bio: bioClean(m.bio),
     fr: m.fr === 1 ? 1 : 0,
-    ft: /^[a-z0-9]{12}$/.test(String(m.ft || '')) ? String(m.ft) : ''
+    ft: /^[a-z0-9]{12}$/.test(String(m.ft || '')) ? String(m.ft) : '',
+    ph: m.ph === 1 ? 1 : 0
   };
   renderGroup();
   if (personOpen() === id) personShow(id);
@@ -8272,6 +8306,7 @@ function circleBadges(d, p) {
     w.title = warn.map(x => x[1]).join(', ');
     d.append(w);
   }
+  if (prof.ph) { const c = mk('pp-call', '\u{1F4DE}'); c.title = 'On a phone call'; d.append(c); }
   if (p.me && !prof.mood) d.append(mk('pp-edit', '\u270E'));
   const bits = [];
   if (prof.batt) bits.push((prof.batt.chg ? '⚡' : '\u{1F50B}') + prof.batt.lvl + '%');
