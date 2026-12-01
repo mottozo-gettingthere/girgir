@@ -255,6 +255,18 @@ Rules between them:
   and car buttons (needs Android's calling system, ConnectionService),
   "leave a text" after no answer, Do Not Disturb follows Android's rules for
   call notifications, groups.
+- **Beta updates (owner, 2 December; app side built, workflow pending):**
+  Settings → "Talk without opening GirGir" → 🧪 Beta updates (`#togBeta`,
+  `girgir-beta` in `SHARED_KEEP_KEYS`, off by default). On: `native.js`
+  `pickRelease()` reads `/releases?per_page=15` and takes the highest build
+  number with a `Girgir.apk`, pre-releases included; off: `/releases/latest`
+  as before (which skips pre-releases). The button says "Update to beta build
+  N" (`ready.beta`). Toggling checks at once; turning it off drops a waiting
+  beta. Build numbers are the workflow's run number, so the next stable
+  release always updates a beta. Needs `android.yml` to publish working-branch
+  builds as signed pre-releases (cloud session: the Mac token cannot push
+  workflow files). `pttSettings` now always runs after the whole of
+  `native.js` (setTimeout), as the Beta switch uses the updater's `store`.
 - **Version now 1.00 / 0.47** (`APP_VERSION` 100 / 47, `version.json`,
   caches `girgir-v100` / `girgir5g-v47`).
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
