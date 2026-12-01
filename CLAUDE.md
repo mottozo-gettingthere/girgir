@@ -1289,6 +1289,19 @@ and the automatic enable/disable rules backfired.
   less" (state in `list.dataset.open`).
 - Games: the tab re-renders when shown (its "Link up with someone" hint
   was left from before the link).
+- **+N panel order** (owner): you first, then whoever talked or joined
+  last (`circleAt` gets a join time the first time `circleFold` sees an id).
+- **Status line and someone's card** (owner: double-tap a circle to check
+  them; each person can leave a short line about themselves). Your circle
+  card has a Status box (`#statusIn`, 80 characters, `girgir-status` in
+  `SHARED_KEEP_KEYS`), sent as `status` in `{t: 'prof'}` (`statusClean`).
+  Double-tapping someone else's circle (two taps within 380 ms; a single
+  tap does nothing) opens `#personSheet` (built by `personShow`): their
+  face and mood, Talking now / Away / Linked, the status line, voice,
+  instrument, talk mode, sound trouble, battery and network if shared,
+  and ↻ their last message. Back or × closes it; it refreshes when their
+  profile arrives. Friending is not built: asked the owner what it should
+  do.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

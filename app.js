@@ -31,7 +31,7 @@ const LAST_KEY = 'girgir-last';
    hold no call data. Without them every launch in this mode forgot them. */
 const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
-  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint'];
+  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
    this storage. Its keys start with this and are left alone. */
@@ -184,6 +184,7 @@ function show(name) {
    goes to the background (a call keeps going). */
 function goBack() {
   if (holdPickClose()) return true;
+  if (personOpen()) { personClose(); return true; }
   if (circlesOpen) { circlesOpenSet(false); return true; }
   if (vrClose && document.querySelector('.vr-pop')) { vrClose(); return true; }
   if (tourBox) { closeTour(); return true; }
@@ -3626,16 +3627,20 @@ function circleFold() {
   const fits = all.length <= k;
   const room = fits ? all.length : k - 1;
   const ids = all.map(d => d.dataset.id);
+  const now = Date.now();
+  ids.forEach(id => { if (!circleAt[id]) circleAt[id] = now; });
   let keep = circleShown.filter(id => ids.includes(id));
   const me = all.find(d => d.classList.contains('me'));
   if (me) keep = [me.dataset.id].concat(keep.filter(id => id !== me.dataset.id));
   const rest = ids.filter(id => !keep.includes(id)).sort((a, b) => (circleAt[b] || 0) - (circleAt[a] || 0));
   keep = keep.concat(rest).slice(0, room);
   circleShown = keep;
+  /* Opened: you first, then whoever talked or joined last. */
+  const byNew = ids.filter(id => !me || id !== me.dataset.id).sort((a, b) => (circleAt[b] || 0) - (circleAt[a] || 0));
   all.forEach(d => {
     const i = keep.indexOf(d.dataset.id);
     d.classList.toggle('folded', i < 0);
-    d.style.order = i < 0 ? 100 : i;
+    d.style.order = circlesOpen ? (d === me ? 0 : 1 + byNew.indexOf(d.dataset.id)) : i < 0 ? 100 : i;
   });
   if (fits) { if (more) more.remove(); if (circlesOpen) circlesClose(); return; }
   if (!more) {
@@ -7168,9 +7173,14 @@ function myProfile() {
     voice: voice,
     inst: pingKind,
     mic: micOff ? 'off' : micProblem ? 'err' : 'on',
-    spk: speakerOff ? 'off' : 'on'
+    spk: speakerOff ? 'off' : 'on',
+    status: statusClean(prefGet(STATUS_KEY, ''))
   };
 }
+/* A line about yourself (0.99 / 0.46): "driving, back at 6". Shown on your
+   card on everyone's phone (double-tap a circle). */
+var STATUS_KEY = 'girgir-status';
+function statusClean(s) { return String(s || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 80); }
 let profTimer = 0;
 function sendProfile() { if (anyLinkOpen()) sendAll(Object.assign({ t: 'prof' }, myProfile())); }
 document.addEventListener('girgir:channel', ev => {
@@ -7198,9 +7208,11 @@ function takeProfile(m, id) {
     voice: VOICES.some(v => v.id === m.voice) ? m.voice : 'off',
     inst: PING_KINDS.some(k => k.id === m.inst) ? m.inst : 'ping',
     mic: m.mic === 'off' || m.mic === 'err' ? m.mic : 'on',
-    spk: m.spk === 'off' ? 'off' : 'on'
+    spk: m.spk === 'off' ? 'off' : 'on',
+    status: statusClean(m.status)
   };
   renderGroup();
+  if (personOpen() === id) personShow(id);
 }
 function circleBadges(d, p) {
   const prof = p.me ? myProfile() : profiles[p.id];
@@ -7208,6 +7220,13 @@ function circleBadges(d, p) {
   if (p.me) {
     d.classList.add('mine');
     d.addEventListener('click', e => { if (!e.target.closest('.pp-x')) openProfile(true); });
+  } else {
+    /* Double-tap someone's circle: their card. */
+    d.addEventListener('click', e => {
+      if (e.target.closest('.pp-x, .pp-rp')) return;
+      const t = Date.now();
+      if (t - (d.tapAt || 0) < 380) { d.tapAt = 0; personShow(p.id); } else d.tapAt = t;
+    });
   }
   if (!prof) return;
   const mk = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; return s; };
@@ -7287,10 +7306,79 @@ function openProfile(on) {
     b.onclick = () => { prefSet('girgir-mood', mo); openProfile(true); renderGroup(); sendProfile(); };
     box.append(b);
   });
+  const si = $('statusIn');
+  if (si && document.activeElement !== si) si.value = prefGet(STATUS_KEY, '');
   $('togShowBatt').setAttribute('aria-pressed', String(prefGet('girgir-show-batt', '0') === '1'));
   $('togShowNet').setAttribute('aria-pressed', String(prefGet('girgir-show-net', '0') === '1'));
 }
 if ($('btnProfileClose')) $('btnProfileClose').onclick = () => openProfile(false);
+if ($('statusIn')) {
+  let stT = 0;
+  $('statusIn').addEventListener('input', () => {
+    clearTimeout(stT);
+    stT = setTimeout(() => { prefSet(STATUS_KEY, statusClean($('statusIn').value)); sendProfile(); }, 700);
+  });
+  $('statusIn').addEventListener('change', () => { clearTimeout(stT); prefSet(STATUS_KEY, statusClean($('statusIn').value)); sendProfile(); });
+}
+
+/* ----- Someone's card (0.99 / 0.46): double-tap their circle -----
+   Their name, mood and the line they wrote, whether they are talking, their
+   voice and instrument, sound trouble, battery and network if they share
+   them, and their last message to play again. */
+var personId = '';
+function personOpen() { const s = $('personSheet'); return s && !s.hidden ? personId : ''; }
+function personClose() { const s = $('personSheet'); if (s) s.hidden = true; personId = ''; }
+function personShow(id) {
+  let sh = $('personSheet');
+  if (!sh) {
+    sh = document.createElement('div');
+    sh.className = 'sheet';
+    sh.id = 'personSheet';
+    sh.innerHTML = '<div class="sheet-card person-card" role="dialog" aria-modal="true"><div class="sheet-head"><h2 id="personName"></h2>' +
+      '<button class="icon-btn" id="btnPersonClose" aria-label="Close">&times;</button></div><div id="personBody"></div></div>';
+    document.body.append(sh);
+    sh.addEventListener('click', e => { if (e.target === sh) personClose(); });
+    $('btnPersonClose').onclick = personClose;
+  }
+  const d = [...document.querySelectorAll('#groupRow .pp')].find(e => e.dataset.id === id);
+  if (!d) return;
+  personId = id;
+  const prof = profiles[id] || {};
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  $('personName').textContent = d.dataset.name || (d.querySelector('.pp-name') || {}).textContent || 'Someone';
+  sh.querySelector('.sheet-card').setAttribute('aria-label', $('personName').textContent);
+  const body = $('personBody');
+  body.innerHTML = '';
+  const top = mk('div', 'pc-top');
+  const face = mk('span', 'pc-face', (d.querySelector('.pp-face') || {}).textContent || '?');
+  face.style.setProperty('--c', d.style.getPropertyValue('--c') || '#4fb6a3');
+  if (prof.mood) face.append(mk('i', 'pc-mood', prof.mood));
+  const talking = d.classList.contains('talking'), away = d.classList.contains('away');
+  top.append(face, mk('span', 'pc-state ' + (talking ? 'talk' : away ? 'away' : ''), talking ? '\u{1F399}\uFE0F Talking now' : away ? '\u{1F4A4} Away' : '\u25CF Linked'));
+  body.append(top);
+  body.append(mk('p', 'pc-status' + (prof.status ? '' : ' empty'), prof.status ? '\u201C' + prof.status + '\u201D' : 'No status line yet.'));
+  const rows = [];
+  if (prof.voice && prof.voice !== 'off') rows.push([voiceInfo(prof.voice).face, 'Voice: ' + voiceInfo(prof.voice).name]);
+  if (prof.inst && prof.inst !== 'ping') rows.push([pingKindInfo(prof.inst).face, 'Plays: ' + pingKindInfo(prof.inst).name]);
+  if (prof.mode) rows.push([prof.mode === 'free' ? '\u{1F3A7}' : '\u270B', prof.mode === 'free' ? 'Hands-free' : 'Push to talk']);
+  if (prof.mic === 'off') rows.push(['\u{1F399}\uFE0F', 'Microphone off']);
+  if (prof.mic === 'err') rows.push(['\u26A0\uFE0F', 'Microphone not opening']);
+  if (prof.spk === 'off') rows.push(['\u{1F507}', 'Speaker off: they cannot hear']);
+  if (prof.batt) rows.push([prof.batt.chg ? '\u26A1' : '\u{1F50B}', 'Battery ' + prof.batt.lvl + '%']);
+  if (prof.net) rows.push(['\u{1F4F6}', prof.net]);
+  if (rows.length) {
+    const dl = mk('div', 'pc-rows');
+    rows.forEach(([ic, t]) => { const r = mk('div', 'pc-row'); r.append(mk('span', 'pc-ic', ic), mk('span', null, t)); dl.append(r); });
+    body.append(dl);
+  }
+  const clip = msgBy.get(id) || (id === 'them' && lastMsg);
+  if (clip) {
+    const b = mk('button', 'btn pc-play', '\u21BB Last message \u00b7 ' + Math.max(1, Math.round(clip.ms / 1000)) + ' s');
+    b.onclick = () => playClip(msgBy.get(id) ? id : 'them');
+    body.append(b);
+  }
+  sh.hidden = false;
+}
 if ($('profileSheet')) $('profileSheet').addEventListener('click', e => { if (e.target === $('profileSheet')) openProfile(false); });
 if ($('btnYourCircle')) $('btnYourCircle').onclick = () => { openSheet(false); openProfile(true); };
 [['togShowBatt', 'girgir-show-batt'], ['togShowNet', 'girgir-show-net']].forEach(([id, key]) => {

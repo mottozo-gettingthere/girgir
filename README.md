@@ -377,6 +377,9 @@ as usual. The code is still based on version 12. Twenty-two things have been add
     is cut off).
   - The start screens show three saved groups (the one in use first) and
     "+N more".
+  - Your circle has a status line ("driving, back at 6"). Double-tap
+    anyone's circle to see their card: mood, status, talking or away,
+    their voice and sound, and their last message.
 
 - **More room for Pulse, compact chat, received photos kept** (Wi-Fi 0.98,
   5G 0.45):
