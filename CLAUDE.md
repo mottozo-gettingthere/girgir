@@ -130,6 +130,20 @@ Rules between them:
 - **Released 1.00 / 0.47 (1 December):** test build #94 of the working branch
   passed first (the native engine compiles), then merged into main with a
   merge commit and pushed from the Mac.
+- **Building the Android app on the owner's Mac (1 December):** Android
+  Studio is installed (SDK in `~/Library/Android/sdk`). Its own Java is 25,
+  which Gradle 8.14 cannot run on, so Java 21 (Temurin 21.0.13.1, same as
+  GitHub's) lives in the owner's Google Drive:
+  `~/Library/CloudStorage/GoogleDrive-mottozo@gmail.com/My Drive/Girgir/Tools/jdk-21.0.13.1+2/Contents/Home`.
+  Build: `cd android-app && npm ci && npm run sync`, then in `android/`:
+  `JAVA_HOME=<that path> ANDROID_HOME=~/Library/Android/sdk ./gradlew --no-daemon assembleDebug`
+  (about 4 minutes the first time). The Gradle cache stays local (`~/.gradle`,
+  about 1.1 GB): in a synced folder it would churn and corrupt. A local debug
+  build is signed with a debug key, so it does NOT install over the released
+  app; it is for checking that the code compiles. Phones get builds from
+  GitHub. The owner's Drive folder `My Drive/Girgir/` has Tools, Builds,
+  Backups and Logs (owner: big downloads go there to save the Mac's space;
+  the Mac had 15 GB free).
 - **Version now 1.00 / 0.47** (`APP_VERSION` 100 / 47, `version.json`,
   caches `girgir-v100` / `girgir5g-v47`).
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
