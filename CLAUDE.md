@@ -144,6 +144,15 @@ Rules between them:
   GitHub. The owner's Drive folder `My Drive/Girgir/` has Tools, Builds,
   Backups and Logs (owner: big downloads go there to save the Mac's space;
   the Mac had 15 GB free).
+- **Firebase (1 December):** project "GirGir" (`girgir-bd67d`), Android app
+  `app.girgir`, no Analytics, no Gemini. `android-app/android/app/google-services.json`
+  is committed on purpose (public IDs only, Google says it is safe; GitHub's
+  builds need it, and a secret would need a workflow change this Mac's token
+  cannot push). A copy is in Drive → Girgir. The private service-account key is
+  separate: only into the Worker's secrets, by the owner in Terminal.
+- **Name (owner, 1 December): "GirGir" from now on** for what people see. The
+  app id `app.girgir`, storage keys, the repository and the Worker keep their
+  lowercase names.
 - **Version now 1.00 / 0.47** (`APP_VERSION` 100 / 47, `version.json`,
   caches `girgir-v100` / `girgir5g-v47`).
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS

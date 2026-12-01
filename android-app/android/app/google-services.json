@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "374206227439",
+    "project_id": "girgir-bd67d",
+    "storage_bucket": "girgir-bd67d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:374206227439:android:6a4c4242244a853acf4c1a",
+        "android_client_info": {
+          "package_name": "app.girgir"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCTkqphV-kFOEUuLB8zdRpsO6tfPRKI6WM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
