@@ -1571,6 +1571,12 @@ website. The website may fall behind the app ("quality over features").
 - The Internet page's old long range switch (`togRange`, 12 kbps) was also
   labelled "Data saver"; renamed "Long range" like the Wi-Fi page, so the new
   Data saver (20 kbps) is the only one with that name.
+- **Quick actions from the start screen (owner, 1 December; planned):** on a
+  friend's circle or a group row: tap = open (link up); hold = a small strip
+  (like the voice button's): Call (rings, see calls), Ping, Nudge. A ping or
+  nudge to someone whose Girgir is closed needs the same wake-up push as calls
+  (Firebase); without it, it only reaches phones with Girgir open. Build with
+  the calls work.
 - **Hands-free mute dims the circle** (built): `prof.mu` (hands-free and
   muted) → `.pp.hf-muted` (opacity 0.42, grey), on your phone and the others';
   sent on every mute change and mode change.
