@@ -10468,6 +10468,7 @@ function groupsLoad() {
 }
 function groupsKeep(list) {
   try { localStorage.setItem(GROUPS_KEY, JSON.stringify(list.slice(0, GROUPS_MAX))); } catch (e) { /* full */ }
+  wakeSync();
 }
 /* Use another saved group: end the call in progress, then link up. */
 function groupUse(key) {
@@ -10672,8 +10673,44 @@ function houseHere(to, lanOnly) {
   const h = houseLoad();
   if (!h || !house) return;
   houseSend(to || '*', { t: 'here', sess: house.sess, name: myName, house: h.name, houseAt: h.nameAt || 0, desc: h.desc || '', descAt: h.descAt || 0,
-    kind: h.kind === 'friend' ? 'friend' : '', ft: friendTag() }, lanOnly);
+    kind: h.kind === 'friend' ? 'friend' : '', ft: friendTag(), wk: h.kind === 'friend' ? wakeAddr() : '' }, lanOnly);
 }
+
+/* The wake-up to ring (Android app, Firebase through the Worker). A friend
+   link carries this phone's wake-up address in its sealed "here" note
+   (only friends, never groups), kept per member as h.wakes[id]. A wake-up
+   names the link with a tag made from its key, which the app turns back
+   into the friend's name on this phone (girgirPush.setFriends), so no name
+   goes through Google or the Worker. */
+function wakeAddr() {
+  try { return window.girgirPush ? String(window.girgirPush.token() || '') : ''; } catch (e) { return ''; }
+}
+function wakeOk(t) { return typeof t === 'string' && t.length >= 20 && t.length <= 400 && /^[A-Za-z0-9:_-]+$/.test(t); }
+async function wakeTag(key) {
+  return Array.from((await sha256('girgir-wake|' + key)).slice(0, 12), b => b.toString(16).padStart(2, '0')).join('');
+}
+var wakeSyncTimer = 0; /* var: groupsKeep may call wakeSync before this line runs */
+function wakeSync() {
+  if (!window.girgirPush) return;
+  clearTimeout(wakeSyncTimer);
+  wakeSyncTimer = setTimeout(async () => {
+    try {
+      const list = [];
+      for (const g of groupsLoad()) {
+        if (g.kind !== 'friend') continue;
+        const name = cleanName(g.peer || g.name) || 'A friend';
+        list.push({ tag: await wakeTag(g.key), name });
+      }
+      window.girgirPush.setFriends(list);
+    } catch (e) { /* not in the app */ }
+  }, 400);
+}
+window.addEventListener('girgir:pushtoken', () => {
+  wakeSync();
+  const h = houseLoad();
+  if (h && h.kind === 'friend' && house) houseHere();
+});
+setTimeout(wakeSync, 1500);
 
 /* Notes from household phones on the same Wi-Fi or hotspot. */
 document.addEventListener('girgir:lan', ev => {
@@ -10753,6 +10790,10 @@ async function houseNote(raw) {
     if (h.kind === 'friend') {
       if (cleanName(n.name)) h.name = h.peer = cleanName(n.name);
       if (/^[a-z0-9]{12}$/.test(String(n.ft || ''))) h.peerTag = String(n.ft);
+      if (wakeOk(n.wk)) {
+        h.wakes = h.wakes && typeof h.wakes === 'object' ? h.wakes : {};
+        h.wakes[from] = String(n.wk);
+      }
     }
     if (h.kind !== 'friend' && n.house && (Number(n.houseAt) || 0) > (h.nameAt || 0)) {
       h.name = cleanHouseName(n.house);

@@ -176,8 +176,19 @@ Rules between them:
   in `girgir-push-token` (in `SHARED_KEEP_KEYS`), `window.girgirPush`, event
   `girgir:pushtoken`. Notification permission is never asked at start; a page
   asks at the right moment (`girgirPush.ask()`). Analytics is off in the
-  manifest. Next: the pages share the token with friends (sealed), the Worker's
-  ring endpoint with the service-account key, then the ringing screen.
+  manifest.
+- **Wake-up, step 2 (Internet page, not released):** a friend link's sealed
+  `here` note carries `wk` (this phone's wake-up address, `wakeAddr()`; only
+  for `kind: 'friend'`, never groups). The other phone keeps it per member in
+  the friend record (`h.wakes[id]`, `wakeOk` checks it). The wake-up tag of a
+  link is `wakeTag(key)` (24 hex of SHA-256 `girgir-wake|<key>`, the same on
+  both phones); `wakeSync()` (from `groupsKeep`, at start and on
+  `girgir:pushtoken`) sends every friend's tag and name to the app
+  (`girgirPush.setFriends`). A new token mid-call is re-sent at once. Tested
+  in Chrome with two phones (mock `girgirPush`): both saved each other's
+  address, the tags match, names right, a changed token reached the other
+  phone, the friends test still passes. Next: the Worker's ring endpoint with
+  the service-account key, then the ringing screen.
 - **Version now 1.00 / 0.47** (`APP_VERSION` 100 / 47, `version.json`,
   caches `girgir-v100` / `girgir5g-v47`).
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
