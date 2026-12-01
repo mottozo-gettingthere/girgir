@@ -1540,6 +1540,28 @@ website. The website may fall behind the app ("quality over features").
   the earpiece), shake to ping, the torch for Morse light, haptic Morse, and
   on-device AI summaries where the phone has it (Gemini Nano / Apple
   Intelligence).
+- **On-phone tools approved (owner, 1 December)**: live translate, read
+  aloud, raise to ear, shake to ping, Morse by torch, Morse you can feel,
+  "What did I miss?" (on-phone AI where the phone has it), live transcribe
+  (soon). Rules: off by default; each offered once at the moment it would help
+  (a timed card, ignored or skipped = off, nothing happens); never while anyone
+  talks; at most one such card per call; turned on inside Girgir without leaving
+  the app wherever Android allows (torch, sensors, speech and text to speech
+  need no extra permission; notifications use Android's own pop-up over
+  Girgir; only "Appear on top" needs Android's settings screen). The moments
+  are on the canvas board "When each tool is offered" (Moments.dc.html).
+- **Settings in tabs (prototype, Settings.dc.html):** a bottom sheet with a
+  grabber, six tabs with a sliding pill: You (name, mood/status/bio, friend
+  requests, show battery / network / phone call), Sound (plays through,
+  cleaner, half duplex, roger beep, ping sound, ringtone, vibration), Alerts
+  (floating button, messages from outside the call, messages while not linked,
+  invites), Data (data saver, long range, battery saver, keep screen on,
+  replay), Tools (the on-phone tools), More (keep chats, share the log, new
+  voice engine (test), about). One row each: icon, name, one short line, a
+  switch or value. Not built yet.
+- The Internet page's old long range switch (`togRange`, 12 kbps) was also
+  labelled "Data saver"; renamed "Long range" like the Wi-Fi page, so the new
+  Data saver (20 kbps) is the only one with that name.
 - **Hands-free mute dims the circle** (built): `prof.mu` (hands-free and
   muted) → `.pp.hf-muted` (opacity 0.42, grey), on your phone and the others';
   sent on every mute change and mode change.
