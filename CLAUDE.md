@@ -225,9 +225,36 @@ Rules between them:
   ("Missed call from Bob"). `ping` plays the ping and a toast. Log lines
   `wake:` and `call:`. Tested in Chrome with two phones and a stand-in /ring:
   the strip, accept (linked both ways), decline, ping, answer from a
-  notification, no answer after 30 s (cancel reached Bob). Still to do: the
-  Android ringing screen (lock screen, full-screen, ringtone, Bluetooth
-  buttons), "leave a text" after no answer, GirGir's own ringtones, groups.
+  notification, no answer after 30 s (cancel reached Bob).
+- **Wake-up, step 5: the Android ringing (compiles on the Mac; not on a
+  phone yet, not released).** With GirGir off screen, `WakeService` hands a
+  `ring` to `Ringer.show`: Android's incoming-call notification
+  (`NotificationCompat.CallStyle.forIncomingCall`, Accept / Decline), channel
+  `girgir_call_ring` (high, the phone's default ringtone with ringtone usage,
+  vibration), `FLAG_INSISTENT` so it rings until answered, `setTimeoutAfter`
+  the rest of 30 s, and a full-screen intent to `RingActivity` (over the lock
+  screen: `showWhenLocked`, `turnScreenOn`; friend's initial, name, "GIRGIR
+  CALL", red Decline and teal Accept; Back does nothing). Permission
+  `USE_FULL_SCREEN_INTENT` (Android 14+ may need it allowed in settings for a
+  sideloaded app; otherwise it shows as a heads-up notification). Accept
+  (screen or notification): `requestDismissKeyguard`, then MainActivity with
+  the push extras (`push_answer`) → page `answerCall` (links up, hands-free
+  for the call: `answerFree`/`answerPrev`, the saved talk mode returns at
+  the end). Decline (`RingDecline` receiver or the screen): `Ringer.decline`
+  stops it and POSTs `cancel` to the caller's addresses straight from Java
+  (Origin `https://localhost`; addresses from `setFriends`' `to`, kept as
+  `w_<tag>`). A `cancel` for the ringing id → stop and "Missed GirGir call ·
+  Ann" (`Ringer.cancelled`, `missed`); a ring arriving over 28 s late → missed
+  at once. Ask (page, `ringAskOnce`, `girgir5g-ringask`): the first time a
+  friend's address arrives in the app, a slim timed card "Let Bob ring you?"
+  (Allow → Android's notification question via `girgirPush.ask()`; Not now /
+  ignored = no, and never asked again). Tested in Chrome (mock push): the card
+  once on each phone, Allow asks Android, skip does not, setFriends carries
+  the addresses, answering switches PTT to hands-free and back after.
+  Still to do: GirGir's own ringtones (now the phone's ringtone), Bluetooth
+  and car buttons (needs Android's calling system, ConnectionService),
+  "leave a text" after no answer, Do Not Disturb follows Android's rules for
+  call notifications, groups.
 - **Version now 1.00 / 0.47** (`APP_VERSION` 100 / 47, `version.json`,
   caches `girgir-v100` / `girgir5g-v47`).
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS

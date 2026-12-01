@@ -10689,7 +10689,19 @@ function wakeOk(t) { return typeof t === 'string' && t.length >= 20 && t.length 
 async function wakeTag(key) {
   return Array.from((await sha256('girgir-wake|' + key)).slice(0, 12), b => b.toString(16).padStart(2, '0')).join('');
 }
-var wakeSyncTimer = 0; /* var: groupsKeep may call wakeSync before this line runs */
+var wakeSyncTimer = 0;
+const RING_ASK_KEY = OWN_PREFIX + 'ringask';
+function ringAskOnce(who) {
+  const push = window.girgirPush;
+  if (!push || prefGet(RING_ASK_KEY, '') || timedNow) return;
+  push.state().then(st => {
+    if (st !== 'prompt') { prefSet(RING_ASK_KEY, st); return; }
+    prefSet(RING_ASK_KEY, 'asked');
+    timedCard('Let ' + who + ' ring you?', 'When GirGir is closed, a call rings your phone like a normal call. Android asks next.',
+      [{ label: 'Allow', value: 'yes', primary: true }, { label: 'Not now', value: 'no' }], 10000, 'no', true)
+      .then(v => { if (v === 'yes') push.ask().then(r => glog('call', 'ringing ' + r)); });
+  }, () => {});
+} /* var: groupsKeep may call wakeSync before this line runs */
 function wakeSync() {
   if (!window.girgirPush) return;
   clearTimeout(wakeSyncTimer);
@@ -10699,7 +10711,7 @@ function wakeSync() {
       for (const g of groupsLoad()) {
         if (g.kind !== 'friend') continue;
         const name = cleanName(g.peer || g.name) || 'A friend';
-        list.push({ tag: await wakeTag(g.key), name });
+        list.push({ tag: await wakeTag(g.key), name, to: wakeTargets(g).map(x => x.to) });
       }
       window.girgirPush.setFriends(list);
     } catch (e) { /* not in the app */ }
@@ -10793,6 +10805,7 @@ async function houseNote(raw) {
       if (wakeOk(n.wk)) {
         h.wakes = h.wakes && typeof h.wakes === 'object' ? h.wakes : {};
         h.wakes[from] = String(n.wk);
+        ringAskOnce(cleanName(n.name) || 'friends');
       }
     }
     if (h.kind !== 'friend' && n.house && (Number(n.houseAt) || 0) > (h.nameAt || 0)) {
@@ -11252,6 +11265,23 @@ async function wakeSend(g, k, id) {
   return ok;
 }
 function friendByKey(key) { return friendsLoad().find(g => g.key === key) || null; }
+let answerFree = false, answerPrev = null;
+function answerCall(key) {
+  answerFree = true;
+  groupUse(key);
+}
+document.addEventListener('girgir:channel', ev => {
+  const up = !!(ev.detail && ev.detail.up);
+  if (up && answerFree) {
+    answerFree = false;
+    if (mode !== 'open') { answerPrev = mode; setMode('open'); }
+  } else if (!up && answerPrev) {
+    mode = answerPrev;
+    answerPrev = null;
+    save();
+    updateDial();
+  }
+});
 async function friendByTag(tag) {
   for (const g of friendsLoad()) if (await wakeTag(g.key) === tag) return g;
   return null;
@@ -11346,7 +11376,7 @@ window.addEventListener('girgir:push', async ev => {
   if (age > RING_MS) { toast('Missed call from ' + name, 4000); return; }
   if (friendLinked(g.key)) return;
   /* Tapping the notification is answering. */
-  if (m.opened) { glog('call', 'in answered (notification)'); groupUse(g.key); return; }
+  if (m.opened) { glog('call', 'in answered (ring screen)'); answerCall(g.key); return; }
   if (ringIn) return;
   const me = ringIn = { key: g.key, id: String(m.id || '') };
   playPing(2);
@@ -11357,7 +11387,7 @@ window.addEventListener('girgir:push', async ev => {
   ringIn = null;
   if (v === 'yes') {
     glog('call', 'in answered');
-    groupUse(g.key);
+    answerCall(g.key);
   } else if (v === 'no') {
     glog('call', 'in declined');
     wakeSend(g, 'cancel', me.id);

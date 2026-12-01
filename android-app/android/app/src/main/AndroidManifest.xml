@@ -50,6 +50,21 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
+        <!-- A friend ringing: the ring screen over the lock screen, and
+             Decline on the incoming-call notification. -->
+        <activity
+            android:name=".RingActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:taskAffinity="app.girgir.ring"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+        <receiver
+            android:name=".RingDecline"
+            android:exported="false" />
+
         <!-- The wake-up to ring: Firebase delivers it here (WakeService). -->
         <service
             android:name=".WakeService"
@@ -96,6 +111,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- A friend's GirGir call rings full screen, like a phone call. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- Updating itself from its GitHub releases (Android asks each time). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- The floating talk button over other apps (only once the person allows it). -->

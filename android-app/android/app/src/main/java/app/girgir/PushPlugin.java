@@ -22,8 +22,9 @@ import org.json.JSONObject;
  * Capacitor.Plugins.Push: this phone's wake-up address (the Firebase token)
  * and wake-ups for the page.
  *   token()            -> {token}
- *   setFriends({list}) list of {tag, name}: who a wake-up's tag means, kept
- *                      on the phone so a notification can say who it is
+ *   setFriends({list}) list of {tag, name, to}: who a wake-up's tag means,
+ *                      kept on the phone so a notification can say who it
+ *                      is; to = their wake-up addresses (Decline answers)
  *   pending()          -> the wake-up GirGir was opened from, once, or {}
  *   state() / ask()    -> {notify: granted|denied|prompt} (Android 13+ asks)
  * Events: 'token' {token}, 'message' {k, t, id, b, ...}.
@@ -117,7 +118,7 @@ public class PushPlugin extends Plugin {
         JSArray list = call.getArray("list");
         SharedPreferences.Editor ed = WakeService.prefs(getContext()).edit();
         for (String key : WakeService.prefs(getContext()).getAll().keySet()) {
-            if (key.startsWith("f_")) ed.remove(key);
+            if (key.startsWith("f_") || key.startsWith("w_")) ed.remove(key);
         }
         if (list != null) {
             for (int i = 0; i < list.length(); i++) {
@@ -126,6 +127,8 @@ public class PushPlugin extends Plugin {
                 String tag = f.optString("tag", ""), name = f.optString("name", "");
                 if (tag.length() > 0 && tag.length() <= 64 && name.length() > 0) {
                     ed.putString("f_" + tag, name.length() > 40 ? name.substring(0, 40) : name);
+                    org.json.JSONArray to = f.optJSONArray("to");
+                    if (to != null && to.length() > 0) ed.putString("w_" + tag, to.toString());
                 }
             }
         }
