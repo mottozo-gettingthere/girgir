@@ -1487,8 +1487,15 @@ website. The website may fall behind the app ("quality over features").
   prototype canvas (Mix.dc.html): B's calm look, the circles on a flat strip
   (expands with +N past five), C's 3D ridge with "BOB · 0:04" and "42 MS" just
   under it (not over it), the gradient bar, a full-width short PTT | HANDS-FREE
-  "hologram" toggle, then mic · the big button (halo bars round it) · End, and
-  A's up arrow over "PULSE · PING · GAMES".
+  "hologram" toggle, A's up arrow over "PULSE · PING · GAMES". Revised: B's
+  three round keys Mute · Speaker · End; no big talk button in hands-free;
+  choosing PTT drops a full-width "HOLD TO TALK" bar (76 px at 390 wide, the
+  strip's width) between the toggle and the keys. One fluid layout scaled by
+  min(w/390, h/760) (0.74-1.15); the ridge takes the height left; circles as
+  many as fit, then +N; landscape and anything 600 px or wider is two columns
+  (circles, ridge, info | toggle, PTT bar, keys, hint). Canvas boards: Mix
+  (hands-free, tap PTT), MixPtt, MixTiny 320 × 568, MixLand 844 × 390,
+  MixFold 720 × 860.
 - **Ringtones** (owner): five of Girgir's own, cyberpunk / futuristic, one of them
   gentle and one high alert.
 - **Show when I'm on a phone call** (Settings, `girgir-show-call`, default off):
