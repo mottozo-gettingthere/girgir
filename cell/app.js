@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 44;
+const APP_VERSION = 45;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -1814,8 +1814,9 @@ async function initBattery() {
 
 function sendCtl(obj) {
   if (dc && dc.readyState === 'open') {
-    try { dc.send(JSON.stringify(obj)); } catch (e) { /* channel closing */ }
+    try { dc.send(JSON.stringify(obj)); return true; } catch (e) { /* channel closing, or too big for this browser */ }
   }
+  return false;
 }
 
 function wireChannel(channel) {
@@ -3866,12 +3867,15 @@ function anyLinkOpen() {
 
 function sendTo(x, obj) {
   if (x.dc && x.dc.readyState === 'open') {
-    try { x.dc.send(JSON.stringify(obj)); } catch (e) { /* closing */ }
+    try { x.dc.send(JSON.stringify(obj)); return true; } catch (e) { /* closing */ }
   }
+  return false;
 }
+/* How many links took it. */
 function sendAll(obj) {
-  sendCtl(obj);
-  extras.forEach(x => sendTo(x, obj));
+  let n = sendCtl(obj) ? 1 : 0;
+  extras.forEach(x => { if (sendTo(x, obj)) n++; });
+  return n;
 }
 
 /* Passes a message on to every link but the one it came from, naming who
@@ -6753,8 +6757,10 @@ function takeShared(m, who, me) {
   chatAdd({ type: 'loc', lat, lng, who: who || 'Someone', me: !!me });
   stageShow('chat', true);
 }
+if ($('btnPulseSize')) { $('btnPulseSize').onclick = () => setPulseBig(!pulseBig); setTimeout(() => setPulseBig(false), 0); }
 document.addEventListener('girgir:channel', ev => {
   if (ev.detail && ev.detail.up) { if (!stg.tab) stageShow('voice'); return; }
+  if (pulseBig) setPulseBig(false);
   stg.notes = []; stg.shared = []; stg.frames = []; stg.tab = ''; stg.pinnedAt = 0;
   stg.chat = []; stg.incoming = {};
   if (typeof recSession !== 'undefined' && recSession) recStop();
@@ -6782,20 +6788,23 @@ function renderChat() {
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
   box.innerHTML = '';
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  /* Compact (0.98 / 0.45): one line per message where it fits - name, text
+     and a small time at the end, never a line of its own. */
+  const tm = it => mk('time', 'st-time', chatClock(it.at));
   stg.chat.forEach(it => {
     if (it.type === 'text') {
       const row = mk('div', 'st-msg' + (it.me ? ' me' : ''));
       if (!it.me) row.append(mk('b', null, it.who));
       const t = mk('span', null, it.s);
       t.dir = 'auto';
-      row.append(t);
+      row.append(t, tm(it));
       box.append(row);
     } else if (it.type === 'loc') {
       const a = mk('a', 'st-clip shared');
       a.href = 'https://maps.google.com/?q=' + it.lat.toFixed(6) + ',' + it.lng.toFixed(6);
       a.target = '_blank';
       a.rel = 'noopener';
-      a.append(mk('span', 'st-clip-ic', '\u{1F4CD}'), mk('b', null, it.me ? 'Your location' : it.who + '’s location'), mk('small', null, 'Open in Maps'));
+      a.append(mk('span', 'st-clip-ic', '\u{1F4CD}'), mk('b', null, it.me ? 'Your location' : it.who + '’s location'), mk('small', null, 'Open in Maps'), tm(it));
       box.append(a);
     } else if (it.type === 'media') {
       const row = mk('div', 'st-clip shared file');
@@ -6806,9 +6815,11 @@ function renderChat() {
         : it.state === 'sent' ? 'Sent · ' + fmtSize(it.size)
         : it.state === 'saved' ? 'Saved' + (it.where ? ' in ' + it.where : '')
         : it.state === 'ready' ? fmtSize(it.size)
+        : it.state === 'saving' ? 'Saving\u2026'
+        : it.state === 'notsaved' ? 'Not saved'
         : 'Did not arrive';
-      row.append(mk('span', 'st-clip-ic', MEDIA_ICON[it.kind] || '\u{1F4CE}'), mk('b', null, what), mk('small', null, state));
-      if ((it.state === 'saved' || it.state === 'ready' || it.state === 'sent') && (it.uri || it.url)) {
+      row.append(mk('span', 'st-clip-ic', MEDIA_ICON[it.kind] || '\u{1F4CE}'), mk('b', null, what), mk('small', null, state), tm(it));
+      if ((it.state === 'saved' || it.state === 'ready' || it.state === 'sent' || it.state === 'notsaved') && (it.uri || it.url)) {
         const open = mk('button', 'st-mini', it.kind === 'voice' && it.url ? '▶' : 'Open');
         open.onclick = () => openMedia(it);
         row.append(open);
@@ -6823,6 +6834,12 @@ function renderChat() {
           row.append(sv);
         }
       }
+      if (it.state === 'notsaved' && it.blob) {
+        const again = mk('button', 'st-mini', 'Retry');
+        again.title = it.err || '';
+        again.onclick = () => mediaSaveAgain(it);
+        row.append(again);
+      }
       if (it.state === 'sending' || it.state === 'receiving') {
         const bar = mk('i', 'st-prog');
         bar.style.width = pct + '%';
@@ -6833,6 +6850,12 @@ function renderChat() {
   });
   if (!stg.chat.length) box.append(mk('p', 'st-empty', 'Write to everyone below, or Share a photo, video, voice note or your location.'));
   if (atEnd || stg.chat.length < 4) box.scrollTop = box.scrollHeight;
+}
+/* 24-hour clock, or the day too if it was not today. */
+function chatClock(at) {
+  const d = new Date(at || Date.now());
+  const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  return d.toDateString() === new Date().toDateString() ? hm : d.getDate() + '/' + (d.getMonth() + 1) + ' ' + hm;
 }
 function openMedia(it) {
   if (it.kind === 'voice' && it.url) { new Audio(it.url).play().catch(() => {}); return; }
@@ -6884,7 +6907,11 @@ function takeText(m, who) {
 
 /* Sending: in pieces over the call (phone to phone, Wi-Fi or not), waiting
    whenever a link has half a megabyte still to go, so talking keeps up. */
-const FT_CHUNK = 48 * 1024;
+/* 16 KB a piece (0.98 / 0.45): Safari refuses to send a message of 64 KB
+   or more over a call, and 48 KB of photo is over 64 KB once written as
+   text, so photos from an iPhone never arrived. 16 KB is what every
+   browser takes. */
+const FT_CHUNK = 16 * 1024;
 function onMobileData() {
   const b = document.querySelector('.brand .g5');
   if (b && b.dataset.kind) return b.dataset.kind === 'cell';
@@ -6904,6 +6931,20 @@ function b64of(buf) {
   for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
   return btoa(s);
 }
+/* An iPhone photo in HEIC: sent as JPEG, which every phone can save and
+   open. Left as it is if this browser cannot read it. */
+async function heicToJpeg(f) {
+  if (!/^image\/hei[cf]/i.test(f.type || '') && !/\.hei[cf]$/i.test(f.name || '')) return f;
+  try {
+    const bmp = await createImageBitmap(f);
+    const c = document.createElement('canvas');
+    c.width = bmp.width; c.height = bmp.height;
+    c.getContext('2d').drawImage(bmp, 0, 0);
+    const out = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+    if (!out) return f;
+    return new File([out], String(f.name || 'photo').replace(/\.hei[cf]$/i, '') + '.jpg', { type: 'image/jpeg' });
+  } catch (e) { return f; }
+}
 function mediaKind(mime) { return /^image\//.test(mime) ? 'photo' : /^video\//.test(mime) ? 'video' : /^audio\//.test(mime) ? 'voice' : ''; }
 async function sendMedia(blob, name) {
   const kind = mediaKind(blob.type || '');
@@ -6922,7 +6963,10 @@ async function sendMedia(blob, name) {
   for (let off = 0, i = 0; off < blob.size; off += FT_CHUNK, i++) {
     if (!anyLinkOpen()) { item.state = 'failed'; renderChat(); return; }
     await drainLinks();
-    sendAll({ t: 'fchunk', id, i, d: b64of(await blob.slice(off, off + FT_CHUNK).arrayBuffer()) });
+    if (!sendAll({ t: 'fchunk', id, i, d: b64of(await blob.slice(off, off + FT_CHUNK).arrayBuffer()) })) {
+      soundLog('a ' + kind + ' could not be sent');
+      item.state = 'failed'; renderChat(); return;
+    }
     item.got = Math.min(blob.size, off + FT_CHUNK);
     renderChatSoon();
   }
@@ -6950,6 +6994,25 @@ async function saveBlob(blob, name) {
     toast('Saved in ' + (r.where || 'the phone') + ' \u203a Girgir', 2500);
   } catch (e) { toast('Could not save it on this phone', 3000); }
 }
+const FT_KEEP_MAX = 25 * 1048576;
+/* Save a received photo or video from its copy (after the first try failed,
+   or from Retry). */
+async function mediaSaveAgain(item) {
+  const S = saverPlugin();
+  if (!S || !item.blob) { item.state = 'ready'; renderChat(); return; }
+  item.state = 'saving';
+  renderChat();
+  try {
+    const { id } = await S.start({ name: item.name, mime: item.mime });
+    for (let off = 0; off < item.blob.size; off += FT_CHUNK) await S.append({ id, b64: b64of(await item.blob.slice(off, off + FT_CHUNK).arrayBuffer()) });
+    const r = await S.finish({ id });
+    item.state = 'saved'; item.uri = r.uri; item.where = r.where;
+  } catch (e) {
+    item.err = String((e && e.message) || e || '');
+    item.state = 'notsaved';
+  }
+  renderChat();
+}
 function saverPlugin() {
   const c = window.Capacitor;
   return c && c.isNativePlatform && c.isNativePlatform() && c.Plugins && c.Plugins.Saver;
@@ -6975,23 +7038,41 @@ function takeFile(m, who) {
     if (!inc || inc.failed) return;
     const d = String(m.d || '');
     inc.item.got += Math.floor(d.length * 3 / 4);
-    if (S && inc.item.kind !== 'voice') inc.chain = inc.chain.then(() => inc.failed ? null : S.append({ id: inc.nid, b64: d })).catch(() => { inc.failed = true; });
-    if (!S || inc.item.kind === 'voice') inc.parts.push(d);
+    if (S && inc.item.kind !== 'voice') inc.chain = inc.chain.then(() => inc.failed ? null : S.append({ id: inc.nid, b64: d })).catch(e => { inc.failed = true; inc.err = String((e && e.message) || e); });
+    /* A copy is kept as it arrives (up to 25 MB, 0.98 / 0.45): a photo that
+       came through is never lost because saving it on the phone failed. */
+    if (!S || inc.item.kind === 'voice' || inc.item.size <= FT_KEEP_MAX) inc.parts.push(d);
     renderChatSoon();
   } else if (m.t === 'fend') {
     const inc = stg.incoming[m.id];
     if (!inc) return;
     delete stg.incoming[m.id];
     const item = inc.item;
+    /* Pieces missing (the sender's browser refused them): say so, rather
+       than save half a photo. */
+    if (item.size && item.got < item.size) {
+      item.state = 'failed';
+      if (S && inc.nid) S.cancel({ id: inc.nid }).catch(() => {});
+      soundLog('a ' + item.kind + ' arrived incomplete (' + item.got + ' of ' + item.size + ')');
+      renderChat();
+      return;
+    }
     if (inc.parts.length) {
       const blob = new Blob(inc.parts.map(b => Uint8Array.from(atob(b), c => c.charCodeAt(0))), { type: item.mime });
       item.blob = blob;
       item.url = URL.createObjectURL(blob);
     }
     if (S && item.kind !== 'voice') {
-      inc.chain.then(() => { if (inc.failed) throw new Error('failed'); return S.finish({ id: inc.nid }); })
+      inc.chain.then(() => { if (inc.failed) throw new Error(inc.err || 'failed'); return S.finish({ id: inc.nid }); })
         .then(r => { item.state = 'saved'; item.uri = r.uri; item.where = r.where; buzz(30); renderChat(); })
-        .catch(() => { item.state = item.url ? 'ready' : 'failed'; if (inc.nid) S.cancel({ id: inc.nid }).catch(() => {}); renderChat(); });
+        .catch(e => {
+          if (inc.nid) S.cancel({ id: inc.nid }).catch(() => {});
+          item.err = String((e && e.message) || e || '');
+          soundLog('saving a ' + item.kind + ' failed (' + item.err + ')');
+          /* Try once more in one go from the copy; only then say so. */
+          if (item.blob) mediaSaveAgain(item);
+          else { item.state = 'failed'; renderChat(); }
+        });
     } else {
       item.state = 'ready';
       if (item.kind !== 'voice' && item.url) {
@@ -7015,7 +7096,10 @@ if ($('mediaPick')) $('mediaPick').onchange = async () => {
   const files = [...$('mediaPick').files];
   $('mediaPick').value = '';
   openShare(false);
-  for (const f of files) await sendMedia(f, f.name);
+  for (const f of files) {
+    const j = await heicToJpeg(f);
+    await sendMedia(j, j.name || f.name);
+  }
 };
 if ($('shareVoice')) $('shareVoice').onclick = () => { openShare(false); recToggle(); };
 
@@ -7842,7 +7926,26 @@ if ($('btnSongSave')) $('btnSongSave').onclick = () => {
 /* The middle of the call bar: the Morse key on the voice screen, the talk
    button on the Morse screen. Swiping it up switches screens; the lever
    beside it shows that, and tapping the lever switches too. */
-function morseScreen() { return !ui.callKeyer.hidden; }
+function morseScreen() { return !ui.callKeyer.hidden || pulseBig; }
+/* Pulse big (0.98 / 0.45): Pulse takes the console's place; the middle
+   button talks meanwhile (as on the Morse screen). ⤢ / ⤡ on Pulse's tab
+   row, or a swipe up on the middle button, switch back. Not kept between
+   calls. */
+var pulseBig = false;
+function setPulseBig(on) {
+  pulseBig = !!on && ui.callKeyer.hidden;
+  ui.views.live.classList.toggle('pulse-big', pulseBig);
+  const b = $('btnPulseSize');
+  if (b) {
+    b.innerHTML = pulseBig
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+    b.setAttribute('aria-pressed', String(pulseBig));
+    b.setAttribute('aria-label', pulseBig ? 'Make Pulse smaller' : 'Make Pulse bigger');
+  }
+  updateBarMain();
+  if (typeof stageShow === 'function' && stg.tab) stageShow(stg.tab);
+}
 var barFaceKey = '';
 function updateBarMain() {
   const b = $('barMain');
@@ -7868,6 +7971,7 @@ function updateBarMain() {
     : 'Switch to the Morse screen (or swipe the middle button up)');
 }
 function switchCallScreen() {
+  if (pulseBig) setPulseBig(false);
   openCallKeyer(ui.callKeyer.hidden, true);
   ui.btnMorse.classList.remove('shift');
   void ui.btnMorse.offsetWidth;
@@ -7896,7 +8000,7 @@ function switchCallScreen() {
     b.classList.remove('pressed');
     if (asTalk) talkRelease('swipe');
     else if (callKeyer) callKeyer.keyCancel();
-    switchCallScreen();
+    if (pulseBig) setPulseBig(false); else switchCallScreen();
   });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => b.addEventListener(type, () => {
     if (!active) return;

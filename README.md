@@ -354,6 +354,25 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **More room for Pulse, compact chat, received photos kept** (Wi-Fi 0.98,
+  5G 0.45):
+  - The MIC LIVE bar above the circles is gone (Hands-free gave Pulse less
+    room); the microphone chip, the talk button and your circle show it.
+  - The microphone chip shows again when someone has a replay waiting (it
+    was hidden by the old replay buttons' rule).
+  - Chat is one line per message where it fits, with a small time at the
+    end; photos, videos and locations are slim rows with the time too.
+  - Photos from Safari on an iPhone now arrive: they were sent in pieces
+    too big for Safari, which dropped them without a word. Pieces are
+    smaller now, a piece that cannot be sent says "Did not arrive", and an
+    iPhone's HEIC photo goes as JPEG.
+  - ⤢ at the end of Pulse's tabs makes Pulse big (the talk buttons step
+    aside and the round middle button of the bar talks); ⤡, or a swipe up
+    on the middle button, makes it normal again.
+  - A received photo or video is no longer "Did not arrive" when only
+    saving it on the phone failed: Girgir keeps a copy, tries saving once
+    more, and otherwise shows "Not saved" with Open and Retry.
+
 - **Replay on the circles, quiet repairs, the microphone free when you
   leave** (Wi-Fi 0.97, 5G 0.44):
   - Each person's last message is on their circle: tap the ↻ on it to hear

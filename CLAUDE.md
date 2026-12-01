@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 97).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 98).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 44, shown "5G 0.44"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 45, shown "5G 0.45"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -115,7 +115,9 @@ Rules between them:
   not use the PR buttons). PR #24 (Mac session) is already included; leave
   it open unless the owner says to close it. Check open PRs before
   starting: build on an open PR's branch rather than beside it. **Push only
-  when the owner says so** (they collect fixes first).
+  when the owner says so** (they collect fixes first). The owner keeps
+  working on branch `ccr-32eee641-m96r46` (fast-forwarded to main after
+  #28); 0.98 / 0.45 is committed there, not pushed.
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
   px inside the app (a 735 px tall call view), drawn edge to edge under
   the status and navigation bars. Family test phones too; an iPad on the
@@ -1169,6 +1171,45 @@ and the automatic enable/disable rules backfired.
   a stopped microphone replaced by `micPolicy` with the chip Ready; the
   plain-voice fallback rebuilt within a second and heard by Bob (it was
   silent before the raw-track fix).
+
+**More room for Pulse, compact chat, received photos kept (Wi-Fi 0.98, 5G
+0.45).** From the owner's S23 screenshots on build 91 (Hands-free, chat):
+- `#viewLive .readout` (only `#liveBanner`, "MIC LIVE") is never shown:
+  it took ~50 px in Hands-free. Live shows on the chip, the talk button,
+  the own circle and the header dot.
+- The 0.92 rule `#viewLive:has(.replay-row .replay-chip:not([hidden]))
+  .linkline { display: none }` hid the link line (and the chip) whenever a
+  replay existed; overridden to `display: flex` (the replay row is hidden
+  since 0.97).
+- Chat (`renderChat`): `.st-msg` is inline (name, text, `time.st-time`
+  "HH:MM", or "d/m HH:MM" if not today, from `chatClock`); media and
+  location rows are slim (22 px icon, 26 px buttons) with the time; rows
+  are `flex: none` so a full chat scrolls instead of squashing them.
+- Received photos/videos: on the owner's phone Meow's photos showed "Did
+  not arrive". In the app the Saver path kept no copy, so any Saver error
+  (start/append/finish) lost the file. Now `takeFile` keeps the base64
+  parts too (up to `FT_KEEP_MAX`, 25 MB), and on a Saver failure
+  `mediaSaveAgain` retries in one go from the copy; still failing →
+  state `notsaved` ("Not saved", Open, Retry; the error in the button's
+  title and in Sound's last event via `soundLog`). The cause of the
+  original Saver failure is not known yet: ask the owner for Sound's
+  health line after it happens.
+- **Photos from Safari (iPhone) never arrived** (Android → Safari did):
+  `FT_CHUNK` was 48 KB, about 65.6 KB once base64 in JSON, and Safari's
+  data channel `send` throws at 64 KB; the throw was swallowed, so only
+  `fstart`/`fend` arrived. Now `FT_CHUNK` is 16 KB, `sendCtl`/`sendTo`
+  return whether they sent and `sendAll` how many links took it,
+  `sendMedia` marks the item failed when a piece reaches nobody, and
+  `takeFile` treats `got < size` at `fend` as failed (incomplete). Tested
+  with a send patched to throw at 64 KB (Safari's behaviour): 900 KB
+  arrived whole. `heicToJpeg` turns a HEIC pick into JPEG (canvas) before
+  sending. Rule: keep data-channel messages under 64 KB.
+- **Pulse big** (`pulseBig`, `setPulseBig`, `#btnPulseSize` ⤢/⤡ at the end
+  of `.stage-tabs`): `#viewLive.pulse-big` hides the console; Pulse takes
+  the room (251 → 493 px on the owner's phone). `morseScreen()` is true
+  while big, so the middle button talks; a swipe up on it makes Pulse
+  normal (instead of the Morse screen). Landscape: the columns become
+  0.55 / 1.45. Not kept between calls; hidden on the Morse screen.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The
