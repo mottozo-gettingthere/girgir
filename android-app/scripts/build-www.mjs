@@ -18,6 +18,7 @@ for (const f of files) cpSync(join(site, f), join(www, f));
 cpSync(join(site, 'vendor'), join(www, 'vendor'), { recursive: true });
 cpSync(join(site, 'cell'), join(www, 'cell'), { recursive: true });
 cpSync(join(app, 'native.js'), join(www, 'native.js'));
+cpSync(join(app, 'native-voice.js'), join(www, 'native-voice.js'));
 
 function inject(page, src) {
   const p = join(www, page);
@@ -26,11 +27,14 @@ function inject(page, src) {
   if (!html.includes(tag)) throw new Error(page + ': no charset tag to load native.js after');
   writeFileSync(p, html.replace(tag, tag + '\n<script src="' + src + '"></script>'));
 }
+// native-voice.js first, so native.js lands before it (each goes right after the charset tag).
+inject('index.html', 'native-voice.js');
+inject('cell/index.html', '../native-voice.js');
 inject('index.html', 'native.js');
 inject('cell/index.html', '../native.js');
 
 const wifi = JSON.parse(readFileSync(join(site, 'version.json'), 'utf8')).version;
 const cell = JSON.parse(readFileSync(join(site, 'cell', 'version.json'), 'utf8')).version;
-const name = '0.' + String(wifi).padStart(2, '0') + '-5g0.' + String(cell).padStart(2, '0');
+const name = (wifi >= 100 ? (wifi / 100).toFixed(2) : '0.' + String(wifi).padStart(2, '0')) + '-5g0.' + String(cell).padStart(2, '0');
 writeFileSync(join(app, 'version-name.txt'), name + '\n');
 console.log('www ready:', name, existsSync(join(www, 'cell', 'index.html')) ? '(both modes)' : '');

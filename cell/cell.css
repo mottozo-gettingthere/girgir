@@ -2307,3 +2307,49 @@ body.typing #viewLive .pm-face { width: 34px; height: 34px; font-size: 12px; }
 .tc-bar i { display: block; height: 100%; width: 100%; background: var(--rx); transition-property: width; transition-timing-function: linear; }
 #friendsRowW { margin-top: 4px; }
 .timed-sheet .help-foot .btn { flex: none; height: auto; min-height: 52px; padding: 12px 16px; }
+
+/* ---- Voice effects paused when conditions are poor (Wi-Fi 1.00, 5G 0.47) ---- */
+.hp-it.off { opacity: 0.35; filter: grayscale(1); }
+#voiceBtn.fx-paused .voice-face, #voiceBtn.fx-paused #voiceFace { opacity: 0.4; filter: grayscale(1); }
+#voiceBtn.fx-paused::after {
+  content: 'II'; position: absolute; top: 6px; right: 8px; font: 800 10px/1 var(--mono); letter-spacing: -1px;
+  color: var(--muted); pointer-events: none;
+}
+
+/* ----- The load light and the log (Wi-Fi 1.00, 5G 0.47) ----- */
+.load-light { display: inline-flex; align-items: center; gap: 3px; flex: none; padding: 3px 8px 3px 6px; border-radius: 999px; border: 1px solid var(--line, #24343a); background: transparent; color: var(--muted); font: 600 10px/1 var(--mono, ui-monospace, monospace); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+.load-light i { width: 6px; height: 6px; border-radius: 50%; background: #2a3a3f; transition: background .3s, box-shadow .3s; }
+.load-light b { margin-left: 3px; font-weight: 600; }
+.load-light[data-l="0"] i:nth-child(1) { background: #3ddc84; box-shadow: 0 0 6px #3ddc8499; }
+.load-light[data-l="1"] i:nth-child(2) { background: #ffb020; box-shadow: 0 0 6px #ffb02099; }
+.load-light[data-l="1"] b { color: #ffb020; }
+.load-light[data-l="2"] i:nth-child(3) { background: #ff5a4f; box-shadow: 0 0 6px #ff5a4f99; }
+.load-light[data-l="2"] b { color: #ff5a4f; }
+@media (max-width: 379px) { .load-light b { display: none; } .load-light { padding: 4px 6px; } }
+.snd-log { display: flex; gap: 8px; margin-top: 8px; }
+
+/* ----- Slim timed card in Pulse's look (Wi-Fi 1.00, 5G 0.47) ----- */
+.timed-sheet.tc-slim { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; align-items: flex-end; padding-bottom: calc(var(--deck, 82px) + 22px + env(safe-area-inset-bottom)); }
+.timed-sheet.tc-slim .sheet-card { pointer-events: auto; display: grid; grid-template-columns: 1fr auto auto; grid-template-rows: auto auto; align-items: center; column-gap: 8px; row-gap: 0; width: min(380px, calc(100% - 24px)); margin: 0 auto; padding: 10px 10px 12px 14px; border-radius: 16px; background: #0d1417; border: 1px solid #23363a; box-shadow: 0 10px 30px #000c, 0 0 24px #3ddcc41f; animation: tcSlimIn .22s ease-out; }
+.timed-sheet.tc-slim .sheet-head { display: contents; }
+.timed-sheet.tc-slim .icon-btn { display: none; }
+.timed-sheet.tc-slim .ask-title { grid-column: 1; grid-row: 1; margin: 0; font: 700 11px/1.2 var(--mono, ui-monospace, monospace); letter-spacing: .16em; text-transform: uppercase; color: #ffb020; }
+.timed-sheet.tc-slim .snd-hint { grid-column: 1; grid-row: 2; margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.timed-sheet.tc-slim .help-foot { display: contents; }
+.timed-sheet.tc-slim .help-foot .btn { grid-row: 1 / span 2; width: auto; min-height: 40px; height: 40px; padding: 0 14px; font-size: 13px; border-radius: 12px; }
+.timed-sheet.tc-slim .tc-bar { height: 2px; background: transparent; }
+.timed-sheet.tc-slim .tc-bar i { background: linear-gradient(90deg, #3ddcc4, #ffb020); }
+@keyframes tcSlimIn { from { transform: translateY(14px); opacity: 0; } }
+
+/* ----- On a phone call (Wi-Fi 1.00, 5G 0.47) ----- */
+.pp-call { position: absolute; top: -4px; left: -4px; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; background: #0d1417; border: 1px solid #ffb020; box-shadow: 0 0 8px #ffb02066; z-index: 3; }
+
+/* ----- Hands-free and muted (Wi-Fi 1.00, 5G 0.47) ----- */
+.pp.hf-muted { opacity: 0.42; filter: grayscale(0.7); transition: opacity .25s, filter .25s; }
+
+/* ----- Chat filter and links (Wi-Fi 1.00, 5G 0.47) ----- */
+.chat-filter { flex: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 0 6px; }
+.chat-filter::-webkit-scrollbar { display: none; }
+.cf-chip { flex: none; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid #23363a; background: transparent; color: var(--muted); font: 600 10px/1 var(--mono, ui-monospace, monospace); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+.cf-chip[aria-pressed="true"] { border-color: #3ddcc4aa; color: #b8fff4; background: #3ddcc41f; box-shadow: 0 0 10px #3ddcc433; }
+.st-msg a.st-link { color: #5fe0cf; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }

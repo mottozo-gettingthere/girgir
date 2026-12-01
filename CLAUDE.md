@@ -109,16 +109,26 @@ Rules between them:
 
 ## Now (1 December 2026): read this first
 
-- **Released:** build 92 (`android-0.98-5g0.45-92`, 1 December 2026); the
-  website is on No internet 0.98 / Internet 0.45. Merges are merge commits
+- **Released:** build 93 (`android-0.99-5g0.46-93`, 1 December 2026); the
+  website is on No internet 0.99 / Internet 0.46. Merges are merge commits
   pushed to main from the owner's Mac (its token can push code, not use
   the PR buttons). PR #24 (Mac session) is already included; leave it open
   unless the owner says to close it. **Push only when the owner says so**
   (they collect fixes first). Work continues on branch
-  `ccr-32eee641-m96r46`; 0.99 / 0.46 is committed there, not pushed.
+  `ccr-32eee641-m96r46`. Next version: 1.00 / 0.47 (or bump as the owner
+  prefers; `APP_VERSION` 99 shows "0.99").
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.
+- **Test builds:** the Mac's GitHub token cannot change workflow files
+  (`workflow` scope missing: a push touching `.github/workflows/` is refused),
+  so the build only runs on main (a release) or by hand: Actions → "Android
+  app" → Run workflow → pick the branch (an APK artifact in a zip, no release,
+  kept 14 days). A planned change (not pushed): publish working-branch builds
+  as pre-releases (`/releases/latest` skips them, so no phone is offered one);
+  it needs a token with `workflow` scope or a cloud session.
+- **Version now 1.00 / 0.47** (`APP_VERSION` 100 / 47, `version.json`,
+  caches `girgir-v100` / `girgir5g-v47`).
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
   px inside the app (a 735 px tall call view), drawn edge to edge under
   the status and navigation bars. Family test phones too; an iPad on the
@@ -1357,6 +1367,236 @@ and the automatic enable/disable rules backfired.
     Join). The friend link stays saved. Tested with two phones.
 - Group rows on the start screen have no 🌐/📡 button any more (owner): the
   Wi-Fi only switch is in the group card (`#grpViaTog`).
+
+**Voice link tuned, effects only when safe (Wi-Fi 1.00, 5G 0.47; not
+released yet).** The owner: calls must feel smooth and lag-free; effects
+are for fun and must never spoil the call.
+- `tuneLinks()` (both `app.js`) wraps `RTCPeerConnection.prototype.
+  setLocalDescription`: every offer and answer gets Opus `useinbandfec=1`
+  (packet-loss repair) and `usedtx=1` (silence-saving: 16 packets in 3 s of
+  silence instead of about 150) via `opusTune`; after it, and after every
+  `replaceTrack`, audio senders get `priority` and `networkPriority`
+  `high` (`voicePriority`), which Chrome turns into DSCP "expedited" so
+  Wi-Fi routers queue voice first. Verified on both phones' descriptions
+  and sender parameters. Packet loss could not be simulated here (Chrome's
+  WebRTC-FakeNetworkSendConfig trial has no effect; dummynet needs admin).
+- Already true, checked: the straight voice has no effect chain (`setVoice`
+  wires the level node straight to the output), relay details are fetched
+  at page load and kept 4 h (`refreshRelay`).
+- **Effects rule** (`fxCheck`, from `healthCheck`, every 4 s): battery saver,
+  battery 20% or less (not charging), a heavy load (the load light, below;
+  the owner: effects for any number of people while the phone copes), or a weak link
+  (any link with round trip over 300 ms or over 8% lost; `fxLinkWeak` reads
+  every link's stats) → `fxBlock` (two bad checks to pause, three good to
+  resume): the chosen effect is kept but the voice goes out straight
+  (`setVoice` skips `buildVoice`), the voice button greys with a pause
+  mark (`.fx-paused`), the effects in the hold strip are greyed (`.hp-it.off`),
+  and `prof.voice` says straight. Tested: paused on a weak link, still heard,
+  back when good.
+- **Load light** (`loadCheck`, from `healthCheck`; `#loadLight` on the link
+  line, three dots green Easy / amber Busy / red Heavy, tap for the reasons):
+  a score of what runs at once (links 1 each, others talking 3 each, you
+  talking 1, a voice effect 2 or 3 for slow-mo and scary, a replay 1, a song
+  2, REC 1, in the background 2; 10 = Busy, 16 = Heavy) and the page's
+  clock lag (`loadLagProbe`, a 500 ms tick during a call; over 80 ms Busy,
+  over 200 Heavy). Heavy pauses the voice effect (`fxBlock` "phone busy")
+  and replay recordings (`replayRecOk`, which no longer caps at six others).
+  The owner's wish: a traffic light for how much sound and work runs at once,
+  so Girgir does not overuse the phone in front or in the background.
+- **Log** (`glog(kind, what)`, `glogText()`): the last 300 lines in
+  `localStorage` `girgir-log` (shared by both pages, in `SHARED_KEEP_KEYS`):
+  page opened, channel up/down, microphone states, sound repairs
+  (`soundLog`), load changes, effects paused/back, phone calls, leaving and
+  returning to the screen, uncaught errors. No messages or what was said.
+  Sound card: 📋 Copy log, 📤 Share log (the phone's share sheet). Ask the
+  owner for it when something goes wrong on a real phone.
+- **Clear voice before low delay** (owner): Opus `maxaveragebitrate=40000`
+  in `opusTune`; on a weak link (`fxLinkWeak`, checked every 4 s in
+  `fxCheck`) `voiceBuffer(true)` sets every incoming audio receiver's
+  `jitterBufferTarget` to 220 ms (fewer gaps, a little more delay), back to
+  `null` when good. Verified on both descriptions and the receivers.
+- **After a phone call** (owner: a prompt, sleek, in Pulse's feel): Girgir is
+  held during the call as before; when it ends, a slim timed card above the
+  call bar (`timedCard(…, slim)`, `.tc-slim`: amber mono title, Keep going /
+  End, a teal-amber time line, no dimmed backdrop) "Back on Girgir · Phone
+  call over"; nothing chosen = keep going (6 s), End hangs up.
+- Fixed: `saverCheck` with `callStartedAt` 0 counted as a 10-minute call.
+- Version 100 shows as **1.00** (`verText`, and the release name in
+  `build-www.mjs`).
+- Test note: headless Chrome reports this Mac's real battery; set
+  `myBattery = { lvl: 90, chg: true }` in tests, or the saver and the
+  effects rule switch on. Measure sound with `totalAudioEnergy` deltas
+  (the fake microphone beeps, so one `audioLevel` sample can read 0).
+
+**Planned next, as agreed (1 December):** calls like WhatsApp for friends only
+(Firebase wake-up push, Android's calling system: ring and Accept on the lock
+screen, Bluetooth and car buttons, hold for phone calls; 30 s then missed
+call; follows Silent / Do Not Disturb like WhatsApp; "Ring the group" with a
+gentle, changeable tone); a Notifications section in Settings (floating
+button, background, sounds, invites and messages from outside the current
+call); a clean minimal call screen with a way into the full Girgir tools;
+Wi-Fi Direct / Wi-Fi Aware as a No internet way to connect. Later: iPhone
+CallKit.
+
+**Native voice engine, step 1 built (not yet compiled or on a phone).**
+- `VoicePlugin.java` (`Capacitor.Plugins.Voice`, registered in
+  `MainActivity`): Google's WebRTC from `io.getstream:stream-webrtc-android:1.3.10`
+  (`app/build.gradle`). One `PeerConnectionFactory` with
+  `JavaAudioDeviceModule` (VOICE_COMMUNICATION source, hardware echo and noise
+  cancelling), one microphone track shared by every link and enabled only while
+  talking (`talk`), links by the page's id: `create` (ice servers), `createOffer`
+  (`iceRestart`), `createAnswer`, `setLocal` (answers with the current local
+  description, gathering state and a round number `seq`), `setRemote`,
+  `dcCreate`/`dcSend`/`dcClose` (text data channels), `incoming` (mute, volume),
+  `bitrate` (max bitrate, network priority high), `stats`, `close`. Events:
+  state, gather (with seq and the full sdp when complete), track, dcnew, dcstate,
+  dcmsg. Call audio mode while any link is up, loudspeaker unless a headset or
+  Bluetooth is there.
+- `android-app/native-voice.js` (copied and loaded right after `native.js` on
+  both pages by `build-www.mjs`): when `girgir-native-voice` is '1' and the
+  Voice plugin exists on Android, `window.RTCPeerConnection` becomes a
+  stand-in (`NPC`, data channels `NDC`, senders, receivers, getStats mapped
+  to candidate-pair / inbound-rtp / media-source), so the pages run unchanged.
+  The page's microphone is a silent stand-in (the real `getUserMedia` is called
+  once for Android's permission); incoming sound plays in the engine.
+  `window.girgirNativeVoice` {talk, incoming}; the pages call it from `setLive`
+  and `setIncomingMuted`, skip `watchMic`, and the effects rule pauses effects
+  ("new voice engine"). Engine events go to the log (`engine:`).
+- Settings (native.js, "Talk without opening Girgir" box): **🧪 New voice engine
+  (test)**, `#togNativeVoice`, shown when the plugin answers; switching ends the
+  call and reloads the page.
+- Tested in Chrome with a mock Voice plugin built on Chrome's WebRTC (`nv.mjs` in
+  the scratchpad): link-up through the stand-in, Bob heard Ann, Ann heard Bob,
+  data channel messages, stats, effects paused, End closed the engine's links.
+  Not tested: the Java itself (no Android SDK on the Mac; GitHub's build compiles
+  it), real microphone in the background, audio routing.
+- Not yet in the engine: own-circle and remote level rings (the page's analysers
+  read the silent stand-ins; talking still shows from the data channel), Replay
+  recordings, REC, the mic test, voice effects, the volume slider.
+
+**Native voice engine sooner (owner, 1 December), before the calls work.**
+Android first: the voice (and, the owner wants, chat, photos and games too)
+moves from the page's WebRTC into the app's own code (Google's WebRTC
+library, still compatible with the website and iPhones; the Worker and
+invites unchanged); the page stays the screen and talks to a native plugin.
+A "New voice engine (test)" switch in Settings, visible to everyone. Steps:
+plain voice in a 1-on-1 (screen locked, background), groups, then calls
+(ConnectionService, Firebase), then effects. Priority: background
+microphone, then battery, then delay; good-quality plain voice matters most,
+effects come last (fetched on first use of the voice button, with a loading
+animation, at a quiet moment). Test phones: the owner's main Android phone
+and the S23 Ultra; the iPad (Xcode, no CallKit) for iOS; iPad / Mac for the
+website. The website may fall behind the app ("quality over features").
+- **Clean call screen** (owner): minimal, in Pulse's look with the 3D voice
+  ridge; the full Girgir tools open with a swipe up, with a visible hint,
+  never using the very bottom of the screen (the phone's own gestures).
+  Prototypes A Ridge, B Halo, C Deck:
+  https://claude.ai/artifact/LBMK9FeisbmKro23H431Gp
+- **Clean call screen, the owner's pick (1 December): "Your mix"** on the
+  prototype canvas (Mix.dc.html): B's calm look, the circles on a flat strip
+  (expands with +N past five), C's 3D ridge with "BOB · 0:04" and "42 MS" just
+  under it (not over it), the gradient bar, a full-width short PTT | HANDS-FREE
+  "hologram" toggle, A's up arrow over "PULSE · PING · GAMES". Revised: B's
+  three round keys Mute · Speaker · End; no big talk button in hands-free;
+  choosing PTT drops a full-width "HOLD TO TALK" bar (76 px at 390 wide, the
+  strip's width) between the toggle and the keys. One fluid layout scaled by
+  min(w/390, h/760) (0.74-1.15); the ridge takes the height left; circles as
+  many as fit, then +N; landscape and anything 600 px or wider is two columns
+  (circles, ridge, info | toggle, PTT bar, keys, hint). Canvas boards: Mix
+  (hands-free, tap PTT), MixPtt, MixTiny 320 × 568, MixLand 844 × 390,
+  MixFold 720 × 860. **Approved by the owner (1 December)**, with: on an open
+  foldable (wide portrait) the header and circles strip span both columns,
+  centred; the keys are Mute · **End in the middle** (so neither left- nor
+  right-handed people hit it by mistake) · Speaker; Speaker opens a small
+  "Plays through" chooser (tap: a pop-up that closes on a pick; hold and
+  slide: the strip, like the voice button); a hands-free mute dims your
+  circle for everyone. Build it after the native engine's test build.
+- **Chat filter** (built, both pages): `#chatFilter` chips over Pulse's chat
+  (All · Text · Media · Links · Places; only kinds present, hidden with fewer than
+  two), `chatFilter` for this call, `chatKinds`; web addresses in messages are
+  links (`chatTextNode`, http/https only, `.st-link`).
+- **DM inbox (owner's idea, 1 December; prototype only):** an Inbox on the start
+  screen under the friends' circles: one row per friend with the last thing
+  shared, the time and an unread count, filter chips (All · New · Media · Links ·
+  Places); a tap links that 1-on-1 and opens Pulse big on Chat with the same
+  filter chips (photos as a grid, links, a map card, voice notes), Mute · End and
+  "back to voice". Canvas boards Inbox and DmChat. Open questions before
+  building: messages today only travel while both are linked and are forgotten
+  at End; an inbox needs (1) the chat kept on the phone per friend and (2) a way
+  to leave a message for someone not linked (the meeting point keeps only the
+  latest note per sender; it would need a small store of sealed text notes;
+  photos only phone to phone).
+- **DM decisions (owner, 1 December):**
+  - History kept on the phone 30 days by default; at 30 days a short prompt
+    asks; chat settings offer keep 30 days / forever / archive / compact /
+    export.
+  - Unread DMs: a number badge on the friend's circle on the start screen.
+  - Opening a DM opens the chat only; the voice links on a deliberate act:
+    three taps (like a nudge), holding about 3 s (like the hold-ping), or a
+    swipe left/right to confirm. Never by accident.
+  - Inbox rows for 1-on-1 friends only (groups later, with mentions).
+  - Messages while not linked: yes, through the meeting point (sealed text
+    only), with an adjustable notification. Default off; asked the first time
+    you add a friend (a timed card; skipped or ignored = off).
+- **After the native engine (owner, 1 December):** on the minimal call screen,
+  faint left and right arrows beside the voice ridge: swiping changes the
+  picture (a second equalizer style now) and leads to other tools; Live
+  transcribe shown as "coming soon", using the phone's own on-device speech
+  recognition (Android 13+ `SpeechRecognizer.createOnDeviceSpeechRecognizer`;
+  iOS `SFSpeechRecognizer` with on-device requests), nothing sent out.
+  Other on-phone tools suggested to the owner: on-device translation (ML Kit),
+  text to speech (read chat aloud), raise to ear (proximity sensor switches to
+  the earpiece), shake to ping, the torch for Morse light, haptic Morse, and
+  on-device AI summaries where the phone has it (Gemini Nano / Apple
+  Intelligence).
+- **On-phone tools approved (owner, 1 December)**: live translate, read
+  aloud, raise to ear, shake to ping, Morse by torch, Morse you can feel,
+  "What did I miss?" (on-phone AI where the phone has it), live transcribe
+  (soon). Rules: off by default; each offered once at the moment it would help
+  (a timed card, ignored or skipped = off, nothing happens); never while anyone
+  talks; at most one such card per call; turned on inside Girgir without leaving
+  the app wherever Android allows (torch, sensors, speech and text to speech
+  need no extra permission; notifications use Android's own pop-up over
+  Girgir; only "Appear on top" needs Android's settings screen). The moments
+  are on the canvas board "When each tool is offered" (Moments.dc.html).
+- **Settings in tabs (prototype, Settings.dc.html):** a bottom sheet with a
+  grabber, six tabs with a sliding pill: You (name, mood/status/bio, friend
+  requests, show battery / network / phone call), Sound (plays through,
+  cleaner, half duplex, roger beep, ping sound, ringtone, vibration), Alerts
+  (floating button, messages from outside the call, messages while not linked,
+  invites), Data (data saver, long range, battery saver, keep screen on,
+  replay), Tools (the on-phone tools), More (keep chats, share the log, new
+  voice engine (test), about). One row each: icon, name, one short line, a
+  switch or value. Not built yet.
+- The Internet page's old long range switch (`togRange`, 12 kbps) was also
+  labelled "Data saver"; renamed "Long range" like the Wi-Fi page, so the new
+  Data saver (20 kbps) is the only one with that name.
+- **Quick actions from the start screen (owner, 1 December; planned):** on a
+  friend's circle or a group row: tap = open (link up); hold = a small strip
+  (like the voice button's): Call (rings, see calls), Ping, Nudge. A ping or
+  nudge to someone whose Girgir is closed needs the same wake-up push as calls
+  (Firebase); without it, it only reaches phones with Girgir open. Build with
+  the calls work.
+- **Hands-free mute dims the circle** (built): `prof.mu` (hands-free and
+  muted) → `.pp.hf-muted` (opacity 0.42, grey), on your phone and the others';
+  sent on every mute change and mode change.
+- **Ringtones** (owner): five of Girgir's own, cyberpunk / futuristic, one of them
+  gentle and one high alert.
+- **Show when I'm on a phone call** (Settings, `girgir-show-call`, default off):
+  `prof.ph` → a 📞 on your circle (`.pp-call`) while a phone call holds Girgir.
+- **Data saver** (Settings, `girgir-datasaver`, default off): voice at 20 kbps
+  (`SAVER_BPS`, through `rangeBps` / `capBitrate` / `extraBitrate`). Normal is
+  now 40 kbps (`NORMAL_BPS`). **The Internet page had long range (12 kbps) on by
+  default since 0.57**, so every internet call was thin; `DEFAULT_LONG` is now
+  false there (the owner: clearest voice first).
+- **Girgir calls** (owner's answers): answering opens Hands-free, like a
+  normal call; Bluetooth headset and car buttons answer and hang up; a
+  normal phone call holds Girgir, then the slim "Back on Girgir" card (above);
+  on weak mobile data the clearest voice wins over the least delay.
+- **Notifications from outside the current call:** both a quiet banner in
+  Girgir and a phone notification; the first time each happens, a short
+  card offers to turn it off on the spot; both switches also in Settings →
+  Notifications.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The
