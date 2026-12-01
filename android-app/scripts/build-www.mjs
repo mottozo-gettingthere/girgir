@@ -31,6 +31,6 @@ inject('cell/index.html', '../native.js');
 
 const wifi = JSON.parse(readFileSync(join(site, 'version.json'), 'utf8')).version;
 const cell = JSON.parse(readFileSync(join(site, 'cell', 'version.json'), 'utf8')).version;
-const name = '0.' + String(wifi).padStart(2, '0') + '-5g0.' + String(cell).padStart(2, '0');
+const name = (wifi >= 100 ? (wifi / 100).toFixed(2) : '0.' + String(wifi).padStart(2, '0')) + '-5g0.' + String(cell).padStart(2, '0');
 writeFileSync(join(app, 'version-name.txt'), name + '\n');
 console.log('www ready:', name, existsSync(join(www, 'cell', 'index.html')) ? '(both modes)' : '');

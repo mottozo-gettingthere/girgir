@@ -3172,3 +3172,11 @@ body.typing #viewLive .pm-face { width: 34px; height: 34px; font-size: 12px; }
 .tc-bar i { display: block; height: 100%; width: 100%; background: var(--rx); transition-property: width; transition-timing-function: linear; }
 #friendsRowW { margin-top: 4px; }
 .timed-sheet .help-foot .btn { flex: none; height: auto; min-height: 52px; padding: 12px 16px; }
+
+/* ---- Voice effects paused when conditions are poor (Wi-Fi 1.00, 5G 0.47) ---- */
+.hp-it.off { opacity: 0.35; filter: grayscale(1); }
+#voiceBtn.fx-paused .voice-face, #voiceBtn.fx-paused #voiceFace { opacity: 0.4; filter: grayscale(1); }
+#voiceBtn.fx-paused::after {
+  content: 'II'; position: absolute; top: 6px; right: 8px; font: 800 10px/1 var(--mono); letter-spacing: -1px;
+  color: var(--muted); pointer-events: none;
+}

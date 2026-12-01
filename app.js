@@ -20,7 +20,7 @@ const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
    45 is offered 46 exactly as before. */
-function verText(n) { return '0.' + String(n).padStart(2, '0'); }
+function verText(n) { return n >= 100 ? (n / 100).toFixed(2) : '0.' + String(n).padStart(2, '0'); }
 
 const REMEMBER_SETTINGS = false;
 const INSTALLED_KEY = 'girgir-installed';
@@ -1404,11 +1404,134 @@ function updateVoiceBtn() {
   [...dots.children].forEach((d, i) => d.classList.toggle('on', VOICES[i].id === v.id));
   ui.voice.setAttribute('aria-label', 'Voice: ' + v.name + ' (' + (VOICES.indexOf(v) + 1) + ' of ' + VOICES.length + '). Tap for the next voice, hold to pick one');
   ui.voice.setAttribute('aria-pressed', String(voice !== 'off'));
+  ui.voice.classList.toggle('fx-paused', !!fxBlock && voice !== 'off');
+  ui.voice.title = fxBlock && voice !== 'off' ? 'Voice effect paused: ' + fxBlock + '. It comes back by itself.' : '';
   if (typeof paintNormal === 'function') paintNormal();
   if (typeof sendProfile === 'function' && channelUp) { sendProfile(); renderGroup(); }
   ui.voice.classList.toggle('on', voice !== 'off');
   if (vrReady) paintVoiceRing();
 }
+
+/* ----- The voice link, tuned (Wi-Fi 1.00, 5G 0.47) -----
+   Every link this page makes goes through here:
+   - Opus with in-band repair (FEC: a lost packet is rebuilt from the next
+     one) and silence-saving (DTX: almost nothing is sent between words,
+     which saves battery and data and leaves room for the voice);
+   - the voice marked as high priority, so the phone marks its packets as
+     voice (DSCP "expedited") and Wi-Fi routers send them ahead of video and
+     downloads (WMM voice queue). */
+function opusTune(sdp) {
+  const m = /a=rtpmap:(\d+) opus\/48000/i.exec(sdp);
+  if (!m) return sdp;
+  const pt = m[1];
+  const re = new RegExp('a=fmtp:' + pt + ' ([^\\r\\n]*)');
+  const want = { useinbandfec: '1', usedtx: '1' };
+  if (re.test(sdp)) {
+    return sdp.replace(re, (all, params) => {
+      const p = {};
+      params.split(';').map(s => s.trim()).filter(Boolean).forEach(kv => { const [k, v] = kv.split('='); p[k] = v; });
+      Object.assign(p, want);
+      return 'a=fmtp:' + pt + ' ' + Object.keys(p).map(k => p[k] === undefined ? k : k + '=' + p[k]).join(';');
+    });
+  }
+  return sdp.replace(m[0], m[0] + '\r\na=fmtp:' + pt + ' useinbandfec=1;usedtx=1');
+}
+function voicePriority(pcx) {
+  try {
+    pcx.getSenders().forEach(s => {
+      if (!s.track || s.track.kind !== 'audio' || !s.getParameters || !s.setParameters) return;
+      const prm = s.getParameters();
+      if (!prm.encodings || !prm.encodings.length) return;
+      if (prm.encodings.every(e => e.networkPriority === 'high' && e.priority === 'high')) return;
+      prm.encodings.forEach(e => { e.priority = 'high'; e.networkPriority = 'high'; });
+      s.setParameters(prm).catch(() => {});
+    });
+  } catch (e) { /* not supported here */ }
+}
+(function tuneLinks() {
+  const P = window.RTCPeerConnection && window.RTCPeerConnection.prototype;
+  if (!P || P.__girgirTuned) return;
+  P.__girgirTuned = true;
+  const setLocal = P.setLocalDescription;
+  P.setLocalDescription = function (d) {
+    const pcx = this;
+    let args = arguments;
+    if (d && typeof d.sdp === 'string' && (d.type === 'offer' || d.type === 'answer')) {
+      try { args = [{ type: d.type, sdp: opusTune(d.sdp) }]; } catch (e) { /* keep as is */ }
+    }
+    const r = setLocal.apply(pcx, args);
+    if (r && r.then) r.then(() => voicePriority(pcx), () => {});
+    return r;
+  };
+  const replace = window.RTCRtpSender && window.RTCRtpSender.prototype.replaceTrack;
+  if (replace) window.RTCRtpSender.prototype.replaceTrack = function () {
+    const s = this;
+    return replace.apply(s, arguments).then(v => {
+      try {
+        if (s.track && s.track.kind === 'audio') {
+          const prm = s.getParameters();
+          if (prm.encodings && prm.encodings.length && !prm.encodings.every(e => e.networkPriority === 'high')) {
+            prm.encodings.forEach(e => { e.priority = 'high'; e.networkPriority = 'high'; });
+            s.setParameters(prm).catch(() => {});
+          }
+        }
+      } catch (e) { /* not supported */ }
+      return v;
+    });
+  };
+})();
+
+/* ----- Voice effects only when they cannot spoil the call (1.00 / 0.47) -----
+   Effects are for fun; talking comes first. While the battery saver is on,
+   the battery is low, the link is weak (round trip over 300 ms or more than
+   8% of the sound lost) or the group is big (over four others), the effects
+   are greyed out and your voice goes out straight; the one you picked comes
+   back by itself when things are good again. Checked every 4 s in a call;
+   two bad checks to pause, three good ones to resume, so it never flickers. */
+var fxBlock = '', fxBad = 0, fxGood = 0, fxTick = 0;
+const fxLoss = new WeakMap();
+async function fxLinkWeak() {
+  const pcs = [];
+  if (typeof pc !== 'undefined' && pc) pcs.push(pc);
+  if (typeof extras !== 'undefined') extras.forEach(x => { if (x.pc) pcs.push(x.pc); });
+  let weak = false;
+  for (const p of pcs) {
+    try {
+      const rep = await p.getStats();
+      let rtt = null, lost = null, recv = null;
+      rep.forEach(r => {
+        if (r.type === 'candidate-pair' && r.state === 'succeeded' && (r.nominated || r.selected) && typeof r.currentRoundTripTime === 'number') rtt = r.currentRoundTripTime * 1000;
+        if (r.type === 'inbound-rtp' && r.kind === 'audio') { lost = r.packetsLost; recv = r.packetsReceived; }
+      });
+      let loss = 0;
+      const last = fxLoss.get(p);
+      if (lost != null && recv != null) {
+        if (last) { const dL = Math.max(0, lost - last.l), dR = Math.max(0, recv - last.r); if (dL + dR > 50) loss = dL / (dL + dR); }
+        fxLoss.set(p, { l: lost, r: recv });
+      }
+      if ((rtt != null && rtt > 300) || loss > 0.08) weak = true;
+    } catch (e) { /* closed */ }
+  }
+  return weak;
+}
+async function fxCheck() {
+  if (++fxTick % 2) return;
+  let why = '';
+  const batt = typeof myBattery !== 'undefined' && myBattery;
+  if (document.body.classList.contains('saver')) why = 'battery saver';
+  else if (batt && batt.lvl <= 20 && !batt.chg) why = 'low battery';
+  else if (typeof joinedExtras === 'function' && joinedExtras().length > 4) why = 'big group';
+  else if (await fxLinkWeak()) why = 'weak connection';
+  if (why) { fxGood = 0; if (++fxBad < 2 && !fxBlock) return; }
+  else { fxBad = 0; if (fxBlock && ++fxGood < 3) return; }
+  if (why === fxBlock) return;
+  fxBlock = why;
+  document.body.classList.toggle('fx-block', !!why);
+  setVoice(voice);
+  if (typeof sendProfileSoon === 'function') sendProfileSoon();
+}
+function fxReset() { fxBlock = ''; fxBad = fxGood = 0; document.body.classList.remove('fx-block'); }
+document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) fxReset(); });
 
 function setVoice(id) {
   voice = id;
@@ -1425,7 +1548,7 @@ function setVoice(id) {
   clearTimeout(slowTailT);
 
   let head = micGainNode;
-  if (id !== 'off') {
+  if (id !== 'off' && !fxBlock) {
     const built = buildVoice(actx, id);
     if (built) {
       micGainNode.connect(built.input);
@@ -1687,7 +1810,8 @@ function deadAnalyser(an) {
 var saverPref = prefGet('girgir-saver', '1') === '1', saverOn = false, callStartedAt = 0;
 function saverCheck() {
   const low = myBattery && myBattery.lvl <= 30 && !myBattery.chg;
-  const on = saverPref && channelUp && (Date.now() - callStartedAt > 600000 || !!low);
+  if (channelUp && !callStartedAt) callStartedAt = Date.now();
+  const on = saverPref && channelUp && ((callStartedAt && Date.now() - callStartedAt > 600000) || !!low);
   if (on === saverOn) return;
   saverOn = on;
   document.body.classList.toggle('saver', on);
@@ -1719,6 +1843,7 @@ function healthCheck() {
   if (!channelUp || rebuilding) return;
   paintMicChip();
   saverCheck();
+  fxCheck();
   if (!actx || actx.state !== 'running') {
     audio();
     if (!engineDownSince) engineDownSince = Date.now();
@@ -7247,7 +7372,7 @@ function myProfile() {
     mode: mode === 'open' ? 'free' : 'ptt',
     batt: prefGet('girgir-show-batt', '0') === '1' && typeof myBattery !== 'undefined' && myBattery ? myBattery : null,
     net: prefGet('girgir-show-net', '0') === '1' ? myNetText() : '',
-    voice: voice,
+    voice: fxBlock ? 'off' : voice,
     inst: pingKind,
     mic: micOff ? 'off' : micProblem ? 'err' : 'on',
     spk: speakerOff ? 'off' : 'on',
@@ -8571,7 +8696,7 @@ function holdPick(btn, opts) {
     p.setAttribute('aria-label', opts.label);
     opts.items().forEach(it => {
       const c = document.createElement('button');
-      c.className = 'hp-it' + (it.id === opts.current() ? ' cur' : '');
+      c.className = 'hp-it' + (it.id === opts.current() ? ' cur' : '') + (it.off ? ' off' : '');
       c.dataset.id = it.id;
       c.setAttribute('role', 'option');
       c.innerHTML = '<i>' + it.face + '</i><b></b>';
@@ -8639,7 +8764,7 @@ document.addEventListener('pointerdown', e => {
 
 holdPick(ui.voice, {
   label: 'Voices',
-  items: () => VOICES.map(v => ({ id: v.id, face: v.face, name: v.id === 'off' ? 'normal' : v.name })),
+  items: () => VOICES.map(v => ({ id: v.id, face: v.face, name: v.id === 'off' ? 'normal' : v.name, off: !!fxBlock && v.id !== 'off' })),
   current: () => voice,
   tap: cycleVoice,
   pick: id => setVoice(id)

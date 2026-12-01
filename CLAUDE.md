@@ -1359,6 +1359,48 @@ and the automatic enable/disable rules backfired.
 - Group rows on the start screen have no 🌐/📡 button any more (owner): the
   Wi-Fi only switch is in the group card (`#grpViaTog`).
 
+**Voice link tuned, effects only when safe (Wi-Fi 1.00, 5G 0.47; not
+released yet).** The owner: calls must feel smooth and lag-free; effects
+are for fun and must never spoil the call.
+- `tuneLinks()` (both `app.js`) wraps `RTCPeerConnection.prototype.
+  setLocalDescription`: every offer and answer gets Opus `useinbandfec=1`
+  (packet-loss repair) and `usedtx=1` (silence-saving: 16 packets in 3 s of
+  silence instead of about 150) via `opusTune`; after it, and after every
+  `replaceTrack`, audio senders get `priority` and `networkPriority`
+  `high` (`voicePriority`), which Chrome turns into DSCP "expedited" so
+  Wi-Fi routers queue voice first. Verified on both phones' descriptions
+  and sender parameters. Packet loss could not be simulated here (Chrome's
+  WebRTC-FakeNetworkSendConfig trial has no effect; dummynet needs admin).
+- Already true, checked: the straight voice has no effect chain (`setVoice`
+  wires the level node straight to the output), relay details are fetched
+  at page load and kept 4 h (`refreshRelay`).
+- **Effects rule** (`fxCheck`, from `healthCheck`, every 4 s): battery saver,
+  battery 20% or less (not charging), more than four others, or a weak link
+  (any link with round trip over 300 ms or over 8% lost; `fxLinkWeak` reads
+  every link's stats) → `fxBlock` (two bad checks to pause, three good to
+  resume): the chosen effect is kept but the voice goes out straight
+  (`setVoice` skips `buildVoice`), the voice button greys with a pause
+  mark (`.fx-paused`), the effects in the hold strip are greyed (`.hp-it.off`),
+  and `prof.voice` says straight. Tested: paused on a weak link, still heard,
+  back when good.
+- Fixed: `saverCheck` with `callStartedAt` 0 counted as a 10-minute call.
+- Version 100 shows as **1.00** (`verText`, and the release name in
+  `build-www.mjs`).
+- Test note: headless Chrome reports this Mac's real battery; set
+  `myBattery = { lvl: 90, chg: true }` in tests, or the saver and the
+  effects rule switch on. Measure sound with `totalAudioEnergy` deltas
+  (the fake microphone beeps, so one `audioLevel` sample can read 0).
+
+**Planned next, as agreed (1 December):** calls like WhatsApp for friends only
+(Firebase wake-up push, Android's calling system: ring and Accept on the lock
+screen, Bluetooth and car buttons, hold for phone calls; 30 s then missed
+call; follows Silent / Do Not Disturb like WhatsApp; "Ring the group" with a
+gentle, changeable tone); a Notifications section in Settings (floating
+button, background, sounds, invites and messages from outside the current
+call); a clean minimal call screen with a way into the full Girgir tools;
+Wi-Fi Direct / Wi-Fi Aware as a No internet way to connect. Later: iPhone
+CallKit, a native voice engine.
+
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The
 pages are the same everywhere: the website (GitHub Pages, updated on every
