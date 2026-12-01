@@ -202,6 +202,7 @@ function show(name) {
    goes to the background (a call keeps going). */
 function goBack() {
   if (holdPickClose()) return true;
+  if (circlesOpen) { circlesOpenSet(false); return true; }
   if (vrClose && document.querySelector('.vr-pop')) { vrClose(); return true; }
   if (tourBox) { closeTour(); return true; }
   if ((callKeyer && callKeyer.closeHelp()) || (freeKeyer && freeKeyer.closeHelp())) return true;
@@ -4141,6 +4142,7 @@ function renderGroup() {
     }
     row.append(d);
   });
+  circleFold();
 }
 
 const PEOPLE_VIEW_KEY = 'girgir-people-view';
@@ -4188,8 +4190,95 @@ function updateRings() {
     }
     d.style.setProperty('--lv', lv.toFixed(2));
     d.classList.toggle('talking', on);
+    if (on) circleTalk(d);
   });
 }
+
+/* ----- Circles: the most important in one fixed row, the rest when the
+   row is opened (Wi-Fi 0.99, 5G 0.46) -----
+   The row never scrolls or shrinks. As many circles as fit are shown:
+   yours first, then whoever talked last; the last place becomes "+N", which
+   opens the whole group over the console. Someone hidden who starts talking
+   takes the place of whoever has been quiet longest (never yours), so the
+   row changes only when it has to. */
+var circleAt = {};
+var circleShown = [], circlesOpen = false;
+function circleSlots(row) {
+  const w = row.clientWidth || (row.parentNode && row.parentNode.clientWidth) || 360;
+  return Math.max(3, Math.floor((w - 24 + 8) / 70));
+}
+function circlesClose() {
+  circlesOpen = false;
+  const box = ui.groupRow && ui.groupRow.closest('.people-box');
+  if (box) box.classList.remove('open');
+  document.removeEventListener('pointerdown', circlesAway, true);
+}
+function circlesAway(e) {
+  if (e.target.closest && e.target.closest('.people-box')) return;
+  circlesClose(); circleFold();
+}
+function circlesOpenSet(on) {
+  if (!on) { circlesClose(); circleFold(); return; }
+  circlesOpen = true;
+  const box = ui.groupRow && ui.groupRow.closest('.people-box');
+  if (box) box.classList.add('open');
+  setTimeout(() => { if (circlesOpen) document.addEventListener('pointerdown', circlesAway, true); }, 0);
+  circleFold();
+}
+function circleFold() {
+  const row = ui.groupRow;
+  if (!row) return;
+  const all = [...row.querySelectorAll(':scope > .pp')];
+  let more = row.querySelector(':scope > .pp-more');
+  const k = circleSlots(row);
+  const fits = all.length <= k;
+  const room = fits ? all.length : k - 1;
+  const ids = all.map(d => d.dataset.id);
+  let keep = circleShown.filter(id => ids.includes(id));
+  const me = all.find(d => d.classList.contains('me'));
+  if (me) keep = [me.dataset.id].concat(keep.filter(id => id !== me.dataset.id));
+  const rest = ids.filter(id => !keep.includes(id)).sort((a, b) => (circleAt[b] || 0) - (circleAt[a] || 0));
+  keep = keep.concat(rest).slice(0, room);
+  circleShown = keep;
+  all.forEach(d => {
+    const i = keep.indexOf(d.dataset.id);
+    d.classList.toggle('folded', i < 0);
+    d.style.order = i < 0 ? 100 : i;
+  });
+  if (fits) { if (more) more.remove(); if (circlesOpen) circlesClose(); return; }
+  if (!more) {
+    more = document.createElement('button');
+    more.className = 'pp-more';
+    more.onclick = e => { e.stopPropagation(); circlesOpenSet(!circlesOpen); };
+    row.append(more);
+  }
+  more.style.order = circlesOpen ? 200 : 99;
+  more.innerHTML = '';
+  const face = document.createElement('span');
+  face.className = 'pm-face';
+  face.textContent = circlesOpen ? '\u25B4' : '+' + (all.length - room);
+  const name = document.createElement('span');
+  name.className = 'pm-name';
+  name.textContent = circlesOpen ? 'Less' : 'All ' + all.length;
+  more.append(face, name);
+  more.setAttribute('aria-expanded', String(circlesOpen));
+  more.setAttribute('aria-label', circlesOpen ? 'Show fewer people' : 'Show all ' + all.length + ' people');
+}
+function circleTalk(d) {
+  const id = d.dataset.id;
+  circleAt[id] = Date.now();
+  if (circlesOpen || !d.classList.contains('folded')) return;
+  const row = ui.groupRow;
+  const quiet = circleShown.filter(x => {
+    const e = [...row.querySelectorAll(':scope > .pp')].find(n => n.dataset.id === x);
+    return e && !e.classList.contains('me') && !e.classList.contains('talking');
+  });
+  if (!quiet.length) return;
+  quiet.sort((a, b) => (circleAt[a] || 0) - (circleAt[b] || 0));
+  circleShown[circleShown.indexOf(quiet[0])] = id;
+  circleFold();
+}
+window.addEventListener('resize', () => { if (ui.groupRow && !ui.groupRow.hidden) circleFold(); });
 
 /* ----- audio: one mix per link ----- */
 

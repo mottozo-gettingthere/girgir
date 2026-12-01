@@ -1250,6 +1250,18 @@ and the automatic enable/disable rules backfired.
   back. Pulse gained 10 px. Owner's-phone test style is now
   `body{padding-bottom:48px;padding-top:36px}.callbar{padding-bottom:56px}
   .callbar::before{bottom:52px}`.
+- **Circles: one fixed row, the rest when opened** (owner: every part at a
+  fixed size and ratio; the most important circles shown, the rest when
+  the section is expanded). `circleFold()` (end of `renderGroup`, and on
+  resize): as many 62 px places as fit (`circleSlots`: 4 at 360 px, 5 at
+  412), centred, never scrolling; with more people the last place is `+N`
+  (`.pp-more`), which opens every circle in a panel over the console
+  (`.people-box.open`; closed by a tap outside, the button or Back).
+  Shown: yours first, then by last talk (`circleAt`); `circleTalk` (from
+  `updateRings`) puts a hidden talker in the place of the quietest shown
+  circle (never yours), so the row changes only when it must; `+N` glows
+  while a hidden person talks. Hidden circles stay in the DOM (`.folded`),
+  so rings, badges and replay work as before. Tested with seven phones.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

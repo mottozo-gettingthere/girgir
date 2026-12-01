@@ -2201,3 +2201,35 @@ body.typing #viewLive .stage { border-bottom: 1px solid var(--line); border-radi
 }
 @media (prefers-reduced-motion: reduce) { .callbar .cb, .callbar::before, #viewLive .stage { transition: none; } }
 @media (max-width: 380px) { .callbar .cb { font-size: 9px; letter-spacing: 0; } .callbar { gap: 5px; } }
+
+/* ---- Circles: one fixed row, the rest when opened (Wi-Fi 0.99, 5G 0.46) ----
+   The row shows as many 62 px places as fit, centred, never scrolling;
+   "+N" opens every circle in a panel over the console (Pulse's look). */
+#viewLive .group-row, #viewLive.morse-on .group-row { overflow: hidden; justify-content: center; }
+#viewLive .group-row .pp:first-child, #viewLive.morse-on .group-row .pp:first-child,
+#viewLive .group-row .pp:last-child, #viewLive.morse-on .group-row .pp:last-child { margin-left: 0; margin-right: 0; }
+#viewLive .group-row .pp.folded { display: none; }
+.pp-more {
+  order: 99; width: 62px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 0; background: none; border: 0; cursor: pointer; color: var(--rx);
+}
+.pm-face {
+  width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  border: 1.5px dashed rgba(79, 182, 163, 0.6); background: #0d1417;
+  font: 700 15px/1 var(--mono); transition: box-shadow .2s ease;
+}
+.pm-name { font: 10px/1.2 var(--mono); color: var(--muted); white-space: nowrap; }
+/* Someone hidden is talking: the +N glows. */
+.group-row:has(.pp.folded.talking) .pm-face { border-style: solid; box-shadow: 0 0 0 3px rgba(79, 182, 163, 0.35), 0 0 14px rgba(79, 182, 163, 0.5); }
+#viewLive .people-box { position: relative; }
+#viewLive .people-box.open { z-index: 35; }
+#viewLive .people-box.open .group-row {
+  position: absolute; left: 0; right: 0; top: 0; height: auto; max-height: min(62vh, 430px);
+  flex-wrap: wrap; overflow-x: hidden; overflow-y: auto; row-gap: 12px; padding: 10px 12px 14px;
+  background: #0d1417; border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.65);
+}
+#viewLive .people-box.open .group-row .pp.folded { display: flex; }
+#viewLive .people-box.open .pm-face { border-style: solid; }
+body.typing #viewLive .pm-face { width: 34px; height: 34px; font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .pm-face { transition: none; } }

@@ -367,6 +367,9 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   - The call bar is now part of Pulse: one panel down to the bottom of the
     screen, with raised keys and the middle button seated in it. The panel
     glows amber while you talk and teal while someone else does.
+  - Circles stay one fixed row: you, then whoever talked last, as many as
+    fit, and "+N" for the rest. Tap it to see everyone. Someone hidden who
+    starts talking takes the quietest place.
 
 - **More room for Pulse, compact chat, received photos kept** (Wi-Fi 0.98,
   5G 0.45):
