@@ -1495,7 +1495,16 @@ website. The website may fall behind the app ("quality over features").
   many as fit, then +N; landscape and anything 600 px or wider is two columns
   (circles, ridge, info | toggle, PTT bar, keys, hint). Canvas boards: Mix
   (hands-free, tap PTT), MixPtt, MixTiny 320 × 568, MixLand 844 × 390,
-  MixFold 720 × 860.
+  MixFold 720 × 860. **Approved by the owner (1 December)**, with: on an open
+  foldable (wide portrait) the header and circles strip span both columns,
+  centred; the keys are Mute · **End in the middle** (so neither left- nor
+  right-handed people hit it by mistake) · Speaker; Speaker opens a small
+  "Plays through" chooser (tap: a pop-up that closes on a pick; hold and
+  slide: the strip, like the voice button); a hands-free mute dims your
+  circle for everyone. Build it after the native engine's test build.
+- **Hands-free mute dims the circle** (built): `prof.mu` (hands-free and
+  muted) → `.pp.hf-muted` (opacity 0.42, grey), on your phone and the others';
+  sent on every mute change and mode change.
 - **Ringtones** (owner): five of Girgir's own, cyberpunk / futuristic, one of them
   gentle and one high alert.
 - **Show when I'm on a phone call** (Settings, `girgir-show-call`, default off):

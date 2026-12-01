@@ -2138,6 +2138,7 @@ function setMode(m) {
   if (typeof sendProfile === 'function' && channelUp) { sendProfile(); renderGroup(); }
   if (m === 'open') { openMuted = false; setLive(true); }
   else setLive(false);
+  if (typeof sendProfileSoon === 'function') sendProfileSoon();
   updateTalk();
 }
 
@@ -2566,10 +2567,10 @@ function initMediaSession() {
       album: 'Offline'
     });
     navigator.mediaSession.setActionHandler('play', () => {
-      if (mode === 'open') { openMuted = false; setLive(true); updateTalk(); }
+      if (mode === 'open') { openMuted = false; setLive(true); updateTalk(); sendProfileSoon(); }
     });
     navigator.mediaSession.setActionHandler('pause', () => {
-      if (mode === 'open') { openMuted = true; setLive(false); updateTalk(); }
+      if (mode === 'open') { openMuted = true; setLive(false); updateTalk(); sendProfileSoon(); }
     });
   } catch (e) { /* older or partial implementation */ }
 }
@@ -8206,7 +8207,8 @@ function myProfile() {
     bio: bioClean(prefGet(BIO_KEY, '')),
     fr: prefGet(FRIENDABLE_KEY, '1') === '1' && typeof friendTag === 'function' ? 1 : 0,
     ft: typeof friendTag === 'function' ? friendTag() : '',
-    ph: phoneBusy && prefGet('girgir-show-call', '0') === '1' ? 1 : 0
+    ph: phoneBusy && prefGet('girgir-show-call', '0') === '1' ? 1 : 0,
+    mu: mode === 'open' && openMuted ? 1 : 0
   };
 }
 /* Bio: a fixed line about you. Status: what you are up to now; it clears
@@ -8257,7 +8259,8 @@ function takeProfile(m, id) {
     bio: bioClean(m.bio),
     fr: m.fr === 1 ? 1 : 0,
     ft: /^[a-z0-9]{12}$/.test(String(m.ft || '')) ? String(m.ft) : '',
-    ph: m.ph === 1 ? 1 : 0
+    ph: m.ph === 1 ? 1 : 0,
+    mu: m.mu === 1 ? 1 : 0
   };
   renderGroup();
   if (personOpen() === id) personShow(id);
@@ -8307,6 +8310,9 @@ function circleBadges(d, p) {
     d.append(w);
   }
   if (prof.ph) { const c = mk('pp-call', '\u{1F4DE}'); c.title = 'On a phone call'; d.append(c); }
+  /* Hands-free and muted: the circle dims for everyone (owner, 1 December). */
+  d.classList.toggle('hf-muted', !!prof.mu);
+  if (prof.mu) d.title = (p.me ? 'You are' : (p.name || 'They') + ' is') + ' muted';
   if (p.me && !prof.mood) d.append(mk('pp-edit', '\u270E'));
   const bits = [];
   if (prof.batt) bits.push((prof.batt.chg ? '⚡' : '\u{1F50B}') + prof.batt.lvl + '%');
@@ -9049,7 +9055,7 @@ function talkRelease(type) {
   if (mode === 'hold') { setLive(false); return; }
   if (type !== 'pointerup') return;
   if (mode === 'latch') setLive(!live);
-  else if (mode === 'open') { openMuted = !openMuted; setLive(!openMuted); updateTalk(); }
+  else if (mode === 'open') { openMuted = !openMuted; setLive(!openMuted); updateTalk(); sendProfileSoon(); }
 }
 ui.talk.addEventListener('pointerdown', e => {
   e.preventDefault();
