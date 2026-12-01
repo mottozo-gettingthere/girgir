@@ -1338,11 +1338,18 @@ and the automatic enable/disable rules backfired.
   ms, def)`, both pages): a bar shows the time left; time out, ×, a tap
   outside or Back give the default. The owner's rule for prompts: brief,
   with a sensible default when nobody answers.
-  - **Leaving a call with Back** (Android): `native.js` asks the page
-    (`window.girgirLeaveAsk(toBackground, quit)`) when a call or group link
-    is up: Keep linked in the background / End the call; nothing chosen or
-    skipped = stay on screen in the call (7 s). Home still goes straight to
-    the background (nothing can be shown first).
+  - **Leaving a call with Back** (Android; owner: nothing runs in the
+    background unasked): `native.js` asks the page
+    (`window.girgirLeaveAsk(keepLinked, quit)`) when a call or group link is
+    up: "Keep linked in the background?" Yes / End the call and close;
+    nothing chosen or skipped = end the call and close (7 s). On Yes, Girgir
+    stays linked only with the floating button: already on and allowed →
+    straight to the background; otherwise "Show the floating button?"
+    (`window.girgirTimed`) Yes → `girgir-bubble` on, `setBubble`, and
+    Android's "Appear on top" screen if not allowed yet; nothing chosen or
+    skipped → end the call and close (`window.girgirEndCall`, `exitApp`).
+    Tested with a mock Capacitor (all four paths). Home still goes straight
+    to the background (nothing can be shown first).
   - **Invite in a 1-on-1** (Share → invite while in a friend link):
     "Start a group with Bob?" (default after 7 s: start). Sends `grpgo`
     {key, name "Ann & Bob"}, ends the private link, starts the new group and

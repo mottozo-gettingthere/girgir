@@ -238,17 +238,19 @@ function timedCard(title, text, buttons, ms, def) {
 }
 /* Android's Back with nothing left to close, during a call or a group
    link (owner, 0.99 / 0.46): ask before going to the background. Keep
-   linked: Girgir goes to the background and the call carries on. End:
-   the call ends and Girgir closes. Nothing chosen, or skipped: Girgir
-   stays on screen, in the call. */
-window.girgirLeaveAsk = (toBackground, quit) => {
+   linked: native.js then asks about the floating button (or goes straight
+   on when it is already on). End, or nothing chosen, or skipped: the call
+   ends and Girgir closes, so nothing runs in the background unasked. */
+window.girgirTimed = (title, text, buttons, ms, def) => timedCard(title, text, buttons, ms, def);
+window.girgirEndCall = () => { try { hangUp(); } catch (e) { /* already ended */ } };
+window.girgirLeaveAsk = (keepLinked, quit) => {
   const inCall = anyLinkOpen() || (typeof house !== 'undefined' && !!house);
   if (!inCall) return false;
-  timedCard('Leave the call screen?', 'Keep linked: the call carries on with Girgir in the background. If you do nothing, you stay here.',
-    [{ label: 'Keep linked in the background', value: 'bg', primary: true }, { label: 'End the call', value: 'end' }], 7000, 'stay')
+  timedCard('Keep linked in the background?', 'Yes: the call carries on while you use other apps. If you do nothing, the call ends and Girgir closes.',
+    [{ label: 'Yes, keep linked', value: 'bg', primary: true }, { label: 'End the call and close', value: 'end' }], 7000, 'end')
     .then(v => {
-      if (v === 'bg') toBackground();
-      else if (v === 'end') { hangUp(); setTimeout(quit, 300); }
+      if (v === 'bg') keepLinked();
+      else { hangUp(); setTimeout(quit, 300); }
     });
   return true;
 };

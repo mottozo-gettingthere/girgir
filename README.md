@@ -385,8 +385,9 @@ as usual. The code is still based on version 12. Twenty-two things have been add
     the start screen. Friends show as circles under your groups; tap one
     to talk, just the two of you.
   - Friends show on the No internet screen too.
-  - Back during a call asks: keep linked in the background, or end the
-    call. Doing nothing keeps you in the call screen.
+  - Back during a call asks: keep linked in the background? Yes asks for
+    the floating button (if it is not on yet). Doing nothing at either
+    step ends the call and closes Girgir.
   - Inviting someone during a 1-on-1 starts a new group with both of you
     (a short card asks; the private link stays).
   - Group rows are simpler: Wi-Fi only moved into the group's card.
