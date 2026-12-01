@@ -109,22 +109,13 @@ Rules between them:
 
 ## Now (1 December 2026): read this first
 
-- **Released:** build 85 (`android-0.92-5g0.39-85`); the website is on
-  No internet 0.92 / Internet 0.39 (PR #27, merged 1 December).
-- **Open:** PR #28 (0.93 / 0.40: the call screen uses the whole height on
-  edge-to-edge phones), and on the same branch 0.94 / 0.41 (fixed call
-  screen sizes, landscape, Share, group card, real slow-mo, recorder pause,
-  songs on) and 0.95 / 0.42 (the microphone lent to other apps and
-  self-repairing, held notes) and 0.96 / 0.43 (one microphone, clear
-  states, no timers) and 0.97 / 0.44 (replay on circles, silent repair,
-  floating button opens only; see State), waits for "merge it". **Owner
-  (1 December): push only when they say so**, after consolidating fixes;
-  0.97 / 0.44 is committed locally, not pushed. The owner's Mac
-  pushes with a fine-grained token (Contents: read and write on girgir
-  only) saved in its keychain; it cannot edit PR titles. PR #24 (Mac session) is
-  already included in the releases; leave it open unless the owner says to
-  close it. Check open PRs before starting: build on an open PR's branch
-  rather than beside it.
+- **Released:** build 91 (`android-0.97-5g0.44-91`, 1 December 2026); the
+  website is on No internet 0.97 / Internet 0.44 (PR #28, merged 1 December
+  as a merge commit pushed from the owner's Mac: its token can push code but
+  not use the PR buttons). PR #24 (Mac session) is already included; leave
+  it open unless the owner says to close it. Check open PRs before
+  starting: build on an open PR's branch rather than beside it. **Push only
+  when the owner says so** (they collect fixes first).
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
   px inside the app (a 735 px tall call view), drawn edge to edge under
   the status and navigation bars. Family test phones too; an iPad on the
