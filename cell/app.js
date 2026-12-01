@@ -11183,12 +11183,18 @@ function renderFriends() {
     lab.className = 'fr-name';
     lab.textContent = name;
     b.append(face, lab);
-    b.setAttribute('aria-label', 'Talk with ' + name + '. Hold for more');
-    let held = 0, ht = 0;
-    b.addEventListener('pointerdown', () => { held = 0; clearTimeout(ht); ht = setTimeout(() => { held = 1; openGroupSheet(g.key); }, 550); });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => clearTimeout(ht)));
-    b.addEventListener('contextmenu', e => e.preventDefault());
-    b.onclick = () => { if (held) return; groupUse(g.key); };
+    b.setAttribute('aria-label', 'Talk with ' + name + '. Hold to call or ping');
+    holdPick(b, {
+      label: name,
+      current: () => '',
+      items: () => [
+        { id: 'call', face: '\u{1F4DE}', name: 'Call' },
+        { id: 'ping', face: '\u{1F514}', name: 'Ping' },
+        { id: 'more', face: '\u22EF', name: 'More' }
+      ],
+      tap: () => groupUse(g.key),
+      pick: id => { if (id === 'call') callFriend(g.key); else if (id === 'ping') pingFriend(g.key); else openGroupSheet(g.key); }
+    });
     row.append(b);
   });
   if (list.length > SHOW) {
@@ -11206,6 +11212,161 @@ function renderFriends() {
   row.append(add);
   box.hidden = false;
 }
+
+/* Calls and pings to a friend whose GirGir may be closed (step 4 of the
+   wake-up). Call: the Worker wakes the friend's phone(s) through Firebase
+   (POST /ring, k ring, the link's tag, an id), and this phone links up and
+   waits, as a tap does. Up to 30 s: once the friend is linked, the call is
+   on; Cancel, End or 30 s with nobody sends k cancel. The friend's GirGir,
+   if on screen, shows "Bob is calling" (Accept / Decline, 30 s, Decline by
+   default); if closed, Android's notification, which opens GirGir and
+   answers. Decline sends k cancel back. Ping: one wake-up, k ping. */
+const RING_MS = 30000;
+let ringOut = null;   // {key, id, name, tos, tag, card, timer, poll}
+let ringIn = null;    // {key, id, card}
+function wakeTargets(g) {
+  const w = g && g.wakes && typeof g.wakes === 'object' ? g.wakes : {};
+  return Object.keys(w).filter(id => id !== g.me && wakeOk(w[id])).map(id => ({ id, to: w[id] }));
+}
+async function wakeSend(g, k, id) {
+  const tos = wakeTargets(g);
+  if (!tos.length || !RELAY_ENDPOINT) return 0;
+  const t = await wakeTag(g.key);
+  let ok = 0;
+  await Promise.all(tos.map(async x => {
+    try {
+      const r = await fetch(RELAY_ENDPOINT.replace(/\/+$/, '') + '/ring', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: x.to, k, t, id })
+      });
+      if (r.ok) ok++;
+      else if (r.status === 410) {
+        /* That phone no longer has GirGir (or its data was cleared). */
+        const list = groupsLoad();
+        const f = list.find(y => y.key === g.key);
+        if (f && f.wakes) { delete f.wakes[x.id]; groupsKeep(list); }
+      }
+    } catch (e) { /* offline */ }
+  }));
+  glog('wake', k + ' ' + ok + '/' + tos.length);
+  return ok;
+}
+function friendByKey(key) { return friendsLoad().find(g => g.key === key) || null; }
+async function friendByTag(tag) {
+  for (const g of friendsLoad()) if (await wakeTag(g.key) === tag) return g;
+  return null;
+}
+function friendLinked(key) {
+  const h = houseLoad();
+  return !!(h && h.key === key && house && joinedExtras().length);
+}
+function ringOutEnd(why) {
+  const r = ringOut;
+  if (!r) return;
+  ringOut = null;
+  clearTimeout(r.timer);
+  clearInterval(r.poll);
+  if (timedNow === r.card) timedNow.done('_');
+  if (why !== 'answered' && why !== 'declined') wakeSend(friendByKey(r.key), 'cancel', r.id);
+  glog('call', 'out ' + why);
+}
+async function callFriend(key) {
+  const g = friendByKey(key);
+  if (!g) return;
+  const name = friendName(g);
+  if (friendLinked(key)) { show('live'); return; }
+  if (ringOut) ringOutEnd('replaced');
+  if (!wakeTargets(g).length) {
+    /* No wake-up address yet (they have not linked from the app since). */
+    groupUse(key);
+    toast(name + ' needs the GirGir app to ring. Linking up instead', 3500);
+    return;
+  }
+  const id = Math.random().toString(36).slice(2, 12);
+  groupUse(key);
+  const r = ringOut = { key, id, name };
+  const sent = await wakeSend(g, 'ring', id);
+  if (ringOut !== r) return;
+  if (!sent) {
+    ringOut = null;
+    toast('Could not ring ' + name + '. Linking up instead', 3500);
+    return;
+  }
+  r.poll = setInterval(() => { if (ringOut === r && friendLinked(key)) ringOutEnd('answered'); }, 1000);
+  r.timer = setTimeout(() => { if (ringOut === r) noAnswer(r); }, RING_MS);
+  const p = timedCard('Calling ' + name + '\u2026', 'Ringing their phone', [{ label: 'Cancel', value: 'cancel' }], RING_MS, '_', true);
+  r.card = timedNow;
+  p.then(v => { if (v === 'cancel' && ringOut === r) { ringOutEnd('cancelled'); hangUp(); } });
+}
+function noAnswer(r) {
+  ringOutEnd('no answer');
+  if (friendLinked(r.key)) return;
+  hangUp();
+  timedCard('No answer', r.name + ' did not pick up', [{ label: 'Call again', value: 'again', primary: true }, { label: 'OK', value: 'ok' }], 8000, 'ok', true)
+    .then(v => { if (v === 'again') callFriend(r.key); });
+}
+async function pingFriend(key) {
+  const g = friendByKey(key);
+  if (!g) return;
+  const name = friendName(g);
+  if (!wakeTargets(g).length) { toast(name + ' needs the GirGir app for pings', 3000); return; }
+  const n = await wakeSend(g, 'ping', Math.random().toString(36).slice(2, 12));
+  toast(n ? '\u{1F514} Pinged ' + name : 'Could not reach ' + name, 2200);
+  if (n) buzz(12);
+}
+/* A wake-up for this phone (girgir:push from native.js): while GirGir is on
+   screen, or after Android's notification was tapped (opened). */
+window.addEventListener('girgir:push', async ev => {
+  const m = ev.detail || {};
+  const g = await friendByTag(String(m.t || ''));
+  if (!g) return;
+  const name = friendName(g);
+  const age = Date.now() - (Number(m.at) || Date.now());
+  if (m.k === 'cancel') {
+    if (ringIn && ringIn.id === m.id) {
+      const c = ringIn.card;
+      ringIn = null;
+      if (timedNow === c) timedNow.done('_');
+      if (!friendLinked(g.key)) toast('Missed call from ' + name, 4000);
+    }
+    /* They declined this phone's call. */
+    if (ringOut && ringOut.id === m.id && ringOut.key === g.key) {
+      const r = ringOut;
+      ringOutEnd('declined');
+      if (!friendLinked(r.key)) { hangUp(); toast(name + ' can\u2019t talk now', 3500); }
+    }
+    return;
+  }
+  if (m.k === 'ping') {
+    playPing(1);
+    if (!m.opened) toast('\u{1F514} ' + name + ' pinged you', 3000);
+    return;
+  }
+  if (m.k !== 'ring') return;
+  if (age > RING_MS) { toast('Missed call from ' + name, 4000); return; }
+  if (friendLinked(g.key)) return;
+  /* Tapping the notification is answering. */
+  if (m.opened) { glog('call', 'in answered (notification)'); groupUse(g.key); return; }
+  if (ringIn) return;
+  const me = ringIn = { key: g.key, id: String(m.id || '') };
+  playPing(2);
+  const p = timedCard(name + ' is calling', 'GirGir call', [{ label: 'Accept', value: 'yes', primary: true }, { label: 'Decline', value: 'no' }], Math.max(3000, RING_MS - age), 'no');
+  me.card = timedNow;
+  const v = await p;
+  if (ringIn !== me) return;
+  ringIn = null;
+  if (v === 'yes') {
+    glog('call', 'in answered');
+    groupUse(g.key);
+  } else if (v === 'no') {
+    glog('call', 'in declined');
+    wakeSend(g, 'cancel', me.id);
+  }
+});
+/* End while still ringing out counts as Cancel. */
+document.addEventListener('girgir:channel', ev => {
+  if (ev.detail && !ev.detail.up && ringOut) ringOutEnd('ended');
+});
 
 function houseLink(key) { return APP_URL + '#' + HOUSE_TAG + key + (myName ? '~' + encodeURIComponent(myName) : ''); }
 

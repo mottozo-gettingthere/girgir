@@ -206,8 +206,28 @@ Rules between them:
   verified, one sign-in reused, ring/ping sent with the right data, bad kind
   400, no origin 403, dead address 410, the 9th wake-up a minute to one phone
   429. Deploy from a cloud session (its deploy token), then the owner adds the
-  secret. Also add a Cloudflare rate-limiting rule later if abused. Next: the
-  pages call /ring (Call on a friend's circle), then the ringing screen.
+  secret. Also add a Cloudflare rate-limiting rule later if abused.
+- **Wake-up, step 4: Call and Ping on a friend's circle (Internet page, not
+  released).** Start screen friend circle: tap = link up (as before); hold
+  (`holdPick`) = 📞 Call · 🔔 Ping · ⋯ More (the group card). `callFriend`:
+  `groupUse` (link up and wait), then `wakeSend(g, 'ring', id)` to every
+  address in `g.wakes` (not this phone); "Calling Bob…" slim timed card
+  (Cancel); `ringOut` polls `friendLinked` each second: linked = answered;
+  Cancel, End (`girgir:channel` down) or 30 s (`RING_MS`) send `cancel`;
+  30 s gives "No answer" (Call again / OK) and hangs up. No address yet →
+  just links up with a note. A 410 from the Worker removes that address.
+  `pingFriend` sends `ping`. Incoming (`girgir:push`, tag → friend with
+  `friendByTag`): on screen, `ring` shows "Bob is calling" (Accept / Decline,
+  Decline after the rest of 30 s, `ringIn`) with `playPing(2)` for now;
+  Accept = `groupUse`; Decline sends `cancel` back ("Bob can't talk now" on
+  the caller). From a tapped notification (`opened`) a ring under 30 s old
+  answers straight away; older = "Missed call". `cancel` closes the card
+  ("Missed call from Bob"). `ping` plays the ping and a toast. Log lines
+  `wake:` and `call:`. Tested in Chrome with two phones and a stand-in /ring:
+  the strip, accept (linked both ways), decline, ping, answer from a
+  notification, no answer after 30 s (cancel reached Bob). Still to do: the
+  Android ringing screen (lock screen, full-screen, ringtone, Bluetooth
+  buttons), "leave a text" after no answer, GirGir's own ringtones, groups.
 - **Version now 1.00 / 0.47** (`APP_VERSION` 100 / 47, `version.json`,
   caches `girgir-v100` / `girgir5g-v47`).
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
