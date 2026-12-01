@@ -1262,6 +1262,33 @@ and the automatic enable/disable rules backfired.
   circle (never yours), so the row changes only when it must; `+N` glows
   while a hidden person talks. Hidden circles stay in the DOM (`.folded`),
   so rings, badges and replay work as before. Tested with seven phones.
+- **The call screen as one picture** (owner: every phone shows the same
+  screen, scaled; Pulse must work in every tab on the tiniest phone).
+  `callFit()` (ResizeObserver on `#viewLive`, and after `renderGroup`)
+  sets `--ck` (CSS `zoom` on `.people-box`, `.linkline`, `.console`,
+  portrait only) so Pulse gets `CALL_SHARE` (35.5%, the owner's phone) of
+  the view, between 0.6 and 1 and never over `innerWidth / 411`. Measured
+  Pulse: 261 px on the owner's phone (k 1), 229 at 360 × 690 (0.82), 212
+  at 360 × 640 (0.72), 184 at 320 × 568 (0.62). Skipped on the Morse
+  screen, big Pulse and while typing (the last value stays).
+- **Replay history and instant replays.** `replayLog`: the last ten
+  messages (anyone's and yours, newest first; `replayKeep`), listed in
+  Clips with ▶ and 💾 (`clipFile`: the trimmed sound as a 16-bit WAV;
+  `saveBlob`). Cleared at End, as before. Every clip is decoded once on
+  arrival (`clipPrep`) and trimmed to its sound (threshold 6% of its peak,
+  at least 0.012; 60 ms before the first sound, 250 ms after the last):
+  the recorder starts before the voice arrives, which left up to about a
+  second of silence. Replays then play from the decoded buffer
+  (`clipPlayBuf`, an AudioBufferSourceNode at the incoming volume), so
+  they start on the first word at once; a clip not decoded yet falls back
+  to the media element. `replayingClip` marks the playing row. Circle
+  badges and the old chips use the same clips. Tested: twelve messages →
+  ten kept, leads of 0.05-0.47 s trimmed, save gives a WAV.
+- **Saved groups lists** (both start screens): `listFold(list, 3)` shows
+  the group in use and two more, then "+N more" (`.list-more`) / "Show
+  less" (state in `list.dataset.open`).
+- Games: the tab re-renders when shown (its "Link up with someone" hint
+  was left from before the link).
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

@@ -370,6 +370,13 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   - Circles stay one fixed row: you, then whoever talked last, as many as
     fit, and "+N" for the rest. Tap it to see everyone. Someone hidden who
     starts talking takes the quietest place.
+  - Every phone shows the same call screen, scaled: on smaller phones the
+    top part shrinks so Pulse keeps about a third of the screen.
+  - Clips keeps the last 10 messages (yours and theirs), each with ▶ and 💾
+    Save. Replays start on the first word at once (the silence before it
+    is cut off).
+  - The start screens show three saved groups (the one in use first) and
+    "+N more".
 
 - **More room for Pulse, compact chat, received photos kept** (Wi-Fi 0.98,
   5G 0.45):

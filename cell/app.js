@@ -4080,6 +4080,58 @@ function takeLevels(m) {
   onSet = new Set(Array.isArray(m.on) ? m.on.map(String) : []);
 }
 
+/* ----- The call screen as one picture (Wi-Fi 0.99, 5G 0.46) -----
+   Every phone shows the same call screen, scaled: the circles, the link
+   line and the console shrink together (--ck, CSS zoom) until Pulse has
+   the share of the height it has on the owner's phone (about 35%), and
+   never more than the width allows. Taller phones keep full size and give
+   Pulse the rest. Measured, not polled: when the view changes size. */
+var CALL_SHARE = 0.355, callFitK = 1;
+function callFit() {
+  const v = ui.views && ui.views.live, st = $('stage');
+  if (!v || v.hidden || !st) return;
+  if (v.classList.contains('morse-on') || v.classList.contains('pulse-big') || document.body.classList.contains('typing')) return;
+  const root = document.documentElement;
+  if (innerWidth > innerHeight && innerHeight <= 560) {
+    if (callFitK !== 1) { callFitK = 1; root.style.removeProperty('--ck'); circleFold(); }
+    return;
+  }
+  const els = ['.people-box', '.linkline', '.console'].map(s => v.querySelector(s)).filter(e => e && e.offsetParent !== null);
+  const T = els.reduce((s, e) => s + e.getBoundingClientRect().height, 0);
+  if (!T) return;
+  const T1 = T / callFitK;
+  const P = st.getBoundingClientRect().height - Math.max(0, v.scrollHeight - v.clientHeight);
+  let k = (P + T - CALL_SHARE * v.clientHeight) / T1;
+  k = Math.max(0.6, Math.min(1, innerWidth / 411, k));
+  k = Math.floor(k * 50) / 50;
+  if (k === callFitK) return;
+  callFitK = k;
+  if (k === 1) root.style.removeProperty('--ck'); else root.style.setProperty('--ck', String(k));
+  circleFold();
+}
+if (window.ResizeObserver && ui.views && ui.views.live) {
+  let fitRaf = 0;
+  new ResizeObserver(() => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(callFit); }).observe(ui.views.live);
+}
+/* A list of saved things shows its first few (the one in use first) and
+   "+N more" to open the rest (0.99 / 0.46). */
+function listFold(list, n) {
+  const cur = list.querySelector(':scope > .current');
+  if (cur && cur !== list.firstElementChild) list.prepend(cur);
+  const old = list.querySelector(':scope > .list-more');
+  if (old) old.remove();
+  const rows = [...list.children];
+  const open = list.dataset.open === "1";
+  rows.forEach((r, i) => r.classList.toggle('fold-hide', !open && i >= n));
+  if (rows.length <= n) return;
+  const b = document.createElement('button');
+  b.className = 'list-more';
+  b.textContent = open ? 'Show less' : '+' + (rows.length - n) + ' more';
+  b.setAttribute('aria-expanded', String(open));
+  b.onclick = () => { list.dataset.open = open ? "" : "1"; listFold(list, n); };
+  list.append(b);
+}
+
 function renderGroup() {
   const row = ui.groupRow;
   const list = circlePeople();
@@ -4143,6 +4195,7 @@ function renderGroup() {
     row.append(d);
   });
   circleFold();
+  requestAnimationFrame(callFit);
 }
 
 const PEOPLE_VIEW_KEY = 'girgir-people-view';
@@ -6465,10 +6518,11 @@ function finishRec(drop) {
   const ms = Date.now() - r.start;
   r.mr.onstop = () => {
     if (drop || ms < 500 || !r.chunks.length) return;
+    const blob = new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' });
     const old = msgBy.get(r.key);
-    if (old) URL.revokeObjectURL(old.url);
-    lastMsg = { url: URL.createObjectURL(new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' })), who: r.who, ms, at: Date.now(), fresh: true, n: ++replaySeq, key: r.key };
+    lastMsg = { url: URL.createObjectURL(blob), blob, who: r.who, ms, at: Date.now(), fresh: true, n: ++replaySeq, key: r.key };
     msgBy.set(r.key, lastMsg);
+    replayKeep(lastMsg, old);
     paintReplay();
     replayFlash();
   };
@@ -6494,11 +6548,102 @@ function ownRecStop(drop) {
   const ms = Date.now() - r.start;
   r.mr.onstop = () => {
     if (drop || ms < 500 || !r.chunks.length) return;
-    if (lastOwn) URL.revokeObjectURL(lastOwn.url);
-    lastOwn = { url: URL.createObjectURL(new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' })), ms, voice: r.voice };
+    const blob = new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' });
+    const old = lastOwn;
+    lastOwn = { url: URL.createObjectURL(blob), blob, ms, voice: r.voice, me: true, who: 'You', at: Date.now(), n: ++replaySeq, key: 'me' };
+    replayKeep(lastOwn, old);
     paintReplay();
   };
   try { r.mr.stop(); } catch (e) { /* already stopped */ }
+}
+/* The last ten messages (0.99 / 0.46), anyone's and yours, newest first,
+   in Pulse's Clips: each plays again and can be saved. Each clip is decoded
+   once as it arrives and trimmed to its sound: the recorder starts before
+   the voice reaches this phone, which left about a second of silence at the
+   start of every replay. A replay then starts on the first word at once
+   (Web Audio from the decoded clip, no media element to wait for). */
+var REPLAY_LOG_MAX = 10, replayLog = [], replayingClip = null;
+function clipInUse(c) { return replayLog.includes(c) || lastOwn === c || [...msgBy.values()].includes(c); }
+function replayKeep(clip, old) {
+  replayLog.unshift(clip);
+  while (replayLog.length > REPLAY_LOG_MAX) { const gone = replayLog.pop(); if (!clipInUse(gone)) URL.revokeObjectURL(gone.url); }
+  if (old && !clipInUse(old)) URL.revokeObjectURL(old.url);
+  clipPrep(clip);
+}
+function clipPrep(clip) {
+  if (clip.prep) return clip.prep;
+  const ctx = audio();
+  if (!ctx || !clip.blob) return Promise.resolve(null);
+  clip.prep = clip.blob.arrayBuffer().then(b => ctx.decodeAudioData(b)).then(buf => {
+    const d = buf.getChannelData(0), sr = buf.sampleRate;
+    let peak = 0;
+    for (let i = 0; i < d.length; i += 4) { const v = Math.abs(d[i]); if (v > peak) peak = v; }
+    const thr = Math.max(0.012, peak * 0.06);
+    let a = 0, z = d.length - 1;
+    while (a < d.length && Math.abs(d[a]) < thr) a++;
+    while (z > a && Math.abs(d[z]) < thr) z--;
+    if (a >= d.length) { a = 0; z = d.length - 1; }
+    clip.buf = buf;
+    clip.lead = Math.max(0, a / sr - 0.06);
+    clip.end = Math.min(buf.duration, z / sr + 0.25);
+    clip.ms = Math.max(300, Math.round((clip.end - clip.lead) * 1000));
+    const bars = 48, i0 = Math.floor(clip.lead * sr), i1 = Math.floor(clip.end * sr);
+    const step = Math.max(1, Math.floor((i1 - i0) / bars)), p = [];
+    for (let i = 0; i < bars; i++) {
+      let m = 0;
+      for (let k = i0 + i * step; k < i0 + (i + 1) * step && k < i1; k++) { const v = Math.abs(d[k]); if (v > m) m = v; }
+      p.push(m);
+    }
+    const top = Math.max(0.05, ...p);
+    clip.peaks = p.map(v => v / top);
+    if (stg.tab === 'clips') renderClips();
+    paintReplay();
+    return buf;
+  }).catch(() => { clip.peaks = clip.peaks || []; return null; });
+  return clip.prep;
+}
+function clipPlayBuf(clip, which) {
+  const ctx = audio();
+  if (!ctx) return false;
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = clip.buf;
+  g.gain.value = typeof volume === 'number' ? volume / 100 : 1;
+  src.connect(g);
+  g.connect(ctx.destination);
+  const t0 = ctx.currentTime;
+  const el = { pause() { try { src.stop(); } catch (e) { /* done */ } }, get currentTime() { return ctx.currentTime - t0; } };
+  src.onended = () => {
+    try { g.disconnect(); } catch (e) { /* gone */ }
+    if (replayEl === el) { replayEl = null; replaying = ''; replayingClip = null; paintReplay(); }
+  };
+  src.start(0, clip.lead || 0, Math.max(0.1, (clip.end || clip.buf.duration) - (clip.lead || 0)));
+  replayEl = el;
+  replaying = which;
+  replayingClip = clip;
+  paintReplay();
+  stg.pinnedAt = Date.now();
+  stageShow('clips');
+  requestAnimationFrame(clipProgress);
+  return true;
+}
+/* What is saved: the trimmed sound as a WAV once decoded, else the clip as
+   recorded. */
+function clipFile(clip) {
+  const stamp = new Date(clip.at || Date.now()).toTimeString().slice(0, 8).replace(/:/g, '');
+  const base = 'girgir-' + (clip.me ? 'mine' : String(clip.who || 'message').replace(/[^\w-]+/g, '_')) + '-' + stamp;
+  const b = clip.buf;
+  if (!b) return { blob: clip.blob, name: base + (/mp4/.test(clip.blob.type) ? '.m4a' : '.webm') };
+  const sr = b.sampleRate, i0 = Math.floor((clip.lead || 0) * sr), i1 = Math.floor((clip.end || b.duration) * sr);
+  const d = b.getChannelData(0).subarray(i0, i1), n = d.length;
+  const v = new DataView(new ArrayBuffer(44 + n * 2));
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const s = Math.max(-1, Math.min(1, d[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+  return { blob: new Blob([v], { type: 'audio/wav' }), name: base + '.wav' };
 }
 /* The ↻ badge on each circle with a message to play again. */
 function paintReplayBadges() {
@@ -6576,6 +6721,9 @@ function clearReplay() {
   replaying = '';
   msgBy.forEach(c => URL.revokeObjectURL(c.url));
   msgBy.clear();
+  replayLog.forEach(c => URL.revokeObjectURL(c.url));
+  replayLog = [];
+  replayingClip = null;
   if (lastOwn) URL.revokeObjectURL(lastOwn.url);
   lastMsg = null;
   lastOwn = null;
@@ -6583,20 +6731,24 @@ function clearReplay() {
 }
 /* which: 'me', 'them' (the latest message), or a circle's id. */
 function playClip(which) {
-  const clip = which === 'me' ? lastOwn : which === 'them' ? lastMsg : msgBy.get(which);
+  const clip = which === 'me' ? lastOwn : which === 'them' ? lastMsg
+    : /^n\d+$/.test(which) ? replayLog.find(c => 'n' + c.n === which) : msgBy.get(which);
   if (clip && which !== 'me') clip.fresh = false;
   if (replayEl) {
     replayEl.pause();
     replayEl = null;
-    const was = replaying;
+    const was = replaying, wasClip = replayingClip;
     replaying = '';
+    replayingClip = null;
     paintReplay();
-    if (was === which) return;
+    if (was === which || (clip && wasClip === clip)) return;
   }
   if (!clip) return;
+  if (clip.buf && clipPlayBuf(clip, which)) return;
+  replayingClip = clip;
   const a = new Audio(clip.url);
   replayEl = a;
-  a.onended = a.onerror = () => { if (replayEl === a) { replayEl = null; replaying = ''; paintReplay(); } };
+  a.onended = a.onerror = () => { if (replayEl === a) { replayEl = null; replaying = ''; replayingClip = null; paintReplay(); } };
   outputLike(a);
   a.play().then(() => {
     replaying = which;
@@ -6604,7 +6756,7 @@ function playClip(which) {
     stg.pinnedAt = Date.now();
     stageShow('clips');
     requestAnimationFrame(clipProgress);
-  }).catch(() => { replayEl = null; replaying = ''; paintReplay(); });
+  }).catch(() => { replayEl = null; replaying = ''; replayingClip = null; paintReplay(); });
 }
 /* The replay chips live in the link line's place (that line is the least
    needed thing on the call screen), so they never cover the circles. */
@@ -6647,6 +6799,7 @@ function stageShow(tab, auto) {
   if (tab === 'voice') stageVoiceKick();
   if (tab === 'clips') { renderClips(); if ($('clipsDot')) $('clipsDot').hidden = true; }
   if (tab === 'chat') { renderChat(); if ($('chatDot')) $('chatDot').hidden = true; }
+  if (tab === 'games' && typeof gameRender === 'function') gameRender();
   if ($('stageTitle')) $('stageTitle').textContent = 'PULSE \u00b7 ' + (STAGE_TITLES[tab] || '').toUpperCase() + (saverOn ? ' \u00b7 SAVER' : '');
   if (tab === 'music') stageMusicKick();
 }
@@ -6811,6 +6964,7 @@ if ($('btnMusicClear')) $('btnMusicClear').onclick = () => { stg.notes = []; sta
    shared locations, newest first. */
 function clipPeaks(clip) {
   if (clip.peaks || clip.peaking) return;
+  if (clip.blob) { clipPrep(clip); return; }
   clip.peaking = true;
   fetch(clip.url).then(r => r.arrayBuffer()).then(b => audio().decodeAudioData(b)).then(buf => {
     const data = buf.getChannelData(0), bars = 48, step = Math.floor(data.length / bars) || 1;
@@ -6829,16 +6983,22 @@ function renderClips() {
   const box = $('stageClips');
   if (!box) return;
   box.innerHTML = '';
-  const rows = [];
-  if (lastMsg) rows.push({ kind: 'them', clip: lastMsg, label: (lastMsg.who || 'Them') + ' \u00b7 ' + replayAge(lastMsg.at) + (lastMsg.fresh ? ' \u00b7 NEW' : '') });
-  if (lastOwn) rows.push({ kind: 'me', clip: lastOwn, label: 'Mine' + (lastOwn.voice && lastOwn.voice !== 'off' ? ' ' + voiceInfo(lastOwn.voice).face : '') });
+  const rows = replayLog.map(c => ({
+    kind: c.me ? 'me' : 'them', k: 'n' + c.n, clip: c,
+    label: (c.me ? 'Mine' + (c.voice && c.voice !== 'off' ? ' ' + voiceInfo(c.voice).face : '') : (c.who || 'Them')) +
+      ' \u00b7 ' + replayAge(c.at) + (c.fresh ? ' \u00b7 NEW' : '')
+  }));
   rows.forEach(r => {
+    const on = replayingClip === r.clip;
+    const line = document.createElement('div');
+    line.className = 'st-clip-line';
     const row = document.createElement('button');
-    row.className = 'st-clip ' + r.kind + (replaying === r.kind ? ' playing' : '');
-    row.setAttribute('aria-label', (replaying === r.kind ? 'Stop ' : 'Play ') + r.label);
+    row.className = 'st-clip ' + r.kind + (on ? ' playing' : '');
+    row.dataset.k = r.k;
+    row.setAttribute('aria-label', (on ? 'Stop ' : 'Play ') + r.label);
     const ic = document.createElement('span');
     ic.className = 'st-clip-ic';
-    ic.textContent = replaying === r.kind ? '■' : '▶';
+    ic.textContent = on ? '■' : '▶';
     const name = document.createElement('b');
     name.textContent = r.label;
     const wave = document.createElement('span');
@@ -6853,8 +7013,14 @@ function renderClips() {
     const secs = document.createElement('small');
     secs.textContent = Math.max(1, Math.round(r.clip.ms / 1000)) + ' s';
     row.append(ic, name, wave, secs);
-    row.onclick = () => playClip(r.kind);
-    box.append(row);
+    row.onclick = () => playClip(r.k);
+    const sv = document.createElement('button');
+    sv.className = 'st-save';
+    sv.textContent = '\u{1F4BE}';
+    sv.setAttribute('aria-label', 'Save ' + r.label);
+    sv.onclick = () => { const f = clipFile(r.clip); saveBlob(f.blob, f.name); };
+    line.append(row, sv);
+    box.append(line);
   });
   recRows(box);
   if (!box.children.length) {
@@ -6867,8 +7033,8 @@ function renderClips() {
 /* While a replay plays, its sound wave lights up as it goes. */
 function clipProgress() {
   if (!replayEl || !replaying) return;
-  const clip = replaying === 'me' ? lastOwn : replaying === 'them' ? lastMsg : (msgBy.get(replaying) || lastMsg);
-  const row = document.querySelector('.st-clip.' + replaying + ' .st-wave');
+  const clip = replayingClip || (replaying === 'me' ? lastOwn : replaying === 'them' ? lastMsg : (msgBy.get(replaying) || lastMsg));
+  const row = clip && document.querySelector('.st-clip[data-k="n' + clip.n + '"] .st-wave');
   if (clip && row) {
     const done = Math.min(1, (replayEl.currentTime * 1000) / clip.ms);
     row.querySelectorAll('i').forEach(b => b.classList.toggle('on', Number(b.dataset.i) / 48 <= done));
@@ -10221,6 +10387,7 @@ function renderGroups() {
     row.append(ic, txt, sw, go, more);
     list.append(row);
   });
+  listFold(list, 3);
 }
 /* The group's name in the header opens its card (0.94 / 0.41). */
 ui.pill.addEventListener('click', () => {

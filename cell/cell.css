@@ -2233,3 +2233,25 @@ body.typing #viewLive .stage { border-bottom: 1px solid var(--line); border-radi
 #viewLive .people-box.open .pm-face { border-style: solid; }
 body.typing #viewLive .pm-face { width: 34px; height: 34px; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .pm-face { transition: none; } }
+
+/* ---- One picture on every phone, replay history, tidy lists (Wi-Fi 0.99, 5G 0.46) ---- */
+/* The top of the call screen scales as one (--ck from callFit). */
+@media (orientation: portrait), (min-height: 561px) {
+  #viewLive .people-box, #viewLive:not(.morse-on) .linkline, #viewLive:not(.morse-on) .console { zoom: var(--ck, 1); }
+}
+/* Clips: each of the last ten messages with a save key beside it. */
+.st-clip-line { display: flex; gap: 6px; align-items: stretch; flex: none; }
+.st-clip-line .st-clip { flex: 1 1 0; min-width: 0; }
+.st-save {
+  flex: none; width: 40px; border-radius: 10px; cursor: pointer; font-size: 16px; padding: 0;
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--fg);
+}
+.st-save:active { transform: translateY(1px); }
+/* Saved groups: the first three, then "+N more". */
+.fold-hide { display: none !important; }
+.list-more {
+  width: 100%; min-height: 44px; border-radius: 12px; cursor: pointer;
+  background: transparent; color: var(--rx); border: 1px dashed rgba(79, 182, 163, 0.45);
+  font: 600 14px/1 var(--sans);
+}
+@media (max-width: 340px) { .callbar .cb { font-size: 8px; } }
