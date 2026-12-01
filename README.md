@@ -354,7 +354,7 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
-- **Games, wind cleaner, battery saver, hold hints** (Wi-Fi 0.99, 5G 0.46):
+- **Games, wind cleaner, battery saver, hold hints, Pulse with its keys** (Wi-Fi 0.99, 5G 0.46):
   - Pulse has a Games tab. 🛎️ Quiz buzzer: everyone gets a big BUZZ, the
     first one wins. ❓ Trivia: 40 built-in questions with four answers;
     the first right answer scores. Whoever starts is the host (their phone
@@ -364,6 +364,9 @@ as usual. The code is still based on version 12. Twenty-two things have been add
     battery, the moving pictures stop; sound stays. Pulse says SAVER.
   - Buttons that do more when held (the voice button, the instrument
     button) carry a small hold mark, and a ring fills while you press them.
+  - The call bar is now part of Pulse: one panel down to the bottom of the
+    screen, with raised keys and the middle button seated in it. The panel
+    glows amber while you talk and teal while someone else does.
 
 - **More room for Pulse, compact chat, received photos kept** (Wi-Fi 0.98,
   5G 0.45):

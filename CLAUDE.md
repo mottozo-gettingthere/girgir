@@ -116,11 +116,9 @@ Rules between them:
   unless the owner says to close it. **Push only when the owner says so**
   (they collect fixes first). Work continues on branch
   `ccr-32eee641-m96r46`; 0.99 / 0.46 is committed there, not pushed.
-- **Pulse as a gadget (proposed, not built):** prototype canvas
-  https://claude.ai/artifact/3rAdBFHUMZ6wywkPRFy6yy with three looks
-  (Pocket / Game Boy, Wheel / iPod, Board / Raspberry Pi): Pulse as a
-  built-in screen, hardware keys replacing the bottom bar, a side rocker
-  for the MIC level. Waiting for the owner's pick.
+- **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
+  prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
+  below): keep the current look and build on it.
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
   px inside the app (a 735 px tall call view), drawn edge to edge under
   the status and navigation bars. Family test phones too; an iPad on the
@@ -1237,6 +1235,21 @@ and the automatic enable/disable rules backfired.
   and `.hold-charging` (a ring filling over the 330 ms) while pressed; the
   marks pulse (`body.hold-teach`) for 5 s at the first five call starts
   (`girgir-holdhint`).
+- **Pulse and the call bar are one panel** (owner: the bar as part of the
+  dynamic screen, same look, pumped up). End of `styles.css` and
+  `cell.css`: `--deck` (82 px; 60 in landscape) is the bar's key row; the
+  bar's `::before` is the frame (Pulse's colour and border, round bottom
+  corners, stopping above the navigation bar), `::after` the teal-amber
+  seam; on the voice screen Pulse has no bottom border and ends exactly at
+  the bar (`.view.live` padding-bottom = `--deck` + 8 px). Keys are raised
+  (press in), mono capital labels (9 px under 380 px wide); the middle
+  button sits in a well, no longer sticking up. The frame glows amber while
+  you talk and teal while someone else does (`:has(.pp.me.talking)`,
+  `:has(.pp.talking:not(.me))`). Morse screen, landscape: the keys are a
+  panel of their own; typing hides them and Pulse gets its bottom border
+  back. Pulse gained 10 px. Owner's-phone test style is now
+  `body{padding-bottom:48px;padding-top:36px}.callbar{padding-bottom:56px}
+  .callbar::before{bottom:52px}`.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The
