@@ -1331,6 +1331,25 @@ and the automatic enable/disable rules backfired.
   - Tested in Chrome: request, accept, both saved with the same key, the
     1-on-1 linked from the circles (heard), headers named after each
     other; a friend link to a third phone linked and saved both sides.
+  - Removing a friend removes it on this phone only (owner: no drama).
+  - Friends also show as circles on the No internet screen (`#friendsRowW`,
+    linking `cell/index.html?house=1&via=wifi&g=<me>`), apart from groups.
+- **Short cards that go by themselves** (`timedCard(title, text, buttons,
+  ms, def)`, both pages): a bar shows the time left; time out, ×, a tap
+  outside or Back give the default. The owner's rule for prompts: brief,
+  with a sensible default when nobody answers.
+  - **Leaving a call with Back** (Android): `native.js` asks the page
+    (`window.girgirLeaveAsk(toBackground, quit)`) when a call or group link
+    is up: Keep linked in the background / End the call; nothing chosen or
+    skipped = stay on screen in the call (7 s). Home still goes straight to
+    the background (nothing can be shown first).
+  - **Invite in a 1-on-1** (Share → invite while in a friend link):
+    "Start a group with Bob?" (default after 7 s: start). Sends `grpgo`
+    {key, name "Ann & Bob"}, ends the private link, starts the new group and
+    shares its invite. The friend gets "Ann started a group" (default:
+    Join). The friend link stays saved. Tested with two phones.
+- Group rows on the start screen have no 🌐/📡 button any more (owner): the
+  Wi-Fi only switch is in the group card (`#grpViaTog`).
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

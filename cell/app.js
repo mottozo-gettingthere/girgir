@@ -200,7 +200,79 @@ function show(name) {
    android-app/native.js). Says whether there was anywhere to go back to;
    on the start screen or in a call there is not, and the app then just
    goes to the background (a call keeps going). */
+/* A card that asks once and goes by itself (0.99 / 0.46): a bar shows the
+   time left; when it runs out, or the card is closed (×, a tap outside,
+   Back), the default happens. Only one at a time. */
+var timedNow = null;
+function timedClose() { if (!timedNow) return false; timedNow.done(timedNow.def); return true; }
+function timedCard(title, text, buttons, ms, def) {
+  if (timedNow) timedNow.done(timedNow.def);
+  return new Promise(resolve => {
+    const wrap = document.createElement('div');
+    wrap.className = 'sheet ask-sheet timed-sheet';
+    const card = document.createElement('div');
+    card.className = 'sheet-card';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-label', title);
+    const head = document.createElement('div');
+    head.className = 'sheet-head';
+    const h = document.createElement('h2');
+    h.className = 'ask-title';
+    h.textContent = title;
+    const x = document.createElement('button');
+    x.className = 'icon-btn';
+    x.setAttribute('aria-label', 'Skip');
+    x.textContent = '\u00d7';
+    head.append(h, x);
+    card.append(head);
+    if (text) { const p = document.createElement('p'); p.className = 'snd-hint'; p.textContent = text; card.append(p); }
+    const row = document.createElement('div');
+    row.className = 'help-foot';
+    const me = { def, done: null };
+    let t = 0;
+    me.done = v => { if (timedNow !== me) return; timedNow = null; clearTimeout(t); wrap.remove(); resolve(v); };
+    buttons.forEach(b => {
+      const e = document.createElement('button');
+      e.className = 'btn' + (b.primary ? ' primary' : '') + (b.value === def ? ' is-def' : '');
+      e.textContent = b.label;
+      e.onclick = () => me.done(b.value);
+      row.append(e);
+    });
+    card.append(row);
+    const bar = document.createElement('div');
+    bar.className = 'tc-bar';
+    const fill = document.createElement('i');
+    fill.style.transitionDuration = ms + 'ms';
+    bar.append(fill);
+    card.append(bar);
+    wrap.append(card);
+    x.onclick = () => me.done(def);
+    wrap.addEventListener('click', e => { if (e.target === wrap) me.done(def); });
+    document.body.append(wrap);
+    timedNow = me;
+    requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = '0%'; }));
+    t = setTimeout(() => me.done(def), ms);
+  });
+}
+/* Android's Back with nothing left to close, during a call or a group
+   link (owner, 0.99 / 0.46): ask before going to the background. Keep
+   linked: Girgir goes to the background and the call carries on. End:
+   the call ends and Girgir closes. Nothing chosen, or skipped: Girgir
+   stays on screen, in the call. */
+window.girgirLeaveAsk = (toBackground, quit) => {
+  const inCall = anyLinkOpen() || (typeof house !== 'undefined' && !!house);
+  if (!inCall) return false;
+  timedCard('Leave the call screen?', 'Keep linked: the call carries on with Girgir in the background. If you do nothing, you stay here.',
+    [{ label: 'Keep linked in the background', value: 'bg', primary: true }, { label: 'End the call', value: 'end' }], 7000, 'stay')
+    .then(v => {
+      if (v === 'bg') toBackground();
+      else if (v === 'end') { hangUp(); setTimeout(quit, 300); }
+    });
+  return true;
+};
+
 function goBack() {
+  if (timedClose()) return true;
   if (holdPickClose()) return true;
   if (personOpen()) { personClose(); return true; }
   if (circlesOpen) { circlesOpenSet(false); return true; }
@@ -1919,7 +1991,7 @@ function wireChannel(channel) {
     else if (m.t === 'txt') takeText(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'prof') takeProfile(m, primaryCircleId(m));
-    else if ((m.t === 'frq' || m.t === 'fra' || m.t === 'frk') && typeof friendMsg === 'function') friendMsg(m, primaryCircleId(m));
+    else if ((m.t === 'frq' || m.t === 'fra' || m.t === 'frk' || m.t === 'grpgo') && typeof friendMsg === 'function') friendMsg(m, primaryCircleId(m));
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
       nudgeCircle(primaryCircleId(m));
@@ -4536,7 +4608,7 @@ function wireExtra(x) {
     else if (m.t === 'txt') takeText(m, who);
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, who);
     else if (m.t === 'prof') takeProfile(m, 'x' + x.id);
-    else if ((m.t === 'frq' || m.t === 'fra' || m.t === 'frk') && typeof friendMsg === 'function') friendMsg(m, 'x' + x.id);
+    else if ((m.t === 'frq' || m.t === 'fra' || m.t === 'frk' || m.t === 'grpgo') && typeof friendMsg === 'function') friendMsg(m, 'x' + x.id);
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
       nudgeCircle('x' + x.id);
@@ -7061,7 +7133,7 @@ function openShare(on) {
    is its first button. */
 if ($('shareInvite')) $('shareInvite').onclick = () => {
   openShare(false);
-  if (house) { const h = houseLoad(); if (h) openGroupSheet(h.key); } else addPerson().catch(e => { toast(e.message || 'Could not add', 5000); cancelAdd(); });
+  if (house) { const h = houseLoad(); if (h && h.kind === 'friend') friendToGroup(h); else if (h) openGroupSheet(h.key); } else addPerson().catch(e => { toast(e.message || 'Could not add', 5000); cancelAdd(); });
 };
 if ($('btnStageShare')) $('btnStageShare').onclick = () => openShare(true);
 if ($('btnShareClose')) $('btnShareClose').onclick = () => openShare(false);
@@ -10005,6 +10077,17 @@ function openGroupSheet(key) {
   if (!g || !sh) return;
   grpEdit = { key, icon: GROUP_ICONS.includes(g.icon) ? g.icon || '' : '', color: GROUP_COLORS.includes(g.color) ? g.color || '' : '' };
   $('grpNameIn').value = g.name || '';
+  /* Internet or the Wi-Fi only: here, not on the start screen's rows
+     (owner, 0.99 / 0.46). */
+  const vt = $('grpViaTog');
+  if (vt) {
+    vt.setAttribute('aria-pressed', String(g.via === 'wifi'));
+    vt.onclick = () => {
+      groupVia(key, g.via === 'wifi' ? 'net' : 'wifi');
+      const now = groupsLoad().find(x => x.key === key);
+      if (now) { g.via = now.via; vt.setAttribute('aria-pressed', String(now.via === 'wifi')); }
+    };
+  }
   const paint = () => {
     groupPaintIc($('grpPrevIc'), { name: $('grpNameIn').value || g.name, icon: grpEdit.icon, color: grpEdit.color });
     [...$('grpIcons').children].forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === grpEdit.icon)));
@@ -10487,9 +10570,50 @@ function friendButton(body, id, prof) {
   }
   body.append(b);
 }
+/* Inviting someone into a 1-on-1 (owner, 0.99 / 0.46): the private link
+   stays two people, so a new group starts with both of you in it and its
+   invite goes to the new person. A short card asks; doing nothing starts
+   the group. The friend gets a card too (doing nothing joins). */
+async function friendToGroup(h) {
+  const who = friendName(h);
+  const v = await timedCard('Start a group with ' + who + '?',
+    'Your private link stays just the two of you. A new group opens with ' + who + ' in it; then send its invite to the new person.',
+    [{ label: 'Start a group', value: 'go', primary: true }, { label: 'Cancel', value: '' }], 7000, 'go');
+  if (v !== 'go' || !house) return;
+  const key = b64u(crypto.getRandomValues(new Uint8Array(16)));
+  const name = cleanHouseName((myName || 'Me') + ' & ' + who) || 'Group';
+  sendAll({ t: 'grpgo', key, name, ft: friendTag() });
+  setTimeout(() => {
+    hangUp();
+    const g = newHouseRecord(key, name);
+    g.usedAt = Date.now();
+    houseSave(g);
+    updateHouseUi();
+    houseStart().then(() => setTimeout(shareHouseInvite, 600));
+  }, 300);
+}
 async function friendMsg(m, id) {
   const ft = /^[a-z0-9]{12}$/.test(String(m.ft || '')) ? String(m.ft) : '';
   const who = cleanName(m.name) || 'Friend';
+  if (m.t === 'grpgo') {
+    const h = houseLoad(), key = String(m.key || '');
+    if (!h || h.kind !== 'friend' || !house || !/^[A-Za-z0-9_-]{22}$/.test(key)) return;
+    const from = friendName(h);
+    const name = cleanHouseName(m.name) || 'Group';
+    const v = await timedCard(from + ' started a group',
+      'Join to keep talking with ' + from + ' and the people they invite. Your private link stays.',
+      [{ label: 'Join', value: 'go', primary: true }, { label: 'Stay out', value: '' }], 7000, 'go');
+    if (v !== 'go') return;
+    if (channelUp || pc || house) hangUp();
+    const saved = groupsLoad().find(g => g.key === key);
+    const g = saved || newHouseRecord(key, name);
+    g.usedAt = Date.now();
+    g.pausedAt = 0;
+    houseSave(g);
+    updateHouseUi();
+    houseStart();
+    return;
+  }
   if (!ft) return;
   if (m.t === 'frq') {
     if (prefGet('girgir-friendable', '1') !== '1' || friendByTag(ft)) return;
@@ -10692,7 +10816,7 @@ function renderGroups() {
     const more = mk('button', 'grp-more', '\u22EF');
     more.setAttribute('aria-label', (g.name || 'This group') + ': name, picture, colour, leave');
     more.onclick = () => openGroupSheet(g.key);
-    row.append(ic, txt, sw, go, more);
+    row.append(ic, txt, go, more);
     list.append(row);
   });
   listFold(list, 3);

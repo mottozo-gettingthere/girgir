@@ -255,8 +255,16 @@
         /* Nothing running (no call, no group linking): Back closes Girgir,
            so nothing holds the microphone (0.94 / 0.41). */
         if (!up) { call('App', 'exitApp').catch(() => call('App', 'minimizeApp').catch(() => {})); return; }
-        if (shouldAskBubble()) { askBubble(() => call('App', 'minimizeApp').catch(() => {})); return; }
-        call('App', 'minimizeApp').catch(() => {});
+        const toBackground = () => {
+          if (shouldAskBubble()) { askBubble(() => call('App', 'minimizeApp').catch(() => {})); return; }
+          call('App', 'minimizeApp').catch(() => {});
+        };
+        /* In a call the page asks first (0.99 / 0.46): keep linked in the
+           background, end it, or (nothing chosen) stay on screen. */
+        let asked = false;
+        try { asked = !!(window.girgirLeaveAsk && window.girgirLeaveAsk(toBackground, () => call('App', 'exitApp').catch(() => call('App', 'minimizeApp').catch(() => {})))); } catch (e) {}
+        if (asked) return;
+        toBackground();
       });
     } catch (e) {}
   }
