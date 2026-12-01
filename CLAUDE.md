@@ -127,6 +127,9 @@ Rules between them:
   kept 14 days). A planned change (not pushed): publish working-branch builds
   as pre-releases (`/releases/latest` skips them, so no phone is offered one);
   it needs a token with `workflow` scope or a cloud session.
+- **Released 1.00 / 0.47 (1 December):** test build #94 of the working branch
+  passed first (the native engine compiles), then merged into main with a
+  merge commit and pushed from the Mac.
 - **Version now 1.00 / 0.47** (`APP_VERSION` 100 / 47, `version.json`,
   caches `girgir-v100` / `girgir5g-v47`).
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
@@ -1576,7 +1579,11 @@ website. The website may fall behind the app ("quality over features").
   (like the voice button's): Call (rings, see calls), Ping, Nudge. A ping or
   nudge to someone whose Girgir is closed needs the same wake-up push as calls
   (Firebase); without it, it only reaches phones with Girgir open. Build with
-  the calls work.
+  the calls work. Owner's answers: Ping and Nudge are ONE function (the
+  receiver chooses how a ping sounds and buzzes, as now), plus the full Call;
+  a group's quick Ping goes to everyone; an unanswered Call (30 s) offers to
+  leave a text; Android app-icon shortcuts (hold Girgir's icon) to the top
+  three friends: yes. Firebase: the owner agreed to set it up when calls start.
 - **Hands-free mute dims the circle** (built): `prof.mu` (hands-free and
   muted) → `.pp.hf-muted` (opacity 0.42, grey), on your phone and the others';
   sent on every mute change and mode change.
