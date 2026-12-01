@@ -354,6 +354,19 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **WhatsApp voice notes during a call, a microphone that comes back,
+  held notes** (Wi-Fi 0.95, 5G 0.42):
+  - Android: while another app records (a WhatsApp voice note, a call),
+    Girgir lets go of the microphone and takes it back when that app is
+    done. Talking in Girgir meanwhile takes it back at once.
+  - A microphone that stops (seen on an iPhone in a call) opens again by
+    itself, with the call kept; no more ending and restarting.
+  - Instruments: hold a note and it behaves like the real one. Piano,
+    guitar and trumpet keep sounding until you let go (on every phone);
+    drums and marimba roll, claps repeat, the cowbell rattles. Each press
+    shows on the pad: the key goes down, the string shakes, the bar
+    bounces, the drum skin gives, the cowbell shakes.
+
 - **Steady call screen, Share, group card, real slow-mo, recorder with
   pause, songs on** (Wi-Fi 0.94, 5G 0.41):
   - The call screen has fixed sizes on every phone: the circles are one

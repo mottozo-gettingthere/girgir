@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 94).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 95).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 41, shown "5G 0.41"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 42, shown "5G 0.42"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -114,7 +114,10 @@ Rules between them:
 - **Open:** PR #28 (0.93 / 0.40: the call screen uses the whole height on
   edge-to-edge phones), and on the same branch 0.94 / 0.41 (fixed call
   screen sizes, landscape, Share, group card, real slow-mo, recorder pause,
-  songs on; see State), waits for "merge it". PR #24 (Mac session) is
+  songs on) and 0.95 / 0.42 (the microphone lent to other apps and
+  self-repairing, held notes; see State), waits for "merge it". This Mac's
+  saved GitHub sign-in could not push (403): commits 4a1b155 and after
+  are local only until the owner signs in or a cloud session pushes. PR #24 (Mac session) is
   already included in the releases; leave it open unless the owner says to
   close it. Check open PRs before starting: build on an open PR's branch
   rather than beside it.
@@ -1053,6 +1056,46 @@ From the owner's list of 1 December:
 - **Testing note:** Playwright contexts need `serviceWorkers: 'block'`, or
   a second visit serves `app.js` from the offline cache and the `__t` hook
   is missing.
+
+**The microphone shared and self-repairing, held notes (Wi-Fi 0.95, 5G
+0.42).** The owner: WhatsApp could not record a voice note while Girgir was
+in the background; a friend's iPhone microphone dropped until the call was
+restarted; instruments should sustain when held and show the press.
+- **Lending the microphone** (Android): `AudioRoutePlugin.watchMic` (on
+  while a channel is up, from `native.js`) registers an
+  `AudioRecordingCallback` and sends `recording` {count, silenced}
+  (`isClientSilenced`, Android 10+) → `girgir:recording`. `otherMicCheck`
+  (both `app.js`): not talking, and someone else recording (count minus
+  ours) or anyone silenced → `micYield`, `releaseMic()`, and
+  `girgir:micyield` (native.js turns AudioRoute's call mode off, so that
+  app is not kept quiet). When nothing records, the microphone is taken
+  back if needed. `holdMicForBackground()` is false while lent; talking
+  takes it back at once. Not yet tried on a phone: whether the WebView may
+  reopen the microphone from the background (the 0.70 lesson says maybe
+  not; then it comes back when Girgir is opened).
+- **Self-repair**: `micNeeded()`, `renewMic(why)` (stops the old track,
+  opens a new one; attachCapture rewires) and `micCheck()` (from
+  `healthCheck` every 2 s and on returning to the screen): an ended track,
+  or one muted over 3 s while needed and on screen, is reopened. The
+  `ended` event does the same at once (it used to show a toast only).
+  `watchMic` skipped muted tracks, so a muted iPhone microphone was never
+  repaired before.
+- **Held notes**: `playInstrument(kind, n, who, me, semi, opt)`; `opt.hold`
+  for piano, guitar, trumpet (`INST_SUSTAIN`) returns `heldNote()`'s
+  `{release}` (piano rings down over 6 s, guitar 4 s, trumpet holds with
+  vibrato; at most 8 s; release fades `out`, never before a short minimum).
+  Sent as `{t: 'note', k, n, id, hold: 1}` then `{t: 'noteoff', id}`
+  (relayed; older phones play a normal note). `noteIn`/`noteOff`/`heldIn`
+  on receivers. Rolls (`instRollMs`): marimba 85 ms, snare 62, hi-hat 105,
+  cowbell 130, clap 260 (kick none), starting after 280 ms held, each
+  stroke sent as a normal note. `padStrike`/`padRelease` per pointer (multi-
+  touch works). Animations: `padHit` (`.pz i.hit`/`.held`, `#pingBtn.shake`,
+  `.pad-spark.k-<kind>` at the finger).
+- Tested in Chrome, two phones: piano held 1.2 s reached Bob as a held note
+  and was released; a 1.5 s snare roll sent 21 strokes and stopped on
+  release; the microphone lent on {count 2, silenced 1}, kept lent while
+  only the other app recorded, back at count 0; a microphone stopped mid-
+  talk was reopened and heard on Bob (with and without the ended event).
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

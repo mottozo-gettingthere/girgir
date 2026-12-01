@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 41;
+const APP_VERSION = 42;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -867,10 +867,20 @@ function acquireMic() {
     if (micProblem) { micProblem = ''; sendProfileSoon(); }
     micRaw = s;
     micRawTrack = s.getAudioTracks()[0];
-    micRawTrack.addEventListener('ended', () => toast('Microphone disconnected', 5000));
+    /* A microphone that ends (iPhone: after an interruption, a Bluetooth
+       change, another app) used to stay dead until the call was restarted:
+       it is opened again by itself while it is needed (0.95 / 0.42). */
+    const myTrack = micRawTrack;
+    myTrack.addEventListener('ended', () => {
+      if (myTrack !== micRawTrack) return;
+      if (micNeeded()) renewMic('it ended'); else toast('Microphone disconnected', 5000);
+    });
     /* The phone handed the microphone to another app: let go rather than
-       hold a silent claim on it. */
-    micRawTrack.addEventListener('mute', () => { if (!live) releaseMic(); });
+       hold a silent claim on it. A microphone that stays muted while talking
+       is checked by healthCheck and reopened. */
+    myTrack.addEventListener('mute', () => { if (myTrack === micRawTrack) { micMutedAt = Date.now(); if (!live) releaseMic(); } });
+    myTrack.addEventListener('unmute', () => { if (myTrack === micRawTrack) micMutedAt = 0; });
+    micMutedAt = myTrack.muted ? Date.now() : 0;
     showInput();
     if (!graphReady) buildGraph();
     attachCapture();
@@ -892,8 +902,69 @@ function releaseMic() {
   ui.vInput.title = 'Microphone released - other apps can use it. Press to talk takes it back.';
 }
 
+/* ----- The microphone, kept healthy and shared (Wi-Fi 0.95, 5G 0.42) ----- */
+let micMutedAt = 0, micRenewing = false, micYield = false, recCount = 0, recSilenced = 0;
+/* Is the microphone wanted right now: talking, or held for the floating
+   button / the background. */
+function micNeeded() {
+  if (micOff || phoneBusy || micYield) return false;
+  return live || (channelUp && holdMicForBackground());
+}
+/* Close the microphone and open it again (an iPhone allows one at a time,
+   so the old one goes first). Everything downstream follows: attachCapture
+   connects the new one to the engine or straight to the call. */
+function renewMic(why) {
+  if (micRenewing || micOpening) return;
+  micRenewing = true;
+  soundLog('microphone reopened (' + why + ')');
+  if (micSource) { try { micSource.disconnect(); } catch (e) {} micSource = null; }
+  try { if (micRaw) micRaw.getTracks().forEach(t => t.stop()); } catch (e) {}
+  micRaw = null; micRawTrack = null; micMutedAt = 0;
+  setTimeout(() => {
+    acquireMic()
+      .then(() => { if (micTrack) micTrack.enabled = live; if (!live && !holdMicForBackground()) scheduleMicRelease(); })
+      .catch(() => {})
+      .finally(() => { micRenewing = false; });
+  }, 300);
+}
+/* Called from healthCheck every 2 s in a call, and when the page comes back
+   on screen: a microphone that ended, or stays muted for 3 s while it is
+   needed and the page is on screen, is reopened. */
+function micCheck() {
+  if (!micNeeded() || micRenewing || micOpening) return;
+  if (micRawTrack && micRawTrack.readyState === 'ended') { renewMic('it had ended'); return; }
+  if (!micRawTrack && live) { acquireMic().catch(() => {}); return; }
+  if (micRawTrack && micRawTrack.muted && micMutedAt && !document.hidden && Date.now() - micMutedAt > 3000) renewMic('it went quiet');
+}
+/* Another app records (Android tells): while we are not talking, let go of
+   the microphone and of the phone's call mode so that app records properly;
+   take it back when nothing else is recording. */
+function otherMicCheck() {
+  if (micOpening || micRenewing) return;
+  const others = recCount - (micIsOpen() ? 1 : 0);
+  const want = !live && channelUp && (others > 0 || (recSilenced > 0 && micIsOpen()));
+  if (want && !micYield) {
+    micYield = true;
+    soundLog('microphone lent to another app');
+    releaseMic();
+    document.dispatchEvent(new CustomEvent('girgir:micyield', { detail: { on: true } }));
+  } else if (!want && micYield && recCount === 0) {
+    micYield = false;
+    soundLog('microphone back from another app');
+    document.dispatchEvent(new CustomEvent('girgir:micyield', { detail: { on: false } }));
+    if (micNeeded()) acquireMic().then(() => { if (micTrack) micTrack.enabled = live; }).catch(() => {});
+  }
+}
+document.addEventListener('girgir:recording', ev => {
+  recCount = (ev.detail && ev.detail.count) | 0;
+  recSilenced = (ev.detail && ev.detail.silenced) | 0;
+  otherMicCheck();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && channelUp) { micMutedAt = micMutedAt && Date.now() - 2500; setTimeout(micCheck, 600); } });
+
 function scheduleMicRelease(ms = MIC_IDLE_MS) {
   clearTimeout(micReleaseTimer);
+  if (micYield) return;
   if (holdMicForBackground() && channelUp) return;
   micReleaseTimer = setTimeout(() => { if (!live) releaseMic(); }, ms);
 }
@@ -1387,7 +1458,7 @@ function watchMic() {
       tap.getFloatTimeDomainData(buf);
       dead = buf.every(v => v === 0);
     }
-    if (!dead || micRawTrack.readyState !== 'live' || micRawTrack.muted) { micDeadSince = 0; return; }
+    if (!dead || !micRawTrack || micRawTrack.readyState !== 'live' || micRawTrack.muted) { micDeadSince = 0; return; }
     if (!micDeadSince) micDeadSince = Date.now();
     else if (Date.now() - micDeadSince > 2500) {
       /* First try a fresh connection from the microphone (a phone can leave
@@ -1518,6 +1589,7 @@ function deadAnalyser(an) {
 }
 function healthCheck() {
   if (!channelUp || rebuilding) return;
+  micCheck();
   if (!actx || actx.state !== 'running') {
     audio();
     if (!engineDownSince) engineDownSince = Date.now();
@@ -1568,7 +1640,7 @@ function paintHealth() {
   const h = $('soundHealth');
   if (!h) return;
   const engine = actx ? actx.state : 'not started';
-  const mic = micOff ? 'off (you)' : micProblem === 'blocked' ? 'blocked' : micProblem ? 'would not open' : micIsOpen() ? 'open' : 'free (opens when you talk)';
+  const mic = micOff ? 'off (you)' : micProblem === 'blocked' ? 'blocked' : micProblem ? 'would not open' : micYield ? 'lent to another app (back when it is done)' : micIsOpen() ? 'open' : 'free (opens when you talk)';
   const last = soundEvents[0];
   const ago = last ? Math.max(0, Math.round((Date.now() - last.at) / 60000)) : 0;
   h.textContent = 'Engine ' + engine + ' · microphone ' + mic + (micDirect ? ' · voices paused' : '') +
@@ -1711,7 +1783,8 @@ function wireChannel(channel) {
       updateStatus();
       if (extras.length) { sendMicState(); renderGroup(); }
     }
-    else if (m.t === 'note') { noteGlow(primaryCircleId(m), String(m.k || '')); playInstrument(String(m.k || ''), Number(m.n) || 0, cleanList(m.from) || peerName || 'They', false, typeof m.s === 'number' ? m.s : undefined); songHeard(m.s); }
+    else if (m.t === 'note') { noteGlow(primaryCircleId(m), String(m.k || '')); noteIn(m, cleanList(m.from) || peerName || 'They'); songHeard(m.s); }
+    else if (m.t === 'noteoff') noteOff(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'loc') takeShared(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'txt') takeText(m, cleanList(m.from) || peerName || 'They');
@@ -1801,7 +1874,7 @@ const appKeepsAlive = !!window.GIRGIR_KEEPS_ALIVE;
    app in the background start the microphone, so pressing the button from
    another app would send silence. A phone call still lets it go. */
 function bubbleOn() { return !!(window.girgirBubbleOn && window.girgirBubbleOn()); }
-function holdMicForBackground() { return appKeepsAlive ? bubbleOn() : stayLinked; }
+function holdMicForBackground() { return !micYield && (appKeepsAlive ? bubbleOn() : stayLinked); }
 document.addEventListener('girgir:bubble', () => {
   if (!channelUp) return;
   if (holdMicForBackground() && !phoneBusy) acquireMic().catch(() => {});
@@ -3711,7 +3784,7 @@ function hangUp(byThem) {
    A phone that is a member of one hub can be a hub for others; the links
    form a tree, so nothing loops. */
 const GROUP_MAX = 5;
-const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof']);
+const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof']);
 
 function cleanList(v) {
   return clipText(cleanText(v), 40, 160).trim();
@@ -4174,7 +4247,8 @@ function wireExtra(x) {
     }
     else if (m.t === 'name') { x.name = cleanName(m.name); renderGroup(); sendRoster(); }
     else if (m.t === 'hb') sendTo(x, { t: 'hbr', ts: m.ts });
-    else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); playInstrument(String(m.k || ''), Number(m.n) || 0, who, false, typeof m.s === 'number' ? m.s : undefined); songHeard(m.s); }
+    else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); noteIn(m, who); songHeard(m.s); }
+    else if (m.t === 'noteoff') noteOff(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, who);
     else if (m.t === 'loc') takeShared(m, who);
     else if (m.t === 'txt') takeText(m, who);
@@ -5793,7 +5867,7 @@ const CALL_HELP = [
   ['\u{1F39B}\uFE0F', 'The dial', 'Tap it to switch between PTT and Hands-free.'],
   ['\u{1F610}', 'Voice', 'Tap: the next voice. Hold and slide: pick one. Press the ring round it and slide sideways: how strong. \u21BA: back to normal.'],
   ['\u{1F514}', 'Ping', 'Tap to call them. Hold: urgent (the ring fills). Hold 5 s: the alarm.'],
-  ['\u{1F3B9}', 'Ping instruments', 'The round button beside the talk button turns Ping into piano, drums and more, live on every phone. Tap it for the list, or hold and slide to pick. Tap higher for higher notes.'],
+  ['\u{1F3B9}', 'Ping instruments', 'The round button beside the talk button turns Ping into piano, drums and more, live on every phone. Tap it for the list, or hold and slide to pick. Tap higher for higher notes; hold a note and piano, guitar and trumpet keep sounding, drums, marimba, claps and cowbell roll.'],
   ['\u{1F3B6}', 'Songs together', 'In the instrument list: Play a song together. Each phone plays its own notes, or everyone sings along.'],
   ['\u23FA', 'REC', 'Above the dial: a voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
   ['\u2022\u2013', 'The middle button', 'A Morse key: tap = dot, hold = dash. Swipe it up for the Morse screen, where it talks.'],
@@ -7778,14 +7852,13 @@ ui.ping.addEventListener('pointerdown', e => {
     return;
   }
   if (pingKind !== 'ping') {
-    /* An instrument: a note now, here and on every phone. */
+    /* An instrument: a note now, here and on every phone; held, it carries
+       on the way the real one would (padStrike). */
     const r = ui.ping.getBoundingClientRect();
     const n = Math.max(0, Math.min(5, Math.floor((1 - (e.clientY - r.top) / r.height) * 6)));
+    try { ui.ping.setPointerCapture(e.pointerId); } catch (err) {}
     audio();
-    playInstrument(pingKind, n, 'You', true);
-    noteGlow('', pingKind, true);
-    if (anyLinkOpen()) sendAll({ t: 'note', k: pingKind, n });
-    pingRipple('note');
+    padStrike(e.pointerId, n, e.clientX - r.left, e.clientY - r.top);
     setTimeout(() => ui.ping.classList.remove('pressed'), 140);
     return;
   }
@@ -7803,7 +7876,8 @@ ui.ping.addEventListener('pointerdown', e => {
   ui.ping.classList.add('arming');
 });
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => {
-  ui.ping.addEventListener(type, () => {
+  ui.ping.addEventListener(type, e => {
+    padRelease(e.pointerId);
     ui.ping.classList.remove('pressed');
     if (ui.ping.parentNode) ui.ping.parentNode.classList.remove('holding', 'urgent');
     if (pingKind !== 'ping' || (songRun && songRun.mode === 'play' && songRun.mine.size)) return;
@@ -7888,17 +7962,26 @@ function instEnv(g, t, attack, peak, decay) {
   g.gain.exponentialRampToValueAtTime(peak, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
 }
-function playInstrument(kind, n, who, me, semi) {
+/* Held notes (Wi-Fi 0.95, 5G 0.42): piano, guitar and trumpet sound for as
+   long as they are held, the way the real ones do (a piano string rings on
+   while its key is down and stops when it is let go; a trumpet holds its
+   note); opt.hold returns a handle whose release() ends the note. The
+   others repeat while held instead (padStrike): a marimba or drum roll,
+   claps, a shaken cowbell. */
+const INST_SUSTAIN = { piano: 1, guitar: 1, trumpet: 1 };
+const INST_HOLD_MAX = 8;
+function playInstrument(kind, n, who, me, semi, opt) {
   const k = PING_KINDS.find(x => x.id === kind);
-  if (!k || k.id === 'ping') return;
+  if (!k || k.id === 'ping') return null;
   n = Math.max(0, Math.min(5, n | 0));
   if (who !== undefined && typeof stageNote === 'function') stageNote(kind, n, who, me);
-  if (speakerOff || phoneBusy) return;
+  if (speakerOff || phoneBusy) return null;
   const ctx = audio();
-  if (!ctx) return;
+  if (!ctx) return null;
+  const hold = !!(opt && opt.hold) && !!INST_SUSTAIN[kind];
   const t = ctx.currentTime + 0.005;
   const out = ctx.createGain();
-  out.gain.value = 0.6;
+  out.gain.value = 0.6 * (opt && opt.vel ? opt.vel : 1);
   out.connect(ctx.destination);
   /* semi: an exact pitch (a song's note), in semitones from the base. */
   const step = typeof semi === 'number' && isFinite(semi) ? Math.max(-24, Math.min(36, semi)) : PENTA[n];
@@ -7917,6 +8000,7 @@ function playInstrument(kind, n, who, me, semi) {
     src.connect(flt); flt.connect(g); g.connect(out);
     src.start(at); src.stop(at + decay + 0.05);
   };
+  if (hold) return heldNote(ctx, kind, f, t, out);
   if (kind === 'piano') {
     tone('triangle', f, 0.5, 1.4); tone('sine', f * 2, 0.18, 0.8); tone('sine', f * 3, 0.06, 0.4);
   } else if (kind === 'marimba') {
@@ -7966,6 +8050,154 @@ function playInstrument(kind, n, who, me, semi) {
     bp.connect(g); g.connect(out);
   }
   setTimeout(() => { try { out.disconnect(); } catch (e) {} }, 2500);
+  return null;
+}
+/* A note that lasts until release(): a piano string ringing down slowly
+   with the key held, a guitar string ringing, a trumpet holding its note
+   with a little vibrato. Released, it stops as the real one would (the
+   piano's damper, a hand on the string, the player's breath), but never
+   before it has sounded a moment, so a quick tap still sounds full. */
+function heldNote(ctx, kind, f, t, out) {
+  const gs = [], os = [];
+  const osc = (type, freq) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq; os.push(o); return o; };
+  const amp = () => { const g = ctx.createGain(); gs.push(g); return g; };
+  let minDur = 0.3, fade = 0.15;
+  if (kind === 'piano') {
+    [['triangle', 1, 0.5, 6], ['sine', 2, 0.18, 3.5], ['sine', 3, 0.06, 1.6]].forEach(([type, m, peak, decay]) => {
+      const o = osc(type, f * m), g = amp();
+      instEnv(g, t, 0.005, peak, decay);
+      o.connect(g); g.connect(out);
+    });
+    minDur = 0.45; fade = 0.18;
+  } else if (kind === 'guitar') {
+    const o = osc('sawtooth', f), lp = ctx.createBiquadFilter(), g = amp();
+    lp.type = 'lowpass'; lp.Q.value = 2;
+    lp.frequency.setValueAtTime(f * 8, t); lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + 1.2);
+    instEnv(g, t, 0.003, 0.4, 4);
+    o.connect(lp); lp.connect(g); g.connect(out);
+    minDur = 0.5; fade = 0.1;
+  } else {
+    const o = osc('sawtooth', f), lp = ctx.createBiquadFilter(), g = amp();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(f * 2, t); lp.frequency.linearRampToValueAtTime(f * 6, t + 0.06);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.35, t + 0.04);
+    g.gain.setValueAtTime(0.35, t + 0.3);
+    g.gain.linearRampToValueAtTime(0.3, t + INST_HOLD_MAX);
+    const lfo = osc('sine', 5.5), depth = ctx.createGain();
+    depth.gain.setValueAtTime(0, t); depth.gain.linearRampToValueAtTime(f * 0.008, t + 0.6);
+    lfo.connect(depth); depth.connect(o.frequency);
+    o.connect(lp); lp.connect(g); g.connect(out);
+    minDur = 0.25; fade = 0.08;
+  }
+  os.forEach(o => { o.start(t); o.stop(t + INST_HOLD_MAX + 0.5); });
+  let done = false;
+  const release = () => {
+    if (done) return;
+    done = true;
+    const at = Math.max(ctx.currentTime, t + minDur);
+    /* Fade the note's own output: its envelope keeps decaying until then. */
+    try { out.gain.setValueAtTime(out.gain.value, at); out.gain.setTargetAtTime(0.0001, at, fade / 3); } catch (e) {}
+    os.forEach(o => { try { o.stop(at + fade * 2 + 0.05); } catch (e) {} });
+    setTimeout(() => { try { out.disconnect(); } catch (e) {} }, (at - ctx.currentTime + fade * 2 + 0.3) * 1000);
+  };
+  setTimeout(release, INST_HOLD_MAX * 1000);
+  return { release };
+}
+
+/* ----- The pad: strike, hold, let go (Wi-Fi 0.95, 5G 0.42) ----- */
+/* How fast a held pad repeats, in ms (0: it does not). */
+function instRollMs(kind, n) {
+  if (kind === 'marimba') return 85;
+  if (kind === 'cowbell') return 130;
+  if (kind === 'clap') return 260;
+  if (kind === 'drums') return n >= 4 ? 105 : n >= 2 ? 62 : 0;
+  return 0;
+}
+/* The zone a note lives in (top = highest), for its animation. */
+function padZone(kind, n) {
+  const pz = ui.ping.querySelector('.pz');
+  if (!pz || !pz.children.length) return null;
+  const zones = pz.children.length;
+  const fromBottom = zones === 3 ? Math.floor(n / 2) : n;
+  return pz.children[zones - 1 - fromBottom] || null;
+}
+/* What a strike looks like: the key goes down, the string shakes, the bar
+   bounces, the drum skin gives, the cowbell rattles; and a mark where the
+   finger landed. */
+function padHit(h, x, y) {
+  const z = h.zone;
+  if (z) { z.classList.remove('hit'); void z.offsetWidth; z.classList.add('hit'); }
+  if (h.kind === 'cowbell') { ui.ping.classList.remove('shake'); void ui.ping.offsetWidth; ui.ping.classList.add('shake'); }
+  if (typeof x === 'number') {
+    const s = document.createElement('span');
+    s.className = 'pad-spark k-' + h.kind;
+    s.style.left = x + 'px';
+    s.style.top = y + 'px';
+    ui.ping.append(s);
+    setTimeout(() => s.remove(), 600);
+  }
+}
+const padHolds = new Map();
+function padStrike(pid, n, x, y) {
+  const kind = pingKind;
+  const h = { kind, n, zone: padZone(kind, n), roll: 0 };
+  const linked = anyLinkOpen();
+  if (INST_SUSTAIN[kind]) {
+    h.id = Math.random().toString(36).slice(2, 10);
+    h.handle = playInstrument(kind, n, 'You', true, undefined, { hold: true });
+    if (linked) sendAll({ t: 'note', k: kind, n, id: h.id, hold: 1 });
+  } else {
+    playInstrument(kind, n, 'You', true);
+    if (linked) sendAll({ t: 'note', k: kind, n });
+  }
+  noteGlow('', kind, true);
+  pingRipple('note');
+  if (h.zone) h.zone.classList.add('held');
+  padHit(h, x, y);
+  const every = instRollMs(kind, n);
+  if (every) {
+    /* Held past a quick tap: a roll, softer strokes so it stays even. */
+    h.roll = setTimeout(() => {
+      let i = 0;
+      h.roll = setInterval(() => {
+        if (++i * every > INST_HOLD_MAX * 1000) { padRelease(pid); return; }
+        playInstrument(kind, n, undefined, true, undefined, { vel: 0.7 + (i % 2) * 0.15 });
+        if (anyLinkOpen()) sendAll({ t: 'note', k: kind, n });
+        padHit(h);
+      }, every);
+    }, 280);
+  }
+  padHolds.set(pid, h);
+}
+function padRelease(pid) {
+  const h = padHolds.get(pid);
+  if (!h) return;
+  padHolds.delete(pid);
+  clearTimeout(h.roll); clearInterval(h.roll);
+  if (h.handle) h.handle.release();
+  if (h.id && anyLinkOpen()) sendAll({ t: 'noteoff', id: h.id });
+  if (h.zone) h.zone.classList.remove('held');
+  ui.ping.classList.remove('shake');
+}
+/* Held notes from the others, until their release (or 8 s). */
+const heldIn = new Map();
+function noteIn(m, who) {
+  const kind = String(m.k || '');
+  const semi = typeof m.s === 'number' ? m.s : undefined;
+  const hold = !!m.hold && typeof m.id === 'string' && !!INST_SUSTAIN[kind];
+  const hd = playInstrument(kind, Number(m.n) || 0, who, false, semi, hold ? { hold: true } : undefined);
+  if (!hold || !hd) return;
+  const id = m.id.slice(0, 24);
+  const old = heldIn.get(id);
+  if (old) old.release();
+  heldIn.set(id, hd);
+  setTimeout(() => { if (heldIn.get(id) === hd) { hd.release(); heldIn.delete(id); } }, INST_HOLD_MAX * 1000);
+}
+function noteOff(m) {
+  const id = String(m.id || '').slice(0, 24);
+  const hd = heldIn.get(id);
+  if (hd) { hd.release(); heldIn.delete(id); }
 }
 /* A ring that spreads out from Ping on each tap and note, outside the
    button where a thumb does not hide it. */

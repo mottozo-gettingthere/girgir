@@ -189,6 +189,8 @@
     service(want);
     /* The output chosen in Sound applies only while a channel is up. */
     if (android) call('AudioRoute', 'call', { on: want }).catch(() => {});
+    /* Watch for other apps recording while a channel is up (0.95 / 0.42). */
+    if (android) call('AudioRoute', 'watchMic', { on: want }).catch(() => {});
     if (!want) { linked = false; pttFollow(false); }
     /* Never offer an update in the middle of a call. */
     if (want) hideBar();
@@ -213,6 +215,20 @@
         document.dispatchEvent(new CustomEvent('girgir:phonecall', { detail: { active: !!(d && d.active) } }));
       });
     } catch (e) {}
+  }
+
+  if (android) {
+    try {
+      cap.addListener('AudioRoute', 'recording', d => {
+        document.dispatchEvent(new CustomEvent('girgir:recording', { detail: { count: (d && d.count) | 0, silenced: (d && d.silenced) | 0 } }));
+      });
+    } catch (e) {}
+    /* While Girgir lets another app have the microphone, leave the phone's
+       call mode too, or that app may still be kept quiet. */
+    document.addEventListener('girgir:micyield', ev => {
+      if (!up) return;
+      call('AudioRoute', 'call', { on: !(ev.detail && ev.detail.on) }).catch(() => {});
+    });
   }
 
   /* A link opened while the app is running. */

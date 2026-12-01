@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
+import android.media.AudioRecordingConfiguration;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -43,6 +44,45 @@ public class AudioRoutePlugin extends Plugin {
     private Object commCb;
     private long fixWindow = 0;
     private int fixes = 0;
+
+    /* Another app wanting the microphone (WhatsApp voice notes, a call):
+       Android reports every recording going on, anonymised. The page lets
+       go of its microphone while another app records, and takes it back
+       when that ends (Wi-Fi 0.95, 5G 0.42). Event 'recording' {count,
+       silenced}: how many recordings are going on, and how many of them
+       Android is feeding silence to (one app kept quiet for another). */
+    private AudioManager.AudioRecordingCallback recCb;
+
+    @PluginMethod
+    public void watchMic(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        if (Build.VERSION.SDK_INT < 24 || am == null) { call.resolve(); return; }
+        try {
+            if (on && recCb == null) {
+                recCb = new AudioManager.AudioRecordingCallback() {
+                    @Override
+                    public void onRecordingConfigChanged(List<AudioRecordingConfiguration> configs) { emitRecording(configs); }
+                };
+                am.registerAudioRecordingCallback(recCb, main);
+                emitRecording(am.getActiveRecordingConfigurations());
+            } else if (!on && recCb != null) {
+                am.unregisterAudioRecordingCallback(recCb);
+                recCb = null;
+            }
+        } catch (Exception ignored) { }
+        call.resolve();
+    }
+
+    private void emitRecording(List<AudioRecordingConfiguration> configs) {
+        int count = configs == null ? 0 : configs.size(), silenced = 0;
+        if (configs != null && Build.VERSION.SDK_INT >= 29) {
+            for (AudioRecordingConfiguration c : configs) if (c.isClientSilenced()) silenced++;
+        }
+        JSObject r = new JSObject();
+        r.put("count", count);
+        r.put("silenced", silenced);
+        notifyListeners("recording", r);
+    }
 
     @Override
     public void load() {
