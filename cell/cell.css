@@ -2346,3 +2346,10 @@ body.typing #viewLive .pm-face { width: 34px; height: 34px; font-size: 12px; }
 
 /* ----- Hands-free and muted (Wi-Fi 1.00, 5G 0.47) ----- */
 .pp.hf-muted { opacity: 0.42; filter: grayscale(0.7); transition: opacity .25s, filter .25s; }
+
+/* ----- Chat filter and links (Wi-Fi 1.00, 5G 0.47) ----- */
+.chat-filter { flex: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 0 6px; }
+.chat-filter::-webkit-scrollbar { display: none; }
+.cf-chip { flex: none; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid #23363a; background: transparent; color: var(--muted); font: 600 10px/1 var(--mono, ui-monospace, monospace); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+.cf-chip[aria-pressed="true"] { border-color: #3ddcc4aa; color: #b8fff4; background: #3ddcc41f; box-shadow: 0 0 10px #3ddcc433; }
+.st-msg a.st-link { color: #5fe0cf; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }

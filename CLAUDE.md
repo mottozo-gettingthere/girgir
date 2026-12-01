@@ -1502,6 +1502,21 @@ website. The website may fall behind the app ("quality over features").
   "Plays through" chooser (tap: a pop-up that closes on a pick; hold and
   slide: the strip, like the voice button); a hands-free mute dims your
   circle for everyone. Build it after the native engine's test build.
+- **Chat filter** (built, both pages): `#chatFilter` chips over Pulse's chat
+  (All · Text · Media · Links · Places; only kinds present, hidden with fewer than
+  two), `chatFilter` for this call, `chatKinds`; web addresses in messages are
+  links (`chatTextNode`, http/https only, `.st-link`).
+- **DM inbox (owner's idea, 1 December; prototype only):** an Inbox on the start
+  screen under the friends' circles: one row per friend with the last thing
+  shared, the time and an unread count, filter chips (All · New · Media · Links ·
+  Places); a tap links that 1-on-1 and opens Pulse big on Chat with the same
+  filter chips (photos as a grid, links, a map card, voice notes), Mute · End and
+  "back to voice". Canvas boards Inbox and DmChat. Open questions before
+  building: messages today only travel while both are linked and are forgotten
+  at End; an inbox needs (1) the chat kept on the phone per friend and (2) a way
+  to leave a message for someone not linked (the meeting point keeps only the
+  latest note per sender; it would need a small store of sealed text notes;
+  photos only phone to phone).
 - **Hands-free mute dims the circle** (built): `prof.mu` (hands-free and
   muted) → `.pp.hf-muted` (opacity 0.42, grey), on your phone and the others';
   sent on every mute change and mode change.

@@ -6994,22 +6994,72 @@ function chatAdd(item) {
 }
 function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
 const MEDIA_ICON = { photo: '\u{1F5BC}️', video: '\u{1F3AC}', voice: '\u{1F399}️' };
+/* Chat filter (owner, 1 December): small chips over the chat - All, Text,
+   Media (photos, videos, voice notes), Links (messages with a web address),
+   Places (shared locations). Only the kinds present are offered; kept for
+   this call. Web addresses in messages are tappable. */
+var chatFilter = 'all';
+const CHAT_URL = /\bhttps?:\/\/[^\s<>"']+/gi;
+function chatKinds(it) {
+  if (it.type === 'loc') return ['places'];
+  if (it.type === 'media') return ['media'];
+  if (it.type === 'text') { CHAT_URL.lastIndex = 0; return CHAT_URL.test(it.s) ? ['text', 'links'] : ['text']; }
+  return ['other'];
+}
+function chatTextNode(s) {
+  const span = document.createElement('span');
+  span.dir = 'auto';
+  let last = 0;
+  CHAT_URL.lastIndex = 0;
+  let m;
+  while ((m = CHAT_URL.exec(s))) {
+    let url = m[0].replace(/[).,!?;:]+$/, '');
+    if (m.index > last) span.append(s.slice(last, m.index));
+    const a = document.createElement('a');
+    a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'st-link';
+    a.textContent = url.replace(/^https?:\/\//, '').slice(0, 60) + (url.length > 68 ? '\u2026' : '');
+    span.append(a);
+    last = m.index + url.length;
+    CHAT_URL.lastIndex = last;
+  }
+  if (last < s.length) span.append(s.slice(last));
+  return span;
+}
+function paintChatFilter() {
+  const bar = $('chatFilter');
+  if (!bar) return;
+  const have = new Set();
+  stg.chat.forEach(it => chatKinds(it).forEach(k => have.add(k)));
+  const kinds = [['all', 'All'], ['text', 'Text'], ['media', 'Media'], ['links', 'Links'], ['places', 'Places']].filter(([k]) => k === 'all' || have.has(k));
+  if (chatFilter !== 'all' && !have.has(chatFilter)) chatFilter = 'all';
+  bar.hidden = kinds.length < 3;
+  bar.innerHTML = '';
+  kinds.forEach(([k, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cf-chip';
+    b.textContent = label;
+    b.setAttribute('aria-pressed', String(chatFilter === k));
+    b.onclick = () => { chatFilter = k; renderChat(); };
+    bar.append(b);
+  });
+}
 function renderChat() {
   const box = $('stageChat');
   if (!box) return;
+  paintChatFilter();
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
   box.innerHTML = '';
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   /* Compact (0.98 / 0.45): one line per message where it fits - name, text
      and a small time at the end, never a line of its own. */
   const tm = it => mk('time', 'st-time', chatClock(it.at));
-  stg.chat.forEach(it => {
+  const shown = chatFilter === 'all' ? stg.chat : stg.chat.filter(it => chatKinds(it).includes(chatFilter));
+  shown.forEach(it => {
     if (it.type === 'text') {
       const row = mk('div', 'st-msg' + (it.me ? ' me' : ''));
       if (!it.me) row.append(mk('b', null, it.who));
-      const t = mk('span', null, it.s);
-      t.dir = 'auto';
-      row.append(t, tm(it));
+      row.append(chatTextNode(it.s), tm(it));
       box.append(row);
     } else if (it.type === 'loc') {
       const a = mk('a', 'st-clip shared');
@@ -7061,6 +7111,7 @@ function renderChat() {
     }
   });
   if (!stg.chat.length) box.append(mk('p', 'st-empty', 'Write to everyone below, or Share a photo, video, voice note or your location.'));
+  else if (!shown.length) box.append(mk('p', 'st-empty', 'Nothing of that kind yet.'));
   if (atEnd || stg.chat.length < 4) box.scrollTop = box.scrollHeight;
 }
 /* 24-hour clock, or the day too if it was not today. */
