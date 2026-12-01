@@ -187,8 +187,27 @@ Rules between them:
   (`girgirPush.setFriends`). A new token mid-call is re-sent at once. Tested
   in Chrome with two phones (mock `girgirPush`): both saved each other's
   address, the tags match, names right, a changed token reached the other
-  phone, the friends test still passes. Next: the Worker's ring endpoint with
-  the service-account key, then the ringing screen.
+  phone, the friends test still passes.
+- **Wake-up, step 3 (Worker, written and tested locally, NOT deployed):**
+  `POST /ring` in `turn-worker/worker.js` (`wake`): body `{to: wake-up
+  address, k: ring|cancel|ping|msg, t: 24-hex tag, id, b?: sealed ≤ 2 KB}`,
+  allowed origins only. Signs in to Google with the service account
+  (`googleAccess`: RS256 JWT, access token kept until 5 minutes before it
+  ends) and sends a data-only FCM v1 message (`android.priority` HIGH; ttl
+  30 s for ring/cancel, 1 h otherwise). Answers `{ok}`, `{gone}` (410: the
+  address is dead, forget it), 400, 403, 429 (30 a minute per IP, 8 a minute
+  per target phone, per Worker instance), 503 without the secret. Stores
+  nothing. Secret `FCM_SERVICE_ACCOUNT` = the whole service-account JSON of
+  project girgir-bd67d; the owner pastes it in the Cloudflare dashboard
+  (Workers → girgir-turn → Settings → Variables and Secrets) and deletes the
+  file; never in chat, the repo or Drive. `GOOGLE_TOKEN_URL` / `FCM_SEND_URL`
+  exist only for tests. Tested with `wrangler dev --env-file` and a stand-in
+  Google with a throwaway key (scratchpad `ring/fakegoogle.mjs`): signature
+  verified, one sign-in reused, ring/ping sent with the right data, bad kind
+  400, no origin 403, dead address 410, the 9th wake-up a minute to one phone
+  429. Deploy from a cloud session (its deploy token), then the owner adds the
+  secret. Also add a Cloudflare rate-limiting rule later if abused. Next: the
+  pages call /ring (Call on a friend's circle), then the ringing screen.
 - **Version now 1.00 / 0.47** (`APP_VERSION` 100 / 47, `version.json`,
   caches `girgir-v100` / `girgir5g-v47`).
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
