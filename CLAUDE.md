@@ -152,7 +152,9 @@ Rules between them:
   separate: only into the Worker's secrets, by the owner in Terminal.
 - **Name (owner, 1 December): "GirGir" from now on** for what people see. The
   app id `app.girgir`, storage keys, the repository and the Worker keep their
-  lowercase names.
+  lowercase names. **No big rename:** whenever a session edits or adds visible
+  text, a page, a card or a screen, it writes "GirGir" there (and fixes the old
+  "Girgir" in the text it touches); untouched text changes over time.
 - **Version now 1.00 / 0.47** (`APP_VERSION` 100 / 47, `version.json`,
   caches `girgir-v100` / `girgir5g-v47`).
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
