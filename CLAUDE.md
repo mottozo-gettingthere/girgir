@@ -1517,6 +1517,29 @@ website. The website may fall behind the app ("quality over features").
   to leave a message for someone not linked (the meeting point keeps only the
   latest note per sender; it would need a small store of sealed text notes;
   photos only phone to phone).
+- **DM decisions (owner, 1 December):**
+  - History kept on the phone 30 days by default; at 30 days a short prompt
+    asks; chat settings offer keep 30 days / forever / archive / compact /
+    export.
+  - Unread DMs: a number badge on the friend's circle on the start screen.
+  - Opening a DM opens the chat only; the voice links on a deliberate act:
+    three taps (like a nudge), holding about 3 s (like the hold-ping), or a
+    swipe left/right to confirm. Never by accident.
+  - Inbox rows for 1-on-1 friends only (groups later, with mentions).
+  - Messages while not linked: yes, through the meeting point (sealed text
+    only), with an adjustable notification. Default off; asked the first time
+    you add a friend (a timed card; skipped or ignored = off).
+- **After the native engine (owner, 1 December):** on the minimal call screen,
+  faint left and right arrows beside the voice ridge: swiping changes the
+  picture (a second equalizer style now) and leads to other tools; Live
+  transcribe shown as "coming soon", using the phone's own on-device speech
+  recognition (Android 13+ `SpeechRecognizer.createOnDeviceSpeechRecognizer`;
+  iOS `SFSpeechRecognizer` with on-device requests), nothing sent out.
+  Other on-phone tools suggested to the owner: on-device translation (ML Kit),
+  text to speech (read chat aloud), raise to ear (proximity sensor switches to
+  the earpiece), shake to ping, the torch for Morse light, haptic Morse, and
+  on-device AI summaries where the phone has it (Gemini Nano / Apple
+  Intelligence).
 - **Hands-free mute dims the circle** (built): `prof.mu` (hands-free and
   muted) → `.pp.hf-muted` (opacity 0.42, grey), on your phone and the others';
   sent on every mute change and mode change.
