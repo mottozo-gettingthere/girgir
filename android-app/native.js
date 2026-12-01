@@ -491,6 +491,34 @@
     else pttSettings();
   }
 
+  /* The wake-up to ring (Firebase, through the Worker). This phone's
+     wake-up address is kept in girgir-push-token and handed to the pages
+     (window.girgirPush, event girgir:pushtoken); a page shares it only with
+     friends, sealed. Wake-ups arrive as girgir:push {k, t, id, b, opened}.
+     Nothing asks for notification permission here: a page asks at the
+     right moment with girgirPush.ask(). */
+  const Push = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Push;
+  if (android && Push && Push.token) {
+    const tell = tok => {
+      if (!tok) return;
+      try { localStorage.setItem('girgir-push-token', tok); } catch (e) {}
+      window.dispatchEvent(new CustomEvent('girgir:pushtoken', { detail: { token: tok } }));
+    };
+    const fire = m => { if (m && m.k) window.dispatchEvent(new CustomEvent('girgir:push', { detail: m })); };
+    window.girgirPush = {
+      token: () => { try { return localStorage.getItem('girgir-push-token') || ''; } catch (e) { return ''; } },
+      setFriends: list => Push.setFriends({ list: list || [] }).catch(() => {}),
+      state: () => Push.state().then(r => r.notify, () => 'denied'),
+      ask: () => Push.ask().then(r => r.notify, () => 'denied')
+    };
+    Push.addListener('token', r => tell(r && r.token));
+    Push.addListener('message', fire);
+    Push.token().then(r => tell(r && r.token), () => {});
+    const opened = () => Push.pending().then(fire, () => {});
+    if (document.readyState === 'complete') setTimeout(opened, 800);
+    else window.addEventListener('load', () => setTimeout(opened, 800));
+  }
+
   /* Updates. Each time the app is opened or comes back to the screen (at
      most every 30 minutes, never during a call) it looks at its GitHub
      releases. When a newer build is out it downloads

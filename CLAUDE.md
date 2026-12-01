@@ -155,6 +155,20 @@ Rules between them:
   lowercase names. **No big rename:** whenever a session edits or adds visible
   text, a page, a card or a screen, it writes "GirGir" there (and fixes the old
   "Girgir" in the text it touches); untouched text changes over time.
+- **Wake-up, step 1 (app side, not released):** `WakeService`
+  (FirebaseMessagingService, `firebase-bom` 34.0.0) and `PushPlugin`
+  (`Capacitor.Plugins.Push`: token, setFriends, pending, state, ask; events
+  token, message). Wake-ups are data-only messages `{k: ring|cancel|ping|msg,
+  t: friend tag, id, b: sealed body}`. On screen they go to the page
+  (`girgir:push`); otherwise a notification names the friend from the tag
+  (`setFriends` keeps tag → name in SharedPreferences `girgir_push`; unknown
+  tags are ignored), tapping it opens GirGir with the message (`opened`).
+  Channels `girgir_ring` (high) and `girgir_ping`. `native.js` keeps the token
+  in `girgir-push-token` (in `SHARED_KEEP_KEYS`), `window.girgirPush`, event
+  `girgir:pushtoken`. Notification permission is never asked at start; a page
+  asks at the right moment (`girgirPush.ask()`). Analytics is off in the
+  manifest. Next: the pages share the token with friends (sealed), the Worker's
+  ring endpoint with the service-account key, then the ringing screen.
 - **Version now 1.00 / 0.47** (`APP_VERSION` 100 / 47, `version.json`,
   caches `girgir-v100` / `girgir5g-v47`).
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
