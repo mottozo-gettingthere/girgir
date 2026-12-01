@@ -255,8 +255,36 @@
         /* Nothing running (no call, no group linking): Back closes Girgir,
            so nothing holds the microphone (0.94 / 0.41). */
         if (!up) { call('App', 'exitApp').catch(() => call('App', 'minimizeApp').catch(() => {})); return; }
-        if (shouldAskBubble()) { askBubble(() => call('App', 'minimizeApp').catch(() => {})); return; }
-        call('App', 'minimizeApp').catch(() => {});
+        const toBackground = () => {
+          if (shouldAskBubble()) { askBubble(() => call('App', 'minimizeApp').catch(() => {})); return; }
+          call('App', 'minimizeApp').catch(() => {});
+        };
+        const quit = () => call('App', 'exitApp').catch(() => call('App', 'minimizeApp').catch(() => {}));
+        const endAndQuit = () => { try { if (window.girgirEndCall) window.girgirEndCall(); } catch (e) {} setTimeout(quit, 300); };
+        /* In a call (owner, 0.99 / 0.46): the page asks "Keep linked in the
+           background?" (nothing chosen = end the call and close). On yes,
+           Girgir stays linked only with the floating button: if it is not
+           on yet, a short card asks for it; nothing chosen = end and close. */
+        const keepLinked = () => {
+          ptt('info').then(i => {
+            if (bubbleWanted() && i && i.overlay) { call('App', 'minimizeApp').catch(() => {}); return; }
+            const ask = window.girgirTimed;
+            if (!ask) { toBackground(); return; }
+            ask('Show the floating button?', 'Girgir stays linked in the background with a round button over the home screen and your other apps: it glows when someone talks, and a tap brings you back. If you do nothing, the call ends and Girgir closes.',
+              [{ label: 'Yes, show it', value: 'yes', primary: true }, { label: 'End the call and close', value: 'end' }], 7000, 'end')
+              .then(v => {
+                if (v !== 'yes') { endAndQuit(); return; }
+                try { localStorage.setItem(BUBBLE_KEY, '1'); localStorage.setItem(ASKED_KEY, '1'); } catch (e) {}
+                syncBubble();
+                if (i && i.overlay) call('App', 'minimizeApp').catch(() => {});
+                else ptt('askOverlay').catch(() => call('App', 'minimizeApp').catch(() => {}));
+              });
+          }).catch(() => toBackground());
+        };
+        let asked = false;
+        try { asked = !!(window.girgirLeaveAsk && window.girgirLeaveAsk(keepLinked, quit)); } catch (e) {}
+        if (asked) return;
+        toBackground();
       });
     } catch (e) {}
   }

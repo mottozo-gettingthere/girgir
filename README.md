@@ -354,6 +354,44 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Games, wind cleaner, battery saver, hold hints, Pulse with its keys** (Wi-Fi 0.99, 5G 0.46):
+  - Pulse has a Games tab. 🛎️ Quiz buzzer: everyone gets a big BUZZ, the
+    first one wins. ❓ Trivia: 40 built-in questions with four answers;
+    the first right answer scores. Whoever starts is the host (their phone
+    decides who was first) and keeps the score.
+  - Sound › Wind and noise cleaner: takes out wind rumble and hiss.
+  - Settings › Battery saver (on): after 10 minutes in a call, or on a low
+    battery, the moving pictures stop; sound stays. Pulse says SAVER.
+  - Buttons that do more when held (the voice button, the instrument
+    button) carry a small hold mark, and a ring fills while you press them.
+  - The call bar is now part of Pulse: one panel down to the bottom of the
+    screen, with raised keys and the middle button seated in it. The panel
+    glows amber while you talk and teal while someone else does.
+  - Circles stay one fixed row: you, then whoever talked last, as many as
+    fit, and "+N" for the rest. Tap it to see everyone. Someone hidden who
+    starts talking takes the quietest place.
+  - Every phone shows the same call screen, scaled: on smaller phones the
+    top part shrinks so Pulse keeps about a third of the screen.
+  - Clips keeps the last 10 messages (yours and theirs), each with ▶ and 💾
+    Save. Replays start on the first word at once (the silence before it
+    is cut off).
+  - The start screens show three saved groups (the one in use first) and
+    "+N more".
+  - Your circle has a status line ("driving, back at 6"). Double-tap
+    anyone's circle to see their card: mood, status, talking or away,
+    their voice and sound, and their last message.
+  - Your circle has a Status (clears after 3 hours) and a Bio (stays).
+  - Friends (Internet): 🤝 Add friend on someone's card, or + Invite on
+    the start screen. Friends show as circles under your groups; tap one
+    to talk, just the two of you.
+  - Friends show on the No internet screen too.
+  - Back during a call asks: keep linked in the background? Yes asks for
+    the floating button (if it is not on yet). Doing nothing at either
+    step ends the call and closes Girgir.
+  - Inviting someone during a 1-on-1 starts a new group with both of you
+    (a short card asks; the private link stays).
+  - Group rows are simpler: Wi-Fi only moved into the group's card.
+
 - **More room for Pulse, compact chat, received photos kept** (Wi-Fi 0.98,
   5G 0.45):
   - The MIC LIVE bar above the circles is gone (Hands-free gave Pulse less

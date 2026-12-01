@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 98).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 99).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 45, shown "5G 0.45"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 46, shown "5G 0.46"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -109,15 +109,16 @@ Rules between them:
 
 ## Now (1 December 2026): read this first
 
-- **Released:** build 91 (`android-0.97-5g0.44-91`, 1 December 2026); the
-  website is on No internet 0.97 / Internet 0.44 (PR #28, merged 1 December
-  as a merge commit pushed from the owner's Mac: its token can push code but
-  not use the PR buttons). PR #24 (Mac session) is already included; leave
-  it open unless the owner says to close it. Check open PRs before
-  starting: build on an open PR's branch rather than beside it. **Push only
-  when the owner says so** (they collect fixes first). The owner keeps
-  working on branch `ccr-32eee641-m96r46` (fast-forwarded to main after
-  #28); 0.98 / 0.45 is committed there, not pushed.
+- **Released:** build 92 (`android-0.98-5g0.45-92`, 1 December 2026); the
+  website is on No internet 0.98 / Internet 0.45. Merges are merge commits
+  pushed to main from the owner's Mac (its token can push code, not use
+  the PR buttons). PR #24 (Mac session) is already included; leave it open
+  unless the owner says to close it. **Push only when the owner says so**
+  (they collect fixes first). Work continues on branch
+  `ccr-32eee641-m96r46`; 0.99 / 0.46 is committed there, not pushed.
+- **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
+  prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
+  below): keep the current look and build on it.
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
   px inside the app (a 735 px tall call view), drawn edge to edge under
   the status and navigation bars. Family test phones too; an iPad on the
@@ -1210,6 +1211,152 @@ and the automatic enable/disable rules backfired.
   while big, so the middle button talks; a swipe up on it makes Pulse
   normal (instead of the Morse screen). Landscape: the columns become
   0.55 / 1.45. Not kept between calls; hidden on the Morse screen.
+
+**Games, wind cleaner, battery saver, hold hints (Wi-Fi 0.99, 5G 0.46).**
+- **Games** (Pulse tab `games`, `#gameBox`, game section after
+  `STAGE_TITLES`): `game` state, `gameScores`, `TRIVIA` (40 rows: question,
+  right answer, three wrong; shuffled per ask). The starter hosts and
+  decides: buzzer `gbuzz` → others' `gbz` → host's `gbzwin` (first
+  received, +1); trivia `gq` (15 s) → `gans` → `gres` (first right
+  received, +1; early when everyone answered: `gamePlayers()`); `gend`.
+  All in `GAME_TYPES` and `RELAY_TYPES`. Tested with two phones: Bob's
+  buzz beat Ann's; Bob's right answer scored, Ann's wrong one showed red.
+- **Wind and noise cleaner** (Sound, `#togClean`, `girgir-clean`, default
+  off): `micClean` (high-pass) → `micHiss` (low-pass) → `micGainNode`, built
+  in `buildGraph`; every `micSource` connects to `micInput()`. On: 170 Hz /
+  6.5 kHz; off: 20 Hz / 20 kHz.
+- **Battery saver** (Settings, `#togSaver`, `girgir-saver`, default on):
+  `saverCheck()` (healthCheck and channel events): on after 10 min in a
+  call (`callStartedAt`) or battery ≤ 30% not charging. `body.saver`: no
+  voice picture (`stageVoiceFrame`), circles' rings 4 times a second (meter
+  loop), decorative animations off; Pulse's title adds SAVER. Sound
+  untouched.
+- **Hold hints**: `holdPick` adds `.hold-mark` (corner icon) to its button
+  and `.hold-charging` (a ring filling over the 330 ms) while pressed; the
+  marks pulse (`body.hold-teach`) for 5 s at the first five call starts
+  (`girgir-holdhint`).
+- **Pulse and the call bar are one panel** (owner: the bar as part of the
+  dynamic screen, same look, pumped up). End of `styles.css` and
+  `cell.css`: `--deck` (82 px; 60 in landscape) is the bar's key row; the
+  bar's `::before` is the frame (Pulse's colour and border, round bottom
+  corners, stopping above the navigation bar), `::after` the teal-amber
+  seam; on the voice screen Pulse has no bottom border and ends exactly at
+  the bar (`.view.live` padding-bottom = `--deck` + 8 px). Keys are raised
+  (press in), mono capital labels (9 px under 380 px wide); the middle
+  button sits in a well, no longer sticking up. The frame glows amber while
+  you talk and teal while someone else does (`:has(.pp.me.talking)`,
+  `:has(.pp.talking:not(.me))`). Morse screen, landscape: the keys are a
+  panel of their own; typing hides them and Pulse gets its bottom border
+  back. Pulse gained 10 px. Owner's-phone test style is now
+  `body{padding-bottom:48px;padding-top:36px}.callbar{padding-bottom:56px}
+  .callbar::before{bottom:52px}`.
+- **Circles: one fixed row, the rest when opened** (owner: every part at a
+  fixed size and ratio; the most important circles shown, the rest when
+  the section is expanded). `circleFold()` (end of `renderGroup`, and on
+  resize): as many 62 px places as fit (`circleSlots`: 4 at 360 px, 5 at
+  412), centred, never scrolling; with more people the last place is `+N`
+  (`.pp-more`), which opens every circle in a panel over the console
+  (`.people-box.open`; closed by a tap outside, the button or Back).
+  Shown: yours first, then by last talk (`circleAt`); `circleTalk` (from
+  `updateRings`) puts a hidden talker in the place of the quietest shown
+  circle (never yours), so the row changes only when it must; `+N` glows
+  while a hidden person talks. Hidden circles stay in the DOM (`.folded`),
+  so rings, badges and replay work as before. Tested with seven phones.
+- **The call screen as one picture** (owner: every phone shows the same
+  screen, scaled; Pulse must work in every tab on the tiniest phone).
+  `callFit()` (ResizeObserver on `#viewLive`, and after `renderGroup`)
+  sets `--ck` (CSS `zoom` on `.people-box`, `.linkline`, `.console`,
+  portrait only) so Pulse gets `CALL_SHARE` (35.5%, the owner's phone) of
+  the view, between 0.6 and 1 and never over `innerWidth / 411`. Measured
+  Pulse: 261 px on the owner's phone (k 1), 229 at 360 × 690 (0.82), 212
+  at 360 × 640 (0.72), 184 at 320 × 568 (0.62). Skipped on the Morse
+  screen, big Pulse and while typing (the last value stays).
+- **Replay history and instant replays.** `replayLog`: the last ten
+  messages (anyone's and yours, newest first; `replayKeep`), listed in
+  Clips with ▶ and 💾 (`clipFile`: the trimmed sound as a 16-bit WAV;
+  `saveBlob`). Cleared at End, as before. Every clip is decoded once on
+  arrival (`clipPrep`) and trimmed to its sound (threshold 6% of its peak,
+  at least 0.012; 60 ms before the first sound, 250 ms after the last):
+  the recorder starts before the voice arrives, which left up to about a
+  second of silence. Replays then play from the decoded buffer
+  (`clipPlayBuf`, an AudioBufferSourceNode at the incoming volume), so
+  they start on the first word at once; a clip not decoded yet falls back
+  to the media element. `replayingClip` marks the playing row. Circle
+  badges and the old chips use the same clips. Tested: twelve messages →
+  ten kept, leads of 0.05-0.47 s trimmed, save gives a WAV.
+- **Saved groups lists** (both start screens): `listFold(list, 3)` shows
+  the group in use and two more, then "+N more" (`.list-more`) / "Show
+  less" (state in `list.dataset.open`).
+- Games: the tab re-renders when shown (its "Link up with someone" hint
+  was left from before the link).
+- **+N panel order** (owner): you first, then whoever talked or joined
+  last (`circleAt` gets a join time the first time `circleFold` sees an id).
+- **Status line and someone's card** (owner: double-tap a circle to check
+  them; each person can leave a short line about themselves). Your circle
+  card has a Status box (`#statusIn`, 80 characters, `girgir-status` in
+  `SHARED_KEEP_KEYS`), sent as `status` in `{t: 'prof'}` (`statusClean`).
+  Double-tapping someone else's circle (two taps within 380 ms; a single
+  tap does nothing) opens `#personSheet` (built by `personShow`): their
+  face and mood, Talking now / Away / Linked, the status line, voice,
+  instrument, talk mode, sound trouble, battery and network if shared,
+  and ↻ their last message. Back or × closes it; it refreshes when their
+  profile arrives. The tour's first step now points at the circles.
+- **Bio and status** (owner: a bio stays; a status resets every few
+  hours): Your circle has Status (`girgir-status`, `girgir-status-at`;
+  `statusLive()` drops it after `STATUS_MS`, 3 hours, and the card says
+  when it clears) and Bio (`girgir-bio`, 120 characters, stays). Both go
+  in `prof` (`status`, `bio`).
+- **Friends** (owner: a saved private link between two people, so no
+  user ids are kept; 1-on-1 channels show as circles on the start screen;
+  no private pings inside groups). Internet page only (`cell/app.js`,
+  friends section after `takeHouseInvite`). A friend is a group of two
+  with `kind: 'friend'` in `girgir5g-groups` (now up to 40, `GROUPS_MAX`),
+  left out of the groups list and drawn by `renderFriends()` as circles
+  (`#friendsBox`, `#friendsRow`; recently used first, four then `+N`,
+  then + Invite): a tap is `groupUse` (links just the two), holding opens
+  `openGroupSheet` (rename, picture, leave = unfriend). Each phone names the
+  link after the other person (`here` carries `kind` and `ft`; a friend
+  record never takes the group name from `here`).
+  - In a call: `prof` carries `fr` (open to requests, Your circle switch
+    `girgir-friendable`, default on) and `ft` (`girgir-ftag`, a random
+    12-letter tag per phone, used only to tell "already friends").
+    Their card shows 🤝 Add friend → `{t: 'frq'}` straight to them
+    (`sendToCircle`), they get an Accept card → `fra` → the asker makes
+    the key and sends `frk` (only to someone who just accepted). Not
+    relayed (no hub).
+  - By link: + Invite (`friendInvite`) saves the friend link, links it up
+    (waiting) and shares `houseLink(key) + '&f=1'`; opening it shows the
+    Accept card (`friendInviteAsk`) and links up. Android's intent keeps
+    `&f=1`.
+  - Tested in Chrome: request, accept, both saved with the same key, the
+    1-on-1 linked from the circles (heard), headers named after each
+    other; a friend link to a third phone linked and saved both sides.
+  - Removing a friend removes it on this phone only (owner: no drama).
+  - Friends also show as circles on the No internet screen (`#friendsRowW`,
+    linking `cell/index.html?house=1&via=wifi&g=<me>`), apart from groups.
+- **Short cards that go by themselves** (`timedCard(title, text, buttons,
+  ms, def)`, both pages): a bar shows the time left; time out, ×, a tap
+  outside or Back give the default. The owner's rule for prompts: brief,
+  with a sensible default when nobody answers.
+  - **Leaving a call with Back** (Android; owner: nothing runs in the
+    background unasked): `native.js` asks the page
+    (`window.girgirLeaveAsk(keepLinked, quit)`) when a call or group link is
+    up: "Keep linked in the background?" Yes / End the call and close;
+    nothing chosen or skipped = end the call and close (7 s). On Yes, Girgir
+    stays linked only with the floating button: already on and allowed →
+    straight to the background; otherwise "Show the floating button?"
+    (`window.girgirTimed`) Yes → `girgir-bubble` on, `setBubble`, and
+    Android's "Appear on top" screen if not allowed yet; nothing chosen or
+    skipped → end the call and close (`window.girgirEndCall`, `exitApp`).
+    Tested with a mock Capacitor (all four paths). Home still goes straight
+    to the background (nothing can be shown first).
+  - **Invite in a 1-on-1** (Share → invite while in a friend link):
+    "Start a group with Bob?" (default after 7 s: start). Sends `grpgo`
+    {key, name "Ann & Bob"}, ends the private link, starts the new group and
+    shares its invite. The friend gets "Ann started a group" (default:
+    Join). The friend link stays saved. Tested with two phones.
+- Group rows on the start screen have no 🌐/📡 button any more (owner): the
+  Wi-Fi only switch is in the group card (`#grpViaTog`).
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The
