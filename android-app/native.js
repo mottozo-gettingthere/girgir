@@ -127,6 +127,10 @@
     if (!android) return;
     ptt('setActive', { on }).catch(() => {});
   }
+  /* A page that has just opened has nobody linked yet: forget what an
+     earlier page said, so the bubble never stays up for a call that is gone
+     (0.94 / 0.41). */
+  pttFollow(false);
   /* The other person talking: the floating button glows teal. */
   if (android) {
     document.addEventListener('girgir:hearing', ev => {
@@ -199,7 +203,7 @@
     linked = on;
     pttFollow(on);
   });
-  window.addEventListener('pagehide', () => { if (up) { up = false; service(false); } });
+  window.addEventListener('pagehide', () => { if (up) { up = false; service(false); } linked = false; pttFollow(false); });
 
   /* A phone call (ringing or talking) while in a Girgir call: the page
      pauses Girgir until it ends. The call service watches for it. */
@@ -232,6 +236,9 @@
         if (handled) return;
         /* Leaving during a link for the first time: offer the floating
            button first, then go. */
+        /* Nothing running (no call, no group linking): Back closes Girgir,
+           so nothing holds the microphone (0.94 / 0.41). */
+        if (!up) { call('App', 'exitApp').catch(() => call('App', 'minimizeApp').catch(() => {})); return; }
         if (shouldAskBubble()) { askBubble(() => call('App', 'minimizeApp').catch(() => {})); return; }
         call('App', 'minimizeApp').catch(() => {});
       });

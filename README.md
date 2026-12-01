@@ -354,6 +354,35 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Steady call screen, Share, group card, real slow-mo, recorder with
+  pause, songs on** (Wi-Fi 0.94, 5G 0.41):
+  - The call screen has fixed sizes on every phone: the circles are one
+    row (46 px), the same on the voice and Morse screens, and Pulse gets
+    the room that frees. Typing a chat message moves the talk buttons and
+    the bar out of the way so the box and the messages stay above the
+    keyboard. Turn the phone sideways for two columns.
+  - **Share** in the call bar replaces + Person: *Invite* is its first
+    button, then photo, video, location, voice note.
+  - Tap the group's name at the top for its card: QR code, Send invite,
+    Copy link, the name, a note everyone in the group sees, picture,
+    colour, Leave.
+  - The instrument button is bigger and shows the instrument (tap: the
+    list; hold and slide: pick).
+  - Voice strength: press the ring and slide sideways on a wide slider;
+    the voice changes when you let go (no crackle).
+  - Slow-mo is really slowed: half speed while you hold to talk, and the
+    rest plays after you let go. In Hands-free it stays at normal speed.
+  - Recording has Pause; while recording, Pulse is a recorder (blinking
+    REC light, time, moving wave, Pause and Stop).
+  - Vibration is a five-step slider: Off, Light, Gentle, Strong, Max.
+  - Songs together is back on, with three more songs: Old MacDonald,
+    London Bridge, Hot Cross Buns.
+  - Android: Back on the start screen (no call, no group running) closes
+    Girgir, so the microphone is free; the floating talk button goes away
+    when Girgir is closed or its page reopens.
+  - Both start screens have the same layout: the mode buttons, title, two
+    lines and the two big buttons stay in the same places when you switch.
+
 - **The call screen uses the whole height** (Wi-Fi 0.93, 5G 0.40): on
   phones that draw under the navigation bar (the S23 Ultra) the room for
   the bottom bar was counted twice, leaving ~60 px empty under Pulse and

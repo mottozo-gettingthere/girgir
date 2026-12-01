@@ -66,7 +66,7 @@
         <div class="groups-list" id="groupsListW"></div>
       </div>
       <h1 class="headline">Open a channel</h1>
-      <p class="prose">One phone creates, the other joins. Two scans and you are linked. Both on the same Wi-Fi or hotspot.</p>
+      <p class="prose">Phones on the same Wi-Fi or hotspot. One creates a channel, the other joins.</p>
       <div class="btn-row">
         <button class="btn primary" id="btnCreate">Create channel</button>
         <button class="btn" id="btnJoin">Join channel</button>
@@ -234,7 +234,7 @@
       <details class="more">
         <summary>&#128101; More than two phones</summary>
         <ul class="icon-list">
-          <li><span class="ic">&#10133;</span><span><b>+ Person</b> on a linked phone shows a new code. The new phone taps <b>Join channel</b> and scans it.</span></li>
+          <li><span class="ic">&#10133;</span><span><b>Share &rsaquo; Invite</b> on a linked phone shows a new code. The new phone taps <b>Join channel</b> and scans it.</span></li>
           <li><span class="ic">&#129517;</span><span>Your phone becomes the <b>hub</b> and passes everyone's voice on. Stay in the call.</span></li>
           <li><span class="ic">&#128106;</span><span>Up to five more people.</span></li>
           <li><span class="ic">&#10006;&#65039;</span><span>Tap <b>&times;</b> on a circle to take someone off.</span></li>
@@ -398,7 +398,7 @@
          screen; swiping it up switches between the two. -->
     <nav class="callbar" aria-label="Call">
       <button class="cb danger" id="btnHangup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.3 2.6-3.4-1.6v-2.4a9 9 0 0 0-6.6 0v2.4l-3.4 1.6z" class="solid"/></svg><span>End</span></button>
-      <button class="cb" id="btnAdd"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/></svg><span>+ Person</span></button>
+      <button class="cb" id="btnAdd" aria-label="Share: invite someone, a photo, a video, your location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.9l7.6-4.2M8.2 13.1l7.6 4.2"/></svg><span>Share</span></button>
       <div class="cb-main">
         <button class="barmain" id="barMain" aria-label="Morse key: tap for a dot, hold for a dash. Swipe up for the Morse screen"><span class="bm-up" aria-hidden="true"></span><span class="bm-face" id="barMainFace"></span></button>
       </div>
@@ -420,7 +420,6 @@
         <button class="st-tab" data-tab="chat" role="tab" aria-label="Chat and shared"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><i class="st-dot" id="chatDot" hidden></i></button>
         <button class="st-tab" data-tab="clips" role="tab" aria-label="Replays and recordings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4.5V9h4.5"/><path d="M10.5 9.5v5l4-2.5z" class="solid"/></svg><i class="st-dot" id="clipsDot" hidden></i></button>
         <button class="st-tab" data-tab="music" role="tab" aria-label="Ping music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5" class="solid"/><circle cx="17.5" cy="16" r="2.5" class="solid"/></svg></button>
-        <button class="st-share" id="btnStageShare" aria-label="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/></svg><span>Share</span></button>
       </div>
       <div class="st-pane" data-pane="voice"><canvas id="stageVoice" aria-hidden="true"></canvas><span class="st-who" id="stageWho">Voices show here as people talk</span></div>
       <div class="st-pane" data-pane="morse"><div class="kx-phrase" id="callPhrase" aria-live="polite" hidden></div></div>
@@ -479,7 +478,7 @@
       <button class="icon-btn" id="btnVoiceClose" aria-label="Close">&times;</button>
     </div>
     <div class="chips voice-chips" id="pingChips" role="radiogroup" aria-label="Ping button"></div>
-    <button class="btn song-open" id="btnSongsFromPing" disabled>&#127926; Play a song together &middot; coming soon</button>
+    <button class="btn song-open" id="btnSongsFromPing">&#127926; Play a song together</button>
     <p class="snd-hint">An instrument plays live on every phone: tap higher on Ping for a higher note. Tip: hold &#9835; and slide to pick one.</p>
   </div>
 </div>
@@ -544,6 +543,7 @@
       <h2>Share</h2>
       <button class="icon-btn" id="btnShareClose" aria-label="Close">&times;</button>
     </div>
+    <button class="btn primary share-invite" id="shareInvite"><span class="si-ic" aria-hidden="true">&#128101;</span><b id="shareInviteText">Invite someone</b></button>
     <div class="chips voice-chips share-chips">
       <button class="chip" id="sharePhoto"><span class="chip-ic">&#128444;&#65039;</span><b>Photo</b></button>
       <button class="chip" id="shareVideo"><span class="chip-ic">&#127916;</span><b>Video</b></button>

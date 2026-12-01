@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 93).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 94).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 40, shown "5G 0.40"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 41, shown "5G 0.41"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -112,7 +112,9 @@ Rules between them:
 - **Released:** build 85 (`android-0.92-5g0.39-85`); the website is on
   No internet 0.92 / Internet 0.39 (PR #27, merged 1 December).
 - **Open:** PR #28 (0.93 / 0.40: the call screen uses the whole height on
-  edge-to-edge phones) waits for "merge it". PR #24 (Mac session) is
+  edge-to-edge phones), and on the same branch 0.94 / 0.41 (fixed call
+  screen sizes, landscape, Share, group card, real slow-mo, recorder pause,
+  songs on; see State), waits for "merge it". PR #24 (Mac session) is
   already included in the releases; leave it open unless the owner says to
   close it. Check open PRs before starting: build on an open PR's branch
   rather than beside it.
@@ -121,17 +123,17 @@ Rules between them:
   the status and navigation bars. Family test phones too; an iPad on the
   Mac side.
 - **The call screen today, top to bottom:** header (brand, network or
-  "Same Wi-Fi" badge, group pill, Relink, ?) · circles (no list view) ·
+  "Same Wi-Fi" badge, group pill (tap: the group card), Relink, ?) · one
+  row of 46 px circles (78 px, the same on the Morse screen) ·
   the link line, or the replay chips in its place · the console (left:
   REC key, PTT/FREE dial, voice button with its strength ring; middle:
   the talk button; right: Ping as a full-height pad shaped like its
   instrument, ♫ beside the talk button) · Pulse (Voices, Morse, Chat,
-  Clips, Music + Share) filling the rest · the call bar (End, + Person,
-  the middle Morse/talk button, Sound, Settings). The Morse screen swaps
+  Clips, Music) filling the rest · the call bar (End, Share,
+  the middle Morse/talk button, Sound, Settings). Landscape: two columns. The Morse screen swaps
   the console and Pulse for the message box and the key.
-- **Hidden for now, on the owner's word:** Songs together
-  (`SONGS_READY = false`, code complete), the people list view, Share's
-  Text chip. Most "toasts" are gone; only notes with no other sign stay.
+- **Hidden for now, on the owner's word:** the people list view, Share's
+  Text chip. (Songs together is back on since 0.94 / 0.41.) Most "toasts" are gone; only notes with no other sign stay.
 - **How the owner works:** sends screenshots and screen recordings from
   the phone (look at every frame: `ffmpeg -vf fps=1,scale=360:-1,tile=6x2`
   makes contact sheets); ends requests with "merge it" when they want a
@@ -990,6 +992,67 @@ inset themselves, being placed against the viewport). The empty
 Test with the insets simulated: `body{padding-bottom:48px;padding-top:36px}
 .callbar{padding-bottom:56px}` at 411 × 876 gives the phone's 735 px view;
 Pulse 225 px.
+
+**Steady sizes, Share, group card, slow-mo, recorder (Wi-Fi 0.94, 5G 0.41).**
+From the owner's list of 1 December:
+- **Sizes** (end of `styles.css` and `cell.css`, "Call screen sizes"): the
+  circles are one non-wrapping row, 78 px tall, 46 px circles, the same on
+  the voice and Morse screens (scrolls sideways when full); badges that
+  crowded them (status, ×, talk mode) are hidden. Pulse takes the rest.
+  Measured: Pulse 259 px at 412 × 800, 158 at 360 × 690, 251 on the
+  owner's simulated phone; no scrolling or sideways overflow.
+- **Typing in chat** (`chatKb`, focus on `#chatIn`): `body.typing` hides the
+  console, link line, replay row and the bar; `--kb` pads for a keyboard
+  that covers the page instead of shrinking it (`visualViewport`).
+- **Landscape** (`orientation: landscape` and `max-height: 560px`):
+  `#viewLive` is a two-column grid: circles, link line and the console
+  (`zoom: 0.72`) left, Pulse right; on the Morse screen the key (`zoom:
+  0.74`) left, circles and the message box right. The web manifests say
+  `"orientation": "any"`; Android follows the phone; iOS already allowed it.
+- **Share** (`#btnAdd`, now labelled Share) opens `#shareSheet`, whose first
+  button `#shareInvite` is "Invite to <group>" (opens the group card), or
+  "Invite someone" / "Add a person" (the old `addPerson`). Pulse's own
+  Share button is gone.
+- **Group card from the header**: the pill opens `openGroupSheet` for the
+  group in use (`.pill.tappable`, ▾). The card has a QR code (`#grpQR`),
+  Send invite, Copy link, and a note (`g.desc`, `g.descAt`, 200
+  characters) sent with `here` (`desc`, `descAt`; newest wins), like the
+  name. No admin yet: anyone can edit it.
+- **Instrument button** (`#btnPingKinds`, 44 px) shows the instrument (🎵
+  for plain Ping) with a ▾; tap = the list card (closes on a pick), hold
+  and slide = the strip, as before.
+- **Voice strength**: pressing the ring opens `.vr-pop`, a wide slider
+  above the button; the value follows the finger's sideways movement from
+  where it started (no jump), the voice is rebuilt only on release
+  (`commit`), the pop closes 2.5 s later, by a tap elsewhere or by Back.
+- **Slow-mo for real**: `buildVoice('slowmo')` is a delay whose length grows
+  at (1 − speed) s per second while talking in PTT (speed 0.7 − 0.4k, 0.5
+  in the middle), so the voice goes out at half speed (and an octave lower,
+  like tape). `gateOut(on)` (called from `setLive`) keeps the outgoing
+  track / hub gain open after release for talked × (1/speed − 1) seconds,
+  then resets the delay. Hands-free: speed 1. Tested: 3 s of talk still
+  heard 1.8 s after release, silent at 4.3 s.
+- **Recorder**: `recPause` (MediaRecorder pause/resume; `recElapsed` leaves
+  pauses out); while recording `#recDeck` covers all of Pulse: blinking
+  light, time, a wave from an analyser on the recording graph, Pause and
+  Stop.
+- **Vibration**: five steps on a slider (`#vibeChips` now holds an
+  `input.slick`): off, light (new), gentle, strong, max.
+- **Songs**: `SONGS_READY = true`; added Old MacDonald, London Bridge, Hot
+  Cross Buns (traditional).
+- **Android**: Back with no channel up calls `App.exitApp` (frees the
+  microphone); otherwise as before. The bubble: `native.js` sends
+  `setActive false` when a page opens and on `pagehide`, and
+  `MainActivity.onDestroy` (finishing) calls `PttPlugin.appGone`, so it
+  cannot stay up for a call whose page is gone.
+- **Start screens line up** (end of both CSS files, "The start screens line
+  up"): top-aligned, fixed sizes for the mode buttons (96 px), title (36),
+  two lines of text, the two big buttons (72), then groups and the rest;
+  measured identical on both pages at 412 and 360 wide. The iPad two-column
+  layout is untouched.
+- **Testing note:** Playwright contexts need `serviceWorkers: 'block'`, or
+  a second visit serves `app.js` from the offline cache and the `__t` hook
+  is missing.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The
