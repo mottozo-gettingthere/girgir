@@ -2353,3 +2353,53 @@ body.typing #viewLive .pm-face { width: 34px; height: 34px; font-size: 12px; }
 .cf-chip { flex: none; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid #23363a; background: transparent; color: var(--muted); font: 600 10px/1 var(--mono, ui-monospace, monospace); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
 .cf-chip[aria-pressed="true"] { border-color: #3ddcc4aa; color: #b8fff4; background: #3ddcc41f; box-shadow: 0 0 10px #3ddcc433; }
 .st-msg a.st-link { color: #5fe0cf; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+
+/* ----- The clean call screen (Wi-Fi 1.00, 5G 0.47) ----- */
+.clean-deck { flex: none; display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
+.clean-deck[hidden] { display: none !important; }
+#viewLive.clean .console, #viewLive.clean .linkline, #viewLive.clean .modes, #viewLive.clean .replay-row,
+#viewLive.clean .stage-tabs, #viewLive.clean #stageTitle, #viewLive.clean #stageWho { display: none !important; }
+body:has(#viewLive.clean:not([hidden])) .callbar, body:has(#viewLive.clean:not([hidden])) .bar-mini { display: none !important; }
+#viewLive.clean.view.live { padding-bottom: 12px; }
+#viewLive.clean .people-box { background: #0d1417; border: 1px solid #1c2c30; border-radius: 16px; }
+#viewLive.clean .stage { flex: 1 1 0; min-height: 110px; display: flex; flex-direction: column; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; margin: 4px 0 0 !important; border-radius: 0 !important; }
+#viewLive.clean .st-pane { display: none !important; }
+#viewLive.clean .st-pane[data-pane="voice"] { display: block !important; flex: 1 1 0; height: auto !important; min-height: 0; }
+#btnCleanBack svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.cd-info { display: flex; justify-content: space-between; gap: 10px; padding: 0 6px; font: 500 11px/1.2 var(--mono, ui-monospace, monospace); letter-spacing: .12em; text-transform: uppercase; color: #8fb0ad; }
+.cd-info #cdWho { color: #3ddcc4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cd-seam { height: 2px; background: linear-gradient(90deg, #3ddcc4, #ffb020); opacity: .6; }
+.cd-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.cd-mode { height: 34px; border-radius: 10px; border: 1px solid #1f3a3a; background: linear-gradient(180deg, #3ddcc40d, #3ddcc405); color: #6f8f8c; font: 700 11px/1 var(--mono, ui-monospace, monospace); letter-spacing: .16em; cursor: pointer; transition: color .2s, box-shadow .2s, border-color .2s; }
+.cd-mode[aria-pressed="true"] { border-color: #3ddcc4aa; background: repeating-linear-gradient(180deg, #3ddcc42e 0 1px, #3ddcc414 1px 3px); box-shadow: 0 0 14px #3ddcc455, inset 0 0 12px #3ddcc433; color: #b8fff4; text-shadow: 0 0 6px #3ddcc4; }
+.cd-ptt { height: clamp(56px, 9.5vh, 80px); border-radius: 16px; border: 2px solid #ffb020aa; background: linear-gradient(180deg, #1b2427, #0b1113); color: #ffcf70; font: 700 14px/1 var(--mono, ui-monospace, monospace); letter-spacing: .18em; display: flex; align-items: center; justify-content: center; gap: 10px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; box-shadow: 0 6px 18px #000a, inset 0 1px 0 #ffffff14; animation: cdDrop .22s ease-out; }
+.cd-ptt[hidden] { display: none; }
+.cd-ptt i { width: 8px; height: 8px; border-radius: 50%; background: #5a4a2a; }
+.cd-ptt.live { border-color: #ffb020; color: #fff3d6; background: radial-gradient(ellipse at 50% 50%, #ffb02055, #ffb02014 70%); box-shadow: 0 0 26px #ffb02088, inset 0 0 18px #ffb02055; }
+.cd-ptt.live i { background: #ffb020; box-shadow: 0 0 10px #ffb020; }
+@keyframes cdDrop { from { transform: translateY(-10px); opacity: 0; } }
+.cd-keys { display: flex; justify-content: center; gap: clamp(32px, 13vw, 56px); }
+.cd-key { width: 54px; height: 54px; border-radius: 50%; border: 1px solid #23363a; background: transparent; color: var(--fg, #e6f1f0); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.cd-key svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cd-key .slash { display: none; }
+.cd-key[aria-pressed="true"] { border-color: #e2574c; background: #e2574c22; color: #ff8a80; }
+.cd-key[aria-pressed="true"] .slash { display: inline; }
+.cd-key.end { border: 0; background: #c8372d; color: #fff; }
+.cd-up { align-self: center; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 4px 18px 0; border: 0; background: transparent; color: #8fb0ad; font: 500 11px/1 var(--mono, ui-monospace, monospace); letter-spacing: .16em; cursor: pointer; touch-action: none; }
+.cd-up svg { width: 20px; height: 11px; fill: none; stroke: #5fe0cf; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; animation: cdBob 2.4s ease-in-out infinite; }
+body.saver .cd-up svg { animation: none; }
+@keyframes cdBob { 50% { transform: translateY(-3px); } }
+@media (max-height: 640px) { .clean-deck { gap: 7px; } .cd-key { width: 48px; height: 48px; } .cd-mode { height: 30px; } }
+@media (orientation: landscape) and (max-height: 560px) {
+  #viewLive.clean.view.live:not([hidden]) { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); padding-bottom: 8px; column-gap: 18px; }
+  #viewLive.clean .people-box { grid-column: 1; grid-row: 1; }
+  #viewLive.clean .stage { grid-column: 1; grid-row: 2; }
+  #viewLive.clean .clean-deck { grid-column: 2; grid-row: 1 / -1; align-self: center; gap: 8px; padding-top: 0; }
+  #viewLive.clean .cd-ptt { height: 58px; }
+}
+@media (orientation: portrait) and (min-width: 600px) {
+  #viewLive.clean.view.live:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 24px; }
+  #viewLive.clean .people-box { grid-column: 1 / -1; grid-row: 1; justify-self: center; width: min(100%, 560px); }
+  #viewLive.clean .stage { grid-column: 1; grid-row: 2; }
+  #viewLive.clean .clean-deck { grid-column: 2; grid-row: 2; align-self: center; }
+}

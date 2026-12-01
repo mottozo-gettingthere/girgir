@@ -1574,6 +1574,24 @@ website. The website may fall behind the app ("quality over features").
 - The Internet page's old long range switch (`togRange`, 12 kbps) was also
   labelled "Data saver"; renamed "Long range" like the Wi-Fi page, so the new
   Data saver (20 kbps) is the only one with that name.
+- **The clean call screen is built (after 1.00 / 0.47, not released yet).**
+  `#viewLive.clean` (`setClean`, `cleanOn`, `paintClean`, `cleanInfo`, the
+  "clean call screen" section in both `app.js`): a call opens on it unless
+  Settings "Start calls with all the tools" (`togFullCall`,
+  `girgir-full-call`, in `SHARED_KEEP_KEYS`) is on. It hides the console, the
+  link line and the call bar, keeps the circles (flat strip) and Pulse's voice
+  ridge (only the voice pane; automatic tab switches are ignored), and adds
+  `#cleanDeck`: who is talking and the round trip, the seam, PTT | HANDS-FREE
+  (`setMode`), the full-width "HOLD TO TALK" bar in PTT (`talkDown` /
+  `talkRelease`), Mute (hands-free: `openMuted`; PTT: `#btnMicOff`) · End
+  (`ui.hangup`) · Speaker (a tap or a hold opens a "Plays through" strip from
+  `#outChips`, closing on a pick; without outputs it opens Sound), and the
+  arrow "PULSE · PING · GAMES". Swipe up on the deck or tap the arrow: all the
+  tools; the chevron in Pulse's tabs (`#btnCleanBack`) or Android Back: clean
+  again. Landscape and wide portrait (600 px+) are two columns. Tested with
+  two phones: the bar talks (heard), hands-free mute dims, every way in and
+  out; no scrolling or overflow at 412 × 800, 360 × 690, 320 × 568, 844 ×
+  390, 720 × 860 and the owner's simulated S23.
 - **Quick actions from the start screen (owner, 1 December; planned):** on a
   friend's circle or a group row: tap = open (link up); hold = a small strip
   (like the voice button's): Call (rings, see calls), Ping, Nudge. A ping or
