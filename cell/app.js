@@ -205,11 +205,11 @@ function show(name) {
    Back), the default happens. Only one at a time. */
 var timedNow = null;
 function timedClose() { if (!timedNow) return false; timedNow.done(timedNow.def); return true; }
-function timedCard(title, text, buttons, ms, def) {
+function timedCard(title, text, buttons, ms, def, slim) {
   if (timedNow) timedNow.done(timedNow.def);
   return new Promise(resolve => {
     const wrap = document.createElement('div');
-    wrap.className = 'sheet ask-sheet timed-sheet';
+    wrap.className = 'sheet ask-sheet timed-sheet' + (slim ? ' tc-slim' : '');
     const card = document.createElement('div');
     card.className = 'sheet-card';
     card.setAttribute('role', 'dialog');
@@ -1499,7 +1499,7 @@ function opusTune(sdp) {
   if (!m) return sdp;
   const pt = m[1];
   const re = new RegExp('a=fmtp:' + pt + ' ([^\\r\\n]*)');
-  const want = { useinbandfec: '1', usedtx: '1' };
+  const want = { useinbandfec: '1', usedtx: '1', maxaveragebitrate: '40000' };
   if (re.test(sdp)) {
     return sdp.replace(re, (all, params) => {
       const p = {};
@@ -1508,7 +1508,7 @@ function opusTune(sdp) {
       return 'a=fmtp:' + pt + ' ' + Object.keys(p).map(k => p[k] === undefined ? k : k + '=' + p[k]).join(';');
     });
   }
-  return sdp.replace(m[0], m[0] + '\r\na=fmtp:' + pt + ' useinbandfec=1;usedtx=1');
+  return sdp.replace(m[0], m[0] + '\r\na=fmtp:' + pt + ' useinbandfec=1;usedtx=1;maxaveragebitrate=40000');
 }
 function voicePriority(pcx) {
   try {
@@ -1588,14 +1588,31 @@ async function fxLinkWeak() {
   }
   return weak;
 }
+/* Clear voice before low delay (owner, 1 December): on a weak link every
+   incoming voice gets a deeper jitter buffer (about 0.2 s more delay, far
+   fewer gaps and robotic patches); back to the normal buffer when the link is
+   good again. The voice itself is sent at up to 40 kbps (above Chrome's
+   usual 32) so the repair data does not eat into its clarity. */
+var voiceBufDeep = false;
+function voiceBuffer(deep) {
+  if (deep === voiceBufDeep) return;
+  voiceBufDeep = deep;
+  glog('link', deep ? 'weak link: deeper buffer for a clear voice' : 'link good: normal buffer');
+  const pcs = [];
+  if (typeof pc !== 'undefined' && pc) pcs.push(pc);
+  if (typeof extras !== 'undefined') extras.forEach(x => { if (x.pc) pcs.push(x.pc); });
+  pcs.forEach(p => { try { p.getReceivers().forEach(r => { if (r.track && r.track.kind === 'audio' && 'jitterBufferTarget' in r) r.jitterBufferTarget = deep ? 220 : null; }); } catch (e) {} });
+}
 async function fxCheck() {
   if (++fxTick % 2) return;
+  const weakNow = await fxLinkWeak();
+  voiceBuffer(weakNow);
   let why = '';
   const batt = typeof myBattery !== 'undefined' && myBattery;
   if (document.body.classList.contains('saver')) why = 'battery saver';
   else if (batt && batt.lvl <= 20 && !batt.chg) why = 'low battery';
   else if (loadLevel >= 2) why = 'phone busy';
-  else if (await fxLinkWeak()) why = 'weak connection';
+  else if (weakNow) why = 'weak connection';
   if (why) { fxGood = 0; if (++fxBad < 2 && !fxBlock) return; }
   else { fxBad = 0; if (fxBlock && ++fxGood < 3) return; }
   if (why === fxBlock) return;
@@ -1605,7 +1622,7 @@ async function fxCheck() {
   setVoice(voice);
   if (typeof sendProfileSoon === 'function') sendProfileSoon();
 }
-function fxReset() { fxBlock = ''; fxBad = fxGood = 0; document.body.classList.remove('fx-block'); loadLevel = 0; loadLag = 0; paintLoad(); }
+function fxReset() { voiceBufDeep = false; fxBlock = ''; fxBad = fxGood = 0; document.body.classList.remove('fx-block'); loadLevel = 0; loadLag = 0; paintLoad(); }
 
 /* ----- The load light (1.00 / 0.47) -----
    How hard this phone is working to keep the call going, as a traffic
@@ -1686,7 +1703,7 @@ function glogText() {
 window.addEventListener('error', e => glog('error', (e.message || 'error') + (e.lineno ? ' @' + e.lineno + ':' + e.colno : '')));
 window.addEventListener('unhandledrejection', e => glog('error', 'promise: ' + ((e.reason && (e.reason.message || e.reason.name)) || e.reason)));
 document.addEventListener('girgir:channel', ev => glog('link', ev.detail && ev.detail.up ? 'channel up' : 'channel down'));
-document.addEventListener('girgir:phonecall', ev => glog('phone', ev.detail && ev.detail.on ? 'phone call: Girgir paused' : 'phone call over'));
+document.addEventListener('girgir:phonecall', ev => glog('phone', ev.detail && ev.detail.active ? 'phone call: Girgir paused' : 'phone call over'));
 document.addEventListener('visibilitychange', () => glog('screen', document.hidden ? 'left the screen' : 'back on screen'));
 glog('start', 'page opened ' + APP_VERSION);
 if (typeof $ === 'function' && $('btnLogCopy')) $('btnLogCopy').onclick = async () => {
@@ -2343,7 +2360,11 @@ document.addEventListener('girgir:phonecall', ev => {
   sendAll({ t: 'back' });
   micPolicy();
   if (mode === 'open' && !openMuted) setLive(true);
-  pop('Back on Girgir', 'Your phone call ended. The channel is still on.', 'ok');
+  /* Owner: a phone call holds Girgir; afterwards a slim card in Pulse's look
+     says it is back, with End as the other choice; nothing chosen = keep
+     going (6 s). */
+  timedCard('Back on Girgir', 'Phone call over', [{ label: 'Keep going', value: 'keep', primary: true }, { label: 'End', value: 'end' }], 6000, 'keep', true)
+    .then(v => { glog('phone', 'after the call: ' + v); if (v === 'end' && channelUp) hangUp(); });
 });
 
 function startHeartbeat() {

@@ -1401,6 +1401,16 @@ are for fun and must never spoil the call.
   returning to the screen, uncaught errors. No messages or what was said.
   Sound card: 📋 Copy log, 📤 Share log (the phone's share sheet). Ask the
   owner for it when something goes wrong on a real phone.
+- **Clear voice before low delay** (owner): Opus `maxaveragebitrate=40000`
+  in `opusTune`; on a weak link (`fxLinkWeak`, checked every 4 s in
+  `fxCheck`) `voiceBuffer(true)` sets every incoming audio receiver's
+  `jitterBufferTarget` to 220 ms (fewer gaps, a little more delay), back to
+  `null` when good. Verified on both descriptions and the receivers.
+- **After a phone call** (owner: a prompt, sleek, in Pulse's feel): Girgir is
+  held during the call as before; when it ends, a slim timed card above the
+  call bar (`timedCard(…, slim)`, `.tc-slim`: amber mono title, Keep going /
+  End, a teal-amber time line, no dimmed backdrop) "Back on Girgir · Phone
+  call over"; nothing chosen = keep going (6 s), End hangs up.
 - Fixed: `saverCheck` with `callStartedAt` 0 counted as a 10-minute call.
 - Version 100 shows as **1.00** (`verText`, and the release name in
   `build-www.mjs`).
@@ -1437,6 +1447,10 @@ website. The website may fall behind the app ("quality over features").
   never using the very bottom of the screen (the phone's own gestures).
   Prototypes A Ridge, B Halo, C Deck:
   https://claude.ai/artifact/LBMK9FeisbmKro23H431Gp
+- **Girgir calls** (owner's answers): answering opens Hands-free, like a
+  normal call; Bluetooth headset and car buttons answer and hang up; a
+  normal phone call holds Girgir, then the slim "Back on Girgir" card (above);
+  on weak mobile data the clearest voice wins over the least delay.
 - **Notifications from outside the current call:** both a quiet banner in
   Girgir and a phone notification; the first time each happens, a short
   card offers to turn it off on the spot; both switches also in Settings →
