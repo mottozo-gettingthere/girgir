@@ -23,8 +23,9 @@ import android.widget.TextView;
  * The floating talk button: a round Girgir button over other apps and the
  * home screen, shown as soon as Girgir leaves the screen (when the person
  * turned it on) and gone when Girgir is back.
- * During a link it is lit: hold it to talk, let go to stop, two quick taps
- * open Girgir. With no link it is dimmed and a tap opens Girgir. Drag it to
+ * A tap opens Girgir (Wi-Fi 0.97, 5G 0.44: it no longer talks from other
+ * apps, so leaving Girgir always frees the microphone for WhatsApp, phone
+ * calls and the rest, until Girgir has native sound). Drag it to
  * move it; it remembers where. Dragged onto the ✕ that appears at the bottom
  * while dragging, it goes away until Girgir is next left. While the other
  * person talks, it glows teal.
@@ -108,7 +109,6 @@ final class TalkBubble {
                         startX = lp.x; startY = lp.y;
                         downAt = System.currentTimeMillis();
                         dragging = false; talking = false;
-                        ui.postDelayed(startTalk, HOLD_MS);
                         return true;
                     case MotionEvent.ACTION_MOVE: {
                         float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
@@ -142,10 +142,7 @@ final class TalkBubble {
                             }
                             PttPlugin.prefs(app).edit().putInt("bubbleX", lp.x).putInt("bubbleY", lp.y).apply();
                         } else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
-                            long now = System.currentTimeMillis();
-                            if (!linked) open(app);
-                            else if (now - lastTapAt < DOUBLE_TAP_MS) { lastTapAt = 0; open(app); }
-                            else lastTapAt = now;
+                            open(app);
                         }
                         return true;
                     default:

@@ -139,6 +139,16 @@ public class PttPlugin extends Plugin {
         followBubble(ctx);
     }
 
+    /** Girgir's screen is closed for good (swiped away, or Back on the start
+        screen): nobody can be linked through it any more, so no bubble and no
+        talk key until a page says a link is up again (0.94 / 0.41). */
+    static void appGone(Context ctx) {
+        active = false;
+        keyDown = false;
+        appShown = false;
+        new Handler(Looper.getMainLooper()).post(TalkBubble::hide);
+    }
+
     /* The bubble shows only while Girgir is off screen AND someone else is
        linked; an empty channel or a household waiting alone shows nothing. */
     private static void followBubble(Context ctx) {

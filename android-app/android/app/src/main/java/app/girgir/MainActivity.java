@@ -92,6 +92,13 @@ public class MainActivity extends BridgeActivity {
         PttPlugin.appVisible(this, true);
     }
 
+    /** Closed for good: the page that knew about the link is gone. */
+    @Override
+    public void onDestroy() {
+        if (isFinishing()) PttPlugin.appGone(this);
+        super.onDestroy();
+    }
+
     /** ...and there as soon as Girgir leaves it (Home, another app). */
     @Override
     public void onStop() {

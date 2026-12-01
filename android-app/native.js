@@ -127,6 +127,10 @@
     if (!android) return;
     ptt('setActive', { on }).catch(() => {});
   }
+  /* A page that has just opened has nobody linked yet: forget what an
+     earlier page said, so the bubble never stays up for a call that is gone
+     (0.94 / 0.41). */
+  pttFollow(false);
   /* The other person talking: the floating button glows teal. */
   if (android) {
     document.addEventListener('girgir:hearing', ev => {
@@ -185,6 +189,8 @@
     service(want);
     /* The output chosen in Sound applies only while a channel is up. */
     if (android) call('AudioRoute', 'call', { on: want }).catch(() => {});
+    /* Watch for other apps recording while a channel is up (0.95 / 0.42). */
+    if (android) call('AudioRoute', 'watchMic', { on: want }).catch(() => {});
     if (!want) { linked = false; pttFollow(false); }
     /* Never offer an update in the middle of a call. */
     if (want) hideBar();
@@ -199,7 +205,7 @@
     linked = on;
     pttFollow(on);
   });
-  window.addEventListener('pagehide', () => { if (up) { up = false; service(false); } });
+  window.addEventListener('pagehide', () => { if (up) { up = false; service(false); } linked = false; pttFollow(false); });
 
   /* A phone call (ringing or talking) while in a Girgir call: the page
      pauses Girgir until it ends. The call service watches for it. */
@@ -209,6 +215,20 @@
         document.dispatchEvent(new CustomEvent('girgir:phonecall', { detail: { active: !!(d && d.active) } }));
       });
     } catch (e) {}
+  }
+
+  if (android) {
+    try {
+      cap.addListener('AudioRoute', 'recording', d => {
+        document.dispatchEvent(new CustomEvent('girgir:recording', { detail: { count: (d && d.count) | 0, silenced: (d && d.silenced) | 0 } }));
+      });
+    } catch (e) {}
+    /* While Girgir lets another app have the microphone, leave the phone's
+       call mode too, or that app may still be kept quiet. */
+    document.addEventListener('girgir:micyield', ev => {
+      if (!up) return;
+      call('AudioRoute', 'call', { on: !(ev.detail && ev.detail.on) }).catch(() => {});
+    });
   }
 
   /* A link opened while the app is running. */
@@ -232,6 +252,9 @@
         if (handled) return;
         /* Leaving during a link for the first time: offer the floating
            button first, then go. */
+        /* Nothing running (no call, no group linking): Back closes Girgir,
+           so nothing holds the microphone (0.94 / 0.41). */
+        if (!up) { call('App', 'exitApp').catch(() => call('App', 'minimizeApp').catch(() => {})); return; }
         if (shouldAskBubble()) { askBubble(() => call('App', 'minimizeApp').catch(() => {})); return; }
         call('App', 'minimizeApp').catch(() => {});
       });
@@ -320,8 +343,8 @@
     box.dataset.kind = 'ok';
     box.setAttribute('role', 'dialog');
     box.innerHTML = '<div class="pop-card">' + BUBBLE_ART +
-      '<b class="pop-title">Talk from any app \u{1FAE7}</b>' +
-      '<p class="pop-text">A round Girgir button floats over your other apps and the home screen while you are linked. Hold it to talk, without opening Girgir.</p>' +
+      '<b class="pop-title">Back to Girgir in one tap \u{1FAE7}</b>' +
+      '<p class="pop-text">A round Girgir button floats over your other apps while you are linked. It glows when someone talks; tap it to go straight back.</p>' +
       '<button class="btn primary" data-a="yes">Yes, show it</button>' +
       '<button class="btn" data-a="no">Not now</button>' +
       '<p class="note" style="margin:2px 0 0;text-align:center">You can change this any time in Settings.</p></div>';
@@ -361,7 +384,7 @@
     box.innerHTML =
       '<h3 class="sub">Talk without opening Girgir</h3>' +
       '<button class="sw" id="togBubble" aria-pressed="false"><span class="sw-text">' +
-      '<b>\u{1FAE7} Floating talk button</b><span>A round Girgir button over other apps, only while someone else is linked. Hold it to talk; tap twice to open Girgir. Drag it anywhere. While it is on, Girgir keeps the microphone ready during a link so it works from other apps; a phone call still pauses it.</span>' +
+      '<b>\u{1FAE7} Floating talk button</b><span>A round Girgir button over other apps, only while someone else is linked. It glows when someone talks; tap it to go back to Girgir. Drag it anywhere. Your microphone is free for other apps while you are away.</span>' +
       '<i id="bubbleNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>' +
       '<div class="ptt-key"><span class="sw-text"><b>\u{1F518} Phone button</b>' +
       '<span>An extra button on the phone, or a Bluetooth button, held to talk while Girgir is open. Not power or volume.</span>' +

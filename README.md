@@ -354,6 +354,84 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **Replay on the circles, quiet repairs, the microphone free when you
+  leave** (Wi-Fi 0.97, 5G 0.44):
+  - Each person's last message is on their circle: tap the ↻ on it to hear
+    it again (a red dot while it is new). Your own is on your circle. The
+    replay buttons under the link line are gone.
+  - Replay does not record on a low battery (20% or less, not charging),
+    while Girgir is off screen, or in a group of more than six.
+  - Sound problems are fixed straight away without asking: a microphone the
+    phone paused or stopped is replaced, and a stopped sound engine is
+    rebuilt. The chip turns red only if the microphone cannot be had at all.
+    Fixed an old bug where a rebuild after such a stop left the microphone
+    silent until Girgir was restarted.
+  - The floating button now only brings you back to Girgir (it glows when
+    someone talks). Leaving Girgir always frees the microphone, so WhatsApp
+    voice notes and phone calls work.
+
+- **One microphone, clear states, no hidden timers** (Wi-Fi 0.96, 5G 0.43):
+  - A chip on the call screen always says what the microphone is doing:
+    **Ready** (Girgir holds it, talking is instant), **Live**, **Free**
+    (other apps can use it), **Other app**, **Phone call**, **Mic off**, or
+    a red **Fix** when the phone paused or stopped it. Tap it to fix, or to
+    open Sound.
+  - It changes only when something happens: in a call with Girgir on
+    screen it is Ready; leave Girgir and it is Free (unless the floating
+    button is on); the call ends and it is Free. The old "let go 15 s after
+    talking" timer and the 3-second reopen are gone.
+  - Pressing talk always gets a working microphone first, even if the
+    phone paused it (the iPhone case).
+  - REC and the microphone test use the same microphone as the call; Girgir
+    never opens a second one.
+
+- **WhatsApp voice notes during a call, a microphone that comes back,
+  held notes** (Wi-Fi 0.95, 5G 0.42):
+  - Android: while another app records (a WhatsApp voice note, a call),
+    Girgir lets go of the microphone and takes it back when that app is
+    done. Talking in Girgir meanwhile takes it back at once.
+  - A microphone that stops (seen on an iPhone in a call) opens again by
+    itself, with the call kept; no more ending and restarting.
+  - Instruments: hold a note and it behaves like the real one. Piano,
+    guitar and trumpet keep sounding until you let go (on every phone);
+    drums and marimba roll, claps repeat, the cowbell rattles. Each press
+    shows on the pad: the key goes down, the string shakes, the bar
+    bounces, the drum skin gives, the cowbell shakes.
+
+- **Steady call screen, Share, group card, real slow-mo, recorder with
+  pause, songs on** (Wi-Fi 0.94, 5G 0.41):
+  - The call screen has fixed sizes on every phone: the circles are one
+    row (46 px), the same on the voice and Morse screens, and Pulse gets
+    the room that frees. Typing a chat message moves the talk buttons and
+    the bar out of the way so the box and the messages stay above the
+    keyboard. Turn the phone sideways for two columns.
+  - **Share** in the call bar replaces + Person: *Invite* is its first
+    button, then photo, video, location, voice note.
+  - Tap the group's name at the top for its card: QR code, Send invite,
+    Copy link, the name, a note everyone in the group sees, picture,
+    colour, Leave.
+  - The instrument button is bigger and shows the instrument (tap: the
+    list; hold and slide: pick).
+  - Voice strength: press the ring and slide sideways on a wide slider;
+    the voice changes when you let go (no crackle).
+  - Slow-mo is really slowed: half speed while you hold to talk, and the
+    rest plays after you let go. In Hands-free it stays at normal speed.
+  - Recording has Pause; while recording, Pulse is a recorder (blinking
+    REC light, time, moving wave, Pause and Stop).
+  - Vibration is a five-step slider: Off, Light, Gentle, Strong, Max.
+  - Songs together is back on, with three more songs: Old MacDonald,
+    London Bridge, Hot Cross Buns.
+  - Android: Back on the start screen (no call, no group running) closes
+    Girgir, so the microphone is free; the floating talk button goes away
+    when Girgir is closed or its page reopens.
+  - Both start screens have the same layout: the mode buttons, title, two
+    lines and the two big buttons stay in the same places when you switch.
+
+- **The call screen uses the whole height** (Wi-Fi 0.93, 5G 0.40): on
+  phones that draw under the navigation bar (the S23 Ultra) the room for
+  the bottom bar was counted twice, leaving ~60 px empty under Pulse and
+  the Morse key. Pulse and the Morse message box now reach the bar.
+
 - **Songs together, Ping as an instrument pad, new replays marked** (Wi-Fi
   0.92, 5G 0.39):
   - Songs together is shown as **coming soon** for now (it returns with

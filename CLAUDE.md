@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 92).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 97).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 39, shown "5G 0.39"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 44, shown "5G 0.44"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -107,7 +107,95 @@ Rules between them:
 - `README.md` has the version history; `FINDINGS.md` the 2026 pairing
   investigation.
 
-## State (end of November 2026)
+## Now (1 December 2026): read this first
+
+- **Released:** build 85 (`android-0.92-5g0.39-85`); the website is on
+  No internet 0.92 / Internet 0.39 (PR #27, merged 1 December).
+- **Open:** PR #28 (0.93 / 0.40: the call screen uses the whole height on
+  edge-to-edge phones), and on the same branch 0.94 / 0.41 (fixed call
+  screen sizes, landscape, Share, group card, real slow-mo, recorder pause,
+  songs on) and 0.95 / 0.42 (the microphone lent to other apps and
+  self-repairing, held notes) and 0.96 / 0.43 (one microphone, clear
+  states, no timers) and 0.97 / 0.44 (replay on circles, silent repair,
+  floating button opens only; see State), waits for "merge it". **Owner
+  (1 December): push only when they say so**, after consolidating fixes;
+  0.97 / 0.44 is committed locally, not pushed. The owner's Mac
+  pushes with a fine-grained token (Contents: read and write on girgir
+  only) saved in its keychain; it cannot edit PR titles. PR #24 (Mac session) is
+  already included in the releases; leave it open unless the owner says to
+  close it. Check open PRs before starting: build on an open PR's branch
+  rather than beside it.
+- **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
+  px inside the app (a 735 px tall call view), drawn edge to edge under
+  the status and navigation bars. Family test phones too; an iPad on the
+  Mac side.
+- **The call screen today, top to bottom:** header (brand, network or
+  "Same Wi-Fi" badge, group pill (tap: the group card), Relink, ?) · one
+  row of 46 px circles (78 px, the same on the Morse screen) ·
+  the link line, or the replay chips in its place · the console (left:
+  REC key, PTT/FREE dial, voice button with its strength ring; middle:
+  the talk button; right: Ping as a full-height pad shaped like its
+  instrument, ♫ beside the talk button) · Pulse (Voices, Morse, Chat,
+  Clips, Music) filling the rest · the call bar (End, Share,
+  the middle Morse/talk button, Sound, Settings). Landscape: two columns. The Morse screen swaps
+  the console and Pulse for the message box and the key.
+- **Hidden for now, on the owner's word:** the people list view, Share's
+  Text chip. (Songs together is back on since 0.94 / 0.41.) Most "toasts" are gone; only notes with no other sign stay.
+- **How the owner works:** sends screenshots and screen recordings from
+  the phone (look at every frame: `ffmpeg -vf fps=1,scale=360:-1,tile=6x2`
+  makes contact sheets); ends requests with "merge it" when they want a
+  release; wants about five questions at the end of every reply; dislikes
+  clutter, pop-ups and anything that slides or scrolls on the call screen;
+  everything must sit inside the screen at 360 to 412 px wide.
+
+## Lessons learnt (check before writing code)
+
+- **Sound has one rule (0.96 / 0.43): `micPolicy()`.** Never open or free
+  the microphone directly, never add a timer for it, never call
+  `getUserMedia` for audio outside `acquireMic`. Change what `micNeeded()`
+  says and call `micPolicy()` on the event. The chip (`paintMicChip`,
+  `micState`) must show any new state. The owner found hidden automatic
+  sound behaviour confusing, then asked (0.97) for repairs to be automatic
+  and silent: repairs react to events at once; the chip turns red only
+  when the microphone cannot be had. Never add a timer that switches the
+  microphone on or off.
+- **After the plain-voice fallback (`micGoDirect`) the raw microphone
+  track may be disabled** (it is gated as the outgoing track between
+  talks). `audioRebuild` now re-enables `micRawTrack` before rewiring;
+  before 0.97 a rebuild after the fallback sent silence until a restart.
+
+- **Name clashes** in the one-closure `app.js` files: `playNote` (ping
+  tones), `localOnly(sdp)`, and the CSS class `.pop` (the pop-up card).
+  Grep a name before using it.
+- **Both `app.js` files share most code byte for byte.** Patch them with the
+  same exact-string replacements and check each count is 1 in both; the
+  Wi-Fi page (`index.html`, `styles.css`) gets the same markup and CSS.
+  `cell.css` loads after `styles.css`, so blocks appended to both work.
+- **Storage:** a new `localStorage` key used by both modes or by
+  `native.js` goes in `SHARED_KEEP_KEYS` (`app.js`), or the Wi-Fi page
+  wipes it.
+- **Width:** anything in the header that cannot shrink sets the page's
+  width (0.91 fix). Measure `document.documentElement.scrollWidth` against
+  `innerWidth` at 360 and 412 px after any header or layout change.
+- **Edge to edge:** `body` pads the safe areas; things inside a view must
+  not add `env(safe-area-inset-*)` again; fixed elements (`.callbar`,
+  `.bar-mini`, notices) must (0.93 fix).
+- **Sound in tests:** measure what the other phone gets with `getStats`
+  `inbound-rtp` `audioLevel` (Web Audio levels of remote streams read 0 in
+  headless Chrome). Voice levels: render offline with a voice-like sweep
+  (sawtooth with vibrato through a lowpass); a pure sine is cancelled by
+  the pitch shifter's crossfade and misleads.
+- **GitHub from a cloud session:** the GitHub MCP tools are retired and
+  `gh` porcelain fails (GraphQL is refused): use `gh api` REST (create a
+  draft PR with POST `/pulls`, edit with PATCH, `/pulls/N/ccr/ready_for_review`,
+  merge with PUT `/pulls/N/merge` and `merge_method=squash`, checks at
+  `/commits/<sha>/check-runs`). Force-pushing the working branch was
+  refused; after a squash merge, merge `main` into the branch instead.
+- **Release check after a merge:** wait for `build`, `deploy` and
+  `report-build-status`, then read `/releases/latest` and the live
+  `version.json` files.
+
+## State (history, oldest first; later sections win)
 
 **Girgir 5G pairing.** With the Worker, an invite is one link
 (`#P1<22-char secret>~Name`); the other phone taps Join and its answer goes
@@ -448,7 +536,8 @@ space on the call screen:
   (`data-size` xl ≤2, l ≤4, m ≤10, s above; 20 fit in 186 px, more scroll
   inside). × only on xl/l circles or in the list. `#btnPeopleView`
   switches to a list (`as-list`; status from CSS: you, linked, talking,
-  away), kept in `girgir-people-view` (in `SHARED_KEEP_KEYS`).
+  away), kept in `girgir-people-view` (in `SHARED_KEEP_KEYS`). *(Hidden
+  since 0.92: circles only.)*
 - Morse in a call: `openCallKeyer` sets `#viewLive.morse-on`, which hides
   the readout, meters, strip, NET and the console, and shows the people as
   one strip, so who is talking, the messages and the key are seen at once.
@@ -688,7 +777,7 @@ its top edge ("PULSE · CHAT", `#stageTitle`).
   image, video and audio types), a browser as a download. *Open* shows it
   in the phone's own app. iOS app: no Saver yet; *Save* uses the share
   sheet (`navigator.share` with the file).
-- **Recording**: ⏺ at Ping's top left (`#btnRec`, opposite the ?) records
+- **Recording**: ⏺ (`#btnRec`; since 0.92 the REC key above the dial) records
   a voice note with the voice effect (`recToggle`, up to 5 min), listed in
   Clips with ▶, Send (as a voice note) and ✕.
 - **Circles** (`circleBadges`): a mood emoji (Your circle card: tap your
@@ -809,10 +898,11 @@ From the owner's screen recording (S23 Ultra, about 412 × 800):
   keeps its size and Pulse (`.stage`, `flex: 1 1 0`) takes the height
   left, its open tab filling it. The status line ("QUIET", "YOU'RE LIVE")
   is hidden (circles and the talk button show it); replay chips float at
-  the top so nothing jumps. Measured with no overflow at 412 × 800,
+  the top so nothing jumps *(since 0.92 they take the link line's place)*. Measured with no overflow at 412 × 800,
   412 × 760, 360 × 690, Morse screen too.
 - Ping is 84 px; ⏺ and ♫ moved out of `.ping-wrap` into `.ping-tools`
-  under it (38 px each).
+  under it (38 px each). *(Since 0.92 Ping is a full-height pad, ♫ sits
+  beside the talk button and REC above the dial.)*
 - `holdPick(btn, opts)` (both `app.js`): a tap does `opts.tap`; holding
   330 ms, or sliding 16 px, opens `.hold-pick` (a strip of choices above the
   button); slide onto one and let go to pick; let go without one and it
@@ -910,6 +1000,185 @@ From the owner's screen recording (S23 Ultra, about 412 × 800):
   again, turn it back on) and *Download it instead*. Android gives apps no
   way to read the Auto Blocker switch, so it is told, not detected.
 
+**The call screen uses the whole height (Wi-Fi 0.93, 5G 0.40).** On the
+owner's S23 Ultra (build 85) Pulse was only ~105 px tall with ~60 px empty
+above the call bar, and the Morse screen had the same gap. The app draws
+edge to edge (the WebView runs under the status and navigation bars), so
+`body`'s safe-area padding already keeps the page clear of the navigation
+bar; `.view.live`'s bottom padding added `env(safe-area-inset-bottom)`
+again. Now `.view.live { padding-bottom: 100px }` (the bar, its raised
+middle button and air; the fixed `.callbar` and `.bar-mini` still add the
+inset themselves, being placed against the viewport). The empty
+`.readout` (only `#liveBanner` lives there now) no longer takes a flex gap.
+Test with the insets simulated: `body{padding-bottom:48px;padding-top:36px}
+.callbar{padding-bottom:56px}` at 411 × 876 gives the phone's 735 px view;
+Pulse 225 px.
+
+**Steady sizes, Share, group card, slow-mo, recorder (Wi-Fi 0.94, 5G 0.41).**
+From the owner's list of 1 December:
+- **Sizes** (end of `styles.css` and `cell.css`, "Call screen sizes"): the
+  circles are one non-wrapping row, 78 px tall, 46 px circles, the same on
+  the voice and Morse screens (scrolls sideways when full); badges that
+  crowded them (status, ×, talk mode) are hidden. Pulse takes the rest.
+  Measured: Pulse 259 px at 412 × 800, 158 at 360 × 690, 251 on the
+  owner's simulated phone; no scrolling or sideways overflow.
+- **Typing in chat** (`chatKb`, focus on `#chatIn`): `body.typing` hides the
+  console, link line, replay row and the bar; `--kb` pads for a keyboard
+  that covers the page instead of shrinking it (`visualViewport`).
+- **Landscape** (`orientation: landscape` and `max-height: 560px`):
+  `#viewLive` is a two-column grid: circles, link line and the console
+  (`zoom: 0.72`) left, Pulse right; on the Morse screen the key (`zoom:
+  0.74`) left, circles and the message box right. The web manifests say
+  `"orientation": "any"`; Android follows the phone; iOS already allowed it.
+- **Share** (`#btnAdd`, now labelled Share) opens `#shareSheet`, whose first
+  button `#shareInvite` is "Invite to <group>" (opens the group card), or
+  "Invite someone" / "Add a person" (the old `addPerson`). Pulse's own
+  Share button is gone.
+- **Group card from the header**: the pill opens `openGroupSheet` for the
+  group in use (`.pill.tappable`, ▾). The card has a QR code (`#grpQR`),
+  Send invite, Copy link, and a note (`g.desc`, `g.descAt`, 200
+  characters) sent with `here` (`desc`, `descAt`; newest wins), like the
+  name. No admin yet: anyone can edit it.
+- **Instrument button** (`#btnPingKinds`, 44 px) shows the instrument (🎵
+  for plain Ping) with a ▾; tap = the list card (closes on a pick), hold
+  and slide = the strip, as before.
+- **Voice strength**: pressing the ring opens `.vr-pop`, a wide slider
+  above the button; the value follows the finger's sideways movement from
+  where it started (no jump), the voice is rebuilt only on release
+  (`commit`), the pop closes 2.5 s later, by a tap elsewhere or by Back.
+- **Slow-mo for real**: `buildVoice('slowmo')` is a delay whose length grows
+  at (1 − speed) s per second while talking in PTT (speed 0.7 − 0.4k, 0.5
+  in the middle), so the voice goes out at half speed (and an octave lower,
+  like tape). `gateOut(on)` (called from `setLive`) keeps the outgoing
+  track / hub gain open after release for talked × (1/speed − 1) seconds,
+  then resets the delay. Hands-free: speed 1. Tested: 3 s of talk still
+  heard 1.8 s after release, silent at 4.3 s.
+- **Recorder**: `recPause` (MediaRecorder pause/resume; `recElapsed` leaves
+  pauses out); while recording `#recDeck` covers all of Pulse: blinking
+  light, time, a wave from an analyser on the recording graph, Pause and
+  Stop.
+- **Vibration**: five steps on a slider (`#vibeChips` now holds an
+  `input.slick`): off, light (new), gentle, strong, max.
+- **Songs**: `SONGS_READY = true`; added Old MacDonald, London Bridge, Hot
+  Cross Buns (traditional).
+- **Android**: Back with no channel up calls `App.exitApp` (frees the
+  microphone); otherwise as before. The bubble: `native.js` sends
+  `setActive false` when a page opens and on `pagehide`, and
+  `MainActivity.onDestroy` (finishing) calls `PttPlugin.appGone`, so it
+  cannot stay up for a call whose page is gone.
+- **Start screens line up** (end of both CSS files, "The start screens line
+  up"): top-aligned, fixed sizes for the mode buttons (96 px), title (36),
+  two lines of text, the two big buttons (72), then groups and the rest;
+  measured identical on both pages at 412 and 360 wide. The iPad two-column
+  layout is untouched.
+- **Testing note:** Playwright contexts need `serviceWorkers: 'block'`, or
+  a second visit serves `app.js` from the offline cache and the `__t` hook
+  is missing.
+
+**The microphone shared and self-repairing, held notes (Wi-Fi 0.95, 5G
+0.42).** The owner: WhatsApp could not record a voice note while Girgir was
+in the background; a friend's iPhone microphone dropped until the call was
+restarted; instruments should sustain when held and show the press.
+- **Lending the microphone** (Android): `AudioRoutePlugin.watchMic` (on
+  while a channel is up, from `native.js`) registers an
+  `AudioRecordingCallback` and sends `recording` {count, silenced}
+  (`isClientSilenced`, Android 10+) → `girgir:recording`. `otherMicCheck`
+  (both `app.js`): not talking, and someone else recording (count minus
+  ours) or anyone silenced → `micYield`, `releaseMic()`, and
+  `girgir:micyield` (native.js turns AudioRoute's call mode off, so that
+  app is not kept quiet). When nothing records, the microphone is taken
+  back if needed. `holdMicForBackground()` is false while lent; talking
+  takes it back at once. Not yet tried on a phone: whether the WebView may
+  reopen the microphone from the background (the 0.70 lesson says maybe
+  not; then it comes back when Girgir is opened).
+- **Self-repair**: `micNeeded()`, `renewMic(why)` (stops the old track,
+  opens a new one; attachCapture rewires) and `micCheck()` (from
+  `healthCheck` every 2 s and on returning to the screen): an ended track,
+  or one muted over 3 s while needed and on screen, is reopened. The
+  `ended` event does the same at once (it used to show a toast only).
+  `watchMic` skipped muted tracks, so a muted iPhone microphone was never
+  repaired before.
+- **Held notes**: `playInstrument(kind, n, who, me, semi, opt)`; `opt.hold`
+  for piano, guitar, trumpet (`INST_SUSTAIN`) returns `heldNote()`'s
+  `{release}` (piano rings down over 6 s, guitar 4 s, trumpet holds with
+  vibrato; at most 8 s; release fades `out`, never before a short minimum).
+  Sent as `{t: 'note', k, n, id, hold: 1}` then `{t: 'noteoff', id}`
+  (relayed; older phones play a normal note). `noteIn`/`noteOff`/`heldIn`
+  on receivers. Rolls (`instRollMs`): marimba 85 ms, snare 62, hi-hat 105,
+  cowbell 130, clap 260 (kick none), starting after 280 ms held, each
+  stroke sent as a normal note. `padStrike`/`padRelease` per pointer (multi-
+  touch works). Animations: `padHit` (`.pz i.hit`/`.held`, `#pingBtn.shake`,
+  `.pad-spark.k-<kind>` at the finger).
+- Tested in Chrome, two phones: piano held 1.2 s reached Bob as a held note
+  and was released; a 1.5 s snare roll sent 21 strokes and stopped on
+  release; the microphone lent on {count 2, silenced 1}, kept lent while
+  only the other app recorded, back at count 0; a microphone stopped mid-
+  talk was reopened and heard on Bob (with and without the ended event).
+
+**One microphone, clear states, no hidden timers (Wi-Fi 0.96, 5G 0.43).**
+The owner: sound was confusing in the app and with other apps (WhatsApp),
+and the automatic enable/disable rules backfired.
+- `micNeeded()`: not off, no phone call, not lent; and talking, or in a
+  call with the page on screen, or in a call with
+  `holdMicForBackground()` (floating button in the app, "Stay linked" on
+  the website). `micPolicy()` opens or frees the microphone to match (never
+  freeing it while talking, during REC or the mic test). Called on:
+  visibility changes, channel up (`micPolicy` replaced the old
+  `holdMicForBackground() ? acquireMic : scheduleMicRelease` pairs),
+  release of talk, bubble on/off, Stay linked, mic off, phone call end,
+  REC stop, mic test end, lending start/end, renewMic.
+  `scheduleMicRelease()` now just calls `micPolicy()` (no 15 s timer).
+- Removed: `micCheck` (the 3 s muted reopen) and its healthCheck call; the
+  track's `mute` no longer frees the microphone. Kept: `ended` → reopen if
+  needed (an event); `micCheckOnPress()` in `setLive(true)` renews a
+  muted or ended microphone before talking; lending to other apps (0.95);
+  the engine rebuild when it stops (healthCheck) and on device changes;
+  `watchMic`'s plain-voice fallback, now shown on the chip.
+- REC (`recToggle`) and the mic test (`micTest`, flag `micTesting`, now a
+  `var`, as is `recSession`, since `micPolicy` reads them) use
+  `acquireMic()`; nothing opens a second microphone.
+- The chip (`#micChip`, first on `.linkline`): `micState()` →
+  free / ready / live / lent / busy / off / bad / warn with a short word
+  and a title; bad and warn are red, and a tap runs `soundFix()` (new
+  engine + new microphone, call kept; Sound's 🔧 Fix sound does the same);
+  otherwise a tap opens Sound. Repainted on every state event and every
+  2 s in a call (paint only).
+- Tested in Chrome, two phones: Ready on link-up, Live while talking
+  (heard), Ready after (still Ready at 16 s), Free off screen with Stay
+  linked off and Ready back on screen, Other app while another records,
+  Stopped · Fix after the track stopped, Fix and talk both bring it back,
+  REC on the same microphone, Mic off; never more than one live microphone
+  track; the microphone is free after End.
+
+**Replay on circles, silent repair, floating button only opens (Wi-Fi 0.97,
+5G 0.44).** The owner's answers to the sound questions:
+- **Ready between talks** kept (on screen in a call), after the pros and
+  cons (instant first word, steady route, fewer refusals vs a held
+  microphone dot while Girgir is on screen).
+- **The floating button only opens Girgir** (`TalkBubble`: any tap opens;
+  no hold-to-talk; glows teal while someone talks). In the app,
+  `holdMicForBackground()` is false, so leaving Girgir always frees the
+  microphone (calls, WhatsApp voice notes). The website keeps "Stay linked
+  in the background". The offer card and the Settings text say so.
+- **Silent repair**: `mute` on a needed microphone with the page on screen
+  → `renewMic` 0.7 s later if still muted; `micPolicy` replaces a paused or
+  ended microphone it finds while needed and on screen (so coming back to
+  Girgir repairs it); `micGoDirect` no longer toasts and asks for an engine
+  rebuild 0.4 s later. The chip's paused / stopped / no-effects states are
+  gone (shown as Ready while repairing); red only for blocked or would-not-
+  open, where a tap runs `soundFix`.
+- **Replay on circles**: `msgBy` (circle id → last clip; `lastMsg` is the
+  newest, with `key`), `paintReplayBadges()` puts `.pp-rp` (28 px, replay
+  icon; red dot while fresh; ■ while playing) on each circle with a clip,
+  own circle = `lastOwn`; `playClip(key)` takes 'me', 'them' or a circle id.
+  `.replay-row` is hidden. `replayRecOk()`: Replay on, page on screen,
+  battery over 20% or charging, at most six others.
+- Tested in Chrome, two phones: Ann's message on her circle on Bob's phone
+  (fresh, then playing on tap), Ann's own on hers; no clip on a 15% battery;
+  a stopped microphone replaced by `micPolicy` with the chip Ready; the
+  plain-voice fallback rebuilt within a second and heard by Bob (it was
+  silent before the raw-track fix).
+
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The
 pages are the same everywhere: the website (GitHub Pages, updated on every
@@ -926,6 +1195,9 @@ Xcode build on the Mac after each merge). What differs:
 | Household on Wi-Fi with no internet (LAN) | LanPlugin | no | no |
 | Updates | ⟳ + "Update to build N" | App Store / Xcode later (⟳ hidden) | ⟳ + "Update to 0.NN" |
 | Staying linked in the background | call service | not yet (CallKit later) | while the page is open |
+| Saving photos and videos | SaverPlugin (Gallery › Girgir) | share sheet | a download |
+| Auto Blocker / Play Protect help on a failed update | yes (`native.js`) | no updater | no updater |
+| Voices with strength ring, Ping pad, REC, Pulse, groups over the internet | yes | yes (to check on the iPad) | yes |
 
 iPhone rules learnt: a page gets one microphone at a time (asking again
 cuts the call's), so the mic test borrows the call's microphone when it is
@@ -934,13 +1206,21 @@ Web Audio (`decodeAudioData`), not a media element. Test new features in
 WebKit (Safari) as well as Chrome; this cloud container has only Chromium,
 so iPhone checks are done on the Mac (simulator or the iPad).
 
-**Next, as discussed with the owner:**
-- Real-phone test of the household at home with no internet.
-- Results of the first real-phone tests (one-link invites, relinking,
-  End, the 5-minute give-up).
-- Signing key, then the first family install; later Play Store/TestFlight.
-- Real-phone check of *Plays through* (earpiece and Bluetooth sticking
-  while the microphone opens and closes) and of Replay.
+**Next, as discussed with the owner (1 December):**
+- Merge PR #28 when the owner says so, then check the call screen on the
+  S23 Ultra (Pulse reaching the bar, the Morse key screen).
+- Real-phone tests still owed: groups at home with no internet (do home
+  routers pass the broadcasts?), *Plays through* (earpiece and Bluetooth
+  while the microphone opens and closes), saving photos and videos,
+  Replay, the voice strength ring, the Ping pad, the Auto Blocker card.
+- The iPhone app needs a Mac rebuild after each release (`npx cap sync
+  ios`, Xcode) and `NSLocationWhenInUseUsageDescription` in Info.plist.
+- Later: Play Store / TestFlight. Releases are already signed.
+- Open questions asked of the owner: group admin's shape (one admin or
+  several, what happens when the admin leaves, who-speaks as a queue or
+  a pick); songs back with an in-app AI (Claude API credit or Gemini's
+  free tier, through the Worker); whether Ping or Pulse should take extra
+  height on tall screens.
 
 **Planned features (owner, 30 November 2026; not built yet):**
 - **Group admin** (owner, 1 December): an admin per group who can remove
@@ -979,6 +1259,28 @@ so iPhone checks are done on the Mac (simulator or the iPad).
   people will accept.
 
 ## Testing without phones
+
+How the recent sessions tested (Wi-Fi 0.89 to 0.93):
+- `cd android-app && node scripts/build-www.mjs`, then serve `android-app/www`
+  with `python3 -m http.server 8790` (it stops when the session restarts;
+  start it again). Pages: `http://localhost:8790/index.html` (No internet)
+  and `/cell/index.html` (Internet).
+- Two or more phones in one group with no Worker at all: each Playwright
+  context gets `window.GIRGIR_ENDPOINT = 'http://localhost:9'` (unreachable)
+  and a fake local network: `window.girgirLan = { start, stop, send }` whose
+  `send` calls an `exposeBinding('__lanSend')` that dispatches `girgir:lan`
+  events to the other pages. The first phone makes a group (`#btnHouseNew`,
+  `#houseNameIn`, `#btnHouseGo`), + Person gives the invite (stub
+  `navigator.share` to catch the URL), the second opens it and taps
+  `#btnHouseGo`; they link in about 9 s.
+- Reach the closure with the `window.__t = s => eval(s)` route below (also
+  works for `app.js`), e.g. `__t("setVoice('batman')")`, `__t('songRun')`.
+- Phone sizes: 412 × 800 and 360 × 690; the owner's phone with its bars
+  simulated: 411 × 876 plus `body{padding-bottom:48px;padding-top:36px}
+  .callbar{padding-bottom:56px}`. Check no element's right edge passes
+  `innerWidth`, and that `#viewLive` does not scroll.
+- Screenshots go in the scratchpad (never in the repo; `shots/` is
+  ignored). Look at them before saying a layout is right.
 
 - Serve the repo with `python3 -m http.server 8777` and run the Worker
   locally with `npx wrangler dev --var EXTRA_ORIGINS:http://localhost:8777`;
