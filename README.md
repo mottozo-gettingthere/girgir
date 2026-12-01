@@ -362,6 +362,13 @@ as usual. The code is still based on version 12. Twenty-two things have been add
     was hidden by the old replay buttons' rule).
   - Chat is one line per message where it fits, with a small time at the
     end; photos, videos and locations are slim rows with the time too.
+  - Photos from Safari on an iPhone now arrive: they were sent in pieces
+    too big for Safari, which dropped them without a word. Pieces are
+    smaller now, a piece that cannot be sent says "Did not arrive", and an
+    iPhone's HEIC photo goes as JPEG.
+  - ⤢ at the end of Pulse's tabs makes Pulse big (the talk buttons step
+    aside and the round middle button of the bar talks); ⤡, or a swipe up
+    on the middle button, makes it normal again.
   - A received photo or video is no longer "Did not arrive" when only
     saving it on the phone failed: Girgir keeps a copy, tries saving once
     more, and otherwise shows "Not saved" with Open and Retry.

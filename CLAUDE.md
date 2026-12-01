@@ -1194,6 +1194,22 @@ and the automatic enable/disable rules backfired.
   title and in Sound's last event via `soundLog`). The cause of the
   original Saver failure is not known yet: ask the owner for Sound's
   health line after it happens.
+- **Photos from Safari (iPhone) never arrived** (Android → Safari did):
+  `FT_CHUNK` was 48 KB, about 65.6 KB once base64 in JSON, and Safari's
+  data channel `send` throws at 64 KB; the throw was swallowed, so only
+  `fstart`/`fend` arrived. Now `FT_CHUNK` is 16 KB, `sendCtl`/`sendTo`
+  return whether they sent and `sendAll` how many links took it,
+  `sendMedia` marks the item failed when a piece reaches nobody, and
+  `takeFile` treats `got < size` at `fend` as failed (incomplete). Tested
+  with a send patched to throw at 64 KB (Safari's behaviour): 900 KB
+  arrived whole. `heicToJpeg` turns a HEIC pick into JPEG (canvas) before
+  sending. Rule: keep data-channel messages under 64 KB.
+- **Pulse big** (`pulseBig`, `setPulseBig`, `#btnPulseSize` ⤢/⤡ at the end
+  of `.stage-tabs`): `#viewLive.pulse-big` hides the console; Pulse takes
+  the room (251 → 493 px on the owner's phone). `morseScreen()` is true
+  while big, so the middle button talks; a swipe up on it makes Pulse
+  normal (instead of the Morse screen). Landscape: the columns become
+  0.55 / 1.45. Not kept between calls; hidden on the Morse screen.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

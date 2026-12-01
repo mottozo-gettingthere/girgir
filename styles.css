@@ -2909,3 +2909,20 @@ body.typing #viewLive .group-row .pp { --sz: 34px; }
 #stageChat .st-clip .st-time { margin-left: 0; }
 #stageChat .st-mini { min-height: 26px; padding: 0 10px; font-size: 12.5px; }
 #stageChat > * { flex: none; }
+
+/* Pulse big and small (Wi-Fi 0.98, 5G 0.45): ⤢ at the end of Pulse's tabs.
+   Big: the console steps aside and Pulse takes its room; the middle button
+   of the bar talks. */
+.st-size {
+  margin-left: auto; width: 38px; height: 34px; flex: none; padding: 0; cursor: pointer;
+  display: grid; place-items: center; border-radius: 10px;
+  background: var(--panel-2); color: var(--muted); border: 1px solid var(--line);
+}
+.st-size svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.st-size[aria-pressed="true"] { color: var(--rx); border-color: rgba(79, 182, 163, 0.55); }
+#viewLive.morse-on .st-size { display: none; }
+#viewLive.pulse-big .console { display: none !important; }
+#viewLive.pulse-big .stage { margin-top: 4px; }
+@media (orientation: landscape) and (max-height: 560px) {
+  #viewLive.pulse-big.view.live:not([hidden]) { grid-template-columns: minmax(0, 0.55fr) minmax(0, 1.45fr); }
+}

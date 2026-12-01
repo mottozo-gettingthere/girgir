@@ -1734,8 +1734,9 @@ async function initBattery() {
 
 function sendCtl(obj) {
   if (dc && dc.readyState === 'open') {
-    try { dc.send(JSON.stringify(obj)); } catch (e) { /* channel closing */ }
+    try { dc.send(JSON.stringify(obj)); return true; } catch (e) { /* channel closing, or too big for this browser */ }
   }
+  return false;
 }
 
 function wireChannel(channel) {
@@ -3209,12 +3210,15 @@ function anyLinkOpen() {
 
 function sendTo(x, obj) {
   if (x.dc && x.dc.readyState === 'open') {
-    try { x.dc.send(JSON.stringify(obj)); } catch (e) { /* closing */ }
+    try { x.dc.send(JSON.stringify(obj)); return true; } catch (e) { /* closing */ }
   }
+  return false;
 }
+/* How many links took it. */
 function sendAll(obj) {
-  sendCtl(obj);
-  extras.forEach(x => sendTo(x, obj));
+  let n = sendCtl(obj) ? 1 : 0;
+  extras.forEach(x => { if (sendTo(x, obj)) n++; });
+  return n;
 }
 
 /* Passes a message on to every link but the one it came from, naming who
@@ -6074,8 +6078,10 @@ function takeShared(m, who, me) {
   chatAdd({ type: 'loc', lat, lng, who: who || 'Someone', me: !!me });
   stageShow('chat', true);
 }
+if ($('btnPulseSize')) { $('btnPulseSize').onclick = () => setPulseBig(!pulseBig); setTimeout(() => setPulseBig(false), 0); }
 document.addEventListener('girgir:channel', ev => {
   if (ev.detail && ev.detail.up) { if (!stg.tab) stageShow('voice'); return; }
+  if (pulseBig) setPulseBig(false);
   stg.notes = []; stg.shared = []; stg.frames = []; stg.tab = ''; stg.pinnedAt = 0;
   stg.chat = []; stg.incoming = {};
   if (typeof recSession !== 'undefined' && recSession) recStop();
@@ -6222,7 +6228,11 @@ function takeText(m, who) {
 
 /* Sending: in pieces over the call (phone to phone, Wi-Fi or not), waiting
    whenever a link has half a megabyte still to go, so talking keeps up. */
-const FT_CHUNK = 48 * 1024;
+/* 16 KB a piece (0.98 / 0.45): Safari refuses to send a message of 64 KB
+   or more over a call, and 48 KB of photo is over 64 KB once written as
+   text, so photos from an iPhone never arrived. 16 KB is what every
+   browser takes. */
+const FT_CHUNK = 16 * 1024;
 function onMobileData() {
   const b = document.querySelector('.brand .g5');
   if (b && b.dataset.kind) return b.dataset.kind === 'cell';
@@ -6242,6 +6252,20 @@ function b64of(buf) {
   for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
   return btoa(s);
 }
+/* An iPhone photo in HEIC: sent as JPEG, which every phone can save and
+   open. Left as it is if this browser cannot read it. */
+async function heicToJpeg(f) {
+  if (!/^image\/hei[cf]/i.test(f.type || '') && !/\.hei[cf]$/i.test(f.name || '')) return f;
+  try {
+    const bmp = await createImageBitmap(f);
+    const c = document.createElement('canvas');
+    c.width = bmp.width; c.height = bmp.height;
+    c.getContext('2d').drawImage(bmp, 0, 0);
+    const out = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+    if (!out) return f;
+    return new File([out], String(f.name || 'photo').replace(/\.hei[cf]$/i, '') + '.jpg', { type: 'image/jpeg' });
+  } catch (e) { return f; }
+}
 function mediaKind(mime) { return /^image\//.test(mime) ? 'photo' : /^video\//.test(mime) ? 'video' : /^audio\//.test(mime) ? 'voice' : ''; }
 async function sendMedia(blob, name) {
   const kind = mediaKind(blob.type || '');
@@ -6260,7 +6284,10 @@ async function sendMedia(blob, name) {
   for (let off = 0, i = 0; off < blob.size; off += FT_CHUNK, i++) {
     if (!anyLinkOpen()) { item.state = 'failed'; renderChat(); return; }
     await drainLinks();
-    sendAll({ t: 'fchunk', id, i, d: b64of(await blob.slice(off, off + FT_CHUNK).arrayBuffer()) });
+    if (!sendAll({ t: 'fchunk', id, i, d: b64of(await blob.slice(off, off + FT_CHUNK).arrayBuffer()) })) {
+      soundLog('a ' + kind + ' could not be sent');
+      item.state = 'failed'; renderChat(); return;
+    }
     item.got = Math.min(blob.size, off + FT_CHUNK);
     renderChatSoon();
   }
@@ -6342,6 +6369,15 @@ function takeFile(m, who) {
     if (!inc) return;
     delete stg.incoming[m.id];
     const item = inc.item;
+    /* Pieces missing (the sender's browser refused them): say so, rather
+       than save half a photo. */
+    if (item.size && item.got < item.size) {
+      item.state = 'failed';
+      if (S && inc.nid) S.cancel({ id: inc.nid }).catch(() => {});
+      soundLog('a ' + item.kind + ' arrived incomplete (' + item.got + ' of ' + item.size + ')');
+      renderChat();
+      return;
+    }
     if (inc.parts.length) {
       const blob = new Blob(inc.parts.map(b => Uint8Array.from(atob(b), c => c.charCodeAt(0))), { type: item.mime });
       item.blob = blob;
@@ -6381,7 +6417,10 @@ if ($('mediaPick')) $('mediaPick').onchange = async () => {
   const files = [...$('mediaPick').files];
   $('mediaPick').value = '';
   openShare(false);
-  for (const f of files) await sendMedia(f, f.name);
+  for (const f of files) {
+    const j = await heicToJpeg(f);
+    await sendMedia(j, j.name || f.name);
+  }
 };
 if ($('shareVoice')) $('shareVoice').onclick = () => { openShare(false); recToggle(); };
 
@@ -7208,7 +7247,26 @@ if ($('btnSongSave')) $('btnSongSave').onclick = () => {
 /* The middle of the call bar: the Morse key on the voice screen, the talk
    button on the Morse screen. Swiping it up switches screens; the lever
    beside it shows that, and tapping the lever switches too. */
-function morseScreen() { return !ui.callKeyer.hidden; }
+function morseScreen() { return !ui.callKeyer.hidden || pulseBig; }
+/* Pulse big (0.98 / 0.45): Pulse takes the console's place; the middle
+   button talks meanwhile (as on the Morse screen). ⤢ / ⤡ on Pulse's tab
+   row, or a swipe up on the middle button, switch back. Not kept between
+   calls. */
+var pulseBig = false;
+function setPulseBig(on) {
+  pulseBig = !!on && ui.callKeyer.hidden;
+  ui.views.live.classList.toggle('pulse-big', pulseBig);
+  const b = $('btnPulseSize');
+  if (b) {
+    b.innerHTML = pulseBig
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+    b.setAttribute('aria-pressed', String(pulseBig));
+    b.setAttribute('aria-label', pulseBig ? 'Make Pulse smaller' : 'Make Pulse bigger');
+  }
+  updateBarMain();
+  if (typeof stageShow === 'function' && stg.tab) stageShow(stg.tab);
+}
 var barFaceKey = '';
 function updateBarMain() {
   const b = $('barMain');
@@ -7234,6 +7292,7 @@ function updateBarMain() {
     : 'Switch to the Morse screen (or swipe the middle button up)');
 }
 function switchCallScreen() {
+  if (pulseBig) setPulseBig(false);
   openCallKeyer(ui.callKeyer.hidden, true);
   ui.btnMorse.classList.remove('shift');
   void ui.btnMorse.offsetWidth;
@@ -7262,7 +7321,7 @@ function switchCallScreen() {
     b.classList.remove('pressed');
     if (asTalk) talkRelease('swipe');
     else if (callKeyer) callKeyer.keyCancel();
-    switchCallScreen();
+    if (pulseBig) setPulseBig(false); else switchCallScreen();
   });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => b.addEventListener(type, () => {
     if (!active) return;
