@@ -120,6 +120,15 @@ Rules between them:
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.
+- **Test builds:** the Mac's GitHub token cannot change workflow files
+  (`workflow` scope missing: a push touching `.github/workflows/` is refused),
+  so the build only runs on main (a release) or by hand: Actions → "Android
+  app" → Run workflow → pick the branch (an APK artifact in a zip, no release,
+  kept 14 days). A planned change (not pushed): publish working-branch builds
+  as pre-releases (`/releases/latest` skips them, so no phone is offered one);
+  it needs a token with `workflow` scope or a cloud session.
+- **Version now 1.00 / 0.47** (`APP_VERSION` 100 / 47, `version.json`,
+  caches `girgir-v100` / `girgir5g-v47`).
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
   px inside the app (a 735 px tall call view), drawn edge to edge under
   the status and navigation bars. Family test phones too; an iPad on the
