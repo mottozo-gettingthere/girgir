@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 97;
+const APP_VERSION = 98;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -6103,20 +6103,23 @@ function renderChat() {
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
   box.innerHTML = '';
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  /* Compact (0.98 / 0.45): one line per message where it fits - name, text
+     and a small time at the end, never a line of its own. */
+  const tm = it => mk('time', 'st-time', chatClock(it.at));
   stg.chat.forEach(it => {
     if (it.type === 'text') {
       const row = mk('div', 'st-msg' + (it.me ? ' me' : ''));
       if (!it.me) row.append(mk('b', null, it.who));
       const t = mk('span', null, it.s);
       t.dir = 'auto';
-      row.append(t);
+      row.append(t, tm(it));
       box.append(row);
     } else if (it.type === 'loc') {
       const a = mk('a', 'st-clip shared');
       a.href = 'https://maps.google.com/?q=' + it.lat.toFixed(6) + ',' + it.lng.toFixed(6);
       a.target = '_blank';
       a.rel = 'noopener';
-      a.append(mk('span', 'st-clip-ic', '\u{1F4CD}'), mk('b', null, it.me ? 'Your location' : it.who + '’s location'), mk('small', null, 'Open in Maps'));
+      a.append(mk('span', 'st-clip-ic', '\u{1F4CD}'), mk('b', null, it.me ? 'Your location' : it.who + '’s location'), mk('small', null, 'Open in Maps'), tm(it));
       box.append(a);
     } else if (it.type === 'media') {
       const row = mk('div', 'st-clip shared file');
@@ -6127,9 +6130,11 @@ function renderChat() {
         : it.state === 'sent' ? 'Sent · ' + fmtSize(it.size)
         : it.state === 'saved' ? 'Saved' + (it.where ? ' in ' + it.where : '')
         : it.state === 'ready' ? fmtSize(it.size)
+        : it.state === 'saving' ? 'Saving\u2026'
+        : it.state === 'notsaved' ? 'Not saved'
         : 'Did not arrive';
-      row.append(mk('span', 'st-clip-ic', MEDIA_ICON[it.kind] || '\u{1F4CE}'), mk('b', null, what), mk('small', null, state));
-      if ((it.state === 'saved' || it.state === 'ready' || it.state === 'sent') && (it.uri || it.url)) {
+      row.append(mk('span', 'st-clip-ic', MEDIA_ICON[it.kind] || '\u{1F4CE}'), mk('b', null, what), mk('small', null, state), tm(it));
+      if ((it.state === 'saved' || it.state === 'ready' || it.state === 'sent' || it.state === 'notsaved') && (it.uri || it.url)) {
         const open = mk('button', 'st-mini', it.kind === 'voice' && it.url ? '▶' : 'Open');
         open.onclick = () => openMedia(it);
         row.append(open);
@@ -6144,6 +6149,12 @@ function renderChat() {
           row.append(sv);
         }
       }
+      if (it.state === 'notsaved' && it.blob) {
+        const again = mk('button', 'st-mini', 'Retry');
+        again.title = it.err || '';
+        again.onclick = () => mediaSaveAgain(it);
+        row.append(again);
+      }
       if (it.state === 'sending' || it.state === 'receiving') {
         const bar = mk('i', 'st-prog');
         bar.style.width = pct + '%';
@@ -6154,6 +6165,12 @@ function renderChat() {
   });
   if (!stg.chat.length) box.append(mk('p', 'st-empty', 'Write to everyone below, or Share a photo, video, voice note or your location.'));
   if (atEnd || stg.chat.length < 4) box.scrollTop = box.scrollHeight;
+}
+/* 24-hour clock, or the day too if it was not today. */
+function chatClock(at) {
+  const d = new Date(at || Date.now());
+  const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  return d.toDateString() === new Date().toDateString() ? hm : d.getDate() + '/' + (d.getMonth() + 1) + ' ' + hm;
 }
 function openMedia(it) {
   if (it.kind === 'voice' && it.url) { new Audio(it.url).play().catch(() => {}); return; }
@@ -6271,6 +6288,25 @@ async function saveBlob(blob, name) {
     toast('Saved in ' + (r.where || 'the phone') + ' \u203a Girgir', 2500);
   } catch (e) { toast('Could not save it on this phone', 3000); }
 }
+const FT_KEEP_MAX = 25 * 1048576;
+/* Save a received photo or video from its copy (after the first try failed,
+   or from Retry). */
+async function mediaSaveAgain(item) {
+  const S = saverPlugin();
+  if (!S || !item.blob) { item.state = 'ready'; renderChat(); return; }
+  item.state = 'saving';
+  renderChat();
+  try {
+    const { id } = await S.start({ name: item.name, mime: item.mime });
+    for (let off = 0; off < item.blob.size; off += FT_CHUNK) await S.append({ id, b64: b64of(await item.blob.slice(off, off + FT_CHUNK).arrayBuffer()) });
+    const r = await S.finish({ id });
+    item.state = 'saved'; item.uri = r.uri; item.where = r.where;
+  } catch (e) {
+    item.err = String((e && e.message) || e || '');
+    item.state = 'notsaved';
+  }
+  renderChat();
+}
 function saverPlugin() {
   const c = window.Capacitor;
   return c && c.isNativePlatform && c.isNativePlatform() && c.Plugins && c.Plugins.Saver;
@@ -6296,8 +6332,10 @@ function takeFile(m, who) {
     if (!inc || inc.failed) return;
     const d = String(m.d || '');
     inc.item.got += Math.floor(d.length * 3 / 4);
-    if (S && inc.item.kind !== 'voice') inc.chain = inc.chain.then(() => inc.failed ? null : S.append({ id: inc.nid, b64: d })).catch(() => { inc.failed = true; });
-    if (!S || inc.item.kind === 'voice') inc.parts.push(d);
+    if (S && inc.item.kind !== 'voice') inc.chain = inc.chain.then(() => inc.failed ? null : S.append({ id: inc.nid, b64: d })).catch(e => { inc.failed = true; inc.err = String((e && e.message) || e); });
+    /* A copy is kept as it arrives (up to 25 MB, 0.98 / 0.45): a photo that
+       came through is never lost because saving it on the phone failed. */
+    if (!S || inc.item.kind === 'voice' || inc.item.size <= FT_KEEP_MAX) inc.parts.push(d);
     renderChatSoon();
   } else if (m.t === 'fend') {
     const inc = stg.incoming[m.id];
@@ -6310,9 +6348,16 @@ function takeFile(m, who) {
       item.url = URL.createObjectURL(blob);
     }
     if (S && item.kind !== 'voice') {
-      inc.chain.then(() => { if (inc.failed) throw new Error('failed'); return S.finish({ id: inc.nid }); })
+      inc.chain.then(() => { if (inc.failed) throw new Error(inc.err || 'failed'); return S.finish({ id: inc.nid }); })
         .then(r => { item.state = 'saved'; item.uri = r.uri; item.where = r.where; buzz(30); renderChat(); })
-        .catch(() => { item.state = item.url ? 'ready' : 'failed'; if (inc.nid) S.cancel({ id: inc.nid }).catch(() => {}); renderChat(); });
+        .catch(e => {
+          if (inc.nid) S.cancel({ id: inc.nid }).catch(() => {});
+          item.err = String((e && e.message) || e || '');
+          soundLog('saving a ' + item.kind + ' failed (' + item.err + ')');
+          /* Try once more in one go from the copy; only then say so. */
+          if (item.blob) mediaSaveAgain(item);
+          else { item.state = 'failed'; renderChat(); }
+        });
     } else {
       item.state = 'ready';
       if (item.kind !== 'voice' && item.url) {

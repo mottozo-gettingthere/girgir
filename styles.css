@@ -2881,3 +2881,31 @@ body.typing #viewLive .group-row .pp { --sz: 34px; }
 .pp-rp { width: 28px; height: 28px; top: -8px; right: -2px; }
 .pp-rp svg { width: 19px; height: 19px; }
 .pp-rp.fresh::after { top: -4px; right: -4px; width: 10px; height: 10px; }
+
+/* ---- More room for Pulse, compact chat (Wi-Fi 0.98, 5G 0.45) ----
+   The MIC LIVE bar above the circles is gone: the talk button, your circle,
+   the header dot and the microphone chip already say it. The link line
+   (with the chip) always shows; the replay buttons that used to replace it
+   live on the circles now. Chat: one line per message where it fits, with
+   a small time at the end. */
+#viewLive .readout { display: none !important; }
+#viewLive:has(.replay-row .replay-chip:not([hidden])) .linkline { display: flex; }
+#stageChat { gap: 3px; }
+#stageChat .st-msg {
+  display: block; padding: 3px 9px; font-size: 14px; line-height: 1.3; max-width: 92%;
+  border-radius: 10px 10px 10px 3px;
+}
+#stageChat .st-msg.me { border-radius: 10px 10px 3px 10px; }
+#stageChat .st-msg b { display: inline; font-size: 12px; margin-right: 6px; }
+.st-time {
+  display: inline-block; margin-left: 7px; font: 10px/1 var(--mono); letter-spacing: 0;
+  color: var(--dim); white-space: nowrap; vertical-align: 1px;
+}
+#stageChat .st-clip { padding: 3px 6px 3px 6px; gap: 6px; min-height: 0; border-radius: 10px; }
+#stageChat .st-clip.shared, #stageChat .st-clip.file { grid-template-columns: 22px minmax(0, 1fr) auto auto auto auto; }
+#stageChat .st-clip-ic { width: 22px; height: 22px; font-size: 16px; }
+#stageChat .st-clip b { font-size: 13.5px; }
+#stageChat .st-clip small { font-size: 11.5px; }
+#stageChat .st-clip .st-time { margin-left: 0; }
+#stageChat .st-mini { min-height: 26px; padding: 0 10px; font-size: 12.5px; }
+#stageChat > * { flex: none; }
