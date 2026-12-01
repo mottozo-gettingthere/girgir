@@ -348,6 +348,7 @@
     <!-- The link and the microphone in one quiet line. -->
     <div class="netrow linkline" aria-label="Link">
       <button class="mic-chip" id="micChip" data-state="free" aria-label="Microphone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><b>Free</b></button>
+      <button class="load-light" id="loadLight" data-l="0" aria-label="Phone load"><i></i><i></i><i></i><b>Easy</b></button>
       <span class="ll" title="Round trip and loss"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg><span class="v" id="vLink">&mdash;</span></span>
       <span class="ll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg><span class="v" id="vNet">&mdash;</span></span>
       <span class="ll" title="Microphone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span class="v" id="vInput">&mdash;</span></span>
@@ -598,6 +599,7 @@
       <span class="sw-knob" aria-hidden="true"></span>
     </button>
     <div class="snd-health"><span id="soundHealth">&mdash;</span><button class="st-mini" id="btnFixSound">&#128295; Fix sound</button></div>
+    <div class="snd-log"><button class="st-mini" id="btnLogCopy">&#128203; Copy log</button><button class="st-mini" id="btnLogShare">&#128228; Share log</button></div>
 
     <div class="snd-line">
       <button class="snd-ico" id="btnSpkOff" aria-pressed="false" aria-label="Speaker on. Tap to turn it off">

@@ -29,7 +29,7 @@ const LAST_KEY = 'girgir-last';
 /* Also kept: choices the person made that both modes share (ping sound,
    vibration, the floating talk button) and the app's update notes. They
    hold no call data. Without them every launch in this mode forgot them. */
-const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
+const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
   'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
@@ -976,7 +976,7 @@ function paintMicChip() {
   const c = $('micChip');
   if (!c) return;
   const [k, text, why] = micState();
-  if (c.dataset.state !== k) c.dataset.state = k;
+  if (c.dataset.state !== k) { if (typeof glog === 'function') glog('mic', k + (why ? ' (' + why + ')' : '')); c.dataset.state = k; }
   const b = c.querySelector('b');
   if (b.textContent !== text) b.textContent = text;
   c.title = why;
@@ -1520,17 +1520,109 @@ async function fxCheck() {
   const batt = typeof myBattery !== 'undefined' && myBattery;
   if (document.body.classList.contains('saver')) why = 'battery saver';
   else if (batt && batt.lvl <= 20 && !batt.chg) why = 'low battery';
-  else if (typeof joinedExtras === 'function' && joinedExtras().length > 4) why = 'big group';
+  else if (loadLevel >= 2) why = 'phone busy';
   else if (await fxLinkWeak()) why = 'weak connection';
   if (why) { fxGood = 0; if (++fxBad < 2 && !fxBlock) return; }
   else { fxBad = 0; if (fxBlock && ++fxGood < 3) return; }
   if (why === fxBlock) return;
+  glog('effects', why ? 'voice effect paused: ' + why : 'voice effect back');
   fxBlock = why;
   document.body.classList.toggle('fx-block', !!why);
   setVoice(voice);
   if (typeof sendProfileSoon === 'function') sendProfileSoon();
 }
-function fxReset() { fxBlock = ''; fxBad = fxGood = 0; document.body.classList.remove('fx-block'); }
+function fxReset() { fxBlock = ''; fxBad = fxGood = 0; document.body.classList.remove('fx-block'); loadLevel = 0; loadLag = 0; paintLoad(); }
+
+/* ----- The load light (1.00 / 0.47) -----
+   How hard this phone is working to keep the call going, as a traffic
+   light on the link line: green Easy, amber Busy, red Heavy. It counts what
+   plays and runs at once (links, people talking together, your voice
+   effect, replays, instruments and songs, recording, running in the
+   background) and how late the page's own clock ticks (a late tick means
+   the phone is struggling). Red pauses the voice effect (as a weak link
+   does) and the replay recordings; nothing else is limited, so any number
+   of people can use effects while the phone copes. */
+var loadLevel = 0, loadScore = 0, loadLag = 0, loadParts = [], loadLagT = 0, loadLagAt = 0;
+function loadLagProbe(on) {
+  clearInterval(loadLagT); loadLagT = 0;
+  if (!on) return;
+  loadLagAt = performance.now();
+  loadLagT = setInterval(() => {
+    const n = performance.now(), d = Math.max(0, n - loadLagAt - 500);
+    loadLagAt = n;
+    if (!document.hidden && d < 5000) loadLag = loadLag * 0.7 + d * 0.3;
+  }, 500);
+}
+function loadCheck() {
+  const parts = [];
+  let s = 0;
+  const links = (typeof joinedExtras === 'function' ? joinedExtras().length : 0) + (typeof primaryUp === 'function' && primaryUp() ? 1 : 0);
+  if (links) { s += links; parts.push(links + (links > 1 ? ' links' : ' link')); }
+  const talkers = ui.groupRow ? ui.groupRow.querySelectorAll('.pp.talking:not(.me)').length : 0;
+  if (talkers) { s += talkers * 3; parts.push(talkers + ' talking'); }
+  if (live) { s += 1; parts.push('you talking'); }
+  if (voice !== 'off') { s += /slowmo|scary/.test(voice) ? 3 : 2; parts.push('voice effect'); }
+  if (typeof replayingClip !== 'undefined' && replayingClip || typeof replayEl !== 'undefined' && replayEl) { s += 1; parts.push('replay'); }
+  if (typeof songRun !== 'undefined' && songRun) { s += 2; parts.push('song'); }
+  if (typeof recSession !== 'undefined' && recSession) { s += 1; parts.push('recording'); }
+  if (document.hidden) { s += 2; parts.push('in the background'); }
+  let lv = s >= 16 ? 2 : s >= 10 ? 1 : 0;
+  const lagLv = loadLag > 200 ? 2 : loadLag > 80 ? 1 : 0;
+  if (lagLv) parts.push('phone slow (' + Math.round(loadLag) + ' ms late)');
+  lv = Math.max(lv, lagLv);
+  loadScore = s; loadParts = parts;
+  if (lv !== loadLevel) { glog('load', ['easy', 'busy', 'heavy'][lv] + ': ' + parts.join(', ')); loadLevel = lv; }
+  paintLoad();
+}
+function paintLoad() {
+  const b = typeof $ === 'function' && $('loadLight');
+  if (!b) return;
+  const w = ['Easy', 'Busy', 'Heavy'][loadLevel];
+  if (b.dataset.l !== String(loadLevel)) b.dataset.l = loadLevel;
+  const t = b.querySelector('b');
+  if (t && t.textContent !== w) t.textContent = w;
+  b.title = 'Phone load: ' + w + (loadParts.length ? ' (' + loadParts.join(', ') + ')' : '') + (loadLevel === 2 ? '. Voice effects pause until it eases.' : '');
+}
+if (typeof $ === 'function' && $('loadLight')) $('loadLight').onclick = () => {
+  const w = ['Easy: the phone copes well', 'Busy: a lot is going on', 'Heavy: voice effects paused until it eases'][loadLevel];
+  toast('\u{1F6A6} ' + w + (loadParts.length ? '. ' + loadParts.join(' · ') : ''), 3500);
+};
+document.addEventListener('girgir:channel', ev => loadLagProbe(!!(ev.detail && ev.detail.up)));
+
+/* ----- The log (1.00 / 0.47) -----
+   What happened, for finding faults: sound repairs, the microphone's
+   states, links coming and going, the load light, the voice effect pausing,
+   phone calls, errors. Kept on this phone only (the last 300 lines, shared
+   by both pages); Sound -> Copy log or Share log sends it to whoever you
+   choose. No messages, names of files or what was said are kept. */
+var glogLines = [], glogSaveT = 0;
+try { glogLines = JSON.parse(localStorage.getItem('girgir-log') || '[]'); if (!Array.isArray(glogLines)) glogLines = []; } catch (e) { glogLines = []; }
+function glog(kind, what) {
+  glogLines.push([Date.now(), location.pathname.indexOf('/cell/') >= 0 ? 'I' : 'W', kind, String(what).slice(0, 240)]);
+  if (glogLines.length > 300) glogLines.splice(0, glogLines.length - 300);
+  clearTimeout(glogSaveT);
+  glogSaveT = setTimeout(() => { try { localStorage.setItem('girgir-log', JSON.stringify(glogLines)); } catch (e) {} }, 1500);
+}
+function glogText() {
+  const p = n => String(n).padStart(2, '0');
+  const head = 'Girgir log · ' + (location.pathname.indexOf('/cell/') >= 0 ? 'Internet ' : 'No internet ') + APP_VERSION +
+    (window.GIRGIR_NATIVE ? ' · app' : ' · website') + ' · ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 120) + '\n';
+  return head + glogLines.map(([t, pg, k, w]) => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) + ' ' + pg + ' ' + k + ': ' + w; }).join('\n');
+}
+window.addEventListener('error', e => glog('error', (e.message || 'error') + (e.lineno ? ' @' + e.lineno + ':' + e.colno : '')));
+window.addEventListener('unhandledrejection', e => glog('error', 'promise: ' + ((e.reason && (e.reason.message || e.reason.name)) || e.reason)));
+document.addEventListener('girgir:channel', ev => glog('link', ev.detail && ev.detail.up ? 'channel up' : 'channel down'));
+document.addEventListener('girgir:phonecall', ev => glog('phone', ev.detail && ev.detail.on ? 'phone call: Girgir paused' : 'phone call over'));
+document.addEventListener('visibilitychange', () => glog('screen', document.hidden ? 'left the screen' : 'back on screen'));
+glog('start', 'page opened ' + APP_VERSION);
+if (typeof $ === 'function' && $('btnLogCopy')) $('btnLogCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(glogText()); toast('Log copied', 1800); } catch (e) { toast('Could not copy the log', 2000); }
+};
+if (typeof $ === 'function' && $('btnLogShare')) $('btnLogShare').onclick = async () => {
+  const text = glogText();
+  if (navigator.share) { try { await navigator.share({ title: 'Girgir log', text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); toast('Log copied: paste it in a message', 2500); } catch (e) { toast('Could not share the log', 2000); }
+};
 document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) fxReset(); });
 
 function setVoice(id) {
@@ -1734,6 +1826,7 @@ function leaveDirect() {
 var micProblem = '';
 const soundEvents = [];
 function soundLog(what) {
+  if (typeof glog === 'function') glog('sound', what);
   soundEvents.unshift({ at: Date.now(), what });
   if (soundEvents.length > 12) soundEvents.length = 12;
   if (typeof paintHealth === 'function') paintHealth();
@@ -1843,6 +1936,7 @@ function healthCheck() {
   if (!channelUp || rebuilding) return;
   paintMicChip();
   saverCheck();
+  loadCheck();
   fxCheck();
   if (!actx || actx.state !== 'running') {
     audio();
@@ -1897,7 +1991,7 @@ function paintHealth() {
   const mic = micOff ? 'off (you)' : micProblem === 'blocked' ? 'blocked' : micProblem ? 'would not open' : micYield ? 'lent to another app (back when it is done)' : micIsOpen() ? 'open' : 'free (opens when you talk)';
   const last = soundEvents[0];
   const ago = last ? Math.max(0, Math.round((Date.now() - last.at) / 60000)) : 0;
-  h.textContent = 'Engine ' + engine + ' · microphone ' + mic + (micDirect ? ' · voices paused' : '') +
+  h.textContent = 'Engine ' + engine + ' · microphone ' + mic + (micDirect ? ' · voices paused' : '') + ' · load ' + ['easy', 'busy', 'heavy'][loadLevel] +
     (last ? ' · last: ' + last.what + ' (' + (ago ? ago + ' min ago' : 'just now') + ')' : '');
   h.classList.toggle('warn', engine !== 'running' || !!micProblem || micDirect);
 }
@@ -6010,7 +6104,7 @@ function replayOn() { return prefGet(REPLAY_KEY, '1') === '1'; }
 function replayRecOk() {
   if (!replayOn() || document.hidden) return false;
   if (myBattery && myBattery.lvl <= 20 && !myBattery.chg) return false;
-  return joinedExtras().length <= 6;
+  return loadLevel < 2;
 }
 /* The last message of each person, kept on their circle (0.97 / 0.44): a
    ↻ badge on the circle plays it; a dot while it is new. */

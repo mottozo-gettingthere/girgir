@@ -3180,3 +3180,15 @@ body.typing #viewLive .pm-face { width: 34px; height: 34px; font-size: 12px; }
   content: 'II'; position: absolute; top: 6px; right: 8px; font: 800 10px/1 var(--mono); letter-spacing: -1px;
   color: var(--muted); pointer-events: none;
 }
+
+/* ----- The load light and the log (Wi-Fi 1.00, 5G 0.47) ----- */
+.load-light { display: inline-flex; align-items: center; gap: 3px; flex: none; padding: 3px 8px 3px 6px; border-radius: 999px; border: 1px solid var(--line, #24343a); background: transparent; color: var(--muted); font: 600 10px/1 var(--mono, ui-monospace, monospace); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+.load-light i { width: 6px; height: 6px; border-radius: 50%; background: #2a3a3f; transition: background .3s, box-shadow .3s; }
+.load-light b { margin-left: 3px; font-weight: 600; }
+.load-light[data-l="0"] i:nth-child(1) { background: #3ddc84; box-shadow: 0 0 6px #3ddc8499; }
+.load-light[data-l="1"] i:nth-child(2) { background: #ffb020; box-shadow: 0 0 6px #ffb02099; }
+.load-light[data-l="1"] b { color: #ffb020; }
+.load-light[data-l="2"] i:nth-child(3) { background: #ff5a4f; box-shadow: 0 0 6px #ff5a4f99; }
+.load-light[data-l="2"] b { color: #ff5a4f; }
+@media (max-width: 379px) { .load-light b { display: none; } .load-light { padding: 4px 6px; } }
+.snd-log { display: flex; gap: 8px; margin-top: 8px; }

@@ -1375,7 +1375,8 @@ are for fun and must never spoil the call.
   wires the level node straight to the output), relay details are fetched
   at page load and kept 4 h (`refreshRelay`).
 - **Effects rule** (`fxCheck`, from `healthCheck`, every 4 s): battery saver,
-  battery 20% or less (not charging), more than four others, or a weak link
+  battery 20% or less (not charging), a heavy load (the load light, below;
+  the owner: effects for any number of people while the phone copes), or a weak link
   (any link with round trip over 300 ms or over 8% lost; `fxLinkWeak` reads
   every link's stats) → `fxBlock` (two bad checks to pause, three good to
   resume): the chosen effect is kept but the voice goes out straight
@@ -1383,6 +1384,23 @@ are for fun and must never spoil the call.
   mark (`.fx-paused`), the effects in the hold strip are greyed (`.hp-it.off`),
   and `prof.voice` says straight. Tested: paused on a weak link, still heard,
   back when good.
+- **Load light** (`loadCheck`, from `healthCheck`; `#loadLight` on the link
+  line, three dots green Easy / amber Busy / red Heavy, tap for the reasons):
+  a score of what runs at once (links 1 each, others talking 3 each, you
+  talking 1, a voice effect 2 or 3 for slow-mo and scary, a replay 1, a song
+  2, REC 1, in the background 2; 10 = Busy, 16 = Heavy) and the page's
+  clock lag (`loadLagProbe`, a 500 ms tick during a call; over 80 ms Busy,
+  over 200 Heavy). Heavy pauses the voice effect (`fxBlock` "phone busy")
+  and replay recordings (`replayRecOk`, which no longer caps at six others).
+  The owner's wish: a traffic light for how much sound and work runs at once,
+  so Girgir does not overuse the phone in front or in the background.
+- **Log** (`glog(kind, what)`, `glogText()`): the last 300 lines in
+  `localStorage` `girgir-log` (shared by both pages, in `SHARED_KEEP_KEYS`):
+  page opened, channel up/down, microphone states, sound repairs
+  (`soundLog`), load changes, effects paused/back, phone calls, leaving and
+  returning to the screen, uncaught errors. No messages or what was said.
+  Sound card: 📋 Copy log, 📤 Share log (the phone's share sheet). Ask the
+  owner for it when something goes wrong on a real phone.
 - Fixed: `saverCheck` with `callStartedAt` 0 counted as a 10-minute call.
 - Version 100 shows as **1.00** (`verText`, and the release name in
   `build-www.mjs`).
@@ -1399,7 +1417,30 @@ gentle, changeable tone); a Notifications section in Settings (floating
 button, background, sounds, invites and messages from outside the current
 call); a clean minimal call screen with a way into the full Girgir tools;
 Wi-Fi Direct / Wi-Fi Aware as a No internet way to connect. Later: iPhone
-CallKit, a native voice engine.
+CallKit.
+
+**Native voice engine sooner (owner, 1 December), before the calls work.**
+Android first: the voice (and, the owner wants, chat, photos and games too)
+moves from the page's WebRTC into the app's own code (Google's WebRTC
+library, still compatible with the website and iPhones; the Worker and
+invites unchanged); the page stays the screen and talks to a native plugin.
+A "New voice engine (test)" switch in Settings, visible to everyone. Steps:
+plain voice in a 1-on-1 (screen locked, background), groups, then calls
+(ConnectionService, Firebase), then effects. Priority: background
+microphone, then battery, then delay; good-quality plain voice matters most,
+effects come last (fetched on first use of the voice button, with a loading
+animation, at a quiet moment). Test phones: the owner's main Android phone
+and the S23 Ultra; the iPad (Xcode, no CallKit) for iOS; iPad / Mac for the
+website. The website may fall behind the app ("quality over features").
+- **Clean call screen** (owner): minimal, in Pulse's look with the 3D voice
+  ridge; the full Girgir tools open with a swipe up, with a visible hint,
+  never using the very bottom of the screen (the phone's own gestures).
+  Prototypes A Ridge, B Halo, C Deck:
+  https://claude.ai/artifact/LBMK9FeisbmKro23H431Gp
+- **Notifications from outside the current call:** both a quiet banner in
+  Girgir and a phone notification; the first time each happens, a short
+  card offers to turn it off on the spot; both switches also in Settings →
+  Notifications.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The
