@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 42;
+const APP_VERSION = 43;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -873,14 +873,15 @@ function acquireMic() {
     const myTrack = micRawTrack;
     myTrack.addEventListener('ended', () => {
       if (myTrack !== micRawTrack) return;
-      if (micNeeded()) renewMic('it ended'); else toast('Microphone disconnected', 5000);
+      if (micNeeded()) renewMic('it ended'); else paintMicChip();
     });
-    /* The phone handed the microphone to another app: let go rather than
-       hold a silent claim on it. A microphone that stays muted while talking
-       is checked by healthCheck and reopened. */
-    myTrack.addEventListener('mute', () => { if (myTrack === micRawTrack) { micMutedAt = Date.now(); if (!live) releaseMic(); } });
-    myTrack.addEventListener('unmute', () => { if (myTrack === micRawTrack) micMutedAt = 0; });
+    /* The phone paused the microphone (an iPhone interruption, another app):
+       the chip says so; pressing talk, or tapping the chip, opens it again
+       (Wi-Fi 0.96, 5G 0.43: no timers). */
+    myTrack.addEventListener('mute', () => { if (myTrack === micRawTrack) { micMutedAt = Date.now(); paintMicChip(); } });
+    myTrack.addEventListener('unmute', () => { if (myTrack === micRawTrack) { micMutedAt = 0; paintMicChip(); } });
     micMutedAt = myTrack.muted ? Date.now() : 0;
+    setTimeout(paintMicChip, 0);
     showInput();
     if (!graphReady) buildGraph();
     attachCapture();
@@ -891,25 +892,83 @@ function acquireMic() {
 
 function releaseMic() {
   clearTimeout(micReleaseTimer);
-  if (!micIsOpen()) return;
+  if (!micIsOpen()) { paintMicChip(); return; }
   if (micSource) { try { micSource.disconnect(); } catch (e) {} micSource = null; }
   if (!micDest || micDirect) {
     const sender = audioSender();
     if (sender) sender.replaceTrack(null).catch(() => {});
   }
   micRaw.getTracks().forEach(t => t.stop());
-  ui.vInput.textContent = 'FREE';
+  ui.vInput.textContent = '\u2014';
   ui.vInput.title = 'Microphone released - other apps can use it. Press to talk takes it back.';
+  paintMicChip();
 }
 
 /* ----- The microphone, kept healthy and shared (Wi-Fi 0.95, 5G 0.42) ----- */
 let micMutedAt = 0, micRenewing = false, micYield = false, recCount = 0, recSilenced = 0;
-/* Is the microphone wanted right now: talking, or held for the floating
-   button / the background. */
+/* ----- One microphone, one rule (Wi-Fi 0.96, 5G 0.42 -> 0.43) -----
+   The microphone is in one of a few states, shown on the call screen's chip:
+   Free (other apps can use it), Ready (Girgir holds it, muted), Live (you
+   are talking), Other app (lent while another app records), Phone call,
+   Off (you turned it off), or a problem to fix. It changes only when
+   something happens - you press or let go, Girgir comes on or leaves the
+   screen, a call starts or ends, the floating button is turned on or off,
+   another app records, a phone call - never on a timer:
+   - in a call with Girgir on screen: Ready (talking is instant);
+   - Girgir off screen: Free, unless the floating button is on (Android)
+     or "Stay linked in the background" (website), which keep it Ready;
+   - no call: Free. Talking, REC and the microphone test always get it. */
 function micNeeded() {
   if (micOff || phoneBusy || micYield) return false;
-  return live || (channelUp && holdMicForBackground());
+  return live || (channelUp && (!document.hidden || holdMicForBackground()));
 }
+function micPolicy() {
+  if (micOpening || micRenewing) return;
+  const busy = live || micTesting || (typeof recSession !== 'undefined' && recSession);
+  if (micNeeded() && !micIsOpen()) {
+    acquireMic().then(() => { if (micTrack) micTrack.enabled = live; }).catch(() => {}).finally(paintMicChip);
+  } else if (!micNeeded() && !busy && micIsOpen()) releaseMic();
+  paintMicChip();
+}
+/* What the chip says, and what a tap on it does. */
+function micState() {
+  if (micOff) return ['off', 'Mic off', 'Your microphone is off. Tap for Sound.'];
+  if (phoneBusy) return ['busy', 'Phone call', 'On a phone call: Girgir carries on when it ends.'];
+  if (micYield) return ['lent', 'Other app', 'Another app is recording. Girgir takes the microphone back when it is done, or when you talk.'];
+  if (micProblem === 'blocked') return ['bad', 'Mic blocked', 'The microphone is not allowed for Girgir. Tap for help.'];
+  if (micProblem) return ['bad', 'Mic · Fix', 'The microphone would not open. Tap to try again.'];
+  if (micRawTrack && micRawTrack.readyState === 'ended' && micNeeded()) return ['bad', 'Stopped \u00b7 Fix', 'The phone stopped the microphone. Tap, or press talk, to get it back.'];
+  if (micRawTrack && micRawTrack.readyState === 'live' && micRawTrack.muted) return ['bad', 'Paused · Fix', 'The phone paused the microphone. Tap, or press talk, to get it back.'];
+  if (micDirect) return ['warn', 'No voice fx · Fix', 'The sound engine stopped, so your plain voice is sent. Tap to fix.'];
+  if (live) return ['live', 'Live', 'You are talking.'];
+  if (micIsOpen()) return ['ready', 'Ready', 'Girgir holds the microphone, muted, so talking starts at once.'];
+  return ['free', 'Free', 'Other apps can use the microphone. It opens when you talk.'];
+}
+function paintMicChip() {
+  const c = $('micChip');
+  if (!c) return;
+  const [k, text, why] = micState();
+  if (c.dataset.state !== k) c.dataset.state = k;
+  const b = c.querySelector('b');
+  if (b.textContent !== text) b.textContent = text;
+  c.title = why;
+  c.setAttribute('aria-label', 'Microphone: ' + text + '. ' + why);
+}
+/* Fix everything a restart used to fix: a new microphone and a new engine,
+   with the call kept. */
+function soundFix(why) {
+  micProblem = '';
+  audio();
+  const ok = audioRebuild(why || 'by hand', true);
+  if (micNeeded() || live) renewMic(why || 'by hand'); else paintMicChip();
+  return ok;
+}
+if ($('micChip')) $('micChip').onclick = () => {
+  const k = micState()[0];
+  if (k === 'bad' || k === 'warn') { soundFix('tapped Fix'); toast('Sound restarted. Try talking.', 2200); return; }
+  if ($('btnSound')) $('btnSound').click();
+};
+document.addEventListener('visibilitychange', () => { micPolicy(); });
 /* Close the microphone and open it again (an iPhone allows one at a time,
    so the old one goes first). Everything downstream follows: attachCapture
    connects the new one to the engine or straight to the call. */
@@ -922,19 +981,17 @@ function renewMic(why) {
   micRaw = null; micRawTrack = null; micMutedAt = 0;
   setTimeout(() => {
     acquireMic()
-      .then(() => { if (micTrack) micTrack.enabled = live; if (!live && !holdMicForBackground()) scheduleMicRelease(); })
+      .then(() => { if (micTrack) micTrack.enabled = live; })
       .catch(() => {})
-      .finally(() => { micRenewing = false; });
+      .finally(() => { micRenewing = false; micPolicy(); });
   }, 300);
 }
-/* Called from healthCheck every 2 s in a call, and when the page comes back
-   on screen: a microphone that ended, or stays muted for 3 s while it is
-   needed and the page is on screen, is reopened. */
-function micCheck() {
-  if (!micNeeded() || micRenewing || micOpening) return;
-  if (micRawTrack && micRawTrack.readyState === 'ended') { renewMic('it had ended'); return; }
-  if (!micRawTrack && live) { acquireMic().catch(() => {}); return; }
-  if (micRawTrack && micRawTrack.muted && micMutedAt && !document.hidden && Date.now() - micMutedAt > 3000) renewMic('it went quiet');
+/* Pressing talk with a microphone the phone has paused or ended: open a
+   fresh one first (the iPhone case where only a restart helped). */
+function micCheckOnPress() {
+  if (micRenewing || micOpening || !micRawTrack) return false;
+  if (micRawTrack.readyState === 'ended' || micRawTrack.muted) { renewMic('pressed talk with it paused'); return true; }
+  return false;
 }
 /* Another app records (Android tells): while we are not talking, let go of
    the microphone and of the phone's call mode so that app records properly;
@@ -952,22 +1009,18 @@ function otherMicCheck() {
     micYield = false;
     soundLog('microphone back from another app');
     document.dispatchEvent(new CustomEvent('girgir:micyield', { detail: { on: false } }));
-    if (micNeeded()) acquireMic().then(() => { if (micTrack) micTrack.enabled = live; }).catch(() => {});
+    micPolicy();
   }
+  paintMicChip();
 }
 document.addEventListener('girgir:recording', ev => {
   recCount = (ev.detail && ev.detail.count) | 0;
   recSilenced = (ev.detail && ev.detail.silenced) | 0;
   otherMicCheck();
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && channelUp) { micMutedAt = micMutedAt && Date.now() - 2500; setTimeout(micCheck, 600); } });
-
-function scheduleMicRelease(ms = MIC_IDLE_MS) {
-  clearTimeout(micReleaseTimer);
-  if (micYield) return;
-  if (holdMicForBackground() && channelUp) return;
-  micReleaseTimer = setTimeout(() => { if (!live) releaseMic(); }, ms);
-}
+/* Kept for the many places that called it: no timer any more, the rule
+   decides. */
+function scheduleMicRelease() { micPolicy(); }
 
 async function ensureMic() {
   await acquireMic();
@@ -1414,9 +1467,13 @@ function setLive(on) {
   if (on) {
     audio();
     leaveDirect();
-    acquireMic()
-      .then(() => { if (micTrack) micTrack.enabled = live; ownRecStart(); })
-      .catch(() => toast(micBlockedText(), 5000));
+    /* A microphone the phone paused is replaced first (0.96 / 0.43). */
+    if (!micCheckOnPress()) {
+      acquireMic()
+        .then(() => { if (micTrack) micTrack.enabled = live; ownRecStart(); })
+        .catch(() => toast(micBlockedText(), 5000))
+        .finally(paintMicChip);
+    }
     watchMic();
   } else {
     clearInterval(micWatch);
@@ -1425,6 +1482,7 @@ function setLive(on) {
   }
   syncDuck();
   sendMicState();
+  paintMicChip();
   if (on) buzz(12);
   setSessionState(on || mode === 'open');
   updateTalk();
@@ -1589,7 +1647,7 @@ function deadAnalyser(an) {
 }
 function healthCheck() {
   if (!channelUp || rebuilding) return;
-  micCheck();
+  paintMicChip();
   if (!actx || actx.state !== 'running') {
     audio();
     if (!engineDownSince) engineDownSince = Date.now();
@@ -1648,9 +1706,7 @@ function paintHealth() {
   h.classList.toggle('warn', engine !== 'running' || !!micProblem || micDirect);
 }
 if ($('btnFixSound')) $('btnFixSound').onclick = () => {
-  audio();
-  const ok = audioRebuild('by hand', true);
-  if (micProblem) { micProblem = ''; if (live) acquireMic().catch(() => {}); }
+  const ok = soundFix('by hand');
   paintHealth();
   toast(ok ? 'Sound rebuilt. Try talking again.' : 'Could not rebuild the sound here', 2500);
 };
@@ -1875,11 +1931,7 @@ const appKeepsAlive = !!window.GIRGIR_KEEPS_ALIVE;
    another app would send silence. A phone call still lets it go. */
 function bubbleOn() { return !!(window.girgirBubbleOn && window.girgirBubbleOn()); }
 function holdMicForBackground() { return !micYield && (appKeepsAlive ? bubbleOn() : stayLinked); }
-document.addEventListener('girgir:bubble', () => {
-  if (!channelUp) return;
-  if (holdMicForBackground() && !phoneBusy) acquireMic().catch(() => {});
-  else if (!live) scheduleMicRelease();
-});
+document.addEventListener('girgir:bubble', () => { if (channelUp) micPolicy(); });
 
 /* A phone call (ringing or talking) pauses Girgir: nothing is sent, nothing
    plays, the microphone is let go, and the others see this phone as away.
@@ -1919,6 +1971,7 @@ document.addEventListener('girgir:phonecall', ev => {
   setIncomingMuted(false);
   if (!channelUp) return;
   sendAll({ t: 'back' });
+  micPolicy();
   if (mode === 'open' && !openMuted) setLive(true);
   pop('Back on Girgir', 'Your phone call ended. The channel is still on.', 'ok');
 });
@@ -3664,8 +3717,7 @@ function goLive() {
   else renderGroup();
   /* Linked: from here the microphone is held for the whole channel when
      staying linked in the background, otherwise only while talking. */
-  if (holdMicForBackground()) acquireMic().catch(() => {});
-  else if (!live) scheduleMicRelease();
+  micPolicy();
   if (!ui.views.live.hidden) return;
   stopScanner();
   show('live');
@@ -5997,7 +6049,7 @@ function paintSound() {
 
 /* Test the microphone: 3 seconds with a live level in the slider, then it
    plays back what it heard (at the chosen level). Nothing is sent. */
-let micTesting = false;
+var micTesting = false;
 const MIC_TEST_HINT = 'How loud you are sent. Test: speak for 3 seconds, then hear yourself (with your voice effect).';
 async function micTest() {
   const b = $('btnMicTest'), t = $('micTestText'), meter = $('micMeter');
@@ -6014,12 +6066,12 @@ async function micTest() {
   };
   /* The call's own microphone when it is open: an iPhone gives a page one
      microphone at a time, and asking for a second would cut the call's. */
-  let stream = micIsOpen() ? micRaw : null, own = false;
-  if (!stream) {
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); own = true; }
-    catch (e) { done(); toast(micBlockedText(), 4000); return; }
-  }
-  const letGo = () => { if (own) stream.getTracks().forEach(x => x.stop()); };
+  /* The one microphone (0.96 / 0.43): an iPhone gives a page one at a
+     time, and a second would cut the call's. The rule lets it go after. */
+  micTesting = true;
+  try { await acquireMic(); } catch (e) { micTesting = false; done(); toast(micBlockedText(), 4000); micPolicy(); return; }
+  const stream = micRaw;
+  const letGo = () => { micTesting = false; setTimeout(micPolicy, 0); };
   const ctx = audio();
   if (!ctx) { letGo(); done(); return; }
   const src = ctx.createMediaStreamSource(stream);
@@ -6183,6 +6235,7 @@ if ($('btnMicOff')) $('btnMicOff').onclick = () => {
   sendProfileSoon();
   if (micOff) setLive(false);
   else if (mode === 'open' && !openMuted && channelUp) setLive(true);
+  micPolicy();
   paintSound();
 };
 if ($('btnSpkOff')) $('btnSpkOff').onclick = () => {
@@ -6947,16 +7000,14 @@ function askCard(title, text, yes, no, input) {
 
 /* Record: ⏺ under Ping records a voice note (with your voice effect) on
    this phone; it lands in Clips to play, send to everyone or delete. */
-let recSession = null;
+var recSession = null;
 const REC_MAX_MS = 5 * 60 * 1000;
 async function recToggle() {
   if (recSession) { recStop(); return; }
   if (typeof MediaRecorder === 'undefined') { pop('No recording here', 'This browser cannot record.', 'err'); return; }
-  let stream = micIsOpen() ? micRaw : null, own = false;
-  if (!stream) {
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); own = true; }
-    catch (e) { toast(micBlockedText(), 4000); return; }
-  }
+  /* The one microphone (0.96 / 0.43), never a second one. */
+  try { await acquireMic(); } catch (e) { toast(micBlockedText(), 4000); return; }
+  const stream = micRaw, own = false;
   const ctx = audio();
   const src = ctx.createMediaStreamSource(stream), g = ctx.createGain(), dest = ctx.createMediaStreamDestination();
   g.gain.value = micGain / 100;
@@ -7056,6 +7107,7 @@ function recStop() {
   if (!r) return;
   clearInterval(r.tick);
   recDeckShow(false);
+  setTimeout(micPolicy, 0);
   const ms = recElapsed(r);
   r.mr.onstop = () => {
     if (r.own) r.stream.getTracks().forEach(t => t.stop());
@@ -8584,8 +8636,7 @@ ui.togBg.onclick = () => {
   stayLinked = !stayLinked;
   ui.togBg.setAttribute('aria-pressed', String(stayLinked));
   if (!channelUp) return;
-  if (holdMicForBackground()) acquireMic().catch(() => {});
-  else if (!live) scheduleMicRelease();
+  micPolicy();
 };
 
 ui.togAwake.onclick = () => {
@@ -8702,13 +8753,12 @@ document.addEventListener('visibilitychange', () => {
     /* Without "stay linked", switching to another app frees the microphone
        for it straight away - unless this phone is live in Open mode, which
        is meant to carry on from a pocket. */
-    if (!live && channelUp && !holdMicForBackground()) releaseMic();
+    /* The microphone follows the rule (micPolicy, on this same event). */
   } else {
     requestWakeLock();
     if (channelUp) {
       sendAll({ t: 'back' });
-      /* Another app (a phone call) may have taken the microphone meanwhile. */
-      if (holdMicForBackground() && !phoneBusy) acquireMic().catch(() => {});
+      /* Back on screen: the rule makes it Ready again (micPolicy). */
     }
   }
 });
@@ -9458,7 +9508,7 @@ async function houseStart(viaNow) {
   setSessionState(true);
   startMeters();
   updateHouseUi();
-  if (holdMicForBackground()) acquireMic().catch(() => {});
+  micPolicy();
   if (via !== 'wifi') houseConnect();
 }
 

@@ -2836,3 +2836,23 @@ body.typing #viewLive .group-row .pp { --sz: 34px; }
 @media (prefers-reduced-motion: reduce) {
   #pingBtn .pz i.hit, #pingBtn .pz i.hit::after, #pingBtn .pz i.held::after, #pingBtn.shake, .pad-spark { animation: none !important; }
 }
+
+/* The microphone chip (Wi-Fi 0.96, 5G 0.43): what the microphone is doing,
+   always in the same place on the link line; a problem turns it red, and a
+   tap fixes it. Otherwise a tap opens Sound. */
+.mic-chip {
+  display: inline-flex; align-items: center; gap: 5px; flex: none; cursor: pointer;
+  height: 26px; padding: 0 10px 0 8px; border-radius: 13px;
+  font: 600 11.5px/1 var(--mono); letter-spacing: 0.04em; text-transform: uppercase;
+  background: var(--panel-2); color: var(--muted); border: 1px solid var(--line);
+}
+.mic-chip svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.mic-chip[data-state="ready"] { color: var(--rx); border-color: rgba(79, 182, 163, 0.5); }
+.mic-chip[data-state="live"] { color: #1a0f00; background: var(--tx); border-color: var(--tx); }
+.mic-chip[data-state="lent"], .mic-chip[data-state="busy"] { color: var(--tx); border-color: rgba(240, 168, 48, 0.55); }
+.mic-chip[data-state="off"] { color: var(--dim); text-decoration: line-through; }
+.mic-chip[data-state="bad"], .mic-chip[data-state="warn"] { color: #fff; background: #b8433a; border-color: #e2574c; animation: chipNudge 1.6s ease-in-out 2; }
+@keyframes chipNudge { 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .mic-chip { animation: none !important; } }
+/* The old microphone item on the link line names the device only now. */
+#viewLive .linkline { gap: 10px; }

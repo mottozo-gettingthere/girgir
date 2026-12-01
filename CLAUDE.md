@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 95).
+  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 96).
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 42, shown "5G 0.42"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 43, shown "5G 0.43"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -115,9 +115,10 @@ Rules between them:
   edge-to-edge phones), and on the same branch 0.94 / 0.41 (fixed call
   screen sizes, landscape, Share, group card, real slow-mo, recorder pause,
   songs on) and 0.95 / 0.42 (the microphone lent to other apps and
-  self-repairing, held notes; see State), waits for "merge it". This Mac's
-  saved GitHub sign-in could not push (403): commits 4a1b155 and after
-  are local only until the owner signs in or a cloud session pushes. PR #24 (Mac session) is
+  self-repairing, held notes) and 0.96 / 0.43 (one microphone, clear
+  states, no timers; see State), waits for "merge it". The owner's Mac
+  pushes with a fine-grained token (Contents: read and write on girgir
+  only) saved in its keychain; it cannot edit PR titles. PR #24 (Mac session) is
   already included in the releases; leave it open unless the owner says to
   close it. Check open PRs before starting: build on an open PR's branch
   rather than beside it.
@@ -145,6 +146,13 @@ Rules between them:
   everything must sit inside the screen at 360 to 412 px wide.
 
 ## Lessons learnt (check before writing code)
+
+- **Sound has one rule (0.96 / 0.43): `micPolicy()`.** Never open or free
+  the microphone directly, never add a timer for it, never call
+  `getUserMedia` for audio outside `acquireMic`. Change what `micNeeded()`
+  says and call `micPolicy()` on the event. The chip (`paintMicChip`,
+  `micState`) must show any new state. The owner found hidden automatic
+  sound behaviour confusing.
 
 - **Name clashes** in the one-closure `app.js` files: `playNote` (ping
   tones), `localOnly(sdp)`, and the CSS class `.pop` (the pop-up card).
@@ -1096,6 +1104,41 @@ restarted; instruments should sustain when held and show the press.
   release; the microphone lent on {count 2, silenced 1}, kept lent while
   only the other app recorded, back at count 0; a microphone stopped mid-
   talk was reopened and heard on Bob (with and without the ended event).
+
+**One microphone, clear states, no hidden timers (Wi-Fi 0.96, 5G 0.43).**
+The owner: sound was confusing in the app and with other apps (WhatsApp),
+and the automatic enable/disable rules backfired.
+- `micNeeded()`: not off, no phone call, not lent; and talking, or in a
+  call with the page on screen, or in a call with
+  `holdMicForBackground()` (floating button in the app, "Stay linked" on
+  the website). `micPolicy()` opens or frees the microphone to match (never
+  freeing it while talking, during REC or the mic test). Called on:
+  visibility changes, channel up (`micPolicy` replaced the old
+  `holdMicForBackground() ? acquireMic : scheduleMicRelease` pairs),
+  release of talk, bubble on/off, Stay linked, mic off, phone call end,
+  REC stop, mic test end, lending start/end, renewMic.
+  `scheduleMicRelease()` now just calls `micPolicy()` (no 15 s timer).
+- Removed: `micCheck` (the 3 s muted reopen) and its healthCheck call; the
+  track's `mute` no longer frees the microphone. Kept: `ended` → reopen if
+  needed (an event); `micCheckOnPress()` in `setLive(true)` renews a
+  muted or ended microphone before talking; lending to other apps (0.95);
+  the engine rebuild when it stops (healthCheck) and on device changes;
+  `watchMic`'s plain-voice fallback, now shown on the chip.
+- REC (`recToggle`) and the mic test (`micTest`, flag `micTesting`, now a
+  `var`, as is `recSession`, since `micPolicy` reads them) use
+  `acquireMic()`; nothing opens a second microphone.
+- The chip (`#micChip`, first on `.linkline`): `micState()` →
+  free / ready / live / lent / busy / off / bad / warn with a short word
+  and a title; bad and warn are red, and a tap runs `soundFix()` (new
+  engine + new microphone, call kept; Sound's 🔧 Fix sound does the same);
+  otherwise a tap opens Sound. Repainted on every state event and every
+  2 s in a call (paint only).
+- Tested in Chrome, two phones: Ready on link-up, Live while talking
+  (heard), Ready after (still Ready at 16 s), Free off screen with Stay
+  linked off and Ready back on screen, Other app while another records,
+  Stopped · Fix after the track stopped, Fix and talk both bring it back,
+  REC on the same microphone, Mic off; never more than one live microphone
+  track; the microphone is free after End.
 
 **Cross-platform (owner, 30 November: the website and the iPhone app must
 stay in step with the Android app, at least the main functions).** The

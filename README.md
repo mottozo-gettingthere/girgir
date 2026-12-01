@@ -354,6 +354,21 @@ as usual. The code is still based on version 12. Twenty-two things have been add
   in about 8 s. Not tested on phones. An iPhone still pauses web pages in
   the background whatever the page does; only a native app gets past that.
 
+- **One microphone, clear states, no hidden timers** (Wi-Fi 0.96, 5G 0.43):
+  - A chip on the call screen always says what the microphone is doing:
+    **Ready** (Girgir holds it, talking is instant), **Live**, **Free**
+    (other apps can use it), **Other app**, **Phone call**, **Mic off**, or
+    a red **Fix** when the phone paused or stopped it. Tap it to fix, or to
+    open Sound.
+  - It changes only when something happens: in a call with Girgir on
+    screen it is Ready; leave Girgir and it is Free (unless the floating
+    button is on); the call ends and it is Free. The old "let go 15 s after
+    talking" timer and the 3-second reopen are gone.
+  - Pressing talk always gets a working microphone first, even if the
+    phone paused it (the iPhone case).
+  - REC and the microphone test use the same microphone as the call; Girgir
+    never opens a second one.
+
 - **WhatsApp voice notes during a call, a microphone that comes back,
   held notes** (Wi-Fi 0.95, 5G 0.42):
   - Android: while another app records (a WhatsApp voice note, a call),
