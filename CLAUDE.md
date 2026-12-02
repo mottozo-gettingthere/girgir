@@ -188,7 +188,12 @@ Rules between them:
   in Chrome with two phones (mock `girgirPush`): both saved each other's
   address, the tags match, names right, a changed token reached the other
   phone, the friends test still passes.
-- **Wake-up, step 3 (Worker, written and tested locally, NOT deployed):**
+- **Wake-up, step 3 (Worker): DEPLOYED 1 December 2026** (version
+  `b079251a-463b-4281-93aa-1eb417f653f3`, from commit 8c8c711, wrangler
+  4.160.1 from a cloud session). Live check without the secret: `/ring`
+  answers 503 `wake-up not configured`, `POST /` still 200. Still to do: the
+  owner adds `FCM_SERVICE_ACCOUNT` in the dashboard, then a real ring test.
+  Details:
   `POST /ring` in `turn-worker/worker.js` (`wake`): body `{to: wake-up
   address, k: ring|cancel|ping|msg, t: 24-hex tag, id, b?: sealed ≤ 2 KB}`,
   allowed origins only. Signs in to Google with the service account
@@ -205,8 +210,7 @@ Rules between them:
   Google with a throwaway key (scratchpad `ring/fakegoogle.mjs`): signature
   verified, one sign-in reused, ring/ping sent with the right data, bad kind
   400, no origin 403, dead address 410, the 9th wake-up a minute to one phone
-  429. Deploy from a cloud session (its deploy token), then the owner adds the
-  secret. Also add a Cloudflare rate-limiting rule later if abused.
+  429. Deployed (above); the owner adds the secret. Also add a Cloudflare rate-limiting rule later if abused.
 - **Wake-up, step 4: Call and Ping on a friend's circle (Internet page, not
   released).** Start screen friend circle: tap = link up (as before); hold
   (`holdPick`) = 📞 Call · 🔔 Ping · ⋯ More (the group card). `callFriend`:
