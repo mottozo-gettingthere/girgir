@@ -453,6 +453,24 @@ Rules between them:
   tap = ring and answer, friend card, Text, group link with wakes, Ring
   everyone (decline keeps ringing, accept links), a shortcut dial, the friend
   offer (one card, Accept, both saved).
+- **Invites open in the app (owner, 2 December: "inviting friends is opening
+  browser instead of app"; not released; compiles).** Invite links are
+  GitHub Pages https links, not verified App Links (that needs
+  `assetlinks.json` at the root of `mottozo-gettingthere.github.io`, another
+  repository: only with the owner's OK), so Android 12+ opens them in the
+  browser. (1) The browser page on Android no longer takes the invite at
+  once: a card "Ann invited you" with **Open in the GirGir app** (a real
+  `intent://` link, which works where the automatic hand-over is refused
+  without a tap) and **Use the browser** (then the invite carries on,
+  `takeFromUrl(href, true)`); no app installed → the intent's fallback
+  `?app=0` carries on with no card. (2) `Updater.links` ({can, on}: GirGir's
+  link on in Android's "Open by default", `DomainVerificationManager`) and
+  `Updater.openLinks` (that screen). After an invite reached the app through
+  the browser (a `girgir://` launch), the start screen offers once "Open
+  invites straight in GirGir?" (Show me / Not now, 10 s; `girgir-links-want`,
+  `girgir-links-asked`, both in `SHARED_KEEP_KEYS`); Settings has
+  "🔗 Open invites in GirGir" (Turn on / ✓ On). Note the HTML already has an
+  iOS `#btnOpenApp`; the Android card's button is `#btnOpenAppA`.
 - **New call bar and channel band (owner, 2 December; PROTOTYPE, not built):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by

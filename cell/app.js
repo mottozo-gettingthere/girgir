@@ -10751,38 +10751,56 @@ function landReply(code) {
   setTimeout(() => finish(false), 1500);
 }
 
-/* An invite opened in Chrome on Android: hand it to the Girgir app when it
-   is installed (an intent:// link to girgir://invite/<code>; when the app
-   is not there Chrome comes back here with ?app=0 and the page carries on),
-   with a button too, in case Chrome wants a tap first. */
+/* An invite opened in a browser on Android: hand it to the GirGir app when
+   it is installed (an intent:// link to girgir://invite/<code>; when the app
+   is not there the browser comes back here with ?app=0 and the page carries
+   on). Browsers often refuse to open an app without a tap, so a card asks
+   first and the invite waits: "Open in the GirGir app" (a real link, which
+   always works) or "Use the browser" (then the invite goes on here).
+   Returns true when the card is up. */
 function looksLikeAndroid() { return /Android/i.test(navigator.userAgent); }
-function openInAppOnAndroid(hash) {
-  if (window.GIRGIR_NATIVE || !looksLikeAndroid() || /[?&]app=0/.test(location.search)) return;
+function openInAppOnAndroid(hash, stay) {
+  if (window.GIRGIR_NATIVE || !looksLikeAndroid() || /[?&]app=0/.test(location.search)) return false;
   const m = /(E1[OA][DZP][A-Za-z0-9_-]{16,}|P1[A-Za-z0-9_-]{22}|H1[A-Za-z0-9_-]{22})(~[^#&?\s/]*)?(&f=1)?/.exec(String(hash || ''));
-  if (!m) return;
+  if (!m) return false;
   const back = location.origin + location.pathname + '?app=0' + hash;
   const intent = 'intent://invite/' + m[1] + (m[2] || '') + (m[3] || '') + '#Intent;scheme=girgir;package=app.girgir;' +
     'S.browser_fallback_url=' + encodeURIComponent(back) + ';end';
+  const who = m[2] ? cleanText(decodeURIComponent(m[2].slice(1).replace(/\+/g, ' '))).slice(0, 30) : '';
+  const wrap = document.createElement('div');
+  wrap.className = 'sheet ask-sheet open-app-sheet';
   const card = document.createElement('div');
-  card.className = 'open-app';
+  card.className = 'sheet-card';
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.innerHTML = '<div class="oa-ic" aria-hidden="true">\u{1F4F2}</div><h2 class="ask-title"></h2><p class="snd-hint"></p>';
+  card.querySelector('h2').textContent = who ? who + ' invited you' : 'You have a GirGir invite';
+  card.querySelector('p').textContent = 'Open it in the GirGir app. No app yet? It carries on here in the browser.';
+  const row = document.createElement('div');
+  row.className = 'help-foot';
   const a = document.createElement('a');
-  a.className = 'btn primary small';
+  a.className = 'btn primary';
+  a.id = 'btnOpenAppA';
   a.href = intent;
-  a.textContent = 'Open in the Girgir app';
-  const x = document.createElement('button');
-  x.className = 'icon-btn';
-  x.setAttribute('aria-label', 'Stay in the browser');
-  x.textContent = '\u00d7';
-  x.onclick = () => card.remove();
-  card.append(a, x);
-  document.body.appendChild(card);
+  a.textContent = 'Open in the GirGir app';
+  const b = document.createElement('button');
+  b.className = 'btn';
+  b.id = 'btnStayWeb';
+  b.textContent = 'Use the browser';
+  b.onclick = () => { wrap.remove(); if (stay) stay(); };
+  row.append(a, b);
+  card.append(row);
+  wrap.append(card);
+  document.body.appendChild(wrap);
+  /* Try at once too: some browsers allow it straight from the message app. */
   try { location.href = intent; } catch (e) { /* the button is there */ }
+  return true;
 }
 
-function takeFromUrl(href) {
+function takeFromUrl(href, stayed) {
   let hash = '';
   try { hash = new URL(href).hash; } catch (e) { return; }
-  if (href === location.href) openInAppOnAndroid(hash);
+  if (href === location.href && !stayed && openInAppOnAndroid(hash, () => takeFromUrl(href, true))) return;
   if (houseInviteIn(hash)) {
     if (href === location.href) {
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}

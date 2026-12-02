@@ -2826,3 +2826,10 @@ body:has(#viewLive.clean:not([hidden])) .toast { top: calc(env(safe-area-inset-t
 #groupSheet.is-friend .grp-qr, #groupSheet.is-friend #btnGrpSend, #groupSheet.is-friend #btnGrpCopy,
 #groupSheet.is-friend .grp-about, #groupSheet.is-friend #grpDescIn { display: none; }
 #groupSheet.is-friend .grp-invite { display: block; }
+
+/* An invite opened in a browser on Android: the card that hands it to the
+   GirGir app first (the invite waits until "Use the browser"). */
+.open-app-sheet .sheet-card { text-align: center; }
+.open-app-sheet .oa-ic { font-size: 44px; line-height: 1; margin: 4px 0 6px; }
+.open-app-sheet .help-foot { flex-direction: column; gap: 10px; }
+.open-app-sheet .help-foot .btn { width: 100%; min-height: 56px; font-size: 17px; text-decoration: none; display: flex; align-items: center; justify-content: center; }
