@@ -2209,6 +2209,7 @@ var CMODES = [
   { id: 'morse', tab: 'morse', c: '#f2a93b', label: 'MORSE', name: 'Morse', rank: 3 }
 ];
 var cleanMode = 'call';
+var MODE_ICONS = { interp: '\u{1F310}', chat: '\u{1F4AC}', call: '\u{1F4DE}', games: '\u{1F3AE}', music: '\u{1F3B5}', morse: '\u{1F4E1}' };
 function followOn() { return prefGet('girgir-follow', '1') === '1'; }
 function cmodeOfTab(tab) { const m = CMODES.find(x => x.tab === tab); return m ? m.id : null; }
 function paintMode() {
@@ -2321,15 +2322,26 @@ function ringOpen(o) {
   const r = o.el.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   const k = Math.max(0.86, Math.min(1, innerWidth / 412));
-  const r0 = r.width / 2 + 6, r1 = r0 + Math.round(76 * k);
+  const r0 = r.width / 2 + 6, r1 = r0 + Math.round(58 * k);
   const n = o.items.length, step = n > 1 ? (o.to - o.from) / (n - 1) : 0;
   const half = n > 1 ? Math.min(22, step / 2 - 1.5) : 26;
   const W = innerWidth, H = innerHeight, f = v => v.toFixed(1);
   const P = (rr, d) => [cx + Math.cos(d * Math.PI / 180) * rr, cy + Math.sin(d * Math.PI / 180) * rr];
+  /* A ring slice with round corners (owner: smooth outlines). */
   const sector = (a0, a1, q0, q1) => {
-    const [x0, y0] = P(q1, a0), [x1, y1] = P(q1, a1), [x2, y2] = P(q0, a1), [x3, y3] = P(q0, a0);
-    return 'M' + f(x0) + ' ' + f(y0) + 'A' + q1 + ' ' + q1 + ' 0 0 1 ' + f(x1) + ' ' + f(y1) + 'L' + f(x2) + ' ' + f(y2) + 'A' + q0 + ' ' + q0 + ' 0 0 0 ' + f(x3) + ' ' + f(y3) + 'Z';
+    const c = Math.min(7, (q1 - q0) / 4), R = 180 / Math.PI;
+    const o = c / q1 * R, i = c / q0 * R, M = (p, q) => f(p) + ' ' + f(q);
+    const [ax, ay] = P(q1, a0 + o), [bx, by] = P(q1, a1 - o), [kx, ky] = P(q1, a1), [cx2, cy2] = P(q1 - c, a1);
+    const [dx, dy] = P(q0 + c, a1), [lx, ly] = P(q0, a1), [ex, ey] = P(q0, a1 - i), [gx, gy] = P(q0, a0 + i);
+    const [mx, my] = P(q0, a0), [hx, hy] = P(q0 + c, a0), [jx, jy] = P(q1 - c, a0), [nx, ny] = P(q1, a0);
+    return 'M' + M(ax, ay) + 'A' + q1 + ' ' + q1 + ' 0 0 1 ' + M(bx, by) + 'Q' + M(kx, ky) + ' ' + M(cx2, cy2) +
+      'L' + M(dx, dy) + 'Q' + M(lx, ly) + ' ' + M(ex, ey) + 'A' + q0 + ' ' + q0 + ' 0 0 0 ' + M(gx, gy) +
+      'Q' + M(mx, my) + ' ' + M(hx, hy) + 'L' + M(jx, jy) + 'Q' + M(nx, ny) + ' ' + M(ax, ay) + 'Z';
   };
+  /* The word rides the outside of the rim, where there is room (owner:
+     words squeezed inside the slices looked wrong). */
+  const rim = (a0, a1, q) => { const [x0, y0] = P(q, a0), [x1, y1] = P(q, a1); return 'M' + f(x0) + ' ' + f(y0) + 'A' + q + ' ' + q + ' 0 0 1 ' + f(x1) + ' ' + f(y1); };
+  const uid = 'rg' + Date.now().toString(36);
   const wrap = document.createElement('div');
   wrap.className = 'mode-arc ring';
   wrap.setAttribute('role', 'listbox');
@@ -2355,19 +2367,28 @@ function ringOpen(o) {
     const p = document.createElementNS(NS, 'path');
     p.setAttribute('d', sector(d - half, d + half, r0, r1));
     p.dataset.d0 = sector(d - half, d + half, r0, r1);
-    p.dataset.d1 = sector(d - half - 1, d + half + 1, r0, r1 + 10);
+    p.dataset.d1 = sector(d - half - 1, d + half + 1, r0, r1 + 5);
     g.append(p);
     const [lx, ly] = P((r0 + r1) / 2, d);
-    if (it.ic) {
-      const ic = document.createElementNS(NS, 'text');
-      ic.setAttribute('x', f(lx)); ic.setAttribute('y', f(ly - 4));
-      ic.setAttribute('class', 'ma-ic');
-      ic.textContent = it.ic;
-      g.append(ic);
-    }
+    const ic = document.createElementNS(NS, 'text');
+    ic.setAttribute('x', f(lx)); ic.setAttribute('y', f(ly + 6));
+    ic.setAttribute('class', 'ma-ic');
+    ic.textContent = it.ic || '\u25CF';
+    g.append(ic);
+    const rp = document.createElementNS(NS, 'path');
+    rp.setAttribute('id', uid + i);
+    rp.setAttribute('class', 'ma-rim');
+    rp.setAttribute('d', rim(d - 40, d + 40, r1 + 9));
+    rp.setAttribute('fill', 'none');
+    rp.setAttribute('stroke', 'none');
+    g.append(rp);
     const t = document.createElementNS(NS, 'text');
-    t.setAttribute('x', f(lx)); t.setAttribute('y', f(ly + (it.ic ? 13 : 4)));
-    t.textContent = it.label;
+    t.setAttribute('class', 'ma-word');
+    const tp = document.createElementNS(NS, 'textPath');
+    tp.setAttribute('href', '#' + uid + i);
+    tp.setAttribute('startOffset', '50%');
+    tp.textContent = it.label;
+    t.append(tp);
     g.append(t);
     g.addEventListener('click', ev => { ev.stopPropagation(); dialPick(it.id); });
     svg.append(g);
@@ -2383,7 +2404,7 @@ function ringOpen(o) {
     const all = document.createElement('button');
     all.className = 'ma-all';
     all.textContent = o.top.label;
-    all.style.cssText = 'left:' + cx + 'px;top:' + Math.max(24, cy - r1 - 40) + 'px';
+    all.style.cssText = 'left:' + cx + 'px;top:' + Math.max(24, cy - r1 - 56) + 'px';
     all.onclick = ev => { ev.stopPropagation(); arcClose(); o.top.fn(); };
     wrap.append(all);
   }
@@ -2444,7 +2465,7 @@ function arcOpen() {
   const tools = !cleanScreen;
   /* Never the mode you are on (owner); Call stays while the effects are open. */
   const items = CMODES.filter(m => tools || m.id !== cm.id || (fxOpen && m.id === 'call'))
-    .map(m => ({ id: m.id, label: m.label, name: m.name, c: m.c }));
+    .map(m => ({ id: m.id, label: m.label, name: m.name, c: m.c, ic: MODE_ICONS[m.id] }));
   return ringOpen({
     el: nav, items, label: 'Modes',
     from: items.length > 5 ? -165 : -162, to: items.length > 5 ? -15 : -18,

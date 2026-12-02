@@ -495,6 +495,16 @@ Rules between them:
     `paintLefty`). End and TALK keep the ends (`margin: auto`).
   - **Name clash learnt:** `ringPick(key, id)` is the friend-call menu; the
     dial's is `dialPick`.
+  - Slices have round corners (`sector`, corner 7 px) and an icon inside
+    (`MODE_ICONS` for the modes); the word rides OUTSIDE the rim on a curve
+    (`textPath` on an invisible `.ma-rim` arc), as words squeezed inside
+    the slices looked wrong to the owner. Ring depth 58 px.
+  - Slim timed cards on phones (≤ 440 px) put their buttons under the text
+    (a long "Save Bob as a friend?" was one word a line at 320 px).
+  - Settings as index tabs (owner's idea, Japanese bookmarks / file
+    sections): prototype only, https://claude.ai/artifact/E6j2iysYhCtNDuKNFFpnLa
+    (A Fusen, B Folder tabs, C Shiori ribbons, D Thumb index); the half
+    ring stays until the owner picks one.
   - The browser's invite card has "⬇️ No app yet? Get GirGir for Android"
     (`#btnGetApp`, the latest release APK).
   - **App Links (owner's OK, 2 December, the one exception to "only this
@@ -502,7 +512,8 @@ Rules between them:
     mottozo-gettingthere.github.io` holds only `.well-known/assetlinks.json`
     (`app.girgir`, release key SHA-256
     `2C:18:7A:38:4C:28:06:D6:AF:F2:AC:BB:F4:E9:DF:1D:D7:C2:81:96:33:41:C7:5A:15:99:7A:D3:14:C8:4E:D7`),
-    `.nojekyll`, a README and a front page that goes to `/girgir/`. The
+    and an empty `.nojekyll` (made in the browser: the Mac's GitHub key is
+    limited to girgir and cannot push there). The
     manifest's https filter has `android:autoVerify="true"`, so phones that
     install a build with it open invite links straight in GirGir. Touch
     nothing else there.
