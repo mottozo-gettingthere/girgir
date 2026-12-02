@@ -60,6 +60,7 @@
         <a class="msw" href="../index.html"><span class="msw-ic" aria-hidden="true">&#128225;</span><b>No internet</b><small>Wi-Fi or hotspot, nearby</small></a>
         <a class="msw on" aria-current="page" href="index.html"><span class="msw-ic" aria-hidden="true">&#127760;</span><b>Internet</b><small>4G, 5G or Wi-Fi, anywhere</small></a>
       </nav>
+      <div class="start-lists" id="startLists">
       <!-- Saved groups (households): family, work, a partner... one tap links up. -->
       <div class="groups" id="groupsBox" hidden>
         <div class="groups-head"><b>Your groups</b><button class="link" id="btnGroupNew">+ New group</button></div>
@@ -69,6 +70,7 @@
       <div class="groups friends" id="friendsBox" hidden>
         <div class="groups-head"><b>Your friends</b></div>
         <div class="friends-row" id="friendsRow"></div>
+      </div>
       </div>
       <!-- The group in use (kept for the code; the list above shows it). -->
       <div class="house-card" id="houseCard" hidden>
@@ -101,16 +103,12 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="2.4" class="solid"/><rect x="10.5" y="10" width="10.5" height="4" rx="2" class="solid"/></svg>
           <span>Morse</span>
         </button>
+        <button class="tool" id="btnStartSettings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg>
+          <span>Settings</span>
+        </button>
       </nav>
 
-      <details class="trouble">
-        <summary>Trouble connecting?</summary>
-        <ul class="icon-list">
-          <li><span class="ic">&#9200;</span><span><b>Old invite?</b> Tap <b>Cancel</b> and send a fresh one.</span></li>
-          <li><span class="ic">&#128203;</span><span><b>Reply opened in another tab?</b> Tap <b>Copy reply</b> there, then <b>Paste reply</b> here.</span></li>
-          <li><span class="ic">&#128225;</span><span><b>No internet?</b> Tap <b>No internet</b> at the top, on one Wi-Fi or hotspot.</span></li>
-        </ul>
-      </details>
 
       <p class="ver-foot"><span id="verFoot"></span><button class="ver-check" id="verCheck" aria-label="Check for updates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4.5V11h-6.5"/></svg></button><span class="ver-note" id="verNote" role="status" hidden></span><button class="ver-up" id="verUp" hidden></button></p>
     </div>
@@ -166,6 +164,14 @@
   <section class="view" id="viewHelp" hidden>
     <div class="stack">
       <h1 class="headline">How it works</h1>
+      <details class="trouble">
+        <summary>Trouble connecting?</summary>
+        <ul class="icon-list">
+          <li><span class="ic">&#9200;</span><span><b>Old invite?</b> Tap <b>Cancel</b> and send a fresh one.</span></li>
+          <li><span class="ic">&#128203;</span><span><b>Reply opened in another tab?</b> Tap <b>Copy reply</b> there, then <b>Paste reply</b> here.</span></li>
+          <li><span class="ic">&#128225;</span><span><b>No internet?</b> Tap <b>No internet</b> at the top, on one Wi-Fi or hotspot.</span></li>
+        </ul>
+      </details>
 
       <ol class="steps">
         <li><span class="big">&#128246;</span><span><b>Both online</b><small>4G, 5G or any Wi-Fi with internet. Anywhere.</small></span></li>

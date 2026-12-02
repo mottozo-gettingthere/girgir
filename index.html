@@ -61,7 +61,7 @@
       </nav>
       <!-- Your groups (made in Internet mode) link up here over the Wi-Fi or
            a hotspot, with no internet and no codes (Android app). -->
-      <div class="groups" id="houseCardW" hidden>
+      <div class="groups start-lists" id="houseCardW" hidden>
         <div class="groups-head" id="groupsHeadW"><b>Your groups</b><small>no internet needed</small></div>
         <div class="groups-list" id="groupsListW"></div>
         <div class="groups-head" id="friendsHeadW" hidden><b>Your friends</b><small>no internet needed</small></div>
@@ -87,20 +87,12 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5h4l2.5-6 4.5 12 3-8 1.5 2h3.5"/></svg>
           <span>Test phone</span>
         </a>
+        <button class="tool" id="btnStartSettings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg>
+          <span>Settings</span>
+        </button>
       </nav>
 
-      <details class="trouble">
-        <summary>Trouble connecting?</summary>
-        <ul class="icon-list">
-          <li><span class="ic">&#129302;</span><span><b>Stuck on &ldquo;Linking up&rdquo;, Android:</b> Settings &rarr; Apps &rarr; Girgir (or your browser) &rarr; Permissions &rarr; <b>Nearby devices</b> &rarr; Allow.</span></li>
-          <li><span class="ic">&#127822;</span><span><b>Stuck, iPhone or iPad:</b> Settings &rarr; Privacy &amp; Security &rarr; <b>Local Network</b> &rarr; on.</span></li>
-          <li><span class="ic">&#128246;</span><span><b>Not the same network?</b> One Wi-Fi, or one phone&rsquo;s hotspot (2.4&nbsp;GHz).</span></li>
-          <li><span class="ic">&#128247;</span><span><b>Camera blurry?</b> Tap <b>Switch camera</b>. Hold 20&ndash;30&nbsp;cm apart.</span></li>
-          <li><span class="ic">&#9000;&#65039;</span><span><b>Camera won&rsquo;t read?</b> Use the <b>Camera not working?</b> box.</span></li>
-          <li><span class="ic">&#127760;</span><span><b>Far apart?</b> Tap <b>Internet</b> at the top.</span></li>
-          <li><span class="ic">&#129658;</span><span><b>Still stuck?</b> <a href="diag.html">Test this phone</a>.</span></li>
-        </ul>
-      </details>
 
       <p class="ver-foot"><span id="verFoot"></span><button class="ver-check" id="verCheck" aria-label="Check for updates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4.5V11h-6.5"/></svg></button><span class="ver-note" id="verNote" role="status" hidden></span><button class="ver-up" id="verUp" hidden></button></p>
     </div>
@@ -156,6 +148,18 @@
   <section class="view" id="viewHelp" hidden>
     <div class="stack">
       <h1 class="headline">How to connect</h1>
+      <details class="trouble">
+        <summary>Trouble connecting?</summary>
+        <ul class="icon-list">
+          <li><span class="ic">&#129302;</span><span><b>Stuck on &ldquo;Linking up&rdquo;, Android:</b> Settings &rarr; Apps &rarr; Girgir (or your browser) &rarr; Permissions &rarr; <b>Nearby devices</b> &rarr; Allow.</span></li>
+          <li><span class="ic">&#127822;</span><span><b>Stuck, iPhone or iPad:</b> Settings &rarr; Privacy &amp; Security &rarr; <b>Local Network</b> &rarr; on.</span></li>
+          <li><span class="ic">&#128246;</span><span><b>Not the same network?</b> One Wi-Fi, or one phone&rsquo;s hotspot (2.4&nbsp;GHz).</span></li>
+          <li><span class="ic">&#128247;</span><span><b>Camera blurry?</b> Tap <b>Switch camera</b>. Hold 20&ndash;30&nbsp;cm apart.</span></li>
+          <li><span class="ic">&#9000;&#65039;</span><span><b>Camera won&rsquo;t read?</b> Use the <b>Camera not working?</b> box.</span></li>
+          <li><span class="ic">&#127760;</span><span><b>Far apart?</b> Tap <b>Internet</b> at the top.</span></li>
+          <li><span class="ic">&#129658;</span><span><b>Still stuck?</b> <a href="diag.html">Test this phone</a>.</span></li>
+        </ul>
+      </details>
 
       <ol class="guide">
         <li>

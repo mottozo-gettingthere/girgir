@@ -267,6 +267,20 @@ Rules between them:
   builds as signed pre-releases (cloud session: the Mac token cannot push
   workflow files). `pttSettings` now always runs after the whole of
   `native.js` (setTimeout), as the Beta switch uses the updater's `store`.
+- **The start screen is one fixed picture (owner, 2 December; both pages,
+  not released):** no top bar on the start screen (`body[data-view="setup"]`
+  or no view yet hides `.bar` and the body grid becomes one row); Settings is
+  a key in the tools row (`#btnStartSettings` → `openSheet(true)`), help is
+  How to, and "Trouble connecting?" moved into How to. `#viewSetup` never
+  scrolls: mode buttons, title, text, Invite / Join side by side, then
+  `.start-lists` (Internet page: wraps `#friendsBox` + `#groupsBox`; No
+  internet page: `#houseCardW`) takes the room left and scrolls inside, with a
+  soft fade at its bottom; friends first, one row of circles sliding sideways
+  (all shown, no "+N"); then the groups (`listFold` as before). The tools row
+  (How to · Morse · [Test phone] · Settings) and the version sit at the bottom.
+  Under 640 px tall the text line and mode subtitles hide. Measured with no
+  scrolling or sideways overflow at 412 × 800, 360 × 690, 320 × 568, both
+  pages, 5 groups and 7 friends. CSS at the end of `styles.css` / `cell.css`.
 - **Version now 1.00 / 0.47** (`APP_VERSION` 100 / 47, `version.json`,
   caches `girgir-v100` / `girgir5g-v47`).
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS

@@ -9266,6 +9266,8 @@ function openSheet(on) {
 }
 renderPingPrefs();
 ui.btnSettings.onclick = () => openSheet(ui.sheet.hidden);
+/* The start screen has no top bar: its tools row has a Settings key. */
+if ($('btnStartSettings')) $('btnStartSettings').onclick = () => openSheet(true);
 ui.btnSheetClose.onclick = () => openSheet(false);
 /* Tapping the backdrop closes it; taps inside the card must not. */
 ui.sheet.addEventListener('click', e => { if (e.target === ui.sheet) openSheet(false); });
