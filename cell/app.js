@@ -2823,6 +2823,74 @@ function fusenBind(btn, which, tap) {
    Music: a pad of six notes (higher is higher) and the instruments.
    Effects: the voices and the strength of the chosen one. Games: the
    buzzer and the answers as one big square pad (CSS). */
+/* One touch system for the instruments and the game pad (owner, 3
+   December: multitouch, haptics, touch intensity, long taps and swipes in
+   every action pad). padTouch(el, {down, move, long, up}) follows each
+   finger on its own (pointer capture, so a slide off the element still
+   ends right); each gets p = {id, x, y, x0, y0, dx, dy, moved, speed (px
+   per ms), vel, fingers, long}. long fires after TOUCH_LONG_MS without
+   moving; up gets the swipe direction ('l' 'r' 'u' 'd') of a quick flick
+   (TOUCH_SWIPE_PX in under TOUCH_SWIPE_MS), and true when cancelled. */
+const TOUCH_LONG_MS = 380, TOUCH_SWIPE_PX = 36, TOUCH_SWIPE_MS = 320;
+var touchArea = 0;
+/* How hard a finger pressed, about 0.45 (light) to 1.3 (hard), 1 normal:
+   the screen's pressure where it is real (not the 0 / 0.5 / 1 that most
+   touch screens report), else how flat the finger is against the glass
+   (a firmer press is a bigger contact patch), against this phone's own
+   running average. */
+function touchForce(e) {
+  const p = e.pressure;
+  if (e.pointerType !== 'mouse' && p > 0 && p !== 0.5 && p !== 1) return Math.max(0.45, Math.min(1.3, 0.4 + p * 1.2));
+  const a = (e.width || 0) * (e.height || 0);
+  if (e.pointerType === 'touch' && a > 2) {
+    const base = touchArea || a;
+    touchArea = base * 0.85 + a * 0.15;
+    return Math.max(0.45, Math.min(1.3, 1 + (a / base - 1) * 0.8));
+  }
+  return 1;
+}
+/* A tap you feel, stronger for a harder hit; follows the Vibration setting. */
+function touchBuzz(vel) {
+  const v = VIBES[pingVibe];
+  if (!v || !v.amp) return;
+  buzz(Math.max(3, Math.round((4 + (vel || 1) * 10) * v.amp / 200)));
+}
+function padTouch(el, h) {
+  const live = new Map();
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    e.preventDefault();
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+    const p = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, moved: 0, speed: 0, t0: Date.now(), tm: Date.now(), vel: touchForce(e), fingers: live.size + 1, long: false, type: e.pointerType };
+    live.set(e.pointerId, p);
+    p.lt = setTimeout(() => { if (live.get(p.id) === p && p.moved < 12) { p.long = true; if (h.long) h.long(p); } }, TOUCH_LONG_MS);
+    if (h.down) h.down(p, e);
+  });
+  el.addEventListener('pointermove', e => {
+    const p = live.get(e.pointerId);
+    if (!p) return;
+    const now = Date.now(), d = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+    p.speed = d / Math.max(8, now - p.tm);
+    p.tm = now; p.x = e.clientX; p.y = e.clientY;
+    p.dx = p.x - p.x0; p.dy = p.y - p.y0;
+    p.moved = Math.max(p.moved, Math.hypot(p.dx, p.dy));
+    if (h.move) h.move(p, e);
+  });
+  const end = e => {
+    const p = live.get(e.pointerId);
+    if (!p) return;
+    live.delete(e.pointerId);
+    clearTimeout(p.lt);
+    const cancelled = e.type !== 'pointerup';
+    let sw = null;
+    if (!cancelled && Math.hypot(p.dx, p.dy) >= TOUCH_SWIPE_PX && Date.now() - p.t0 <= TOUCH_SWIPE_MS)
+      sw = Math.abs(p.dx) > Math.abs(p.dy) ? (p.dx > 0 ? 'r' : 'l') : (p.dy > 0 ? 'd' : 'u');
+    if (h.up) h.up(p, sw, cancelled);
+  };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => el.addEventListener(t, end));
+  return live;
+}
 var chatQuery = '';
 (function bindModeScreens() {
   const find = $('chatFind'), q = $('chatQ'), head = $('chatHead');
@@ -2858,7 +2926,7 @@ var chatQuery = '';
       const pid = 'm' + e.pointerId;
       z.classList.add('down');
       z.classList.remove('hit'); void z.offsetWidth; z.classList.add('hit');
-      padStrike(pid, Number(z.dataset.n));
+      padStrike(pid, Number(z.dataset.n), undefined, undefined, e.vel);
       if (pingKind === 'clap' && z.dataset.n === '0') { pad.classList.remove('quake'); void pad.offsetWidth; pad.classList.add('quake'); }
       const r = pad.getBoundingClientRect();
       const s = document.createElement('span');
@@ -2868,34 +2936,37 @@ var chatQuery = '';
       pad.append(s);
       setTimeout(() => s.remove(), 600);
     };
-    pad.addEventListener('pointerdown', e => {
-      const z = e.target.closest && e.target.closest('i');
-      if (!z) return;
-      e.preventDefault();
-      try { pad.setPointerCapture(e.pointerId); } catch (err) {}
-      if (pingKind === 'ping') { setPingKind('piano'); musicInsts(); }
-      let cur = z;
-      strike(cur, e);
-      const move = ev => {
-        if (ev.pointerId !== e.pointerId) return;
-        const nz = zoneAt(ev.clientX, ev.clientY);
-        if (!nz || nz === cur) return;
-        cur.classList.remove('down');
-        padRelease('m' + e.pointerId);
-        cur = nz;
-        strike(cur, ev);
-      };
-      const off = ev => {
-        if (ev.pointerId !== e.pointerId) return;
-        cur.classList.remove('down');
-        padRelease('m' + e.pointerId);
-        pad.removeEventListener('pointermove', move);
-        pad.removeEventListener('pointerup', off);
-        pad.removeEventListener('pointercancel', off);
-      };
-      pad.addEventListener('pointermove', move);
-      pad.addEventListener('pointerup', off);
-      pad.addEventListener('pointercancel', off);
+    /* Every finger on its own (chords, two-hand drums), as hard as it
+       pressed (padTouch), sliding onto the next zone plays it; on a held
+       guitar string a slide along it bends the note up, on a trumpet valve
+       up or down bends it (the real moves). */
+    padTouch(pad, {
+      down(p) {
+        const z = zoneAt(p.x, p.y);
+        if (!z) return;
+        if (pingKind === 'ping') { setPingKind('piano'); musicInsts(); }
+        p.z = z; p.bx = p.x; p.by = p.y;
+        strike(z, { pointerId: p.id, clientX: p.x, clientY: p.y, vel: p.vel });
+      },
+      move(p) {
+        if (!p.z) return;
+        const nz = zoneAt(p.x, p.y);
+        if (nz && nz !== p.z) {
+          p.z.classList.remove('down');
+          padRelease('m' + p.id);
+          p.z = nz; p.bx = p.x; p.by = p.y;
+          strike(nz, { pointerId: p.id, clientX: p.x, clientY: p.y, vel: Math.min(1.25, 0.7 + p.speed * 0.35) });
+          return;
+        }
+        if (pingKind === 'guitar') padBend('m' + p.id, Math.min(2, Math.abs(p.x - p.bx) / 45));
+        else if (pingKind === 'trumpet') padBend('m' + p.id, Math.max(-2, Math.min(1, (p.by - p.y) / 45)));
+      },
+      long(p) { if (p.z) touchBuzz(0.3); },
+      up(p) {
+        if (!p.z) return;
+        p.z.classList.remove('down');
+        padRelease('m' + p.id);
+      }
     });
   }
   setTimeout(musicInsts, 0); /* PING_KINDS is defined further down */
@@ -3419,6 +3490,7 @@ function wireChannel(channel) {
     }
     else if (m.t === 'note') { noteGlow(primaryCircleId(m), String(m.k || '')); noteIn(m, cleanList(m.from) || peerName || 'They'); songHeard(m.s); }
     else if (m.t === 'noteoff') noteOff(m);
+    else if (m.t === 'nbend') noteBend(m);
     else if (GAME_TYPES.has(m.t)) gameMsg(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'loc') takeShared(m, cleanList(m.from) || peerName || 'They');
@@ -5435,7 +5507,7 @@ function hangUp(byThem) {
    A phone that is a member of one hub can be a hub for others; the links
    form a tree, so nothing loops. */
 const GROUP_MAX = 5;
-const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof']);
+const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof']);
 
 function cleanList(v) {
   return clipText(cleanText(v), 40, 160).trim();
@@ -6050,6 +6122,7 @@ function wireExtra(x) {
     else if (m.t === 'hb') sendTo(x, { t: 'hbr', ts: m.ts });
     else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); noteIn(m, who); songHeard(m.s); }
     else if (m.t === 'noteoff') noteOff(m);
+    else if (m.t === 'nbend') noteBend(m);
     else if (GAME_TYPES.has(m.t)) gameMsg(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, who);
     else if (m.t === 'loc') takeShared(m, who);
@@ -8812,8 +8885,9 @@ function gameRender() {
   box.append(top);
   if (game.kind === 'buzz') {
     if (game.phase === 'open') {
-      const b = btn('gm-buzz' + (game.mine ? ' done' : ''), game.mine ? 'BUZZED!' : 'BUZZ', gameBuzz);
-      b.addEventListener('pointerdown', e => { e.preventDefault(); gameBuzz(); });
+      const b = btn('gm-buzz' + (game.mine ? ' done' : ''), game.mine ? 'BUZZED!' : 'BUZZ', e => { if (e.detail === 0) gameBuzz(); });
+      /* Any finger, at once, felt as hard as it was hit. */
+      padTouch(b, { down(p) { b.classList.add('press'); touchBuzz(p.vel * 1.4); gameBuzz(); }, up() { b.classList.remove('press'); } });
       box.append(b);
     } else box.append(mk('div', 'gm-win', '\u{1F3C6} ' + (game.win === gameMe() ? 'You were first!' : game.win + ' was first')));
   } else {
@@ -8824,9 +8898,34 @@ function gameRender() {
       if (game.pick === i) cls += ' picked';
       if (game.phase === 'shown' && i === game.c) cls += ' right';
       else if (game.phase === 'shown' && game.pick === i) cls += ' wrong';
-      const b = btn(cls, s, () => gameAnswer(i));
+      const b = btn(cls, s, e => { if (e.detail === 0) gameAnswer(i); });
+      b.dataset.i = String(i);
       b.disabled = game.phase !== 'ask' || game.pick >= 0;
       grid.append(b);
+    });
+    /* The answer pad: press one (you feel it), slide to another to change
+       your mind, let go to answer; or flick from where you pressed toward
+       an answer (up-left = top left, down = the one below...). */
+    const ansAt = (x, y) => { const el = document.elementFromPoint(x, y); const a = el && el.closest ? el.closest('.gm-a') : null; return a && grid.contains(a) && !a.disabled ? a : null; };
+    padTouch(grid, {
+      down(p) { const a = ansAt(p.x, p.y); p.a = a; p.a0 = a; if (a) { a.classList.add('press'); touchBuzz(p.vel); } },
+      move(p) {
+        const a = ansAt(p.x, p.y);
+        if (a && a !== p.a) { if (p.a) p.a.classList.remove('press'); p.a = a; a.classList.add('press'); touchBuzz(0.5); }
+      },
+      up(p, sw, cancelled) {
+        if (p.a) p.a.classList.remove('press');
+        if (cancelled) return;
+        let i = p.a ? Number(p.a.dataset.i) : -1;
+        if (sw || (p.moved >= TOUCH_SWIPE_PX && Date.now() - p.t0 <= TOUCH_SWIPE_MS)) {
+          const s0 = p.a0 ? Number(p.a0.dataset.i) : 0;
+          const ax = Math.abs(p.dx), ay = Math.abs(p.dy);
+          const col = ax < ay * 0.45 ? s0 % 2 : (p.dx > 0 ? 1 : 0);
+          const row = ay < ax * 0.45 ? (s0 >> 1) : (p.dy > 0 ? 1 : 0);
+          i = row * 2 + col;
+        }
+        if (i >= 0 && i < game.a.length) { touchBuzz(1.2); gameAnswer(i); }
+      }
     });
     box.append(grid);
     if (game.phase === 'ask') {
@@ -10339,7 +10438,7 @@ ui.ping.addEventListener('pointerdown', e => {
     const n = Math.max(0, Math.min(5, Math.floor((1 - (e.clientY - r.top) / r.height) * 6)));
     try { ui.ping.setPointerCapture(e.pointerId); } catch (err) {}
     audio();
-    padStrike(e.pointerId, n, e.clientX - r.left, e.clientY - r.top);
+    padStrike(e.pointerId, n, e.clientX - r.left, e.clientY - r.top, touchForce(e));
     setTimeout(() => ui.ping.classList.remove('pressed'), 140);
     return;
   }
@@ -10586,6 +10685,7 @@ function heldNote(ctx, kind, f, t, out, opt) {
     g.gain.setValueAtTime(0.35, t + 0.3);
     g.gain.linearRampToValueAtTime(0.3, t + INST_HOLD_MAX);
     const lfo = osc('sine', 5.5), depth = ctx.createGain();
+    lfo.noBend = true;
     depth.gain.setValueAtTime(0, t); depth.gain.linearRampToValueAtTime(f * 0.008, t + 0.6);
     lfo.connect(depth); depth.connect(o.frequency);
     o.connect(lp); lp.connect(g); g.connect(out);
@@ -10603,7 +10703,11 @@ function heldNote(ctx, kind, f, t, out, opt) {
     setTimeout(() => { try { out.disconnect(); } catch (e) {} }, (at - ctx.currentTime + fade * 2 + 0.3) * 1000);
   };
   setTimeout(release, INST_HOLD_MAX * 1000);
-  return { release };
+  const bend = s => {
+    const c = Math.max(-300, Math.min(300, s * 100));
+    os.forEach(o => { if (!o.noBend) try { o.detune.setTargetAtTime(c, ctx.currentTime, 0.015); } catch (e) {} });
+  };
+  return { release, bend };
 }
 
 /* ----- The pad: strike, hold, let go (Wi-Fi 0.95, 5G 0.42) ----- */
@@ -10640,8 +10744,11 @@ function padHit(h, x, y) {
   }
 }
 const padHolds = new Map();
-function padStrike(pid, n, x, y) {
+function padStrike(pid, n, x, y, vel) {
   const kind = pingKind;
+  vel = Math.max(0.3, Math.min(1.4, Number(vel) || 1));
+  const v2 = Math.round(vel * 100) / 100;
+  touchBuzz(vel);
   const h = { kind, n, zone: padZone(kind, n), roll: 0 };
   const linked = anyLinkOpen();
   if (INST_SUSTAIN[kind]) {
@@ -10649,15 +10756,16 @@ function padStrike(pid, n, x, y) {
     const semi = instSemi(kind, n);
     const pm = kind === 'guitar' && guitarTuneGet().mute;
     if (semi !== null) {
-      h.handle = playInstrument(kind, n, 'You', true, semi, { hold: true, mute: pm });
+      h.handle = playInstrument(kind, n, 'You', true, semi, { hold: true, mute: pm, vel });
       const m = { t: 'note', k: kind, n, id: h.id, hold: 1 };
       if (semi !== undefined) m.s = semi;
+      if (v2 !== 1) m.v = v2;
       if (pm) m.pm = 1;
       if (linked) sendAll(m);
     }
   } else {
-    playInstrument(kind, n, 'You', true);
-    if (linked) sendAll({ t: 'note', k: kind, n });
+    playInstrument(kind, n, 'You', true, undefined, { vel });
+    if (linked) sendAll(v2 !== 1 ? { t: 'note', k: kind, n, v: v2 } : { t: 'note', k: kind, n });
   }
   noteGlow('', kind, true);
   pingRipple('note');
@@ -10670,7 +10778,7 @@ function padStrike(pid, n, x, y) {
       let i = 0;
       h.roll = setInterval(() => {
         if (++i * every > INST_HOLD_MAX * 1000) { padRelease(pid); return; }
-        playInstrument(kind, n, undefined, true, undefined, { vel: 0.7 + (i % 2) * 0.15 });
+        playInstrument(kind, n, undefined, true, undefined, { vel: (0.7 + (i % 2) * 0.15) * vel });
         if (anyLinkOpen()) sendAll({ t: 'note', k: kind, n });
         padHit(h);
       }, every);
@@ -10690,13 +10798,32 @@ function padRelease(pid) {
   if (h.zone) h.zone.classList.remove('held');
   ui.ping.classList.remove('shake');
 }
+/* Bend a held note by semitones (guitar along the string, trumpet up or
+   down); the others get it as `nbend`, at most every 60 ms and the last. */
+function padBend(pid, b) {
+  const h = padHolds.get(pid);
+  if (!h || !h.handle || !h.handle.bend) return;
+  b = Math.round(b * 20) / 20;
+  if (b === (h.bend || 0)) return;
+  h.bend = b;
+  h.handle.bend(b);
+  if (!h.id || !anyLinkOpen()) return;
+  const send = () => { h.bendT = 0; sendAll({ t: 'nbend', id: h.id, b: h.bend }); h.bendAt = Date.now(); };
+  if (Date.now() - (h.bendAt || 0) >= 60) send();
+  else if (!h.bendT) h.bendT = setTimeout(send, 60);
+}
+function noteBend(m) {
+  const hd = heldIn.get(String(m.id || '').slice(0, 24));
+  if (hd && hd.bend) hd.bend(Math.max(-3, Math.min(3, Number(m.b) || 0)));
+}
 /* Held notes from the others, until their release (or 8 s). */
 const heldIn = new Map();
 function noteIn(m, who) {
   const kind = String(m.k || '');
   const semi = typeof m.s === 'number' ? m.s : undefined;
   const hold = !!m.hold && typeof m.id === 'string' && !!INST_SUSTAIN[kind];
-  const hd = playInstrument(kind, Number(m.n) || 0, who, false, semi, hold ? { hold: true, mute: !!m.pm } : (m.pm ? { mute: true } : undefined));
+  const vel = Math.max(0.3, Math.min(1.4, Number(m.v) || 1));
+  const hd = playInstrument(kind, Number(m.n) || 0, who, false, semi, { hold, mute: !!m.pm, vel });
   if (!hold || !hd) return;
   const id = m.id.slice(0, 24);
   const old = heldIn.get(id);

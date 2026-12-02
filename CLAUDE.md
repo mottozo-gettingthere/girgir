@@ -604,6 +604,30 @@ Rules between them:
     Tested with two phones: C strummed × C E G C E and Bob got the same;
     Open G + capo 2 + mute reached Bob muted; Notes in C with capo 2 = D.
     Next (owner to pick): drum kit choice, marimba mallets, trumpet mute.
+  - **One touch system for instruments and the game pad (owner, 3
+    December: multitouch, haptics, touch intensity, long taps, swipes; on
+    branch `guitar-tuning`).** `padTouch(el, {down, move, long, up})`
+    follows each finger on its own (pointer capture): `p` has x/y, dx/dy,
+    moved, speed, `vel` and `long` (380 ms still); `up` gets a flick
+    direction (36 px in 320 ms) or cancelled. `touchForce(e)`: real
+    `pressure` where the screen gives one (not 0 / 0.5 / 1), else the
+    contact patch (`width × height`) against this phone's running average;
+    0.45-1.3, 1 = normal. `touchBuzz(vel)`: a tap you feel, longer for
+    harder hits, scaled by the Vibration setting (off = none).
+    - Music pad: every finger plays (chords, two-hand drums), loudness by
+      `vel` (sent as `v`, receivers play it), a slide onto the next zone
+      plays it with the slide's speed; on a held guitar string a slide
+      along it bends up to +2 semitones, on a trumpet valve up/down bends
+      −2..+1 (`padBend`, `heldNote`'s `bend` via detune, sent as `nbend`,
+      at most every 60 ms, in `RELAY_TYPES`). Ping pad: `vel` too.
+    - Games: BUZZ fires on any finger's press (felt harder). Answers: press
+      one (felt), slide to another to change your mind, let go to answer;
+      or flick from where you pressed toward an answer (2 × 2 directions).
+      Keyboard Enter still works (`e.detail === 0`).
+    - Tested (CDP touch with `force`): two fingers held two piano keys;
+      force 0.2 → v 0.64, 0.95 → v 1.3, buzzes 10 and 17 ms; a guitar bend
+      reached Bob in 8 steps to +2; slide 0→3 answered 3, a flick right
+      from 0 answered 1, a tap answered; BUZZ won.
 - **New call bar and channel band (owner, 2 December; the prototype, now built as steps 1-4 above):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by

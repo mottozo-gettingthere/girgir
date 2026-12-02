@@ -4028,3 +4028,7 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 .mp-tune.gt .mt-row .mt-chip.on { background: #ffd98a; border-color: #ffd98a; color: #2c1708; }
 .mt-row:has(.mt-mute) { flex-wrap: wrap; }
 .mt-row .mt-mute { margin-left: auto; white-space: nowrap; }
+
+/* The touch system's pressed states (owner, 3 December). */
+.gm-a.press, .gm-buzz.press { transform: scale(.95); filter: brightness(1.25); box-shadow: 0 0 0 3px #fff6 inset, 0 0 18px #ffffff40; }
+.gm-ans, .gm-buzz { touch-action: none; user-select: none; -webkit-user-select: none; }
