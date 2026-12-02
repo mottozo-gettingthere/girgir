@@ -588,8 +588,22 @@ Rules between them:
     (`s`), so the others hear the same key; with the pedal down a key's
     `noteoff` waits for the pedal. Tested with two phones: D minor +1 sent
     s 14 and Bob played it; pedal held / locked / lifted, noteoff on lift.
-    Next instruments (owner to pick): guitar tuning / capo / strum
-    direction, drum kit choice, marimba mallets, trumpet mute.
+    **Guitar (owner, 3 December; branch `guitar-tuning`, built in its own
+    worktree while the Music session releases 1.06 / 0.53):** `#guitarRow`
+    under the strings: 🎚️ (`guitarTuneOpen`, `.mp-tune.gt`) and chord
+    buttons (`#guitarChords`: G C D Em Am F E A Dm Open; a tap picks the
+    chord and strums it, `guitarStrum`). PLAY Chords (default; each string
+    plays the chord shape's fret, `GT_CHORDS`, × strings are silent and
+    dimmed, `.dead`) or Notes (key and scale like the piano). TUNING
+    Standard / Drop D / Open G / Open D / DADGAD (`GT_TUNINGS`, open strings
+    as MIDI), CAPO 0-7, ✋ Palm mute (short damped notes, `opt.mute` in
+    `heldNote` and the pluck, sent as `pm`). `guitarSemi(n)` gives semitones
+    from E3 (MIDI 52); `instSemi(kind, n)` is the one place pads get exact
+    pitches (piano, guitar; undefined = the old notes). Strings show note
+    names at the left. Kept in `girgir-guitar-tune` (`SHARED_KEEP_KEYS`).
+    Tested with two phones: C strummed × C E G C E and Bob got the same;
+    Open G + capo 2 + mute reached Bob muted; Notes in C with capo 2 = D.
+    Next (owner to pick): drum kit choice, marimba mallets, trumpet mute.
 - **New call bar and channel band (owner, 2 December; the prototype, now built as steps 1-4 above):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by

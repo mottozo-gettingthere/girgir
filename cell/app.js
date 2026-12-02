@@ -2934,7 +2934,12 @@ function pianoPaint() {
   const p = pianoTuneGet();
   const say = $('pianoTuneSay');
   if (say) say.textContent = NOTE_NAMES[p.key] + ' ' + PIANO_SCALES[p.scale].name + (p.oct ? (p.oct > 0 ? ' +1' : ' \u22121') : '');
-  document.querySelectorAll('#musicPad > i').forEach(z => { z.dataset.note = NOTE_NAMES[(pianoSemi(Number(z.dataset.n)) % 12 + 12) % 12]; });
+  document.querySelectorAll('#musicPad > i').forEach(z => {
+    const s = instSemi(pingKind, Number(z.dataset.n));
+    z.dataset.note = s === null ? '\u00d7' : s === undefined ? '' : NOTE_NAMES[((s + (pingKind === 'guitar' ? 4 : 0)) % 12 + 12) % 12];
+    z.classList.toggle('dead', s === null);
+  });
+  if (typeof guitarPaint === 'function') guitarPaint();
   const pd = $('pianoPedal'), ps = $('pianoPedalSay');
   if (pd) { pd.setAttribute('aria-pressed', String(pianoPedal)); pd.classList.toggle('locked', pedalLocked); }
   if (ps) ps.textContent = pedalLocked ? 'locked \u00b7 tap to lift' : 'hold \u00b7 tap to lock';
@@ -3014,6 +3019,144 @@ function pianoTuneOpen() {
     pd.addEventListener('pointercancel', up);
   }
 })();
+/* Guitar tuning (owner, 3 December, after the piano). CHORDS (default):
+   the six strings are a real chord shape (frets on the strings, low E at
+   the bottom); tap a chord to strum it, slide across the strings to strum
+   by hand; a × string is not played, as on a real guitar. The shape sits
+   on the chosen TUNING (Standard, Drop D, Open G, Open D, DADGAD), so an
+   open tuning changes how the chords ring, as it does for a player. NOTES:
+   key and scale like the piano. CAPO raises everything 0-7 frets; PALM
+   MUTE makes short, damped notes (sent as `pm`). Pitches are semitones
+   from the guitar's base, E3 (MIDI 52). */
+const GT_TUNINGS = {
+  std: { name: 'Standard', open: [40, 45, 50, 55, 59, 64] },
+  dropd: { name: 'Drop D', open: [38, 45, 50, 55, 59, 64] },
+  openg: { name: 'Open G', open: [38, 43, 50, 55, 59, 62] },
+  opend: { name: 'Open D', open: [38, 45, 50, 54, 57, 62] },
+  dadgad: { name: 'DADGAD', open: [38, 45, 50, 55, 57, 62] }
+};
+const GT_CHORDS = {
+  G: [3, 2, 0, 0, 0, 3], C: [null, 3, 2, 0, 1, 0], D: [null, null, 0, 2, 3, 2], Em: [0, 2, 2, 0, 0, 0],
+  Am: [null, 0, 2, 2, 1, 0], F: [1, 3, 3, 2, 1, 1], E: [0, 2, 2, 1, 0, 0], A: [null, 0, 2, 2, 2, 0],
+  Dm: [null, null, 0, 2, 3, 1], Open: [0, 0, 0, 0, 0, 0]
+};
+var guitarTune = null;
+function guitarTuneGet() {
+  if (guitarTune) return guitarTune;
+  let v = {};
+  try { v = JSON.parse(prefGet('girgir-guitar-tune', '{}')) || {}; } catch (e) {}
+  guitarTune = {
+    mode: v.mode === 'notes' ? 'notes' : 'chords',
+    chord: GT_CHORDS[v.chord] ? v.chord : 'G',
+    tuning: GT_TUNINGS[v.tuning] ? v.tuning : 'std',
+    capo: Math.max(0, Math.min(7, v.capo | 0)),
+    key: Math.max(0, Math.min(11, v.key | 0)),
+    scale: PIANO_SCALES[v.scale] ? v.scale : 'penta',
+    mute: !!v.mute
+  };
+  return guitarTune;
+}
+function guitarSave() { prefSet('girgir-guitar-tune', JSON.stringify(guitarTuneGet())); }
+/* Semitones from E3 for string n (0 = low E), or null for a string the
+   chord does not play. */
+function guitarSemi(n) {
+  const g = guitarTuneGet();
+  n = Math.max(0, Math.min(5, n | 0));
+  if (g.mode === 'notes') return g.key - 4 + g.capo + PIANO_SCALES[g.scale].steps[n];
+  const fr = GT_CHORDS[g.chord][n];
+  return fr === null ? null : GT_TUNINGS[g.tuning].open[n] + fr + g.capo - 52;
+}
+/* The exact pitch an instrument's pad plays: undefined = the old notes. */
+function instSemi(kind, n) {
+  if (kind === 'piano') return pianoSemi(n);
+  if (kind === 'guitar') return guitarSemi(n);
+  return undefined;
+}
+function guitarStrum(up) {
+  const g = guitarTuneGet(), linked = anyLinkOpen();
+  const order = up ? [5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5];
+  let i = 0;
+  order.forEach(n => {
+    const s = guitarSemi(n);
+    if (s === null) return;
+    const first = i === 0, at = (i++) * 18;
+    setTimeout(() => {
+      playInstrument('guitar', n, first ? 'You' : undefined, true, s, g.mute ? { mute: true } : undefined);
+      if (linked) sendAll(g.mute ? { t: 'note', k: 'guitar', n, s, pm: 1 } : { t: 'note', k: 'guitar', n, s });
+      const z = document.querySelector('#musicPad > i[data-n="' + n + '"]');
+      if (z) { z.classList.remove('hit'); void z.offsetWidth; z.classList.add('hit'); }
+    }, at);
+  });
+  noteGlow('', 'guitar', true);
+}
+function guitarPaint() {
+  const g = guitarTuneGet(), say = $('guitarTuneSay'), box = $('guitarChords'), row = $('guitarRow');
+  if (say) say.textContent = (g.mode === 'chords' ? GT_TUNINGS[g.tuning].name : NOTE_NAMES[g.key] + ' ' + PIANO_SCALES[g.scale].name) + (g.capo ? ' \u00b7 capo ' + g.capo : '') + (g.mute ? ' \u00b7 mute' : '');
+  if (row) row.classList.toggle('notes', g.mode === 'notes');
+  if (!box) return;
+  if (box.dataset.drawn !== '1') {
+    box.dataset.drawn = '1';
+    Object.keys(GT_CHORDS).forEach(c => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'gt-chord'; b.dataset.c = c; b.textContent = c;
+      b.setAttribute('role', 'radio');
+      b.onclick = () => { g.chord = c; guitarSave(); pianoPaint(); guitarStrum(false); };
+      box.append(b);
+    });
+  }
+  box.querySelectorAll('.gt-chord').forEach(b => { const on = b.dataset.c === g.chord; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+}
+function guitarTuneOpen() {
+  if (holdPanel && holdPanel.classList.contains('mp-tune')) { holdPickClose(); return; }
+  holdPickClose();
+  const row = $('guitarRow');
+  if (!row) return;
+  const w = document.createElement('div');
+  w.className = 'mp-tune gt';
+  w.setAttribute('role', 'dialog');
+  w.setAttribute('aria-label', 'Guitar tuning');
+  const chips = (label, list, cur, pre) => '<div class="mt-row mt-scales"><i>' + label + '</i>' + list.map(([id, name]) => '<button type="button" class="mt-chip' + (id === cur ? ' on' : '') + '" data-a="' + pre + id + '">' + name + '</button>').join('') + '</div>';
+  const draw = () => {
+    const g = guitarTuneGet();
+    w.innerHTML = chips('PLAY', [['chords', 'Chords'], ['notes', 'Notes']], g.mode, 'm:') +
+      (g.mode === 'chords'
+        ? chips('TUNING', Object.keys(GT_TUNINGS).map(id => [id, GT_TUNINGS[id].name]), g.tuning, 't:')
+        : '<div class="mt-row"><i>KEY</i><button type="button" data-a="k-">\u25c0</button><b>' + NOTE_NAMES[g.key] + '</b><button type="button" data-a="k+">\u25b6</button></div>' +
+          chips('SCALE', Object.keys(PIANO_SCALES).map(id => [id, PIANO_SCALES[id].name]), g.scale, 's:')) +
+      '<div class="mt-row"><i>CAPO</i><button type="button" data-a="c-"' + (g.capo <= 0 ? ' disabled' : '') + '>\u25c0</button><b>' + (g.capo || 'off') + '</b><button type="button" data-a="c+"' + (g.capo >= 7 ? ' disabled' : '') + '>\u25b6</button>' +
+      '<button type="button" class="mt-chip mt-mute' + (g.mute ? ' on' : '') + '" data-a="pm">\u270b Palm mute</button></div>';
+  };
+  w.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('button');
+    if (!b) return;
+    const a = b.dataset.a || '', g = guitarTuneGet();
+    if (a.startsWith('m:')) g.mode = a.slice(2);
+    else if (a.startsWith('t:')) g.tuning = a.slice(2);
+    else if (a.startsWith('s:')) g.scale = a.slice(2);
+    else if (a === 'k-') g.key = (g.key + 11) % 12;
+    else if (a === 'k+') g.key = (g.key + 1) % 12;
+    else if (a === 'c-') g.capo = Math.max(0, g.capo - 1);
+    else if (a === 'c+') g.capo = Math.min(7, g.capo + 1);
+    else if (a === 'pm') g.mute = !g.mute;
+    guitarSave(); draw(); pianoPaint();
+    if (typeof buzz === 'function') buzz(4);
+    if (g.mode === 'chords') guitarStrum(false);
+    else playInstrument('guitar', 0, undefined, true, guitarSemi(0), g.mute ? { mute: true } : undefined);
+  });
+  draw();
+  row.parentNode.append(w);
+  holdPanel = w;
+  setTimeout(() => {
+    const off = e => {
+      if (holdPanel !== w) { document.removeEventListener('pointerdown', off, true); return; }
+      if (w.contains(e.target) || $('guitarTuneBtn').contains(e.target)) return;
+      document.removeEventListener('pointerdown', off, true);
+      holdPickClose();
+    };
+    document.addEventListener('pointerdown', off, true);
+  }, 0);
+}
+if ($('guitarTuneBtn')) $('guitarTuneBtn').onclick = guitarTuneOpen;
 function musicInsts() {
   const box = $('musicInsts'), pad = $('musicPad');
   if (!box) return;
@@ -10338,7 +10481,7 @@ function playInstrument(kind, n, who, me, semi, opt) {
     src.connect(flt); flt.connect(g); g.connect(out);
     src.start(at); src.stop(at + decay + 0.05);
   };
-  if (hold) return heldNote(ctx, kind, f, t, out);
+  if (hold) return heldNote(ctx, kind, f, t, out, opt);
   if (kind === 'piano') {
     tone('triangle', f, 0.5, 1.4); tone('sine', f * 2, 0.18, 0.8); tone('sine', f * 3, 0.06, 0.4);
   } else if (kind === 'marimba') {
@@ -10347,8 +10490,9 @@ function playInstrument(kind, n, who, me, semi, opt) {
     const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
     o.type = 'sawtooth'; o.frequency.value = f;
     lp.type = 'lowpass'; lp.Q.value = 2;
-    lp.frequency.setValueAtTime(f * 8, t); lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + 0.6);
-    instEnv(g, t, 0.003, 0.4, 1.0);
+    const pm = !!(opt && opt.mute);
+    lp.frequency.setValueAtTime(f * (pm ? 4 : 8), t); lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + (pm ? 0.08 : 0.6));
+    instEnv(g, t, 0.003, pm ? 0.5 : 0.4, pm ? 0.16 : 1.0);
     o.connect(lp); lp.connect(g); g.connect(out);
     o.start(t); o.stop(t + 1.1);
   } else if (kind === 'trumpet') {
@@ -10413,7 +10557,7 @@ function playInstrument(kind, n, who, me, semi, opt) {
    with a little vibrato. Released, it stops as the real one would (the
    piano's damper, a hand on the string, the player's breath), but never
    before it has sounded a moment, so a quick tap still sounds full. */
-function heldNote(ctx, kind, f, t, out) {
+function heldNote(ctx, kind, f, t, out, opt) {
   const gs = [], os = [];
   const osc = (type, freq) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq; os.push(o); return o; };
   const amp = () => { const g = ctx.createGain(); gs.push(g); return g; };
@@ -10428,10 +10572,11 @@ function heldNote(ctx, kind, f, t, out) {
   } else if (kind === 'guitar') {
     const o = osc('sawtooth', f), lp = ctx.createBiquadFilter(), g = amp();
     lp.type = 'lowpass'; lp.Q.value = 2;
-    lp.frequency.setValueAtTime(f * 8, t); lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + 1.2);
-    instEnv(g, t, 0.003, 0.4, 4);
+    const pm = !!(opt && opt.mute);
+    lp.frequency.setValueAtTime(f * (pm ? 4 : 8), t); lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + (pm ? 0.08 : 1.2));
+    instEnv(g, t, 0.003, pm ? 0.5 : 0.4, pm ? 0.16 : 4);
     o.connect(lp); lp.connect(g); g.connect(out);
-    minDur = 0.5; fade = 0.1;
+    minDur = pm ? 0.05 : 0.5; fade = 0.1;
   } else {
     const o = osc('sawtooth', f), lp = ctx.createBiquadFilter(), g = amp();
     lp.type = 'lowpass';
@@ -10501,9 +10646,15 @@ function padStrike(pid, n, x, y) {
   const linked = anyLinkOpen();
   if (INST_SUSTAIN[kind]) {
     h.id = Math.random().toString(36).slice(2, 10);
-    const semi = kind === 'piano' ? pianoSemi(n) : undefined;
-    h.handle = playInstrument(kind, n, 'You', true, semi, { hold: true });
-    if (linked) sendAll(semi === undefined ? { t: 'note', k: kind, n, id: h.id, hold: 1 } : { t: 'note', k: kind, n, s: semi, id: h.id, hold: 1 });
+    const semi = instSemi(kind, n);
+    const pm = kind === 'guitar' && guitarTuneGet().mute;
+    if (semi !== null) {
+      h.handle = playInstrument(kind, n, 'You', true, semi, { hold: true, mute: pm });
+      const m = { t: 'note', k: kind, n, id: h.id, hold: 1 };
+      if (semi !== undefined) m.s = semi;
+      if (pm) m.pm = 1;
+      if (linked) sendAll(m);
+    }
   } else {
     playInstrument(kind, n, 'You', true);
     if (linked) sendAll({ t: 'note', k: kind, n });
@@ -10545,7 +10696,7 @@ function noteIn(m, who) {
   const kind = String(m.k || '');
   const semi = typeof m.s === 'number' ? m.s : undefined;
   const hold = !!m.hold && typeof m.id === 'string' && !!INST_SUSTAIN[kind];
-  const hd = playInstrument(kind, Number(m.n) || 0, who, false, semi, hold ? { hold: true } : undefined);
+  const hd = playInstrument(kind, Number(m.n) || 0, who, false, semi, hold ? { hold: true, mute: !!m.pm } : (m.pm ? { mute: true } : undefined));
   if (!hold || !hd) return;
   const id = m.id.slice(0, 24);
   const old = heldIn.get(id);

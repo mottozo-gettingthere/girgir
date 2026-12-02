@@ -3183,3 +3183,26 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 .mt-scales { flex-wrap: wrap; }
 .mt-row .mt-chip { padding: 0 10px; min-width: 0; font-size: 12.5px; }
 .mt-row .mt-chip.on { background: #ffcf5a; border-color: #ffcf5a; color: #2a1708; }
+
+/* Guitar tuning: chords to tap and strum, tuning, capo, palm mute (owner, 3 December). */
+.mp-gtrow { display: none; }
+#viewLive.clean .st-pane[data-pane="music"]:has(.music-pad[data-kind="guitar"]) .mp-gtrow { display: flex; gap: 8px; flex: none; height: 46px; }
+.mp-tune-btn.gt { background: #2c1a0e; border-color: #7a5230; color: #f6e2c4; }
+.mp-gtrow.notes .gt-chords { display: none; }
+.mp-gtrow.notes .mp-tune-btn.gt { flex: 1 1 auto; }
+.gt-chords { flex: 1 1 auto; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; align-items: center; }
+.gt-chords::-webkit-scrollbar { display: none; }
+.gt-chord { flex: none; height: 42px; min-width: 46px; padding: 0 10px; border-radius: 12px; cursor: pointer;
+  background: linear-gradient(#4a2e18, #2c1a0e); border: 1px solid #7a5230; color: #f6e2c4; font: 800 16px/1 var(--sans); box-shadow: inset 0 1px 0 #fff2, 0 3px 6px #0008; }
+.gt-chord.on { background: linear-gradient(#ffd98a, #e0a540); border-color: #ffd98a; color: #2c1708; }
+.gt-chord:active { transform: translateY(2px); }
+.music-pad[data-kind="guitar"] i { position: relative; }
+.music-pad[data-kind="guitar"] i::before { content: attr(data-note); position: absolute; left: 6px; top: 50%; transform: translateY(-50%); z-index: 2;
+  min-width: 22px; padding: 2px 4px; border-radius: 6px; text-align: center; background: #1a0f07cc; color: #f0d29a; font: 700 10.5px/1 var(--mono); pointer-events: none; }
+.music-pad[data-kind="guitar"] i.dead::after { opacity: .3; }
+.music-pad[data-kind="guitar"] i.dead::before { color: #a86a5a; }
+.mp-tune.gt { background: #2c1a0eF2; border-color: #7a5230; }
+.mp-tune.gt .mt-row button { background: #3a2414; border-color: #6b4a2a; }
+.mp-tune.gt .mt-row .mt-chip.on { background: #ffd98a; border-color: #ffd98a; color: #2c1708; }
+.mt-row:has(.mt-mute) { flex-wrap: wrap; }
+.mt-row .mt-mute { margin-left: auto; white-space: nowrap; }
