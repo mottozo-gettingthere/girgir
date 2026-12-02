@@ -364,7 +364,7 @@ Rules between them:
   button a big square and the four answers a coloured 2 × 2 pad. On the calm
   screen notices (`.toast`) sit under the band, not over the bar. Interpreter
   is still "coming soon". Tested with two phones.
-- **Owner's Firefox test, 2 December (not released):** (1) Firefox on the Mac
+- **Owner's Firefox test, 2 December (released in 1.04 / 0.51; item 1 still open):** (1) Firefox on the Mac
   with the Android app linked on No internet but NOT on Internet; not found
   yet (Playwright's Firefox will not start on this macOS; port 53 and SDP
   munging ruled out, as No internet works): ask for both logs. (2) Morse
@@ -410,8 +410,9 @@ Rules between them:
   ios` and a simulator build pass; the owner installs on devices from Xcode.
 - **Released 1.02 / 0.49 (2 December, build 101, `android-1.02-5g0.49-101`; main 334482a).**
 - **Released 1.03 / 0.50 (2 December, build 106, `android-1.03-5g0.50-106`; main c43ac6b).**
-- **Version now 1.03 / 0.50** (`APP_VERSION` 103 / 50, `version.json`,
-  caches `girgir-v103` / `girgir5g-v50`): 1.03 = the call bar, the centre
+- **Version now 1.04 / 0.51** (`APP_VERSION` 104 / 51, `version.json`,
+  caches `girgir-v104` / `girgir5g-v51`): 1.04 = Morse keeps the call bar,
+  the mode arc as colour bars, Rejoin the last call. 1.03 = the call bar, the centre
   button's modes, each mode's screen, the noise-filter fix. 1.02 = the channel band and the Add
   friend fix. Before that, 1.01 / 0.48: wake-up and ringing, Call and Ping
   on friends, the fixed start screen, Beta updates, Raise to ear.
