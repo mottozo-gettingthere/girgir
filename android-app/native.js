@@ -546,8 +546,14 @@
       token: () => { try { return localStorage.getItem('girgir-push-token') || ''; } catch (e) { return ''; } },
       setFriends: list => Push.setFriends({ list: list || [] }).catch(() => {}),
       state: () => Push.state().then(r => r.notify, () => 'denied'),
-      ask: () => Push.ask().then(r => r.notify, () => 'denied')
+      ask: () => Push.ask().then(r => r.notify, () => 'denied'),
+      /* The ringtone Android rings with when GirGir is closed (Settings). */
+      setRing: tone => Push.setRing({ tone }).catch(() => {})
     };
+    try {
+      const rt = localStorage.getItem('girgir-ringtone');
+      if (rt) window.girgirPush.setRing(rt);
+    } catch (e) { /* storage blocked: Android keeps the signature */ }
     Push.addListener('token', r => tell(r && r.token));
     Push.addListener('message', fire);
     Push.token().then(r => tell(r && r.token), () => {});

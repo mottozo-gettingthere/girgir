@@ -1175,6 +1175,25 @@ The tone is generated on the receiving phone rather than sent through the voice
 stream, so it stays clean and works whichever mode either of you is in, even
 with a muted microphone.
 
+### Ringtones (1.06)
+
+When a friend calls you on GirGir, your phone rings with one of GirGir's own
+tunes, chosen in Settings → **Ringtone** (Android app; tap one to hear it):
+
+| | Sound | Felt as |
+|---|---|---|
+| ✨ **GirGir** (the signature, default) | A neon pluck spelling **G G** in Morse (dah dah dit, dah dah dit), rising E A B then falling C♯ B A, with an echo on the beat | GG in Morse |
+| 🌙 **Glow** (gentle) | Soft glass bells drifting up and settling | Soft taps |
+| 📡 **Beacon** (alert) | Fast laser blips spelling **C Q**, the radio call for "calling anyone", and a rising sweep | CQ in Morse |
+| 📱 **Phone** | The phone's own ringtone | Long buzzes |
+
+On screen the page plays the tune itself (Web Audio, nothing to download);
+during another call it plays once, softly. With GirGir closed or the phone
+locked, Android rings with the same tune from the app's files
+(`res/raw/ring_*.ogg`), made from the page's own code by
+`android-app/scripts/render-ringtones.mjs`, so both sound the same. Listen to
+all three: https://claude.ai/artifact/Y3kCKhjngjjGo1F15jTimV
+
 ### More than two phones
 
 On a linked phone, tap **+ Person**. It shows a code; on the new phone tap

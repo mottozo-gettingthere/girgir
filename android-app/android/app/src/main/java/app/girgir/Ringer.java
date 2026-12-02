@@ -4,10 +4,12 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
@@ -31,9 +33,18 @@ import org.json.JSONObject;
  * Decline is answered from here, with no page: a 'cancel' goes back to the
  * caller's phones through the Worker (their wake-up addresses come with
  * Push.setFriends, kept as w_<tag>).
+ *
+ * It rings with the ringtone chosen in Settings (Push.setRing, kept as
+ * ring_tone): GirGir's signature by default, Glow, Beacon (res/raw, made by
+ * scripts/render-ringtones.mjs from the pages' own code), or the phone's own
+ * ringtone. A channel's sound is fixed once made, so each has its own
+ * channel; only the chosen one is kept, so Android's settings show one
+ * "Incoming calls".
  */
 public class Ringer {
-    static final String CH_CALL = "girgir_call_ring";
+    static final String CH_CALL = "girgir_call_ring";   // the phone's own ringtone
+    static final String CH_TONE = "girgir_ring_";       // + girgir, glow or beacon
+    static final String[] TONES = { "girgir", "glow", "beacon", "phone" };
     static final int RING_NOTE = 4100;
     static final int MISSED_NOTE = 4101;
     static final long RING_MS = 30000;
@@ -41,18 +52,63 @@ public class Ringer {
 
     static SharedPreferences prefs(Context c) { return WakeService.prefs(c); }
 
-    static void channel(NotificationManager nm) {
-        if (Build.VERSION.SDK_INT < 26 || nm.getNotificationChannel(CH_CALL) != null) return;
-        NotificationChannel ch = new NotificationChannel(CH_CALL, "Incoming calls", NotificationManager.IMPORTANCE_HIGH);
-        ch.setDescription("A friend calling you on GirGir: rings until you answer");
-        Uri tone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
-        ch.setSound(tone, new AudioAttributes.Builder()
+    static boolean isTone(String t) {
+        for (String x : TONES) if (x.equals(t)) return true;
+        return false;
+    }
+
+    /** The chosen ringtone; GirGir's signature until one is chosen. */
+    static String tone(Context c) {
+        String t = prefs(c).getString("ring_tone", "girgir");
+        return isTone(t) ? t : "girgir";
+    }
+
+    static Uri toneUri(Context c, String t) {
+        if ("phone".equals(t)) return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+        int res = "glow".equals(t) ? R.raw.ring_glow : "beacon".equals(t) ? R.raw.ring_beacon : R.raw.ring_girgir;
+        return Uri.parse(ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + c.getPackageName() + "/" + res);
+    }
+
+    /** Each tone buzzes with its own notes, one cycle with its pause (wait,
+     *  on, off, ...; printed by render-ringtones.mjs). GirGir is felt as GG
+     *  in Morse, Beacon as CQ, Glow as soft taps. */
+    static long[] toneFeel(String t) {
+        switch (t) {
+            case "glow": return new long[] { 0, 90, 270, 90, 270, 90, 270, 90, 270, 90, 990, 90, 270, 90, 1230 };
+            case "beacon": return new long[] { 0, 195, 65, 70, 60, 195, 65, 70, 190, 195, 65, 195, 65, 70, 60, 195, 455 };
+            case "phone": return new long[] { 0, 800, 600, 800, 600 };
+            default: return new long[] { 0, 300, 100, 300, 100, 100, 300, 300, 100, 300, 100, 100, 700 };
+        }
+    }
+
+    static String toneWord(String t) {
+        switch (t) {
+            case "glow": return "Glow, the gentle one";
+            case "beacon": return "Beacon, the loud one";
+            case "phone": return "the phone's own ringtone";
+            default: return "GirGir's own tune";
+        }
+    }
+
+    /** The ring channel for the chosen tone, made if needed; the others go. */
+    static String channel(Context c, NotificationManager nm) {
+        String t = tone(c), id = "phone".equals(t) ? CH_CALL : CH_TONE + t;
+        if (Build.VERSION.SDK_INT < 26) return id;
+        for (NotificationChannel old : nm.getNotificationChannels()) {
+            String x = old.getId();
+            if (!x.equals(id) && (x.equals(CH_CALL) || x.startsWith(CH_TONE))) nm.deleteNotificationChannel(x);
+        }
+        if (nm.getNotificationChannel(id) != null) return id;
+        NotificationChannel ch = new NotificationChannel(id, "Incoming calls", NotificationManager.IMPORTANCE_HIGH);
+        ch.setDescription("A friend calling you on GirGir: rings with " + toneWord(t) + " until you answer");
+        ch.setSound(toneUri(c, t), new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
         ch.enableVibration(true);
-        ch.setVibrationPattern(new long[] { 0, 800, 600, 800, 600 });
+        ch.setVibrationPattern(toneFeel(t));
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(ch);
+        return id;
     }
 
     /** Push extras for MainActivity: the page sees them as an opened wake-up. */
@@ -76,7 +132,8 @@ public class Ringer {
         if (left < 2000) { missed(c, name, tag); return; }
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        channel(nm);
+        String ch = channel(c, nm);
+        String tone = tone(c);
         prefs(c).edit().putString("ring_tag", tag).putString("ring_id", id).putString("ring_at", at)
             .putString("ring_name", name).apply();
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
@@ -88,7 +145,7 @@ public class Ringer {
             .putExtra("t", tag).putExtra("id", id).putExtra("at", at).putExtra("name", name);
         PendingIntent fullPi = PendingIntent.getActivity(c, 3, full, flags);
         Person caller = new Person.Builder().setName(name).setImportant(true).build();
-        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_CALL)
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, ch)
             .setSmallIcon(c.getApplicationInfo().icon)
             .setContentTitle(name)
             .setContentText("GirGir call")
@@ -100,6 +157,8 @@ public class Ringer {
             .setContentIntent(fullPi)
             .setFullScreenIntent(fullPi, true)
             .setTimeoutAfter(left)
+            .setSound(toneUri(c, tone), AudioManager.STREAM_RING)   // before Android 8 (no channels)
+            .setVibrate(toneFeel(tone))
             .setStyle(NotificationCompat.CallStyle.forIncomingCall(caller, decline, answer));
         Notification n = b.build();
         n.flags |= Notification.FLAG_INSISTENT;
