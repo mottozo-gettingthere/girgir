@@ -389,6 +389,7 @@ Rules between them:
   workflow change was accepted). Website live on 101 / 48. iOS: `npx cap sync
   ios` and a simulator build pass; the owner installs on devices from Xcode.
 - **Released 1.02 / 0.49 (2 December, build 101, `android-1.02-5g0.49-101`; main 334482a).**
+- **Released 1.03 / 0.50 (2 December, build 106, `android-1.03-5g0.50-106`; main c43ac6b).**
 - **Version now 1.03 / 0.50** (`APP_VERSION` 103 / 50, `version.json`,
   caches `girgir-v103` / `girgir5g-v50`): 1.03 = the call bar, the centre
   button's modes, each mode's screen, the noise-filter fix. 1.02 = the channel band and the Add
