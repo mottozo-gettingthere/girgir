@@ -658,6 +658,13 @@ Rules between them:
     wide the chips row tightens. Tested with two phones: tap 96→112, drag
     → 90 reached Bob on letting go, tap tempo 500 ms → 120, 3/4 clicks
     AbbAbbA, a take with recording clicks off clicked only the count-in.
+    **Owner's answers:** beats per bar are shared like the speed (`bar` in
+    the loop message, `loopS.bar`; `metroBar()` = the shared value, else
+    this phone's last pick), so everyone's loud click lands together. No
+    flash: the loop's ribbon is the beat light, with stronger bar lines
+    every `bar` beats (`--bs` on `.lp-lanes`) and the playhead running
+    whenever the 🔔 is on, even with no loop. The 🔔 still starts off each
+    call. Drag speed is fine. Not released yet (owner).
 - **Music: a loop, fun sounds and your own sounds (owner, 3 December;
   released in 1.06 / 0.53).** Mockup:
   https://claude.ai/artifact/Sp8PfeC3rZz6GyJ8NQqFsM . The calm Music screen

@@ -11133,7 +11133,7 @@ function loopFrame() {
   const m = loopMode();
   if (box.dataset.mode !== m) loopPaint();
   const ph = box.querySelector('.lp-ph'), cnt = $('loopCount');
-  if (ctx && (loopS.run || loopRec)) {
+  if (ctx && (loopS.run || loopRec || metroOn)) {
     const L = 8 * loopB(), pos = (ctx.currentTime - loopT0) / L;
     if (ph) { ph.hidden = pos < 0; ph.style.setProperty('--p', (pos - Math.floor(pos)).toFixed(4)); }
     if (cnt) {
@@ -11305,7 +11305,7 @@ function loopStop(silent) {
 /* ---------- the loop on every phone ---------- */
 function loopMsg() {
   const ctx = actx;
-  const o = { t: 'loop', v: loopS.v, by: loopS.by, bpm: loopS.bpm, run: !!loopS.run, L: loopS.layers.map(l => l.vh ? { id: l.id, vh: l.vh } : { id: l.id, ev: l.ev }) };
+  const o = { t: 'loop', v: loopS.v, by: loopS.by, bpm: loopS.bpm, bar: metroBar(), run: !!loopS.run, L: loopS.layers.map(l => l.vh ? { id: l.id, vh: l.vh } : { id: l.id, ev: l.ev }) };
   if (loopS.run && ctx) o.ph = Math.round((ctx.currentTime - loopT0) / loopB() * 1000) / 1000;
   return o;
 }
@@ -11340,7 +11340,7 @@ function loopIn(m) {
   const ctx = audio();
   if (loopRec && (bpm !== loopS.bpm || !m.run || layers.length >= LOOP_MAX)) loopCancelRec('The loop changed on another phone');
   const wasRun = loopS.run, wasBpm = loopS.bpm;
-  loopS = { v, by, bpm, run: !!m.run && layers.length > 0, layers };
+  loopS = { v, by, bpm, bar: [2, 3, 4, 6].includes(m.bar) ? m.bar : loopS.bar, run: !!m.run && layers.length > 0, layers };
   if (loopS.run && ctx) {
     const B = 60 / bpm, ph = Number(m.ph);
     const want = ctx.currentTime - (isFinite(ph) ? ph : 0) * B;
@@ -11355,6 +11355,7 @@ function loopIn(m) {
   layers.forEach(l => { if (l.vh && !musSnd.has(l.vh)) musWant(l.vh); l.ev && l.ev.forEach(e => { if (e.s.k === 'm' && !musSnd.has(e.s.h)) musWant(e.s.h); }); });
   loopTimerSet();
   loopPaint();
+  metroPaint();
 }
 
 /* ---------- the microphone, borrowed for a take (never a second one) ---------- */
@@ -11519,8 +11520,10 @@ function loopPaint() {
   bt.setAttribute('aria-expanded', String(loopBeatsOpen));
   box.querySelector('.lp-beatlist').hidden = !loopBeatsOpen;
   const lanes = box.querySelector('.lp-lanes');
+  lanes.style.setProperty('--bs', (metroBar() / 8 * 100) + '%');
   [...lanes.querySelectorAll('.lp-lane')].forEach(e => e.remove());
   const ph = lanes.querySelector('.lp-ph');
+  if (!(loopS.run || loopRec || metroOn)) ph.hidden = true;
   if (!all.length) {
     const ln = musEl('div', 'lp-lane');
     ln.append(musEl('span', 'lp-lic', '·'));
@@ -11827,7 +11830,7 @@ document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail
    way (the count-in and, if chosen, while recording); hold = the card.
    The card: SPEED − / + and 🥁 Tap (tap tempo), BEATS per bar 2 3 4 6 (the
    loud click), LOUDNESS, Click while recording. The speed is the loop's,
-   shared with everyone; the clicks are this phone's only. The count of 4
+   shared with everyone, and so are the beats per bar; the clicks are this phone's only. The count of 4
    before a take always clicks. Kept in `girgir-metro` {vol, bar, rec};
    the 🔔 itself is not kept (it stops when the call ends). */
 var metro = null, metroOn = false, metroTaps = [];
@@ -11843,6 +11846,9 @@ function metroGet() {
   return metro;
 }
 function metroSave() { prefSet('girgir-metro', JSON.stringify(metroGet())); }
+/* Beats per bar are shared like the speed (in the loop message), so everyone's
+   loud click lands together; this phone's last choice starts each call. */
+function metroBar() { return loopS.bar || metroGet().bar; }
 function metroGain() { return Math.max(0.001, metroGet().vol / 60); }
 /* Does a beat at time tt click, and is it the loud one? */
 function metroClickAt(tt, j) {
@@ -11850,7 +11856,7 @@ function metroClickAt(tt, j) {
   const counting = !!(loopRec && loopClk && tt >= loopClk.from - 1e-4 && tt < loopRec.start - 1e-4);
   const inTake = !!(loopClk && !counting && tt >= loopClk.from - 1e-4 && tt < loopClk.to - 1e-4);
   if (!(counting || metroOn || (inTake && m.rec))) return null;
-  const bar = counting ? 4 : m.bar;
+  const bar = counting ? 4 : metroBar();
   return ((j % bar) + bar) % bar === 0;
 }
 function metroToggle() {
@@ -11861,6 +11867,7 @@ function metroToggle() {
   if (metroOn && !loopS.run && !loopRec) { loopT0 = ctx.currentTime + 0.08; loopSf = ctx.currentTime; }
   loopTimerSet();
   metroPaint();
+  loopPaint();
 }
 /* A new speed, keeping where the beat is. */
 function loopBpmSet(nb, send) {
@@ -11895,7 +11902,7 @@ function metroPaint() {
   if (!c) return;
   const m = metroGet();
   c.querySelector('.mc-bpm').textContent = String(loopS.bpm);
-  c.querySelectorAll('[data-a^="b:"]').forEach(b => b.classList.toggle('on', b.dataset.a === 'b:' + m.bar));
+  c.querySelectorAll('[data-a^="b:"]').forEach(b => b.classList.toggle('on', b.dataset.a === 'b:' + metroBar()));
   const r = c.querySelector('[data-a="rec"]');
   r.classList.toggle('on', m.rec); r.setAttribute('aria-pressed', String(m.rec));
   r.textContent = (m.rec ? '✓ ' : '') + 'While recording';
@@ -11930,7 +11937,7 @@ function metroOpen() {
     const a = b.dataset.a || '', m = metroGet();
     if (a === '-' || a === '+') { buzz(6); loopBpmSet(loopS.bpm + (a === '+' ? 1 : -1), true); }
     else if (a === 'tap') metroTap();
-    else if (a.startsWith('b:')) { buzz(6); m.bar = Number(a.slice(2)); metroSave(); }
+    else if (a.startsWith('b:')) { buzz(6); m.bar = loopS.bar = Number(a.slice(2)); metroSave(); loopSend(); loopPaint(); }
     else if (a === 'rec') { buzz(6); m.rec = !m.rec; metroSave(); }
     else if (a === 'go') metroToggle();
     metroPaint();
@@ -11982,7 +11989,7 @@ function metroBind(card) {
   metroPaint();
 }
 document.addEventListener('girgir:channel', ev => {
-  if (!(ev.detail && ev.detail.up) && metroOn) { metroOn = false; loopTimerSet(); metroPaint(); }
+  if (!(ev.detail && ev.detail.up) && metroOn) { metroOn = false; loopTimerSet(); metroPaint(); loopPaint(); }
 });
 
 /* ----- The pad: strike, hold, let go (Wi-Fi 0.95, 5G 0.42) ----- */
