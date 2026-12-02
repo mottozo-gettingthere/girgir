@@ -384,6 +384,26 @@ Rules between them:
   (`host(…, secret)` → `startPair('O', secret)`), the other joins it
   (`joinWith`), or reopens the old link. Tested with two phones and a local
   Worker: inviter first, guest first (6 s later) and the old link all link.
+- **The call bar everywhere, the arc as lines (owner, 2 December, after 1.04;
+  not released):** on the phone a quick TAP on the centre button opened the
+  arc and closed it at once (the finger's click landed on the arc's backdrop),
+  so from Morse there seemed to be no way out; a hold worked, and mouse tests
+  passed. Now the backdrop ignores clicks for 450 ms after opening (test with
+  `hasTouch`/`isMobile` and CDP `Input.dispatchTouchEvent`, not the mouse).
+  `#cleanDeck` is never hidden: on all the tools (`#viewLive:not(.clean)`) it
+  is only the bar, fixed at the bottom; the old `.callbar` / `.bar-mini` are
+  hidden everywhere. There the centre says TOOLS (`.cd-nav.tools`), the arc's
+  top button says CALL SCREEN, and picking a mode returns to the call screen
+  (`setCleanMode` calls `setClean(true)` unless `why` is 'auto').
+  `openCallKeyer(true)` always sets `cleanMode` 'morse'. Centre button: the
+  word over a slim colour bar (`.cd-core`), no square. Arc: the marks grow
+  into lines (`.ma-ray`, the marks' angles −76° + 25.3° × i, length by rank
+  128/112/98/86 × width/412) with the word above each end (`.ma-it` holds only
+  a span), the centre button redrawn on top (`.ma-hub`), a dark blurred
+  backdrop; a held finger picks by direction (`arcAim`: nearest line within
+  14°, once 40 px off the button), or on a word. Tested with touch: tap opens
+  it on Call and Morse, hold-slide from Morse to Text, all the tools → Morse,
+  Back; no overlap or overflow at 412, 360, 320 wide.
 - **New call bar and channel band (owner, 2 December; PROTOTYPE, not built):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by
