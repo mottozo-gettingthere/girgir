@@ -314,8 +314,9 @@ Rules between them:
   slow faint waves and a light sweep, livelier only while someone talks
   (owner: calm when quiet); not linked: grey, still, dashed edge, "NOT LINKED ·
   RETRYING" in the tab (no extra Relink button: Share and the card have it).
-- **Version now 1.00 / 0.47** (`APP_VERSION` 100 / 47, `version.json`,
-  caches `girgir-v100` / `girgir5g-v47`).
+- **Version now 1.01 / 0.48** (`APP_VERSION` 101 / 48, `version.json`,
+  caches `girgir-v101` / `girgir5g-v48`): wake-up and ringing, Call and Ping
+  on friends, the fixed start screen, Beta updates, Raise to ear.
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
   px inside the app (a 735 px tall call view), drawn edge to edge under
   the status and navigation bars. Family test phones too; an iPad on the
