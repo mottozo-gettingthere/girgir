@@ -423,6 +423,36 @@ Rules between them:
   touch: swipe down on the centre and the picture, swipe up, Back, a voice
   picked, the paused note and Use anyway, the arc's six words with no overlap
   at 412 and 360 wide, Morse in and out.
+- **Calling made simple (owner, 2 December, after 1.05; not released;
+  Android compiles on the Mac):** a tap on a friend's circle CALLS
+  (`callFriend`: rings when a wake-up address is known; otherwise opens the
+  call and waits there, "can't be rung yet"); hold = Ping · Text · Link
+  quietly · More (`ringPick`; Text links up then `setCleanMode('chat')`).
+  `.fr-ring` 📞 on each circle, grey (`.off`, "Link once to enable ringing")
+  without an address. **Groups ring too:** the `here` note carries `wk` for
+  every kind; `h.wakes` is kept for groups; `wakeSync` sends groups to the app
+  with `to: []` (so a Decline from the ringing screen answers nobody) and the
+  page sends no cancel for a group decline (one person declining must not stop
+  the others ringing); `friendByWakeTag` searches all groups (`ringByKey`,
+  `ringName`); hold a group's Link up = 📞 Ring everyone · Ping · Text · More.
+  The last call row also keeps friend calls (`{fk, name, at}`, saved in
+  `hangUp` when someone was linked) with 📞 Call. The group card of a friend
+  (`#groupSheet.is-friend`): the friend's name as title, 📞 Call (`#btnGrpCall`,
+  "Ring everyone" for groups), no invite / QR / group note, "Remove friend"
+  (asks "Remove Bob? Only on this phone"). **Easier friends:** in a one-off
+  invite call the inviting phone (side O) offers "Save Bob as a friend?" once
+  (15 s and 45 s after link-up, `friendOfferCheck`; 9 s, default Not now),
+  which sends `frq`. **Home-screen shortcuts:** `Push.setShortcuts({list})`
+  (`ShortcutManagerCompat`, up to 3, a drawn initial) from `wakeSync` (friends
+  that can be rung, most recent first); a shortcut opens GirGir with `{k:
+  'dial', t}` → `callFriend`. **No internet page and calls:** `native.js` now
+  hands a ring (when not in a call) or an opened ring / dial to the Internet
+  page (`girgir-push-hand`, in `SHARED_KEEP_KEYS`, read within 60 s); before,
+  answering while GirGir had opened on the No internet page did nothing.
+  Tested with two phones (mock push, local Worker): badge, Last call · Call,
+  tap = ring and answer, friend card, Text, group link with wakes, Ring
+  everyone (decline keeps ringing, accept links), a shortcut dial, the friend
+  offer (one card, Accept, both saved).
 - **New call bar and channel band (owner, 2 December; PROTOTYPE, not built):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by

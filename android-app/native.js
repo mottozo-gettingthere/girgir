@@ -541,10 +541,37 @@
       try { localStorage.setItem('girgir-push-token', tok); } catch (e) {}
       window.dispatchEvent(new CustomEvent('girgir:pushtoken', { detail: { token: tok } }));
     };
-    const fire = m => { if (m && m.k) window.dispatchEvent(new CustomEvent('girgir:push', { detail: m })); };
+    /* Calls are handled by the Internet page. On the No internet page, an
+       answered call, a shortcut, or a ring while no call is up moves to it,
+       carrying the wake-up (girgir-push-hand, read there within a minute). */
+    const HAND = 'girgir-push-hand';
+    const onCell = /\/cell\//.test(location.pathname);
+    const fire = m => {
+      if (!m || !m.k) return;
+      if (!onCell && (m.k === 'ring' || m.k === 'dial')) {
+        const busy = document.body && document.body.dataset.view === 'live';
+        if (m.opened || !busy) {
+          try { localStorage.setItem(HAND, JSON.stringify(Object.assign({}, m, { handAt: Date.now() }))); } catch (e) {}
+          location.href = 'cell/index.html';
+          return;
+        }
+      }
+      window.dispatchEvent(new CustomEvent('girgir:push', { detail: m }));
+    };
+    if (onCell) {
+      try {
+        const h = JSON.parse(localStorage.getItem(HAND) || 'null');
+        localStorage.removeItem(HAND);
+        if (h && Date.now() - (h.handAt || 0) < 60000) {
+          const go = () => setTimeout(() => window.dispatchEvent(new CustomEvent('girgir:push', { detail: h })), 900);
+          if (document.readyState === 'complete') go(); else window.addEventListener('load', go);
+        }
+      } catch (e) {}
+    }
     window.girgirPush = {
       token: () => { try { return localStorage.getItem('girgir-push-token') || ''; } catch (e) { return ''; } },
       setFriends: list => Push.setFriends({ list: list || [] }).catch(() => {}),
+      setShortcuts: list => (Push.setShortcuts ? Push.setShortcuts({ list: list || [] }).catch(() => {}) : null),
       state: () => Push.state().then(r => r.notify, () => 'denied'),
       ask: () => Push.ask().then(r => r.notify, () => 'denied')
     };

@@ -2813,3 +2813,16 @@ body:has(#viewLive.clean:not([hidden])) .toast { top: calc(env(safe-area-inset-t
 .mode-arc .ma-it.hot i { height: 5px; box-shadow: 0 0 20px var(--c); }
 .mode-arc .ma-it.hot, .mode-arc .ma-it:focus-visible { transform: translate(-50%, -100%) scale(1.15); }
 #viewLive.clean[data-cmode="call"] .stage, #viewLive.clean[data-cmode="call"] .stage * { touch-action: none; }
+
+/* A friend's circle: 📞 when their phone can be rung, grey until they have
+   linked once from the app (owner, 2 December). A tap calls. */
+.fr-face { position: relative; }
+.fr-ring { position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 11px; line-height: 1; background: #0f2a26; border: 2px solid var(--bg, #070a0d); box-shadow: 0 0 0 1px #3ddcc4; }
+.fr-ring.off { filter: grayscale(1); opacity: .55; box-shadow: 0 0 0 1px #3a4a4e; background: #151b1d; }
+#btnGrpCall[hidden] { display: none; }
+
+/* The card of a friend: Call first; no group invite, QR or group note. */
+#groupSheet.is-friend .grp-qr, #groupSheet.is-friend #btnGrpSend, #groupSheet.is-friend #btnGrpCopy,
+#groupSheet.is-friend .grp-about, #groupSheet.is-friend #grpDescIn { display: none; }
+#groupSheet.is-friend .grp-invite { display: block; }

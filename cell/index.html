@@ -549,6 +549,7 @@
     <div class="grp-invite" id="grpInvite">
       <div class="qr-wrap grp-qr"><canvas id="grpQR" aria-label="Scan to join the group"></canvas></div>
       <div class="grp-inv-btns">
+        <button class="btn primary" id="btnGrpCall" hidden>&#128222; Call</button>
         <button class="btn primary" id="btnGrpSend">&#128228; Send invite</button>
         <button class="btn" id="btnGrpCopy">&#128203; Copy link</button>
         <button class="btn" id="btnGrpRelink" hidden>&#128260; Relink now</button>
@@ -559,7 +560,7 @@
       <input type="text" id="grpNameIn" class="house-name-in" maxlength="32" dir="auto" autocomplete="off"
              autocapitalize="words" spellcheck="false" placeholder="Its name" aria-label="Group name">
     </div>
-    <span class="snd-label">About this group</span>
+    <span class="snd-label grp-about">About this group</span>
     <textarea id="grpDescIn" class="grp-desc-in" rows="2" maxlength="200" dir="auto" spellcheck="true" placeholder="A note for everyone: who it is for, when you talk&hellip;" aria-label="About this group"></textarea>
     <span class="snd-label">Picture</span>
     <div class="grp-icons" id="grpIcons" role="radiogroup" aria-label="Picture"></div>
@@ -567,7 +568,7 @@
     <div class="grp-colors" id="grpColors" role="radiogroup" aria-label="Colour"></div>
     <span class="snd-label">Texture</span>
     <div class="grp-tex" id="grpTex" role="radiogroup" aria-label="Texture"></div>
-    <p class="snd-hint">The name and the note reach everyone in the group. The picture, colour and texture are just for this phone.</p>
+    <p class="snd-hint grp-about">The name and the note reach everyone in the group. The picture, colour and texture are just for this phone.</p>
     <button class="sw" id="grpViaTog" aria-pressed="false"><span class="sw-text"><b>&#128225; Wi-Fi only</b><span>Links over the same Wi-Fi or hotspot, never the internet (Android app).</span></span><span class="sw-knob" aria-hidden="true"></span></button>
     <button class="btn primary" id="btnGroupSave">Save</button>
     <button class="btn grp-leave" id="btnGroupLeave">Leave this group</button>
