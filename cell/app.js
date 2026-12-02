@@ -2235,6 +2235,16 @@ function fxPaint() {
     b.onclick = () => { setVoice(v.id); fxPaint(); };
     box.append(b);
   });
+  if (voice && voice !== 'off') {
+    const row = document.createElement('label');
+    row.className = 'fx-amt';
+    row.innerHTML = '<span>Strength</span><input type="range" min="0" max="100" step="5">';
+    const r = row.querySelector('input');
+    r.value = String(Math.round(voiceAmt(voice) * 100));
+    r.setAttribute('aria-label', 'Strength of the ' + voice + ' voice');
+    r.onchange = () => { setVoiceAmt(voice, Number(r.value) / 100); setVoice(voice); };
+    box.append(row);
+  }
 }
 function arcClose() {
   const a = document.querySelector('.mode-arc');
@@ -2337,6 +2347,69 @@ function arcOpen() {
   document.addEventListener('girgir:channel', ev => { if (ev.detail && ev.detail.up) { cleanMode = 'call'; paintMode(); } else arcClose(); });
   paintMode();
 })();
+
+/* ----- Each mode's own screen (owner, 2 December; step 4) -----
+   Text: the search hides behind a magnifier and opens when pressed; while
+   typing, the bar is a slim strip above the keyboard (End · Done · TALK).
+   Music: a pad of six notes (higher is higher) and the instruments.
+   Effects: the voices and the strength of the chosen one. Games: the
+   buzzer and the answers as one big square pad (CSS). */
+var chatQuery = '';
+(function bindModeScreens() {
+  const find = $('chatFind'), q = $('chatQ'), head = $('chatHead');
+  if (find && q) {
+    const open = on => {
+      q.hidden = !on;
+      head.classList.toggle('searching', on);
+      find.setAttribute('aria-expanded', String(on));
+      if (on) q.focus();
+      else { q.value = ''; if (chatQuery) { chatQuery = ''; renderChat(); } }
+    };
+    find.onclick = () => open(q.hidden);
+    q.addEventListener('input', () => { chatQuery = q.value.trim().toLowerCase(); renderChat(); });
+    q.addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
+    q.addEventListener('blur', () => { if (!q.value.trim()) setTimeout(() => { if (document.activeElement !== q) open(false); }, 150); });
+  }
+  if ($('cdDone')) $('cdDone').onclick = () => { const i = $('chatIn'); if (i) i.blur(); };
+  const pad = $('musicPad');
+  if (pad) {
+    for (let n = 5; n >= 0; n--) {
+      const z = document.createElement('i');
+      z.dataset.n = String(n);
+      pad.append(z);
+    }
+    pad.addEventListener('contextmenu', e => e.preventDefault());
+    pad.addEventListener('pointerdown', e => {
+      const z = e.target.closest && e.target.closest('i');
+      if (!z) return;
+      e.preventDefault();
+      try { pad.setPointerCapture(e.pointerId); } catch (err) {}
+      if (pingKind === 'ping') { setPingKind('piano'); musicInsts(); }
+      z.classList.add('down');
+      padStrike('m' + e.pointerId, Number(z.dataset.n), e.clientX, e.clientY);
+      const off = () => { z.classList.remove('down'); padRelease('m' + e.pointerId); pad.removeEventListener('pointerup', off); pad.removeEventListener('pointercancel', off); };
+      pad.addEventListener('pointerup', off);
+      pad.addEventListener('pointercancel', off);
+    });
+  }
+  setTimeout(musicInsts, 0); /* PING_KINDS is defined further down */
+})();
+function musicInsts() {
+  const box = $('musicInsts'), pad = $('musicPad');
+  if (!box) return;
+  box.innerHTML = '';
+  PING_KINDS.filter(k => k.id !== 'ping').forEach(k => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mi-chip' + (k.id === pingKind ? ' on' : '');
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(k.id === pingKind));
+    b.textContent = (k.face || '') + ' ' + (k.name || k.id);
+    b.onclick = () => { setPingKind(k.id); musicInsts(); };
+    box.append(b);
+  });
+  if (pad) pad.dataset.kind = pingKind;
+}
 
 /* Data saver (owner, 1 December): the voice at about half the data (20 kbps
    while talking instead of up to 40), a little less clear; applied to every
@@ -7495,6 +7568,7 @@ function stageShow(tab, auto) {
   if ($('stageTitle')) $('stageTitle').textContent = 'PULSE \u00b7 ' + (STAGE_TITLES[tab] || '').toUpperCase() + (saverOn ? ' \u00b7 SAVER' : '');
   if (tab === 'music') stageMusicKick();
   if (tab === 'fx') fxPaint();
+  if (tab === 'music' && typeof musicInsts === 'function') musicInsts();
   if (typeof cleanScreen !== 'undefined' && cleanScreen && cmodeOfTab(tab) && cleanMode !== cmodeOfTab(tab)) { cleanMode = cmodeOfTab(tab); paintMode(); }
 }
 document.querySelectorAll('.st-tab').forEach(b => {
@@ -8074,7 +8148,9 @@ function renderChat() {
      and a small time at the end, never a line of its own. */
   const tm = it => mk('time', 'st-time', chatClock(it.at));
   const shown = chatFilter === 'all' ? stg.chat : stg.chat.filter(it => chatKinds(it).includes(chatFilter));
-  shown.forEach(it => {
+  const qy = typeof chatQuery === 'string' ? chatQuery : '';
+  const found = qy ? shown.filter(it => [it.s, it.who, it.kind, it.name].some(v => v && String(v).toLowerCase().includes(qy))) : shown;
+  found.forEach(it => {
     if (it.type === 'text') {
       const row = mk('div', 'st-msg' + (it.me ? ' me' : ''));
       if (!it.me) row.append(mk('b', null, it.who));

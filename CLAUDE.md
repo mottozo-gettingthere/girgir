@@ -351,6 +351,19 @@ Rules between them:
   320 wide, the arc inside the screen. Step 4 next: each mode's own screen
   (Text search and the keyboard strip, the games pad, Music pad, Effects EQ,
   the interpreter).
+- **Call screen, step 4 built: each mode's own screen (both pages; beta).**
+  Text: `#chatHead` = 🔍 `#chatFind` (owner: the search stays hidden until
+  pressed) that opens `#chatQ` over the filter chips; `chatQuery` filters
+  `renderChat` (text, name, kind); emptied and left, it closes. While typing
+  on the calm screen (`body.typing`) the bar is a slim strip End · Done
+  (`#cdDone`, blurs the box) · TALK above the keyboard. Music: `#musicInsts`
+  (instrument chips, `musicInsts()`, drawn after load since `PING_KINDS` is
+  defined later) and `#musicPad` (six notes, higher = higher, `padStrike` /
+  `padRelease`; plain Ping becomes piano). Effects: the voices plus a
+  Strength slider (`setVoiceAmt` then `setVoice`). Games: CSS only, the BUZZ
+  button a big square and the four answers a coloured 2 × 2 pad. On the calm
+  screen notices (`.toast`) sit under the band, not over the bar. Interpreter
+  is still "coming soon". Tested with two phones.
 - **New call bar and channel band (owner, 2 December; PROTOTYPE, not built):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by
