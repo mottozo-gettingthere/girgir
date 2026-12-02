@@ -314,6 +314,56 @@ Rules between them:
   412 × 800 and 360 × 690: no bar, no scrolling or overflow, talking → livelier
   waves, violet + dots from the card, alone → still and grey; No internet page
   shows CHANNEL · WAITING / LINKED.
+- **Call screen, step 2 built: the call bar (both pages; beta).** The clean
+  screen's PTT | HANDS-FREE toggle, talk bar, Mute · End · Speaker and arrow are
+  gone (markup removed; old CSS hidden). `#cdBar`: End (`#cdEnd`, far left) ·
+  Share (`#cdShare` → `#btnAdd`) · centre (`#cdNav` with seven coloured marks;
+  for now a tap or a swipe up on the deck = every tool, `setClean(false)`) ·
+  Settings (`#cdSet`: tap = Settings, hold = the "Plays through" strip from
+  `#outChips`, or Sound) · TALK (`#cdTalk`, far right: hold 180 ms = talk
+  (`talkDown`/`talkRelease`), a short tap toggles hands-free with `setMode`;
+  shows TALK / LIVE / MUTED). Hands-free muting is a tap on TALK. Settings →
+  ✋ Left-handed (`#togLefty`, `girgir-lefty` in `SHARED_KEEP_KEYS`,
+  `body.lefty` mirrors the bar). `#cdHint` says what TALK does. Below 340 px
+  wide the keys shrink. Tested with two phones: held TALK heard, tap →
+  hands-free heard, tap back, Share, Settings, left-handed order, centre → all
+  tools, End; no overflow at 412, 360, 320 wide and 844 × 390.
+  Fixed with it: the clean screen's flag `cleanOn` clashed with the noise
+  cleaner's (see Lessons); now `cleanScreen`.
+- **Call screen, step 3 built: the centre button's modes (both pages; beta).**
+  `CMODES` (interp, fx, chat "Text", call, games, music, morse; colour, rank),
+  `cleanMode`, `setCleanMode(id, why)`, `paintMode()` (the centre's `--mc`
+  colour, label, the `.on` mark, `#viewLive[data-cmode]`). On the calm screen
+  `stageShow` no longer forces the voice pane: each mode shows its pane (new
+  panes `fx` = voice chips, `fxPaint`; `interp` = "coming soon"); Morse opens
+  the Morse screen (`openCallKeyer`). `bindModes`: hold 330 ms on `#cdNav` =
+  `arcOpen()` (a fixed `.mode-arc` overlay, items on an ellipse high above the
+  bar, sized by rank and screen width, "ALL TOOLS" above; registered as
+  `holdPanel`, so Back and `setClean` close it); slide and let go picks
+  (`elementFromPoint`, buzz per item), let go on nothing leaves it for a tap;
+  tap = toggle the arc; swipe ← → = next mode (Morse skipped), ↓ = Call,
+  ↑ = arc. A swipe up elsewhere on the deck still opens every tool. Settings
+  → 🧭 Follow what I do (`#togFollow`, `girgir-follow`, default on, in
+  `SHARED_KEEP_KEYS`): automatic `stageShow(tab, true)` switches move the mode
+  (a hand-picked mode still holds 15 s, `STAGE_PIN_MS`); off: never. Tested
+  with two phones: tap/outside, hold-slide to Games, swipes, a message → Text
+  (follow on) / stays (off), Morse → Morse screen; no overflow at 412, 360,
+  320 wide, the arc inside the screen. Step 4 next: each mode's own screen
+  (Text search and the keyboard strip, the games pad, Music pad, Effects EQ,
+  the interpreter).
+- **Call screen, step 4 built: each mode's own screen (both pages; beta).**
+  Text: `#chatHead` = 🔍 `#chatFind` (owner: the search stays hidden until
+  pressed) that opens `#chatQ` over the filter chips; `chatQuery` filters
+  `renderChat` (text, name, kind); emptied and left, it closes. While typing
+  on the calm screen (`body.typing`) the bar is a slim strip End · Done
+  (`#cdDone`, blurs the box) · TALK above the keyboard. Music: `#musicInsts`
+  (instrument chips, `musicInsts()`, drawn after load since `PING_KINDS` is
+  defined later) and `#musicPad` (six notes, higher = higher, `padStrike` /
+  `padRelease`; plain Ping becomes piano). Effects: the voices plus a
+  Strength slider (`setVoiceAmt` then `setVoice`). Games: CSS only, the BUZZ
+  button a big square and the four answers a coloured 2 × 2 pad. On the calm
+  screen notices (`.toast`) sit under the band, not over the bar. Interpreter
+  is still "coming soon". Tested with two phones.
 - **New call bar and channel band (owner, 2 December; PROTOTYPE, not built):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by
@@ -338,8 +388,10 @@ Rules between them:
   merged from the Mac with a merge commit (dd20747; the push to main with the
   workflow change was accepted). Website live on 101 / 48. iOS: `npx cap sync
   ios` and a simulator build pass; the owner installs on devices from Xcode.
-- **Version now 1.02 / 0.49** (`APP_VERSION` 102 / 49, `version.json`,
-  caches `girgir-v102` / `girgir5g-v49`): 1.02 = the channel band and the Add
+- **Released 1.02 / 0.49 (2 December, build 101, `android-1.02-5g0.49-101`; main 334482a).**
+- **Version now 1.03 / 0.50** (`APP_VERSION` 103 / 50, `version.json`,
+  caches `girgir-v103` / `girgir5g-v50`): 1.03 = the call bar, the centre
+  button's modes, each mode's screen, the noise-filter fix. 1.02 = the channel band and the Add
   friend fix. Before that, 1.01 / 0.48: wake-up and ringing, Call and Ping
   on friends, the fixed start screen, Beta updates, Raise to ear.
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
@@ -386,6 +438,12 @@ Rules between them:
   `friendByTag(ft)` (friends by their phone tag; the wake-up lookup is
   `friendByWakeTag`). A second `function` of the same name silently replaces
   the first: 1.01 shipped with Add friend broken this way.
+  Same with `var`: the clean call screen's flag was `cleanOn`, the wind and
+  noise cleaner's too, so from 1.01 the clean screen switched the voice filter
+  on (and reset the setting); the screen's flag is now `cleanScreen`. Before a
+  release: `grep -oE "^(async )?function [A-Za-z0-9_$]+|^(var|let|const)
+  [A-Za-z0-9_$]+" app.js | awk '{print $NF}' | sort | uniq -d` must be empty
+  (cell/app.js: only the unused `showNet(a, b)`).
   Grep a name before using it.
 - **Both `app.js` files share most code byte for byte.** Patch them with the
   same exact-string replacements and check each count is 1 in both; the

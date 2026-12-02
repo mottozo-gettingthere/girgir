@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 49;
+const APP_VERSION = 50;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -306,7 +306,7 @@ function goBack() {
   if (v === 'landing' && ui.btnLandHome) { ui.btnLandHome.click(); return true; }
   if (v === 'live' && adding) { cancelAdd(); return true; }
   /* In a call, Back from the full tools goes to the clean screen first. */
-  if (v === 'live' && channelUp && typeof cleanOn !== 'undefined' && !cleanOn && !ui.views.live.classList.contains('morse-on') && !fullCallPref()) { setClean(true); return true; }
+  if (v === 'live' && channelUp && typeof cleanScreen !== 'undefined' && !cleanScreen && !ui.views.live.classList.contains('morse-on') && !fullCallPref()) { setClean(true); return true; }
   return false;
 }
 window.girgirBack = goBack;
@@ -2067,14 +2067,14 @@ document.addEventListener('girgir:channel', ev => {
    arrow, for every tool (the screen as before); Back, or the chevron in
    Pulse's tabs, comes back. Setting "Start calls with all the tools" skips it.
    Everything here drives the same functions as the full screen. */
-var cleanOn = false, cleanInfoT = 0;
+var cleanScreen = false, cleanInfoT = 0;
 function fullCallPref() { return prefGet('girgir-full-call', '0') === '1'; }
 function setClean(on) {
   const view = ui.views.live;
   on = !!on && !view.classList.contains('morse-on');
   if (on && typeof pulseBig !== 'undefined' && pulseBig) setPulseBig(false);
-  if (on === cleanOn && view.classList.contains('clean') === on) { paintClean(); return; }
-  cleanOn = on;
+  if (on === cleanScreen && view.classList.contains('clean') === on) { paintClean(); return; }
+  cleanScreen = on;
   view.classList.toggle('clean', on);
   if ($('cleanDeck')) $('cleanDeck').hidden = !on;
   holdPickClose();
@@ -2089,87 +2089,327 @@ function setClean(on) {
   if (typeof callFit === 'function') requestAnimationFrame(callFit);
 }
 function cleanInfo() {
-  if (!cleanOn) return;
+  if (!cleanScreen) return;
   const who = $('stageWho') ? $('stageWho').textContent : '';
   if ($('cdWho')) $('cdWho').textContent = /talking|live/i.test(who) ? who : 'Quiet';
   if ($('cdLink')) $('cdLink').textContent = $('vLink') ? $('vLink').textContent.replace(/\u2014/, '') : '';
 }
 function paintClean() {
-  if (!cleanOn || !$('cleanDeck')) return;
+  if (!cleanScreen || !$('cleanDeck')) return;
   const free = mode === 'open';
-  $('cdPtt').setAttribute('aria-pressed', String(!free));
-  $('cdFree').setAttribute('aria-pressed', String(free));
-  const bar = $('cdTalk');
-  bar.hidden = free;
-  bar.classList.toggle('live', !free && live);
-  $('cdTalkText').textContent = live ? 'TALKING' : 'HOLD TO TALK';
-  const muted = free ? openMuted : micOff;
-  const m = $('cdMute');
-  m.setAttribute('aria-pressed', String(!!muted));
-  m.setAttribute('aria-label', muted ? 'Muted: tap to unmute' : 'Mute');
+  const talk = $('cdTalk');
+  const on = free ? !openMuted && live : live;
+  talk.classList.toggle('live', on);
+  talk.classList.toggle('free', free);
+  $('cdTalkText').textContent = free ? (on ? 'LIVE' : 'MUTED') : (live ? 'LIVE' : 'TALK');
+  talk.setAttribute('aria-label', free ? (on ? 'Hands-free, live. Tap to go back to push to talk' : 'Hands-free, muted. Tap for push to talk')
+    : 'Talk: hold to talk, tap for hands-free');
+  if ($('cdHint')) $('cdHint').textContent = free ? 'HANDS-FREE · TAP TALK FOR PUSH-TO-TALK' : 'HOLD TALK TO TALK · TAP FOR HANDS-FREE';
 }
+/* The call bar (owner, 2 December): End far left, Share, the centre button,
+   Settings, TALK far right (mirrored for left-handed people). TALK: hold to
+   talk (after 180 ms), a short tap switches hands-free on or off. Settings:
+   a tap opens Settings, a hold the "Plays through" strip. The centre button
+   opens every tool for now (its modes come next). */
+const LEFTY_KEY = 'girgir-lefty';
+function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); }
+paintLefty();
 (function bindClean() {
   if (!$('cleanDeck')) return;
-  $('cdPtt').onclick = () => setMode('hold');
-  $('cdFree').onclick = () => setMode('open');
-  const bar = $('cdTalk');
-  bar.addEventListener('contextmenu', e => e.preventDefault());
-  bar.addEventListener('pointerdown', e => {
+  const talk = $('cdTalk');
+  let holdT = 0, holding = false, downAt = 0;
+  talk.addEventListener('contextmenu', e => e.preventDefault());
+  talk.addEventListener('pointerdown', e => {
     e.preventDefault();
-    try { bar.setPointerCapture(e.pointerId); } catch (err) {}
-    talkDown();
+    try { talk.setPointerCapture(e.pointerId); } catch (err) {}
+    downAt = Date.now(); holding = false;
+    clearTimeout(holdT);
+    if (mode === 'open') return;
+    holdT = setTimeout(() => { holding = true; talkDown(); }, 180);
   });
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => bar.addEventListener(type, () => { if (mode === 'hold') talkRelease(type); }));
-  $('cdMute').onclick = () => {
-    if (mode === 'open') talkRelease('pointerup');
-    else if ($('btnMicOff')) $('btnMicOff').click();
+  const up = type => {
+    clearTimeout(holdT);
+    if (!downAt) return;
+    const quick = Date.now() - downAt < 180 && !holding;
+    downAt = 0;
+    if (holding) { holding = false; talkRelease(type); return; }
+    if (quick && type === 'pointerup') {
+      buzz(12);
+      setMode(mode === 'open' ? 'hold' : 'open');
+    }
     paintClean();
   };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => talk.addEventListener(type, () => up(type)));
   $('cdEnd').onclick = () => ui.hangup.click();
-  /* Speaker: a tap or a hold opens the same small chooser; a pick closes it.
-     Where the phone lists no outputs (a browser), it opens Sound. */
+  $('cdShare').onclick = () => { const b = $('btnAdd'); if (b) b.click(); };
+  /* Settings: tap = Settings; hold = where the sound plays (a pick closes it). */
   const routes = () => [...document.querySelectorAll('#outChips .chip')];
-  const items = () => routes().map((c, i) => ({ id: String(i), face: (c.querySelector('.chip-ic') || {}).textContent || '\u{1F50A}', name: (c.querySelector('b') || c).textContent }));
+  const items = () => routes().length ? routes().map((c, i) => ({ id: String(i), face: (c.querySelector('.chip-ic') || {}).textContent || '\u{1F50A}', name: (c.querySelector('b') || c).textContent }))
+    : [{ id: 'sound', face: '\u{1F50A}', name: 'Sound' }];
   const current = () => String(routes().findIndex(c => c.getAttribute('aria-checked') === 'true'));
-  const pick = id => { const c = routes()[Number(id)]; if (c) c.click(); };
-  const spk = $('cdSpk');
-  const tap = () => {
-    if (!routes().length || ($('outChips') && $('outChips').hidden)) { if ($('btnSound')) $('btnSound').click(); return; }
-    holdPickClose();
-    const p = document.createElement('div');
-    p.className = 'hold-pick';
-    p.setAttribute('role', 'listbox');
-    p.setAttribute('aria-label', 'Plays through');
-    items().forEach(it => {
-      const c = document.createElement('button');
-      c.className = 'hp-it' + (it.id === current() ? ' cur' : '');
-      c.setAttribute('role', 'option');
-      c.innerHTML = '<i></i><b></b>';
-      c.querySelector('i').textContent = it.face;
-      c.querySelector('b').textContent = it.name;
-      c.onclick = ev => { ev.stopPropagation(); holdPickClose(); pick(it.id); };
-      p.append(c);
-    });
-    document.body.append(p);
-    holdPanel = p;
-    const r = spk.getBoundingClientRect();
-    p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.right - p.offsetWidth)) + 'px';
-    p.style.top = Math.max(8, r.top - p.offsetHeight - 12) + 'px';
-  };
-  holdPick(spk, { label: 'Plays through', items, current, tap, pick: id => { if (routes().length) pick(id); else tap(); } });
-  /* Swipe up, or tap the arrow: every tool. */
+  holdPick($('cdSet'), {
+    label: 'Plays through', items, current,
+    tap: () => { if (typeof openSheet === 'function') openSheet(true); },
+    pick: id => { const c = routes()[Number(id)]; if (c) c.click(); else if ($('btnSound')) $('btnSound').click(); }
+  });
+  /* A swipe up on the bar (not on its keys): every tool. The centre button's
+     own gestures are in bindModes. */
   const deck = $('cleanDeck');
   let sy = null;
-  deck.addEventListener('pointerdown', e => { sy = e.target.closest('.cd-ptt, .cd-key, .cd-mode') ? null : e.clientY; });
+  deck.addEventListener('pointerdown', e => { sy = e.target.closest('.cd-talk, .cb2, .cd-nav') ? null : e.clientY; });
   deck.addEventListener('pointermove', e => { if (sy != null && sy - e.clientY > 40) { sy = null; setClean(false); } });
   ['pointerup', 'pointercancel'].forEach(t => deck.addEventListener(t, () => { sy = null; }));
-  $('cdUp').onclick = () => setClean(false);
   if ($('btnCleanBack')) $('btnCleanBack').onclick = () => setClean(true);
+  if ($('togLefty')) {
+    $('togLefty').setAttribute('aria-pressed', String(prefGet(LEFTY_KEY, '0') === '1'));
+    $('togLefty').onclick = () => {
+      const now = prefGet(LEFTY_KEY, '0') !== '1';
+      prefSet(LEFTY_KEY, now ? '1' : '0');
+      $('togLefty').setAttribute('aria-pressed', String(now));
+      paintLefty();
+    };
+  }
   document.addEventListener('girgir:channel', ev => {
     if (ev.detail && ev.detail.up) setClean(!fullCallPref());
     else setClean(false);
   });
 })();
+
+/* ----- The centre button's modes (owner, 2 December; step 3) -----
+   Each mode shows one of Pulse's panes on the calm screen, in its own
+   colour: Call (the voice picture), Text, Games, Music, Effects, Interpreter
+   (soon); Morse opens the Morse screen. Hold the centre: an arc of modes,
+   Call in the middle and biggest, the less used further out; slide and let
+   go, or tap one. Swipe the centre left or right: the next mode; down: Call;
+   up: the arc. A tap toggles the arc. "Follow what I do" (Settings, on by
+   default) lets messages, games and notes move the screen by themselves. */
+var CMODES = [
+  { id: 'interp', tab: 'interp', c: '#9be15d', label: 'INTERP', name: 'Interpreter', rank: 3 },
+  { id: 'fx', tab: 'fx', c: '#ff8a4c', label: 'FX', name: 'Effects', rank: 2 },
+  { id: 'chat', tab: 'chat', c: '#6aa8ff', label: 'TEXT', name: 'Text', rank: 1 },
+  { id: 'call', tab: 'voice', c: '#3ddcc4', label: 'CALL', name: 'Call', rank: 0 },
+  { id: 'games', tab: 'games', c: '#ff5fa2', label: 'GAMES', name: 'Games', rank: 1 },
+  { id: 'music', tab: 'music', c: '#b68cff', label: 'MUSIC', name: 'Music', rank: 2 },
+  { id: 'morse', tab: 'morse', c: '#f2a93b', label: 'MORSE', name: 'Morse', rank: 3 }
+];
+var cleanMode = 'call';
+function followOn() { return prefGet('girgir-follow', '1') === '1'; }
+function cmodeOfTab(tab) { const m = CMODES.find(x => x.tab === tab); return m ? m.id : null; }
+function paintMode() {
+  const m = CMODES.find(x => x.id === cleanMode) || CMODES[3];
+  const nav = $('cdNav');
+  if (!nav) return;
+  nav.style.setProperty('--mc', m.c);
+  const lbl = nav.querySelector('.cd-navlbl');
+  if (lbl) lbl.textContent = m.label;
+  nav.setAttribute('aria-label', 'Mode: ' + m.name + '. Hold or tap for every mode; swipe left or right for the next');
+  document.querySelectorAll('.cd-marks i').forEach((i, k) => i.classList.toggle('on', CMODES[k] && CMODES[k].id === m.id));
+  ui.views.live.dataset.cmode = m.id;
+}
+function setCleanMode(id, why) {
+  const m = CMODES.find(x => x.id === id);
+  if (!m) return;
+  if (id === 'morse') {
+    /* Morse has its own screen with the key. */
+    if (typeof cleanScreen !== 'undefined' && cleanScreen) setClean(false);
+    if (typeof openCallKeyer === 'function' && ui.callKeyer && ui.callKeyer.hidden) openCallKeyer(true, true);
+    return;
+  }
+  cleanMode = id;
+  stg.pinnedAt = Date.now();
+  stageShow(m.tab);
+  paintMode();
+  if (why !== 'auto') buzz(14);
+  glog('mode', id + (why ? ' (' + why + ')' : ''));
+}
+function fxPaint() {
+  const box = $('fxPane');
+  if (!box) return;
+  box.innerHTML = '';
+  VOICES.forEach(v => {
+    const b = document.createElement('button');
+    b.className = 'fx-chip' + (v.id === voice ? ' on' : '');
+    b.innerHTML = '<i></i><b></b>';
+    b.querySelector('i').textContent = v.face;
+    b.querySelector('b').textContent = v.name;
+    b.onclick = () => { setVoice(v.id); fxPaint(); };
+    box.append(b);
+  });
+  if (voice && voice !== 'off') {
+    const row = document.createElement('label');
+    row.className = 'fx-amt';
+    row.innerHTML = '<span>Strength</span><input type="range" min="0" max="100" step="5">';
+    const r = row.querySelector('input');
+    r.value = String(Math.round(voiceAmt(voice) * 100));
+    r.setAttribute('aria-label', 'Strength of the ' + voice + ' voice');
+    r.onchange = () => { setVoiceAmt(voice, Number(r.value) / 100); setVoice(voice); };
+    box.append(row);
+  }
+}
+function arcClose() {
+  const a = document.querySelector('.mode-arc');
+  if (!a) return false;
+  a.remove();
+  if (holdPanel === a) holdPanel = null;
+  return true;
+}
+function arcOpen() {
+  arcClose();
+  holdPickClose();
+  const nav = $('cdNav');
+  if (!nav) return null;
+  const r = nav.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  /* An arc high above the bar, wide enough that nothing overlaps. */
+  const R = Math.min(160, innerWidth * 0.40), RY = Math.min(150, innerHeight * 0.22), base = cy - 74;
+  const wrap = document.createElement('div');
+  wrap.className = 'mode-arc';
+  wrap.setAttribute('role', 'listbox');
+  wrap.setAttribute('aria-label', 'Modes');
+  CMODES.forEach((m, i) => {
+    const ang = Math.PI * (0.94 - (i / 6) * 0.88);
+    const x = Math.max(34, Math.min(innerWidth - 34, cx + Math.cos(ang) * R)), y = base - Math.sin(ang) * RY;
+    const size = Math.round([62, 52, 46, 42][m.rank] * Math.min(1, innerWidth / 390));
+    const b = document.createElement('button');
+    b.className = 'ma-it' + (m.id === cleanMode ? ' cur' : '');
+    b.dataset.id = m.id;
+    b.setAttribute('role', 'option');
+    b.style.cssText = 'left:' + x + 'px;top:' + y + 'px;--c:' + m.c + ';--s:' + size + 'px';
+    b.innerHTML = '<i></i><span></span>';
+    b.querySelector('span').textContent = m.label;
+    b.setAttribute('aria-label', m.name);
+    b.onclick = ev => { ev.stopPropagation(); arcClose(); setCleanMode(m.id, 'picked'); };
+    wrap.append(b);
+  });
+  const all = document.createElement('button');
+  all.className = 'ma-all';
+  all.textContent = 'ALL TOOLS';
+  all.style.cssText = 'left:' + cx + 'px;top:' + (base - RY - 66) + 'px';
+  all.onclick = ev => { ev.stopPropagation(); arcClose(); setClean(false); };
+  wrap.append(all);
+  wrap.addEventListener('click', ev => { if (ev.target === wrap) arcClose(); });
+  document.body.append(wrap);
+  holdPanel = wrap;
+  buzz(18);
+  return wrap;
+}
+(function bindModes() {
+  const nav = $('cdNav');
+  if (!nav) return;
+  let sx = 0, sy = 0, down = false, held = false, t = 0, hot = null;
+  const hit = e => {
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const it = el && el.closest ? el.closest('.ma-it') : null;
+    document.querySelectorAll('.ma-it').forEach(b => b.classList.toggle('hot', b === it));
+    if (it !== hot) { hot = it; if (it) buzz(6); }
+  };
+  nav.addEventListener('contextmenu', e => e.preventDefault());
+  nav.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { nav.setPointerCapture(e.pointerId); } catch (err) {}
+    down = true; held = false; hot = null; sx = e.clientX; sy = e.clientY;
+    clearTimeout(t);
+    t = setTimeout(() => { held = true; arcOpen(); }, 330);
+  });
+  nav.addEventListener('pointermove', e => {
+    if (!down) return;
+    if (held) { hit(e); return; }
+    if (Math.hypot(e.clientX - sx, e.clientY - sy) > 24) clearTimeout(t);
+  });
+  const up = e => {
+    if (!down) return;
+    down = false;
+    clearTimeout(t);
+    if (held) {
+      if (hot) { const id = hot.dataset.id; arcClose(); setCleanMode(id, 'picked'); }
+      return; /* let go on nothing: the arc stays for a tap */
+    }
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.hypot(dx, dy) < 24) { if (!arcClose()) arcOpen(); return; }
+    if (Math.abs(dx) > Math.abs(dy)) {
+      const i = CMODES.findIndex(m => m.id === cleanMode);
+      let j = i + (dx > 0 ? 1 : -1);
+      if (CMODES[j] && CMODES[j].id === 'morse') j += dx > 0 ? 1 : -1;
+      if (CMODES[j]) setCleanMode(CMODES[j].id, 'swipe');
+    } else if (dy > 0) setCleanMode('call', 'swipe');
+    else arcOpen();
+  };
+  nav.addEventListener('pointerup', up);
+  nav.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
+  if ($('togFollow')) {
+    $('togFollow').setAttribute('aria-pressed', String(followOn()));
+    $('togFollow').onclick = () => {
+      const now = !followOn();
+      prefSet('girgir-follow', now ? '1' : '0');
+      $('togFollow').setAttribute('aria-pressed', String(now));
+    };
+  }
+  document.addEventListener('girgir:channel', ev => { if (ev.detail && ev.detail.up) { cleanMode = 'call'; paintMode(); } else arcClose(); });
+  paintMode();
+})();
+
+/* ----- Each mode's own screen (owner, 2 December; step 4) -----
+   Text: the search hides behind a magnifier and opens when pressed; while
+   typing, the bar is a slim strip above the keyboard (End · Done · TALK).
+   Music: a pad of six notes (higher is higher) and the instruments.
+   Effects: the voices and the strength of the chosen one. Games: the
+   buzzer and the answers as one big square pad (CSS). */
+var chatQuery = '';
+(function bindModeScreens() {
+  const find = $('chatFind'), q = $('chatQ'), head = $('chatHead');
+  if (find && q) {
+    const open = on => {
+      q.hidden = !on;
+      head.classList.toggle('searching', on);
+      find.setAttribute('aria-expanded', String(on));
+      if (on) q.focus();
+      else { q.value = ''; if (chatQuery) { chatQuery = ''; renderChat(); } }
+    };
+    find.onclick = () => open(q.hidden);
+    q.addEventListener('input', () => { chatQuery = q.value.trim().toLowerCase(); renderChat(); });
+    q.addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
+    q.addEventListener('blur', () => { if (!q.value.trim()) setTimeout(() => { if (document.activeElement !== q) open(false); }, 150); });
+  }
+  if ($('cdDone')) $('cdDone').onclick = () => { const i = $('chatIn'); if (i) i.blur(); };
+  const pad = $('musicPad');
+  if (pad) {
+    for (let n = 5; n >= 0; n--) {
+      const z = document.createElement('i');
+      z.dataset.n = String(n);
+      pad.append(z);
+    }
+    pad.addEventListener('contextmenu', e => e.preventDefault());
+    pad.addEventListener('pointerdown', e => {
+      const z = e.target.closest && e.target.closest('i');
+      if (!z) return;
+      e.preventDefault();
+      try { pad.setPointerCapture(e.pointerId); } catch (err) {}
+      if (pingKind === 'ping') { setPingKind('piano'); musicInsts(); }
+      z.classList.add('down');
+      padStrike('m' + e.pointerId, Number(z.dataset.n), e.clientX, e.clientY);
+      const off = () => { z.classList.remove('down'); padRelease('m' + e.pointerId); pad.removeEventListener('pointerup', off); pad.removeEventListener('pointercancel', off); };
+      pad.addEventListener('pointerup', off);
+      pad.addEventListener('pointercancel', off);
+    });
+  }
+  setTimeout(musicInsts, 0); /* PING_KINDS is defined further down */
+})();
+function musicInsts() {
+  const box = $('musicInsts'), pad = $('musicPad');
+  if (!box) return;
+  box.innerHTML = '';
+  PING_KINDS.filter(k => k.id !== 'ping').forEach(k => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mi-chip' + (k.id === pingKind ? ' on' : '');
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(k.id === pingKind));
+    b.textContent = (k.face || '') + ' ' + (k.name || k.id);
+    b.onclick = () => { setPingKind(k.id); musicInsts(); };
+    box.append(b);
+  });
+  if (pad) pad.dataset.kind = pingKind;
+}
 
 /* Data saver (owner, 1 December): the voice at about half the data (20 kbps
    while talking instead of up to 40), a little less clear; applied to every
@@ -7308,7 +7548,11 @@ const stg = { tab: '', pinnedAt: 0, frames: [], voiceRaf: 0, quietSince: 0, note
 function stageEl(q) { return document.querySelector(q); }
 function stageShow(tab, auto) {
   if (!$('stage')) return;
-  if (typeof cleanOn !== 'undefined' && cleanOn) { if (auto) return; tab = 'voice'; }
+  if (typeof cleanScreen !== 'undefined' && cleanScreen) {
+    if (auto && !followOn()) return;
+    if (!cmodeOfTab(tab) || tab === 'morse') tab = auto ? null : 'voice';
+    if (!tab) return;
+  }
   if (ui.views.live.classList.contains('morse-on')) tab = 'morse';
   if (auto && stg.tab && stg.tab !== tab && Date.now() - stg.pinnedAt < STAGE_PIN_MS) return;
   stg.tab = tab;
@@ -7323,6 +7567,9 @@ function stageShow(tab, auto) {
   if (tab === 'games' && typeof gameRender === 'function') gameRender();
   if ($('stageTitle')) $('stageTitle').textContent = 'PULSE \u00b7 ' + (STAGE_TITLES[tab] || '').toUpperCase() + (saverOn ? ' \u00b7 SAVER' : '');
   if (tab === 'music') stageMusicKick();
+  if (tab === 'fx') fxPaint();
+  if (tab === 'music' && typeof musicInsts === 'function') musicInsts();
+  if (typeof cleanScreen !== 'undefined' && cleanScreen && cmodeOfTab(tab) && cleanMode !== cmodeOfTab(tab)) { cleanMode = cmodeOfTab(tab); paintMode(); }
 }
 document.querySelectorAll('.st-tab').forEach(b => {
   b.onclick = () => { stg.pinnedAt = Date.now(); stageShow(b.dataset.tab); };
@@ -7609,7 +7856,7 @@ document.addEventListener('girgir:channel', ev => {
 });
 
 /* ----- Pulse: chat, photos / videos / voice notes, recording ----- */
-const STAGE_TITLES = { voice: 'Voices', morse: 'Morse', chat: 'Chat', clips: 'Clips', music: 'Music', games: 'Games' };
+const STAGE_TITLES = { voice: 'Voices', morse: 'Morse', chat: 'Chat', clips: 'Clips', music: 'Music', games: 'Games', fx: 'Effects', interp: 'Interpreter' };
 
 /* ----- Games in Pulse (Wi-Fi 0.99, 5G 0.46) -----
    Whoever starts a game is its host: their phone decides who was first.
@@ -7901,7 +8148,9 @@ function renderChat() {
      and a small time at the end, never a line of its own. */
   const tm = it => mk('time', 'st-time', chatClock(it.at));
   const shown = chatFilter === 'all' ? stg.chat : stg.chat.filter(it => chatKinds(it).includes(chatFilter));
-  shown.forEach(it => {
+  const qy = typeof chatQuery === 'string' ? chatQuery : '';
+  const found = qy ? shown.filter(it => [it.s, it.who, it.kind, it.name].some(v => v && String(v).toLowerCase().includes(qy))) : shown;
+  found.forEach(it => {
     if (it.type === 'text') {
       const row = mk('div', 'st-msg' + (it.me ? ' me' : ''));
       if (!it.me) row.append(mk('b', null, it.who));
