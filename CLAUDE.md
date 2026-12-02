@@ -217,7 +217,7 @@ Rules between them:
   30 s gives "No answer" (Call again / OK) and hangs up. No address yet →
   just links up with a note. A 410 from the Worker removes that address.
   `pingFriend` sends `ping`. Incoming (`girgir:push`, tag → friend with
-  `friendByTag`): on screen, `ring` shows "Bob is calling" (Accept / Decline,
+  `friendByWakeTag`): on screen, `ring` shows "Bob is calling" (Accept / Decline,
   Decline after the rest of 30 s, `ringIn`) with `playPing(2)` for now;
   Accept = `groupUse`; Decline sends `cancel` back ("Bob can't talk now" on
   the caller). From a tapped notification (`opened`) a ring under 30 s old
@@ -294,6 +294,26 @@ Rules between them:
   without the sensor). To check on a real phone: that the page is not paused
   while the screen is dark (the microphone must stay), and the WebView's own
   route changes do not fight it (`commChanged` now follows `effective()`).
+- **Call screen, step 1 built: the channel band (both pages; beta).** On
+  the voice screen there is no top bar (`body[data-view="live"]:has(#viewLive:
+  not(.morse-on)) > .bar` hidden; the Morse screen keeps it for keying help).
+  `.people-box` is the band: `.band-bg` (waves `i` ×3, sweep `b`, texture
+  `::before` by `data-tex` grid / dots / lines / plain), `#chanTab` on its top
+  edge (`#chanName`, `#chanSub`). `paintBand()` runs from every `setPill` and
+  each `renderGroup`: name (group name, the friend's name, else CHANNEL), sub
+  (GROUP · N / 1-ON-1 / LINKED, plus the network badge; not linked: the pill's
+  word, e.g. WAITING, RELINKING), colours `--bc1`/`--bc2` from the group's
+  card colour (`BAND_PAIRS`, `BAND_OF_COLOR` also maps the old colours;
+  default teal, friends amber), `.band-off` when not linked (grey, dashed,
+  still). Waves are slow and faint, livelier while anyone talks (CSS
+  `:has(.pp.talking)`); none with the battery saver or reduced motion. Tab tap:
+  the group card (`openGroupSheet`), else Relink, else call help. Group card:
+  the band's palette as two-tone swatches (`GROUP_COLORS` replaced), Texture
+  (`grpTex`, `GROUP_TEX`, saved as `g.tex`, phone only), and "🔄 Relink now"
+  (`#btnGrpRelink`, only in a call with that group). Tested with two phones at
+  412 × 800 and 360 × 690: no bar, no scrolling or overflow, talking → livelier
+  waves, violet + dots from the card, alone → still and grey; No internet page
+  shows CHANNEL · WAITING / LINKED.
 - **New call bar and channel band (owner, 2 December; PROTOTYPE, not built):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by
@@ -361,7 +381,10 @@ Rules between them:
   before 0.97 a rebuild after the fallback sent silence until a restart.
 
 - **Name clashes** in the one-closure `app.js` files: `playNote` (ping
-  tones), `localOnly(sdp)`, and the CSS class `.pop` (the pop-up card).
+  tones), `localOnly(sdp)`, and the CSS class `.pop` (the pop-up card), and
+  `friendByTag(ft)` (friends by their phone tag; the wake-up lookup is
+  `friendByWakeTag`). A second `function` of the same name silently replaces
+  the first: 1.01 shipped with Add friend broken this way.
   Grep a name before using it.
 - **Both `app.js` files share most code byte for byte.** Patch them with the
   same exact-string replacements and check each count is 1 in both; the

@@ -3329,3 +3329,75 @@ body[data-view="setup"], body:not([data-view]) { grid-template-rows: minmax(0, 1
 #viewSetup .tools .tool { flex-direction: column; gap: 3px; height: 52px; padding: 0 4px; white-space: nowrap; }
 #viewSetup .tools .tool span { font-size: 11px; }
 @media (max-width: 380px) { #viewSetup .mswitch .msw small { display: none; } }
+
+/* ---- The channel band (owner, 2 December) ----
+   No top bar on the voice screen: the circles sit in a band carrying the
+   channel's name on its top edge, in the channel's own colours (--bc1,
+   --bc2) and texture (data-tex). Linked: slow, faint waves and a light
+   sweep, livelier while someone talks; not linked: grey, still, dashed. */
+body[data-view="live"]:has(#viewLive:not(.morse-on)) > .bar { display: none; }
+body[data-view="live"]:has(#viewLive:not(.morse-on)) { grid-template-rows: minmax(0, 1fr); }
+#viewLive .people-box { --bc1: #3ddcc4; --bc2: #2a8fd8; isolation: isolate; }
+#viewLive:not(.morse-on) .people-box {
+  height: 94px; box-sizing: border-box; margin-top: 14px; padding: 14px 4px 2px; border-radius: 22px;
+  border: 1px solid color-mix(in srgb, var(--bc1) 34%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--bc1) 10%, transparent), inset 0 0 22px color-mix(in srgb, var(--bc1) 7%, transparent);
+  transition: box-shadow .5s, border-color .5s;
+}
+#viewLive.clean:not(.morse-on) .people-box { background: none; border: 1px solid color-mix(in srgb, var(--bc1) 34%, transparent); border-radius: 22px; }
+#viewLive .band-bg { display: none; }
+#viewLive:not(.morse-on) .band-bg {
+  display: block; position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; pointer-events: none;
+  background:
+    radial-gradient(90% 120% at 50% 115%, color-mix(in srgb, var(--bc1) 17%, transparent), transparent 70%),
+    linear-gradient(115deg, color-mix(in srgb, var(--bc1) 11%, transparent), color-mix(in srgb, var(--bc2) 8%, transparent) 60%, transparent),
+    #0a0f11;
+}
+#viewLive .people-box[data-tex="grid"] .band-bg::before,
+#viewLive .people-box[data-tex="dots"] .band-bg::before,
+#viewLive .people-box[data-tex="lines"] .band-bg::before { content: ''; position: absolute; inset: 0; opacity: 0.5; }
+#viewLive .people-box[data-tex="grid"] .band-bg::before {
+  background: linear-gradient(color-mix(in srgb, var(--bc1) 16%, transparent) 1px, transparent 1px) 0 0 / 18px 18px,
+    linear-gradient(90deg, color-mix(in srgb, var(--bc1) 16%, transparent) 1px, transparent 1px) 0 0 / 18px 18px;
+}
+#viewLive .people-box[data-tex="dots"] .band-bg::before { background: radial-gradient(color-mix(in srgb, var(--bc1) 35%, transparent) 1.2px, transparent 1.6px) 0 0 / 14px 14px; }
+#viewLive .people-box[data-tex="lines"] .band-bg::before { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--bc1) 14%, transparent) 0 1px, transparent 1px 11px); }
+#viewLive .band-bg i {
+  position: absolute; left: 50%; top: 55%; width: 240px; height: 96px; margin: -48px 0 0 -120px; border-radius: 50%;
+  border: 1.5px solid var(--bc1); opacity: 0; animation: bandWaveSoft 7s ease-out infinite;
+}
+#viewLive .band-bg i:nth-child(2) { animation-delay: 2.3s; }
+#viewLive .band-bg i:nth-child(3) { animation-delay: 4.6s; }
+#viewLive .band-bg b {
+  position: absolute; top: 0; bottom: 0; left: -40%; width: 40%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bc1) 9%, transparent), transparent);
+  animation: bandSweep 6s linear infinite;
+}
+#viewLive .people-box:has(.pp.talking) .band-bg i { animation: bandWave 2.4s ease-out infinite; }
+#viewLive .people-box:has(.pp.talking) .band-bg i:nth-child(2) { animation-delay: .8s; }
+#viewLive .people-box:has(.pp.talking) .band-bg i:nth-child(3) { animation-delay: 1.6s; }
+#viewLive:not(.morse-on) .people-box:has(.pp.talking) { box-shadow: 0 0 28px color-mix(in srgb, var(--bc1) 22%, transparent), inset 0 0 22px color-mix(in srgb, var(--bc1) 10%, transparent); }
+@keyframes bandWaveSoft { 0% { transform: scale(0.3); opacity: 0; } 25% { opacity: 0.18; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes bandWave { 0% { transform: scale(0.25); opacity: 0; } 15% { opacity: 0.5; } 100% { transform: scale(1.9); opacity: 0; } }
+@keyframes bandSweep { to { left: 120%; } }
+#viewLive .people-box.band-off { border-style: dashed; border-color: #2a3639; box-shadow: none; }
+#viewLive .people-box.band-off .band-bg { filter: saturate(0.15) brightness(0.8); }
+#viewLive .people-box.band-off .band-bg i, #viewLive .people-box.band-off .band-bg b { display: none; }
+#viewLive .people-box.band-off .group-row { opacity: 0.6; }
+body.saver #viewLive .band-bg i, body.saver #viewLive .band-bg b { animation: none; display: none; }
+@media (prefers-reduced-motion: reduce) { #viewLive .band-bg i, #viewLive .band-bg b { animation: none; display: none; } }
+#viewLive .chan-tab { display: none; }
+#viewLive:not(.morse-on) .chan-tab {
+  position: absolute; z-index: 3; top: -12px; left: 16px; max-width: calc(100% - 32px); height: 24px; box-sizing: border-box;
+  display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 12px; cursor: pointer;
+  background: var(--bg, #070a0d); border: 1px solid color-mix(in srgb, var(--bc1) 47%, transparent); color: var(--bc1);
+  font: 700 10.5px/1 var(--mono); letter-spacing: 0.14em; white-space: nowrap; overflow: hidden;
+}
+#viewLive .chan-tab .ct-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--bc1); box-shadow: 0 0 8px var(--bc1); animation: bandBeat 1.6s ease-in-out infinite; }
+#viewLive .chan-tab .ct-name { overflow: hidden; text-overflow: ellipsis; }
+#viewLive .chan-tab .ct-sub { opacity: 0.65; flex: none; }
+#viewLive .chan-tab .ct-sub:not(:empty)::before { content: '\00b7  '; }
+#viewLive .people-box.band-off .chan-tab { color: #7a8c8a; border-color: #2a3639; }
+#viewLive .people-box.band-off .chan-tab .ct-dot { background: #4a585b; box-shadow: none; animation: none; }
+@keyframes bandBeat { 50% { transform: scale(0.6); opacity: 0.5; } }
+#viewLive.clean .people-box.band-off, #viewLive .people-box.band-off { border: 1px dashed #2a3639; box-shadow: none; }
