@@ -306,6 +306,7 @@ function goBack() {
   if (v === 'landing' && ui.btnLandHome) { ui.btnLandHome.click(); return true; }
   if (v === 'live' && adding) { cancelAdd(); return true; }
   /* Back from Morse on the clean screen: the Call mode. */
+  if (v === 'live' && typeof fxOpen !== 'undefined' && fxOpen) { fxToggle(false); return true; }
   if (v === 'live' && typeof cleanScreen !== 'undefined' && cleanScreen && ui.views.live.classList.contains('morse-on')) { setCleanMode('call'); return true; }
   /* In a call, Back from the full tools goes to the clean screen first. */
   if (v === 'live' && channelUp && typeof cleanScreen !== 'undefined' && !cleanScreen && !ui.views.live.classList.contains('morse-on') && !fullCallPref()) { setClean(true); return true; }
@@ -1667,16 +1668,18 @@ async function fxCheck() {
   else if (batt && batt.lvl <= 20 && !batt.chg) why = 'low battery';
   else if (loadLevel >= 2) why = 'phone busy';
   else if (weakNow) why = 'weak connection';
+  if (why && why !== 'new voice engine' && fxForce) why = '';
   if (why) { fxGood = 0; if (++fxBad < 2 && !fxBlock) return; }
   else { fxBad = 0; if (fxBlock && ++fxGood < 3) return; }
   if (why === fxBlock) return;
   glog('effects', why ? 'voice effect paused: ' + why : 'voice effect back');
   fxBlock = why;
+  if (typeof fxOpen !== 'undefined' && fxOpen) fxPaint();
   document.body.classList.toggle('fx-block', !!why);
   setVoice(voice);
   if (typeof sendProfileSoon === 'function') sendProfileSoon();
 }
-function fxReset() { voiceBufDeep = false; fxBlock = ''; fxBad = fxGood = 0; document.body.classList.remove('fx-block'); loadLevel = 0; loadLag = 0; paintLoad(); }
+function fxReset() { fxForce = false; voiceBufDeep = false; fxBlock = ''; fxBad = fxGood = 0; document.body.classList.remove('fx-block'); loadLevel = 0; loadLag = 0; paintLoad(); }
 
 /* ----- The load light (1.00 / 0.47) -----
    How hard this phone is working to keep the call going, as a traffic
@@ -2189,8 +2192,7 @@ paintLefty();
    default) lets messages, games and notes move the screen by themselves. */
 var CMODES = [
   { id: 'interp', tab: 'interp', c: '#9be15d', label: 'INTERP', name: 'Interpreter', rank: 3 },
-  { id: 'fx', tab: 'fx', c: '#ff8a4c', label: 'FX', name: 'Effects', rank: 2 },
-  { id: 'chat', tab: 'chat', c: '#6aa8ff', label: 'TEXT', name: 'Text', rank: 1 },
+  { id: 'chat', tab: 'chat', c: '#6aa8ff', label: 'TEXT', name: 'Text', rank: 2 },
   { id: 'call', tab: 'voice', c: '#3ddcc4', label: 'CALL', name: 'Call', rank: 0 },
   { id: 'games', tab: 'games', c: '#ff5fa2', label: 'GAMES', name: 'Games', rank: 1 },
   { id: 'music', tab: 'music', c: '#b68cff', label: 'MUSIC', name: 'Music', rank: 2 },
@@ -2200,13 +2202,15 @@ var cleanMode = 'call';
 function followOn() { return prefGet('girgir-follow', '1') === '1'; }
 function cmodeOfTab(tab) { const m = CMODES.find(x => x.tab === tab); return m ? m.id : null; }
 function paintMode() {
-  const m = CMODES.find(x => x.id === cleanMode) || CMODES[3];
+  const m = CMODES.find(x => x.id === cleanMode) || CMODES.find(x => x.id === 'call');
   const nav = $('cdNav');
   if (!nav) return;
   nav.style.setProperty('--mc', m.c);
   const lbl = nav.querySelector('.cd-navlbl');
   const tools = !cleanScreen && !ui.views.live.classList.contains('morse-on');
-  if (lbl) lbl.textContent = tools ? 'TOOLS' : m.label;
+  const fx = !tools && fxOpen && m.id === 'call';
+  if (lbl) lbl.textContent = tools ? 'TOOLS' : fx ? 'FX' : m.label;
+  nav.classList.toggle('fx', fx);
   nav.classList.toggle('tools', tools);
   nav.setAttribute('aria-label', 'Mode: ' + m.name + '. Hold or tap for every mode; swipe left or right for the next');
   document.querySelectorAll('.cd-marks i').forEach((i, k) => i.classList.toggle('on', CMODES[k] && CMODES[k].id === m.id));
@@ -2215,6 +2219,7 @@ function paintMode() {
 function setCleanMode(id, why) {
   const m = CMODES.find(x => x.id === id);
   if (!m) return;
+  fxOpen = false;
   /* From all the tools, picking a mode goes back to the call screen. */
   if (!cleanScreen && why !== 'auto' && typeof setClean === 'function') setClean(true);
   if (id === 'morse') {
@@ -2235,10 +2240,36 @@ function setCleanMode(id, why) {
   if (why !== 'auto') buzz(14);
   glog('mode', id + (why ? ' (' + why + ')' : ''));
 }
+var fxOpen = false, fxForce = false;
+/* Effects under Call: open or close the effects over the call picture. */
+function fxToggle(on) {
+  on = on === undefined ? !fxOpen : !!on;
+  if (on === fxOpen) return;
+  fxOpen = on;
+  stg.pinnedAt = Date.now();
+  stageShow(on ? 'fx' : 'voice');
+  paintMode();
+  buzz(12);
+  glog('mode', on ? 'effects opened' : 'effects closed');
+}
 function fxPaint() {
   const box = $('fxPane');
   if (!box) return;
   box.innerHTML = '';
+  /* Say why an effect is not heard, instead of chips that seem dead. */
+  if (fxBlock && voice && voice !== 'off') {
+    const n = document.createElement('div');
+    n.className = 'fx-note';
+    n.innerHTML = '<span></span>';
+    n.querySelector('span').textContent = 'Paused (' + fxBlock + '): your voice goes out plain.';
+    if (fxBlock !== 'new voice engine') {
+      const go = document.createElement('button');
+      go.textContent = 'Use anyway';
+      go.onclick = () => { fxForce = true; fxBlock = ''; fxBad = fxGood = 0; document.body.classList.remove('fx-block'); glog('effects', 'used anyway'); setVoice(voice); fxPaint(); };
+      n.append(go);
+    }
+    box.append(n);
+  }
   VOICES.forEach(v => {
     const b = document.createElement('button');
     b.className = 'fx-chip' + (v.id === voice ? ' on' : '');
@@ -2285,7 +2316,7 @@ function arcOpen() {
   wrap.dataset.at = Date.now();
   let top = cy;
   CMODES.forEach((m, i) => {
-    const deg = -76 + i * 25.3, a = deg * Math.PI / 180;
+    const deg = -76 + i * (152 / (CMODES.length - 1)), a = deg * Math.PI / 180;
     const L = Math.round([128, 112, 98, 86][m.rank] * k);
     const ray = document.createElement('div');
     ray.className = 'ma-ray' + (m.id === cleanMode ? ' cur' : '');
@@ -2294,21 +2325,22 @@ function arcOpen() {
     ray.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;transform:rotate(' + deg + 'deg);--c:' + m.c + ';--r0:' + r0 + 'px;--L:' + L + 'px;--d:' + (Math.abs(i - 3) * 22) + 'ms';
     ray.innerHTML = '<i></i>';
     wrap.append(ray);
-    const R = r0 + L + 12;
-    const x = Math.max(32, Math.min(innerWidth - 32, cx + Math.sin(a) * R)), y = cy - Math.cos(a) * R - 8;
+    /* The line ends in a flat line under its word (owner). */
+    const R = r0 + L;
+    const x = Math.max(36, Math.min(innerWidth - 36, cx + Math.sin(a) * R)), y = cy - Math.cos(a) * R + 2;
     top = Math.min(top, y);
     const b = document.createElement('button');
     b.className = 'ma-it' + (m.id === cleanMode ? ' cur' : '');
     b.dataset.id = m.id;
     b.setAttribute('role', 'option');
     b.style.cssText = 'left:' + x + 'px;top:' + y + 'px;--c:' + m.c + ';--d:' + (Math.abs(i - 3) * 22 + 60) + 'ms';
-    b.innerHTML = '<span></span>';
+    b.innerHTML = '<span></span><i></i>';
     b.querySelector('span').textContent = m.label;
     b.setAttribute('aria-label', m.name);
     b.onclick = ev => { ev.stopPropagation(); arcClose(); setCleanMode(m.id, 'picked'); };
     wrap.append(b);
   });
-  const cm = CMODES.find(x => x.id === cleanMode) || CMODES[3];
+  const cm = CMODES.find(x => x.id === cleanMode) || CMODES.find(x => x.id === 'call');
   const hub = document.createElement('div');
   hub.className = 'ma-hub';
   hub.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;width:' + r.width + 'px;height:' + r.height + 'px;--c:' + cm.c;
@@ -2318,7 +2350,7 @@ function arcOpen() {
   const all = document.createElement('button');
   all.className = 'ma-all';
   all.textContent = cleanScreen ? 'ALL TOOLS' : 'CALL SCREEN';
-  all.style.cssText = 'left:' + cx + 'px;top:' + Math.max(24, top - 40) + 'px';
+  all.style.cssText = 'left:' + cx + 'px;top:' + Math.max(24, top - 62) + 'px';
   all.onclick = ev => { ev.stopPropagation(); arcClose(); if (cleanScreen) setClean(false); else { setClean(true); setCleanMode(cleanMode === 'morse' ? 'morse' : 'call', 'picked'); } };
   wrap.append(all);
   /* A finger's tap ends with a click on whatever is under it, which is now
@@ -2381,7 +2413,7 @@ function arcAim(x, y) {
       let j = i + (dx > 0 ? 1 : -1);
       if (CMODES[j] && CMODES[j].id === 'morse') j += dx > 0 ? 1 : -1;
       if (CMODES[j]) setCleanMode(CMODES[j].id, 'swipe');
-    } else if (dy > 0) setCleanMode('call', 'swipe');
+    } else if (dy > 0) { if (cleanMode === 'call' && cleanScreen) fxToggle(); else setCleanMode('call', 'swipe'); }
     else arcOpen();
   };
   nav.addEventListener('pointerup', up);
@@ -2394,7 +2426,25 @@ function arcAim(x, y) {
       $('togFollow').setAttribute('aria-pressed', String(now));
     };
   }
-  document.addEventListener('girgir:channel', ev => { if (ev.detail && ev.detail.up) { cleanMode = 'call'; paintMode(); } else arcClose(); });
+  document.addEventListener('girgir:channel', ev => { if (ev.detail && ev.detail.up) { cleanMode = 'call'; fxOpen = false; paintMode(); } else arcClose(); });
+  document.querySelectorAll('.cd-marks').forEach(box => {
+    box.style.setProperty('--st', (152 / (CMODES.length - 1)) + 'deg');
+    box.innerHTML = CMODES.map((m, k) => '<i style="--m:' + k + ';--c:' + m.c + '"></i>').join('');
+  });
+  /* Effects live under Call (owner): a swipe down on the call picture opens
+     them, a swipe up closes them. */
+  const st = $('stage');
+  if (st) {
+    let y0 = null, x0 = 0;
+    st.addEventListener('pointerdown', e => { y0 = cleanScreen && cleanMode === 'call' ? e.clientY : null; x0 = e.clientX; });
+    st.addEventListener('pointerup', e => {
+      if (y0 === null) return;
+      const dy = e.clientY - y0, dx = e.clientX - x0; y0 = null;
+      if (Math.abs(dy) < 50 || Math.abs(dx) > Math.abs(dy)) return;
+      if (dy > 0 && !fxOpen) fxToggle(true);
+      else if (dy < 0 && fxOpen) fxToggle(false);
+    });
+  }
   paintMode();
 })();
 
@@ -7605,7 +7655,7 @@ function stageShow(tab, auto) {
   if (!$('stage')) return;
   if (typeof cleanScreen !== 'undefined' && cleanScreen) {
     if (auto && !followOn()) return;
-    if (!cmodeOfTab(tab) || tab === 'morse') tab = auto ? null : 'voice';
+    if ((!cmodeOfTab(tab) && !(tab === 'fx' && !auto)) || tab === 'morse') tab = auto ? null : 'voice';
     if (!tab) return;
   }
   if (ui.views.live.classList.contains('morse-on')) tab = 'morse';
@@ -7623,6 +7673,7 @@ function stageShow(tab, auto) {
   if ($('stageTitle')) $('stageTitle').textContent = 'PULSE \u00b7 ' + (STAGE_TITLES[tab] || '').toUpperCase() + (saverOn ? ' \u00b7 SAVER' : '');
   if (tab === 'music') stageMusicKick();
   if (tab === 'fx') fxPaint();
+  else if (typeof fxOpen !== 'undefined' && fxOpen) { fxOpen = false; paintMode(); }
   if (tab === 'music' && typeof musicInsts === 'function') musicInsts();
   if (typeof cleanScreen !== 'undefined' && cleanScreen && cmodeOfTab(tab) && cleanMode !== cmodeOfTab(tab)) { cleanMode = cmodeOfTab(tab); paintMode(); }
 }

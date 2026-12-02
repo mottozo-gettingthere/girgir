@@ -404,6 +404,25 @@ Rules between them:
   14°, once 40 px off the button), or on a word. Tested with touch: tap opens
   it on Call and Morse, hold-slide from Morse to Text, all the tools → Morse,
   Back; no overlap or overflow at 412, 360, 320 wide.
+- **Effects under Call, lines with a flat end (owner, 2 December, after 1.05;
+  not released):** FX is no longer a mode (`CMODES` has six: interp, chat,
+  call, games, music, morse; the marks round the centre are drawn from
+  `CMODES` with `--st` = 152° / (n − 1)). In Call, a swipe down on the centre
+  button or on the call picture opens the effects (`fxToggle`, `fxOpen`; the
+  centre says FX in orange); swipe up, a swipe down on the centre again, Back,
+  or any other mode closes them. `stageShow` on the call screen now lets the
+  'fx' pane through when not automatic (it turned every non-mode tab into the
+  voice pane). The call picture has `touch-action: none` in Call (the canvas
+  sent pointercancel otherwise). **Why FX "did nothing":** `fxCheck` pauses
+  effects silently (battery saver after 10 minutes in a call, ≤ 20% battery,
+  a busy phone, a weak link), and the call screen hid the voice button's
+  pause mark; now the FX pane says "Paused (reason)" with **Use anyway**
+  (`fxForce`, for this call; not for the new voice engine). Arc: each line
+  ends at the middle of a short flat bar under its word (`.ma-it` anchored at
+  its bottom centre, `translate(-50%, -100%)`, span then `i`). Tested with
+  touch: swipe down on the centre and the picture, swipe up, Back, a voice
+  picked, the paused note and Use anyway, the arc's six words with no overlap
+  at 412 and 360 wide, Morse in and out.
 - **New call bar and channel band (owner, 2 December; PROTOTYPE, not built):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by
