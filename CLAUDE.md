@@ -281,6 +281,19 @@ Rules between them:
   Under 640 px tall the text line and mode subtitles hide. Measured with no
   scrolling or sideways overflow at 412 × 800, 360 × 690, 320 × 568, both
   pages, 5 groups and 7 friends. CSS at the end of `styles.css` / `cell.css`.
+- **Raise to ear (owner, 2 December; ON by default, unlike the other on-phone
+  tools; not released, compiles):** `AudioRoutePlugin` watches the proximity
+  sensor only while a call is up (`earWatch`) and the switch is on (`ear({on})`,
+  SharedPreferences `girgir_audio` "ear", default true): near (under 5 cm,
+  250 ms settle; away 400 ms) with no Bluetooth / wired / USB headset and the
+  earpiece not already chosen → the route in force (`effective()`) is the
+  earpiece and a `PROXIMITY_SCREEN_OFF_WAKE_LOCK` darkens the screen; away →
+  back to the chosen route (Auto → `backToAuto`). A headset arriving ends it.
+  Event `ear` {near}. Settings switch `#togEar` "👂 Raise to ear" in
+  `native.js` (`girgir-ear`, '0' = off, in `SHARED_KEEP_KEYS`; hidden on phones
+  without the sensor). To check on a real phone: that the page is not paused
+  while the screen is dark (the microphone must stay), and the WebView's own
+  route changes do not fight it (`commChanged` now follows `effective()`).
 - **New call bar and channel band (owner, 2 December; PROTOTYPE, not built):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by

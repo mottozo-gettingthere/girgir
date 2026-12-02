@@ -402,6 +402,10 @@
     } catch (e) {}
   }
 
+  /* Raise to ear: on unless switched off (girgir-ear '0'). */
+  const earWanted = () => { try { return localStorage.getItem('girgir-ear') !== '0'; } catch (e) { return true; } };
+  if (android) call('AudioRoute', 'ear', { on: earWanted() }).catch(() => {});
+
   /* Settings, "Talk without opening Girgir" (Android app only). */
   function pttSettings() {
     const card = document.querySelector('#sheet .sheet-card');
@@ -421,6 +425,9 @@
       '<button class="sw" id="togNativeVoice" aria-pressed="false" hidden><span class="sw-text">' +
       '<b>\u{1F9EA} New voice engine (test)</b><span>The voice runs in the app itself: it keeps working with the screen off and uses the phone\u2019s own echo and noise cleaning. Voice effects pause while it is on. Girgir restarts the page to switch.</span>' +
       '<i id="nativeVoiceNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>' +
+      '<button class="sw" id="togEar" aria-pressed="true"><span class="sw-text">' +
+      '<b>\u{1F442} Raise to ear</b><span>In a call, hold the phone to your ear: the sound moves to the earpiece and the screen goes dark. Move it away and it plays out loud again. Not with a headset or Bluetooth.</span>' +
+      '<i id="earNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>' +
       '<button class="sw" id="togBeta" aria-pressed="false"><span class="sw-text">' +
       '<b>\u{1F9EA} Beta updates</b><span>Get new GirGir builds before everyone else, to try them early. They may have bugs. Off: only stable updates.</span>' +
       '<i id="betaNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>';
@@ -469,6 +476,20 @@
     render();
 
     /* The new voice engine (test, 1.00 / 0.47): shown when the app has it. */
+    const ear = box.querySelector('#togEar'), earNote = box.querySelector('#earNote');
+    if (ear) {
+      const paintEar = r => {
+        const on = earWanted();
+        ear.setAttribute('aria-pressed', String(on));
+        if (r && r.sensor === false) { ear.hidden = true; return; }
+        earNote.textContent = '';
+      };
+      ear.onclick = () => {
+        try { localStorage.setItem('girgir-ear', earWanted() ? '0' : '1'); } catch (e) {}
+        call('AudioRoute', 'ear', { on: earWanted() }).then(paintEar, () => paintEar());
+      };
+      call('AudioRoute', 'ear', { on: earWanted() }).then(paintEar, () => paintEar());
+    }
     const bt = box.querySelector('#togBeta'), btNote = box.querySelector('#betaNote');
     if (bt) {
       const paintBeta = () => { bt.setAttribute('aria-pressed', String(betaOn())); btNote.textContent = betaOn() ? 'On: beta builds are offered too' : ''; };
