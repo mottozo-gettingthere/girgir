@@ -35,16 +35,16 @@ import org.json.JSONObject;
  * Push.setFriends, kept as w_<tag>).
  *
  * It rings with the ringtone chosen in Settings (Push.setRing, kept as
- * ring_tone): GirGir's signature by default, Glow, Beacon (res/raw, made by
+ * ring_tone): Glow by default, Beacon (res/raw, made by
  * scripts/render-ringtones.mjs from the pages' own code), or the phone's own
- * ringtone. A channel's sound is fixed once made, so each has its own
+ * ringtone. (GirGir's signature tune is kept for later in the pages' code.) A channel's sound is fixed once made, so each has its own
  * channel; only the chosen one is kept, so Android's settings show one
  * "Incoming calls".
  */
 public class Ringer {
     static final String CH_CALL = "girgir_call_ring";   // the phone's own ringtone
-    static final String CH_TONE = "girgir_ring_";       // + girgir, glow or beacon
-    static final String[] TONES = { "girgir", "glow", "beacon", "phone" };
+    static final String CH_TONE = "girgir_ring_";       // + glow or beacon
+    static final String[] TONES = { "glow", "beacon", "phone" };
     static final int RING_NOTE = 4100;
     static final int MISSED_NOTE = 4101;
     static final long RING_MS = 30000;
@@ -57,36 +57,34 @@ public class Ringer {
         return false;
     }
 
-    /** The chosen ringtone; GirGir's signature until one is chosen. */
+    /** The chosen ringtone; Glow until one is chosen. */
     static String tone(Context c) {
-        String t = prefs(c).getString("ring_tone", "girgir");
-        return isTone(t) ? t : "girgir";
+        String t = prefs(c).getString("ring_tone", "glow");
+        return isTone(t) ? t : "glow";
     }
 
     static Uri toneUri(Context c, String t) {
         if ("phone".equals(t)) return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
-        int res = "glow".equals(t) ? R.raw.ring_glow : "beacon".equals(t) ? R.raw.ring_beacon : R.raw.ring_girgir;
+        int res = "beacon".equals(t) ? R.raw.ring_beacon : R.raw.ring_glow;
         return Uri.parse(ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + c.getPackageName() + "/" + res);
     }
 
     /** Each tone buzzes with its own notes, one cycle with its pause (wait,
-     *  on, off, ...; printed by render-ringtones.mjs). GirGir is felt as GG
-     *  in Morse, Beacon as CQ, Glow as soft taps. */
+     *  on, off, ...; printed by render-ringtones.mjs). Beacon is felt as CQ
+     *  in Morse, Glow as soft taps. */
     static long[] toneFeel(String t) {
         switch (t) {
-            case "glow": return new long[] { 0, 90, 270, 90, 270, 90, 270, 90, 270, 90, 990, 90, 270, 90, 1230 };
             case "beacon": return new long[] { 0, 195, 65, 70, 60, 195, 65, 70, 190, 195, 65, 195, 65, 70, 60, 195, 455 };
             case "phone": return new long[] { 0, 800, 600, 800, 600 };
-            default: return new long[] { 0, 300, 100, 300, 100, 100, 300, 300, 100, 300, 100, 100, 700 };
+            default: return new long[] { 0, 90, 270, 90, 270, 90, 270, 90, 270, 90, 990, 90, 270, 90, 1230 };
         }
     }
 
     static String toneWord(String t) {
         switch (t) {
-            case "glow": return "Glow, the gentle one";
             case "beacon": return "Beacon, the loud one";
             case "phone": return "the phone's own ringtone";
-            default: return "GirGir's own tune";
+            default: return "Glow, the gentle one";
         }
     }
 

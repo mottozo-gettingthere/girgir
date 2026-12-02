@@ -1178,21 +1178,23 @@ with a muted microphone.
 ### Ringtones (1.06)
 
 When a friend calls you on GirGir, your phone rings with one of GirGir's own
-tunes, chosen in Settings → **Ringtone** (Android app; tap one to hear it):
+tones, chosen in Settings → **Ringtone** (Android app; tap one to hear it):
 
 | | Sound | Felt as |
 |---|---|---|
-| ✨ **GirGir** (the signature, default) | A neon pluck spelling **G G** in Morse (dah dah dit, dah dah dit), rising E A B then falling C♯ B A, with an echo on the beat | GG in Morse |
-| 🌙 **Glow** (gentle) | Soft glass bells drifting up and settling | Soft taps |
-| 📡 **Beacon** (alert) | Fast laser blips spelling **C Q**, the radio call for "calling anyone", and a rising sweep | CQ in Morse |
+| 🌙 **Glow** (gentle, the default) | Soft glass bells drifting up and settling | Soft taps |
+| 📡 **Beacon** (alert) | Fast laser blips spelling **C Q** in Morse, the radio call for "calling anyone", and a rising sweep | CQ in Morse |
 | 📱 **Phone** | The phone's own ringtone | Long buzzes |
 
-On screen the page plays the tune itself (Web Audio, nothing to download);
+On screen the page plays the tone itself (Web Audio, nothing to download);
 during another call it plays once, softly. With GirGir closed or the phone
-locked, Android rings with the same tune from the app's files
+locked, Android rings with the same tone from the app's files
 (`res/raw/ring_*.ogg`), made from the page's own code by
-`android-app/scripts/render-ringtones.mjs`, so both sound the same. Listen to
-all three: https://claude.ai/artifact/Y3kCKhjngjjGo1F15jTimV
+`android-app/scripts/render-ringtones.mjs`, so both sound the same. Listen:
+https://claude.ai/artifact/Y3kCKhjngjjGo1F15jTimV
+
+A signature tune (GirGir: a neon pluck spelling **G G** in Morse) is written
+and kept for later; it is not offered yet.
 
 ### More than two phones
 

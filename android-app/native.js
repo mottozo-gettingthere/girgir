@@ -553,7 +553,7 @@
     try {
       const rt = localStorage.getItem('girgir-ringtone');
       if (rt) window.girgirPush.setRing(rt);
-    } catch (e) { /* storage blocked: Android keeps the signature */ }
+    } catch (e) { /* storage blocked: Android keeps Glow */ }
     Push.addListener('token', r => tell(r && r.token));
     Push.addListener('message', fire);
     Push.token().then(r => tell(r && r.token), () => {});

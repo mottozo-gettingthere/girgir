@@ -13,8 +13,9 @@
      node scripts/render-ringtones.mjs --section FILE  use FILE instead of app.js
 
    It also prints each tone's level and the vibration pattern Ringer.java
-   uses for it (the same notes, felt). */
-import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+   uses for it (the same notes, felt). Tones marked `later` are skipped (and
+   their old file removed). */
+import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -43,7 +44,7 @@ const tones = await page.evaluate(async ({ code, rate }) => {
   const RING = new Function(code + '\nreturn { RING_TONES, ringBus, ringCycle, ringFeel };')();
   const out = {};
   for (const [key, tone] of Object.entries(RING.RING_TONES)) {
-    if (!tone.notes) continue;
+    if (!tone.notes || tone.later) continue;
     const n = Math.ceil(tone.cycle * 3 * rate);
     const ctx = new OfflineAudioContext(1, n, rate);
     const { bus } = RING.ringBus(ctx, ctx.destination, tone, 1);
@@ -51,8 +52,14 @@ const tones = await page.evaluate(async ({ code, rate }) => {
     const buf = await ctx.startRendering();
     out[key] = { cycle: tone.cycle, feel: RING.ringFeel(key), data: Array.from(buf.getChannelData(0)) };
   }
-  return out;
-}, { code: section, rate: RATE });
+  return { out, later: Object.keys(RING.RING_TONES).filter(k => RING.RING_TONES[k].later) };
+}, { code: section, rate: RATE }).then(r => {
+  r.later.forEach(k => {
+    const old = join(outDir, 'ring_' + k + '.ogg');
+    if (existsSync(old)) { rmSync(old); console.log(k.padEnd(7), 'kept for later: removed', old.replace(repo + '/', '')); }
+  });
+  return r.out;
+});
 await browser.close();
 
 function wav(samples) {

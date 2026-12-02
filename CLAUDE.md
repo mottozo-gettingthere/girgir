@@ -432,45 +432,54 @@ Rules between them:
 - **Released 1.03 / 0.50 (2 December, build 106, `android-1.03-5g0.50-106`; main c43ac6b).**
 - **Released 1.04 / 0.51 (2 December, build 108, `android-1.04-5g0.51-108`; main 301bbae).**
 - **Released 1.05 / 0.52 (2 December, build 110, `android-1.05-5g0.52-110`; main 4f177fb).**
-- **Ringtones and the signature tune (owner, 2 December; 1.06 / 0.53, not
-  released; the Java is not compiled yet):** the "ringtones" section of both
-  `app.js` (between `ringtones:start` / `ringtones:end`, byte for byte the
-  same, self-contained) synthesises them: `RING_TONES` (girgir, glow, beacon,
-  phone), voices `RING_VOICES` neon / glass / laser, `ringBus` (compressor,
-  echo, level), `ringCycle` (one cycle; the ring repeats it), `ringFeel` (the
-  vibration from the same notes), `ringMorse(code, u, pitch)`. **GirGir**, the
-  signature and default: a neon pluck spelling GG in Morse (u 0.1 s), E5 A5 B5
-  | C#6 B5 A5, echo 0.3 s, a soft Asus2 pad, 2.8 s cycle, -14 LUFS. **Glow**:
-  FM glass bells, Dmaj9 rising and settling, 4.2 s, -18 LUFS, soft taps.
-  **Beacon**: laser blips spelling CQ (u 0.065 s), dahs E6 dits A6, a rising
+- **Ringtones (owner, 2 December; 1.06 / 0.53, not released; the Java is
+  not compiled yet):** the "ringtones" section of both `app.js` (between
+  `ringtones:start` / `ringtones:end`, byte for byte the same,
+  self-contained) synthesises them: `RING_TONES` (glow, beacon, phone, and
+  girgir kept for later), voices `RING_VOICES` neon / glass / laser,
+  `ringBus` (compressor, echo, level), `ringCycle` (one cycle; the ring
+  repeats it), `ringFeel` (the vibration from the same notes),
+  `ringMorse(code, u, pitch)`. **Glow** (the default): FM glass bells, Dmaj9
+  rising and settling, 4.2 s cycle, -18 LUFS, soft taps. **Beacon** (alert):
+  laser blips spelling CQ in Morse (u 0.065 s), dahs E6 dits A6, a rising
   sweep, 2.21 s, -13 LUFS. **Phone**: Android's own ringtone (on screen, the
-  urgent ping as before). Page side: `ringTone` (`girgir-ringtone`, in
+  urgent ping as before). **GirGir, the signature: kept for later (owner,
+  2 December: "remove signature for later on")**: `later: true` hides it
+  from the chips, `ringOk` refuses it (a saved one falls back to Glow) and
+  the render script skips it (no `ring_girgir.ogg`). It is a neon pluck
+  spelling GG in Morse (u 0.1 s), E5 A5 B5 | C#6 B5 A5, echo 0.3 s, a soft
+  Asus2 pad, 2.8 s, -14 LUFS, felt as GG `{0,300,100,300,100,100,300,300,
+  100,300,100,100,700}`. To bring it back: delete `later`, rerun the render
+  script, and add "girgir" to `Ringer.TONES`, `toneUri` (R.raw.ring_girgir)
+  and `toneFeel`. Page side: `ringTone` (`girgir-ringtone`, in
   `SHARED_KEEP_KEYS`), `ringStart(key, {once, gain, preview})` returns a stop
   (`ringStop`, fades and cancels the buzzing), `ringBuzz`. Settings →
   RINGTONE chips (`#ringChips`, before Ping sound, both pages) only where
-  `window.girgirPush` exists (the Android app); a tap saves, tells Android and
-  plays one cycle. An incoming ring on screen loops the tone until Accept /
-  Decline / cancel / 30 s; during a call (`channelUp`) once at 0.6. Android:
-  `res/raw/ring_girgir|glow|beacon.ogg` (one steady-state cycle each, about
-  30 KB, looped by FLAG_INSISTENT), rendered from app.js with `cd android-app
-  && node scripts/render-ringtones.mjs` (Chromium OfflineAudioContext +
-  ffmpeg libvorbis; prints the vibration patterns, which are copied into
-  `Ringer.toneFeel`). **Rerun it after any change to the section.** `Ringer`:
-  `tone(c)` (SharedPreferences `girgir_push` "ring_tone", default girgir),
-  a channel per tone (`girgir_ring_<tone>`, the phone's own stays
-  `girgir_call_ring`; a channel's sound cannot change, so the others are
-  deleted and Android shows one "Incoming calls"), the notification builder
-  also gets the sound and pattern for Android 7. `Push.setRing({tone})`
-  (`girgirPush.setRing`; `native.js` re-sends the saved choice at start).
-  Listening page: https://claude.ai/artifact/Y3kCKhjngjjGo1F15jTimV . Tested
-  in Chrome: the row (app only), choosing and trying, Glow saved and sent,
-  a ring looping three cycles with GG buzzes, Decline / cancel stop it, once
-  in a call, the choice kept by the No internet page, no overflow at 412 and
-  360. Not yet: a ring on a real phone (needs a GitHub build), the caller
-  hearing a ringback, more of the five planned tones.
+  `window.girgirPush` exists (the Android app); a tap saves, tells Android
+  and plays one cycle. An incoming ring on screen loops the tone until
+  Accept / Decline / cancel / 30 s; during a call (`channelUp`) once at 0.6.
+  Android: `res/raw/ring_glow.ogg`, `ring_beacon.ogg` (one steady-state cycle
+  each, about 30 KB, looped by FLAG_INSISTENT), rendered from app.js with
+  `cd android-app && node scripts/render-ringtones.mjs` (Chromium
+  OfflineAudioContext + ffmpeg libvorbis; prints the vibration patterns,
+  which are copied into `Ringer.toneFeel`). **Rerun it after any change to
+  the section** (Vorbis output differs byte-wise on each run: commit only
+  files whose sound changed). `Ringer`: `tone(c)` (SharedPreferences
+  `girgir_push` "ring_tone", default glow), a channel per tone
+  (`girgir_ring_<tone>`, the phone's own stays `girgir_call_ring`; a
+  channel's sound cannot change, so the others are deleted and Android shows
+  one "Incoming calls"), the notification builder also gets the sound and
+  pattern for Android 7. `Push.setRing({tone})` (`girgirPush.setRing`;
+  `native.js` re-sends the saved choice at start). Listening page:
+  https://claude.ai/artifact/Y3kCKhjngjjGo1F15jTimV . Tested in Chrome: the
+  row (app only, three chips), choosing and trying, the choice sent to
+  Android, a ring looping with CQ buzzes, Decline / cancel stop it, once in
+  a call, a saved signature falls back to Glow, the choice kept by the No
+  internet page, no overflow at 412 and 360. Not yet: a ring on a real phone
+  (needs a GitHub build), the caller hearing a ringback, more tones.
 - **Version now 1.06 / 0.53** (`APP_VERSION` 106 / 53, `version.json`,
   caches `girgir-v106` / `girgir5g-v53`): 1.06 = GirGir's own ringtones
-  (the GG signature, Glow, Beacon). 1.05 = the call bar on every
+  (Glow, Beacon; the GG signature kept for later). 1.05 = the call bar on every
   screen, the tap fix, the arc as lines, Morse with the channel band and no
   header (the band's CSS no longer excludes `.morse-on`; the Morse screen's
   keying help is the ? on the key). 1.04 = Morse keeps the call bar,

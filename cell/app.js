@@ -738,7 +738,7 @@ function renderPingPrefs() {
     const row = rings.closest('.pref');
     if (row) row.hidden = !window.girgirPush;
     rings.innerHTML = '';
-    Object.entries(RING_TONES).forEach(([key, t]) => {
+    Object.entries(RING_TONES).filter(([key]) => ringOk(key)).forEach(([key, t]) => {
       const b = document.createElement('button');
       b.className = 'chip';
       b.setAttribute('role', 'radio');
@@ -786,12 +786,14 @@ function renderPingPrefs() {
    section into the Android app's ring files, so it uses nothing from the
    rest of the page) */
 /* GirGir's own ringtones, synthesised here (no sound files on the page).
-   GirGir, the signature: a neon pluck spelling GG in Morse (dah dah dit,
-   dah dah dit) over a rising and falling arch, E A B | C# B A, with an echo
-   on the Morse beat; felt in the pocket as GG too. Glow: soft glass bells,
-   for quiet places. Beacon: CQ in Morse, the radio call "calling anyone",
-   fast and bright, for when a call must not be missed. Phone: the phone's
-   own ringtone (Android plays it; on screen, the urgent ping).
+   Glow (the default): soft glass bells, for quiet places. Beacon: CQ in
+   Morse, the radio call "calling anyone", fast and bright, for when a call
+   must not be missed. Phone: the phone's own ringtone (Android plays it; on
+   screen, the urgent ping). GirGir, the signature, is kept for later
+   (`later`: not offered, not rendered for Android; the owner's word,
+   2 December): a neon pluck spelling GG in Morse (dah dah dit, dah dah dit)
+   over a rising and falling arch, E A B | C# B A, with an echo on the Morse
+   beat. Deleting `later` (and rendering the files again) brings it back.
    A tone is one cycle (`cycle` s, its pause included) that the ring repeats.
    Notes are [start s, length s, MIDI note, level]. */
 function ringMorse(code, u, pitch) {
@@ -808,7 +810,7 @@ function ringMorse(code, u, pitch) {
 }
 const RING_U = 0.1, BEACON_U = 0.065;
 const RING_TONES = {
-  girgir: { label: 'GirGir', icon: '\u{2728}', kind: 'signature', inst: 'neon', vol: 0.95,
+  girgir: { label: 'GirGir', icon: '\u{2728}', kind: 'signature', inst: 'neon', vol: 0.95, later: true,
             cycle: 2.1 + 7 * RING_U, echo: [3 * RING_U, 0.3, 0.3, 2600],
             pad: { notes: [57, 64, 71], amp: 0.018, cut: 1500 },
             notes: ringMorse('--. --.', RING_U, [76, 81, 83, 85, 83, 81]) },
@@ -998,7 +1000,8 @@ function ringFeel(key) {
    repeats it, buzzing with its notes at the Vibration strength, until the
    stop it returns is called. {once}: one cycle that also quiets the call
    for that moment (a call arriving during a call, or trying a tone). */
-let ringTone = RING_TONES[prefGet(RING_KEY, 'girgir')] ? prefGet(RING_KEY, 'girgir') : 'girgir';
+const ringOk = k => !!(RING_TONES[k] && !RING_TONES[k].later);
+let ringTone = ringOk(prefGet(RING_KEY, 'glow')) ? prefGet(RING_KEY, 'glow') : 'glow';
 let ringNow = null;
 function ringBuzz(key) {
   const v = VIBES[pingVibe] || VIBES.strong;
@@ -1015,7 +1018,7 @@ function ringBuzz(key) {
 function ringStart(key, opt) {
   opt = opt || {};
   ringStop();
-  if (!RING_TONES[key]) key = ringTone;
+  if (!ringOk(key)) key = ringTone;
   const tone = RING_TONES[key];
   /* The phone's own ringtone is Android's to play; on screen, the urgent
      ping as before. */

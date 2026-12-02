@@ -29,7 +29,7 @@ import org.json.JSONObject;
  *                      is; to = their wake-up addresses (Decline answers)
  *   pending()          -> the wake-up GirGir was opened from, once, or {}
  *   state() / ask()    -> {notify: granted|denied|prompt} (Android 13+ asks)
- *   setRing({tone})    girgir | glow | beacon | phone: what a call rings with
+ *   setRing({tone})    glow | beacon | phone: what a call rings with
  * Events: 'token' {token}, 'message' {k, t, id, b, ...}.
  */
 @CapacitorPlugin(
@@ -141,7 +141,7 @@ public class PushPlugin extends Plugin {
 
     @PluginMethod
     public void setRing(PluginCall call) {
-        String t = call.getString("tone", "girgir");
+        String t = call.getString("tone", "glow");
         if (!Ringer.isTone(t)) { call.reject("Unknown ringtone"); return; }
         WakeService.prefs(getContext()).edit().putString("ring_tone", t).apply();
         NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
