@@ -3961,7 +3961,11 @@ input.fz-range::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%
 @keyframes bbCrowd { 20% { transform: translateY(-6px) rotate(-10deg); } 45% { transform: translateY(-2px) rotate(10deg); } 70% { transform: translateY(-5px) rotate(-6deg); } }
 @keyframes bbPat { 40% { transform: translateY(6px) scale(1.1, .9); } }
 @keyframes bbStomp { 0% { transform: translateY(-10px); } 45% { transform: translateY(4px) scale(1.2, .85); } 100% { transform: none; } }
-.music-pad[data-kind="clap"].quake { animation: bbQuake .32s ease-out; }
+body.pad-shake .music-pad[data-kind="clap"].quake { animation: bbQuake .32s ease-out; }
+body.pad-bigwords .music-pad[data-kind="clap"] i::before { font-size: 22px; padding: 7px 11px; }
+body.pad-bigwords .music-pad[data-kind="clap"] i:is([data-n="3"], [data-n="4"], [data-n="5"])::before { top: 52%; }
+body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWordBig .7s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+@keyframes bbWordBig { 0% { opacity: 0; transform: translate(-50%, 6px) scale(.4) rotate(-14deg); } 25% { opacity: 1; transform: translate(-50%, -40px) scale(1.25) rotate(-8deg); } 70% { opacity: 1; transform: translate(-50%, -58px) scale(1.1) rotate(-4deg); } 100% { opacity: 0; transform: translate(-50%, -80px) scale(1) rotate(0); } }
 @keyframes bbQuake { 15% { transform: translate(-3px, 2px); } 30% { transform: translate(3px, -2px); } 45% { transform: translate(-2px, 1px); } 60% { transform: translate(2px, 0); } }
 .mp-spark.k-clap { border-color: #fff; border-style: dotted; border-width: 3px; }
 #pingBtn[data-kind="clap"] .pz i { display: grid; place-items: center; }

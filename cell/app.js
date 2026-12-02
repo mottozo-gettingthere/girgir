@@ -2781,6 +2781,12 @@ function fusenBind(btn, which, tap) {
   };
   nav.addEventListener('pointerup', up);
   nav.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
+  /* Music pad extras (owner: off by default, a switch each). */
+  [['togPadShake', 'girgir-pad-shake', 'pad-shake'], ['togPadWords', 'girgir-pad-words', 'pad-bigwords']].forEach(([id, key, cls]) => {
+    const b = $(id), paint = () => { const v = prefGet(key, '0') === '1'; document.body.classList.toggle(cls, v); if (b) b.setAttribute('aria-pressed', String(v)); };
+    paint();
+    if (b) b.onclick = () => { prefSet(key, prefGet(key, '0') === '1' ? '0' : '1'); paint(); };
+  });
   if ($('togFollow')) {
     $('togFollow').setAttribute('aria-pressed', String(followOn()));
     $('togFollow').onclick = () => {
@@ -10344,7 +10350,7 @@ function heldNote(ctx, kind, f, t, out) {
 function instRollMs(kind, n) {
   if (kind === 'marimba') return 85;
   if (kind === 'cowbell') return 130;
-  if (kind === 'clap') return n === 0 ? 380 : n === 5 ? 200 : 260;
+  if (kind === 'clap') return n === 0 ? 380 : n === 5 ? 200 : n === 3 ? 150 : 260;
   if (kind === 'drums') return n >= 4 ? 105 : n >= 2 ? 62 : 0;
   return 0;
 }

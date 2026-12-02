@@ -569,7 +569,16 @@ Rules between them:
     crowd of claps), n4 CLAP 👏, n5 SNAP 🫰. Each tile has its own colour
     (`--g`), gesture animation and a comic word that pops out (`::before`,
     `--w`); the Ping pad's clap zones show the same pictures. Rolls: stomp
-    380 ms, snap 200, the rest 260. Older phones hear six claps.
+    380 ms, snap 200, YEAH 150 (a held YEAH! is steady applause), the rest
+    260. Older phones hear six claps. The stomp's shake and big pop words
+    are switches in Settings, both OFF by default (owner): 🦶 Stomp shakes
+    the pad (`#togPadShake`, `girgir-pad-shake`, `body.pad-shake`) and 💥
+    Big pop words (`#togPadWords`, `girgir-pad-words`, `body.pad-bigwords`),
+    both in `SHARED_KEEP_KEYS`. No pop words for other instruments (owner).
+  - **Planned (owner): tuning options so each instrument plays like the real
+    one** (not built; ask which first): e.g. key and scale for every pad,
+    piano sustain pedal and octave, guitar tuning / capo / strum direction,
+    drum kit choice, marimba mallet hardness, trumpet mute.
 - **New call bar and channel band (owner, 2 December; the prototype, now built as steps 1-4 above):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by

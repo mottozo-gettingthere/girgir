@@ -31,7 +31,7 @@ const LAST_KEY = 'girgir-last';
    hold no call data. Without them every launch in this mode forgot them. */
 const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-full-call', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
-  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want'];
+  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
    this storage. Its keys start with this and are left alone. */
@@ -2707,6 +2707,12 @@ function fusenBind(btn, which, tap) {
   };
   nav.addEventListener('pointerup', up);
   nav.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
+  /* Music pad extras (owner: off by default, a switch each). */
+  [['togPadShake', 'girgir-pad-shake', 'pad-shake'], ['togPadWords', 'girgir-pad-words', 'pad-bigwords']].forEach(([id, key, cls]) => {
+    const b = $(id), paint = () => { const v = prefGet(key, '0') === '1'; document.body.classList.toggle(cls, v); if (b) b.setAttribute('aria-pressed', String(v)); };
+    paint();
+    if (b) b.onclick = () => { prefSet(key, prefGet(key, '0') === '1' ? '0' : '1'); paint(); };
+  });
   if ($('togFollow')) {
     $('togFollow').setAttribute('aria-pressed', String(followOn()));
     $('togFollow').onclick = () => {
@@ -9661,7 +9667,7 @@ function heldNote(ctx, kind, f, t, out) {
 function instRollMs(kind, n) {
   if (kind === 'marimba') return 85;
   if (kind === 'cowbell') return 130;
-  if (kind === 'clap') return n === 0 ? 380 : n === 5 ? 200 : 260;
+  if (kind === 'clap') return n === 0 ? 380 : n === 5 ? 200 : n === 3 ? 150 : 260;
   if (kind === 'drums') return n >= 4 ? 105 : n >= 2 ? 62 : 0;
   return 0;
 }
