@@ -281,6 +281,26 @@ Rules between them:
   Under 640 px tall the text line and mode subtitles hide. Measured with no
   scrolling or sideways overflow at 412 × 800, 360 × 690, 320 × 568, both
   pages, 5 groups and 7 friends. CSS at the end of `styles.css` / `cell.css`.
+- **New call bar and channel band (owner, 2 December; PROTOTYPE, not built):**
+  https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
+  far left · Share · centre mode button · Settings · TALK far right; mirrored by
+  Settings → Left-handed. Centre button: hold = an arc of modes (Call in the
+  middle and biggest; Text and Games next; Effects & EQ and Music; Interpreter
+  and Morse at the ends, smallest), slide and let go to pick, with haptic ticks;
+  swipe ← → next mode, ↓ Call, ↑ the arc; at rest small coloured marks round it.
+  Text mode: search, filter chips (All · Text · Photos · Videos · Links ·
+  Places); while typing the bar becomes a slim strip above the keyboard (End ·
+  Done · TALK). Games: game screen over a big square action pad (4-way for
+  trivia). Interpreter: heard → shown language, captions, read aloud by the
+  phone's voice / a downloaded pack / captions only. "Follow what I do" (auto
+  mode switching) lives in Settings, not on the screen. No header in a call: the
+  circles sit in one rounded **band** whose name tab rides its top-left edge
+  (never over a circle; tap = the channel card: invite, QR, rename, Relink,
+  colour, texture). Each channel has its own colour (two stops: Teal, Amber,
+  Sky, Violet, Coral, Lime, Rose) and texture (Plain, Grid, Dots, Lines). Live:
+  slow faint waves and a light sweep, livelier only while someone talks
+  (owner: calm when quiet); not linked: grey, still, dashed edge, "NOT LINKED ·
+  RETRYING" in the tab (no extra Relink button: Share and the card have it).
 - **Version now 1.00 / 0.47** (`APP_VERSION` 100 / 47, `version.json`,
   caches `girgir-v100` / `girgir5g-v47`).
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
