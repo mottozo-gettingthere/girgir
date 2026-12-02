@@ -314,6 +314,10 @@ Rules between them:
   slow faint waves and a light sweep, livelier only while someone talks
   (owner: calm when quiet); not linked: grey, still, dashed edge, "NOT LINKED ·
   RETRYING" in the tab (no extra Relink button: Share and the card have it).
+- **Released 1.01 / 0.48 (2 December, build 98, `android-1.01-5g0.48-98`):**
+  merged from the Mac with a merge commit (dd20747; the push to main with the
+  workflow change was accepted). Website live on 101 / 48. iOS: `npx cap sync
+  ios` and a simulator build pass; the owner installs on devices from Xcode.
 - **Version now 1.01 / 0.48** (`APP_VERSION` 101 / 48, `version.json`,
   caches `girgir-v101` / `girgir5g-v48`): wake-up and ringing, Call and Ping
   on friends, the fixed start screen, Beta updates, Raise to ear.
