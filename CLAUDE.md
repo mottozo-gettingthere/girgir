@@ -384,8 +384,8 @@ Rules between them:
   (`host(…, secret)` → `startPair('O', secret)`), the other joins it
   (`joinWith`), or reopens the old link. Tested with two phones and a local
   Worker: inviter first, guest first (6 s later) and the old link all link.
-- **The call bar everywhere, the arc as lines (owner, 2 December, after 1.04;
-  not released):** on the phone a quick TAP on the centre button opened the
+- **The call bar everywhere, the arc as lines (owner, 2 December; released
+  in 1.05):** on the phone a quick TAP on the centre button opened the
   arc and closed it at once (the finger's click landed on the arc's backdrop),
   so from Morse there seemed to be no way out; a hold worked, and mouse tests
   passed. Now the backdrop ignores clicks for 450 ms after opening (test with
@@ -431,6 +431,7 @@ Rules between them:
 - **Released 1.02 / 0.49 (2 December, build 101, `android-1.02-5g0.49-101`; main 334482a).**
 - **Released 1.03 / 0.50 (2 December, build 106, `android-1.03-5g0.50-106`; main c43ac6b).**
 - **Released 1.04 / 0.51 (2 December, build 108, `android-1.04-5g0.51-108`; main 301bbae).**
+- **Released 1.05 / 0.52 (2 December, build 110, `android-1.05-5g0.52-110`; main 4f177fb).**
 - **Version now 1.05 / 0.52** (`APP_VERSION` 105 / 52, `version.json`,
   caches `girgir-v105` / `girgir5g-v52`): 1.05 = the call bar on every
   screen, the tap fix, the arc as lines, Morse with the channel band and no
