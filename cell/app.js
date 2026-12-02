@@ -2150,14 +2150,14 @@ paintLefty();
     downAt = Date.now(); holding = false;
     clearTimeout(holdT);
     if (mode === 'open') return;
-    holdT = setTimeout(() => { holding = true; talkDown(); }, 180);
+    holdT = setTimeout(() => { holding = true; talkDown(); if (feelKeys()) buzz(22); }, 180);
   });
   const up = type => {
     clearTimeout(holdT);
     if (!downAt) return;
     const quick = Date.now() - downAt < 180 && !holding;
     downAt = 0;
-    if (holding) { holding = false; talkRelease(type); return; }
+    if (holding) { holding = false; talkRelease(type); if (feelKeys()) buzz([8, 60, 8]); return; }
     if (quick && type === 'pointerup') {
       buzz(12);
       setMode(mode === 'open' ? 'hold' : 'open');
@@ -2782,10 +2782,11 @@ function fusenBind(btn, which, tap) {
   nav.addEventListener('pointerup', up);
   nav.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
   /* Music pad extras (owner: off by default, a switch each). */
-  [['togPadShake', 'girgir-pad-shake', 'pad-shake'], ['togPadWords', 'girgir-pad-words', 'pad-bigwords']].forEach(([id, key, cls]) => {
-    const b = $(id), paint = () => { const v = prefGet(key, '0') === '1'; document.body.classList.toggle(cls, v); if (b) b.setAttribute('aria-pressed', String(v)); };
+  [['togPadShake', 'girgir-pad-shake', 'pad-shake'], ['togPadWords', 'girgir-pad-words', 'pad-bigwords'],
+   ['togTouchStrength', 'girgir-touch-strength', 'touch-strength', '1'], ['togFeelKeys', 'girgir-feel-keys', 'feel-keys']].forEach(([id, key, cls, def = '0']) => {
+    const b = $(id), paint = () => { const v = prefGet(key, def) === '1'; document.body.classList.toggle(cls, v); if (b) b.setAttribute('aria-pressed', String(v)); };
     paint();
-    if (b) b.onclick = () => { prefSet(key, prefGet(key, '0') === '1' ? '0' : '1'); paint(); };
+    if (b) b.onclick = () => { prefSet(key, prefGet(key, def) === '1' ? '0' : '1'); paint(); };
   });
   if ($('togFollow')) {
     $('togFollow').setAttribute('aria-pressed', String(followOn()));
@@ -2833,22 +2834,26 @@ function fusenBind(btn, which, tap) {
    (TOUCH_SWIPE_PX in under TOUCH_SWIPE_MS), and true when cancelled. */
 const TOUCH_LONG_MS = 380, TOUCH_SWIPE_PX = 36, TOUCH_SWIPE_MS = 320;
 var touchArea = 0;
-/* How hard a finger pressed, about 0.45 (light) to 1.3 (hard), 1 normal:
+/* How hard a finger pressed, about 0.25 (a whisper) to 1.5 (hard), 1 normal
+   (Settings → Touch strength off: always 1):
    the screen's pressure where it is real (not the 0 / 0.5 / 1 that most
    touch screens report), else how flat the finger is against the glass
    (a firmer press is a bigger contact patch), against this phone's own
    running average. */
 function touchForce(e) {
   const p = e.pressure;
-  if (e.pointerType !== 'mouse' && p > 0 && p !== 0.5 && p !== 1) return Math.max(0.45, Math.min(1.3, 0.4 + p * 1.2));
+  if (prefGet('girgir-touch-strength', '1') !== '1') return 1;
+  if (e.pointerType !== 'mouse' && p > 0 && p !== 0.5 && p !== 1) return Math.max(0.25, Math.min(1.5, 0.2 + p * 1.4));
   const a = (e.width || 0) * (e.height || 0);
   if (e.pointerType === 'touch' && a > 2) {
     const base = touchArea || a;
     touchArea = base * 0.85 + a * 0.15;
-    return Math.max(0.45, Math.min(1.3, 1 + (a / base - 1) * 0.8));
+    return Math.max(0.25, Math.min(1.5, 1 + (a / base - 1) * 1.2));
   }
   return 1;
 }
+/* Settings → Feel TALK and the Morse key (owner: off by default). */
+function feelKeys() { return prefGet('girgir-feel-keys', '0') === '1'; }
 /* A tap you feel, stronger for a harder hit; follows the Vibration setting. */
 function touchBuzz(vel) {
   const v = VIBES[pingVibe];
@@ -6650,6 +6655,7 @@ function keyToneOn() {
 }
 
 function keyToneOff() {
+  if (feelKeys()) buzz(0);
   if (!keyOsc) return;
   const o = keyOsc, g = keyGain;
   keyOsc = keyGain = null;
@@ -7522,6 +7528,7 @@ function makeKeyer(root, opts) {
     note = '';
     downAt = Date.now();
     keyToneOn();
+    if (feelKeys()) buzz(4000);
   }
 
   function up() {
@@ -10746,7 +10753,7 @@ function padHit(h, x, y) {
 const padHolds = new Map();
 function padStrike(pid, n, x, y, vel) {
   const kind = pingKind;
-  vel = Math.max(0.3, Math.min(1.4, Number(vel) || 1));
+  vel = Math.max(0.25, Math.min(1.5, Number(vel) || 1));
   const v2 = Math.round(vel * 100) / 100;
   touchBuzz(vel);
   const h = { kind, n, zone: padZone(kind, n), roll: 0 };
@@ -10822,7 +10829,7 @@ function noteIn(m, who) {
   const kind = String(m.k || '');
   const semi = typeof m.s === 'number' ? m.s : undefined;
   const hold = !!m.hold && typeof m.id === 'string' && !!INST_SUSTAIN[kind];
-  const vel = Math.max(0.3, Math.min(1.4, Number(m.v) || 1));
+  const vel = Math.max(0.25, Math.min(1.5, Number(m.v) || 1));
   const hd = playInstrument(kind, Number(m.n) || 0, who, false, semi, { hold, mute: !!m.pm, vel });
   if (!hold || !hd) return;
   const id = m.id.slice(0, 24);

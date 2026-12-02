@@ -628,6 +628,13 @@ Rules between them:
       force 0.2 → v 0.64, 0.95 → v 1.3, buzzes 10 and 17 ms; a guitar bend
       reached Bob in 8 steps to +2; slide 0→3 answered 3, a flick right
       from 0 answered 1, a tap answered; BUZZ won.
+    - Owner's answers (3 December): strength range wider (0.25 whisper to
+      1.5 hard); Settings → 💪 Touch strength (`#togTouchStrength`,
+      `girgir-touch-strength`, ON by default; off = every note 1); 📳 Feel
+      TALK and the Morse key (`#togFeelKeys`, `girgir-feel-keys`, OFF by
+      default: TALK buzzes 22 ms when talking starts and 8-60-8 when it
+      stops; the Morse key buzzes while held, stopped in `keyToneOff`).
+      Piano stays realistic (no bend); no hold-to-lock on game answers.
 - **New call bar and channel band (owner, 2 December; the prototype, now built as steps 1-4 above):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by
