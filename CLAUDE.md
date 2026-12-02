@@ -338,8 +338,9 @@ Rules between them:
   merged from the Mac with a merge commit (dd20747; the push to main with the
   workflow change was accepted). Website live on 101 / 48. iOS: `npx cap sync
   ios` and a simulator build pass; the owner installs on devices from Xcode.
-- **Version now 1.01 / 0.48** (`APP_VERSION` 101 / 48, `version.json`,
-  caches `girgir-v101` / `girgir5g-v48`): wake-up and ringing, Call and Ping
+- **Version now 1.02 / 0.49** (`APP_VERSION` 102 / 49, `version.json`,
+  caches `girgir-v102` / `girgir5g-v49`): 1.02 = the channel band and the Add
+  friend fix. Before that, 1.01 / 0.48: wake-up and ringing, Call and Ping
   on friends, the fixed start screen, Beta updates, Raise to ear.
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
   px inside the app (a 735 px tall call view), drawn edge to edge under
