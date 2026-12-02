@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as 0.NN (`APP_VERSION`, now 99).
+  `sw.js`, `version.json`. Version shown as N.NN (`APP_VERSION`, now 106 = "1.06").
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 46, shown "5G 0.46"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 53, shown "5G 0.53"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -107,16 +107,40 @@ Rules between them:
 - `README.md` has the version history; `FINDINGS.md` the 2026 pairing
   investigation.
 
-## Now (1 December 2026): read this first
+## Now (3 December 2026): read this first
 
-- **Released:** build 93 (`android-0.99-5g0.46-93`, 1 December 2026); the
-  website is on No internet 0.99 / Internet 0.46. Merges are merge commits
-  pushed to main from the owner's Mac (its token can push code, not use
-  the PR buttons). PR #24 (Mac session) is already included; leave it open
-  unless the owner says to close it. **Push only when the owner says so**
-  (they collect fixes first). Work continues on branch
-  `ccr-32eee641-m96r46`. Next version: 1.00 / 0.47 (or bump as the owner
-  prefers; `APP_VERSION` 99 shows "0.99").
+- **Released: 1.06 / 0.53, build 114** (`android-1.06-5g0.53-114`, main
+  7a0bdea, 3 December 2026); the website is on No internet 1.06 / Internet
+  0.53. Merges are merge commits pushed to main from the owner's Mac (its
+  token now pushes workflow changes too; it cannot use the PR buttons). PR
+  #24 (Mac session) is already included; leave it open unless the owner says
+  to close it. **Push only when the owner says so**; a push to the working
+  branch `ccr-32eee641-m96r46` makes a signed **beta** (a pre-release, the
+  last three kept) that only phones with Settings → 🧪 Beta updates get.
+  Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
+  run the name-clash check (Lessons), merge into main with `--no-ff`, push,
+  then check `/releases/latest` and the live `version.json` files. Next
+  version: 1.07 / 0.54 (the ringtones, PR #30, already carry it; after
+  them 1.08 / 0.55). Push the working branch BEFORE main, so its beta
+  gets the lower build number and beta phones move on to the release.
+  The local working branch can lack a merge commit made on GitHub: fetch,
+  then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
+  This Mac has no `gh`; read runs and releases from the public REST API.
+- **Session of 1-2 December, in short:** Firebase and ringing (wake-up,
+  ringing screen, Call / Ping on friends), the Worker's `/ring` (deployed,
+  key added by the owner), Google key locked, Beta updates, Raise to ear,
+  the fixed start screen, the new call screen in four steps (channel band,
+  call bar, centre modes, mode screens), two name-clash bugs fixed (Add
+  friend, the noise filter). Releases 1.01, 1.02, 1.03.
+- **Owed next (owner's list):** test the ringing on the two Android phones
+  (Accept, Decline, 30 s missed, Ping, Raise to ear; logs via Sound → 📋 Copy
+  log); the Live interpreter (on-phone speech, translation, read aloud);
+  more of GirGir's own ringtones (two built in 1.07, PR #30); "leave a text" after no answer; Bluetooth and
+  car buttons (ConnectionService); Settings in tabs; the DM inbox; iPhone
+  ringing (CallKit + Apple push, needs the $99 Apple Developer account,
+  owner deciding); the effects equaliser (Effects mode has voices and
+  strength only). The owner tests on real phones and sends screenshots,
+  recordings and logs.
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.
@@ -124,9 +148,9 @@ Rules between them:
   (`workflow` scope missing: a push touching `.github/workflows/` is refused),
   so the build only runs on main (a release) or by hand: Actions → "Android
   app" → Run workflow → pick the branch (an APK artifact in a zip, no release,
-  kept 14 days). A planned change (not pushed): publish working-branch builds
-  as pre-releases (`/releases/latest` skips them, so no phone is offered one);
-  it needs a token with `workflow` scope or a cloud session.
+  kept 14 days). *(Since 2 December: working-branch pushes publish signed
+  pre-releases, see Beta updates; and the Mac's push to main with a workflow
+  change was accepted.)*
 - **Released 1.00 / 0.47 (1 December):** test build #94 of the working branch
   passed first (the native engine compiles), then merged into main with a
   merge commit and pushed from the Mac.
@@ -164,7 +188,7 @@ Rules between them:
   lowercase names. **No big rename:** whenever a session edits or adds visible
   text, a page, a card or a screen, it writes "GirGir" there (and fixes the old
   "Girgir" in the text it touches); untouched text changes over time.
-- **Wake-up, step 1 (app side, not released):** `WakeService`
+- **Wake-up, step 1 (app side; released in 1.01):** `WakeService`
   (FirebaseMessagingService, `firebase-bom` 34.0.0) and `PushPlugin`
   (`Capacitor.Plugins.Push`: token, setFriends, pending, state, ask; events
   token, message). Wake-ups are data-only messages `{k: ring|cancel|ping|msg,
@@ -177,7 +201,7 @@ Rules between them:
   `girgir:pushtoken`. Notification permission is never asked at start; a page
   asks at the right moment (`girgirPush.ask()`). Analytics is off in the
   manifest.
-- **Wake-up, step 2 (Internet page, not released):** a friend link's sealed
+- **Wake-up, step 2 (Internet page; released in 1.01):** a friend link's sealed
   `here` note carries `wk` (this phone's wake-up address, `wakeAddr()`; only
   for `kind: 'friend'`, never groups). The other phone keeps it per member in
   the friend record (`h.wakes[id]`, `wakeOk` checks it). The wake-up tag of a
@@ -188,7 +212,7 @@ Rules between them:
   in Chrome with two phones (mock `girgirPush`): both saved each other's
   address, the tags match, names right, a changed token reached the other
   phone, the friends test still passes.
-- **Wake-up, step 3 (Worker, written and tested locally, NOT deployed):**
+- **Wake-up, step 3 (Worker; DEPLOYED 2 December by a cloud session, and the owner added `FCM_SERVICE_ACCOUNT`; a dummy wake-up then reached Google, which refused only the fake address):**
   `POST /ring` in `turn-worker/worker.js` (`wake`): body `{to: wake-up
   address, k: ring|cancel|ping|msg, t: 24-hex tag, id, b?: sealed ≤ 2 KB}`,
   allowed origins only. Signs in to Google with the service account
@@ -207,8 +231,8 @@ Rules between them:
   400, no origin 403, dead address 410, the 9th wake-up a minute to one phone
   429. Deploy from a cloud session (its deploy token), then the owner adds the
   secret. Also add a Cloudflare rate-limiting rule later if abused.
-- **Wake-up, step 4: Call and Ping on a friend's circle (Internet page, not
-  released).** Start screen friend circle: tap = link up (as before); hold
+- **Wake-up, step 4: Call and Ping on a friend's circle (Internet page;
+  released in 1.01).** Start screen friend circle: tap = link up (as before); hold
   (`holdPick`) = 📞 Call · 🔔 Ping · ⋯ More (the group card). `callFriend`:
   `groupUse` (link up and wait), then `wakeSend(g, 'ring', id)` to every
   address in `g.wakes` (not this phone); "Calling Bob…" slim timed card
@@ -226,8 +250,8 @@ Rules between them:
   `wake:` and `call:`. Tested in Chrome with two phones and a stand-in /ring:
   the strip, accept (linked both ways), decline, ping, answer from a
   notification, no answer after 30 s (cancel reached Bob).
-- **Wake-up, step 5: the Android ringing (compiles on the Mac; not on a
-  phone yet, not released).** With GirGir off screen, `WakeService` hands a
+- **Wake-up, step 5: the Android ringing (released in 1.01; not yet tried
+  on a real phone).** With GirGir off screen, `WakeService` hands a
   `ring` to `Ringer.show`: Android's incoming-call notification
   (`NotificationCompat.CallStyle.forIncomingCall`, Accept / Decline), channel
   `girgir_call_ring` (high, the phone's default ringtone with ringtone usage,
@@ -251,11 +275,11 @@ Rules between them:
   ignored = no, and never asked again). Tested in Chrome (mock push): the card
   once on each phone, Allow asks Android, skip does not, setFriends carries
   the addresses, answering switches PTT to hands-free and back after.
-  Still to do (ringtones done in 1.06, below): Bluetooth
+  Still to do (ringtones done in 1.07, below): Bluetooth
   and car buttons (needs Android's calling system, ConnectionService),
   "leave a text" after no answer, Do Not Disturb follows Android's rules for
   call notifications, groups.
-- **Beta updates (owner, 2 December; app side built, workflow pending):**
+- **Beta updates (owner, 2 December; released in 1.01; the workflow part done by a cloud session, `android.yml` "Publish beta"):**
   Settings → "Talk without opening GirGir" → 🧪 Beta updates (`#togBeta`,
   `girgir-beta` in `SHARED_KEEP_KEYS`, off by default). On: `native.js`
   `pickRelease()` reads `/releases?per_page=15` and takes the highest build
@@ -268,7 +292,7 @@ Rules between them:
   workflow files). `pttSettings` now always runs after the whole of
   `native.js` (setTimeout), as the Beta switch uses the updater's `store`.
 - **The start screen is one fixed picture (owner, 2 December; both pages,
-  not released):** no top bar on the start screen (`body[data-view="setup"]`
+  released in 1.01):** no top bar on the start screen (`body[data-view="setup"]`
   or no view yet hides `.bar` and the body grid becomes one row); Settings is
   a key in the tools row (`#btnStartSettings` → `openSheet(true)`), help is
   How to, and "Trouble connecting?" moved into How to. `#viewSetup` never
@@ -282,7 +306,7 @@ Rules between them:
   scrolling or sideways overflow at 412 × 800, 360 × 690, 320 × 568, both
   pages, 5 groups and 7 friends. CSS at the end of `styles.css` / `cell.css`.
 - **Raise to ear (owner, 2 December; ON by default, unlike the other on-phone
-  tools; not released, compiles):** `AudioRoutePlugin` watches the proximity
+  tools; released in 1.01; to be tried on a phone):** `AudioRoutePlugin` watches the proximity
   sensor only while a call is up (`earWatch`) and the switch is on (`ear({on})`,
   SharedPreferences `girgir_audio` "ear", default true): near (under 5 cm,
   250 ms settle; away 400 ms) with no Bluetooth / wired / USB headset and the
@@ -294,7 +318,7 @@ Rules between them:
   without the sensor). To check on a real phone: that the page is not paused
   while the screen is dark (the microphone must stay), and the WebView's own
   route changes do not fight it (`commChanged` now follows `effective()`).
-- **Call screen, step 1 built: the channel band (both pages; beta).** On
+- **Call screen, step 1 built: the channel band (both pages; released in 1.02).** On
   the voice screen there is no top bar (`body[data-view="live"]:has(#viewLive:
   not(.morse-on)) > .bar` hidden; the Morse screen keeps it for keying help).
   `.people-box` is the band: `.band-bg` (waves `i` ×3, sweep `b`, texture
@@ -314,7 +338,7 @@ Rules between them:
   412 × 800 and 360 × 690: no bar, no scrolling or overflow, talking → livelier
   waves, violet + dots from the card, alone → still and grey; No internet page
   shows CHANNEL · WAITING / LINKED.
-- **Call screen, step 2 built: the call bar (both pages; beta).** The clean
+- **Call screen, step 2 built: the call bar (both pages; released in 1.03).** The clean
   screen's PTT | HANDS-FREE toggle, talk bar, Mute · End · Speaker and arrow are
   gone (markup removed; old CSS hidden). `#cdBar`: End (`#cdEnd`, far left) ·
   Share (`#cdShare` → `#btnAdd`) · centre (`#cdNav` with seven coloured marks;
@@ -330,7 +354,7 @@ Rules between them:
   tools, End; no overflow at 412, 360, 320 wide and 844 × 390.
   Fixed with it: the clean screen's flag `cleanOn` clashed with the noise
   cleaner's (see Lessons); now `cleanScreen`.
-- **Call screen, step 3 built: the centre button's modes (both pages; beta).**
+- **Call screen, step 3 built: the centre button's modes (both pages; released in 1.03).**
   `CMODES` (interp, fx, chat "Text", call, games, music, morse; colour, rank),
   `cleanMode`, `setCleanMode(id, why)`, `paintMode()` (the centre's `--mc`
   colour, label, the `.on` mark, `#viewLive[data-cmode]`). On the calm screen
@@ -351,7 +375,7 @@ Rules between them:
   320 wide, the arc inside the screen. Step 4 next: each mode's own screen
   (Text search and the keyboard strip, the games pad, Music pad, Effects EQ,
   the interpreter).
-- **Call screen, step 4 built: each mode's own screen (both pages; beta).**
+- **Call screen, step 4 built: each mode's own screen (both pages; released in 1.03).**
   Text: `#chatHead` = 🔍 `#chatFind` (owner: the search stays hidden until
   pressed) that opens `#chatQ` over the filter chips; `chatQuery` filters
   `renderChat` (text, name, kind); emptied and left, it closes. While typing
@@ -404,7 +428,235 @@ Rules between them:
   14°, once 40 px off the button), or on a word. Tested with touch: tap opens
   it on Call and Morse, hold-slide from Morse to Text, all the tools → Morse,
   Back; no overlap or overflow at 412, 360, 320 wide.
-- **New call bar and channel band (owner, 2 December; PROTOTYPE, not built):**
+- **Effects under Call, lines with a flat end (owner, 2 December, after 1.05;
+  not released):** FX is no longer a mode (`CMODES` has six: interp, chat,
+  call, games, music, morse; the marks round the centre are drawn from
+  `CMODES` with `--st` = 152° / (n − 1)). In Call, a swipe down on the centre
+  button or on the call picture opens the effects (`fxToggle`, `fxOpen`; the
+  centre says FX in orange); swipe up, a swipe down on the centre again, Back,
+  or any other mode closes them. `stageShow` on the call screen now lets the
+  'fx' pane through when not automatic (it turned every non-mode tab into the
+  voice pane). The call picture has `touch-action: none` in Call (the canvas
+  sent pointercancel otherwise). **Why FX "did nothing":** `fxCheck` pauses
+  effects silently (battery saver after 10 minutes in a call, ≤ 20% battery,
+  a busy phone, a weak link), and the call screen hid the voice button's
+  pause mark; now the FX pane says "Paused (reason)" with **Use anyway**
+  (`fxForce`, for this call; not for the new voice engine). Arc: each line
+  ends at the middle of a short flat bar under its word (`.ma-it` anchored at
+  its bottom centre, `translate(-50%, -100%)`, span then `i`). Tested with
+  touch: swipe down on the centre and the picture, swipe up, Back, a voice
+  picked, the paused note and Use anyway, the arc's six words with no overlap
+  at 412 and 360 wide, Morse in and out.
+- **Calling made simple (owner, 2 December, after 1.05; not released;
+  Android compiles on the Mac):** a tap on a friend's circle CALLS
+  (`callFriend`: rings when a wake-up address is known; otherwise opens the
+  call and waits there, "can't be rung yet"); hold = Ping · Text · Link
+  quietly · More (`ringPick`; Text links up then `setCleanMode('chat')`).
+  `.fr-ring` 📞 on each circle, grey (`.off`, "Link once to enable ringing")
+  without an address. **Groups ring too:** the `here` note carries `wk` for
+  every kind; `h.wakes` is kept for groups; `wakeSync` sends groups to the app
+  with `to: []` (so a Decline from the ringing screen answers nobody) and the
+  page sends no cancel for a group decline (one person declining must not stop
+  the others ringing); `friendByWakeTag` searches all groups (`ringByKey`,
+  `ringName`); hold a group's Link up = 📞 Ring everyone · Ping · Text · More.
+  The last call row also keeps friend calls (`{fk, name, at}`, saved in
+  `hangUp` when someone was linked) with 📞 Call. The group card of a friend
+  (`#groupSheet.is-friend`): the friend's name as title, 📞 Call (`#btnGrpCall`,
+  "Ring everyone" for groups), no invite / QR / group note, "Remove friend"
+  (asks "Remove Bob? Only on this phone"). **Easier friends:** in a one-off
+  invite call the inviting phone (side O) offers "Save Bob as a friend?" once
+  (15 s and 45 s after link-up, `friendOfferCheck`; 9 s, default Not now),
+  which sends `frq`. **Home-screen shortcuts:** `Push.setShortcuts({list})`
+  (`ShortcutManagerCompat`, up to 3, a drawn initial) from `wakeSync` (friends
+  that can be rung, most recent first); a shortcut opens GirGir with `{k:
+  'dial', t}` → `callFriend`. **No internet page and calls:** `native.js` now
+  hands a ring (when not in a call) or an opened ring / dial to the Internet
+  page (`girgir-push-hand`, in `SHARED_KEEP_KEYS`, read within 60 s); before,
+  answering while GirGir had opened on the No internet page did nothing.
+  Tested with two phones (mock push, local Worker): badge, Last call · Call,
+  tap = ring and answer, friend card, Text, group link with wakes, Ring
+  everyone (decline keeps ringing, accept links), a shortcut dial, the friend
+  offer (one card, Accept, both saved).
+- **Invites open in the app (owner, 2 December: "inviting friends is opening
+  browser instead of app"; not released; compiles).** Invite links are
+  GitHub Pages https links, not verified App Links (that needs
+  `assetlinks.json` at the root of `mottozo-gettingthere.github.io`, another
+  repository: only with the owner's OK), so Android 12+ opens them in the
+  browser. (1) The browser page on Android no longer takes the invite at
+  once: a card "Ann invited you" with **Open in the GirGir app** (a real
+  `intent://` link, which works where the automatic hand-over is refused
+  without a tap) and **Use the browser** (then the invite carries on,
+  `takeFromUrl(href, true)`); no app installed → the intent's fallback
+  `?app=0` carries on with no card. (2) `Updater.links` ({can, on}: GirGir's
+  link on in Android's "Open by default", `DomainVerificationManager`) and
+  `Updater.openLinks` (that screen). After an invite reached the app through
+  the browser (a `girgir://` launch), the start screen offers once "Open
+  invites straight in GirGir?" (Show me / Not now, 10 s; `girgir-links-want`,
+  `girgir-links-asked`, both in `SHARED_KEEP_KEYS`); Settings has
+  "🔗 Open invites in GirGir" (Turn on / ✓ On). Note the HTML already has an
+  iOS `#btnOpenApp`; the Android card's button is `#btnOpenAppA`.
+- **Dial B, Settings ring, notched keys, invite App Links (owner, 2 December;
+  not released; compiles).**
+  - Nothing selects text on a long press (`body` user-select none; inputs and
+    chat messages `.st-msg` still can): held buttons brought up the phone's
+    text cursor and magnifier.
+  - The centre button's ring is the prototype's "B Half ring"
+    (`ringOpen(o)`, SVG slices `.ma-sl` hugging the button, -162° to -18°;
+    `arcAim` picks the slice under the finger or by direction once 22 px
+    off the centre; `dialPick`, `ringHot`). The mode you are on is left out
+    (Call stays while the effects are open); all six on the full tools.
+  - Settings had a half ring of its own for a few hours (replaced by the
+    fusen, below). Buttons that are held need `touch-action: none`, or the
+    hold becomes a scroll.
+  - Share and Settings (54 px) hug the centre (its wrap has -10 px margins)
+    with a round cut where it sits: a CSS mask centred on the centre button
+    (`notchKeys()` sets `--bx/--by/--br/--ix`; ResizeObserver and
+    `paintLefty`). End and TALK keep the ends (`margin: auto`).
+  - **Name clash learnt:** `ringPick(key, id)` is the friend-call menu; the
+    dial's is `dialPick`.
+  - Slices have round corners (`sector`, corner 7 px) and an icon inside
+    (`MODE_ICONS` for the modes); the word rides OUTSIDE the rim on a curve
+    (`textPath` on an invisible `.ma-rim` arc), as words squeezed inside
+    the slices looked wrong to the owner. Ring depth 58 px.
+  - Slim timed cards on phones (≤ 440 px) put their buttons under the text
+    (a long "Save Bob as a friend?" was one word a line at 320 px).
+  - **Settings is a fusen menu (owner picked A of
+    https://claude.ai/artifact/E6j2iysYhCtNDuKNFFpnLa; replaces the Settings
+    half ring):** hold Settings (`fusenBind`) → index tabs from the screen's
+    edge (left edge when left-handed), LOW, starting 8 px above the bar
+    (owner: keep it within the thumb's reach): OUTPUT, MIC, VOLUME, TONES,
+    ALERTS (`FUSEN`). Slide up about 30 px a tab (or onto a tab), let go:
+    its page (`fusenPage`, `fusenBody`) opens just above the bar, with small
+    tabs in its head to switch. OUTPUT: the "Plays through" chips. MIC: mic
+    on/off, Test, and **SOUND FX** (owner: effects under Mic): every voice
+    from `VOICES` (`setVoice`), Strength, the paused note. VOLUME: Mic and
+    Speaker sliders (they drive `#micLvl` / `#vol`). TONES: the
+    ringtone chips (Android; see Ringtones), the ping sounds, Vibrate.
+    ALERTS: phone notifications (Android), All settings. Tap = Settings.
+  - A held finger lifts with a click on the dimmed backdrop: `markUp()`
+    (in every hold binder) keeps that click from closing a ring or the
+    fusen after a long, still hold.
+  - The browser's invite card has "⬇️ No app yet? Get GirGir for Android"
+    (`#btnGetApp`, the latest release APK).
+  - **App Links (owner's OK, 2 December, the one exception to "only this
+    repository"):** the owner's user site `mottozo-gettingthere/
+    mottozo-gettingthere.github.io` holds only `.well-known/assetlinks.json`
+    (`app.girgir`, release key SHA-256
+    `2C:18:7A:38:4C:28:06:D6:AF:F2:AC:BB:F4:E9:DF:1D:D7:C2:81:96:33:41:C7:5A:15:99:7A:D3:14:C8:4E:D7`),
+    and an empty `.nojekyll` (made in the browser: the Mac's GitHub key is
+    limited to girgir and cannot push there). The
+    manifest's https filter has `android:autoVerify="true"`, so phones that
+    install a build with it open invite links straight in GirGir. Touch
+    nothing else there.
+  - **Smooth sliders, Share fusen, instrument pad (owner, 2 December; not
+    released).** `smoothSlider(label, value, max, onMove, onDone, fmt)`:
+    `input.fz-range`, a thick track filled to `--pct` in the page's `--c`, a
+    30 px thumb, the value beside it, step 1, a light buzz each quarter.
+    Used in the fusen (VOLUME Mic/Speaker live, VIBRATE by name) and
+    `strengthSlider()` for the voice effect (MIC page and the FX pane): live
+    while dragging, the voice rebuilt at most every 220 ms. The fusen takes a
+    list: `fusenOpen(set, btn)`, `fzSet`, `fusenBind(btn, 'share', tap)`
+    (the list is looked up when held: `FUSEN_SHARE` / `FUSEN` are defined
+    below `bindClean`, so passing them at bind time gave undefined). Hold
+    Share: INVITE · PHOTO (pick / take) · VIDEO (pick / record) · PLACE ·
+    VOICE NOTE, each a page of big `.fz-go` buttons (a tap on Share = the
+    Share sheet). A held finger picks the tab level with it (`(innerHeight -
+    y - fusenBase()) / 42`), not by distance slid. Music pad (`#musicPad`):
+    drawn as the instrument by `data-kind` (piano keys with black keys,
+    guitar strings on a fretboard, marimba bars, trumpet valves, a drum kit
+    of hi-hat / snare / bass drum, six clapping hands, cowbells), low notes
+    on the left (row-reverse) or at the bottom; each strike re-runs `.hit`
+    (string shake, bar bounce, cymbal wobble, bell swing) with a `.mp-spark`
+    inside the pad; sliding onto the next zone plays it (strum, glissando).
+  - **Clap is a body beat (owner: "more creative"; not released).** The six
+    clap notes are six sounds, low to high: n0 STOMP 🦶 (deep drop, shakes
+    the pad: `.quake`), n1 THUMP ✊, n2 PAT 🦵 (knee slap), n3 YEAH 🙌 (a
+    crowd of claps), n4 CLAP 👏, n5 SNAP 🫰. Each tile has its own colour
+    (`--g`), gesture animation and a comic word that pops out (`::before`,
+    `--w`); the Ping pad's clap zones show the same pictures. Rolls: stomp
+    380 ms, snap 200, YEAH 150 (a held YEAH! is steady applause), the rest
+    260. Older phones hear six claps. The stomp's shake and big pop words
+    are switches in Settings, both OFF by default (owner): 🦶 Stomp shakes
+    the pad (`#togPadShake`, `girgir-pad-shake`, `body.pad-shake`) and 💥
+    Big pop words (`#togPadWords`, `girgir-pad-words`, `body.pad-bigwords`),
+    both in `SHARED_KEEP_KEYS`. No pop words for other instruments (owner).
+  - **Tuning so each instrument plays like the real one (owner, 3
+    December; piano built first, not released).** Under the piano keys,
+    `#pianoRow`: 🎚️ tuning (`#pianoTuneBtn` → `pianoTuneOpen()`, a card
+    `.mp-tune` registered as `holdPanel`: KEY ◀ ▶ (12), OCTAVE −1/0/+1,
+    SCALE Easy (major pentatonic, the old notes) / Major / Minor (minor
+    pentatonic) / Blues; `PIANO_SCALES`, `pianoTuneGet`, `pianoSemi`, kept
+    in `girgir-piano-tune`, in `SHARED_KEEP_KEYS`) and the gold sustain
+    **PEDAL** (`#pianoPedal`: hold = down, a quick tap locks it, a tap
+    lifts it; `pedalSet`, `pedalNotes` up to 16, `noteEnd`). Keys show their
+    note names (`data-note`). The exact pitch goes with each piano note
+    (`s`), so the others hear the same key; with the pedal down a key's
+    `noteoff` waits for the pedal. Tested with two phones: D minor +1 sent
+    s 14 and Bob played it; pedal held / locked / lifted, noteoff on lift.
+    Next instruments (owner to pick): guitar tuning / capo / strum
+    direction, drum kit choice, marimba mallets, trumpet mute.
+- **Music: a loop, fun sounds and your own sounds (owner, 3 December;
+  released in 1.06 / 0.53).** Mockup:
+  https://claude.ai/artifact/Sp8PfeC3rZz6GyJ8NQqFsM . The calm Music screen
+  has tabs 🎹 Play · 🎉 Fun · 🎛️ Mine (`musTab`, `musTabSet`, the pane's
+  `data-mtab`) and the loop card (`#loopCard`) above the instruments. All of
+  it is built in JS by `musInit()` (no markup in the HTML); on Fun and Mine
+  every child of the pane except `.mus-keep` hides (so new rows on Play,
+  like a guitar row, hide there by themselves). The old notes canvas and
+  notes bar are hidden on the calm Music screen; Songs is the 📖 chip on the
+  loop card (it clicks `#btnSongs`).
+  - **Loop** (`loopS` {v, by, bpm, run, layers}; a layer is {id, ev: [{b:
+    0-8 beats, s}]} or {id, vh: a voice's sound hash}). ● records 2 bars of
+    what this phone plays: notes (a hook at the top of `playInstrument` when
+    `me`), fun sounds, pads (`loopRecEv`, on the ¼ beat unless Snap is off);
+    🎤 records 2 bars of singing from the call's microphone (`musCapStart`:
+    `acquireMic`, then a ScriptProcessor on `micRaw`; `micPolicy` keeps the
+    microphone while `musMic`). A count of four with clicks when the loop is
+    not running, up to 4 layers (`LOOP_MAX`), ✕ per layer, ▶ / ⏸, tempo
+    72-128 (`LOOP_BPMS`), 🥁 Beats (`LOOP_BEATS`: Pop, Hip-hop, Dembow, Body
+    beat, Lullaby, Cowbell). `loopTick` (every 40 ms while running, 0.16 s
+    ahead, 1.5 s while off screen) plays through `playInstrument(…, {at})`
+    (new `opt.at`), `funPlay` and `musPlaySnd`.
+  - **Every phone plays it:** each change sends `{t: 'loop', v, by, bpm, run,
+    ph, L}` (`loopSend`); the highest `v` wins, then `by` (`loopIn`); `ph`
+    (beats into the loop) lines the phones up, realigned only when over 0.3
+    beat off. A new link gets it (`loopShare` in both `onopen`s). It ends
+    with the call (`musCallEnd` on `girgir:channel` down).
+  - **Fun** (`FUN_SOUNDS`, 16: airhorn, ba-dum-tss, sad trombone, crickets,
+    scratch, applause, drumroll, boing, dun dun dun, ta-da, wrong, correct,
+    boom, whoosh, cha-ching, laser): all made in `funPlay` from oscillators
+    and noise, no clips (no copyright question). `{t: 'fx', id}`.
+  - **Mine:** 8 pads (`musPads`) in IndexedDB `girgir-sounds` (store `pads`;
+    the Wi-Fi page's start-up purge spares it). Empty pad: a tap opens its
+    card (`#padSheet`: 🎙️ Hold to record, 📁 Pick a file (MP3, M4A, WAV,
+    OGG; 25 MB at most), ▶, 🗑); a full pad: tap = play, hold 550 ms = its
+    card. `mineTrim` cuts the silence at both ends, keeps 10 s at most and
+    levels it; kept as 8-bit mu-law at 22050 Hz in base64 (`musEncode`,
+    hash `musHash`, 16 hex). Sent once a call on first use: `snd` pieces of
+    16 000 characters (`musPush`), then `padhit` {h}; a phone missing a
+    sound asks with `sndwant` (only the owner answers, at most every 10 s).
+    Voice layers travel the same way.
+  - New messages `fx`, `loop`, `snd`, `sndwant`, `padhit` (`MUS_TYPES`, all
+    in `RELAY_TYPES`). Back closes the pad card, then the Beats list
+    (`musBack`). Names: the replay recorder already has `rec` and
+    `finishRec`, the music pad `padStrike` / `padRelease` / `padHit`, so the
+    loop uses `loop…` and the pads `mine…`.
+  - Short phones: compact sizes under 760 and 620 px tall; the fun tiles
+    show only their pictures when the grid is under 170 px (a container
+    query). No scrolling at 412 × 800, 411 × 792, 360 × 690, 360 × 640 with
+    4 layers and the piano pedal row (320 × 568 Play scrolls 5 px).
+  - Tested in Chrome with two phones in a group over a fake home network: a
+    ready beat in step on both (within 0.02 beat), tempo and a removed layer
+    followed, a fun-sound layer recorded on the ¼ beats reached the other
+    phone, a fun sound heard there, a pad's sound sent once, a sung layer
+    arrived and the microphone went back to Ready. Playwright for tests:
+    `npm install playwright-core@1.49.1` in the scratchpad (its Chromium
+    1148 is in `~/Library/Caches/ms-playwright`).
+  - To check on real phones: whether the loop from the speaker leaks into a
+    hands-free microphone; how far two phones drift apart over minutes (each
+    has its own clock; a change realigns them); picking files in the app;
+    iPhone (Mac).
+- **New call bar and channel band (owner, 2 December; the prototype, now built as steps 1-4 above):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by
   Settings → Left-handed. Centre button: hold = an arc of modes (Call in the
@@ -432,8 +684,9 @@ Rules between them:
 - **Released 1.03 / 0.50 (2 December, build 106, `android-1.03-5g0.50-106`; main c43ac6b).**
 - **Released 1.04 / 0.51 (2 December, build 108, `android-1.04-5g0.51-108`; main 301bbae).**
 - **Released 1.05 / 0.52 (2 December, build 110, `android-1.05-5g0.52-110`; main 4f177fb).**
-- **Ringtones (owner, 2 December; 1.06 / 0.53, not released; the Java is
-  not compiled yet):** the "ringtones" section of both `app.js` (between
+- **Released 1.06 / 0.53 (3 December, build 114, `android-1.06-5g0.53-114`; main 7a0bdea).**
+- **Ringtones (owner, 2 December; 1.07 / 0.54, not released; the Java
+  compiles: GitHub's check build 112 of PR #30):** the "ringtones" section of both `app.js` (between
   `ringtones:start` / `ringtones:end`, byte for byte the same,
   self-contained) synthesises them: `RING_TONES` (glow, beacon, phone, and
   girgir kept for later), voices `RING_VOICES` neon / glass / laser,
@@ -456,7 +709,11 @@ Rules between them:
   (`ringStop`, fades and cancels the buzzing), `ringBuzz`. Settings →
   RINGTONE chips (`#ringChips`, before Ping sound, both pages) only where
   `window.girgirPush` exists (the Android app); a tap saves, tells Android
-  and plays one cycle. An incoming ring on screen loops the tone until
+  and plays one cycle. The TONES page of the Settings hold menu shows the
+  same chips (`fusenBody` copies `#ringChips`); with Phone chosen, "📱 Choose
+  in Android" opens that channel's Android screen (`girgirPush.settings('ring')`,
+  which now opens the chosen tone's channel, `Ringer.channel(c, nm)`). An
+  incoming ring (a friend's or a group's) on screen loops the tone until
   Accept / Decline / cancel / 30 s; during a call (`channelUp`) once at 0.6.
   Android: `res/raw/ring_glow.ogg`, `ring_beacon.ogg` (one steady-state cycle
   each, about 30 KB, looped by FLAG_INSISTENT), rendered from app.js with
@@ -476,10 +733,14 @@ Rules between them:
   Android, a ring looping with CQ buzzes, Decline / cancel stop it, once in
   a call, a saved signature falls back to Glow, the choice kept by the No
   internet page, no overflow at 412 and 360. Not yet: a ring on a real phone
-  (needs a GitHub build), the caller hearing a ringback, more tones.
-- **Version now 1.06 / 0.53** (`APP_VERSION` 106 / 53, `version.json`,
-  caches `girgir-v106` / `girgir5g-v53`): 1.06 = GirGir's own ringtones
-  (Glow, Beacon; the GG signature kept for later). 1.05 = the call bar on every
+  (a beta), the caller hearing a ringback, more tones.
+- **Version now 1.07 / 0.54** (`APP_VERSION` 107 / 54, `version.json`,
+  caches `girgir-v107` / `girgir5g-v54`): 1.07 = GirGir's own ringtones
+  (Glow, Beacon; the GG signature kept for later). 1.06 = Music's loop, fun sounds
+  and your own pads, and everything built after 1.05 (tap a friend to call,
+  groups ring, shortcuts, invites open in the app, the half-ring dial,
+  Settings and Share as hold menus, effects under Call, piano tuning and
+  pedal, the body-beat pad, smooth sliders). 1.05 = the call bar on every
   screen, the tap fix, the arc as lines, Morse with the channel band and no
   header (the band's CSS no longer excludes `.morse-on`; the Morse screen's
   keying help is the ? on the key). 1.04 = Morse keeps the call bar,

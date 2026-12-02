@@ -1175,7 +1175,7 @@ The tone is generated on the receiving phone rather than sent through the voice
 stream, so it stays clean and works whichever mode either of you is in, even
 with a muted microphone.
 
-### Ringtones (1.06)
+### Ringtones (1.07)
 
 When a friend calls you on GirGir, your phone rings with one of GirGir's own
 tones, chosen in Settings → **Ringtone** (Android app; tap one to hear it):

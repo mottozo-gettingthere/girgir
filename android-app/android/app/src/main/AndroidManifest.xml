@@ -22,11 +22,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Invite and reply links (Girgir 5G). Not verified App Links
-                 (that needs a file at the root of the domain), so Android
-                 opens them here only once "Open supported links" is on in
-                 Girgir's app info; otherwise they open the web version. -->
-            <intent-filter>
+            <!-- Invite and reply links (GirGir Internet page): verified App
+                 Links. Android checks
+                 https://mottozo-gettingthere.github.io/.well-known/assetlinks.json
+                 (repository mottozo-gettingthere.github.io, the owner's OK
+                 of 2 December) for the release key, then opens these links
+                 straight in GirGir. Until then, or for a debug build, they
+                 open in the browser, which offers "Open in the GirGir app". -->
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />

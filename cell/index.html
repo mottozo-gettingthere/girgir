@@ -452,6 +452,10 @@
         <canvas id="stageMusic" aria-hidden="true"></canvas>
         <div class="music-insts" id="musicInsts" role="radiogroup" aria-label="Instrument"></div>
         <div class="music-pad" id="musicPad" aria-label="Play notes: higher is higher"></div>
+        <div class="mp-pianorow" id="pianoRow">
+          <button type="button" class="mp-tune-btn" id="pianoTuneBtn" aria-haspopup="true">&#127898;&#65039; <span id="pianoTuneSay">C Easy</span></button>
+          <button type="button" class="mp-pedal" id="pianoPedal" aria-pressed="false" aria-label="Sustain pedal: hold, or tap to lock"><b>PEDAL</b><span id="pianoPedalSay">hold &middot; tap to lock</span></button>
+        </div>
         <!-- A group song while it plays: the tune coming (yours in amber) and the words. -->
         <div class="song-lane" id="songLane" hidden>
           <div class="song-top"><b id="songName"></b><span id="songPart"></span><button class="st-mini" id="btnSongStop" aria-label="Stop the song">&#9632;</button></div>
@@ -468,12 +472,12 @@
       <div class="cd-seam" aria-hidden="true"></div>
       <div class="cd-bar" id="cdBar">
         <button class="cb2 end" id="cdEnd" aria-label="End the call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg></button>
-        <button class="cb2" id="cdShare" aria-label="Share: invite, location, photos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+        <button class="cb2" id="cdShare" aria-label="Share. Hold: invite, photo, video, place, voice note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
         <div class="cd-navwrap">
           <span class="cd-marks" aria-hidden="true"><i style="--m:0;--c:#9be15d"></i><i style="--m:1;--c:#ff8a4c"></i><i style="--m:2;--c:#6aa8ff"></i><i class="on" style="--m:3;--c:#3ddcc4"></i><i style="--m:4;--c:#ff5fa2"></i><i style="--m:5;--c:#b68cff"></i><i style="--m:6;--c:#f2a93b"></i></span>
           <button class="cd-nav" id="cdNav" aria-label="All tools: Pulse, Ping, games (or swipe up)"><span class="cd-core"></span><span class="cd-navlbl">CALL</span></button>
         </div>
-        <button class="cb2" id="cdSet" aria-label="Settings. Hold: plays through"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg></button>
+        <button class="cb2" id="cdSet" aria-label="Settings. Hold: output, mic and sound effects, volume, tones, alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg></button>
         <button class="cd-done" id="cdDone" type="button">Done</button>
         <button class="cd-talk" id="cdTalk" aria-label="Talk: hold to talk, tap for hands-free"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span id="cdTalkText">TALK</span></button>
       </div>
@@ -549,6 +553,7 @@
     <div class="grp-invite" id="grpInvite">
       <div class="qr-wrap grp-qr"><canvas id="grpQR" aria-label="Scan to join the group"></canvas></div>
       <div class="grp-inv-btns">
+        <button class="btn primary" id="btnGrpCall" hidden>&#128222; Call</button>
         <button class="btn primary" id="btnGrpSend">&#128228; Send invite</button>
         <button class="btn" id="btnGrpCopy">&#128203; Copy link</button>
         <button class="btn" id="btnGrpRelink" hidden>&#128260; Relink now</button>
@@ -559,7 +564,7 @@
       <input type="text" id="grpNameIn" class="house-name-in" maxlength="32" dir="auto" autocomplete="off"
              autocapitalize="words" spellcheck="false" placeholder="Its name" aria-label="Group name">
     </div>
-    <span class="snd-label">About this group</span>
+    <span class="snd-label grp-about">About this group</span>
     <textarea id="grpDescIn" class="grp-desc-in" rows="2" maxlength="200" dir="auto" spellcheck="true" placeholder="A note for everyone: who it is for, when you talk&hellip;" aria-label="About this group"></textarea>
     <span class="snd-label">Picture</span>
     <div class="grp-icons" id="grpIcons" role="radiogroup" aria-label="Picture"></div>
@@ -567,7 +572,7 @@
     <div class="grp-colors" id="grpColors" role="radiogroup" aria-label="Colour"></div>
     <span class="snd-label">Texture</span>
     <div class="grp-tex" id="grpTex" role="radiogroup" aria-label="Texture"></div>
-    <p class="snd-hint">The name and the note reach everyone in the group. The picture, colour and texture are just for this phone.</p>
+    <p class="snd-hint grp-about">The name and the note reach everyone in the group. The picture, colour and texture are just for this phone.</p>
     <button class="sw" id="grpViaTog" aria-pressed="false"><span class="sw-text"><b>&#128225; Wi-Fi only</b><span>Links over the same Wi-Fi or hotspot, never the internet (Android app).</span></span><span class="sw-knob" aria-hidden="true"></span></button>
     <button class="btn primary" id="btnGroupSave">Save</button>
     <button class="btn grp-leave" id="btnGroupLeave">Leave this group</button>
@@ -780,6 +785,14 @@
       </button>
       <button class="sw" id="togLefty" aria-pressed="false">
         <span class="sw-text"><b>&#9995; Left-handed</b><span>In a call, Talk sits on the left and End on the right.</span></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togPadShake" aria-pressed="false">
+        <span class="sw-text"><b>&#129462; Stomp shakes the pad</b><span>In Music, a STOMP on the Clap pad shakes the whole pad.</span></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togPadWords" aria-pressed="false">
+        <span class="sw-text"><b>&#128165; Big pop words</b><span>In Music, the Clap pad&rsquo;s words (SNAP!, STOMP!) pop out bigger and fly higher.</span></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togFullCall" aria-pressed="false">

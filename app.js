@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 106;
+const APP_VERSION = 107;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -31,7 +31,7 @@ const LAST_KEY = 'girgir-last';
    hold no call data. Without them every launch in this mode forgot them. */
 const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-full-call', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
-  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-ringtone'];
+  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-ringtone'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
    this storage. Its keys start with this and are left alone. */
@@ -136,7 +136,8 @@ function purgeStoredData() {
   try {
     if (indexedDB.databases) {
       indexedDB.databases()
-        .then(dbs => dbs.forEach(db => db.name && indexedDB.deleteDatabase(db.name)))
+        /* Your own sound pads (Music › Mine) are kept. */
+        .then(dbs => dbs.forEach(db => db.name && db.name !== 'girgir-sounds' && indexedDB.deleteDatabase(db.name)))
         .catch(() => {});
     }
   } catch (e) { /* not supported */ }
@@ -257,6 +258,7 @@ window.girgirLeaveAsk = (keepLinked, quit) => {
 
 function goBack() {
   if (timedClose()) return true;
+  if (musBack()) return true;
   if (holdPickClose()) return true;
   if (personOpen()) { personClose(); return true; }
   if (circlesOpen) { circlesOpenSet(false); return true; }
@@ -285,6 +287,7 @@ function goBack() {
   if (v === 'landing' && ui.btnLandHome) { ui.btnLandHome.click(); return true; }
   if (v === 'live' && adding) { cancelAdd(); return true; }
   /* Back from Morse on the clean screen: the Call mode. */
+  if (v === 'live' && typeof fxOpen !== 'undefined' && fxOpen) { fxToggle(false); return true; }
   if (v === 'live' && typeof cleanScreen !== 'undefined' && cleanScreen && ui.views.live.classList.contains('morse-on')) { setCleanMode('call'); return true; }
   /* In a call, Back from the full tools goes to the clean screen first. */
   if (v === 'live' && channelUp && typeof cleanScreen !== 'undefined' && !cleanScreen && !ui.views.live.classList.contains('morse-on') && !fullCallPref()) { setClean(true); return true; }
@@ -1300,7 +1303,7 @@ function micPolicy() {
   if (micOpening || micRenewing) return;
   /* A paused or stopped microphone that is needed: replace it quietly. */
   if (micNeeded() && !document.hidden && micRawTrack && (micRawTrack.readyState === 'ended' || micRawTrack.muted)) { renewMic('found it paused'); return; }
-  const busy = live || micTesting || (typeof recSession !== 'undefined' && recSession);
+  const busy = live || micTesting || (typeof recSession !== 'undefined' && recSession) || (typeof musMic !== 'undefined' && musMic);
   if (micNeeded() && !micIsOpen()) {
     acquireMic().then(() => { if (micTrack) micTrack.enabled = live; }).catch(() => {}).finally(paintMicChip);
   } else if (!micNeeded() && !busy && micIsOpen()) releaseMic();
@@ -1886,16 +1889,18 @@ async function fxCheck() {
   else if (batt && batt.lvl <= 20 && !batt.chg) why = 'low battery';
   else if (loadLevel >= 2) why = 'phone busy';
   else if (weakNow) why = 'weak connection';
+  if (why && why !== 'new voice engine' && fxForce) why = '';
   if (why) { fxGood = 0; if (++fxBad < 2 && !fxBlock) return; }
   else { fxBad = 0; if (fxBlock && ++fxGood < 3) return; }
   if (why === fxBlock) return;
   glog('effects', why ? 'voice effect paused: ' + why : 'voice effect back');
   fxBlock = why;
+  if (typeof fxOpen !== 'undefined' && fxOpen) fxPaint();
   document.body.classList.toggle('fx-block', !!why);
   setVoice(voice);
   if (typeof sendProfileSoon === 'function') sendProfileSoon();
 }
-function fxReset() { voiceBufDeep = false; fxBlock = ''; fxBad = fxGood = 0; document.body.classList.remove('fx-block'); loadLevel = 0; loadLag = 0; paintLoad(); }
+function fxReset() { fxForce = false; voiceBufDeep = false; fxBlock = ''; fxBad = fxGood = 0; document.body.classList.remove('fx-block'); loadLevel = 0; loadLag = 0; paintLoad(); }
 
 /* ----- The load light (1.00 / 0.47) -----
    How hard this phone is working to keep the call going, as a traffic
@@ -2335,7 +2340,25 @@ function paintClean() {
    a tap opens Settings, a hold the "Plays through" strip. The centre button
    opens every tool for now (its modes come next). */
 const LEFTY_KEY = 'girgir-lefty';
-function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); }
+function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); if (typeof notchKeys === 'function') notchKeys(); }
+/* Share and Settings hug the centre button with a smooth round cut where it
+   sits (owner, 2 December), so the centre leads and the two keys stay
+   whole-looking. The cut is a CSS mask centred on the centre button. */
+function notchKeys() {
+  const w = document.querySelector('#cdBar .cd-navwrap');
+  if (!w || !w.offsetWidth) return;
+  const R = w.offsetWidth / 2 + 1, ncx = w.offsetLeft + w.offsetWidth / 2, ncy = w.offsetTop + w.offsetHeight / 2;
+  ['cdShare', 'cdSet'].forEach(id => {
+    const b = $(id);
+    if (!b || !b.offsetWidth) return;
+    const bx = ncx - b.offsetLeft, by = ncy - b.offsetTop;
+    b.style.setProperty('--bx', bx + 'px');
+    b.style.setProperty('--by', by + 'px');
+    b.style.setProperty('--br', R + 'px');
+    b.style.setProperty('--ix', (bx > b.offsetWidth / 2 ? -4 : 4) + 'px');
+  });
+}
+if (window.ResizeObserver && $('cdBar')) new ResizeObserver(() => notchKeys()).observe($('cdBar'));
 paintLefty();
 (function bindClean() {
   if (!$('cleanDeck')) return;
@@ -2364,17 +2387,9 @@ paintLefty();
   };
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => talk.addEventListener(type, () => up(type)));
   $('cdEnd').onclick = () => ui.hangup.click();
-  $('cdShare').onclick = () => { const b = $('btnAdd'); if (b) b.click(); };
-  /* Settings: tap = Settings; hold = where the sound plays (a pick closes it). */
-  const routes = () => [...document.querySelectorAll('#outChips .chip')];
-  const items = () => routes().length ? routes().map((c, i) => ({ id: String(i), face: (c.querySelector('.chip-ic') || {}).textContent || '\u{1F50A}', name: (c.querySelector('b') || c).textContent }))
-    : [{ id: 'sound', face: '\u{1F50A}', name: 'Sound' }];
-  const current = () => String(routes().findIndex(c => c.getAttribute('aria-checked') === 'true'));
-  holdPick($('cdSet'), {
-    label: 'Plays through', items, current,
-    tap: () => { if (typeof openSheet === 'function') openSheet(true); },
-    pick: id => { const c = routes()[Number(id)]; if (c) c.click(); else if ($('btnSound')) $('btnSound').click(); }
-  });
+  fusenBind($('cdShare'), 'share', () => { const b = $('btnAdd'); if (b) b.click(); });
+  /* Hold Settings: the fusen tabs (output, mic and sound FX, volume, tones, alerts; owner). */
+  fusenBind($('cdSet'));
   /* A swipe up on the bar (not on its keys): every tool. The centre button's
      own gestures are in bindModes. */
   const deck = $('cleanDeck');
@@ -2408,24 +2423,26 @@ paintLefty();
    default) lets messages, games and notes move the screen by themselves. */
 var CMODES = [
   { id: 'interp', tab: 'interp', c: '#9be15d', label: 'INTERP', name: 'Interpreter', rank: 3 },
-  { id: 'fx', tab: 'fx', c: '#ff8a4c', label: 'FX', name: 'Effects', rank: 2 },
-  { id: 'chat', tab: 'chat', c: '#6aa8ff', label: 'TEXT', name: 'Text', rank: 1 },
+  { id: 'chat', tab: 'chat', c: '#6aa8ff', label: 'TEXT', name: 'Text', rank: 2 },
   { id: 'call', tab: 'voice', c: '#3ddcc4', label: 'CALL', name: 'Call', rank: 0 },
   { id: 'games', tab: 'games', c: '#ff5fa2', label: 'GAMES', name: 'Games', rank: 1 },
   { id: 'music', tab: 'music', c: '#b68cff', label: 'MUSIC', name: 'Music', rank: 2 },
   { id: 'morse', tab: 'morse', c: '#f2a93b', label: 'MORSE', name: 'Morse', rank: 3 }
 ];
 var cleanMode = 'call';
+var MODE_ICONS = { interp: '\u{1F310}', chat: '\u{1F4AC}', call: '\u{1F4DE}', games: '\u{1F3AE}', music: '\u{1F3B5}', morse: '\u{1F4E1}' };
 function followOn() { return prefGet('girgir-follow', '1') === '1'; }
 function cmodeOfTab(tab) { const m = CMODES.find(x => x.tab === tab); return m ? m.id : null; }
 function paintMode() {
-  const m = CMODES.find(x => x.id === cleanMode) || CMODES[3];
+  const m = CMODES.find(x => x.id === cleanMode) || CMODES.find(x => x.id === 'call');
   const nav = $('cdNav');
   if (!nav) return;
   nav.style.setProperty('--mc', m.c);
   const lbl = nav.querySelector('.cd-navlbl');
   const tools = !cleanScreen && !ui.views.live.classList.contains('morse-on');
-  if (lbl) lbl.textContent = tools ? 'TOOLS' : m.label;
+  const fx = !tools && fxOpen && m.id === 'call';
+  if (lbl) lbl.textContent = tools ? 'TOOLS' : fx ? 'FX' : m.label;
+  nav.classList.toggle('fx', fx);
   nav.classList.toggle('tools', tools);
   nav.setAttribute('aria-label', 'Mode: ' + m.name + '. Hold or tap for every mode; swipe left or right for the next');
   document.querySelectorAll('.cd-marks i').forEach((i, k) => i.classList.toggle('on', CMODES[k] && CMODES[k].id === m.id));
@@ -2434,6 +2451,7 @@ function paintMode() {
 function setCleanMode(id, why) {
   const m = CMODES.find(x => x.id === id);
   if (!m) return;
+  fxOpen = false;
   /* From all the tools, picking a mode goes back to the call screen. */
   if (!cleanScreen && why !== 'auto' && typeof setClean === 'function') setClean(true);
   if (id === 'morse') {
@@ -2454,10 +2472,36 @@ function setCleanMode(id, why) {
   if (why !== 'auto') buzz(14);
   glog('mode', id + (why ? ' (' + why + ')' : ''));
 }
+var fxOpen = false, fxForce = false;
+/* Effects under Call: open or close the effects over the call picture. */
+function fxToggle(on) {
+  on = on === undefined ? !fxOpen : !!on;
+  if (on === fxOpen) return;
+  fxOpen = on;
+  stg.pinnedAt = Date.now();
+  stageShow(on ? 'fx' : 'voice');
+  paintMode();
+  buzz(12);
+  glog('mode', on ? 'effects opened' : 'effects closed');
+}
 function fxPaint() {
   const box = $('fxPane');
   if (!box) return;
   box.innerHTML = '';
+  /* Say why an effect is not heard, instead of chips that seem dead. */
+  if (fxBlock && voice && voice !== 'off') {
+    const n = document.createElement('div');
+    n.className = 'fx-note';
+    n.innerHTML = '<span></span>';
+    n.querySelector('span').textContent = 'Paused (' + fxBlock + '): your voice goes out plain.';
+    if (fxBlock !== 'new voice engine') {
+      const go = document.createElement('button');
+      go.textContent = 'Use anyway';
+      go.onclick = () => { fxForce = true; fxBlock = ''; fxBad = fxGood = 0; document.body.classList.remove('fx-block'); glog('effects', 'used anyway'); setVoice(voice); fxPaint(); };
+      n.append(go);
+    }
+    box.append(n);
+  }
   VOICES.forEach(v => {
     const b = document.createElement('button');
     b.className = 'fx-chip' + (v.id === voice ? ' on' : '');
@@ -2468,13 +2512,8 @@ function fxPaint() {
     box.append(b);
   });
   if (voice && voice !== 'off') {
-    const row = document.createElement('label');
-    row.className = 'fx-amt';
-    row.innerHTML = '<span>Strength</span><input type="range" min="0" max="100" step="5">';
-    const r = row.querySelector('input');
-    r.value = String(Math.round(voiceAmt(voice) * 100));
-    r.setAttribute('aria-label', 'Strength of the ' + voice + ' voice');
-    r.onchange = () => { setVoiceAmt(voice, Number(r.value) / 100); setVoice(voice); };
+    const row = strengthSlider('STRENGTH');
+    row.classList.add('fx-amt');
     box.append(row);
   }
 }
@@ -2485,93 +2524,459 @@ function arcClose() {
   if (holdPanel === a) holdPanel = null;
   return true;
 }
-function arcOpen() {
+/* ----- Half rings (owner, 2 December: dial B, "Half ring") -----
+   Slices hug a button: hold it, nudge the thumb towards a slice and let go
+   (picked by direction, like a game pad's stick, so the thumb travels
+   about 25 px), or tap a slice. Used by the centre button (the modes,
+   without the one you are on) and by Settings (output, volume, alerts,
+   tones). o: {el, items [{id, label, c, ic}], from, to (degrees, -90 is
+   up), hub {label, c}, top {label, fn}, pick(id)}. */
+function ringOpen(o) {
   arcClose();
   holdPickClose();
-  const nav = $('cdNav');
-  if (!nav) return null;
-  const r = nav.getBoundingClientRect();
+  if (!o.el) return null;
+  const r = o.el.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  /* The marks round the centre button grow into lines, one per mode, with
-     the mode's name above each line's end (owner, 2 December: no squares).
-     The angles are the marks' own; the length follows the mode's rank. */
-  const k = Math.min(1, innerWidth / 412), r0 = r.width / 2 + 10;
+  const k = Math.max(0.86, Math.min(1, innerWidth / 412));
+  const r0 = r.width / 2 + 6, r1 = r0 + Math.round(58 * k);
+  const n = o.items.length, step = n > 1 ? (o.to - o.from) / (n - 1) : 0;
+  const half = n > 1 ? Math.min(22, step / 2 - 1.5) : 26;
+  const W = innerWidth, H = innerHeight, f = v => v.toFixed(1);
+  const P = (rr, d) => [cx + Math.cos(d * Math.PI / 180) * rr, cy + Math.sin(d * Math.PI / 180) * rr];
+  /* A ring slice with round corners (owner: smooth outlines). */
+  const sector = (a0, a1, q0, q1) => {
+    const c = Math.min(7, (q1 - q0) / 4), R = 180 / Math.PI;
+    const o = c / q1 * R, i = c / q0 * R, M = (p, q) => f(p) + ' ' + f(q);
+    const [ax, ay] = P(q1, a0 + o), [bx, by] = P(q1, a1 - o), [kx, ky] = P(q1, a1), [cx2, cy2] = P(q1 - c, a1);
+    const [dx, dy] = P(q0 + c, a1), [lx, ly] = P(q0, a1), [ex, ey] = P(q0, a1 - i), [gx, gy] = P(q0, a0 + i);
+    const [mx, my] = P(q0, a0), [hx, hy] = P(q0 + c, a0), [jx, jy] = P(q1 - c, a0), [nx, ny] = P(q1, a0);
+    return 'M' + M(ax, ay) + 'A' + q1 + ' ' + q1 + ' 0 0 1 ' + M(bx, by) + 'Q' + M(kx, ky) + ' ' + M(cx2, cy2) +
+      'L' + M(dx, dy) + 'Q' + M(lx, ly) + ' ' + M(ex, ey) + 'A' + q0 + ' ' + q0 + ' 0 0 0 ' + M(gx, gy) +
+      'Q' + M(mx, my) + ' ' + M(hx, hy) + 'L' + M(jx, jy) + 'Q' + M(nx, ny) + ' ' + M(ax, ay) + 'Z';
+  };
+  /* The word rides the outside of the rim, where there is room (owner:
+     words squeezed inside the slices looked wrong). */
+  const rim = (a0, a1, q) => { const [x0, y0] = P(q, a0), [x1, y1] = P(q, a1); return 'M' + f(x0) + ' ' + f(y0) + 'A' + q + ' ' + q + ' 0 0 1 ' + f(x1) + ' ' + f(y1); };
+  const uid = 'rg' + Date.now().toString(36);
   const wrap = document.createElement('div');
-  wrap.className = 'mode-arc';
+  wrap.className = 'mode-arc ring';
   wrap.setAttribute('role', 'listbox');
-  wrap.setAttribute('aria-label', 'Modes');
+  wrap.setAttribute('aria-label', o.label || 'Choices');
   wrap.dataset.cx = cx; wrap.dataset.cy = cy;
   wrap.dataset.at = Date.now();
-  let top = cy;
-  CMODES.forEach((m, i) => {
-    const deg = -76 + i * 25.3, a = deg * Math.PI / 180;
-    const L = Math.round([128, 112, 98, 86][m.rank] * k);
-    const ray = document.createElement('div');
-    ray.className = 'ma-ray' + (m.id === cleanMode ? ' cur' : '');
-    ray.dataset.id = m.id;
-    ray.dataset.deg = deg;
-    ray.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;transform:rotate(' + deg + 'deg);--c:' + m.c + ';--r0:' + r0 + 'px;--L:' + L + 'px;--d:' + (Math.abs(i - 3) * 22) + 'ms';
-    ray.innerHTML = '<i></i>';
-    wrap.append(ray);
-    const R = r0 + L + 12;
-    const x = Math.max(32, Math.min(innerWidth - 32, cx + Math.sin(a) * R)), y = cy - Math.cos(a) * R - 8;
-    top = Math.min(top, y);
-    const b = document.createElement('button');
-    b.className = 'ma-it' + (m.id === cleanMode ? ' cur' : '');
-    b.dataset.id = m.id;
-    b.setAttribute('role', 'option');
-    b.style.cssText = 'left:' + x + 'px;top:' + y + 'px;--c:' + m.c + ';--d:' + (Math.abs(i - 3) * 22 + 60) + 'ms';
-    b.innerHTML = '<span></span>';
-    b.querySelector('span').textContent = m.label;
-    b.setAttribute('aria-label', m.name);
-    b.onclick = ev => { ev.stopPropagation(); arcClose(); setCleanMode(m.id, 'picked'); };
-    wrap.append(b);
+  wrap._sl = o.items.map((it, i) => ({ id: it.id, deg: o.from + i * step }));
+  wrap._half = half;
+  wrap._pick = o.pick;
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'ma-svg');
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.setAttribute('width', W); svg.setAttribute('height', H);
+  o.items.forEach((it, i) => {
+    const d = o.from + i * step;
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('class', 'ma-sl');
+    g.dataset.id = it.id;
+    g.setAttribute('role', 'option');
+    g.setAttribute('aria-label', it.name || it.label);
+    g.style.cssText = '--c:' + it.c + ';transform-origin:' + f(cx) + 'px ' + f(cy) + 'px;animation-delay:' + (i * 22) + 'ms';
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', sector(d - half, d + half, r0, r1));
+    p.dataset.d0 = sector(d - half, d + half, r0, r1);
+    p.dataset.d1 = sector(d - half - 1, d + half + 1, r0, r1 + 5);
+    g.append(p);
+    const [lx, ly] = P((r0 + r1) / 2, d);
+    const ic = document.createElementNS(NS, 'text');
+    ic.setAttribute('x', f(lx)); ic.setAttribute('y', f(ly + 6));
+    ic.setAttribute('class', 'ma-ic');
+    ic.textContent = it.ic || '\u25CF';
+    g.append(ic);
+    const rp = document.createElementNS(NS, 'path');
+    rp.setAttribute('id', uid + i);
+    rp.setAttribute('class', 'ma-rim');
+    rp.setAttribute('d', rim(d - 40, d + 40, r1 + 9));
+    rp.setAttribute('fill', 'none');
+    rp.setAttribute('stroke', 'none');
+    g.append(rp);
+    const t = document.createElementNS(NS, 'text');
+    t.setAttribute('class', 'ma-word');
+    const tp = document.createElementNS(NS, 'textPath');
+    tp.setAttribute('href', '#' + uid + i);
+    tp.setAttribute('startOffset', '50%');
+    tp.textContent = it.label;
+    t.append(tp);
+    g.append(t);
+    g.addEventListener('click', ev => { ev.stopPropagation(); dialPick(it.id); });
+    svg.append(g);
   });
-  const cm = CMODES.find(x => x.id === cleanMode) || CMODES[3];
+  wrap.append(svg);
   const hub = document.createElement('div');
   hub.className = 'ma-hub';
-  hub.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;width:' + r.width + 'px;height:' + r.height + 'px;--c:' + cm.c;
+  hub.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;width:' + r.width + 'px;height:' + r.height + 'px;--c:' + o.hub.c;
   hub.innerHTML = '<span></span><i></i>';
-  hub.querySelector('span').textContent = cleanScreen ? cm.label : 'TOOLS';
+  hub.querySelector('span').textContent = o.hub.label;
   wrap.append(hub);
-  const all = document.createElement('button');
-  all.className = 'ma-all';
-  all.textContent = cleanScreen ? 'ALL TOOLS' : 'CALL SCREEN';
-  all.style.cssText = 'left:' + cx + 'px;top:' + Math.max(24, top - 40) + 'px';
-  all.onclick = ev => { ev.stopPropagation(); arcClose(); if (cleanScreen) setClean(false); else { setClean(true); setCleanMode(cleanMode === 'morse' ? 'morse' : 'call', 'picked'); } };
-  wrap.append(all);
+  if (o.top) {
+    const all = document.createElement('button');
+    all.className = 'ma-all';
+    all.textContent = o.top.label;
+    all.style.cssText = 'left:' + cx + 'px;top:' + Math.max(24, cy - r1 - 56) + 'px';
+    all.onclick = ev => { ev.stopPropagation(); arcClose(); o.top.fn(); };
+    wrap.append(all);
+  }
   /* A finger's tap ends with a click on whatever is under it, which is now
      this backdrop: ignore that one, or a tap would open and close at once. */
-  wrap.addEventListener('click', ev => { if (ev.target === wrap && Date.now() - Number(wrap.dataset.at) > 450) arcClose(); });
+  wrap.addEventListener('click', ev => { if (ev.target === wrap && Date.now() - Number(wrap.dataset.at) > 450 && Date.now() - Number(wrap.dataset.up || 0) > 400) arcClose(); });
   document.body.append(wrap);
   holdPanel = wrap;
   buzz(18);
   return wrap;
 }
-/* Which mode a held finger points at: by its direction from the centre
-   button, once it has moved off it (the nearest line within 14 degrees). */
+/* The finger that held a button open lifts with a click on the dimmed
+   backdrop under it; mark the moment so that click does not close it. */
+function markUp() { const w = document.querySelector('.mode-arc'); if (w) w.dataset.up = Date.now(); }
+function dialPick(id) {
+  const w = document.querySelector('.mode-arc');
+  const fn = w && w._pick;
+  arcClose();
+  if (fn) fn(id);
+}
+/* Light up the slice a held finger points at; returns its id. */
+function ringHot(e, prev) {
+  const id = arcAim(e.clientX, e.clientY);
+  document.querySelectorAll('.ma-sl').forEach(g => {
+    const on = !!id && g.dataset.id === id;
+    g.classList.toggle('hot', on);
+    const p = g.querySelector('path');
+    if (p) p.setAttribute('d', on ? p.dataset.d1 : p.dataset.d0);
+  });
+  if (id !== prev && id) buzz(6);
+  return id;
+}
+/* Hold a button for its ring (open()), slide and let go to pick; a tap
+   does tap(). */
+function ringHold(btn, o) {
+  if (!btn) return;
+  let down = false, held = false, t = 0, hot = null;
+  btn.style.touchAction = 'none';
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+    down = true; held = false; hot = null;
+    clearTimeout(t);
+    t = setTimeout(() => { held = true; o.open(); }, 330);
+  });
+  btn.addEventListener('pointermove', e => { if (down && held) hot = ringHot(e, hot); });
+  btn.addEventListener('pointerup', () => {
+    if (!down) return;
+    down = false;
+    clearTimeout(t);
+    if (held) { markUp(); if (hot) dialPick(hot); return; }
+    if (!arcClose()) o.tap();
+  });
+  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
+  btn.addEventListener('click', e => { if (e.detail === 0) o.tap(); });
+}
+function arcOpen() {
+  const nav = $('cdNav');
+  const cm = CMODES.find(x => x.id === cleanMode) || CMODES.find(x => x.id === 'call');
+  const tools = !cleanScreen;
+  /* Never the mode you are on (owner); Call stays while the effects are open. */
+  const items = CMODES.filter(m => tools || m.id !== cm.id || (fxOpen && m.id === 'call'))
+    .map(m => ({ id: m.id, label: m.label, name: m.name, c: m.c, ic: MODE_ICONS[m.id] }));
+  return ringOpen({
+    el: nav, items, label: 'Modes',
+    from: items.length > 5 ? -165 : -162, to: items.length > 5 ? -15 : -18,
+    hub: { label: tools ? 'TOOLS' : fxOpen && cm.id === 'call' ? 'FX' : cm.label, c: cm.c },
+    top: { label: tools ? 'CALL SCREEN' : 'ALL TOOLS', fn: () => { if (cleanScreen) setClean(false); else { setClean(true); setCleanMode(cleanMode === 'morse' ? 'morse' : 'call', 'picked'); } } },
+    pick: id => setCleanMode(id, 'picked')
+  });
+}
+/* Which slice a held finger points at: the one under it, or by its
+   direction from the button once it has moved 22 px off its centre. */
 function arcAim(x, y) {
   const w = document.querySelector('.mode-arc');
-  if (!w) return null;
-  const dx = x - Number(w.dataset.cx), dy = y - Number(w.dataset.cy);
+  if (!w || !w._sl) return null;
   const el = document.elementFromPoint(x, y);
-  const lab = el && el.closest ? el.closest('.ma-it') : null;
-  if (lab) return lab.dataset.id;
-  if (Math.hypot(dx, dy) < 40 || dy > 10) return null;
-  const deg = Math.atan2(dx, -dy) * 180 / Math.PI;
-  let best = null, bd = 14;
-  w.querySelectorAll('.ma-ray').forEach(r => { const d = Math.abs(Number(r.dataset.deg) - deg); if (d < bd) { bd = d; best = r.dataset.id; } });
+  const g = el && el.closest ? el.closest('.ma-sl') : null;
+  if (g) return g.dataset.id;
+  const dx = x - Number(w.dataset.cx), dy = y - Number(w.dataset.cy);
+  if (Math.hypot(dx, dy) < 22) return null;
+  const deg = Math.atan2(dy, dx) * 180 / Math.PI;
+  let best = null, bd = w._half + 8;
+  w._sl.forEach(s => { let d = Math.abs(((deg - s.deg) % 360 + 540) % 360 - 180); if (d < bd) { bd = d; best = s.id; } });
   return best;
+}
+/* ----- Settings as fusen (owner, 2 December: "A fusen is nice") -----
+   Hold Settings: coloured index tabs slide out from the screen's edge, low
+   and just above the bar so the thumb reaches them (owner: not high up).
+   Slide up about 30 px a tab, let go on one: its page opens just above the
+   bar for a tap. A tap on a tab opens it too; a tap outside, Back or
+   Settings closes. Mic has the voice effects (owner). */
+var FUSEN_SHARE = [
+  { id: 'invite', n: 'INVITE', ic: '\u{1F465}', c: '#3ddcc4' },
+  { id: 'photo', n: 'PHOTO', ic: '\u{1F5BC}\u{FE0F}', c: '#5ab8ff' },
+  { id: 'video', n: 'VIDEO', ic: '\u{1F3AC}', c: '#b68cff' },
+  { id: 'place', n: 'PLACE', ic: '\u{1F4CD}', c: '#ff5fa2' },
+  { id: 'note', n: 'VOICE NOTE', ic: '\u{1F399}\u{FE0F}', c: '#ff8a4c' }
+];
+var fzSet = null;
+var FUSEN = [
+  { id: 'out', n: 'OUTPUT', ic: '\u{1F50A}', c: '#3ddcc4' },
+  { id: 'mic', n: 'MIC', ic: '\u{1F399}\u{FE0F}', c: '#ff8a4c' },
+  { id: 'vol', n: 'VOLUME', ic: '\u{1F39A}\u{FE0F}', c: '#f2a93b' },
+  { id: 'tones', n: 'TONES', ic: '\u{1F3B5}', c: '#b68cff' },
+  { id: 'alerts', n: 'ALERTS', ic: '\u{1F514}', c: '#ff5fa2' }
+];
+/* A smooth slider (owner: "volume should have a smooth slider"): a thick
+   track filled to the value in the page's colour, a big thumb, the value
+   beside it, fine steps, and a light tick every quarter. onMove runs while
+   dragging (throttled by the caller if heavy), onDone on letting go. */
+function smoothSlider(label, value, max, onMove, onDone, fmt) {
+  const d = document.createElement('label');
+  d.className = 'fz-row';
+  d.innerHTML = '<span></span><input type="range" class="fz-range" min="0" step="1"><i></i>';
+  d.querySelector('span').textContent = label;
+  const inp = d.querySelector('input'), val = d.querySelector('i');
+  inp.max = String(max);
+  inp.value = String(value);
+  inp.setAttribute('aria-label', label);
+  const show = () => {
+    const v = Number(inp.value);
+    inp.style.setProperty('--pct', (max ? v / max * 100 : 0) + '%');
+    val.textContent = fmt ? fmt(v) : String(v);
+  };
+  let q = Math.round(Number(inp.value) / max * 4);
+  show();
+  inp.addEventListener('input', () => {
+    show();
+    const nq = Math.round(Number(inp.value) / max * 4);
+    if (nq !== q) { q = nq; buzz(4); }
+    if (onMove) onMove(Number(inp.value));
+  });
+  inp.addEventListener('change', () => { if (onDone) onDone(Number(inp.value)); });
+  return d;
+}
+/* The voice effect's strength, live while dragging (rebuilt at most every
+   220 ms, as the old strength ring did) and once more on letting go. */
+function strengthSlider(label) {
+  let t = 0, last = 0;
+  const apply = v => { setVoiceAmt(voice, v / 100); setVoice(voice); last = Date.now(); };
+  return smoothSlider(label, Math.round(voiceAmt(voice) * 100), 100, v => {
+    clearTimeout(t);
+    const wait = 220 - (Date.now() - last);
+    if (wait <= 0) apply(v); else t = setTimeout(() => apply(v), wait);
+  }, v => { clearTimeout(t); apply(v); }, v => v + '%');
+}
+function fusenBase() { const bar = $('cdBar'); const r = bar && bar.getBoundingClientRect(); return (r && r.height ? innerHeight - r.top : 100) + 8; }
+function fusenOpen(set, btn) {
+  arcClose();
+  holdPickClose();
+  fzSet = set || FUSEN;
+  const b = btn || $(fzSet === FUSEN ? 'cdSet' : 'cdShare'), r = b ? b.getBoundingClientRect() : null;
+  const left = r && r.left + r.width / 2 < innerWidth / 2;
+  const wrap = document.createElement('div');
+  wrap.className = 'mode-arc fusen' + (left ? ' fz-left' : '');
+  wrap.setAttribute('role', 'menu');
+  wrap.setAttribute('aria-label', fzSet === FUSEN ? 'Settings' : 'Share');
+  wrap.dataset.at = Date.now();
+  const base = fusenBase();
+  fzSet.forEach((t, i) => {
+    const tab = document.createElement('button');
+    tab.className = 'fz-tab';
+    tab.dataset.i = i;
+    tab.style.cssText = '--c:' + t.c + ';bottom:' + (base + i * 42) + 'px;animation-delay:' + (i * 30) + 'ms';
+    tab.innerHTML = '<span></span><b></b>';
+    tab.querySelector('span').textContent = t.ic;
+    tab.querySelector('b').textContent = t.n;
+    tab.onclick = ev => { ev.stopPropagation(); fusenPage(i); };
+    wrap.append(tab);
+  });
+  wrap.addEventListener('click', ev => { if (ev.target === wrap && Date.now() - Number(wrap.dataset.at) > 450 && Date.now() - Number(wrap.dataset.up || 0) > 400) arcClose(); });
+  document.body.append(wrap);
+  holdPanel = wrap;
+  buzz(14);
+  return wrap;
+}
+function fusenHot(i) { document.querySelectorAll('.fz-tab').forEach(b => b.classList.toggle('hot', Number(b.dataset.i) === i)); }
+function fusenPage(i) {
+  const set = fzSet || FUSEN;
+  const t = set[i];
+  if (!t) return;
+  const w = document.querySelector('.mode-arc.fusen') || fusenOpen(set);
+  w.querySelectorAll('.fz-tab').forEach(b => { b.hidden = true; });
+  const old = w.querySelector('.fz-page');
+  if (old) old.remove();
+  const base = fusenBase();
+  const pg = document.createElement('div');
+  pg.className = 'fz-page';
+  pg.style.cssText = '--c:' + t.c + ';bottom:' + base + 'px;max-height:' + Math.max(220, innerHeight - base - 120) + 'px';
+  const head = document.createElement('div');
+  head.className = 'fz-head';
+  head.innerHTML = '<span></span><b></b><div class="fz-sw"></div>';
+  head.querySelector('span').textContent = t.ic;
+  head.querySelector('b').textContent = t.n;
+  set.forEach((x, k) => {
+    const s = document.createElement('button');
+    s.className = k === i ? 'on' : '';
+    s.style.setProperty('--c', x.c);
+    s.textContent = x.ic;
+    s.setAttribute('aria-label', x.n);
+    s.onclick = ev => { ev.stopPropagation(); fusenPage(k); };
+    head.querySelector('.fz-sw').append(s);
+  });
+  pg.append(head, fusenBody(t.id, () => fusenPage(i)));
+  pg.addEventListener('click', ev => ev.stopPropagation());
+  w.append(pg);
+  buzz(10);
+}
+function fusenBody(id, again) {
+  const box = document.createElement('div');
+  const push = window.girgirPush && window.girgirPush.settings ? window.girgirPush : null;
+  const close = () => arcClose();
+  const chip = (label, cur, fn, parent) => {
+    const c = document.createElement('button');
+    c.className = 'fz-chip' + (cur ? ' cur' : '');
+    c.textContent = label;
+    c.onclick = ev => { ev.stopPropagation(); fn(); };
+    (parent || box).append(c);
+    return c;
+  };
+  const row = () => { const d = document.createElement('div'); d.className = 'fz-chips'; box.append(d); return d; };
+  const sub = text => { const s = document.createElement('div'); s.className = 'fz-sub'; s.textContent = text; box.append(s); };
+  const slider = (label, src, max, fmt) => {
+    if (!src) return;
+    box.append(smoothSlider(label, Number(src.value) || 0, max,
+      v => { src.value = String(v); src.dispatchEvent(new Event('input', { bubbles: true })); },
+      () => src.dispatchEvent(new Event('change', { bubbles: true })), fmt));
+  };
+  const go = (label, fn, note) => {
+    const b = document.createElement('button');
+    b.className = 'fz-go';
+    b.textContent = label;
+    b.onclick = ev => { ev.stopPropagation(); fn(); };
+    box.append(b);
+    if (note) { const n = document.createElement('div'); n.className = 'fz-hint'; n.textContent = note; box.append(n); }
+  };
+  const pick = (accept, cam) => {
+    const p = $('mediaPick');
+    if (!p) return;
+    close();
+    p.accept = accept;
+    if (cam) p.setAttribute('capture', 'environment'); else p.removeAttribute('capture');
+    p.click();
+    setTimeout(() => p.removeAttribute('capture'), 1000);
+  };
+  const soundCard = () => { close(); const b = $('btnSound'); if (b) b.click(); };
+  if (id === 'out') {
+    const chips = [...document.querySelectorAll('#outChips .chip')];
+    if (!chips.length) {
+      sub('PLAYS THROUGH');
+      chip('Choose in Sound', false, soundCard, row());
+      return box;
+    }
+    const r = row();
+    chips.forEach(c => chip((((c.querySelector('.chip-ic') || {}).textContent || '') + ' ' + (c.querySelector('b') || c).textContent).trim(),
+      c.getAttribute('aria-checked') === 'true', () => { c.click(); setTimeout(again, 120); }, r));
+  } else if (id === 'mic') {
+    const r = row();
+    chip(micOff ? '\u{1F507} Mic off: turn on' : '\u{1F399}\u{FE0F} Mic on', !micOff, () => { const b = $('btnMicOff'); if (b) b.click(); again(); }, r);
+    chip('\u{1F9EA} Test', false, () => { close(); const b = $('btnMicTest'); if (b) b.click(); }, r);
+    sub('SOUND FX');
+    if (fxBlock && voice !== 'off') {
+      const n = document.createElement('div');
+      n.className = 'fz-note';
+      n.textContent = 'Paused (' + fxBlock + '): your voice goes out plain.';
+      box.append(n);
+    }
+    const v = row();
+    VOICES.forEach(x => chip(x.face + ' ' + x.name, x.id === voice, () => { setVoice(x.id); again(); }, v));
+    if (voice && voice !== 'off') box.append(strengthSlider('STRENGTH'));
+  } else if (id === 'vol') {
+    slider('MIC', $('micLvl'), 200, v => v + '%');
+    slider('SPEAKER', $('vol'), 100, v => v + '%');
+    chip('All sound settings', false, soundCard, row());
+  } else if (id === 'tones') {
+    /* GirGir's ringtones (the chips in Settings, Android app only); with
+       the phone's own, Android's screen picks which of the phone's. */
+    const rings = [...document.querySelectorAll('#ringChips .chip')];
+    const android = () => { close(); push.settings('ring').catch(() => openSheet(true)); };
+    if (push && rings.length) {
+      sub('RINGTONE');
+      const r = row();
+      rings.forEach(c => chip((((c.querySelector('.chip-ic') || {}).textContent || '') + ' ' + (c.querySelector('b') || c).textContent).trim(),
+        c.getAttribute('aria-checked') === 'true', () => { c.click(); again(); }, r));
+      if (ringTone === 'phone') chip('\u{1F4F1} Choose in Android', false, android, r);
+    } else if (push) chip('\u{1F4DE} Ringtone', false, android, row());
+    sub('PING SOUND');
+    const p = row();
+    [...document.querySelectorAll('#toneChips .chip')].forEach(c => chip((((c.querySelector('.chip-ic') || {}).textContent || '') + ' ' + (c.querySelector('b') || c).textContent).trim(),
+      c.getAttribute('aria-checked') === 'true', () => { c.click(); again(); }, p));
+    const vib = document.querySelector('#vibeChips input');
+    if (vib && !(vib.closest('.pref') || {}).hidden) slider('VIBRATE', vib, Number(vib.max) || 4, v => ['Off', 'Light', 'Gentle', 'Strong', 'Max'][v] || String(v));
+  } else if (id === 'alerts') {
+    const r = row();
+    if (push) chip('\u{1F4F1} Phone notifications', false, () => { close(); push.settings('app').catch(() => openSheet(true)); }, r);
+    chip('\u{2699}\u{FE0F} All settings', false, () => { close(); openSheet(true); }, r);
+  } else if (id === 'invite') {
+    const g = typeof houseLoad === 'function' && house ? houseLoad() : null;
+    go(g ? '\u{1F465} Invite to ' + (g.name || 'the group') : '\u{1F465} Invite someone', () => { close(); const b = $('shareInvite'); if (b) b.click(); },
+      g ? 'A link or QR code that brings them into this call.' : 'Send a link that brings them into this call.');
+  } else if (id === 'photo') {
+    go('\u{1F5BC}\u{FE0F} Pick photos', () => pick('image/*'));
+    go('\u{1F4F8} Take a photo', () => pick('image/*', true), 'Goes to everyone in the call, saved straight to their phone.');
+  } else if (id === 'video') {
+    go('\u{1F3AC} Pick a video', () => pick('video/*'));
+    go('\u{1F3A5} Record a video', () => pick('video/*', true), 'On mobile data you are asked first.');
+  } else if (id === 'place') {
+    go('\u{1F4CD} Send where I am', () => { close(); const b = $('shareLoc'); if (b) b.click(); }, 'Opens in Maps on their phone. Live location: soon.');
+  } else if (id === 'note') {
+    go(recSession ? '\u{23F9}\u{FE0F} Stop recording' : '\u{1F399}\u{FE0F} Record a voice note', () => { close(); const b = $('shareVoice'); if (b) b.click(); },
+      'Up to 5 minutes, with your sound effect. Send it from Clips.');
+  }
+  return box;
+}
+/* Hold Settings for the fusen; slide up to move between the tabs. */
+function fusenBind(btn, which, tap) {
+  if (!btn) return;
+  /* Looked up when held: the lists are defined further down this file. */
+  const S = () => which === 'share' ? FUSEN_SHARE : FUSEN;
+  tap = tap || (() => openSheet(true));
+  let down = false, held = false, t = 0, y0 = 0, hot = null;
+  btn.style.touchAction = 'none';
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+    down = true; held = false; hot = null; y0 = e.clientY;
+    clearTimeout(t);
+    t = setTimeout(() => { held = true; fusenOpen(S(), btn); }, 300);
+  });
+  btn.addEventListener('pointermove', e => {
+    if (!down || !held) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const tab = el && el.closest ? el.closest('.fz-tab') : null;
+    /* The tab level with the finger (tabs are 42 px apart from the base). */
+    const lv = Math.floor((innerHeight - e.clientY - fusenBase()) / 42);
+    const i = tab ? Number(tab.dataset.i) : lv < 0 ? null : Math.min(S().length - 1, lv);
+    if (i !== hot) { hot = i; fusenHot(i); if (i != null) buzz(6); }
+  });
+  btn.addEventListener('pointerup', () => {
+    if (!down) return;
+    down = false;
+    clearTimeout(t);
+    if (held) { markUp(); if (hot != null) fusenPage(hot); return; }
+    if (!arcClose()) tap();
+  });
+  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
+  btn.addEventListener('click', e => { if (e.detail === 0) { if (!arcClose()) fusenOpen(S(), btn); } });
 }
 (function bindModes() {
   const nav = $('cdNav');
   if (!nav) return;
   let sx = 0, sy = 0, down = false, held = false, t = 0, hot = null;
-  const hit = e => {
-    const id = arcAim(e.clientX, e.clientY);
-    document.querySelectorAll('.ma-it, .ma-ray').forEach(b => b.classList.toggle('hot', !!id && b.dataset.id === id));
-    if (id !== hot) { hot = id; if (id) buzz(6); }
-  };
+  const hit = e => { hot = ringHot(e, hot); };
   nav.addEventListener('contextmenu', e => e.preventDefault());
   nav.addEventListener('pointerdown', e => {
     e.preventDefault();
@@ -2590,7 +2995,8 @@ function arcAim(x, y) {
     down = false;
     clearTimeout(t);
     if (held) {
-      if (hot) { const id = hot; arcClose(); setCleanMode(id, 'picked'); }
+      markUp();
+      if (hot) dialPick(hot);
       return; /* let go on nothing: the arc stays for a tap */
     }
     const dx = e.clientX - sx, dy = e.clientY - sy;
@@ -2600,11 +3006,17 @@ function arcAim(x, y) {
       let j = i + (dx > 0 ? 1 : -1);
       if (CMODES[j] && CMODES[j].id === 'morse') j += dx > 0 ? 1 : -1;
       if (CMODES[j]) setCleanMode(CMODES[j].id, 'swipe');
-    } else if (dy > 0) setCleanMode('call', 'swipe');
+    } else if (dy > 0) { if (cleanMode === 'call' && cleanScreen) fxToggle(); else setCleanMode('call', 'swipe'); }
     else arcOpen();
   };
   nav.addEventListener('pointerup', up);
   nav.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
+  /* Music pad extras (owner: off by default, a switch each). */
+  [['togPadShake', 'girgir-pad-shake', 'pad-shake'], ['togPadWords', 'girgir-pad-words', 'pad-bigwords']].forEach(([id, key, cls]) => {
+    const b = $(id), paint = () => { const v = prefGet(key, '0') === '1'; document.body.classList.toggle(cls, v); if (b) b.setAttribute('aria-pressed', String(v)); };
+    paint();
+    if (b) b.onclick = () => { prefSet(key, prefGet(key, '0') === '1' ? '0' : '1'); paint(); };
+  });
   if ($('togFollow')) {
     $('togFollow').setAttribute('aria-pressed', String(followOn()));
     $('togFollow').onclick = () => {
@@ -2613,7 +3025,25 @@ function arcAim(x, y) {
       $('togFollow').setAttribute('aria-pressed', String(now));
     };
   }
-  document.addEventListener('girgir:channel', ev => { if (ev.detail && ev.detail.up) { cleanMode = 'call'; paintMode(); } else arcClose(); });
+  document.addEventListener('girgir:channel', ev => { if (ev.detail && ev.detail.up) { cleanMode = 'call'; fxOpen = false; paintMode(); } else arcClose(); });
+  document.querySelectorAll('.cd-marks').forEach(box => {
+    box.style.setProperty('--st', (152 / (CMODES.length - 1)) + 'deg');
+    box.innerHTML = CMODES.map((m, k) => '<i style="--m:' + k + ';--c:' + m.c + '"></i>').join('');
+  });
+  /* Effects live under Call (owner): a swipe down on the call picture opens
+     them, a swipe up closes them. */
+  const st = $('stage');
+  if (st) {
+    let y0 = null, x0 = 0;
+    st.addEventListener('pointerdown', e => { y0 = cleanScreen && cleanMode === 'call' ? e.clientY : null; x0 = e.clientX; });
+    st.addEventListener('pointerup', e => {
+      if (y0 === null) return;
+      const dy = e.clientY - y0, dx = e.clientX - x0; y0 = null;
+      if (Math.abs(dy) < 50 || Math.abs(dx) > Math.abs(dy)) return;
+      if (dy > 0 && !fxOpen) fxToggle(true);
+      else if (dy < 0 && fxOpen) fxToggle(false);
+    });
+  }
   paintMode();
 })();
 
@@ -2648,24 +3078,177 @@ var chatQuery = '';
       pad.append(z);
     }
     pad.addEventListener('contextmenu', e => e.preventDefault());
+    /* Owner: the pad should look and feel like the instrument. Each zone
+       is drawn as the instrument (CSS by data-kind), a press moves it as
+       the real thing would (a key goes down, a string shakes, a bar or a
+       drum head bounces), with a spark where the finger lands; sliding
+       onto the next zone plays it (a strum, a glissando). */
+    const zoneAt = (x, y) => { const el = document.elementFromPoint(x, y); const z = el && el.closest ? el.closest('#musicPad > i') : null; return z && z.offsetParent ? z : null; };
+    const strike = (z, e) => {
+      const pid = 'm' + e.pointerId;
+      z.classList.add('down');
+      z.classList.remove('hit'); void z.offsetWidth; z.classList.add('hit');
+      padStrike(pid, Number(z.dataset.n));
+      if (pingKind === 'clap' && z.dataset.n === '0') { pad.classList.remove('quake'); void pad.offsetWidth; pad.classList.add('quake'); }
+      const r = pad.getBoundingClientRect();
+      const s = document.createElement('span');
+      s.className = 'mp-spark k-' + pingKind;
+      s.style.left = (e.clientX - r.left) + 'px';
+      s.style.top = (e.clientY - r.top) + 'px';
+      pad.append(s);
+      setTimeout(() => s.remove(), 600);
+    };
     pad.addEventListener('pointerdown', e => {
       const z = e.target.closest && e.target.closest('i');
       if (!z) return;
       e.preventDefault();
       try { pad.setPointerCapture(e.pointerId); } catch (err) {}
       if (pingKind === 'ping') { setPingKind('piano'); musicInsts(); }
-      z.classList.add('down');
-      padStrike('m' + e.pointerId, Number(z.dataset.n), e.clientX, e.clientY);
-      const off = () => { z.classList.remove('down'); padRelease('m' + e.pointerId); pad.removeEventListener('pointerup', off); pad.removeEventListener('pointercancel', off); };
+      let cur = z;
+      strike(cur, e);
+      const move = ev => {
+        if (ev.pointerId !== e.pointerId) return;
+        const nz = zoneAt(ev.clientX, ev.clientY);
+        if (!nz || nz === cur) return;
+        cur.classList.remove('down');
+        padRelease('m' + e.pointerId);
+        cur = nz;
+        strike(cur, ev);
+      };
+      const off = ev => {
+        if (ev.pointerId !== e.pointerId) return;
+        cur.classList.remove('down');
+        padRelease('m' + e.pointerId);
+        pad.removeEventListener('pointermove', move);
+        pad.removeEventListener('pointerup', off);
+        pad.removeEventListener('pointercancel', off);
+      };
+      pad.addEventListener('pointermove', move);
       pad.addEventListener('pointerup', off);
       pad.addEventListener('pointercancel', off);
     });
   }
   setTimeout(musicInsts, 0); /* PING_KINDS is defined further down */
 })();
+/* Piano tuning (owner, 3 December: tuning options so each instrument plays
+   like the real one; piano first). Key (12), octave (-1..+1) and scale for
+   the six keys, kept on this phone; the exact pitch goes with each note
+   (`s`), so the others hear the same notes. The sustain pedal under the
+   keys: hold it, or tap to lock it; while it is down a key let go keeps
+   ringing (the others too: its noteoff waits for the pedal). */
+const PIANO_SCALES = {
+  penta: { name: 'Easy', steps: [0, 2, 4, 7, 9, 12] },
+  major: { name: 'Major', steps: [0, 2, 4, 5, 7, 9] },
+  minor: { name: 'Minor', steps: [0, 3, 5, 7, 10, 12] },
+  blues: { name: 'Blues', steps: [0, 3, 5, 6, 7, 10] }
+};
+const NOTE_NAMES = ['C', 'C\u266f', 'D', 'E\u266d', 'E', 'F', 'F\u266f', 'G', 'A\u266d', 'A', 'B\u266d', 'B'];
+var pianoTune = null, pianoPedal = false, pedalLocked = false;
+const pedalNotes = [];
+function pianoTuneGet() {
+  if (pianoTune) return pianoTune;
+  let v = {};
+  try { v = JSON.parse(prefGet('girgir-piano-tune', '{}')) || {}; } catch (e) {}
+  pianoTune = {
+    key: Math.max(0, Math.min(11, v.key | 0)),
+    oct: Math.max(-1, Math.min(1, v.oct | 0)),
+    scale: PIANO_SCALES[v.scale] ? v.scale : 'penta'
+  };
+  return pianoTune;
+}
+function pianoSemi(n) {
+  const p = pianoTuneGet();
+  return p.key + p.oct * 12 + PIANO_SCALES[p.scale].steps[Math.max(0, Math.min(5, n | 0))];
+}
+function pianoPaint() {
+  const p = pianoTuneGet();
+  const say = $('pianoTuneSay');
+  if (say) say.textContent = NOTE_NAMES[p.key] + ' ' + PIANO_SCALES[p.scale].name + (p.oct ? (p.oct > 0 ? ' +1' : ' \u22121') : '');
+  document.querySelectorAll('#musicPad > i').forEach(z => { z.dataset.note = NOTE_NAMES[(pianoSemi(Number(z.dataset.n)) % 12 + 12) % 12]; });
+  const pd = $('pianoPedal'), ps = $('pianoPedalSay');
+  if (pd) { pd.setAttribute('aria-pressed', String(pianoPedal)); pd.classList.toggle('locked', pedalLocked); }
+  if (ps) ps.textContent = pedalLocked ? 'locked \u00b7 tap to lift' : 'hold \u00b7 tap to lock';
+}
+function noteEnd(h) {
+  if (h.handle) h.handle.release();
+  if (h.id && anyLinkOpen()) sendAll({ t: 'noteoff', id: h.id });
+}
+function pedalSet(on) {
+  pianoPedal = !!on;
+  if (!pianoPedal) { pedalLocked = false; pedalNotes.splice(0).forEach(noteEnd); }
+  pianoPaint();
+}
+function pianoTuneOpen() {
+  if (holdPanel && holdPanel.classList.contains('mp-tune')) { holdPickClose(); return; }
+  holdPickClose();
+  const row = $('pianoRow');
+  if (!row) return;
+  const w = document.createElement('div');
+  w.className = 'mp-tune';
+  w.setAttribute('role', 'dialog');
+  w.setAttribute('aria-label', 'Piano tuning');
+  const draw = () => {
+    const p = pianoTuneGet();
+    w.innerHTML = '<div class="mt-row"><i>KEY</i><button type="button" data-a="k-">\u25c0</button><b>' + NOTE_NAMES[p.key] + '</b><button type="button" data-a="k+">\u25b6</button></div>' +
+      '<div class="mt-row"><i>OCTAVE</i><button type="button" data-a="o-"' + (p.oct <= -1 ? ' disabled' : '') + '>\u25c0</button><b>' + (p.oct > 0 ? '+1' : p.oct < 0 ? '\u22121' : '0') + '</b><button type="button" data-a="o+"' + (p.oct >= 1 ? ' disabled' : '') + '>\u25b6</button></div>' +
+      '<div class="mt-row mt-scales"><i>SCALE</i>' + Object.keys(PIANO_SCALES).map(id => '<button type="button" class="mt-chip' + (id === p.scale ? ' on' : '') + '" data-a="s:' + id + '">' + PIANO_SCALES[id].name + '</button>').join('') + '</div>';
+  };
+  w.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('button');
+    if (!b) return;
+    const a = b.dataset.a, p = pianoTuneGet();
+    if (a === 'k-') p.key = (p.key + 11) % 12;
+    else if (a === 'k+') p.key = (p.key + 1) % 12;
+    else if (a === 'o-') p.oct = Math.max(-1, p.oct - 1);
+    else if (a === 'o+') p.oct = Math.min(1, p.oct + 1);
+    else if (a && a.startsWith('s:')) p.scale = a.slice(2);
+    prefSet('girgir-piano-tune', JSON.stringify(p));
+    draw(); pianoPaint();
+    if (typeof buzz === 'function') buzz(4);
+    playInstrument('piano', 0, undefined, true, pianoSemi(0));
+  });
+  draw();
+  row.parentNode.append(w);
+  holdPanel = w;
+  setTimeout(() => {
+    const off = e => {
+      if (holdPanel !== w) { document.removeEventListener('pointerdown', off, true); return; }
+      if (w.contains(e.target) || $('pianoTuneBtn').contains(e.target)) return;
+      document.removeEventListener('pointerdown', off, true);
+      holdPickClose();
+    };
+    document.addEventListener('pointerdown', off, true);
+  }, 0);
+}
+(function bindPiano() {
+  const tb = $('pianoTuneBtn'), pd = $('pianoPedal');
+  if (tb) tb.onclick = pianoTuneOpen;
+  if (pd) {
+    let t0 = 0, wasLocked = false;
+    pd.addEventListener('contextmenu', e => e.preventDefault());
+    pd.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      try { pd.setPointerCapture(e.pointerId); } catch (err) {}
+      t0 = Date.now(); wasLocked = pedalLocked;
+      if (!pianoPedal) pedalSet(true);
+      if (typeof buzz === 'function') buzz(6);
+    });
+    const up = () => {
+      if (!t0) return;
+      const quick = Date.now() - t0 < 260;
+      t0 = 0;
+      if (quick && !wasLocked) { pedalLocked = true; pianoPaint(); }
+      else pedalSet(false);
+    };
+    pd.addEventListener('pointerup', up);
+    pd.addEventListener('pointercancel', up);
+  }
+})();
 function musicInsts() {
   const box = $('musicInsts'), pad = $('musicPad');
   if (!box) return;
+  if (pingKind !== 'piano' && pianoPedal) pedalSet(false);
+  pianoPaint();
   box.innerHTML = '';
   PING_KINDS.filter(k => k.id !== 'ping').forEach(k => {
     const b = document.createElement('button');
@@ -2887,6 +3470,7 @@ function wireChannel(channel) {
     setPill('linked', 'LINKED');
     sendMicState();
     sendCtl({ t: 'name', name: myName });
+    loopShare(o => sendCtl(o));
     if (extras.length) sendGroup();
     if (myBattery) sendCtl({ t: 'stat', batt: myBattery });
     startHeartbeat();
@@ -2909,6 +3493,7 @@ function wireChannel(channel) {
     }
     else if (m.t === 'note') { noteGlow(primaryCircleId(m), String(m.k || '')); noteIn(m, cleanList(m.from) || peerName || 'They'); songHeard(m.s); }
     else if (m.t === 'noteoff') noteOff(m);
+    else if (MUS_TYPES.has(m.t)) musMsg(m, primaryCircleId(m));
     else if (GAME_TYPES.has(m.t)) gameMsg(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'loc') takeShared(m, cleanList(m.from) || peerName || 'They');
@@ -4352,7 +4937,7 @@ function hangUp() {
    A phone that is a member of one hub can be a hub for others; the links
    form a tree, so nothing loops. */
 const GROUP_MAX = 5;
-const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof']);
+const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof', 'fx', 'loop', 'snd', 'sndwant', 'padhit']);
 
 function cleanList(v) {
   return clipText(cleanText(v), 40, 160).trim();
@@ -4931,6 +5516,7 @@ function wireExtra(x) {
   x.dc.onopen = () => {
     x.lastHeard = Date.now();
     sendTo(x, { t: 'name', name: myName });
+    loopShare(o => sendTo(x, o));
     if (longRange) sendTo(x, { t: 'range', long: true });
     sendMicState();
   };
@@ -4955,6 +5541,7 @@ function wireExtra(x) {
     else if (m.t === 'hb') sendTo(x, { t: 'hbr', ts: m.ts });
     else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); noteIn(m, who); songHeard(m.s); }
     else if (m.t === 'noteoff') noteOff(m);
+    else if (MUS_TYPES.has(m.t)) musMsg(m, 'x' + x.id);
     else if (GAME_TYPES.has(m.t)) gameMsg(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, who);
     else if (m.t === 'loc') takeShared(m, who);
@@ -7215,7 +7802,7 @@ function stageShow(tab, auto) {
   if (!$('stage')) return;
   if (typeof cleanScreen !== 'undefined' && cleanScreen) {
     if (auto && !followOn()) return;
-    if (!cmodeOfTab(tab) || tab === 'morse') tab = auto ? null : 'voice';
+    if ((!cmodeOfTab(tab) && !(tab === 'fx' && !auto)) || tab === 'morse') tab = auto ? null : 'voice';
     if (!tab) return;
   }
   if (ui.views.live.classList.contains('morse-on')) tab = 'morse';
@@ -7233,6 +7820,7 @@ function stageShow(tab, auto) {
   if ($('stageTitle')) $('stageTitle').textContent = 'PULSE \u00b7 ' + (STAGE_TITLES[tab] || '').toUpperCase() + (saverOn ? ' \u00b7 SAVER' : '');
   if (tab === 'music') stageMusicKick();
   if (tab === 'fx') fxPaint();
+  else if (typeof fxOpen !== 'undefined' && fxOpen) { fxOpen = false; paintMode(); }
   if (tab === 'music' && typeof musicInsts === 'function') musicInsts();
   if (typeof cleanScreen !== 'undefined' && cleanScreen && cmodeOfTab(tab) && cleanMode !== cmodeOfTab(tab)) { cleanMode = cmodeOfTab(tab); paintMode(); }
 }
@@ -9349,12 +9937,14 @@ function playInstrument(kind, n, who, me, semi, opt) {
   const k = PING_KINDS.find(x => x.id === kind);
   if (!k || k.id === 'ping') return null;
   n = Math.max(0, Math.min(5, n | 0));
+  if (me && loopRec && !(opt && opt.at)) loopRecEv({ k: 'i', kind, n, s: semi });
   if (who !== undefined && typeof stageNote === 'function') stageNote(kind, n, who, me);
   if (speakerOff || phoneBusy) return null;
   const ctx = audio();
   if (!ctx) return null;
   const hold = !!(opt && opt.hold) && !!INST_SUSTAIN[kind];
-  const t = ctx.currentTime + 0.005;
+  /* opt.at: a time ahead (the loop plays its notes on the beat). */
+  const t = Math.max(ctx.currentTime, (opt && opt.at) || 0) + 0.005;
   const out = ctx.createGain();
   out.gain.value = 0.6 * (opt && opt.vel ? opt.vel : 1);
   out.connect(ctx.destination);
@@ -9410,8 +10000,26 @@ function playInstrument(kind, n, who, me, semi, opt) {
       o.start(t); o.stop(t + 0.4);
     }
   } else if (kind === 'clap') {
-    [0, 0.012, 0.024].forEach(d => hiss('bandpass', 1100 + n * 120, 0.5, 0.03, t + d, 1.2));
-    hiss('bandpass', 1100 + n * 120, 0.3, 0.16, t + 0.036, 1.2);
+    /* Body beat (owner: clap more creative): six different sounds made
+       with the body, low to high: stomp, chest thump, knee pat, a crowd
+       clapping, a clap, a finger snap. Older phones play six claps. */
+    const drop = (f0, f1, len, peak) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len * 0.7);
+      instEnv(g, t, 0.003, peak, len);
+      o.connect(g); g.connect(out);
+      o.start(t); o.stop(t + len + 0.05);
+    };
+    const clap1 = (at, fr, pk) => {
+      [0, 0.011, 0.022].forEach(d => hiss('bandpass', fr, pk, 0.028, at + d, 1.2));
+      hiss('bandpass', fr, pk * 0.6, 0.14, at + 0.034, 1.2);
+    };
+    if (n === 0) { drop(95, 38, 0.42, 1); hiss('lowpass', 260, 0.7, 0.14); hiss('bandpass', 1400, 0.12, 0.03, t + 0.004, 2); }
+    else if (n === 1) { drop(140, 62, 0.22, 0.85); hiss('lowpass', 520, 0.45, 0.06); }
+    else if (n === 2) { hiss('bandpass', 750, 0.9, 0.07, t, 0.9); drop(230, 150, 0.09, 0.35); }
+    else if (n === 3) { for (let i = 0; i < 9; i++) clap1(t + Math.random() * 0.16, 900 + Math.random() * 800, 0.2); hiss('bandpass', 1300, 0.1, 0.35, t + 0.05, 0.8); }
+    else if (n === 4) clap1(t, 1180, 0.5);
+    else { hiss('highpass', 3000, 0.9, 0.03, t, 0.7); hiss('bandpass', 1900, 0.55, 0.06, t + 0.002, 5); }
   } else if (kind === 'cowbell') {
     const r = Math.pow(2, (PENTA[n] - 4) / 12);
     const bp = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -9424,7 +10032,7 @@ function playInstrument(kind, n, who, me, semi, opt) {
     });
     bp.connect(g); g.connect(out);
   }
-  setTimeout(() => { try { out.disconnect(); } catch (e) {} }, 2500);
+  setTimeout(() => { try { out.disconnect(); } catch (e) {} }, 2500 + Math.max(0, (t - ctx.currentTime) * 1000));
   return null;
 }
 /* A note that lasts until release(): a piano string ringing down slowly
@@ -9480,12 +10088,1106 @@ function heldNote(ctx, kind, f, t, out) {
   return { release };
 }
 
+/* ----- Music: the loop, fun sounds and your own sounds (owner, 3 December) -----
+   Three tabs on the Music screen: Play (the instruments, as before), Fun (16
+   sounds made here from oscillators and noise: nothing copied, so nothing to
+   license) and Mine (8 pads for your own sounds: hold Record, or pick a
+   file). Above them the loop: ● records 2 bars of whatever this phone plays
+   (notes, fun sounds, pads), 🎤 records 2 bars of your voice; up to 4
+   layers, and every phone in the call plays it (only the notes travel; a
+   voice or a pad's sound is sent once, then played there). The loop is
+   shared: anyone can add, remove, pause or change it; the newest change
+   wins (a counter `v`, then the phone id `by`). It ends with the call. */
+const FUN_SOUNDS = [
+  { id: 'horn', face: '📯', name: 'AIRHORN', c: '#ff6b6b' },
+  { id: 'rim', face: '🥁', name: 'BA-DUM-TSS', c: '#f2a93b' },
+  { id: 'sad', face: '🎺', name: 'SAD TROMBONE', c: '#b68cff' },
+  { id: 'crick', face: '🦗', name: 'CRICKETS', c: '#9be15d' },
+  { id: 'scratch', face: '💿', name: 'SCRATCH', c: '#6aa8ff' },
+  { id: 'clap', face: '👏', name: 'APPLAUSE', c: '#ff8a4c' },
+  { id: 'roll', face: '🪘', name: 'DRUMROLL', c: '#f2a93b' },
+  { id: 'boing', face: '🌀', name: 'BOING', c: '#3ddcc4' },
+  { id: 'dun', face: '😱', name: 'DUN DUN DUN', c: '#ff5fa2' },
+  { id: 'tada', face: '🎉', name: 'TA-DA', c: '#ffd166' },
+  { id: 'wrong', face: '❌', name: 'WRONG', c: '#ff6b6b' },
+  { id: 'ding', face: '🛎️', name: 'CORRECT', c: '#3ddcc4' },
+  { id: 'boom', face: '💥', name: 'BOOM', c: '#ff8a4c' },
+  { id: 'whoosh', face: '💨', name: 'WHOOSH', c: '#6aa8ff' },
+  { id: 'cash', face: '💰', name: 'CHA-CHING', c: '#9be15d' },
+  { id: 'zap', face: '⚡', name: 'LASER', c: '#b68cff' }
+];
+const MUS_PAD_ICONS = ['🎵', '🎤', '🔊', '🎶', '🎧', '📢', '🎙️', '💿'];
+const MUS_PAD_COLORS = ['#3ddcc4', '#f2a93b', '#b68cff', '#ff5fa2', '#6aa8ff', '#9be15d', '#ff8a4c', '#ffd166'];
+const MUS_INST_COLORS = { piano: '#f2a93b', guitar: '#ff8a4c', marimba: '#9be15d', trumpet: '#ffd166', drums: '#ff6b6b', clap: '#ff5fa2', cowbell: '#6aa8ff' };
+const LOOP_BPMS = [72, 84, 96, 112, 128];
+const LOOP_MAX = 4, LOOP_EV_MAX = 96, MUS_PADS = 8, MUS_RATE = 22050, MUS_MAX_S = 10, MUS_CHUNK = 16000;
+const MUS_TYPES = new Set(['fx', 'loop', 'snd', 'sndwant', 'padhit']);
+NOTE_COLORS.fx = '#ff8a4c';
+NOTE_COLORS.mine = '#3ddcc4';
+function loopEvery(from, to, step) { const a = []; for (let b = from; b < to - 1e-9; b += step) a.push(b); return a; }
+const LOOP_BEATS = (() => {
+  const D = (n, bs) => bs.map(b => ({ b, s: { k: 'i', kind: 'drums', n } }));
+  const I = (kind, pairs) => pairs.map(x => ({ b: x[0], s: { k: 'i', kind, n: x[1] } }));
+  return [
+    { id: 'pop', face: '🥁', name: 'Pop beat', bpm: 96, layers: [
+      D(0, [0, 2, 4, 6, 6.5]).concat(D(3, [1, 3, 5, 7])),
+      D(5, loopEvery(0, 8, 0.5)),
+      I('piano', [[0, 0], [1, 2], [2, 3], [3, 2], [4, 4], [5, 3], [6, 2], [7, 1]])
+    ] },
+    { id: 'hiphop', face: '🎤', name: 'Hip-hop', bpm: 88, layers: [
+      D(0, [0, 0.75, 2.5, 4, 4.75, 6.5]).concat(D(3, [1, 3, 5, 7])),
+      D(5, loopEvery(0, 8, 0.5)),
+      I('clap', [[1.5, 5], [3.5, 5], [5.5, 5], [7.5, 5]])
+    ] },
+    { id: 'dembow', face: '💃', name: 'Dembow', bpm: 96, layers: [
+      D(0, loopEvery(0, 8, 1)),
+      D(3, [0.75, 1.5, 2.75, 3.5, 4.75, 5.5, 6.75, 7.5]),
+      I('marimba', [[0, 0], [0.75, 2], [1.5, 3], [2, 2], [4, 4], [4.75, 3], [5.5, 2], [6, 1]])
+    ] },
+    { id: 'body', face: '🦶', name: 'Body beat', bpm: 84, layers: [
+      I('clap', [[0, 0], [0.5, 0], [1, 4], [2, 0], [2.5, 0], [3, 4], [4, 0], [4.5, 0], [5, 4], [6, 0], [6.5, 0], [7, 4]]),
+      I('clap', [[1.5, 2], [3.5, 5], [5.5, 2], [7.5, 5]])
+    ] },
+    { id: 'lull', face: '🌙', name: 'Lullaby', bpm: 72, layers: [
+      I('marimba', [[0, 0], [1, 2], [2, 4], [3, 2], [4, 1], [5, 3], [6, 5], [7, 3]]),
+      I('piano', [[0, 0], [4, 1]])
+    ] },
+    { id: 'march', face: '🐮', name: 'Cowbell', bpm: 112, layers: [
+      D(0, [0, 2, 4, 6]).concat(D(3, [1, 3, 5, 7])),
+      I('cowbell', loopEvery(0, 8, 0.5).map((b, i) => [b, i % 4 === 0 ? 3 : 1]))
+    ] }
+  ];
+})();
+var musTab = 'play';
+const musMe = Math.random().toString(36).slice(2, 10);
+/* The shared loop; `rec` (this phone's take in progress) is never sent. */
+var loopS = { v: 0, by: '', bpm: 96, run: false, layers: [] };
+var loopT0 = 0, loopSf = 0, loopRec = null, loopClk = null, loopTimer = 0, loopSnap = true, loopSeq = 0, loopBeatsOpen = false, loopSayT = 0, loopSaid = '';
+/* Sounds by hash: { b64 (8-bit mu-law at r Hz), r, own, buf } */
+const musSnd = new Map(), musParts = new Map(), musAsked = new Map(), musSent = new Map();
+var musPads = [], musMic = null, musNoiseBuf = null, musDbP = null, mineSlot = -1, mineRec = null, mineTakes = 0;
+
+/* ---------- sound ---------- */
+function musAudio() {
+  if (speakerOff || phoneBusy) return null;
+  const ctx = audio();
+  if (!ctx) return null;
+  if (!musNoiseBuf || musNoiseBuf.sampleRate !== ctx.sampleRate) {
+    const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = nb.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    musNoiseBuf = nb;
+  }
+  return ctx;
+}
+function musNoise(ctx, at, dur) { const s = ctx.createBufferSource(); s.buffer = musNoiseBuf; s.loop = true; s.start(at, Math.random() * 1.5); s.stop(at + dur); return s; }
+function musShaper(ctx, k) { const ws = ctx.createWaveShaper(), n = 1024, c = new Float32Array(n), d = Math.tanh(k); for (let i = 0; i < n; i++) { const x = i * 2 / n - 1; c[i] = Math.tanh(k * x) / d; } ws.curve = c; return ws; }
+function loopClick(t, acc) {
+  const ctx = musAudio();
+  if (!ctx) return;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.value = acc ? 1900 : 1300;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(acc ? 0.3 : 0.16, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.06);
+}
+/* The fun sounds, made here from oscillators and noise. */
+function funPlay(id, at) {
+  const ctx = musAudio();
+  if (!ctx) return;
+  const t = Math.max(ctx.currentTime, at || 0) + 0.004;
+  const out = ctx.createGain(); out.gain.value = 0.7; out.connect(ctx.destination);
+  const osc = (type, f, a, end) => { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, a); o.start(a); o.stop(end); return o; };
+  const gn = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
+  const flt = (type, f, q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q) b.Q.value = q; return b; };
+  const env = (g, a, att, pk, hold, rel) => { g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(pk, a + att); g.gain.setValueAtTime(pk, a + att + hold); g.gain.exponentialRampToValueAtTime(0.0001, a + att + hold + rel); };
+  const chain = (...ns) => { for (let i = 0; i < ns.length - 1; i++) ns[i].connect(ns[i + 1]); return ns[ns.length - 1]; };
+  const noise = (a, d) => musNoise(ctx, a, d);
+  const kick = (a, pk, f0, f1) => { const o = osc('sine', f0 || 150, a, a + 0.45); o.frequency.exponentialRampToValueAtTime(f1 || 45, a + 0.3); const g = gn(0); env(g, a, 0.003, pk, 0.01, 0.35); chain(o, g, out); };
+  const snare = (a, pk) => { const g = gn(0); env(g, a, 0.001, pk, 0.005, 0.15); chain(noise(a, 0.2), flt('highpass', 1400), g, out); const g2 = gn(0); env(g2, a, 0.002, pk * 0.5, 0.005, 0.08); chain(osc('triangle', 190, a, a + 0.12), g2, out); };
+  const crash = (a, pk, len) => { const p = flt('peaking', 8000, 0.7); p.gain.value = 6; const g = gn(0); env(g, a, 0.003, pk, 0.02, len); chain(noise(a, len + 0.1), flt('highpass', 4500), p, g, out); };
+  const bell = (a, f, pk) => [[1, 1, 1.2], [2.76, 0.4, 0.5], [5.4, 0.2, 0.25]].forEach(x => { const g = gn(0); env(g, a, 0.002, pk * x[1], 0.005, x[2]); chain(osc('sine', f * x[0], a, a + x[2] + 0.06), g, out); });
+  if (id === 'horn') {
+    [[0, 0.12], [0.17, 0.12], [0.34, 0.62]].forEach(x => {
+      const a = t + x[0], len = x[1], sh = musShaper(ctx, 3), bp = flt('peaking', 1400, 1), g = gn(0);
+      bp.gain.value = 9;
+      [415.3, 523.25, 622.25, 830.6].forEach((f, i) => {
+        const o = osc('sawtooth', f * 0.96, a, a + len + 0.15);
+        o.detune.value = i % 2 ? 6 : -6;
+        o.frequency.linearRampToValueAtTime(f, a + 0.03); o.frequency.setValueAtTime(f, a + len); o.frequency.linearRampToValueAtTime(f * 0.93, a + len + 0.1);
+        chain(o, gn(0.22), sh);
+      });
+      env(g, a, 0.012, 0.32, len, 0.09);
+      chain(sh, bp, flt('lowpass', 4000), g, out);
+    });
+  } else if (id === 'rim') {
+    const tom = (a, f0, f1, len) => { const o = osc('sine', f0, a, a + len + 0.05); o.frequency.exponentialRampToValueAtTime(f1, a + len); const g = gn(0); env(g, a, 0.004, 0.9, 0.01, len); chain(o, g, out); const g2 = gn(0); env(g2, a, 0.002, 0.22, 0.004, 0.04); chain(noise(a, 0.06), flt('bandpass', 1800, 1), g2, out); };
+    tom(t, 200, 120, 0.2); tom(t + 0.15, 140, 82, 0.26); crash(t + 0.4, 0.5, 1.4); kick(t + 0.4, 0.8);
+  } else if (id === 'sad') {
+    [[293.66, 0, 0.36], [277.18, 0.42, 0.36], [261.63, 0.84, 0.36], [246.94, 1.26, 1.35]].forEach((x, i) => {
+      const f = x[0], a = t + x[1], len = x[2], o = osc('sawtooth', f * 1.03, a, a + len + 0.2), lp = flt('lowpass', 500, 2), g = gn(0);
+      o.frequency.exponentialRampToValueAtTime(f, a + 0.08);
+      lp.frequency.setValueAtTime(450, a); lp.frequency.linearRampToValueAtTime(1500, a + 0.12); lp.frequency.linearRampToValueAtTime(800, a + len);
+      env(g, a, 0.05, 0.32, len - 0.05, 0.12);
+      if (i === 3) {
+        o.frequency.setValueAtTime(f, a + 0.1); o.frequency.linearRampToValueAtTime(f * 0.94, a + len);
+        const dg = gn(0); dg.gain.setValueAtTime(0, a); dg.gain.linearRampToValueAtTime(f * 0.04, a + 0.5);
+        chain(osc('sine', 5.5, a, a + len + 0.2), dg); dg.connect(o.frequency);
+      }
+      chain(o, lp, g, out);
+    });
+  } else if (id === 'crick') {
+    const chirp = (a, f, pk) => { for (let p = 0; p < 3; p++) { const b = a + p * 0.042, g = gn(0); env(g, b, 0.004, pk, 0.012, 0.02); chain(osc('sine', f, b, b + 0.045), g, out); } };
+    for (let i = 0; i < 4; i++) chirp(t + i * 0.42, 4300, 0.14);
+    for (let i = 0; i < 3; i++) chirp(t + 0.21 + i * 0.47, 4950, 0.07);
+  } else if (id === 'scratch') {
+    const len = 0.5, bp = flt('bandpass', 800, 3), g = gn(0);
+    bp.frequency.setValueAtTime(300, t);
+    [[0.1, 2600], [0.22, 500], [0.32, 2200], [0.48, 300]].forEach(x => bp.frequency.exponentialRampToValueAtTime(x[1], t + x[0]));
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.02); g.gain.setValueAtTime(0.9, t + 0.2); g.gain.exponentialRampToValueAtTime(0.25, t + 0.24); g.gain.exponentialRampToValueAtTime(0.9, t + 0.28); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    chain(noise(t, len + 0.05), bp, g, out);
+    const o = osc('sawtooth', 150, t, t + len + 0.05), g2 = gn(0);
+    [[0.1, 700], [0.22, 180], [0.32, 600], [0.48, 120]].forEach(x => o.frequency.exponentialRampToValueAtTime(x[1], t + x[0]));
+    env(g2, t, 0.02, 0.16, 0.34, 0.12);
+    chain(o, flt('lowpass', 1200), g2, out);
+  } else if (id === 'clap') {
+    const dur = 2.6;
+    for (let i = 0; i < 130; i++) {
+      const x = Math.random(), a = t + x * dur, e = x < 0.15 ? x / 0.15 : x > 0.7 ? (1 - x) / 0.3 : 1, g = gn(0);
+      env(g, a, 0.001, 0.05 + 0.25 * e * Math.random(), 0.004, 0.03);
+      chain(noise(a, 0.04), flt('bandpass', 900 + Math.random() * 1600, 1.4), g, out);
+    }
+    const g = gn(0);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.1, t + 0.4); g.gain.setValueAtTime(0.1, t + 1.8); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    chain(noise(t, dur + 0.05), flt('bandpass', 1500, 0.6), g, out);
+  } else if (id === 'roll') {
+    const len = 1.5;
+    for (let x = 0; x < len; x += 0.045) snare(t + x, 0.06 + 0.4 * x / len);
+    crash(t + len, 0.5, 1.6); kick(t + len, 0.9);
+  } else if (id === 'boing') {
+    const o = osc('triangle', 140, t, t + 0.95), dg = gn(0), g = gn(0);
+    o.frequency.exponentialRampToValueAtTime(420, t + 0.35); o.frequency.exponentialRampToValueAtTime(380, t + 0.8);
+    dg.gain.setValueAtTime(90, t); dg.gain.exponentialRampToValueAtTime(2, t + 0.8);
+    chain(osc('sine', 14, t, t + 0.95), dg); dg.connect(o.frequency);
+    env(g, t, 0.005, 0.55, 0.05, 0.75); chain(o, g, out);
+  } else if (id === 'dun') {
+    const stab = (a, len, fs, pk) => {
+      const lp = flt('lowpass', 1600, 0.8), g = gn(0);
+      lp.frequency.setValueAtTime(1800, a); lp.frequency.exponentialRampToValueAtTime(450, a + len);
+      env(g, a, 0.012, pk, len * 0.55, len * 0.45);
+      fs.forEach(f => chain(osc('sawtooth', f, a, a + len + 0.1), lp));
+      chain(lp, g, out); kick(a, 0.75, 90, 38);
+    };
+    stab(t, 0.24, [98, 146.83, 196], 0.2); stab(t + 0.32, 0.24, [98, 146.83, 196], 0.2); stab(t + 0.66, 1.8, [77.78, 116.54, 155.56, 185], 0.2);
+  } else if (id === 'tada') {
+    const brass = (a, len, fs, pk) => fs.forEach(f => { const lp = flt('lowpass', f * 1.5), g = gn(0); lp.frequency.setValueAtTime(f * 1.5, a); lp.frequency.linearRampToValueAtTime(f * 6, a + 0.08); env(g, a, 0.025, pk, Math.max(0.01, len - 0.1), 0.25); chain(osc('sawtooth', f, a, a + len + 0.3), lp, g, out); });
+    brass(t, 0.12, [523.25, 659.25], 0.11); brass(t + 0.17, 1.1, [523.25, 659.25, 783.99, 1046.5], 0.09); crash(t + 0.17, 0.22, 1.3);
+  } else if (id === 'wrong') {
+    [[0, 0.22], [0.28, 0.5]].forEach(x => { const a = t + x[0], len = x[1], lp = flt('lowpass', 1400), g = gn(0); env(g, a, 0.01, 0.22, len - 0.03, 0.04); [146, 151].forEach(f => chain(osc('square', f, a, a + len + 0.06), lp)); chain(lp, g, out); });
+  } else if (id === 'ding') {
+    bell(t, 1046.5, 0.32); bell(t + 0.13, 1568, 0.32);
+  } else if (id === 'boom') {
+    const o = osc('sine', 120, t, t + 1.7), g = gn(0), g2 = gn(0);
+    o.frequency.exponentialRampToValueAtTime(32, t + 1.0);
+    env(g, t, 0.005, 0.95, 0.06, 1.4); chain(o, musShaper(ctx, 5), g, out);
+    env(g2, t, 0.002, 0.7, 0.01, 0.22); chain(noise(t, 0.3), flt('lowpass', 320), g2, out);
+  } else if (id === 'whoosh') {
+    const len = 0.75, bp = flt('bandpass', 250, 1.8), g = gn(0);
+    bp.frequency.setValueAtTime(250, t); bp.frequency.exponentialRampToValueAtTime(3200, t + 0.4); bp.frequency.exponentialRampToValueAtTime(900, t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.75, t + 0.36); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    chain(noise(t, len + 0.05), bp, g, out);
+  } else if (id === 'cash') {
+    const clank = (a, pk) => [1800, 2650, 3900, 5200].forEach(f => { const g = gn(0); env(g, a, 0.001, pk, 0.002, 0.16); chain(osc('square', f, a, a + 0.22), flt('bandpass', f, 8), g, out); });
+    clank(t, 0.3); clank(t + 0.1, 0.34);
+    for (let i = 0; i < 9; i++) { const a = t + 0.22 + i * 0.045 + Math.random() * 0.03, g = gn(0); env(g, a, 0.001, 0.07, 0.002, 0.1); chain(osc('sine', 3000 + Math.random() * 3000, a, a + 0.13), g, out); }
+    bell(t + 0.22, 2637, 0.22);
+  } else if (id === 'zap') {
+    [0, 0.16].forEach(d => { const a = t + d, o = osc('square', 1600, a, a + 0.22), g = gn(0); o.frequency.exponentialRampToValueAtTime(180, a + 0.18); env(g, a, 0.002, 0.16, 0.02, 0.15); chain(o, flt('lowpass', 3500), g, out); });
+  }
+  setTimeout(() => { try { out.disconnect(); } catch (e) {} }, (t - ctx.currentTime) * 1000 + 4500);
+}
+/* A sound by its hash: decoded into the call's audio the first time. */
+const MU_TAB = (() => { const a = new Float32Array(256); for (let u = 0; u < 256; u++) { const v = ~u & 0xff, sign = v & 0x80, ex = (v >> 4) & 7, man = v & 0x0f; const s = (((man << 3) + 132) << ex) - 132; a[u] = (sign ? -s : s) / 32768; } return a; })();
+function musMuEnc(x) {
+  let s = Math.round(Math.max(-1, Math.min(1, x)) * 32767);
+  const sign = s < 0 ? 0x80 : 0;
+  if (s < 0) s = -s;
+  s = Math.min(32635, s) + 132;
+  let ex = 7;
+  for (let m = 0x4000; (s & m) === 0 && ex > 0; m >>= 1) ex--;
+  return ~(sign | (ex << 4) | ((s >> (ex + 3)) & 0x0f)) & 0xff;
+}
+function musB64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+function musHash(u8) {
+  let a = 0x811c9dc5, b = 0x01000193 ^ u8.length;
+  for (let i = 0; i < u8.length; i++) { a = Math.imul(a ^ u8[i], 16777619); b = Math.imul(b ^ u8[i] ^ (i & 0xff), 2246822519); }
+  return ((a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0'));
+}
+/* Mono floats at rate sr -> 8-bit mu-law at MUS_RATE (averaged, so no harsh
+   aliasing), as base64, with its hash. */
+function musEncode(mono, sr) {
+  const ratio = sr / MUS_RATE, n = Math.max(1, Math.floor(mono.length / ratio)), u8 = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(i * ratio), z = Math.max(a + 1, Math.min(mono.length, Math.floor((i + 1) * ratio)));
+    let sum = 0;
+    for (let j = a; j < z; j++) sum += mono[j];
+    u8[i] = musMuEnc(sum / (z - a));
+  }
+  return { b64: musB64(u8), h: musHash(u8), secs: n / MUS_RATE };
+}
+function musBufOf(h) {
+  const e = musSnd.get(h);
+  if (!e) return null;
+  if (e.buf) return e.buf;
+  const ctx = audio();
+  if (!ctx) return null;
+  try {
+    const bin = atob(e.b64), n = bin.length, buf = ctx.createBuffer(1, n, e.r || MUS_RATE), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = MU_TAB[bin.charCodeAt(i)];
+    e.buf = buf;
+  } catch (err) { return null; }
+  return e.buf;
+}
+function musPlaySnd(h, at) {
+  const ctx = musAudio();
+  if (!ctx) return;
+  const buf = musBufOf(h);
+  if (!buf) { musWant(h); return; }
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = buf; g.gain.value = 0.9;
+  src.connect(g); g.connect(ctx.destination);
+  src.start(Math.max(ctx.currentTime, at || 0) + 0.004);
+  src.onended = () => { try { g.disconnect(); } catch (e) {} };
+}
+function musSound(s, at) {
+  if (s.k === 'i') playInstrument(s.kind, s.n, undefined, false, s.s, { at });
+  else if (s.k === 'f') funPlay(s.id, at);
+  else if (s.k === 'm') musPlaySnd(s.h, at);
+}
+function musCleanSrc(s) {
+  if (!s || typeof s !== 'object') return null;
+  if (s.k === 'i' && typeof s.kind === 'string' && s.kind !== 'ping' && PING_KINDS.some(k => k.id === s.kind)) {
+    const o = { k: 'i', kind: s.kind, n: Math.max(0, Math.min(5, s.n | 0)) };
+    if (typeof s.s === 'number' && isFinite(s.s)) o.s = Math.max(-24, Math.min(36, s.s));
+    return o;
+  }
+  if (s.k === 'f' && FUN_SOUNDS.some(f => f.id === s.id)) return { k: 'f', id: s.id };
+  if (s.k === 'm' && /^[0-9a-f]{16}$/.test(String(s.h))) return { k: 'm', h: s.h };
+  return null;
+}
+
+/* ---------- sending sounds: once a call, on first use or when asked ---------- */
+function musWant(h) {
+  if (!anyLinkOpen() || musParts.has(h)) return;
+  const at = musAsked.get(h) || 0;
+  if (Date.now() - at < 15000) return;
+  musAsked.set(h, Date.now());
+  sendAll({ t: 'sndwant', h });
+}
+function musPush(h) {
+  const e = musSnd.get(h);
+  if (!e || !e.own || !e.b64 || !anyLinkOpen()) return;
+  if (Date.now() - (musSent.get(h) || 0) < 10000) return;
+  musSent.set(h, Date.now());
+  const n = Math.ceil(e.b64.length / MUS_CHUNK);
+  for (let i = 0; i < n; i++) sendAll({ t: 'snd', h, r: e.r, n, i, d: e.b64.slice(i * MUS_CHUNK, (i + 1) * MUS_CHUNK) });
+  if (typeof glog === 'function') glog('music', 'sent a sound (' + Math.round(e.b64.length / 1024) + ' KB)');
+}
+function musKeep(h, b64, r, own) {
+  musSnd.set(h, { b64, r, own: !!own, buf: null });
+  /* Sounds from the others stay for this call only, at most 32. */
+  const theirs = [...musSnd.keys()].filter(k => !musSnd.get(k).own);
+  while (theirs.length > 32) musSnd.delete(theirs.shift());
+}
+function musMsg(m, cid) {
+  if (m.t === 'fx') {
+    if (!FUN_SOUNDS.some(f => f.id === m.id)) return;
+    funPlay(m.id);
+    if (cid) noteGlow(cid, 'fx');
+  } else if (m.t === 'padhit') {
+    const h = String(m.h || '');
+    if (!/^[0-9a-f]{16}$/.test(h)) return;
+    musPlaySnd(h);
+    if (cid) noteGlow(cid, 'mine');
+  } else if (m.t === 'sndwant') {
+    const h = String(m.h || '');
+    const e = musSnd.get(h);
+    if (e && e.own) musPush(h);
+  } else if (m.t === 'snd') {
+    const h = String(m.h || ''), n = m.n | 0, i = m.i | 0, r = m.r | 0;
+    if (!/^[0-9a-f]{16}$/.test(h) || musSnd.has(h) || n < 1 || n > 40 || i < 0 || i >= n || r < 8000 || r > 48000 || typeof m.d !== 'string' || m.d.length > MUS_CHUNK) return;
+    let p = musParts.get(h);
+    if (!p || p.n !== n) { p = { n, got: 0, d: new Array(n) }; musParts.set(h, p); }
+    if (p.d[i] === undefined) { p.d[i] = m.d; p.got++; }
+    if (p.got === n) { musParts.delete(h); musKeep(h, p.d.join(''), r, false); minePaint(); }
+    if (musParts.size > 6) musParts.delete(musParts.keys().next().value);
+  } else if (m.t === 'loop') loopIn(m);
+}
+function musCallEnd() {
+  loopStop(true);
+  loopS = { v: 0, by: '', bpm: loopS.bpm, run: false, layers: [] };
+  musParts.clear(); musAsked.clear(); musSent.clear();
+  [...musSnd.keys()].forEach(k => { if (!musSnd.get(k).own) musSnd.delete(k); });
+  loopPaint();
+}
+
+/* ---------- the loop ---------- */
+function loopB() { return 60 / loopS.bpm; }
+function loopLook(l) {
+  if (l.vh) return { icon: '🎤', c: '#3ddcc4' };
+  const s = l.ev && l.ev.length ? l.ev[0].s : null;
+  if (!s) return { icon: '●', c: '#ff5f7a' };
+  return loopSrcLook(s);
+}
+function loopSrcLook(s) {
+  if (s.k === 'i') { const k = PING_KINDS.find(x => x.id === s.kind); return { icon: k ? k.face : '🎵', c: MUS_INST_COLORS[s.kind] || '#b68cff' }; }
+  if (s.k === 'f') { const f = FUN_SOUNDS.find(x => x.id === s.id) || FUN_SOUNDS[0]; return { icon: f.face, c: f.c }; }
+  const i = musPads.findIndex(p => p && p.h === s.h);
+  return { icon: i >= 0 ? MUS_PAD_ICONS[i] : '🎛️', c: i >= 0 ? MUS_PAD_COLORS[i] : '#3ddcc4' };
+}
+function loopAll() { return loopRec ? loopS.layers.concat([loopRec.layer]) : loopS.layers; }
+function loopMode() {
+  if (loopRec) { const ctx = audio(); const now = ctx ? ctx.currentTime : 0; return now >= loopRec.start ? 'rec' : loopRec.fresh ? 'count' : 'armed'; }
+  if (loopS.run) return 'play';
+  return loopS.layers.length ? 'paused' : 'empty';
+}
+/* Plays what falls in the next moment (a lookahead scheduler: 40 ms ticks,
+   0.16 s ahead; longer while GirGir is off screen, where timers are slow). */
+function loopTick() {
+  const ctx = audio();
+  if (!ctx) return;
+  const playing = loopS.run || loopRec;
+  if (playing) {
+    const now = ctx.currentTime, until = now + (document.hidden ? 1.5 : 0.16), B = loopB(), L = 8 * B;
+    const from = Math.max(loopSf || 0, now);
+    if (until > from) {
+      const k0 = Math.max(0, Math.floor((from - loopT0) / L)), k1 = Math.floor((until - loopT0) / L);
+      for (let k = k0; k <= k1; k++) {
+        const base = loopT0 + k * L;
+        if (loopS.run) for (const l of loopS.layers) {
+          if (l.vh) { if (base >= from && base < until) musPlaySnd(l.vh, base); continue; }
+          for (const e of l.ev) { const tt = base + e.b * B; if (tt >= from && tt < until) musSound(e.s, tt); }
+        }
+      }
+      if (loopClk) {
+        const j0 = Math.ceil((from - loopT0) / B - 1e-6), j1 = Math.floor((until - loopT0) / B - 1e-6);
+        for (let j = j0; j <= j1; j++) {
+          const tt = loopT0 + j * B;
+          if (tt >= from && tt < until && tt >= loopClk.from - 1e-4 && tt < loopClk.to - 1e-4) loopClick(tt, ((j % 4) + 4) % 4 === 0);
+        }
+      }
+      loopSf = until;
+    }
+    if (loopRec && now >= loopRec.end) { loopFinishRec(); return; }
+  }
+  loopFrame();
+}
+function loopTimerSet() {
+  const want = !!(loopS.run || loopRec);
+  if (want && !loopTimer) loopTimer = setInterval(loopTick, 40);
+  else if (!want && loopTimer) { clearInterval(loopTimer); loopTimer = 0; }
+}
+/* The moving parts of the card, only while it is on screen. */
+function loopFrame() {
+  const box = $('loopCard');
+  if (!box || !box.offsetParent) return;
+  const ctx = audio();
+  const m = loopMode();
+  if (box.dataset.mode !== m) loopPaint();
+  const ph = box.querySelector('.lp-ph'), cnt = $('loopCount');
+  if (ctx && (loopS.run || loopRec)) {
+    const L = 8 * loopB(), pos = (ctx.currentTime - loopT0) / L;
+    if (ph) { ph.hidden = pos < 0; ph.style.setProperty('--p', (pos - Math.floor(pos)).toFixed(4)); }
+    if (cnt) {
+      const c = loopRec && ctx.currentTime < loopRec.start ? Math.ceil((loopRec.start - ctx.currentTime) / loopB() - 1e-6) : 0;
+      cnt.hidden = !c;
+      if (c && cnt.textContent !== String(c)) cnt.textContent = String(c);
+    }
+  } else {
+    if (ph) ph.hidden = true;
+    if (cnt) cnt.hidden = true;
+  }
+}
+function loopSay(t) {
+  loopSaid = t;
+  clearTimeout(loopSayT);
+  loopSayT = setTimeout(() => { loopSaid = ''; loopPaint(); }, 3600);
+  loopPaint();
+}
+function loopStartRec(voice) {
+  const ctx = audio();
+  if (!ctx) return false;
+  if (loopS.layers.length >= LOOP_MAX) { loopSay('4 layers is the most. Remove one with ✕ first.'); return false; }
+  const B = loopB(), L = 8 * B, now = ctx.currentTime;
+  let start, fresh = false;
+  if (!loopS.run) {
+    /* A count of four, then the take; an existing loop starts with it. */
+    loopT0 = now + 0.15 + 4 * B; loopSf = now; start = loopT0; fresh = true;
+    if (loopS.layers.length) { loopS.run = true; loopSend(); }
+  } else { const k = Math.floor((now - loopT0) / L) + 1; start = loopT0 + k * L; }
+  loopRec = { layer: { id: musMe + (++loopSeq), ev: [] }, start, end: start + L, voice, fresh };
+  loopClk = { from: start - 4 * B, to: start + L };
+  loopBeatsOpen = false;
+  loopTimerSet();
+  loopPaint();
+  return true;
+}
+function loopCancelRec(why) {
+  if (!loopRec) return;
+  if (loopRec.voice) musCapStop();
+  loopRec = null; loopClk = null;
+  loopTimerSet();
+  if (why) loopSay(why); else loopPaint();
+}
+function loopFinishRec() {
+  const r = loopRec;
+  if (!r) return;
+  loopRec = null; loopClk = null;
+  const ctx = audio();
+  if (r.voice) {
+    musCapStop();
+    const d = r.data;
+    let pk = 0;
+    if (d) for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > pk) pk = a; }
+    if (!d || pk < 0.01) { loopTimerSet(); loopSay('🎤 Nothing heard. Tap 🎤 and sing again.'); return; }
+    const g = Math.min(4, 0.7 / pk), fd = Math.round(0.006 * r.sr);
+    for (let i = 0; i < d.length; i++) { let v = d[i] * g; if (i < fd) v *= i / fd; if (i > d.length - fd) v *= (d.length - i) / fd; d[i] = v; }
+    const enc = musEncode(d, r.sr);
+    musKeep(enc.h, enc.b64, MUS_RATE, true);
+    r.layer.vh = enc.h;
+    musPush(enc.h);
+    /* Heard at once from where the loop is now, then each round. */
+    const L = 8 * loopB(), now = ctx.currentTime;
+    const buf = musBufOf(enc.h);
+    if (buf && now < r.end + L - 0.05) {
+      const src = ctx.createBufferSource(), gg = ctx.createGain();
+      src.buffer = buf; gg.gain.value = 0.9; src.connect(gg); gg.connect(ctx.destination);
+      src.start(Math.max(now, r.end) + 0.005, Math.max(0, now - r.end));
+    }
+  } else if (!r.layer.ev.length) { loopTimerSet(); loopSay('Nothing played, so no layer. Tap ● to try again.'); return; }
+  loopS.layers = loopS.layers.concat([r.layer]).slice(-LOOP_MAX);
+  if (!loopS.run) {
+    /* The first take: the loop runs from its start. */
+    loopS.run = true;
+  }
+  loopSend();
+  loopTimerSet();
+  loopSay(r.voice ? '🎤 Your voice is looping' + (anyLinkOpen() ? ' for everyone.' : '.') : '🔁 Layer ' + loopS.layers.length + ' is looping' + (anyLinkOpen() ? ' for everyone.' : '.'));
+}
+/* Something played on this phone while a take records (notes, fun sounds,
+   pads): it lands on the beat (snapped to a quarter beat). */
+function loopRecEv(s) {
+  const r = loopRec, ctx = actx;
+  if (!r || r.voice || !ctx) return;
+  const src = musCleanSrc(s);
+  if (!src) return;
+  const B = loopB();
+  let b = (ctx.currentTime - r.start) / B;
+  if (b < -0.35 || b >= 8) return;
+  if (b < 0) b = 0;
+  if (loopSnap) b = Math.round(b * 4) / 4;
+  if (b >= 8) b -= 8;
+  if (r.layer.ev.length >= LOOP_EV_MAX) return;
+  r.layer.ev.push({ b: Math.round(b * 1000) / 1000, s: src });
+  loopPaint();
+}
+function loopRecTap() {
+  buzz(8);
+  if (loopRec) {
+    if (loopMode() === 'rec' && !loopRec.voice) loopFinishRec(); else loopCancelRec('Take cancelled');
+    return;
+  }
+  if (loopStartRec(false)) loopSay(loopS.run ? 'Play along from the top of the next round' : 'Count of 4, then play 2 bars');
+}
+async function loopMicTap() {
+  buzz(8);
+  if (loopRec) { loopCancelRec('Take cancelled'); return; }
+  if (loopS.layers.length >= LOOP_MAX) { loopSay('4 layers is the most. Remove one with ✕ first.'); return; }
+  const ok = await musCapStart();
+  if (!ok) { loopSay('🎤 The microphone would not open.'); return; }
+  if (!loopStartRec(true)) { musCapStop(); return; }
+  const r = loopRec, ctx = audio(), sr = ctx.sampleRate, n = Math.round((r.end - r.start) * sr);
+  r.sr = sr;
+  r.data = new Float32Array(n);
+  /* Where a sample sits in the loop: when it was heard, less the phone's
+     own delay (the singer hears the loop late, and the microphone is late). */
+  const lat = (ctx.outputLatency || ctx.baseLatency || 0.02) + 0.02;
+  musMic.fn = (d, pt) => {
+    if (loopRec !== r) return;
+    const off = Math.round((pt - d.length / sr - lat - r.start) * sr);
+    for (let i = 0; i < d.length; i++) { const j = off + i; if (j >= 0 && j < n) r.data[j] = d[i]; }
+  };
+  loopSay(loopS.run ? 'Sing from the top of the next round' : 'Count of 4, then sing 2 bars');
+}
+function loopPlayTap() {
+  buzz(8);
+  if (!loopS.layers.length) return;
+  const ctx = audio();
+  if (!ctx) return;
+  if (loopRec) loopCancelRec();
+  if (loopS.run) loopS.run = false;
+  else { loopT0 = ctx.currentTime + 0.08; loopSf = ctx.currentTime; loopS.run = true; }
+  loopSend();
+  loopTimerSet();
+  loopPaint();
+}
+function loopBpmTap() {
+  buzz(8);
+  if (loopRec) { loopSay('Wait for the take to finish'); return; }
+  const i = LOOP_BPMS.indexOf(loopS.bpm), nb = LOOP_BPMS[(i + 1) % LOOP_BPMS.length];
+  const ctx = audio();
+  if (loopS.run && ctx) { const now = ctx.currentTime, pos = (now - loopT0) / (8 * loopB()); loopT0 = now - pos * 8 * 60 / nb; loopSf = now; }
+  loopS.bpm = nb;
+  loopSend();
+  loopPaint();
+}
+function loopPreset(id) {
+  const P = LOOP_BEATS.find(x => x.id === id), ctx = audio();
+  if (!P || !ctx) return;
+  buzz(8);
+  if (loopRec) loopCancelRec();
+  loopS.layers = P.layers.map(ev => ({ id: musMe + (++loopSeq), ev: ev.map(e => ({ b: e.b, s: Object.assign({}, e.s) })) }));
+  loopS.bpm = P.bpm;
+  loopT0 = ctx.currentTime + 0.1; loopSf = ctx.currentTime; loopS.run = true;
+  loopBeatsOpen = false;
+  loopSend();
+  loopTimerSet();
+  loopSay(P.face + ' ' + P.name + ' is looping' + (anyLinkOpen() ? ' for everyone. Sing along!' : '. Sing along!'));
+}
+function loopRemove(id) {
+  buzz(8);
+  if (loopRec && loopRec.layer.id === id) { loopCancelRec('Take cancelled'); return; }
+  loopS.layers = loopS.layers.filter(l => l.id !== id);
+  if (!loopS.layers.length) loopS.run = false;
+  loopSend();
+  loopTimerSet();
+  loopPaint();
+}
+function loopStop(silent) {
+  if (loopRec) loopCancelRec();
+  loopS.run = false;
+  loopTimerSet();
+  if (!silent) loopPaint();
+}
+/* ---------- the loop on every phone ---------- */
+function loopMsg() {
+  const ctx = actx;
+  const o = { t: 'loop', v: loopS.v, by: loopS.by, bpm: loopS.bpm, run: !!loopS.run, L: loopS.layers.map(l => l.vh ? { id: l.id, vh: l.vh } : { id: l.id, ev: l.ev }) };
+  if (loopS.run && ctx) o.ph = Math.round((ctx.currentTime - loopT0) / loopB() * 1000) / 1000;
+  return o;
+}
+function loopSend() {
+  loopS.v++;
+  loopS.by = musMe;
+  if (anyLinkOpen()) sendAll(loopMsg());
+}
+/* A new link: it hears the loop as it is now. */
+function loopShare(send) {
+  if (!loopS.v) return;
+  try { send(loopMsg()); } catch (e) {}
+  musPads.forEach(p => { if (p) musSent.delete(p.h); });
+}
+function loopIn(m) {
+  const v = m.v | 0, by = String(m.by || '').slice(0, 24);
+  if (v < loopS.v || (v === loopS.v && by <= loopS.by)) return;
+  const L = Array.isArray(m.L) ? m.L.slice(0, LOOP_MAX) : [];
+  const layers = [];
+  L.forEach(l => {
+    if (!l || typeof l !== 'object') return;
+    const id = String(l.id || '').slice(0, 24) || 'r' + (++loopSeq);
+    if (/^[0-9a-f]{16}$/.test(String(l.vh))) { layers.push({ id, vh: l.vh, ev: [] }); return; }
+    const ev = [];
+    (Array.isArray(l.ev) ? l.ev.slice(0, LOOP_EV_MAX) : []).forEach(e => {
+      const b = Number(e && e.b), s = musCleanSrc(e && e.s);
+      if (s && isFinite(b) && b >= 0 && b < 8) ev.push({ b, s });
+    });
+    if (ev.length) layers.push({ id, ev });
+  });
+  const bpm = Math.max(40, Math.min(200, m.bpm | 0 || 96));
+  const ctx = audio();
+  if (loopRec && (bpm !== loopS.bpm || !m.run || layers.length >= LOOP_MAX)) loopCancelRec('The loop changed on another phone');
+  const wasRun = loopS.run, wasBpm = loopS.bpm;
+  loopS = { v, by, bpm, run: !!m.run && layers.length > 0, layers };
+  if (loopS.run && ctx) {
+    const B = 60 / bpm, ph = Number(m.ph);
+    const want = ctx.currentTime - (isFinite(ph) ? ph : 0) * B;
+    /* Line up with the phone that sent it, unless already close. */
+    let off = (loopT0 - want) / B;
+    off = ((off % 8) + 12) % 8 - 4;
+    if (!wasRun || wasBpm !== bpm || Math.abs(off) > 0.3) {
+      if (loopRec) loopCancelRec();
+      loopT0 = want; loopSf = ctx.currentTime;
+    }
+  }
+  layers.forEach(l => { if (l.vh && !musSnd.has(l.vh)) musWant(l.vh); l.ev && l.ev.forEach(e => { if (e.s.k === 'm' && !musSnd.has(e.s.h)) musWant(e.s.h); }); });
+  loopTimerSet();
+  loopPaint();
+}
+
+/* ---------- the microphone, borrowed for a take (never a second one) ---------- */
+async function musCapStart() {
+  if (musMic) return true;
+  try { await acquireMic(); } catch (e) { return false; }
+  const ctx = audio();
+  if (!ctx || !micRaw) return false;
+  try {
+    const src = ctx.createMediaStreamSource(micRaw), sp = ctx.createScriptProcessor(2048, 1, 1), z = ctx.createGain();
+    z.gain.value = 0;
+    src.connect(sp); sp.connect(z); z.connect(ctx.destination);
+    musMic = { src, sp, z, fn: null, lvl: 0 };
+    sp.onaudioprocess = e => {
+      const mm = musMic;
+      if (!mm) return;
+      const d = e.inputBuffer.getChannelData(0);
+      let pk = 0;
+      for (let i = 0; i < d.length; i += 4) { const a = Math.abs(d[i]); if (a > pk) pk = a; }
+      mm.lvl = pk;
+      if (mm.fn) mm.fn(d, e.playbackTime);
+    };
+    return true;
+  } catch (e) { musMic = null; return false; }
+}
+function musCapStop() {
+  const mm = musMic;
+  if (!mm) return;
+  musMic = null;
+  try { mm.sp.onaudioprocess = null; mm.src.disconnect(); mm.sp.disconnect(); mm.z.disconnect(); } catch (e) {}
+  micPolicy();
+}
+
+/* ---------- your own sounds: 8 pads, kept on this phone ---------- */
+function musDb() {
+  if (!musDbP) musDbP = new Promise((res, rej) => {
+    if (!window.indexedDB) { rej(new Error('no storage')); return; }
+    const q = indexedDB.open('girgir-sounds', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('pads');
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+  return musDbP;
+}
+function musDbPut(slot, val) {
+  musDb().then(db => {
+    const st = db.transaction('pads', 'readwrite').objectStore('pads');
+    if (val) st.put(val, slot); else st.delete(slot);
+  }).catch(() => {});
+}
+function musDbLoad() {
+  musDb().then(db => {
+    const q = db.transaction('pads').objectStore('pads').openCursor();
+    q.onsuccess = () => {
+      const c = q.result;
+      if (!c) { minePaint(); return; }
+      const v = c.value, i = Number(c.key);
+      if (v && i >= 0 && i < MUS_PADS && typeof v.b64 === 'string' && /^[0-9a-f]{16}$/.test(v.h)) {
+        musPads[i] = { h: v.h, name: String(v.name || 'Sound').slice(0, 14), secs: Number(v.secs) || 0 };
+        musKeep(v.h, v.b64, v.r || MUS_RATE, true);
+        const tk = /^Take (\d+)$/.exec(musPads[i].name);
+        if (tk) mineTakes = Math.max(mineTakes, Number(tk[1]));
+      }
+      c.continue();
+    };
+  }).catch(() => {});
+}
+/* Silence cut from both ends, at most 10 s, brought to a good level. */
+function mineTrim(buf) {
+  const sr = buf.sampleRate, chs = buf.numberOfChannels, n = buf.length, mono = new Float32Array(n);
+  for (let c = 0; c < chs; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) mono[i] += d[i] / chs; }
+  let pk = 0;
+  for (let i = 0; i < n; i++) { const a = Math.abs(mono[i]); if (a > pk) pk = a; }
+  if (pk < 0.004) return null;
+  const th = Math.max(0.008, pk * 0.06);
+  let a = 0, z = n - 1;
+  while (a < n && Math.abs(mono[a]) < th) a++;
+  while (z > a && Math.abs(mono[z]) < th) z--;
+  a = Math.max(0, a - Math.round(0.02 * sr)); z = Math.min(n, z + Math.round(0.15 * sr));
+  let cut = false;
+  if (z - a > MUS_MAX_S * sr) { z = a + MUS_MAX_S * sr; cut = true; }
+  const len = Math.max(1, z - a), out = new Float32Array(len), g = Math.min(4, Math.max(0.6, 0.85 / pk)), fd = Math.min(len, Math.round(0.01 * sr));
+  for (let i = 0; i < len; i++) out[i] = Math.max(-1, Math.min(1, mono[a + i] * g));
+  for (let i = 0; i < fd; i++) out[len - 1 - i] *= i / fd;
+  return { mono: out, sr, cut };
+}
+function mineSet(i, tr, name) {
+  const enc = musEncode(tr.mono, tr.sr);
+  musKeep(enc.h, enc.b64, MUS_RATE, true);
+  musPads[i] = { h: enc.h, name, secs: Math.round(enc.secs * 10) / 10 };
+  musDbPut(i, { h: enc.h, name, b64: enc.b64, r: MUS_RATE, secs: musPads[i].secs });
+  minePaint();
+  mineSheetPaint();
+}
+function mineHit(i, el) {
+  const p = musPads[i];
+  if (!p) return;
+  musPlaySnd(p.h);
+  if (anyLinkOpen()) {
+    if (!musSent.has(p.h)) musPush(p.h);
+    sendAll({ t: 'padhit', h: p.h });
+  }
+  loopRecEv({ k: 'm', h: p.h });
+  noteGlow('', 'mine', true);
+  if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
+}
+function funHit(id, el) {
+  funPlay(id);
+  if (anyLinkOpen()) sendAll({ t: 'fx', id });
+  loopRecEv({ k: 'f', id });
+  noteGlow('', 'fx', true);
+  if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
+}
+
+/* ---------- the screen ---------- */
+function musEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function musTabSet(t) {
+  musTab = t;
+  const pane = document.querySelector('.st-pane[data-pane="music"]');
+  if (pane) pane.dataset.mtab = t;
+  document.querySelectorAll('.mus-tabs button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+  if (t === 'mine') minePaint();
+}
+function loopPaint() {
+  const box = $('loopCard');
+  if (!box) return;
+  const m = loopMode(), all = loopAll(), n = loopS.layers.length;
+  box.dataset.mode = m;
+  box.classList.toggle('recb', m === 'rec' || m === 'count' || m === 'armed');
+  const voice = !!(loopRec && loopRec.voice);
+  const T = {
+    empty: ['LOOP', 'Tap ● and play 2 bars, or 🥁 Beats'],
+    paused: ['LOOP · PAUSED', n + (n === 1 ? ' layer' : ' layers') + ' · ▶ plays'],
+    play: ['LOOPING · ' + n + '/' + LOOP_MAX, n >= LOOP_MAX ? 'Full: ✕ a layer to add one' : '● adds a layer · 🎤 sings one'],
+    count: ['GET READY', voice ? 'Count of 4, then sing 2 bars' : 'Count of 4, then play 2 bars'],
+    armed: ['NEXT ROUND', 'Starts at the top of the loop'],
+    rec: ['● RECORDING', voice ? 'Sing now · ✕ cancels' : 'Play now · ● again ends it']
+  }[m];
+  box.querySelector('.lp-txt b').textContent = T[0];
+  box.querySelector('.lp-txt b').classList.toggle('rec', m === 'rec');
+  box.querySelector('.lp-txt small').textContent = loopSaid || T[1];
+  const rb = box.querySelector('.lp-rec');
+  rb.classList.toggle('armed', m === 'count' || m === 'armed');
+  rb.classList.toggle('recing', m === 'rec' && !voice);
+  rb.textContent = loopRec && !voice ? (m === 'rec' ? '■' : '✕') : '●';
+  rb.setAttribute('aria-label', loopRec && !voice ? (m === 'rec' ? 'End the take' : 'Cancel the take') : 'Record a layer: play 2 bars');
+  const mb = box.querySelector('.lp-mic');
+  mb.classList.toggle('on', voice);
+  mb.textContent = voice ? '✕' : '🎤';
+  mb.setAttribute('aria-label', voice ? 'Cancel singing' : 'Sing a layer: 2 bars of your voice');
+  const pb = box.querySelector('.lp-play');
+  pb.disabled = !n;
+  pb.textContent = loopS.run ? '⏸' : '▶';
+  pb.setAttribute('aria-label', loopS.run ? 'Pause the loop' : 'Play the loop');
+  box.querySelector('.lp-bpm').textContent = loopS.bpm + ' BPM';
+  const sn = box.querySelector('.lp-snap');
+  sn.textContent = loopSnap ? 'Snap ¼' : 'Free';
+  sn.classList.toggle('on', loopSnap);
+  sn.setAttribute('aria-pressed', String(loopSnap));
+  const bt = box.querySelector('.lp-beats');
+  bt.classList.toggle('on', loopBeatsOpen);
+  bt.setAttribute('aria-expanded', String(loopBeatsOpen));
+  box.querySelector('.lp-beatlist').hidden = !loopBeatsOpen;
+  const lanes = box.querySelector('.lp-lanes');
+  [...lanes.querySelectorAll('.lp-lane')].forEach(e => e.remove());
+  const ph = lanes.querySelector('.lp-ph');
+  if (!all.length) {
+    const ln = musEl('div', 'lp-lane');
+    ln.append(musEl('span', 'lp-lic', '·'));
+    const tr = musEl('div', 'lp-tr');
+    tr.append(musEl('span', 'lp-empty', '2 BARS · 8 BEATS'));
+    ln.append(tr, musEl('span', 'lp-lx'));
+    lanes.insertBefore(ln, ph);
+  }
+  all.forEach(l => {
+    const lk = loopLook(l), recl = !!(loopRec && loopRec.layer === l);
+    const ln = musEl('div', 'lp-lane' + (recl ? ' recl' : ''));
+    ln.append(musEl('span', 'lp-lic', recl && !l.ev.length ? (voice ? '🎤' : '●') : lk.icon));
+    const tr = musEl('div', 'lp-tr');
+    if (l.vh || (recl && voice)) { const w = musEl('span', 'lp-wave'); w.style.color = lk.c; tr.append(w); }
+    (l.ev || []).forEach(e => { const d = musEl('span', 'lp-dot'); d.style.left = (e.b / 8 * 100).toFixed(2) + '%'; d.style.background = loopSrcLook(e.s).c; tr.append(d); });
+    const x = musEl('button', 'lp-lx', '✕');
+    x.type = 'button';
+    x.setAttribute('aria-label', recl ? 'Cancel the take' : 'Remove this layer');
+    x.onclick = () => loopRemove(l.id);
+    ln.append(tr, x);
+    lanes.insertBefore(ln, ph);
+  });
+  loopFrame();
+}
+function minePaint() {
+  const box = $('musMine');
+  if (!box) return;
+  box.querySelectorAll('.mine-pad').forEach((b, i) => {
+    const p = musPads[i], c = MUS_PAD_COLORS[i];
+    b.classList.toggle('has', !!p);
+    b.style.color = c;
+    b.style.borderColor = p ? c : c + '66';
+    b.style.background = p ? c + '24' : 'transparent';
+    b.querySelector('i').textContent = p ? MUS_PAD_ICONS[i] : '+';
+    b.querySelector('b').textContent = p ? p.name : 'Pad ' + (i + 1);
+    b.querySelector('small').textContent = p ? p.secs.toFixed(1) + ' s' : 'add';
+    b.setAttribute('aria-label', p ? 'Play ' + p.name + '. Hold to change it' : 'Pad ' + (i + 1) + ': add a sound');
+  });
+}
+function mineSheetOpen(i) {
+  const sh = $('padSheet');
+  if (!sh) return;
+  if (i < 0) { if (mineRec) mineRecStop(); sh.hidden = true; mineSlot = -1; return; }
+  mineSlot = i;
+  sh.dataset.at = String(Date.now());
+  sh.hidden = false;
+  $('padSay').textContent = '';
+  mineSheetPaint();
+}
+function mineSheetPaint() {
+  const sh = $('padSheet');
+  if (!sh || sh.hidden || mineSlot < 0) return;
+  const i = mineSlot, p = musPads[i], c = MUS_PAD_COLORS[i];
+  const ic = $('padIcon');
+  ic.textContent = MUS_PAD_ICONS[i];
+  ic.style.color = c; ic.style.borderColor = c;
+  $('padTitle').textContent = p ? p.name : 'Pad ' + (i + 1);
+  $('padSub').textContent = p ? p.secs.toFixed(1) + ' s · tap the pad to play' : 'Empty: add a sound';
+  $('padHas').hidden = !p;
+  const rb = $('padRec');
+  rb.classList.toggle('on', !!mineRec);
+  $('padRecTxt').textContent = mineRec ? '● Recording… ' + mineRec.secs.toFixed(1) + ' s' : '🎙️ Hold to record';
+  $('padLvl').style.width = mineRec ? Math.min(100, Math.round(mineRec.lvl * 140)) + '%' : '0';
+}
+async function mineRecDown(e) {
+  if (e) e.preventDefault();
+  if (mineSlot < 0) return;
+  const btn = $('padRec');
+  try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+  btn.dataset.hold = '1';
+  if (loopRec && loopRec.voice) { $('padSay').textContent = 'The loop is recording your voice. Try after it.'; return; }
+  const had = !!musMic;
+  const ok = await musCapStart();
+  if (!ok) { $('padSay').textContent = '🎙️ The microphone would not open.'; return; }
+  if (btn.dataset.hold !== '1') { if (!had) musCapStop(); $('padSay').textContent = 'Mic ready. Hold Record while you make the sound.'; return; }
+  const ctx = audio();
+  const chunks = [];
+  mineRec = { chunks, at: ctx.currentTime, sr: ctx.sampleRate, secs: 0, lvl: 0 };
+  musMic.fn = d => chunks.push(new Float32Array(d));
+  mineRec.tick = setInterval(() => {
+    if (!mineRec || !musMic) return;
+    mineRec.secs = ctx.currentTime - mineRec.at;
+    mineRec.lvl = musMic.lvl;
+    if (mineRec.secs >= MUS_MAX_S) { mineRecStop(); return; }
+    mineSheetPaint();
+  }, 100);
+  buzz(10);
+  mineSheetPaint();
+}
+function mineRecUp() {
+  const btn = $('padRec');
+  if (btn) btn.dataset.hold = '';
+  if (mineRec) mineRecStop();
+}
+function mineRecStop() {
+  const r = mineRec;
+  if (!r) return;
+  mineRec = null;
+  clearInterval(r.tick);
+  musCapStop();
+  let n = 0;
+  r.chunks.forEach(c => { n += c.length; });
+  mineSheetPaint();
+  if (mineSlot < 0 || n < r.sr * 0.08) { $('padSay').textContent = 'Too short. Hold Record while you make the sound.'; return; }
+  const ctx = audio(), buf = ctx.createBuffer(1, n, r.sr), ch = buf.getChannelData(0);
+  let o = 0;
+  r.chunks.forEach(c => { ch.set(c, o); o += c.length; });
+  const tr = mineTrim(buf);
+  if (!tr) { $('padSay').textContent = 'Nothing heard. Try again closer to the mic.'; return; }
+  mineSet(mineSlot, tr, 'Take ' + (++mineTakes));
+  $('padSay').textContent = 'Saved. Tap the pad to play it.';
+}
+async function minePickFile(e) {
+  const inp = e && e.target, f = inp && inp.files && inp.files[0], i = mineSlot;
+  if (inp) inp.value = '';
+  if (!f || i < 0) return;
+  if (f.size > 25e6) { $('padSay').textContent = 'That file is too big. Pick one under 25 MB.'; return; }
+  const ctx = audio();
+  if (!ctx) return;
+  $('padSay').textContent = 'Opening ' + (f.name || 'the file') + '…';
+  let buf;
+  try {
+    const ab = await f.arrayBuffer();
+    buf = await new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+  } catch (err) { $('padSay').textContent = 'This file will not play here. Try MP3, M4A or WAV.'; return; }
+  const tr = mineTrim(buf);
+  if (!tr) { $('padSay').textContent = 'That file is silent.'; return; }
+  const name = (f.name || 'Sound').replace(/\.[^.]+$/, '').slice(0, 14) || 'Sound';
+  mineSet(i, tr, name);
+  $('padSay').textContent = tr.cut ? 'Kept the first 10 s of ' + name + '.' : 'Added ' + name + '.';
+}
+function mineRemove() {
+  const i = mineSlot, p = musPads[i];
+  if (!p) return;
+  musPads[i] = null;
+  musDbPut(i, null);
+  if (!musPads.some(q => q && q.h === p.h)) {
+    const e = musSnd.get(p.h);
+    if (e) e.own = false;
+    if (loopS.layers.some(l => l.ev && l.ev.some(x => x.s.k === 'm' && x.s.h === p.h))) {
+      loopS.layers = loopS.layers.map(l => l.vh ? l : Object.assign({}, l, { ev: l.ev.filter(x => !(x.s.k === 'm' && x.s.h === p.h)) })).filter(l => l.vh || l.ev.length);
+      if (!loopS.layers.length) loopS.run = false;
+      loopSend();
+      loopTimerSet();
+      loopPaint();
+    }
+  }
+  minePaint();
+  mineSheetOpen(-1);
+}
+/* Back closes the pad card, then the beats list. */
+function musBack() {
+  const sh = $('padSheet');
+  if (sh && !sh.hidden) { mineSheetOpen(-1); return true; }
+  if (loopBeatsOpen) { loopBeatsOpen = false; loopPaint(); return true; }
+  return false;
+}
+function musInit() {
+  const pane = document.querySelector('.st-pane[data-pane="music"]'), insts = $('musicInsts');
+  if (!pane || !insts || $('loopCard')) return;
+  pane.dataset.mtab = musTab;
+  const top = musEl('div', 'mus-top mus-keep');
+  const tabs = musEl('div', 'mus-tabs');
+  tabs.setAttribute('role', 'tablist');
+  tabs.setAttribute('aria-label', 'Music');
+  [['play', '🎹', 'Play'], ['fun', '🎉', 'Fun'], ['mine', '🎛️', 'Mine']].forEach(([t, ic, lb]) => {
+    const b = musEl('button');
+    b.type = 'button';
+    b.dataset.t = t;
+    b.setAttribute('role', 'tab');
+    const s = musEl('span', '', ic);
+    s.setAttribute('aria-hidden', 'true');
+    b.append(s, document.createTextNode(lb));
+    b.onclick = () => { buzz(6); musTabSet(t); };
+    tabs.append(b);
+  });
+  const card = musEl('div', 'lp-card');
+  card.id = 'loopCard';
+  card.innerHTML =
+    '<div class="lp-row"><button type="button" class="lp-rec">●</button>' +
+    '<div class="lp-txt"><b>LOOP</b><small></small></div>' +
+    '<button type="button" class="lp-mic">🎤</button><button type="button" class="lp-play">▶</button></div>' +
+    '<div class="lp-lanes"><i class="lp-ph" hidden></i></div>' +
+    '<div class="lp-chips"><button type="button" class="lp-chip lp-bpm" aria-label="Tempo: tap to change">96 BPM</button>' +
+    '<button type="button" class="lp-chip lp-snap">Snap ¼</button>' +
+    '<button type="button" class="lp-chip lp-songs grow" aria-label="Songs to play together">📖</button>' +
+    '<button type="button" class="lp-chip lp-beats">🥁 Beats ▾</button></div>' +
+    '<div class="lp-beatlist" hidden></div>';
+  card.querySelector('.lp-rec').onclick = loopRecTap;
+  card.querySelector('.lp-mic').onclick = loopMicTap;
+  card.querySelector('.lp-play').onclick = loopPlayTap;
+  card.querySelector('.lp-bpm').onclick = loopBpmTap;
+  card.querySelector('.lp-songs').onclick = () => { const b = $('btnSongs'); if (b) b.click(); };
+  card.querySelector('.lp-snap').onclick = () => { buzz(6); loopSnap = !loopSnap; loopPaint(); };
+  card.querySelector('.lp-beats').onclick = () => { buzz(6); loopBeatsOpen = !loopBeatsOpen; loopPaint(); };
+  const bl = card.querySelector('.lp-beatlist');
+  LOOP_BEATS.forEach(P => {
+    const b = musEl('button', 'lp-bt');
+    b.type = 'button';
+    const i = musEl('i', '', P.face); i.setAttribute('aria-hidden', 'true');
+    b.append(i, musEl('b', '', P.name), musEl('small', '', String(P.bpm)));
+    b.onclick = () => loopPreset(P.id);
+    bl.append(b);
+  });
+  top.append(tabs, card);
+  pane.insertBefore(top, insts);
+  const cnt = musEl('div', 'lp-count');
+  cnt.id = 'loopCount';
+  cnt.hidden = true;
+  cnt.setAttribute('aria-live', 'polite');
+  pane.append(cnt);
+  /* Fun: 16 sounds, a tap plays it for everyone. */
+  const fun = musEl('div', 'mus-fun mus-keep');
+  fun.id = 'musFun';
+  FUN_SOUNDS.forEach(f => {
+    const b = musEl('button', 'fun-t');
+    b.type = 'button';
+    b.style.color = f.c;
+    b.style.borderColor = f.c + '88';
+    b.style.background = f.c + '1a';
+    b.setAttribute('aria-label', f.name);
+    const i = musEl('i', '', f.face); i.setAttribute('aria-hidden', 'true');
+    b.append(i, musEl('b', '', f.name));
+    b.addEventListener('pointerdown', e => { e.preventDefault(); funHit(f.id, b); });
+    b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); funHit(f.id, b); } });
+    fun.append(b);
+  });
+  /* Mine: 8 pads. Empty: a tap adds a sound; full: a tap plays, holding
+     opens its card. */
+  const mine = musEl('div', 'mus-mine mus-keep');
+  mine.id = 'musMine';
+  const grid = musEl('div', 'mine-grid');
+  for (let i = 0; i < MUS_PADS; i++) {
+    const b = musEl('button', 'mine-pad');
+    b.type = 'button';
+    const ic = musEl('i'); ic.setAttribute('aria-hidden', 'true');
+    b.append(ic, musEl('b'), musEl('small'));
+    let holdT = 0;
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (!musPads[i]) { mineSheetOpen(i); return; }
+      mineHit(i, b);
+      clearTimeout(holdT);
+      holdT = setTimeout(() => { buzz(12); mineSheetOpen(i); }, 550);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, () => clearTimeout(holdT)));
+    b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (musPads[i]) mineHit(i, b); else mineSheetOpen(i); } });
+    b.addEventListener('contextmenu', e => e.preventDefault());
+    grid.append(b);
+  }
+  const tips = musEl('ul', 'icon-list mine-tips');
+  tips.innerHTML = '<li><span class="ic" aria-hidden="true">🎙️</span><span>Tap a pad, hold Record, make any sound</span></li>' +
+    '<li><span class="ic" aria-hidden="true">📁</span><span>Or pick a file: MP3, M4A, WAV, OGG</span></li>' +
+    '<li><span class="ic" aria-hidden="true">🎛️</span><span>Mixer? Plug it in by USB-C</span></li>';
+  mine.append(grid, tips);
+  const lane = $('songLane');
+  pane.insertBefore(fun, lane || null);
+  pane.insertBefore(mine, lane || null);
+  if (lane) lane.classList.add('mus-keep');
+  /* The pad's card. */
+  const sh = musEl('div', 'sheet pad-sheet');
+  sh.id = 'padSheet';
+  sh.hidden = true;
+  sh.innerHTML =
+    '<div class="sheet-card" role="dialog" aria-modal="true" aria-label="Sound pad">' +
+    '<div class="pad-head"><span class="pad-icon" id="padIcon" aria-hidden="true"></span>' +
+    '<div class="pad-t"><b id="padTitle"></b><small id="padSub"></small></div>' +
+    '<button class="icon-btn" id="padClose" aria-label="Close">&times;</button></div>' +
+    '<button type="button" class="pad-big rec" id="padRec"><span id="padRecTxt">🎙️ Hold to record</span><i class="pad-lvl" id="padLvl"></i></button>' +
+    '<label class="pad-big"><span aria-hidden="true">📁</span>Pick a file<input type="file" id="padFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" aria-label="Pick a sound file"></label>' +
+    '<div class="pad-row" id="padHas" hidden><button type="button" id="padPlay">▶ Play</button><button type="button" class="del" id="padDel">🗑 Remove</button></div>' +
+    '<p class="pad-say" id="padSay" aria-live="polite"></p>' +
+    '<ul class="icon-list pad-tips"><li><span class="ic" aria-hidden="true">⏱️</span><span>Up to 10 s · silence at the ends is cut</span></li>' +
+    '<li><span class="ic" aria-hidden="true">🎛️</span><span>Mixer: plug it in by USB-C, then hold Record</span></li>' +
+    '<li><span class="ic" aria-hidden="true">📤</span><span>Kept on this phone, sent once to the call</span></li></ul></div>';
+  document.body.append(sh);
+  sh.addEventListener('click', e => { if (e.target === sh && Date.now() - Number(sh.dataset.at || 0) > 450) mineSheetOpen(-1); });
+  $('padClose').onclick = () => mineSheetOpen(-1);
+  const pr = $('padRec');
+  pr.addEventListener('pointerdown', mineRecDown);
+  pr.addEventListener('pointerup', mineRecUp);
+  pr.addEventListener('pointercancel', mineRecUp);
+  pr.addEventListener('contextmenu', e => e.preventDefault());
+  $('padFile').addEventListener('change', minePickFile);
+  $('padPlay').onclick = () => { if (mineSlot >= 0) mineHit(mineSlot); };
+  $('padDel').onclick = mineRemove;
+  for (let i = 0; i < MUS_PADS; i++) musPads[i] = musPads[i] || null;
+  musTabSet(musTab);
+  loopPaint();
+  minePaint();
+  musDbLoad();
+}
+setTimeout(musInit, 0);
+/* The loop and the sounds from the others end with the call. */
+document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) musCallEnd(); });
+
 /* ----- The pad: strike, hold, let go (Wi-Fi 0.95, 5G 0.42) ----- */
 /* How fast a held pad repeats, in ms (0: it does not). */
 function instRollMs(kind, n) {
   if (kind === 'marimba') return 85;
   if (kind === 'cowbell') return 130;
-  if (kind === 'clap') return 260;
+  if (kind === 'clap') return n === 0 ? 380 : n === 5 ? 200 : n === 3 ? 150 : 260;
   if (kind === 'drums') return n >= 4 ? 105 : n >= 2 ? 62 : 0;
   return 0;
 }
@@ -9520,8 +11222,9 @@ function padStrike(pid, n, x, y) {
   const linked = anyLinkOpen();
   if (INST_SUSTAIN[kind]) {
     h.id = Math.random().toString(36).slice(2, 10);
-    h.handle = playInstrument(kind, n, 'You', true, undefined, { hold: true });
-    if (linked) sendAll({ t: 'note', k: kind, n, id: h.id, hold: 1 });
+    const semi = kind === 'piano' ? pianoSemi(n) : undefined;
+    h.handle = playInstrument(kind, n, 'You', true, semi, { hold: true });
+    if (linked) sendAll(semi === undefined ? { t: 'note', k: kind, n, id: h.id, hold: 1 } : { t: 'note', k: kind, n, s: semi, id: h.id, hold: 1 });
   } else {
     playInstrument(kind, n, 'You', true);
     if (linked) sendAll({ t: 'note', k: kind, n });
@@ -9550,8 +11253,10 @@ function padRelease(pid) {
   if (!h) return;
   padHolds.delete(pid);
   clearTimeout(h.roll); clearInterval(h.roll);
-  if (h.handle) h.handle.release();
-  if (h.id && anyLinkOpen()) sendAll({ t: 'noteoff', id: h.id });
+  if (h.handle && h.kind === 'piano' && pianoPedal) {
+    pedalNotes.push(h);
+    while (pedalNotes.length > 16) noteEnd(pedalNotes.shift());
+  } else noteEnd(h);
   if (h.zone) h.zone.classList.remove('held');
   ui.ping.classList.remove('shake');
 }

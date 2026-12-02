@@ -102,6 +102,57 @@ public class UpdaterPlugin extends Plugin {
         }
     }
 
+    /**
+     * Invite links (https://mottozo-gettingthere.github.io/girgir/cell/...)
+     * are not verified App Links, so from Android 12 they open in the browser
+     * until the person turns GirGir's link on in "Open by default". {can,
+     * on}: can = Android 12+ (older phones ask with a chooser), on = the
+     * link is on.
+     */
+    @PluginMethod
+    public void links(PluginCall call) {
+        JSObject r = new JSObject();
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                android.content.pm.verify.domain.DomainVerificationManager m =
+                    getContext().getSystemService(android.content.pm.verify.domain.DomainVerificationManager.class);
+                android.content.pm.verify.domain.DomainVerificationUserState st =
+                    m.getDomainVerificationUserState(getContext().getPackageName());
+                Integer h = st == null ? null : st.getHostToStateMap().get(LINK_HOST);
+                r.put("can", true);
+                r.put("on", st != null && st.isLinkHandlingAllowed() && h != null
+                    && h != android.content.pm.verify.domain.DomainVerificationUserState.DOMAIN_STATE_NONE);
+            } catch (Exception e) {
+                r.put("can", false);
+                r.put("on", false);
+            }
+        } else {
+            r.put("can", false);
+            r.put("on", true);
+        }
+        call.resolve(r);
+    }
+
+    /** Opens GirGir's "Open by default" screen (Add link). */
+    @PluginMethod
+    public void openLinks(PluginCall call) {
+        Uri pkg = Uri.parse("package:" + getContext().getPackageName());
+        Intent i = Build.VERSION.SDK_INT >= 31
+            ? new Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, pkg)
+            : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getContext().startActivity(i);
+        } catch (Exception e) {
+            Intent d = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg);
+            d.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try { getContext().startActivity(d); } catch (Exception e2) { call.reject("No settings screen"); return; }
+        }
+        call.resolve();
+    }
+
+    private static final String LINK_HOST = "mottozo-gettingthere.github.io";
+
     /** Downloads a release APK to the app's cache. Resolves with its path. */
     @PluginMethod
     public void download(PluginCall call) {
