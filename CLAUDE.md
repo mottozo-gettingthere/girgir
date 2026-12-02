@@ -364,6 +364,26 @@ Rules between them:
   button a big square and the four answers a coloured 2 × 2 pad. On the calm
   screen notices (`.toast`) sit under the band, not over the bar. Interpreter
   is still "coming soon". Tested with two phones.
+- **Owner's Firefox test, 2 December (released in 1.04 / 0.51; item 1 still open):** (1) Firefox on the Mac
+  with the Android app linked on No internet but NOT on Internet; not found
+  yet (Playwright's Firefox will not start on this macOS; port 53 and SDP
+  munging ruled out, as No internet works): ask for both logs. (2) Morse
+  keeps the call bar: `setCleanMode('morse')` opens the key with the clean
+  screen still on (`cleanMode` 'morse', the centre says MORSE; `setClean` no
+  longer refuses the Morse screen); any other mode, or Back, closes the key
+  (`openCallKeyer(false)` puts `cleanMode` back to call). CSS: the key, then
+  the bar at the bottom without its info lines; the message box min 58 px;
+  bar zoom .82 under 760 px tall, key and circles .8 under 620 (360 × 690
+  fits; 320 × 568 scrolls 9 px). (3) The mode arc is words over slim glowing
+  colour bars (length by rank; `.ma-it i`), not squares. (4) **Rejoin the
+  last call** (Internet page): `lastCallKeep` saves `girgir5g-lastcall`
+  {code P1…, side O/A, name, at} at link-up and at hang-up (not for groups);
+  `renderLastCall` shows "Last call: Bob · 5 min ago · Rejoin · ×" under the
+  title for 24 h (`#lastCallBox`, above Invite / Join; the "Send an invite"
+  line hides then). Rejoin: the inviter waits on the same link again
+  (`host(…, secret)` → `startPair('O', secret)`), the other joins it
+  (`joinWith`), or reopens the old link. Tested with two phones and a local
+  Worker: inviter first, guest first (6 s later) and the old link all link.
 - **New call bar and channel band (owner, 2 December; PROTOTYPE, not built):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by
@@ -389,8 +409,10 @@ Rules between them:
   workflow change was accepted). Website live on 101 / 48. iOS: `npx cap sync
   ios` and a simulator build pass; the owner installs on devices from Xcode.
 - **Released 1.02 / 0.49 (2 December, build 101, `android-1.02-5g0.49-101`; main 334482a).**
-- **Version now 1.03 / 0.50** (`APP_VERSION` 103 / 50, `version.json`,
-  caches `girgir-v103` / `girgir5g-v50`): 1.03 = the call bar, the centre
+- **Released 1.03 / 0.50 (2 December, build 106, `android-1.03-5g0.50-106`; main c43ac6b).**
+- **Version now 1.04 / 0.51** (`APP_VERSION` 104 / 51, `version.json`,
+  caches `girgir-v104` / `girgir5g-v51`): 1.04 = Morse keeps the call bar,
+  the mode arc as colour bars, Rejoin the last call. 1.03 = the call bar, the centre
   button's modes, each mode's screen, the noise-filter fix. 1.02 = the channel band and the Add
   friend fix. Before that, 1.01 / 0.48: wake-up and ringing, Call and Ping
   on friends, the fixed start screen, Beta updates, Raise to ear.

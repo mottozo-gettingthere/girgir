@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 103;
+const APP_VERSION = 104;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -284,6 +284,8 @@ function goBack() {
   if (v === 'scan') { ui.cancel2.click(); return true; }
   if (v === 'landing' && ui.btnLandHome) { ui.btnLandHome.click(); return true; }
   if (v === 'live' && adding) { cancelAdd(); return true; }
+  /* Back from Morse on the clean screen: the Call mode. */
+  if (v === 'live' && typeof cleanScreen !== 'undefined' && cleanScreen && ui.views.live.classList.contains('morse-on')) { setCleanMode('call'); return true; }
   /* In a call, Back from the full tools goes to the clean screen first. */
   if (v === 'live' && channelUp && typeof cleanScreen !== 'undefined' && !cleanScreen && !ui.views.live.classList.contains('morse-on') && !fullCallPref()) { setClean(true); return true; }
   return false;
@@ -1997,7 +1999,7 @@ var cleanScreen = false, cleanInfoT = 0;
 function fullCallPref() { return prefGet('girgir-full-call', '0') === '1'; }
 function setClean(on) {
   const view = ui.views.live;
-  on = !!on && !view.classList.contains('morse-on');
+  on = !!on;
   if (on && typeof pulseBig !== 'undefined' && pulseBig) setPulseBig(false);
   if (on === cleanScreen && view.classList.contains('clean') === on) { paintClean(); return; }
   cleanScreen = on;
@@ -2136,11 +2138,16 @@ function setCleanMode(id, why) {
   const m = CMODES.find(x => x.id === id);
   if (!m) return;
   if (id === 'morse') {
-    /* Morse has its own screen with the key. */
-    if (typeof cleanScreen !== 'undefined' && cleanScreen) setClean(false);
+    /* Morse has its own screen with the key; the call bar stays, so the
+       centre button leads back to every other mode (owner, 2 December). */
     if (typeof openCallKeyer === 'function' && ui.callKeyer && ui.callKeyer.hidden) openCallKeyer(true, true);
+    cleanMode = 'morse';
+    paintMode();
+    if (why !== 'auto') buzz(14);
+    glog('mode', 'morse' + (why ? ' (' + why + ')' : ''));
     return;
   }
+  if (ui.views.live.classList.contains('morse-on') && typeof openCallKeyer === 'function') openCallKeyer(false, true);
   cleanMode = id;
   stg.pinnedAt = Date.now();
   stageShow(m.tab);
@@ -6144,6 +6151,7 @@ function openCallKeyer(on, switching) {
   /* Morse mode: the call screen folds down to the people, the messages and
      the key, so all three are in view at once. */
   ui.views.live.classList.toggle('morse-on', on);
+  if (!on && typeof cleanMode !== 'undefined' && cleanMode === 'morse') { cleanMode = 'call'; if (typeof cleanScreen !== 'undefined' && cleanScreen) { stageShow('voice'); paintMode(); } }
   if (typeof stageShow === 'function') stageShow('morse');
   ui.btnMorse.setAttribute('aria-pressed', String(on));
   updateBarMain();

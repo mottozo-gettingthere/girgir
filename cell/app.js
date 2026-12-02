@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 50;
+const APP_VERSION = 51;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -42,7 +42,7 @@ const NAME_KEY = 'girgir-name';
 const LAST_KEY = 'girgir5g-last';
 const WIFI_OK_KEY = 'girgir5g-wifi-ok';
 const WIFI_INSTALLED_KEY = 'girgir-installed';
-const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY, OWN_PREFIX + 'house', OWN_PREFIX + 'groups'];
+const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY, OWN_PREFIX + 'house', OWN_PREFIX + 'groups', OWN_PREFIX + 'lastcall'];
 
 /* The Worker: a small Cloudflare Worker (turn-worker/ in this repository)
    that hands out TURN relay credentials good for a few hours, and is the
@@ -305,6 +305,8 @@ function goBack() {
   if (v === 'scan') { ui.cancel2.click(); return true; }
   if (v === 'landing' && ui.btnLandHome) { ui.btnLandHome.click(); return true; }
   if (v === 'live' && adding) { cancelAdd(); return true; }
+  /* Back from Morse on the clean screen: the Call mode. */
+  if (v === 'live' && typeof cleanScreen !== 'undefined' && cleanScreen && ui.views.live.classList.contains('morse-on')) { setCleanMode('call'); return true; }
   /* In a call, Back from the full tools goes to the clean screen first. */
   if (v === 'live' && channelUp && typeof cleanScreen !== 'undefined' && !cleanScreen && !ui.views.live.classList.contains('morse-on') && !fullCallPref()) { setClean(true); return true; }
   return false;
@@ -2071,7 +2073,7 @@ var cleanScreen = false, cleanInfoT = 0;
 function fullCallPref() { return prefGet('girgir-full-call', '0') === '1'; }
 function setClean(on) {
   const view = ui.views.live;
-  on = !!on && !view.classList.contains('morse-on');
+  on = !!on;
   if (on && typeof pulseBig !== 'undefined' && pulseBig) setPulseBig(false);
   if (on === cleanScreen && view.classList.contains('clean') === on) { paintClean(); return; }
   cleanScreen = on;
@@ -2210,11 +2212,16 @@ function setCleanMode(id, why) {
   const m = CMODES.find(x => x.id === id);
   if (!m) return;
   if (id === 'morse') {
-    /* Morse has its own screen with the key. */
-    if (typeof cleanScreen !== 'undefined' && cleanScreen) setClean(false);
+    /* Morse has its own screen with the key; the call bar stays, so the
+       centre button leads back to every other mode (owner, 2 December). */
     if (typeof openCallKeyer === 'function' && ui.callKeyer && ui.callKeyer.hidden) openCallKeyer(true, true);
+    cleanMode = 'morse';
+    paintMode();
+    if (why !== 'auto') buzz(14);
+    glog('mode', 'morse' + (why ? ' (' + why + ')' : ''));
     return;
   }
+  if (ui.views.live.classList.contains('morse-on') && typeof openCallKeyer === 'function') openCallKeyer(false, true);
   cleanMode = id;
   stg.pinnedAt = Date.now();
   stageShow(m.tab);
@@ -3899,7 +3906,7 @@ async function joinPair(code) {
    what makes standby work - neither phone has to be told which one is
    hosting, and nothing has to be pressed in between. */
 let hostRun = 0;
-async function host(step, hint, oneLinkHint) {
+async function host(step, hint, oneLinkHint, secret) {
   const run = ++hostRun;
   try {
     await ensureMic();
@@ -3916,7 +3923,7 @@ async function host(step, hint, oneLinkHint) {
      the link goes up as soon as the meeting point answers; the offer follows
      it there a few seconds later. Whoever opens the link in between simply
      waits for it. */
-  const pairing = meetReady() ? startPair('O').catch(() => null) : Promise.resolve(null);
+  const pairing = meetReady() ? startPair('O', secret).catch(() => null) : Promise.resolve(null);
   await refreshRelay();
   /* Cancelled while the relay answered. */
   if (run !== hostRun) { const q = await pairing; if (q && pair === q) pairClose(false); return; }
@@ -4533,6 +4540,7 @@ function initResume() {
 
 function goLive() {
   rememberChannel();
+  lastCallKeep();
   channelUp = true;
   if (pair) {
     pair.linked = true;
@@ -4635,9 +4643,11 @@ function hangUp(byThem) {
   remoteStream = null;
   remoteAnalyser = null;
   remoteLive = false;
+  lastCallKeep();
   peerName = '';
   peerAway = false;
   updateNames();
+  setTimeout(renderLastCall, 0);
   lastLost = lastRecv = null;
   ui.remoteAudio.srcObject = null;
   ui.codeText.value = '';
@@ -6817,6 +6827,7 @@ function openCallKeyer(on, switching) {
   /* Morse mode: the call screen folds down to the people, the messages and
      the key, so all three are in view at once. */
   ui.views.live.classList.toggle('morse-on', on);
+  if (!on && typeof cleanMode !== 'undefined' && cleanMode === 'morse') { cleanMode = 'call'; if (typeof cleanScreen !== 'undefined' && cleanScreen) { stageShow('voice'); paintMode(); } }
   if (typeof stageShow === 'function') stageShow('morse');
   ui.btnMorse.setAttribute('aria-pressed', String(on));
   updateBarMain();
@@ -11795,8 +11806,68 @@ function houseCircles() {
 }
 
 /* The start screen's household card, and the pill in a household call. */
+/* The last 1-on-1 call (owner, 2 December): its invite link stays good, so
+   the start screen offers it again for a day ("Rejoin Bob"). The phone that
+   invited waits on the same link again; the other joins it, or simply opens
+   the old link once more. Kept on this phone only; x forgets it. Groups and
+   friends are saved anyway, so this is only for one-off invites. */
+const LASTCALL_KEY = OWN_PREFIX + 'lastcall';
+const LASTCALL_MS = 24 * 3600 * 1000;
+function lastCallLoad() {
+  try {
+    const c = JSON.parse(localStorage.getItem(LASTCALL_KEY) || 'null');
+    if (c && typeof c.code === 'string' && PAIR_RE.test(c.code) && (c.side === 'O' || c.side === 'A') && Date.now() - c.at < LASTCALL_MS) return c;
+  } catch (e) {}
+  return null;
+}
+function lastCallKeep() {
+  if (house || !pair || !pair.secret || pair.closed) return;
+  const old = lastCallLoad();
+  const code = PAIR_TAG + pair.secret;
+  const name = peerName || (old && old.code === code ? old.name : '') || '';
+  try { localStorage.setItem(LASTCALL_KEY, JSON.stringify({ code, side: pair.side, name, at: Date.now() })); } catch (e) {}
+}
+function lastCallForget() {
+  try { localStorage.removeItem(LASTCALL_KEY); } catch (e) {}
+  renderLastCall();
+}
+function lastCallAgo(at) {
+  const m = Math.round((Date.now() - at) / 60000);
+  return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago';
+}
+function lastCallRejoin() {
+  const c = lastCallLoad();
+  if (!c) { renderLastCall(); return; }
+  glog('call', 'rejoin last (' + c.side + ')');
+  if (c.side === 'A') consume(c.code, joinWith);
+  else host('INVITE',
+    'Send this to them by WhatsApp, AirDrop, Bluetooth or anything else. When their reply comes back, open it.',
+    'Same link as before: they can open it again, or tap Rejoin on their phone. You link up as soon as they do.',
+    c.code.slice(PAIR_TAG.length)).catch(oops('Could not rejoin'));
+}
+function renderLastCall() {
+  const box = $('lastCallBox');
+  if (!box) return;
+  const c = channelUp || house ? null : lastCallLoad();
+  box.hidden = !c;
+  box.innerHTML = '';
+  if (!c) return;
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const row = mk('div', 'grp lastcall');
+  const ic = mk('span', 'grp-ic lc-ic', (c.name || '?').slice(0, 1).toUpperCase());
+  const txt = mk('span', 'grp-txt');
+  txt.append(mk('b', null, c.name ? 'Last call: ' + c.name : 'Your last call'), mk('small', null, lastCallAgo(c.at)));
+  const go = mk('button', 'btn small primary', 'Rejoin');
+  go.onclick = lastCallRejoin;
+  const x = mk('button', 'grp-more', '\u00d7');
+  x.setAttribute('aria-label', 'Forget the last call');
+  x.onclick = lastCallForget;
+  row.append(ic, txt, go, x);
+  box.append(row);
+}
 function renderGroups() {
   const box = $('groupsBox'), list = $('groupsList');
+  renderLastCall();
   if (!box || !list) return;
   const h = houseLoad();
   const all = groupsLoad().filter(g => g.kind !== 'friend');
