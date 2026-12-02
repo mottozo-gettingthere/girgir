@@ -384,6 +384,26 @@ Rules between them:
   (`host(…, secret)` → `startPair('O', secret)`), the other joins it
   (`joinWith`), or reopens the old link. Tested with two phones and a local
   Worker: inviter first, guest first (6 s later) and the old link all link.
+- **The call bar everywhere, the arc as lines (owner, 2 December, after 1.04;
+  not released):** on the phone a quick TAP on the centre button opened the
+  arc and closed it at once (the finger's click landed on the arc's backdrop),
+  so from Morse there seemed to be no way out; a hold worked, and mouse tests
+  passed. Now the backdrop ignores clicks for 450 ms after opening (test with
+  `hasTouch`/`isMobile` and CDP `Input.dispatchTouchEvent`, not the mouse).
+  `#cleanDeck` is never hidden: on all the tools (`#viewLive:not(.clean)`) it
+  is only the bar, fixed at the bottom; the old `.callbar` / `.bar-mini` are
+  hidden everywhere. There the centre says TOOLS (`.cd-nav.tools`), the arc's
+  top button says CALL SCREEN, and picking a mode returns to the call screen
+  (`setCleanMode` calls `setClean(true)` unless `why` is 'auto').
+  `openCallKeyer(true)` always sets `cleanMode` 'morse'. Centre button: the
+  word over a slim colour bar (`.cd-core`), no square. Arc: the marks grow
+  into lines (`.ma-ray`, the marks' angles −76° + 25.3° × i, length by rank
+  128/112/98/86 × width/412) with the word above each end (`.ma-it` holds only
+  a span), the centre button redrawn on top (`.ma-hub`), a dark blurred
+  backdrop; a held finger picks by direction (`arcAim`: nearest line within
+  14°, once 40 px off the button), or on a word. Tested with touch: tap opens
+  it on Call and Morse, hold-slide from Morse to Text, all the tools → Morse,
+  Back; no overlap or overflow at 412, 360, 320 wide.
 - **New call bar and channel band (owner, 2 December; PROTOTYPE, not built):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by
@@ -410,8 +430,12 @@ Rules between them:
   ios` and a simulator build pass; the owner installs on devices from Xcode.
 - **Released 1.02 / 0.49 (2 December, build 101, `android-1.02-5g0.49-101`; main 334482a).**
 - **Released 1.03 / 0.50 (2 December, build 106, `android-1.03-5g0.50-106`; main c43ac6b).**
-- **Version now 1.04 / 0.51** (`APP_VERSION` 104 / 51, `version.json`,
-  caches `girgir-v104` / `girgir5g-v51`): 1.04 = Morse keeps the call bar,
+- **Released 1.04 / 0.51 (2 December, build 108, `android-1.04-5g0.51-108`; main 301bbae).**
+- **Version now 1.05 / 0.52** (`APP_VERSION` 105 / 52, `version.json`,
+  caches `girgir-v105` / `girgir5g-v52`): 1.05 = the call bar on every
+  screen, the tap fix, the arc as lines, Morse with the channel band and no
+  header (the band's CSS no longer excludes `.morse-on`; the Morse screen's
+  keying help is the ? on the key). 1.04 = Morse keeps the call bar,
   the mode arc as colour bars, Rejoin the last call. 1.03 = the call bar, the centre
   button's modes, each mode's screen, the noise-filter fix. 1.02 = the channel band and the Add
   friend fix. Before that, 1.01 / 0.48: wake-up and ringing, Call and Ping

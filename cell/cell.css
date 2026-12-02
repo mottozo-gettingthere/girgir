@@ -2470,18 +2470,18 @@ body[data-view="setup"], body:not([data-view]) { grid-template-rows: minmax(0, 1
    channel's name on its top edge, in the channel's own colours (--bc1,
    --bc2) and texture (data-tex). Linked: slow, faint waves and a light
    sweep, livelier while someone talks; not linked: grey, still, dashed. */
-body[data-view="live"]:has(#viewLive:not(.morse-on)) > .bar { display: none; }
-body[data-view="live"]:has(#viewLive:not(.morse-on)) { grid-template-rows: minmax(0, 1fr); }
+body[data-view="live"]:has(#viewLive) > .bar { display: none; }
+body[data-view="live"]:has(#viewLive) { grid-template-rows: minmax(0, 1fr); }
 #viewLive .people-box { --bc1: #3ddcc4; --bc2: #2a8fd8; isolation: isolate; }
-#viewLive:not(.morse-on) .people-box {
+#viewLive .people-box {
   height: 94px; box-sizing: border-box; margin-top: 14px; padding: 14px 4px 2px; border-radius: 22px;
   border: 1px solid color-mix(in srgb, var(--bc1) 34%, transparent);
   box-shadow: 0 0 18px color-mix(in srgb, var(--bc1) 10%, transparent), inset 0 0 22px color-mix(in srgb, var(--bc1) 7%, transparent);
   transition: box-shadow .5s, border-color .5s;
 }
-#viewLive.clean:not(.morse-on) .people-box { background: none; border: 1px solid color-mix(in srgb, var(--bc1) 34%, transparent); border-radius: 22px; }
+#viewLive.clean .people-box { background: none; border: 1px solid color-mix(in srgb, var(--bc1) 34%, transparent); border-radius: 22px; }
 #viewLive .band-bg { display: none; }
-#viewLive:not(.morse-on) .band-bg {
+#viewLive .band-bg {
   display: block; position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; pointer-events: none;
   background:
     radial-gradient(90% 120% at 50% 115%, color-mix(in srgb, var(--bc1) 17%, transparent), transparent 70%),
@@ -2511,7 +2511,7 @@ body[data-view="live"]:has(#viewLive:not(.morse-on)) { grid-template-rows: minma
 #viewLive .people-box:has(.pp.talking) .band-bg i { animation: bandWave 2.4s ease-out infinite; }
 #viewLive .people-box:has(.pp.talking) .band-bg i:nth-child(2) { animation-delay: .8s; }
 #viewLive .people-box:has(.pp.talking) .band-bg i:nth-child(3) { animation-delay: 1.6s; }
-#viewLive:not(.morse-on) .people-box:has(.pp.talking) { box-shadow: 0 0 28px color-mix(in srgb, var(--bc1) 22%, transparent), inset 0 0 22px color-mix(in srgb, var(--bc1) 10%, transparent); }
+#viewLive .people-box:has(.pp.talking) { box-shadow: 0 0 28px color-mix(in srgb, var(--bc1) 22%, transparent), inset 0 0 22px color-mix(in srgb, var(--bc1) 10%, transparent); }
 @keyframes bandWaveSoft { 0% { transform: scale(0.3); opacity: 0; } 25% { opacity: 0.18; } 100% { transform: scale(1.6); opacity: 0; } }
 @keyframes bandWave { 0% { transform: scale(0.25); opacity: 0; } 15% { opacity: 0.5; } 100% { transform: scale(1.9); opacity: 0; } }
 @keyframes bandSweep { to { left: 120%; } }
@@ -2522,7 +2522,7 @@ body[data-view="live"]:has(#viewLive:not(.morse-on)) { grid-template-rows: minma
 body.saver #viewLive .band-bg i, body.saver #viewLive .band-bg b { animation: none; display: none; }
 @media (prefers-reduced-motion: reduce) { #viewLive .band-bg i, #viewLive .band-bg b { animation: none; display: none; } }
 #viewLive .chan-tab { display: none; }
-#viewLive:not(.morse-on) .chan-tab {
+#viewLive .chan-tab {
   position: absolute; z-index: 3; top: -12px; left: 16px; max-width: calc(100% - 32px); height: 24px; box-sizing: border-box;
   display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 12px; cursor: pointer;
   background: var(--bg, #070a0d); border: 1px solid color-mix(in srgb, var(--bc1) 47%, transparent); color: var(--bc1);
@@ -2741,3 +2741,51 @@ body:has(#viewLive.clean:not([hidden])) .toast { top: calc(env(safe-area-inset-t
 #viewLive.clean.morse-on .stage { min-height: 58px; }
 @media (max-height: 760px) { #viewLive.clean.morse-on .clean-deck { zoom: .82; } }
 @media (max-height: 620px) { #viewLive.clean.morse-on #callKeyer { zoom: .8; } #viewLive.clean.morse-on .people-box { zoom: .8; } }
+
+/* The call bar on every screen (owner, 2 December): the same End · Share ·
+   centre · Settings · TALK bar on the call screen, in every mode and on
+   all the tools; the old bar is gone. On all the tools it is pinned to the
+   bottom (fixed, so it adds the safe area itself). */
+.callbar, .bar-mini { display: none !important; }
+#viewLive:not(.clean) .clean-deck {
+  position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto;
+  padding: 0 10px calc(8px + env(safe-area-inset-bottom, 0px)); gap: 0;
+}
+#viewLive:not(.clean) .cd-info, #viewLive:not(.clean) .cd-seam, #viewLive:not(.clean) .cd-hint { display: none; }
+#viewLive:not(.clean) { padding-bottom: 124px !important; }
+@media (max-width: 360px) { #viewLive:not(.clean) { padding-bottom: 112px !important; } }
+
+/* The centre button: the mode's word over a slim colour bar, no square. */
+.cd-nav { gap: 8px; }
+.cd-navlbl { order: 0; font-size: 10px; }
+.cd-nav .cd-core, #viewLive:not([data-cmode="call"]) .cd-core {
+  order: 1; width: 30px; height: 4px; border-radius: 3px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--mc, #3ddcc4) 25%, transparent), var(--mc, #3ddcc4) 50%, color-mix(in srgb, var(--mc, #3ddcc4) 25%, transparent));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--mc, #3ddcc4) 70%, transparent);
+}
+.cd-nav.tools .cd-core { width: 18px; opacity: .6; }
+
+/* The open arc: the marks grow into lines, the word above each line's end. */
+.ma-ray { position: absolute; width: 0; height: 0; pointer-events: none; }
+.ma-ray i {
+  position: absolute; left: -1.5px; bottom: var(--r0); width: 3px; height: var(--L); border-radius: 2px; transform-origin: 50% 100%;
+  background: linear-gradient(to top, color-mix(in srgb, var(--c) 30%, transparent), var(--c));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--c) 55%, transparent);
+  animation: rayIn .24s cubic-bezier(.2, .8, .2, 1) var(--d) backwards; transition: width .12s, left .12s, box-shadow .12s;
+}
+.ma-ray.cur i { width: 4px; left: -2px; }
+.ma-ray.hot i { width: 6px; left: -3px; box-shadow: 0 0 24px var(--c); }
+@keyframes rayIn { from { transform: scaleY(0); opacity: .3; } }
+.ma-it { padding: 10px 8px; min-width: 0; gap: 0; animation: labIn .2s ease-out var(--d) backwards; }
+.ma-it i { display: none; }
+.ma-it span { font: 700 11px/1 var(--mono); letter-spacing: 0.12em; color: #dbe8e6; text-shadow: 0 1px 6px #000; }
+.ma-it[data-id="call"] span { font-size: 13px; }
+.ma-it.cur span, .ma-it.hot span, .ma-it:focus-visible span { color: var(--c); }
+.ma-it.hot, .ma-it:focus-visible { transform: translate(-50%, -50%) scale(1.18); }
+@keyframes labIn { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ma-ray i, .ma-it { animation: none; } }
+.mode-arc { background: radial-gradient(80% 50% at 50% 95%, rgba(10, 18, 20, .86), rgba(3, 5, 7, .9) 75%); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.ma-hub { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  border: 2px solid var(--c); background: radial-gradient(circle at 40% 30%, #1b2a2d, #0a1012 70%); box-shadow: 0 0 26px color-mix(in srgb, var(--c) 45%, transparent); }
+.ma-hub span { font: 700 10px/1 var(--mono); letter-spacing: 0.12em; color: #c9d6d4; }
+.ma-hub i { width: 30px; height: 4px; border-radius: 3px; background: var(--c); box-shadow: 0 0 10px var(--c); }

@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 104;
+const APP_VERSION = 105;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -2004,7 +2004,8 @@ function setClean(on) {
   if (on === cleanScreen && view.classList.contains('clean') === on) { paintClean(); return; }
   cleanScreen = on;
   view.classList.toggle('clean', on);
-  if ($('cleanDeck')) $('cleanDeck').hidden = !on;
+  /* The call bar stays on every screen, all the tools included (owner). */
+  if ($('cleanDeck')) $('cleanDeck').hidden = false;
   holdPickClose();
   clearInterval(cleanInfoT); cleanInfoT = 0;
   if (on) {
@@ -2013,6 +2014,7 @@ function setClean(on) {
     cleanInfoT = setInterval(cleanInfo, 800);
   }
   paintClean();
+  if (typeof paintMode === 'function') paintMode();
   if (typeof glog === 'function') glog('screen', on ? 'clean call screen' : 'all the tools');
   if (typeof callFit === 'function') requestAnimationFrame(callFit);
 }
@@ -2023,7 +2025,7 @@ function cleanInfo() {
   if ($('cdLink')) $('cdLink').textContent = $('vLink') ? $('vLink').textContent.replace(/\u2014/, '') : '';
 }
 function paintClean() {
-  if (!cleanScreen || !$('cleanDeck')) return;
+  if (!$('cleanDeck')) return;
   const free = mode === 'open';
   const talk = $('cdTalk');
   const on = free ? !openMuted && live : live;
@@ -2129,7 +2131,9 @@ function paintMode() {
   if (!nav) return;
   nav.style.setProperty('--mc', m.c);
   const lbl = nav.querySelector('.cd-navlbl');
-  if (lbl) lbl.textContent = m.label;
+  const tools = !cleanScreen && !ui.views.live.classList.contains('morse-on');
+  if (lbl) lbl.textContent = tools ? 'TOOLS' : m.label;
+  nav.classList.toggle('tools', tools);
   nav.setAttribute('aria-label', 'Mode: ' + m.name + '. Hold or tap for every mode; swipe left or right for the next');
   document.querySelectorAll('.cd-marks i').forEach((i, k) => i.classList.toggle('on', CMODES[k] && CMODES[k].id === m.id));
   ui.views.live.dataset.cmode = m.id;
@@ -2137,6 +2141,8 @@ function paintMode() {
 function setCleanMode(id, why) {
   const m = CMODES.find(x => x.id === id);
   if (!m) return;
+  /* From all the tools, picking a mode goes back to the call screen. */
+  if (!cleanScreen && why !== 'auto' && typeof setClean === 'function') setClean(true);
   if (id === 'morse') {
     /* Morse has its own screen with the key; the call bar stays, so the
        centre button leads back to every other mode (owner, 2 December). */
@@ -2193,48 +2199,85 @@ function arcOpen() {
   if (!nav) return null;
   const r = nav.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  /* An arc high above the bar, wide enough that nothing overlaps. */
-  const R = Math.min(160, innerWidth * 0.40), RY = Math.min(150, innerHeight * 0.22), base = cy - 74;
+  /* The marks round the centre button grow into lines, one per mode, with
+     the mode's name above each line's end (owner, 2 December: no squares).
+     The angles are the marks' own; the length follows the mode's rank. */
+  const k = Math.min(1, innerWidth / 412), r0 = r.width / 2 + 10;
   const wrap = document.createElement('div');
   wrap.className = 'mode-arc';
   wrap.setAttribute('role', 'listbox');
   wrap.setAttribute('aria-label', 'Modes');
+  wrap.dataset.cx = cx; wrap.dataset.cy = cy;
+  wrap.dataset.at = Date.now();
+  let top = cy;
   CMODES.forEach((m, i) => {
-    const ang = Math.PI * (0.94 - (i / 6) * 0.88);
-    const x = Math.max(34, Math.min(innerWidth - 34, cx + Math.cos(ang) * R)), y = base - Math.sin(ang) * RY;
-    const size = Math.round([62, 52, 46, 42][m.rank] * Math.min(1, innerWidth / 390));
+    const deg = -76 + i * 25.3, a = deg * Math.PI / 180;
+    const L = Math.round([128, 112, 98, 86][m.rank] * k);
+    const ray = document.createElement('div');
+    ray.className = 'ma-ray' + (m.id === cleanMode ? ' cur' : '');
+    ray.dataset.id = m.id;
+    ray.dataset.deg = deg;
+    ray.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;transform:rotate(' + deg + 'deg);--c:' + m.c + ';--r0:' + r0 + 'px;--L:' + L + 'px;--d:' + (Math.abs(i - 3) * 22) + 'ms';
+    ray.innerHTML = '<i></i>';
+    wrap.append(ray);
+    const R = r0 + L + 12;
+    const x = Math.max(32, Math.min(innerWidth - 32, cx + Math.sin(a) * R)), y = cy - Math.cos(a) * R - 8;
+    top = Math.min(top, y);
     const b = document.createElement('button');
     b.className = 'ma-it' + (m.id === cleanMode ? ' cur' : '');
     b.dataset.id = m.id;
     b.setAttribute('role', 'option');
-    b.style.cssText = 'left:' + x + 'px;top:' + y + 'px;--c:' + m.c + ';--s:' + size + 'px';
-    b.innerHTML = '<i></i><span></span>';
+    b.style.cssText = 'left:' + x + 'px;top:' + y + 'px;--c:' + m.c + ';--d:' + (Math.abs(i - 3) * 22 + 60) + 'ms';
+    b.innerHTML = '<span></span>';
     b.querySelector('span').textContent = m.label;
     b.setAttribute('aria-label', m.name);
     b.onclick = ev => { ev.stopPropagation(); arcClose(); setCleanMode(m.id, 'picked'); };
     wrap.append(b);
   });
+  const cm = CMODES.find(x => x.id === cleanMode) || CMODES[3];
+  const hub = document.createElement('div');
+  hub.className = 'ma-hub';
+  hub.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;width:' + r.width + 'px;height:' + r.height + 'px;--c:' + cm.c;
+  hub.innerHTML = '<span></span><i></i>';
+  hub.querySelector('span').textContent = cleanScreen ? cm.label : 'TOOLS';
+  wrap.append(hub);
   const all = document.createElement('button');
   all.className = 'ma-all';
-  all.textContent = 'ALL TOOLS';
-  all.style.cssText = 'left:' + cx + 'px;top:' + (base - RY - 66) + 'px';
-  all.onclick = ev => { ev.stopPropagation(); arcClose(); setClean(false); };
+  all.textContent = cleanScreen ? 'ALL TOOLS' : 'CALL SCREEN';
+  all.style.cssText = 'left:' + cx + 'px;top:' + Math.max(24, top - 40) + 'px';
+  all.onclick = ev => { ev.stopPropagation(); arcClose(); if (cleanScreen) setClean(false); else { setClean(true); setCleanMode(cleanMode === 'morse' ? 'morse' : 'call', 'picked'); } };
   wrap.append(all);
-  wrap.addEventListener('click', ev => { if (ev.target === wrap) arcClose(); });
+  /* A finger's tap ends with a click on whatever is under it, which is now
+     this backdrop: ignore that one, or a tap would open and close at once. */
+  wrap.addEventListener('click', ev => { if (ev.target === wrap && Date.now() - Number(wrap.dataset.at) > 450) arcClose(); });
   document.body.append(wrap);
   holdPanel = wrap;
   buzz(18);
   return wrap;
+}
+/* Which mode a held finger points at: by its direction from the centre
+   button, once it has moved off it (the nearest line within 14 degrees). */
+function arcAim(x, y) {
+  const w = document.querySelector('.mode-arc');
+  if (!w) return null;
+  const dx = x - Number(w.dataset.cx), dy = y - Number(w.dataset.cy);
+  const el = document.elementFromPoint(x, y);
+  const lab = el && el.closest ? el.closest('.ma-it') : null;
+  if (lab) return lab.dataset.id;
+  if (Math.hypot(dx, dy) < 40 || dy > 10) return null;
+  const deg = Math.atan2(dx, -dy) * 180 / Math.PI;
+  let best = null, bd = 14;
+  w.querySelectorAll('.ma-ray').forEach(r => { const d = Math.abs(Number(r.dataset.deg) - deg); if (d < bd) { bd = d; best = r.dataset.id; } });
+  return best;
 }
 (function bindModes() {
   const nav = $('cdNav');
   if (!nav) return;
   let sx = 0, sy = 0, down = false, held = false, t = 0, hot = null;
   const hit = e => {
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    const it = el && el.closest ? el.closest('.ma-it') : null;
-    document.querySelectorAll('.ma-it').forEach(b => b.classList.toggle('hot', b === it));
-    if (it !== hot) { hot = it; if (it) buzz(6); }
+    const id = arcAim(e.clientX, e.clientY);
+    document.querySelectorAll('.ma-it, .ma-ray').forEach(b => b.classList.toggle('hot', !!id && b.dataset.id === id));
+    if (id !== hot) { hot = id; if (id) buzz(6); }
   };
   nav.addEventListener('contextmenu', e => e.preventDefault());
   nav.addEventListener('pointerdown', e => {
@@ -2254,7 +2297,7 @@ function arcOpen() {
     down = false;
     clearTimeout(t);
     if (held) {
-      if (hot) { const id = hot.dataset.id; arcClose(); setCleanMode(id, 'picked'); }
+      if (hot) { const id = hot; arcClose(); setCleanMode(id, 'picked'); }
       return; /* let go on nothing: the arc stays for a tap */
     }
     const dx = e.clientX - sx, dy = e.clientY - sy;
@@ -6151,6 +6194,7 @@ function openCallKeyer(on, switching) {
   /* Morse mode: the call screen folds down to the people, the messages and
      the key, so all three are in view at once. */
   ui.views.live.classList.toggle('morse-on', on);
+  if (on && typeof cleanMode !== 'undefined' && cleanMode !== 'morse') { cleanMode = 'morse'; if (typeof paintMode === 'function') paintMode(); }
   if (!on && typeof cleanMode !== 'undefined' && cleanMode === 'morse') { cleanMode = 'call'; if (typeof cleanScreen !== 'undefined' && cleanScreen) { stageShow('voice'); paintMode(); } }
   if (typeof stageShow === 'function') stageShow('morse');
   ui.btnMorse.setAttribute('aria-pressed', String(on));
