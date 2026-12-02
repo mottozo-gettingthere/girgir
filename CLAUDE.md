@@ -338,6 +338,7 @@ Rules between them:
   merged from the Mac with a merge commit (dd20747; the push to main with the
   workflow change was accepted). Website live on 101 / 48. iOS: `npx cap sync
   ios` and a simulator build pass; the owner installs on devices from Xcode.
+- **Released 1.02 / 0.49 (2 December, build 101, `android-1.02-5g0.49-101`; main 334482a).**
 - **Version now 1.02 / 0.49** (`APP_VERSION` 102 / 49, `version.json`,
   caches `girgir-v102` / `girgir5g-v49`): 1.02 = the channel band and the Add
   friend fix. Before that, 1.01 / 0.48: wake-up and ringing, Call and Ping
