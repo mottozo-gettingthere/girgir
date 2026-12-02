@@ -5,11 +5,18 @@
 # release, so the newest is always at
 #   https://github.com/mottozo-gettingthere/girgir/releases/latest/download/Girgir.apk
 # Without the key, the build only checks that everything compiles.
+#
+# Betas: a build of the working branch (ccr-32eee641-m96r46, by a push or by
+# Run workflow) is published as a signed GitHub *pre-release*. Only phones
+# with Settings -> Beta updates switched on are offered it; everyone else
+# keeps reading /releases/latest, which never points at a pre-release. Only
+# the newest three betas are kept; older ones are deleted. Normal releases
+# are never deleted.
 name: Android app
 
 on:
   push:
-    branches: [main]
+    branches: [main, ccr-32eee641-m96r46]
     paths:
       - 'android-app/**'
       - 'index.html'
@@ -122,3 +129,36 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Girgir for Android ${NAME} (build ${GITHUB_RUN_NUMBER})" \
             --notes "Test build for family. Install: open this page on the phone, tap Girgir.apk, allow installing from this source once. Updates install over it. Wi-Fi ${NAME%%-5g*}, 5G ${NAME##*-5g}."
+
+      - name: Publish beta
+        if: steps.key.outputs.signed == 'yes' && github.event_name != 'pull_request' && github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.ver.outputs.name }}
+        run: |
+          tag="android-${NAME}-${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" android/app/build/outputs/apk/release/Girgir.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "GirGir beta ${NAME} (build ${GITHUB_RUN_NUMBER})" \
+            --notes "Beta build from branch ${GITHUB_REF_NAME}, not for everyone. Only phones with Settings → Beta updates switched on are offered it; other phones stay on the latest normal release. Wi-Fi ${NAME%%-5g*}, 5G ${NAME##*-5g}."
+
+      - name: Keep only the newest three betas
+        if: steps.key.outputs.signed == 'yes' && github.event_name != 'pull_request' && github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
+            --jq '.[] | select(.prerelease == true) | .tag_name' > "$RUNNER_TEMP/betas.txt"
+          # Sort by the run number at the end of the tag, newest first; keep three.
+          grep -E '^android-.+-[0-9]+$' "$RUNNER_TEMP/betas.txt" \
+            | awk -F- '{print $NF" "$0}' | sort -k1,1nr | cut -d' ' -f2- \
+            | tail -n +4 > "$RUNNER_TEMP/old-betas.txt" || true
+          while read -r tag; do
+            [ -n "$tag" ] || continue
+            # Double check: never delete a normal release.
+            pre="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.prerelease')"
+            if [ "$pre" = "true" ]; then
+              echo "Deleting old beta $tag"
+              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+            fi
+          done < "$RUNNER_TEMP/old-betas.txt"
