@@ -563,6 +563,13 @@ Rules between them:
     on the left (row-reverse) or at the bottom; each strike re-runs `.hit`
     (string shake, bar bounce, cymbal wobble, bell swing) with a `.mp-spark`
     inside the pad; sliding onto the next zone plays it (strum, glissando).
+  - **Clap is a body beat (owner: "more creative"; not released).** The six
+    clap notes are six sounds, low to high: n0 STOMP 🦶 (deep drop, shakes
+    the pad: `.quake`), n1 THUMP ✊, n2 PAT 🦵 (knee slap), n3 YEAH 🙌 (a
+    crowd of claps), n4 CLAP 👏, n5 SNAP 🫰. Each tile has its own colour
+    (`--g`), gesture animation and a comic word that pops out (`::before`,
+    `--w`); the Ping pad's clap zones show the same pictures. Rolls: stomp
+    380 ms, snap 200, the rest 260. Older phones hear six claps.
 - **New call bar and channel band (owner, 2 December; the prototype, now built as steps 1-4 above):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by

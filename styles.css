@@ -3925,3 +3925,54 @@ input.fz-range::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%
 @media (prefers-reduced-motion: reduce) {
   .music-pad i.hit, .music-pad i.hit::after, .mp-spark { animation: none !important; }
 }
+
+/* Clap as a body beat (owner: more creative): six moves, each its own
+   colour, gesture and comic word that pops out when hit; a stomp shakes
+   the whole pad. Top row high (snap, clap, crowd), bottom row low. */
+#viewLive.clean .music-pad[data-kind="clap"] {
+  background: radial-gradient(ellipse at 50% 0%, #3b1d4a, #150a1c 70%); border-color: #6a3d80;
+}
+.music-pad[data-kind="clap"] i { --g: #ffd28a; --w: "CLAP!"; --e: "\1F44F"; position: relative; overflow: visible; border-radius: 20px;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--g) 55%, #fff), var(--g) 60%, color-mix(in srgb, var(--g) 60%, #000));
+  box-shadow: inset 0 -5px 0 #0004, inset 0 2px 0 #fff6, 0 5px 10px #000a; }
+.music-pad[data-kind="clap"] i[data-n="5"] { --g: #8fe6ff; --w: "SNAP!"; --e: "\1FAF0"; }
+.music-pad[data-kind="clap"] i[data-n="4"] { --g: #ffd28a; --w: "CLAP!"; --e: "\1F44F"; }
+.music-pad[data-kind="clap"] i[data-n="3"] { --g: #ff9ad5; --w: "YEAH!"; --e: "\1F64C"; }
+.music-pad[data-kind="clap"] i[data-n="2"] { --g: #b9f08a; --w: "PAT!"; --e: "\1F9B5"; }
+.music-pad[data-kind="clap"] i[data-n="1"] { --g: #c7a6ff; --w: "THUMP!"; --e: "\270A"; }
+.music-pad[data-kind="clap"] i[data-n="0"] { --g: #ff8a5c; --w: "STOMP!"; --e: "\1F9B6"; }
+.music-pad[data-kind="clap"] i::after { content: var(--e); font-size: clamp(28px, 10vw, 44px); pointer-events: none; display: block; filter: drop-shadow(0 2px 2px #0006); }
+.music-pad[data-kind="clap"] i::before { content: var(--w); position: absolute; left: 50%; top: 8%; z-index: 3; pointer-events: none;
+  font: 900 15px/1 system-ui, sans-serif; letter-spacing: .02em; color: #fff; padding: 5px 8px;
+  background: var(--g); color: #1a0d22; border: 2px solid #1a0d22; border-radius: 6px;
+  clip-path: polygon(0 18%, 14% 0, 30% 14%, 50% 0, 68% 12%, 88% 0, 100% 22%, 92% 50%, 100% 80%, 84% 100%, 62% 86%, 44% 100%, 26% 88%, 8% 100%, 0 76%, 8% 50%);
+  opacity: 0; transform: translate(-50%, 0) scale(.4) rotate(-8deg); }
+.music-pad[data-kind="clap"] i.hit::before { animation: bbWord .5s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+@keyframes bbWord { 0% { opacity: 0; transform: translate(-50%, 6px) scale(.4) rotate(-12deg); } 30% { opacity: 1; transform: translate(-50%, -22px) scale(1.12) rotate(-6deg); } 70% { opacity: 1; transform: translate(-50%, -26px) scale(1) rotate(-4deg); } 100% { opacity: 0; transform: translate(-50%, -34px) scale(.9) rotate(-2deg); } }
+.music-pad[data-kind="clap"] i.hit { animation: bbHit .3s ease-out; }
+.music-pad[data-kind="clap"] i.hit::after { animation: bbClap .3s ease-out; }
+.music-pad[data-kind="clap"] i[data-n="5"].hit::after { animation: bbSnap .3s ease-out; }
+.music-pad[data-kind="clap"] i[data-n="3"].hit::after { animation: bbCrowd .45s ease-out; }
+.music-pad[data-kind="clap"] i[data-n="2"].hit::after, .music-pad[data-kind="clap"] i[data-n="1"].hit::after { animation: bbPat .25s ease-out; }
+.music-pad[data-kind="clap"] i[data-n="0"].hit::after { animation: bbStomp .35s ease-in; }
+@keyframes bbHit { 30% { filter: brightness(1.35) saturate(1.2); box-shadow: inset 0 -2px 0 #0004, 0 0 22px var(--g), 0 2px 5px #000a; } }
+@keyframes bbClap { 35% { transform: scale(.7, 1.1); } 60% { transform: scale(1.18); } }
+@keyframes bbSnap { 30% { transform: rotate(-22deg) scale(1.15); } 60% { transform: rotate(8deg); } }
+@keyframes bbCrowd { 20% { transform: translateY(-6px) rotate(-10deg); } 45% { transform: translateY(-2px) rotate(10deg); } 70% { transform: translateY(-5px) rotate(-6deg); } }
+@keyframes bbPat { 40% { transform: translateY(6px) scale(1.1, .9); } }
+@keyframes bbStomp { 0% { transform: translateY(-10px); } 45% { transform: translateY(4px) scale(1.2, .85); } 100% { transform: none; } }
+.music-pad[data-kind="clap"].quake { animation: bbQuake .32s ease-out; }
+@keyframes bbQuake { 15% { transform: translate(-3px, 2px); } 30% { transform: translate(3px, -2px); } 45% { transform: translate(-2px, 1px); } 60% { transform: translate(2px, 0); } }
+.mp-spark.k-clap { border-color: #fff; border-style: dotted; border-width: 3px; }
+#pingBtn[data-kind="clap"] .pz i { display: grid; place-items: center; }
+#pingBtn[data-kind="clap"] .pz i::after { font-size: 13px; line-height: 1; opacity: .85; pointer-events: none; }
+#pingBtn[data-kind="clap"] .pz i:nth-child(1)::after { content: "\1FAF0"; }
+#pingBtn[data-kind="clap"] .pz i:nth-child(2)::after { content: "\1F44F"; }
+#pingBtn[data-kind="clap"] .pz i:nth-child(3)::after { content: "\1F64C"; }
+#pingBtn[data-kind="clap"] .pz i:nth-child(4)::after { content: "\1F9B5"; }
+#pingBtn[data-kind="clap"] .pz i:nth-child(5)::after { content: "\270A"; }
+#pingBtn[data-kind="clap"] .pz i:nth-child(6)::after { content: "\1F9B6"; }
+@media (prefers-reduced-motion: reduce) {
+  .music-pad[data-kind="clap"] i.hit::before { animation: none !important; }
+  .music-pad[data-kind="clap"].quake { animation: none !important; }
+}

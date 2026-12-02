@@ -2779,6 +2779,7 @@ var chatQuery = '';
       z.classList.add('down');
       z.classList.remove('hit'); void z.offsetWidth; z.classList.add('hit');
       padStrike(pid, Number(z.dataset.n));
+      if (pingKind === 'clap' && z.dataset.n === '0') { pad.classList.remove('quake'); void pad.offsetWidth; pad.classList.add('quake'); }
       const r = pad.getBoundingClientRect();
       const s = document.createElement('span');
       s.className = 'mp-spark k-' + pingKind;
@@ -9567,8 +9568,26 @@ function playInstrument(kind, n, who, me, semi, opt) {
       o.start(t); o.stop(t + 0.4);
     }
   } else if (kind === 'clap') {
-    [0, 0.012, 0.024].forEach(d => hiss('bandpass', 1100 + n * 120, 0.5, 0.03, t + d, 1.2));
-    hiss('bandpass', 1100 + n * 120, 0.3, 0.16, t + 0.036, 1.2);
+    /* Body beat (owner: clap more creative): six different sounds made
+       with the body, low to high: stomp, chest thump, knee pat, a crowd
+       clapping, a clap, a finger snap. Older phones play six claps. */
+    const drop = (f0, f1, len, peak) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len * 0.7);
+      instEnv(g, t, 0.003, peak, len);
+      o.connect(g); g.connect(out);
+      o.start(t); o.stop(t + len + 0.05);
+    };
+    const clap1 = (at, fr, pk) => {
+      [0, 0.011, 0.022].forEach(d => hiss('bandpass', fr, pk, 0.028, at + d, 1.2));
+      hiss('bandpass', fr, pk * 0.6, 0.14, at + 0.034, 1.2);
+    };
+    if (n === 0) { drop(95, 38, 0.42, 1); hiss('lowpass', 260, 0.7, 0.14); hiss('bandpass', 1400, 0.12, 0.03, t + 0.004, 2); }
+    else if (n === 1) { drop(140, 62, 0.22, 0.85); hiss('lowpass', 520, 0.45, 0.06); }
+    else if (n === 2) { hiss('bandpass', 750, 0.9, 0.07, t, 0.9); drop(230, 150, 0.09, 0.35); }
+    else if (n === 3) { for (let i = 0; i < 9; i++) clap1(t + Math.random() * 0.16, 900 + Math.random() * 800, 0.2); hiss('bandpass', 1300, 0.1, 0.35, t + 0.05, 0.8); }
+    else if (n === 4) clap1(t, 1180, 0.5);
+    else { hiss('highpass', 3000, 0.9, 0.03, t, 0.7); hiss('bandpass', 1900, 0.55, 0.06, t + 0.002, 5); }
   } else if (kind === 'cowbell') {
     const r = Math.pow(2, (PENTA[n] - 4) / 12);
     const bp = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -9642,7 +9661,7 @@ function heldNote(ctx, kind, f, t, out) {
 function instRollMs(kind, n) {
   if (kind === 'marimba') return 85;
   if (kind === 'cowbell') return 130;
-  if (kind === 'clap') return 260;
+  if (kind === 'clap') return n === 0 ? 380 : n === 5 ? 200 : 260;
   if (kind === 'drums') return n >= 4 ? 105 : n >= 2 ? 62 : 0;
   return 0;
 }
