@@ -3706,3 +3706,33 @@ body.lefty #cdTalk { margin-left: 0; margin-right: auto; }
   .timed-sheet.tc-slim .ask-title, .timed-sheet.tc-slim .snd-hint { grid-column: 1 / -1; }
   .timed-sheet.tc-slim .help-foot .btn { grid-row: 3; }
 }
+
+/* ---- Settings as fusen (owner, 2 December): index tabs from the screen's
+   edge, low above the bar; the chosen tab's page opens just above the bar. */
+.mode-arc.fusen { background: rgba(3, 5, 7, .74); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+.fz-tab { position: absolute; right: 0; height: 36px; width: 124px; border: 0; padding: 0 12px; border-radius: 10px 0 0 10px; display: flex; align-items: center; gap: 8px; font: 700 11px/1 var(--mono); letter-spacing: .12em; color: #071012; background: var(--c); opacity: .84; box-shadow: -4px 4px 12px #0008; animation: fzIn .2s ease-out backwards; transition: width .12s, opacity .12s; cursor: pointer; }
+.fz-tab::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 28px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .25)); pointer-events: none; }
+.fz-tab span { font-size: 15px; }
+.fz-tab.hot { width: 156px; opacity: 1; box-shadow: -6px 6px 18px #000a, 0 0 16px var(--c); }
+.fz-left .fz-tab { right: auto; left: 0; border-radius: 0 10px 10px 0; flex-direction: row-reverse; animation-name: fzInL; }
+.fz-left .fz-tab::after { right: auto; left: 0; transform: scaleX(-1); }
+@keyframes fzIn { from { transform: translateX(40px); opacity: 0; } }
+@keyframes fzInL { from { transform: translateX(-40px); opacity: 0; } }
+.fz-page { position: absolute; left: 12px; right: 0; overflow: auto; padding: 12px 14px 14px; border-radius: 14px 0 0 14px; border: 1.5px solid var(--c); border-right: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 20%, #0b1214), #0b1214 75%); box-shadow: 0 -8px 30px #000a; animation: fzIn .2s ease-out; }
+.fz-left .fz-page { left: 0; right: 12px; border-radius: 0 14px 14px 0; border-right: 1.5px solid var(--c); border-left: 0; animation-name: fzInL; }
+.fz-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.fz-head span { font-size: 17px; }
+.fz-head b { font: 700 12px/1 var(--mono); letter-spacing: .14em; color: var(--c); }
+.fz-sw { margin-left: auto; display: flex; gap: 4px; }
+.fz-sw button { width: 30px; height: 26px; padding: 0; border: 0; border-radius: 7px; background: var(--c); opacity: .38; font-size: 13px; cursor: pointer; }
+.fz-sw button.on { opacity: 1; }
+.fz-sub { margin: 12px 0 8px; font: 700 10px/1 var(--mono); letter-spacing: .14em; color: #8aa19e; }
+.fz-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.fz-chip { padding: 10px 11px; border-radius: 10px; border: 1.5px solid var(--c); background: #0c1416; color: #e6efed; font: 700 11px/1 var(--mono); letter-spacing: .04em; cursor: pointer; }
+.fz-chip.cur { background: var(--c); color: #071012; }
+.fz-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.fz-row span { width: 72px; flex: none; font: 700 10px/1 var(--mono); letter-spacing: .12em; color: #8aa19e; }
+.fz-row input { flex: 1; accent-color: var(--c); }
+.fz-row i { width: 30px; text-align: right; font: 700 11px/1 var(--mono); font-style: normal; color: #e6efed; }
+.fz-note { margin: 0 0 8px; font-size: 12px; color: #ffb020; }
+@media (prefers-reduced-motion: reduce) { .fz-tab, .fz-page { animation: none; } }

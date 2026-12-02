@@ -481,14 +481,9 @@ Rules between them:
     `arcAim` picks the slice under the finger or by direction once 22 px
     off the centre; `dialPick`, `ringHot`). The mode you are on is left out
     (Call stays while the effects are open); all six on the full tools.
-  - Settings: hold (`ringHold`, `setRingOpen`) = OUTPUT (a second ring of
-    the "Plays through" routes, else Sound) · VOLUME (Sound) · ALERTS
-    (Android's notification settings: `girgirPush.settings('app')` →
-    `Push.settings`; website: Settings) · TONES (a second ring: RINGTONE =
-    Android's settings of the incoming-call channel `girgir_call_ring`,
-    where its sound is picked; PING = Settings at `#toneChips`). Tap =
-    Settings as before. Buttons with a ring need `touch-action: none`
-    (`ringHold` sets it), or the hold becomes a scroll.
+  - Settings had a half ring of its own for a few hours (replaced by the
+    fusen, below). Buttons that are held need `touch-action: none`, or the
+    hold becomes a scroll.
   - Share and Settings (54 px) hug the centre (its wrap has -10 px margins)
     with a round cut where it sits: a CSS mask centred on the centre button
     (`notchKeys()` sets `--bx/--by/--br/--ix`; ResizeObserver and
@@ -501,10 +496,22 @@ Rules between them:
     the slices looked wrong to the owner. Ring depth 58 px.
   - Slim timed cards on phones (≤ 440 px) put their buttons under the text
     (a long "Save Bob as a friend?" was one word a line at 320 px).
-  - Settings as index tabs (owner's idea, Japanese bookmarks / file
-    sections): prototype only, https://claude.ai/artifact/E6j2iysYhCtNDuKNFFpnLa
-    (A Fusen, B Folder tabs, C Shiori ribbons, D Thumb index); the half
-    ring stays until the owner picks one.
+  - **Settings is a fusen menu (owner picked A of
+    https://claude.ai/artifact/E6j2iysYhCtNDuKNFFpnLa; replaces the Settings
+    half ring):** hold Settings (`fusenBind`) → index tabs from the screen's
+    edge (left edge when left-handed), LOW, starting 8 px above the bar
+    (owner: keep it within the thumb's reach): OUTPUT, MIC, VOLUME, TONES,
+    ALERTS (`FUSEN`). Slide up about 30 px a tab (or onto a tab), let go:
+    its page (`fusenPage`, `fusenBody`) opens just above the bar, with small
+    tabs in its head to switch. OUTPUT: the "Plays through" chips. MIC: mic
+    on/off, Test, and **SOUND FX** (owner: effects under Mic): every voice
+    from `VOICES` (`setVoice`), Strength, the paused note. VOLUME: Mic and
+    Speaker sliders (they drive `#micLvl` / `#vol`). TONES: Ringtone
+    (Android, `girgirPush.settings('ring')`), the ping sounds, Vibrate.
+    ALERTS: phone notifications (Android), All settings. Tap = Settings.
+  - A held finger lifts with a click on the dimmed backdrop: `markUp()`
+    (in every hold binder) keeps that click from closing a ring or the
+    fusen after a long, still hold.
   - The browser's invite card has "⬇️ No app yet? Get GirGir for Android"
     (`#btnGetApp`, the latest release APK).
   - **App Links (owner's OK, 2 December, the one exception to "only this

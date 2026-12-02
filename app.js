@@ -2093,8 +2093,8 @@ paintLefty();
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => talk.addEventListener(type, () => up(type)));
   $('cdEnd').onclick = () => ui.hangup.click();
   $('cdShare').onclick = () => { const b = $('btnAdd'); if (b) b.click(); };
-  /* Hold Settings: its ring (output, volume, alerts, tones; owner). */
-  ringHold($('cdSet'), { open: () => setRingOpen(), tap: () => { if (typeof openSheet === 'function') openSheet(true); } });
+  /* Hold Settings: the fusen tabs (output, mic and sound FX, volume, tones, alerts; owner). */
+  fusenBind($('cdSet'));
   /* A swipe up on the bar (not on its keys): every tool. The centre button's
      own gestures are in bindModes. */
   const deck = $('cleanDeck');
@@ -2336,12 +2336,15 @@ function ringOpen(o) {
   }
   /* A finger's tap ends with a click on whatever is under it, which is now
      this backdrop: ignore that one, or a tap would open and close at once. */
-  wrap.addEventListener('click', ev => { if (ev.target === wrap && Date.now() - Number(wrap.dataset.at) > 450) arcClose(); });
+  wrap.addEventListener('click', ev => { if (ev.target === wrap && Date.now() - Number(wrap.dataset.at) > 450 && Date.now() - Number(wrap.dataset.up || 0) > 400) arcClose(); });
   document.body.append(wrap);
   holdPanel = wrap;
   buzz(18);
   return wrap;
 }
+/* The finger that held a button open lifts with a click on the dimmed
+   backdrop under it; mark the moment so that click does not close it. */
+function markUp() { const w = document.querySelector('.mode-arc'); if (w) w.dataset.up = Date.now(); }
 function dialPick(id) {
   const w = document.querySelector('.mode-arc');
   const fn = w && w._pick;
@@ -2379,7 +2382,7 @@ function ringHold(btn, o) {
     if (!down) return;
     down = false;
     clearTimeout(t);
-    if (held) { if (hot) dialPick(hot); return; }
+    if (held) { markUp(); if (hot) dialPick(hot); return; }
     if (!arcClose()) o.tap();
   });
   btn.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
@@ -2415,57 +2418,192 @@ function arcAim(x, y) {
   w._sl.forEach(s => { let d = Math.abs(((deg - s.deg) % 360 + 540) % 360 - 180); if (d < bd) { bd = d; best = s.id; } });
   return best;
 }
-/* Settings' ring (owner): where the sound plays, volume, notifications,
-   ringtone and ping tone. Output and Tones branch into a second ring. */
-function setRingOpen() {
-  const el = $('cdSet');
-  if (!el) return null;
-  const r = el.getBoundingClientRect(), right = r.left + r.width / 2 > innerWidth / 2;
-  let items = [
-    { id: 'out', label: 'OUTPUT', ic: '\u{1F50A}', name: 'Plays through', c: '#3ddcc4' },
-    { id: 'vol', label: 'VOLUME', ic: '\u{1F39A}\u{FE0F}', name: 'Volume and microphone', c: '#f2a93b' },
-    { id: 'alerts', label: 'ALERTS', ic: '\u{1F514}', name: 'Notifications', c: '#ff5fa2' },
-    { id: 'tones', label: 'TONES', ic: '\u{1F3B5}', name: 'Ringtone and ping tone', c: '#b68cff' }
-  ];
-  if (!right) items = items.reverse();
-  return ringOpen({ el, items, label: 'Settings', from: right ? -196 : -112, to: right ? -68 : 16,
-    hub: { label: 'SET', c: '#9fb4b1' }, pick: setRingPick });
+/* ----- Settings as fusen (owner, 2 December: "A fusen is nice") -----
+   Hold Settings: coloured index tabs slide out from the screen's edge, low
+   and just above the bar so the thumb reaches them (owner: not high up).
+   Slide up about 30 px a tab, let go on one: its page opens just above the
+   bar for a tap. A tap on a tab opens it too; a tap outside, Back or
+   Settings closes. Mic has the voice effects (owner). */
+var FUSEN = [
+  { id: 'out', n: 'OUTPUT', ic: '\u{1F50A}', c: '#3ddcc4' },
+  { id: 'mic', n: 'MIC', ic: '\u{1F399}\u{FE0F}', c: '#ff8a4c' },
+  { id: 'vol', n: 'VOLUME', ic: '\u{1F39A}\u{FE0F}', c: '#f2a93b' },
+  { id: 'tones', n: 'TONES', ic: '\u{1F3B5}', c: '#b68cff' },
+  { id: 'alerts', n: 'ALERTS', ic: '\u{1F514}', c: '#ff5fa2' }
+];
+function fusenBase() { const bar = $('cdBar'); const r = bar && bar.getBoundingClientRect(); return (r && r.height ? innerHeight - r.top : 100) + 8; }
+function fusenOpen() {
+  arcClose();
+  holdPickClose();
+  const b = $('cdSet'), r = b ? b.getBoundingClientRect() : null;
+  const left = r && r.left + r.width / 2 < innerWidth / 2;
+  const wrap = document.createElement('div');
+  wrap.className = 'mode-arc fusen' + (left ? ' fz-left' : '');
+  wrap.setAttribute('role', 'menu');
+  wrap.setAttribute('aria-label', 'Settings');
+  wrap.dataset.at = Date.now();
+  const base = fusenBase();
+  FUSEN.forEach((t, i) => {
+    const tab = document.createElement('button');
+    tab.className = 'fz-tab';
+    tab.dataset.i = i;
+    tab.style.cssText = '--c:' + t.c + ';bottom:' + (base + i * 42) + 'px;animation-delay:' + (i * 30) + 'ms';
+    tab.innerHTML = '<span></span><b></b>';
+    tab.querySelector('span').textContent = t.ic;
+    tab.querySelector('b').textContent = t.n;
+    tab.onclick = ev => { ev.stopPropagation(); fusenPage(i); };
+    wrap.append(tab);
+  });
+  wrap.addEventListener('click', ev => { if (ev.target === wrap && Date.now() - Number(wrap.dataset.at) > 450 && Date.now() - Number(wrap.dataset.up || 0) > 400) arcClose(); });
+  document.body.append(wrap);
+  holdPanel = wrap;
+  buzz(14);
+  return wrap;
 }
-function setRingSub(items, hub) {
-  const el = $('cdSet');
-  const r = el.getBoundingClientRect(), right = r.left + r.width / 2 > innerWidth / 2;
-  if (!right) items = items.reverse();
-  const span = Math.min(128, Math.max(60, (items.length - 1) * 40));
-  const mid = right ? -132 : -48;
-  ringOpen({ el, items, label: hub, from: mid - span / 2, to: mid + span / 2, hub: { label: hub, c: '#9fb4b1' }, pick: id => { if (items._pick) items._pick(id); } });
+function fusenHot(i) { document.querySelectorAll('.fz-tab').forEach(b => b.classList.toggle('hot', Number(b.dataset.i) === i)); }
+function fusenPage(i) {
+  const t = FUSEN[i];
+  if (!t) return;
+  const w = document.querySelector('.mode-arc.fusen') || fusenOpen();
+  w.querySelectorAll('.fz-tab').forEach(b => { b.hidden = true; });
+  const old = w.querySelector('.fz-page');
+  if (old) old.remove();
+  const base = fusenBase();
+  const pg = document.createElement('div');
+  pg.className = 'fz-page';
+  pg.style.cssText = '--c:' + t.c + ';bottom:' + base + 'px;max-height:' + Math.max(220, innerHeight - base - 120) + 'px';
+  const head = document.createElement('div');
+  head.className = 'fz-head';
+  head.innerHTML = '<span></span><b></b><div class="fz-sw"></div>';
+  head.querySelector('span').textContent = t.ic;
+  head.querySelector('b').textContent = t.n;
+  FUSEN.forEach((x, k) => {
+    const s = document.createElement('button');
+    s.className = k === i ? 'on' : '';
+    s.style.setProperty('--c', x.c);
+    s.textContent = x.ic;
+    s.setAttribute('aria-label', x.n);
+    s.onclick = ev => { ev.stopPropagation(); fusenPage(k); };
+    head.querySelector('.fz-sw').append(s);
+  });
+  pg.append(head, fusenBody(t.id, () => fusenPage(i)));
+  pg.addEventListener('click', ev => ev.stopPropagation());
+  w.append(pg);
+  buzz(10);
 }
-function setRingPick(id) {
+function fusenBody(id, again) {
+  const box = document.createElement('div');
   const push = window.girgirPush && window.girgirPush.settings ? window.girgirPush : null;
-  const sound = () => { const b = $('btnSound'); if (b) b.click(); };
+  const close = () => arcClose();
+  const chip = (label, cur, fn, parent) => {
+    const c = document.createElement('button');
+    c.className = 'fz-chip' + (cur ? ' cur' : '');
+    c.textContent = label;
+    c.onclick = ev => { ev.stopPropagation(); fn(); };
+    (parent || box).append(c);
+    return c;
+  };
+  const row = () => { const d = document.createElement('div'); d.className = 'fz-chips'; box.append(d); return d; };
+  const sub = text => { const s = document.createElement('div'); s.className = 'fz-sub'; s.textContent = text; box.append(s); };
+  const slider = (label, src, max) => {
+    if (!src) return;
+    const d = document.createElement('label');
+    d.className = 'fz-row';
+    d.innerHTML = '<span></span><input type="range" min="0" step="1"><i></i>';
+    d.querySelector('span').textContent = label;
+    const inp = d.querySelector('input'), val = d.querySelector('i');
+    inp.max = String(max);
+    inp.value = src.value;
+    val.textContent = inp.value;
+    inp.oninput = () => { src.value = inp.value; src.dispatchEvent(new Event('input', { bubbles: true })); val.textContent = inp.value; };
+    inp.onchange = () => src.dispatchEvent(new Event('change', { bubbles: true }));
+    box.append(d);
+  };
+  const soundCard = () => { close(); const b = $('btnSound'); if (b) b.click(); };
   if (id === 'out') {
     const chips = [...document.querySelectorAll('#outChips .chip')];
-    if (!chips.length) { sound(); return; }
-    const cols = ['#3ddcc4', '#6aa8ff', '#f2a93b', '#b68cff', '#ff5fa2', '#9be15d'];
-    const items = chips.map((c, i) => ({ id: String(i), c: cols[i % cols.length],
-      ic: ((c.querySelector('.chip-ic') || {}).textContent || '').trim() || '\u{1F50A}',
-      name: (c.querySelector('b') || c).textContent.trim(),
-      label: (c.querySelector('b') || c).textContent.trim().toUpperCase().slice(0, 9) }));
-    items._pick = k => { const c = chips[Number(k)]; if (c) c.click(); };
-    setRingSub(items, 'OUTPUT');
-  } else if (id === 'vol') sound();
-  else if (id === 'alerts') {
-    if (push) push.settings('app').catch(() => openSheet(true));
-    else openSheet(true);
+    if (!chips.length) {
+      sub('PLAYS THROUGH');
+      chip('Choose in Sound', false, soundCard, row());
+      return box;
+    }
+    const r = row();
+    chips.forEach(c => chip((((c.querySelector('.chip-ic') || {}).textContent || '') + ' ' + (c.querySelector('b') || c).textContent).trim(),
+      c.getAttribute('aria-checked') === 'true', () => { c.click(); setTimeout(again, 120); }, r));
+  } else if (id === 'mic') {
+    const r = row();
+    chip(micOff ? '\u{1F507} Mic off: turn on' : '\u{1F399}\u{FE0F} Mic on', !micOff, () => { const b = $('btnMicOff'); if (b) b.click(); again(); }, r);
+    chip('\u{1F9EA} Test', false, () => { close(); const b = $('btnMicTest'); if (b) b.click(); }, r);
+    sub('SOUND FX');
+    if (fxBlock && voice !== 'off') {
+      const n = document.createElement('div');
+      n.className = 'fz-note';
+      n.textContent = 'Paused (' + fxBlock + '): your voice goes out plain.';
+      box.append(n);
+    }
+    const v = row();
+    VOICES.forEach(x => chip(x.face + ' ' + x.name, x.id === voice, () => { setVoice(x.id); again(); }, v));
+    if (voice && voice !== 'off') {
+      const d = document.createElement('label');
+      d.className = 'fz-row';
+      d.innerHTML = '<span>STRENGTH</span><input type="range" min="0" max="100" step="5"><i></i>';
+      const inp = d.querySelector('input'), val = d.querySelector('i');
+      inp.value = String(Math.round(voiceAmt(voice) * 100));
+      val.textContent = inp.value;
+      inp.oninput = () => { val.textContent = inp.value; };
+      inp.onchange = () => { setVoiceAmt(voice, Number(inp.value) / 100); setVoice(voice); };
+      box.append(d);
+    }
+  } else if (id === 'vol') {
+    slider('MIC', $('micLvl'), 200);
+    slider('SPEAKER', $('vol'), 100);
+    chip('All sound settings', false, soundCard, row());
   } else if (id === 'tones') {
-    const ping = () => { openSheet(true); setTimeout(() => { const t = $('toneChips'); if (t) t.scrollIntoView({ block: 'center' }); }, 120); };
-    if (!push) { ping(); return; }
-    const items = [
-      { id: 'ring', label: 'RINGTONE', ic: '\u{1F4DE}', name: 'Ringtone for GirGir calls', c: '#3ddcc4' },
-      { id: 'ping', label: 'PING', ic: '\u{1F514}', name: 'Ping sound', c: '#b68cff' }
-    ];
-    items._pick = k => { if (k === 'ring') push.settings('ring').catch(ping); else ping(); };
-    setRingSub(items, 'TONES');
+    const r = row();
+    if (push) chip('\u{1F4DE} Ringtone', false, () => { close(); push.settings('ring').catch(() => openSheet(true)); }, r);
+    sub('PING SOUND');
+    const p = row();
+    [...document.querySelectorAll('#toneChips .chip')].forEach(c => chip((((c.querySelector('.chip-ic') || {}).textContent || '') + ' ' + (c.querySelector('b') || c).textContent).trim(),
+      c.getAttribute('aria-checked') === 'true', () => { c.click(); again(); }, p));
+    const vib = document.querySelector('#vibeChips input');
+    if (vib && !(vib.closest('.pref') || {}).hidden) slider('VIBRATE', vib, Number(vib.max) || 4);
+  } else if (id === 'alerts') {
+    const r = row();
+    if (push) chip('\u{1F4F1} Phone notifications', false, () => { close(); push.settings('app').catch(() => openSheet(true)); }, r);
+    chip('\u{2699}\u{FE0F} All settings', false, () => { close(); openSheet(true); }, r);
   }
+  return box;
+}
+/* Hold Settings for the fusen; slide up to move between the tabs. */
+function fusenBind(btn) {
+  if (!btn) return;
+  let down = false, held = false, t = 0, y0 = 0, hot = null;
+  btn.style.touchAction = 'none';
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+    down = true; held = false; hot = null; y0 = e.clientY;
+    clearTimeout(t);
+    t = setTimeout(() => { held = true; fusenOpen(); }, 300);
+  });
+  btn.addEventListener('pointermove', e => {
+    if (!down || !held) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const tab = el && el.closest ? el.closest('.fz-tab') : null;
+    const up = y0 - e.clientY;
+    const i = tab ? Number(tab.dataset.i) : up < 10 ? null : Math.min(FUSEN.length - 1, Math.floor((up - 10) / 30));
+    if (i !== hot) { hot = i; fusenHot(i); if (i != null) buzz(6); }
+  });
+  btn.addEventListener('pointerup', () => {
+    if (!down) return;
+    down = false;
+    clearTimeout(t);
+    if (held) { markUp(); if (hot != null) fusenPage(hot); return; }
+    if (!arcClose()) openSheet(true);
+  });
+  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
+  btn.addEventListener('click', e => { if (e.detail === 0) { if (!arcClose()) fusenOpen(); } });
 }
 (function bindModes() {
   const nav = $('cdNav');
@@ -2490,6 +2628,7 @@ function setRingPick(id) {
     down = false;
     clearTimeout(t);
     if (held) {
+      markUp();
       if (hot) dialPick(hot);
       return; /* let go on nothing: the arc stays for a tap */
     }
