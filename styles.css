@@ -3401,3 +3401,49 @@ body.saver #viewLive .band-bg i, body.saver #viewLive .band-bg b { animation: no
 #viewLive .people-box.band-off .chan-tab .ct-dot { background: #4a585b; box-shadow: none; animation: none; }
 @keyframes bandBeat { 50% { transform: scale(0.6); opacity: 0.5; } }
 #viewLive.clean .people-box.band-off, #viewLive .people-box.band-off { border: 1px dashed #2a3639; box-shadow: none; }
+
+/* ---- The call bar (owner, 2 December; step 2 of the new call screen) ----
+   End far left · Share · the centre button · Settings · TALK far right,
+   mirrored by Settings → Left-handed (body.lefty). */
+#cleanDeck .cd-modes, #cleanDeck .cd-ptt, #cleanDeck .cd-keys, #cleanDeck .cd-up { display: none; }
+.cd-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 10px 12px; border-radius: 30px;
+  background: linear-gradient(180deg, #0e1518, #0a0f11); border: 1px solid #1a272a;
+}
+body.lefty .cd-bar { flex-direction: row-reverse; }
+.cb2 {
+  width: 46px; height: 46px; flex: none; border-radius: 50%; border: 1px solid #22363b; background: #0f1619; color: #c9d6d4;
+  display: grid; place-items: center; padding: 0; cursor: pointer;
+}
+.cb2 svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cb2.end { width: 58px; height: 58px; border: 0; background: #d64040; color: #fff; box-shadow: 0 6px 18px rgba(214, 64, 64, 0.35); }
+.cb2.end svg { width: 26px; height: 26px; fill: #fff; stroke: none; }
+.cd-navwrap { position: relative; width: 92px; height: 92px; flex: none; }
+.cd-marks i {
+  position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 3px; background: var(--c); opacity: 0.55;
+  transform: rotate(calc(-76deg + var(--m) * 25.3deg)) translateY(-44px);
+}
+.cd-marks i.on { width: 14px; margin-left: -7px; opacity: 1; }
+.cd-nav {
+  position: absolute; inset: 9px; border-radius: 50%; cursor: pointer; padding: 0; touch-action: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  border: 2px solid #3ddcc4; background: radial-gradient(circle at 40% 30%, #1b2a2d, #0a1012 70%);
+  box-shadow: 0 0 22px rgba(61, 220, 196, 0.33), inset 0 0 14px rgba(61, 220, 196, 0.13);
+}
+.cd-nav:active { transform: scale(0.95); }
+.cd-core { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #3ddcc4, #3ddcc466); }
+.cd-navlbl { font: 700 9px/1 var(--mono); letter-spacing: 0.12em; color: #c9d6d4; }
+.cd-talk {
+  width: 74px; height: 74px; flex: none; border-radius: 22px; border: 0; cursor: pointer; padding: 0; touch-action: none;
+  user-select: none; -webkit-user-select: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  color: #1a1205; background: linear-gradient(160deg, #f2a93b, #c9851f); box-shadow: 0 6px 20px rgba(242, 169, 59, 0.3);
+  transition: box-shadow .15s, background .15s;
+}
+.cd-talk svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.cd-talk span { font: 700 10px/1 var(--mono); letter-spacing: 0.1em; }
+.cd-talk.live { background: radial-gradient(circle at 40% 30%, #ffd08a, #f2a93b); box-shadow: 0 0 0 4px var(--bg, #070a0d), 0 0 0 6px #f2a93b, 0 6px 26px rgba(242, 169, 59, 0.7); }
+.cd-talk.free:not(.live) { background: #1b2427; color: #8fb0ad; box-shadow: inset 0 0 0 2px #3a4a4e; }
+.cd-hint { margin: 2px 0 0; text-align: center; font: 500 10px/1.2 var(--mono); letter-spacing: 0.1em; color: #5d7471; }
+@media (max-width: 360px) { .cd-bar { padding: 8px; gap: 4px; } .cb2 { width: 42px; height: 42px; } .cb2.end { width: 52px; height: 52px; } .cd-navwrap { width: 82px; height: 82px; } .cd-talk { width: 66px; height: 66px; } }
+@media (max-height: 640px) { .cd-hint { display: none; } }
+@media (max-width: 340px) { .cd-bar { padding: 6px; gap: 2px; } .cb2 { width: 38px; height: 38px; } .cb2.end { width: 48px; height: 48px; } .cd-navwrap { width: 74px; height: 74px; } .cd-marks i { transform: rotate(calc(-76deg + var(--m) * 25.3deg)) translateY(-35px); } .cd-nav { inset: 8px; } .cd-talk { width: 58px; height: 58px; border-radius: 18px; } }

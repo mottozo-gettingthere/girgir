@@ -31,7 +31,7 @@ const LAST_KEY = 'girgir-last';
    hold no call data. Without them every launch in this mode forgot them. */
 const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-full-call', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
-  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear'];
+  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
    this storage. Its keys start with this and are left alone. */
@@ -285,7 +285,7 @@ function goBack() {
   if (v === 'landing' && ui.btnLandHome) { ui.btnLandHome.click(); return true; }
   if (v === 'live' && adding) { cancelAdd(); return true; }
   /* In a call, Back from the full tools goes to the clean screen first. */
-  if (v === 'live' && channelUp && typeof cleanOn !== 'undefined' && !cleanOn && !ui.views.live.classList.contains('morse-on') && !fullCallPref()) { setClean(true); return true; }
+  if (v === 'live' && channelUp && typeof cleanScreen !== 'undefined' && !cleanScreen && !ui.views.live.classList.contains('morse-on') && !fullCallPref()) { setClean(true); return true; }
   return false;
 }
 window.girgirBack = goBack;
@@ -1993,14 +1993,14 @@ document.addEventListener('girgir:channel', ev => {
    arrow, for every tool (the screen as before); Back, or the chevron in
    Pulse's tabs, comes back. Setting "Start calls with all the tools" skips it.
    Everything here drives the same functions as the full screen. */
-var cleanOn = false, cleanInfoT = 0;
+var cleanScreen = false, cleanInfoT = 0;
 function fullCallPref() { return prefGet('girgir-full-call', '0') === '1'; }
 function setClean(on) {
   const view = ui.views.live;
   on = !!on && !view.classList.contains('morse-on');
   if (on && typeof pulseBig !== 'undefined' && pulseBig) setPulseBig(false);
-  if (on === cleanOn && view.classList.contains('clean') === on) { paintClean(); return; }
-  cleanOn = on;
+  if (on === cleanScreen && view.classList.contains('clean') === on) { paintClean(); return; }
+  cleanScreen = on;
   view.classList.toggle('clean', on);
   if ($('cleanDeck')) $('cleanDeck').hidden = !on;
   holdPickClose();
@@ -2015,82 +2015,86 @@ function setClean(on) {
   if (typeof callFit === 'function') requestAnimationFrame(callFit);
 }
 function cleanInfo() {
-  if (!cleanOn) return;
+  if (!cleanScreen) return;
   const who = $('stageWho') ? $('stageWho').textContent : '';
   if ($('cdWho')) $('cdWho').textContent = /talking|live/i.test(who) ? who : 'Quiet';
   if ($('cdLink')) $('cdLink').textContent = $('vLink') ? $('vLink').textContent.replace(/\u2014/, '') : '';
 }
 function paintClean() {
-  if (!cleanOn || !$('cleanDeck')) return;
+  if (!cleanScreen || !$('cleanDeck')) return;
   const free = mode === 'open';
-  $('cdPtt').setAttribute('aria-pressed', String(!free));
-  $('cdFree').setAttribute('aria-pressed', String(free));
-  const bar = $('cdTalk');
-  bar.hidden = free;
-  bar.classList.toggle('live', !free && live);
-  $('cdTalkText').textContent = live ? 'TALKING' : 'HOLD TO TALK';
-  const muted = free ? openMuted : micOff;
-  const m = $('cdMute');
-  m.setAttribute('aria-pressed', String(!!muted));
-  m.setAttribute('aria-label', muted ? 'Muted: tap to unmute' : 'Mute');
+  const talk = $('cdTalk');
+  const on = free ? !openMuted && live : live;
+  talk.classList.toggle('live', on);
+  talk.classList.toggle('free', free);
+  $('cdTalkText').textContent = free ? (on ? 'LIVE' : 'MUTED') : (live ? 'LIVE' : 'TALK');
+  talk.setAttribute('aria-label', free ? (on ? 'Hands-free, live. Tap to go back to push to talk' : 'Hands-free, muted. Tap for push to talk')
+    : 'Talk: hold to talk, tap for hands-free');
+  if ($('cdHint')) $('cdHint').textContent = free ? 'HANDS-FREE · TAP TALK FOR PUSH-TO-TALK' : 'HOLD TALK TO TALK · TAP FOR HANDS-FREE';
 }
+/* The call bar (owner, 2 December): End far left, Share, the centre button,
+   Settings, TALK far right (mirrored for left-handed people). TALK: hold to
+   talk (after 180 ms), a short tap switches hands-free on or off. Settings:
+   a tap opens Settings, a hold the "Plays through" strip. The centre button
+   opens every tool for now (its modes come next). */
+const LEFTY_KEY = 'girgir-lefty';
+function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); }
+paintLefty();
 (function bindClean() {
   if (!$('cleanDeck')) return;
-  $('cdPtt').onclick = () => setMode('hold');
-  $('cdFree').onclick = () => setMode('open');
-  const bar = $('cdTalk');
-  bar.addEventListener('contextmenu', e => e.preventDefault());
-  bar.addEventListener('pointerdown', e => {
+  const talk = $('cdTalk');
+  let holdT = 0, holding = false, downAt = 0;
+  talk.addEventListener('contextmenu', e => e.preventDefault());
+  talk.addEventListener('pointerdown', e => {
     e.preventDefault();
-    try { bar.setPointerCapture(e.pointerId); } catch (err) {}
-    talkDown();
+    try { talk.setPointerCapture(e.pointerId); } catch (err) {}
+    downAt = Date.now(); holding = false;
+    clearTimeout(holdT);
+    if (mode === 'open') return;
+    holdT = setTimeout(() => { holding = true; talkDown(); }, 180);
   });
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => bar.addEventListener(type, () => { if (mode === 'hold') talkRelease(type); }));
-  $('cdMute').onclick = () => {
-    if (mode === 'open') talkRelease('pointerup');
-    else if ($('btnMicOff')) $('btnMicOff').click();
+  const up = type => {
+    clearTimeout(holdT);
+    if (!downAt) return;
+    const quick = Date.now() - downAt < 180 && !holding;
+    downAt = 0;
+    if (holding) { holding = false; talkRelease(type); return; }
+    if (quick && type === 'pointerup') {
+      buzz(12);
+      setMode(mode === 'open' ? 'hold' : 'open');
+    }
     paintClean();
   };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => talk.addEventListener(type, () => up(type)));
   $('cdEnd').onclick = () => ui.hangup.click();
-  /* Speaker: a tap or a hold opens the same small chooser; a pick closes it.
-     Where the phone lists no outputs (a browser), it opens Sound. */
+  $('cdShare').onclick = () => { const b = $('btnAdd'); if (b) b.click(); };
+  /* Settings: tap = Settings; hold = where the sound plays (a pick closes it). */
   const routes = () => [...document.querySelectorAll('#outChips .chip')];
-  const items = () => routes().map((c, i) => ({ id: String(i), face: (c.querySelector('.chip-ic') || {}).textContent || '\u{1F50A}', name: (c.querySelector('b') || c).textContent }));
+  const items = () => routes().length ? routes().map((c, i) => ({ id: String(i), face: (c.querySelector('.chip-ic') || {}).textContent || '\u{1F50A}', name: (c.querySelector('b') || c).textContent }))
+    : [{ id: 'sound', face: '\u{1F50A}', name: 'Sound' }];
   const current = () => String(routes().findIndex(c => c.getAttribute('aria-checked') === 'true'));
-  const pick = id => { const c = routes()[Number(id)]; if (c) c.click(); };
-  const spk = $('cdSpk');
-  const tap = () => {
-    if (!routes().length || ($('outChips') && $('outChips').hidden)) { if ($('btnSound')) $('btnSound').click(); return; }
-    holdPickClose();
-    const p = document.createElement('div');
-    p.className = 'hold-pick';
-    p.setAttribute('role', 'listbox');
-    p.setAttribute('aria-label', 'Plays through');
-    items().forEach(it => {
-      const c = document.createElement('button');
-      c.className = 'hp-it' + (it.id === current() ? ' cur' : '');
-      c.setAttribute('role', 'option');
-      c.innerHTML = '<i></i><b></b>';
-      c.querySelector('i').textContent = it.face;
-      c.querySelector('b').textContent = it.name;
-      c.onclick = ev => { ev.stopPropagation(); holdPickClose(); pick(it.id); };
-      p.append(c);
-    });
-    document.body.append(p);
-    holdPanel = p;
-    const r = spk.getBoundingClientRect();
-    p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.right - p.offsetWidth)) + 'px';
-    p.style.top = Math.max(8, r.top - p.offsetHeight - 12) + 'px';
-  };
-  holdPick(spk, { label: 'Plays through', items, current, tap, pick: id => { if (routes().length) pick(id); else tap(); } });
-  /* Swipe up, or tap the arrow: every tool. */
+  holdPick($('cdSet'), {
+    label: 'Plays through', items, current,
+    tap: () => { if (typeof openSheet === 'function') openSheet(true); },
+    pick: id => { const c = routes()[Number(id)]; if (c) c.click(); else if ($('btnSound')) $('btnSound').click(); }
+  });
+  /* The centre button, and a swipe up on the bar: every tool. */
+  $('cdNav').onclick = () => setClean(false);
   const deck = $('cleanDeck');
   let sy = null;
-  deck.addEventListener('pointerdown', e => { sy = e.target.closest('.cd-ptt, .cd-key, .cd-mode') ? null : e.clientY; });
+  deck.addEventListener('pointerdown', e => { sy = e.target.closest('.cd-talk, .cb2') ? null : e.clientY; });
   deck.addEventListener('pointermove', e => { if (sy != null && sy - e.clientY > 40) { sy = null; setClean(false); } });
   ['pointerup', 'pointercancel'].forEach(t => deck.addEventListener(t, () => { sy = null; }));
-  $('cdUp').onclick = () => setClean(false);
   if ($('btnCleanBack')) $('btnCleanBack').onclick = () => setClean(true);
+  if ($('togLefty')) {
+    $('togLefty').setAttribute('aria-pressed', String(prefGet(LEFTY_KEY, '0') === '1'));
+    $('togLefty').onclick = () => {
+      const now = prefGet(LEFTY_KEY, '0') !== '1';
+      prefSet(LEFTY_KEY, now ? '1' : '0');
+      $('togLefty').setAttribute('aria-pressed', String(now));
+      paintLefty();
+    };
+  }
   document.addEventListener('girgir:channel', ev => {
     if (ev.detail && ev.detail.up) setClean(!fullCallPref());
     else setClean(false);
@@ -6628,7 +6632,7 @@ const stg = { tab: '', pinnedAt: 0, frames: [], voiceRaf: 0, quietSince: 0, note
 function stageEl(q) { return document.querySelector(q); }
 function stageShow(tab, auto) {
   if (!$('stage')) return;
-  if (typeof cleanOn !== 'undefined' && cleanOn) { if (auto) return; tab = 'voice'; }
+  if (typeof cleanScreen !== 'undefined' && cleanScreen) { if (auto) return; tab = 'voice'; }
   if (ui.views.live.classList.contains('morse-on')) tab = 'morse';
   if (auto && stg.tab && stg.tab !== tab && Date.now() - stg.pinnedAt < STAGE_PIN_MS) return;
   stg.tab = tab;

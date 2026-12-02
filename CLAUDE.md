@@ -314,6 +314,22 @@ Rules between them:
   412 × 800 and 360 × 690: no bar, no scrolling or overflow, talking → livelier
   waves, violet + dots from the card, alone → still and grey; No internet page
   shows CHANNEL · WAITING / LINKED.
+- **Call screen, step 2 built: the call bar (both pages; beta).** The clean
+  screen's PTT | HANDS-FREE toggle, talk bar, Mute · End · Speaker and arrow are
+  gone (markup removed; old CSS hidden). `#cdBar`: End (`#cdEnd`, far left) ·
+  Share (`#cdShare` → `#btnAdd`) · centre (`#cdNav` with seven coloured marks;
+  for now a tap or a swipe up on the deck = every tool, `setClean(false)`) ·
+  Settings (`#cdSet`: tap = Settings, hold = the "Plays through" strip from
+  `#outChips`, or Sound) · TALK (`#cdTalk`, far right: hold 180 ms = talk
+  (`talkDown`/`talkRelease`), a short tap toggles hands-free with `setMode`;
+  shows TALK / LIVE / MUTED). Hands-free muting is a tap on TALK. Settings →
+  ✋ Left-handed (`#togLefty`, `girgir-lefty` in `SHARED_KEEP_KEYS`,
+  `body.lefty` mirrors the bar). `#cdHint` says what TALK does. Below 340 px
+  wide the keys shrink. Tested with two phones: held TALK heard, tap →
+  hands-free heard, tap back, Share, Settings, left-handed order, centre → all
+  tools, End; no overflow at 412, 360, 320 wide and 844 × 390.
+  Fixed with it: the clean screen's flag `cleanOn` clashed with the noise
+  cleaner's (see Lessons); now `cleanScreen`.
 - **New call bar and channel band (owner, 2 December; PROTOTYPE, not built):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by
@@ -387,6 +403,12 @@ Rules between them:
   `friendByTag(ft)` (friends by their phone tag; the wake-up lookup is
   `friendByWakeTag`). A second `function` of the same name silently replaces
   the first: 1.01 shipped with Add friend broken this way.
+  Same with `var`: the clean call screen's flag was `cleanOn`, the wind and
+  noise cleaner's too, so from 1.01 the clean screen switched the voice filter
+  on (and reset the setting); the screen's flag is now `cleanScreen`. Before a
+  release: `grep -oE "^(async )?function [A-Za-z0-9_$]+|^(var|let|const)
+  [A-Za-z0-9_$]+" app.js | awk '{print $NF}' | sort | uniq -d` must be empty
+  (cell/app.js: only the unused `showNet(a, b)`).
   Grep a name before using it.
 - **Both `app.js` files share most code byte for byte.** Patch them with the
   same exact-string replacements and check each count is 1 in both; the

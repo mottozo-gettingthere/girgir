@@ -458,17 +458,17 @@
     <div class="clean-deck" id="cleanDeck" hidden>
       <div class="cd-info"><span id="cdWho">Quiet</span><span id="cdLink"></span></div>
       <div class="cd-seam" aria-hidden="true"></div>
-      <div class="cd-modes" role="group" aria-label="Talk mode">
-        <button class="cd-mode" id="cdPtt" aria-pressed="true">PTT</button>
-        <button class="cd-mode" id="cdFree" aria-pressed="false">HANDS-FREE</button>
+      <div class="cd-bar" id="cdBar">
+        <button class="cb2 end" id="cdEnd" aria-label="End the call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg></button>
+        <button class="cb2" id="cdShare" aria-label="Share: invite, location, photos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+        <div class="cd-navwrap">
+          <span class="cd-marks" aria-hidden="true"><i style="--m:0;--c:#9be15d"></i><i style="--m:1;--c:#ff8a4c"></i><i style="--m:2;--c:#6aa8ff"></i><i class="on" style="--m:3;--c:#3ddcc4"></i><i style="--m:4;--c:#ff5fa2"></i><i style="--m:5;--c:#b68cff"></i><i style="--m:6;--c:#f2a93b"></i></span>
+          <button class="cd-nav" id="cdNav" aria-label="All tools: Pulse, Ping, games (or swipe up)"><span class="cd-core"></span><span class="cd-navlbl">CALL</span></button>
+        </div>
+        <button class="cb2" id="cdSet" aria-label="Settings. Hold: plays through"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg></button>
+        <button class="cd-talk" id="cdTalk" aria-label="Talk: hold to talk, tap for hands-free"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span id="cdTalkText">TALK</span></button>
       </div>
-      <button class="cd-ptt" id="cdTalk"><i aria-hidden="true"></i><span id="cdTalkText">HOLD TO TALK</span></button>
-      <div class="cd-keys">
-        <button class="cd-key" id="cdMute" aria-pressed="false" aria-label="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="slash" d="M4 4l16 16"/></svg></button>
-        <button class="cd-key end" id="cdEnd" aria-label="End the call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg></button>
-        <button class="cd-key" id="cdSpk" aria-label="Plays through: tap or hold to choose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg></button>
-      </div>
-      <button class="cd-up" id="cdUp" aria-label="All of Girgir's tools: Pulse, Ping, games (or swipe up)"><svg viewBox="0 0 22 12" aria-hidden="true"><path d="M3 10l8-7 8 7"/></svg><span>PULSE · PING · GAMES</span></button>
+      <p class="cd-hint" id="cdHint">HOLD TALK TO TALK · TAP FOR HANDS-FREE</p>
     </div>
     <div id="callKeyer" hidden></div>
 
@@ -697,8 +697,12 @@
         <span class="sw-text"><b>Replay the last message</b><span>The &#8635; on someone&rsquo;s circle plays again what they just said.</span><i>Kept on this phone only, until the next message replaces it.</i></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
+      <button class="sw" id="togLefty" aria-pressed="false">
+        <span class="sw-text"><b>&#9995; Left-handed</b><span>In a call, Talk sits on the left and End on the right.</span></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
       <button class="sw" id="togFullCall" aria-pressed="false">
-        <span class="sw-text"><b>&#128377;&#65039; Start calls with all the tools</b><span>Off: calls open on the clean screen (voice picture, talk, mute, end, speaker); swipe up for everything.</span></span>
+        <span class="sw-text"><b>&#128377;&#65039; Start calls with all the tools</b><span>Off: calls open on the calm screen (circles, voice picture and the bar); swipe up for everything.</span></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togData" aria-pressed="false">
