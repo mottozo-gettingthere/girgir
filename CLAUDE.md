@@ -90,9 +90,9 @@ Rules between them:
 ## Where things are
 
 - `/` Girgir, the Wi-Fi (offline) version: `app.js`, `index.html`,
-  `sw.js`, `version.json`. Version shown as N.NN (`APP_VERSION`, now 103 = "1.03").
+  `sw.js`, `version.json`. Version shown as N.NN (`APP_VERSION`, now 106 = "1.06").
 - `/cell/` Girgir 5G, the mobile data version, a separate web app on the
-  same origin: `cell/app.js` (`APP_VERSION`, now 50, shown "5G 0.50"),
+  same origin: `cell/app.js` (`APP_VERSION`, now 53, shown "5G 0.53"),
   `cell/sw.js` (cache `girgir5g-vN`), `cell/version.json`. Its own
   `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared.
 - `android-app/` the app for Android and iPhone/iPad (Capacitor 8.6.2) with
@@ -107,11 +107,11 @@ Rules between them:
 - `README.md` has the version history; `FINDINGS.md` the 2026 pairing
   investigation.
 
-## Now (2 December 2026): read this first
+## Now (3 December 2026): read this first
 
-- **Released: 1.03 / 0.50, build 106** (`android-1.03-5g0.50-106`, main
-  c43ac6b, 2 December 2026); the website is on No internet 1.03 / Internet
-  0.50. Merges are merge commits pushed to main from the owner's Mac (its
+- **Released: 1.06 / 0.53, build 114** (`android-1.06-5g0.53-114`, main
+  7a0bdea, 3 December 2026); the website is on No internet 1.06 / Internet
+  0.53. Merges are merge commits pushed to main from the owner's Mac (its
   token now pushes workflow changes too; it cannot use the PR buttons). PR
   #24 (Mac session) is already included; leave it open unless the owner says
   to close it. **Push only when the owner says so**; a push to the working
@@ -120,7 +120,11 @@ Rules between them:
   Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
   run the name-clash check (Lessons), merge into main with `--no-ff`, push,
   then check `/releases/latest` and the live `version.json` files. Next
-  version: 1.04 / 0.51.
+  version: 1.07 / 0.54. Push the working branch BEFORE main, so its beta
+  gets the lower build number and beta phones move on to the release.
+  The local working branch can lack a merge commit made on GitHub: fetch,
+  then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
+  This Mac has no `gh`; read runs and releases from the public REST API.
 - **Session of 1-2 December, in short:** Firebase and ringing (wake-up,
   ringing screen, Call / Ping on friends), the Worker's `/ring` (deployed,
   key added by the owner), Google key locked, Beta updates, Raise to ear,
@@ -635,6 +639,67 @@ Rules between them:
       default: TALK buzzes 22 ms when talking starts and 8-60-8 when it
       stops; the Morse key buzzes while held, stopped in `keyToneOff`).
       Piano stays realistic (no bend); no hold-to-lock on game answers.
+- **Music: a loop, fun sounds and your own sounds (owner, 3 December;
+  released in 1.06 / 0.53).** Mockup:
+  https://claude.ai/artifact/Sp8PfeC3rZz6GyJ8NQqFsM . The calm Music screen
+  has tabs 🎹 Play · 🎉 Fun · 🎛️ Mine (`musTab`, `musTabSet`, the pane's
+  `data-mtab`) and the loop card (`#loopCard`) above the instruments. All of
+  it is built in JS by `musInit()` (no markup in the HTML); on Fun and Mine
+  every child of the pane except `.mus-keep` hides (so new rows on Play,
+  like a guitar row, hide there by themselves). The old notes canvas and
+  notes bar are hidden on the calm Music screen; Songs is the 📖 chip on the
+  loop card (it clicks `#btnSongs`).
+  - **Loop** (`loopS` {v, by, bpm, run, layers}; a layer is {id, ev: [{b:
+    0-8 beats, s}]} or {id, vh: a voice's sound hash}). ● records 2 bars of
+    what this phone plays: notes (a hook at the top of `playInstrument` when
+    `me`), fun sounds, pads (`loopRecEv`, on the ¼ beat unless Snap is off);
+    🎤 records 2 bars of singing from the call's microphone (`musCapStart`:
+    `acquireMic`, then a ScriptProcessor on `micRaw`; `micPolicy` keeps the
+    microphone while `musMic`). A count of four with clicks when the loop is
+    not running, up to 4 layers (`LOOP_MAX`), ✕ per layer, ▶ / ⏸, tempo
+    72-128 (`LOOP_BPMS`), 🥁 Beats (`LOOP_BEATS`: Pop, Hip-hop, Dembow, Body
+    beat, Lullaby, Cowbell). `loopTick` (every 40 ms while running, 0.16 s
+    ahead, 1.5 s while off screen) plays through `playInstrument(…, {at})`
+    (new `opt.at`), `funPlay` and `musPlaySnd`.
+  - **Every phone plays it:** each change sends `{t: 'loop', v, by, bpm, run,
+    ph, L}` (`loopSend`); the highest `v` wins, then `by` (`loopIn`); `ph`
+    (beats into the loop) lines the phones up, realigned only when over 0.3
+    beat off. A new link gets it (`loopShare` in both `onopen`s). It ends
+    with the call (`musCallEnd` on `girgir:channel` down).
+  - **Fun** (`FUN_SOUNDS`, 16: airhorn, ba-dum-tss, sad trombone, crickets,
+    scratch, applause, drumroll, boing, dun dun dun, ta-da, wrong, correct,
+    boom, whoosh, cha-ching, laser): all made in `funPlay` from oscillators
+    and noise, no clips (no copyright question). `{t: 'fx', id}`.
+  - **Mine:** 8 pads (`musPads`) in IndexedDB `girgir-sounds` (store `pads`;
+    the Wi-Fi page's start-up purge spares it). Empty pad: a tap opens its
+    card (`#padSheet`: 🎙️ Hold to record, 📁 Pick a file (MP3, M4A, WAV,
+    OGG; 25 MB at most), ▶, 🗑); a full pad: tap = play, hold 550 ms = its
+    card. `mineTrim` cuts the silence at both ends, keeps 10 s at most and
+    levels it; kept as 8-bit mu-law at 22050 Hz in base64 (`musEncode`,
+    hash `musHash`, 16 hex). Sent once a call on first use: `snd` pieces of
+    16 000 characters (`musPush`), then `padhit` {h}; a phone missing a
+    sound asks with `sndwant` (only the owner answers, at most every 10 s).
+    Voice layers travel the same way.
+  - New messages `fx`, `loop`, `snd`, `sndwant`, `padhit` (`MUS_TYPES`, all
+    in `RELAY_TYPES`). Back closes the pad card, then the Beats list
+    (`musBack`). Names: the replay recorder already has `rec` and
+    `finishRec`, the music pad `padStrike` / `padRelease` / `padHit`, so the
+    loop uses `loop…` and the pads `mine…`.
+  - Short phones: compact sizes under 760 and 620 px tall; the fun tiles
+    show only their pictures when the grid is under 170 px (a container
+    query). No scrolling at 412 × 800, 411 × 792, 360 × 690, 360 × 640 with
+    4 layers and the piano pedal row (320 × 568 Play scrolls 5 px).
+  - Tested in Chrome with two phones in a group over a fake home network: a
+    ready beat in step on both (within 0.02 beat), tempo and a removed layer
+    followed, a fun-sound layer recorded on the ¼ beats reached the other
+    phone, a fun sound heard there, a pad's sound sent once, a sung layer
+    arrived and the microphone went back to Ready. Playwright for tests:
+    `npm install playwright-core@1.49.1` in the scratchpad (its Chromium
+    1148 is in `~/Library/Caches/ms-playwright`).
+  - To check on real phones: whether the loop from the speaker leaks into a
+    hands-free microphone; how far two phones drift apart over minutes (each
+    has its own clock; a change realigns them); picking files in the app;
+    iPhone (Mac).
 - **New call bar and channel band (owner, 2 December; the prototype, now built as steps 1-4 above):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by
@@ -663,8 +728,13 @@ Rules between them:
 - **Released 1.03 / 0.50 (2 December, build 106, `android-1.03-5g0.50-106`; main c43ac6b).**
 - **Released 1.04 / 0.51 (2 December, build 108, `android-1.04-5g0.51-108`; main 301bbae).**
 - **Released 1.05 / 0.52 (2 December, build 110, `android-1.05-5g0.52-110`; main 4f177fb).**
-- **Version now 1.05 / 0.52** (`APP_VERSION` 105 / 52, `version.json`,
-  caches `girgir-v105` / `girgir5g-v52`): 1.05 = the call bar on every
+- **Released 1.06 / 0.53 (3 December, build 114, `android-1.06-5g0.53-114`; main 7a0bdea).**
+- **Version now 1.06 / 0.53** (`APP_VERSION` 106 / 53, `version.json`,
+  caches `girgir-v106` / `girgir5g-v53`): 1.06 = Music's loop, fun sounds
+  and your own pads, and everything built after 1.05 (tap a friend to call,
+  groups ring, shortcuts, invites open in the app, the half-ring dial,
+  Settings and Share as hold menus, effects under Call, piano tuning and
+  pedal, the body-beat pad, smooth sliders). 1.05 = the call bar on every
   screen, the tap fix, the arc as lines, Morse with the channel band and no
   header (the band's CSS no longer excludes `.morse-on`; the Morse screen's
   keying help is the ? on the key). 1.04 = Morse keeps the call bar,
