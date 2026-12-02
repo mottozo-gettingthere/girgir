@@ -3335,18 +3335,18 @@ body[data-view="setup"], body:not([data-view]) { grid-template-rows: minmax(0, 1
    channel's name on its top edge, in the channel's own colours (--bc1,
    --bc2) and texture (data-tex). Linked: slow, faint waves and a light
    sweep, livelier while someone talks; not linked: grey, still, dashed. */
-body[data-view="live"]:has(#viewLive:not(.morse-on)) > .bar { display: none; }
-body[data-view="live"]:has(#viewLive:not(.morse-on)) { grid-template-rows: minmax(0, 1fr); }
+body[data-view="live"]:has(#viewLive) > .bar { display: none; }
+body[data-view="live"]:has(#viewLive) { grid-template-rows: minmax(0, 1fr); }
 #viewLive .people-box { --bc1: #3ddcc4; --bc2: #2a8fd8; isolation: isolate; }
-#viewLive:not(.morse-on) .people-box {
+#viewLive .people-box {
   height: 94px; box-sizing: border-box; margin-top: 14px; padding: 14px 4px 2px; border-radius: 22px;
   border: 1px solid color-mix(in srgb, var(--bc1) 34%, transparent);
   box-shadow: 0 0 18px color-mix(in srgb, var(--bc1) 10%, transparent), inset 0 0 22px color-mix(in srgb, var(--bc1) 7%, transparent);
   transition: box-shadow .5s, border-color .5s;
 }
-#viewLive.clean:not(.morse-on) .people-box { background: none; border: 1px solid color-mix(in srgb, var(--bc1) 34%, transparent); border-radius: 22px; }
+#viewLive.clean .people-box { background: none; border: 1px solid color-mix(in srgb, var(--bc1) 34%, transparent); border-radius: 22px; }
 #viewLive .band-bg { display: none; }
-#viewLive:not(.morse-on) .band-bg {
+#viewLive .band-bg {
   display: block; position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; pointer-events: none;
   background:
     radial-gradient(90% 120% at 50% 115%, color-mix(in srgb, var(--bc1) 17%, transparent), transparent 70%),
@@ -3376,7 +3376,7 @@ body[data-view="live"]:has(#viewLive:not(.morse-on)) { grid-template-rows: minma
 #viewLive .people-box:has(.pp.talking) .band-bg i { animation: bandWave 2.4s ease-out infinite; }
 #viewLive .people-box:has(.pp.talking) .band-bg i:nth-child(2) { animation-delay: .8s; }
 #viewLive .people-box:has(.pp.talking) .band-bg i:nth-child(3) { animation-delay: 1.6s; }
-#viewLive:not(.morse-on) .people-box:has(.pp.talking) { box-shadow: 0 0 28px color-mix(in srgb, var(--bc1) 22%, transparent), inset 0 0 22px color-mix(in srgb, var(--bc1) 10%, transparent); }
+#viewLive .people-box:has(.pp.talking) { box-shadow: 0 0 28px color-mix(in srgb, var(--bc1) 22%, transparent), inset 0 0 22px color-mix(in srgb, var(--bc1) 10%, transparent); }
 @keyframes bandWaveSoft { 0% { transform: scale(0.3); opacity: 0; } 25% { opacity: 0.18; } 100% { transform: scale(1.6); opacity: 0; } }
 @keyframes bandWave { 0% { transform: scale(0.25); opacity: 0; } 15% { opacity: 0.5; } 100% { transform: scale(1.9); opacity: 0; } }
 @keyframes bandSweep { to { left: 120%; } }
@@ -3387,7 +3387,7 @@ body[data-view="live"]:has(#viewLive:not(.morse-on)) { grid-template-rows: minma
 body.saver #viewLive .band-bg i, body.saver #viewLive .band-bg b { animation: none; display: none; }
 @media (prefers-reduced-motion: reduce) { #viewLive .band-bg i, #viewLive .band-bg b { animation: none; display: none; } }
 #viewLive .chan-tab { display: none; }
-#viewLive:not(.morse-on) .chan-tab {
+#viewLive .chan-tab {
   position: absolute; z-index: 3; top: -12px; left: 16px; max-width: calc(100% - 32px); height: 24px; box-sizing: border-box;
   display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 12px; cursor: pointer;
   background: var(--bg, #070a0d); border: 1px solid color-mix(in srgb, var(--bc1) 47%, transparent); color: var(--bc1);

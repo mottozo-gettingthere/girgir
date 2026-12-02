@@ -431,8 +431,11 @@ Rules between them:
 - **Released 1.02 / 0.49 (2 December, build 101, `android-1.02-5g0.49-101`; main 334482a).**
 - **Released 1.03 / 0.50 (2 December, build 106, `android-1.03-5g0.50-106`; main c43ac6b).**
 - **Released 1.04 / 0.51 (2 December, build 108, `android-1.04-5g0.51-108`; main 301bbae).**
-- **Version now 1.04 / 0.51** (`APP_VERSION` 104 / 51, `version.json`,
-  caches `girgir-v104` / `girgir5g-v51`): 1.04 = Morse keeps the call bar,
+- **Version now 1.05 / 0.52** (`APP_VERSION` 105 / 52, `version.json`,
+  caches `girgir-v105` / `girgir5g-v52`): 1.05 = the call bar on every
+  screen, the tap fix, the arc as lines, Morse with the channel band and no
+  header (the band's CSS no longer excludes `.morse-on`; the Morse screen's
+  keying help is the ? on the key). 1.04 = Morse keeps the call bar,
   the mode arc as colour bars, Rejoin the last call. 1.03 = the call bar, the centre
   button's modes, each mode's screen, the noise-filter fix. 1.02 = the channel band and the Add
   friend fix. Before that, 1.01 / 0.48: wake-up and ringing, Call and Ping
