@@ -306,6 +306,7 @@ function goBack() {
   if (v === 'landing' && ui.btnLandHome) { ui.btnLandHome.click(); return true; }
   if (v === 'live' && adding) { cancelAdd(); return true; }
   /* Back from Morse on the clean screen: the Call mode. */
+  if (v === 'live' && typeof fxOpen !== 'undefined' && fxOpen) { fxToggle(false); return true; }
   if (v === 'live' && typeof cleanScreen !== 'undefined' && cleanScreen && ui.views.live.classList.contains('morse-on')) { setCleanMode('call'); return true; }
   /* In a call, Back from the full tools goes to the clean screen first. */
   if (v === 'live' && channelUp && typeof cleanScreen !== 'undefined' && !cleanScreen && !ui.views.live.classList.contains('morse-on') && !fullCallPref()) { setClean(true); return true; }
@@ -1667,16 +1668,18 @@ async function fxCheck() {
   else if (batt && batt.lvl <= 20 && !batt.chg) why = 'low battery';
   else if (loadLevel >= 2) why = 'phone busy';
   else if (weakNow) why = 'weak connection';
+  if (why && why !== 'new voice engine' && fxForce) why = '';
   if (why) { fxGood = 0; if (++fxBad < 2 && !fxBlock) return; }
   else { fxBad = 0; if (fxBlock && ++fxGood < 3) return; }
   if (why === fxBlock) return;
   glog('effects', why ? 'voice effect paused: ' + why : 'voice effect back');
   fxBlock = why;
+  if (typeof fxOpen !== 'undefined' && fxOpen) fxPaint();
   document.body.classList.toggle('fx-block', !!why);
   setVoice(voice);
   if (typeof sendProfileSoon === 'function') sendProfileSoon();
 }
-function fxReset() { voiceBufDeep = false; fxBlock = ''; fxBad = fxGood = 0; document.body.classList.remove('fx-block'); loadLevel = 0; loadLag = 0; paintLoad(); }
+function fxReset() { fxForce = false; voiceBufDeep = false; fxBlock = ''; fxBad = fxGood = 0; document.body.classList.remove('fx-block'); loadLevel = 0; loadLag = 0; paintLoad(); }
 
 /* ----- The load light (1.00 / 0.47) -----
    How hard this phone is working to keep the call going, as a traffic
@@ -2116,7 +2119,25 @@ function paintClean() {
    a tap opens Settings, a hold the "Plays through" strip. The centre button
    opens every tool for now (its modes come next). */
 const LEFTY_KEY = 'girgir-lefty';
-function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); }
+function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); if (typeof notchKeys === 'function') notchKeys(); }
+/* Share and Settings hug the centre button with a smooth round cut where it
+   sits (owner, 2 December), so the centre leads and the two keys stay
+   whole-looking. The cut is a CSS mask centred on the centre button. */
+function notchKeys() {
+  const w = document.querySelector('#cdBar .cd-navwrap');
+  if (!w || !w.offsetWidth) return;
+  const R = w.offsetWidth / 2 + 1, ncx = w.offsetLeft + w.offsetWidth / 2, ncy = w.offsetTop + w.offsetHeight / 2;
+  ['cdShare', 'cdSet'].forEach(id => {
+    const b = $(id);
+    if (!b || !b.offsetWidth) return;
+    const bx = ncx - b.offsetLeft, by = ncy - b.offsetTop;
+    b.style.setProperty('--bx', bx + 'px');
+    b.style.setProperty('--by', by + 'px');
+    b.style.setProperty('--br', R + 'px');
+    b.style.setProperty('--ix', (bx > b.offsetWidth / 2 ? -4 : 4) + 'px');
+  });
+}
+if (window.ResizeObserver && $('cdBar')) new ResizeObserver(() => notchKeys()).observe($('cdBar'));
 paintLefty();
 (function bindClean() {
   if (!$('cleanDeck')) return;
@@ -2146,16 +2167,8 @@ paintLefty();
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => talk.addEventListener(type, () => up(type)));
   $('cdEnd').onclick = () => ui.hangup.click();
   $('cdShare').onclick = () => { const b = $('btnAdd'); if (b) b.click(); };
-  /* Settings: tap = Settings; hold = where the sound plays (a pick closes it). */
-  const routes = () => [...document.querySelectorAll('#outChips .chip')];
-  const items = () => routes().length ? routes().map((c, i) => ({ id: String(i), face: (c.querySelector('.chip-ic') || {}).textContent || '\u{1F50A}', name: (c.querySelector('b') || c).textContent }))
-    : [{ id: 'sound', face: '\u{1F50A}', name: 'Sound' }];
-  const current = () => String(routes().findIndex(c => c.getAttribute('aria-checked') === 'true'));
-  holdPick($('cdSet'), {
-    label: 'Plays through', items, current,
-    tap: () => { if (typeof openSheet === 'function') openSheet(true); },
-    pick: id => { const c = routes()[Number(id)]; if (c) c.click(); else if ($('btnSound')) $('btnSound').click(); }
-  });
+  /* Hold Settings: the fusen tabs (output, mic and sound FX, volume, tones, alerts; owner). */
+  fusenBind($('cdSet'));
   /* A swipe up on the bar (not on its keys): every tool. The centre button's
      own gestures are in bindModes. */
   const deck = $('cleanDeck');
@@ -2189,24 +2202,26 @@ paintLefty();
    default) lets messages, games and notes move the screen by themselves. */
 var CMODES = [
   { id: 'interp', tab: 'interp', c: '#9be15d', label: 'INTERP', name: 'Interpreter', rank: 3 },
-  { id: 'fx', tab: 'fx', c: '#ff8a4c', label: 'FX', name: 'Effects', rank: 2 },
-  { id: 'chat', tab: 'chat', c: '#6aa8ff', label: 'TEXT', name: 'Text', rank: 1 },
+  { id: 'chat', tab: 'chat', c: '#6aa8ff', label: 'TEXT', name: 'Text', rank: 2 },
   { id: 'call', tab: 'voice', c: '#3ddcc4', label: 'CALL', name: 'Call', rank: 0 },
   { id: 'games', tab: 'games', c: '#ff5fa2', label: 'GAMES', name: 'Games', rank: 1 },
   { id: 'music', tab: 'music', c: '#b68cff', label: 'MUSIC', name: 'Music', rank: 2 },
   { id: 'morse', tab: 'morse', c: '#f2a93b', label: 'MORSE', name: 'Morse', rank: 3 }
 ];
 var cleanMode = 'call';
+var MODE_ICONS = { interp: '\u{1F310}', chat: '\u{1F4AC}', call: '\u{1F4DE}', games: '\u{1F3AE}', music: '\u{1F3B5}', morse: '\u{1F4E1}' };
 function followOn() { return prefGet('girgir-follow', '1') === '1'; }
 function cmodeOfTab(tab) { const m = CMODES.find(x => x.tab === tab); return m ? m.id : null; }
 function paintMode() {
-  const m = CMODES.find(x => x.id === cleanMode) || CMODES[3];
+  const m = CMODES.find(x => x.id === cleanMode) || CMODES.find(x => x.id === 'call');
   const nav = $('cdNav');
   if (!nav) return;
   nav.style.setProperty('--mc', m.c);
   const lbl = nav.querySelector('.cd-navlbl');
   const tools = !cleanScreen && !ui.views.live.classList.contains('morse-on');
-  if (lbl) lbl.textContent = tools ? 'TOOLS' : m.label;
+  const fx = !tools && fxOpen && m.id === 'call';
+  if (lbl) lbl.textContent = tools ? 'TOOLS' : fx ? 'FX' : m.label;
+  nav.classList.toggle('fx', fx);
   nav.classList.toggle('tools', tools);
   nav.setAttribute('aria-label', 'Mode: ' + m.name + '. Hold or tap for every mode; swipe left or right for the next');
   document.querySelectorAll('.cd-marks i').forEach((i, k) => i.classList.toggle('on', CMODES[k] && CMODES[k].id === m.id));
@@ -2215,6 +2230,7 @@ function paintMode() {
 function setCleanMode(id, why) {
   const m = CMODES.find(x => x.id === id);
   if (!m) return;
+  fxOpen = false;
   /* From all the tools, picking a mode goes back to the call screen. */
   if (!cleanScreen && why !== 'auto' && typeof setClean === 'function') setClean(true);
   if (id === 'morse') {
@@ -2235,10 +2251,36 @@ function setCleanMode(id, why) {
   if (why !== 'auto') buzz(14);
   glog('mode', id + (why ? ' (' + why + ')' : ''));
 }
+var fxOpen = false, fxForce = false;
+/* Effects under Call: open or close the effects over the call picture. */
+function fxToggle(on) {
+  on = on === undefined ? !fxOpen : !!on;
+  if (on === fxOpen) return;
+  fxOpen = on;
+  stg.pinnedAt = Date.now();
+  stageShow(on ? 'fx' : 'voice');
+  paintMode();
+  buzz(12);
+  glog('mode', on ? 'effects opened' : 'effects closed');
+}
 function fxPaint() {
   const box = $('fxPane');
   if (!box) return;
   box.innerHTML = '';
+  /* Say why an effect is not heard, instead of chips that seem dead. */
+  if (fxBlock && voice && voice !== 'off') {
+    const n = document.createElement('div');
+    n.className = 'fx-note';
+    n.innerHTML = '<span></span>';
+    n.querySelector('span').textContent = 'Paused (' + fxBlock + '): your voice goes out plain.';
+    if (fxBlock !== 'new voice engine') {
+      const go = document.createElement('button');
+      go.textContent = 'Use anyway';
+      go.onclick = () => { fxForce = true; fxBlock = ''; fxBad = fxGood = 0; document.body.classList.remove('fx-block'); glog('effects', 'used anyway'); setVoice(voice); fxPaint(); };
+      n.append(go);
+    }
+    box.append(n);
+  }
   VOICES.forEach(v => {
     const b = document.createElement('button');
     b.className = 'fx-chip' + (v.id === voice ? ' on' : '');
@@ -2266,93 +2308,382 @@ function arcClose() {
   if (holdPanel === a) holdPanel = null;
   return true;
 }
-function arcOpen() {
+/* ----- Half rings (owner, 2 December: dial B, "Half ring") -----
+   Slices hug a button: hold it, nudge the thumb towards a slice and let go
+   (picked by direction, like a game pad's stick, so the thumb travels
+   about 25 px), or tap a slice. Used by the centre button (the modes,
+   without the one you are on) and by Settings (output, volume, alerts,
+   tones). o: {el, items [{id, label, c, ic}], from, to (degrees, -90 is
+   up), hub {label, c}, top {label, fn}, pick(id)}. */
+function ringOpen(o) {
   arcClose();
   holdPickClose();
-  const nav = $('cdNav');
-  if (!nav) return null;
-  const r = nav.getBoundingClientRect();
+  if (!o.el) return null;
+  const r = o.el.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  /* The marks round the centre button grow into lines, one per mode, with
-     the mode's name above each line's end (owner, 2 December: no squares).
-     The angles are the marks' own; the length follows the mode's rank. */
-  const k = Math.min(1, innerWidth / 412), r0 = r.width / 2 + 10;
+  const k = Math.max(0.86, Math.min(1, innerWidth / 412));
+  const r0 = r.width / 2 + 6, r1 = r0 + Math.round(58 * k);
+  const n = o.items.length, step = n > 1 ? (o.to - o.from) / (n - 1) : 0;
+  const half = n > 1 ? Math.min(22, step / 2 - 1.5) : 26;
+  const W = innerWidth, H = innerHeight, f = v => v.toFixed(1);
+  const P = (rr, d) => [cx + Math.cos(d * Math.PI / 180) * rr, cy + Math.sin(d * Math.PI / 180) * rr];
+  /* A ring slice with round corners (owner: smooth outlines). */
+  const sector = (a0, a1, q0, q1) => {
+    const c = Math.min(7, (q1 - q0) / 4), R = 180 / Math.PI;
+    const o = c / q1 * R, i = c / q0 * R, M = (p, q) => f(p) + ' ' + f(q);
+    const [ax, ay] = P(q1, a0 + o), [bx, by] = P(q1, a1 - o), [kx, ky] = P(q1, a1), [cx2, cy2] = P(q1 - c, a1);
+    const [dx, dy] = P(q0 + c, a1), [lx, ly] = P(q0, a1), [ex, ey] = P(q0, a1 - i), [gx, gy] = P(q0, a0 + i);
+    const [mx, my] = P(q0, a0), [hx, hy] = P(q0 + c, a0), [jx, jy] = P(q1 - c, a0), [nx, ny] = P(q1, a0);
+    return 'M' + M(ax, ay) + 'A' + q1 + ' ' + q1 + ' 0 0 1 ' + M(bx, by) + 'Q' + M(kx, ky) + ' ' + M(cx2, cy2) +
+      'L' + M(dx, dy) + 'Q' + M(lx, ly) + ' ' + M(ex, ey) + 'A' + q0 + ' ' + q0 + ' 0 0 0 ' + M(gx, gy) +
+      'Q' + M(mx, my) + ' ' + M(hx, hy) + 'L' + M(jx, jy) + 'Q' + M(nx, ny) + ' ' + M(ax, ay) + 'Z';
+  };
+  /* The word rides the outside of the rim, where there is room (owner:
+     words squeezed inside the slices looked wrong). */
+  const rim = (a0, a1, q) => { const [x0, y0] = P(q, a0), [x1, y1] = P(q, a1); return 'M' + f(x0) + ' ' + f(y0) + 'A' + q + ' ' + q + ' 0 0 1 ' + f(x1) + ' ' + f(y1); };
+  const uid = 'rg' + Date.now().toString(36);
   const wrap = document.createElement('div');
-  wrap.className = 'mode-arc';
+  wrap.className = 'mode-arc ring';
   wrap.setAttribute('role', 'listbox');
-  wrap.setAttribute('aria-label', 'Modes');
+  wrap.setAttribute('aria-label', o.label || 'Choices');
   wrap.dataset.cx = cx; wrap.dataset.cy = cy;
   wrap.dataset.at = Date.now();
-  let top = cy;
-  CMODES.forEach((m, i) => {
-    const deg = -76 + i * 25.3, a = deg * Math.PI / 180;
-    const L = Math.round([128, 112, 98, 86][m.rank] * k);
-    const ray = document.createElement('div');
-    ray.className = 'ma-ray' + (m.id === cleanMode ? ' cur' : '');
-    ray.dataset.id = m.id;
-    ray.dataset.deg = deg;
-    ray.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;transform:rotate(' + deg + 'deg);--c:' + m.c + ';--r0:' + r0 + 'px;--L:' + L + 'px;--d:' + (Math.abs(i - 3) * 22) + 'ms';
-    ray.innerHTML = '<i></i>';
-    wrap.append(ray);
-    const R = r0 + L + 12;
-    const x = Math.max(32, Math.min(innerWidth - 32, cx + Math.sin(a) * R)), y = cy - Math.cos(a) * R - 8;
-    top = Math.min(top, y);
-    const b = document.createElement('button');
-    b.className = 'ma-it' + (m.id === cleanMode ? ' cur' : '');
-    b.dataset.id = m.id;
-    b.setAttribute('role', 'option');
-    b.style.cssText = 'left:' + x + 'px;top:' + y + 'px;--c:' + m.c + ';--d:' + (Math.abs(i - 3) * 22 + 60) + 'ms';
-    b.innerHTML = '<span></span>';
-    b.querySelector('span').textContent = m.label;
-    b.setAttribute('aria-label', m.name);
-    b.onclick = ev => { ev.stopPropagation(); arcClose(); setCleanMode(m.id, 'picked'); };
-    wrap.append(b);
+  wrap._sl = o.items.map((it, i) => ({ id: it.id, deg: o.from + i * step }));
+  wrap._half = half;
+  wrap._pick = o.pick;
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'ma-svg');
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.setAttribute('width', W); svg.setAttribute('height', H);
+  o.items.forEach((it, i) => {
+    const d = o.from + i * step;
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('class', 'ma-sl');
+    g.dataset.id = it.id;
+    g.setAttribute('role', 'option');
+    g.setAttribute('aria-label', it.name || it.label);
+    g.style.cssText = '--c:' + it.c + ';transform-origin:' + f(cx) + 'px ' + f(cy) + 'px;animation-delay:' + (i * 22) + 'ms';
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', sector(d - half, d + half, r0, r1));
+    p.dataset.d0 = sector(d - half, d + half, r0, r1);
+    p.dataset.d1 = sector(d - half - 1, d + half + 1, r0, r1 + 5);
+    g.append(p);
+    const [lx, ly] = P((r0 + r1) / 2, d);
+    const ic = document.createElementNS(NS, 'text');
+    ic.setAttribute('x', f(lx)); ic.setAttribute('y', f(ly + 6));
+    ic.setAttribute('class', 'ma-ic');
+    ic.textContent = it.ic || '\u25CF';
+    g.append(ic);
+    const rp = document.createElementNS(NS, 'path');
+    rp.setAttribute('id', uid + i);
+    rp.setAttribute('class', 'ma-rim');
+    rp.setAttribute('d', rim(d - 40, d + 40, r1 + 9));
+    rp.setAttribute('fill', 'none');
+    rp.setAttribute('stroke', 'none');
+    g.append(rp);
+    const t = document.createElementNS(NS, 'text');
+    t.setAttribute('class', 'ma-word');
+    const tp = document.createElementNS(NS, 'textPath');
+    tp.setAttribute('href', '#' + uid + i);
+    tp.setAttribute('startOffset', '50%');
+    tp.textContent = it.label;
+    t.append(tp);
+    g.append(t);
+    g.addEventListener('click', ev => { ev.stopPropagation(); dialPick(it.id); });
+    svg.append(g);
   });
-  const cm = CMODES.find(x => x.id === cleanMode) || CMODES[3];
+  wrap.append(svg);
   const hub = document.createElement('div');
   hub.className = 'ma-hub';
-  hub.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;width:' + r.width + 'px;height:' + r.height + 'px;--c:' + cm.c;
+  hub.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;width:' + r.width + 'px;height:' + r.height + 'px;--c:' + o.hub.c;
   hub.innerHTML = '<span></span><i></i>';
-  hub.querySelector('span').textContent = cleanScreen ? cm.label : 'TOOLS';
+  hub.querySelector('span').textContent = o.hub.label;
   wrap.append(hub);
-  const all = document.createElement('button');
-  all.className = 'ma-all';
-  all.textContent = cleanScreen ? 'ALL TOOLS' : 'CALL SCREEN';
-  all.style.cssText = 'left:' + cx + 'px;top:' + Math.max(24, top - 40) + 'px';
-  all.onclick = ev => { ev.stopPropagation(); arcClose(); if (cleanScreen) setClean(false); else { setClean(true); setCleanMode(cleanMode === 'morse' ? 'morse' : 'call', 'picked'); } };
-  wrap.append(all);
+  if (o.top) {
+    const all = document.createElement('button');
+    all.className = 'ma-all';
+    all.textContent = o.top.label;
+    all.style.cssText = 'left:' + cx + 'px;top:' + Math.max(24, cy - r1 - 56) + 'px';
+    all.onclick = ev => { ev.stopPropagation(); arcClose(); o.top.fn(); };
+    wrap.append(all);
+  }
   /* A finger's tap ends with a click on whatever is under it, which is now
      this backdrop: ignore that one, or a tap would open and close at once. */
-  wrap.addEventListener('click', ev => { if (ev.target === wrap && Date.now() - Number(wrap.dataset.at) > 450) arcClose(); });
+  wrap.addEventListener('click', ev => { if (ev.target === wrap && Date.now() - Number(wrap.dataset.at) > 450 && Date.now() - Number(wrap.dataset.up || 0) > 400) arcClose(); });
   document.body.append(wrap);
   holdPanel = wrap;
   buzz(18);
   return wrap;
 }
-/* Which mode a held finger points at: by its direction from the centre
-   button, once it has moved off it (the nearest line within 14 degrees). */
+/* The finger that held a button open lifts with a click on the dimmed
+   backdrop under it; mark the moment so that click does not close it. */
+function markUp() { const w = document.querySelector('.mode-arc'); if (w) w.dataset.up = Date.now(); }
+function dialPick(id) {
+  const w = document.querySelector('.mode-arc');
+  const fn = w && w._pick;
+  arcClose();
+  if (fn) fn(id);
+}
+/* Light up the slice a held finger points at; returns its id. */
+function ringHot(e, prev) {
+  const id = arcAim(e.clientX, e.clientY);
+  document.querySelectorAll('.ma-sl').forEach(g => {
+    const on = !!id && g.dataset.id === id;
+    g.classList.toggle('hot', on);
+    const p = g.querySelector('path');
+    if (p) p.setAttribute('d', on ? p.dataset.d1 : p.dataset.d0);
+  });
+  if (id !== prev && id) buzz(6);
+  return id;
+}
+/* Hold a button for its ring (open()), slide and let go to pick; a tap
+   does tap(). */
+function ringHold(btn, o) {
+  if (!btn) return;
+  let down = false, held = false, t = 0, hot = null;
+  btn.style.touchAction = 'none';
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+    down = true; held = false; hot = null;
+    clearTimeout(t);
+    t = setTimeout(() => { held = true; o.open(); }, 330);
+  });
+  btn.addEventListener('pointermove', e => { if (down && held) hot = ringHot(e, hot); });
+  btn.addEventListener('pointerup', () => {
+    if (!down) return;
+    down = false;
+    clearTimeout(t);
+    if (held) { markUp(); if (hot) dialPick(hot); return; }
+    if (!arcClose()) o.tap();
+  });
+  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
+  btn.addEventListener('click', e => { if (e.detail === 0) o.tap(); });
+}
+function arcOpen() {
+  const nav = $('cdNav');
+  const cm = CMODES.find(x => x.id === cleanMode) || CMODES.find(x => x.id === 'call');
+  const tools = !cleanScreen;
+  /* Never the mode you are on (owner); Call stays while the effects are open. */
+  const items = CMODES.filter(m => tools || m.id !== cm.id || (fxOpen && m.id === 'call'))
+    .map(m => ({ id: m.id, label: m.label, name: m.name, c: m.c, ic: MODE_ICONS[m.id] }));
+  return ringOpen({
+    el: nav, items, label: 'Modes',
+    from: items.length > 5 ? -165 : -162, to: items.length > 5 ? -15 : -18,
+    hub: { label: tools ? 'TOOLS' : fxOpen && cm.id === 'call' ? 'FX' : cm.label, c: cm.c },
+    top: { label: tools ? 'CALL SCREEN' : 'ALL TOOLS', fn: () => { if (cleanScreen) setClean(false); else { setClean(true); setCleanMode(cleanMode === 'morse' ? 'morse' : 'call', 'picked'); } } },
+    pick: id => setCleanMode(id, 'picked')
+  });
+}
+/* Which slice a held finger points at: the one under it, or by its
+   direction from the button once it has moved 22 px off its centre. */
 function arcAim(x, y) {
   const w = document.querySelector('.mode-arc');
-  if (!w) return null;
-  const dx = x - Number(w.dataset.cx), dy = y - Number(w.dataset.cy);
+  if (!w || !w._sl) return null;
   const el = document.elementFromPoint(x, y);
-  const lab = el && el.closest ? el.closest('.ma-it') : null;
-  if (lab) return lab.dataset.id;
-  if (Math.hypot(dx, dy) < 40 || dy > 10) return null;
-  const deg = Math.atan2(dx, -dy) * 180 / Math.PI;
-  let best = null, bd = 14;
-  w.querySelectorAll('.ma-ray').forEach(r => { const d = Math.abs(Number(r.dataset.deg) - deg); if (d < bd) { bd = d; best = r.dataset.id; } });
+  const g = el && el.closest ? el.closest('.ma-sl') : null;
+  if (g) return g.dataset.id;
+  const dx = x - Number(w.dataset.cx), dy = y - Number(w.dataset.cy);
+  if (Math.hypot(dx, dy) < 22) return null;
+  const deg = Math.atan2(dy, dx) * 180 / Math.PI;
+  let best = null, bd = w._half + 8;
+  w._sl.forEach(s => { let d = Math.abs(((deg - s.deg) % 360 + 540) % 360 - 180); if (d < bd) { bd = d; best = s.id; } });
   return best;
+}
+/* ----- Settings as fusen (owner, 2 December: "A fusen is nice") -----
+   Hold Settings: coloured index tabs slide out from the screen's edge, low
+   and just above the bar so the thumb reaches them (owner: not high up).
+   Slide up about 30 px a tab, let go on one: its page opens just above the
+   bar for a tap. A tap on a tab opens it too; a tap outside, Back or
+   Settings closes. Mic has the voice effects (owner). */
+var FUSEN = [
+  { id: 'out', n: 'OUTPUT', ic: '\u{1F50A}', c: '#3ddcc4' },
+  { id: 'mic', n: 'MIC', ic: '\u{1F399}\u{FE0F}', c: '#ff8a4c' },
+  { id: 'vol', n: 'VOLUME', ic: '\u{1F39A}\u{FE0F}', c: '#f2a93b' },
+  { id: 'tones', n: 'TONES', ic: '\u{1F3B5}', c: '#b68cff' },
+  { id: 'alerts', n: 'ALERTS', ic: '\u{1F514}', c: '#ff5fa2' }
+];
+function fusenBase() { const bar = $('cdBar'); const r = bar && bar.getBoundingClientRect(); return (r && r.height ? innerHeight - r.top : 100) + 8; }
+function fusenOpen() {
+  arcClose();
+  holdPickClose();
+  const b = $('cdSet'), r = b ? b.getBoundingClientRect() : null;
+  const left = r && r.left + r.width / 2 < innerWidth / 2;
+  const wrap = document.createElement('div');
+  wrap.className = 'mode-arc fusen' + (left ? ' fz-left' : '');
+  wrap.setAttribute('role', 'menu');
+  wrap.setAttribute('aria-label', 'Settings');
+  wrap.dataset.at = Date.now();
+  const base = fusenBase();
+  FUSEN.forEach((t, i) => {
+    const tab = document.createElement('button');
+    tab.className = 'fz-tab';
+    tab.dataset.i = i;
+    tab.style.cssText = '--c:' + t.c + ';bottom:' + (base + i * 42) + 'px;animation-delay:' + (i * 30) + 'ms';
+    tab.innerHTML = '<span></span><b></b>';
+    tab.querySelector('span').textContent = t.ic;
+    tab.querySelector('b').textContent = t.n;
+    tab.onclick = ev => { ev.stopPropagation(); fusenPage(i); };
+    wrap.append(tab);
+  });
+  wrap.addEventListener('click', ev => { if (ev.target === wrap && Date.now() - Number(wrap.dataset.at) > 450 && Date.now() - Number(wrap.dataset.up || 0) > 400) arcClose(); });
+  document.body.append(wrap);
+  holdPanel = wrap;
+  buzz(14);
+  return wrap;
+}
+function fusenHot(i) { document.querySelectorAll('.fz-tab').forEach(b => b.classList.toggle('hot', Number(b.dataset.i) === i)); }
+function fusenPage(i) {
+  const t = FUSEN[i];
+  if (!t) return;
+  const w = document.querySelector('.mode-arc.fusen') || fusenOpen();
+  w.querySelectorAll('.fz-tab').forEach(b => { b.hidden = true; });
+  const old = w.querySelector('.fz-page');
+  if (old) old.remove();
+  const base = fusenBase();
+  const pg = document.createElement('div');
+  pg.className = 'fz-page';
+  pg.style.cssText = '--c:' + t.c + ';bottom:' + base + 'px;max-height:' + Math.max(220, innerHeight - base - 120) + 'px';
+  const head = document.createElement('div');
+  head.className = 'fz-head';
+  head.innerHTML = '<span></span><b></b><div class="fz-sw"></div>';
+  head.querySelector('span').textContent = t.ic;
+  head.querySelector('b').textContent = t.n;
+  FUSEN.forEach((x, k) => {
+    const s = document.createElement('button');
+    s.className = k === i ? 'on' : '';
+    s.style.setProperty('--c', x.c);
+    s.textContent = x.ic;
+    s.setAttribute('aria-label', x.n);
+    s.onclick = ev => { ev.stopPropagation(); fusenPage(k); };
+    head.querySelector('.fz-sw').append(s);
+  });
+  pg.append(head, fusenBody(t.id, () => fusenPage(i)));
+  pg.addEventListener('click', ev => ev.stopPropagation());
+  w.append(pg);
+  buzz(10);
+}
+function fusenBody(id, again) {
+  const box = document.createElement('div');
+  const push = window.girgirPush && window.girgirPush.settings ? window.girgirPush : null;
+  const close = () => arcClose();
+  const chip = (label, cur, fn, parent) => {
+    const c = document.createElement('button');
+    c.className = 'fz-chip' + (cur ? ' cur' : '');
+    c.textContent = label;
+    c.onclick = ev => { ev.stopPropagation(); fn(); };
+    (parent || box).append(c);
+    return c;
+  };
+  const row = () => { const d = document.createElement('div'); d.className = 'fz-chips'; box.append(d); return d; };
+  const sub = text => { const s = document.createElement('div'); s.className = 'fz-sub'; s.textContent = text; box.append(s); };
+  const slider = (label, src, max) => {
+    if (!src) return;
+    const d = document.createElement('label');
+    d.className = 'fz-row';
+    d.innerHTML = '<span></span><input type="range" min="0" step="1"><i></i>';
+    d.querySelector('span').textContent = label;
+    const inp = d.querySelector('input'), val = d.querySelector('i');
+    inp.max = String(max);
+    inp.value = src.value;
+    val.textContent = inp.value;
+    inp.oninput = () => { src.value = inp.value; src.dispatchEvent(new Event('input', { bubbles: true })); val.textContent = inp.value; };
+    inp.onchange = () => src.dispatchEvent(new Event('change', { bubbles: true }));
+    box.append(d);
+  };
+  const soundCard = () => { close(); const b = $('btnSound'); if (b) b.click(); };
+  if (id === 'out') {
+    const chips = [...document.querySelectorAll('#outChips .chip')];
+    if (!chips.length) {
+      sub('PLAYS THROUGH');
+      chip('Choose in Sound', false, soundCard, row());
+      return box;
+    }
+    const r = row();
+    chips.forEach(c => chip((((c.querySelector('.chip-ic') || {}).textContent || '') + ' ' + (c.querySelector('b') || c).textContent).trim(),
+      c.getAttribute('aria-checked') === 'true', () => { c.click(); setTimeout(again, 120); }, r));
+  } else if (id === 'mic') {
+    const r = row();
+    chip(micOff ? '\u{1F507} Mic off: turn on' : '\u{1F399}\u{FE0F} Mic on', !micOff, () => { const b = $('btnMicOff'); if (b) b.click(); again(); }, r);
+    chip('\u{1F9EA} Test', false, () => { close(); const b = $('btnMicTest'); if (b) b.click(); }, r);
+    sub('SOUND FX');
+    if (fxBlock && voice !== 'off') {
+      const n = document.createElement('div');
+      n.className = 'fz-note';
+      n.textContent = 'Paused (' + fxBlock + '): your voice goes out plain.';
+      box.append(n);
+    }
+    const v = row();
+    VOICES.forEach(x => chip(x.face + ' ' + x.name, x.id === voice, () => { setVoice(x.id); again(); }, v));
+    if (voice && voice !== 'off') {
+      const d = document.createElement('label');
+      d.className = 'fz-row';
+      d.innerHTML = '<span>STRENGTH</span><input type="range" min="0" max="100" step="5"><i></i>';
+      const inp = d.querySelector('input'), val = d.querySelector('i');
+      inp.value = String(Math.round(voiceAmt(voice) * 100));
+      val.textContent = inp.value;
+      inp.oninput = () => { val.textContent = inp.value; };
+      inp.onchange = () => { setVoiceAmt(voice, Number(inp.value) / 100); setVoice(voice); };
+      box.append(d);
+    }
+  } else if (id === 'vol') {
+    slider('MIC', $('micLvl'), 200);
+    slider('SPEAKER', $('vol'), 100);
+    chip('All sound settings', false, soundCard, row());
+  } else if (id === 'tones') {
+    const r = row();
+    if (push) chip('\u{1F4DE} Ringtone', false, () => { close(); push.settings('ring').catch(() => openSheet(true)); }, r);
+    sub('PING SOUND');
+    const p = row();
+    [...document.querySelectorAll('#toneChips .chip')].forEach(c => chip((((c.querySelector('.chip-ic') || {}).textContent || '') + ' ' + (c.querySelector('b') || c).textContent).trim(),
+      c.getAttribute('aria-checked') === 'true', () => { c.click(); again(); }, p));
+    const vib = document.querySelector('#vibeChips input');
+    if (vib && !(vib.closest('.pref') || {}).hidden) slider('VIBRATE', vib, Number(vib.max) || 4);
+  } else if (id === 'alerts') {
+    const r = row();
+    if (push) chip('\u{1F4F1} Phone notifications', false, () => { close(); push.settings('app').catch(() => openSheet(true)); }, r);
+    chip('\u{2699}\u{FE0F} All settings', false, () => { close(); openSheet(true); }, r);
+  }
+  return box;
+}
+/* Hold Settings for the fusen; slide up to move between the tabs. */
+function fusenBind(btn) {
+  if (!btn) return;
+  let down = false, held = false, t = 0, y0 = 0, hot = null;
+  btn.style.touchAction = 'none';
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+    down = true; held = false; hot = null; y0 = e.clientY;
+    clearTimeout(t);
+    t = setTimeout(() => { held = true; fusenOpen(); }, 300);
+  });
+  btn.addEventListener('pointermove', e => {
+    if (!down || !held) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const tab = el && el.closest ? el.closest('.fz-tab') : null;
+    const up = y0 - e.clientY;
+    const i = tab ? Number(tab.dataset.i) : up < 10 ? null : Math.min(FUSEN.length - 1, Math.floor((up - 10) / 30));
+    if (i !== hot) { hot = i; fusenHot(i); if (i != null) buzz(6); }
+  });
+  btn.addEventListener('pointerup', () => {
+    if (!down) return;
+    down = false;
+    clearTimeout(t);
+    if (held) { markUp(); if (hot != null) fusenPage(hot); return; }
+    if (!arcClose()) openSheet(true);
+  });
+  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
+  btn.addEventListener('click', e => { if (e.detail === 0) { if (!arcClose()) fusenOpen(); } });
 }
 (function bindModes() {
   const nav = $('cdNav');
   if (!nav) return;
   let sx = 0, sy = 0, down = false, held = false, t = 0, hot = null;
-  const hit = e => {
-    const id = arcAim(e.clientX, e.clientY);
-    document.querySelectorAll('.ma-it, .ma-ray').forEach(b => b.classList.toggle('hot', !!id && b.dataset.id === id));
-    if (id !== hot) { hot = id; if (id) buzz(6); }
-  };
+  const hit = e => { hot = ringHot(e, hot); };
   nav.addEventListener('contextmenu', e => e.preventDefault());
   nav.addEventListener('pointerdown', e => {
     e.preventDefault();
@@ -2371,7 +2702,8 @@ function arcAim(x, y) {
     down = false;
     clearTimeout(t);
     if (held) {
-      if (hot) { const id = hot; arcClose(); setCleanMode(id, 'picked'); }
+      markUp();
+      if (hot) dialPick(hot);
       return; /* let go on nothing: the arc stays for a tap */
     }
     const dx = e.clientX - sx, dy = e.clientY - sy;
@@ -2381,7 +2713,7 @@ function arcAim(x, y) {
       let j = i + (dx > 0 ? 1 : -1);
       if (CMODES[j] && CMODES[j].id === 'morse') j += dx > 0 ? 1 : -1;
       if (CMODES[j]) setCleanMode(CMODES[j].id, 'swipe');
-    } else if (dy > 0) setCleanMode('call', 'swipe');
+    } else if (dy > 0) { if (cleanMode === 'call' && cleanScreen) fxToggle(); else setCleanMode('call', 'swipe'); }
     else arcOpen();
   };
   nav.addEventListener('pointerup', up);
@@ -2394,7 +2726,25 @@ function arcAim(x, y) {
       $('togFollow').setAttribute('aria-pressed', String(now));
     };
   }
-  document.addEventListener('girgir:channel', ev => { if (ev.detail && ev.detail.up) { cleanMode = 'call'; paintMode(); } else arcClose(); });
+  document.addEventListener('girgir:channel', ev => { if (ev.detail && ev.detail.up) { cleanMode = 'call'; fxOpen = false; paintMode(); } else arcClose(); });
+  document.querySelectorAll('.cd-marks').forEach(box => {
+    box.style.setProperty('--st', (152 / (CMODES.length - 1)) + 'deg');
+    box.innerHTML = CMODES.map((m, k) => '<i style="--m:' + k + ';--c:' + m.c + '"></i>').join('');
+  });
+  /* Effects live under Call (owner): a swipe down on the call picture opens
+     them, a swipe up closes them. */
+  const st = $('stage');
+  if (st) {
+    let y0 = null, x0 = 0;
+    st.addEventListener('pointerdown', e => { y0 = cleanScreen && cleanMode === 'call' ? e.clientY : null; x0 = e.clientX; });
+    st.addEventListener('pointerup', e => {
+      if (y0 === null) return;
+      const dy = e.clientY - y0, dx = e.clientX - x0; y0 = null;
+      if (Math.abs(dy) < 50 || Math.abs(dx) > Math.abs(dy)) return;
+      if (dy > 0 && !fxOpen) fxToggle(true);
+      else if (dy < 0 && fxOpen) fxToggle(false);
+    });
+  }
   paintMode();
 })();
 
@@ -4663,7 +5013,7 @@ async function requestWakeLock() {
    there is no goodbye to send back. */
 function hangUp(byThem) {
   hostRun++;
-  if (house) houseStop(byThem !== true);
+  if (house) { lastCallKeep(); houseStop(byThem !== true); }
   /* With a pairing the meeting point socket sleeps while the call is up, so
      the goodbye goes over the call too. */
   if (byThem !== true && pairLive() && pair.since) sendCtl({ t: 'end' });
@@ -7605,7 +7955,7 @@ function stageShow(tab, auto) {
   if (!$('stage')) return;
   if (typeof cleanScreen !== 'undefined' && cleanScreen) {
     if (auto && !followOn()) return;
-    if (!cmodeOfTab(tab) || tab === 'morse') tab = auto ? null : 'voice';
+    if ((!cmodeOfTab(tab) && !(tab === 'fx' && !auto)) || tab === 'morse') tab = auto ? null : 'voice';
     if (!tab) return;
   }
   if (ui.views.live.classList.contains('morse-on')) tab = 'morse';
@@ -7623,6 +7973,7 @@ function stageShow(tab, auto) {
   if ($('stageTitle')) $('stageTitle').textContent = 'PULSE \u00b7 ' + (STAGE_TITLES[tab] || '').toUpperCase() + (saverOn ? ' \u00b7 SAVER' : '');
   if (tab === 'music') stageMusicKick();
   if (tab === 'fx') fxPaint();
+  else if (typeof fxOpen !== 'undefined' && fxOpen) { fxOpen = false; paintMode(); }
   if (tab === 'music' && typeof musicInsts === 'function') musicInsts();
   if (typeof cleanScreen !== 'undefined' && cleanScreen && cmodeOfTab(tab) && cleanMode !== cmodeOfTab(tab)) { cleanMode = cmodeOfTab(tab); paintMode(); }
 }
@@ -10700,38 +11051,63 @@ function landReply(code) {
   setTimeout(() => finish(false), 1500);
 }
 
-/* An invite opened in Chrome on Android: hand it to the Girgir app when it
-   is installed (an intent:// link to girgir://invite/<code>; when the app
-   is not there Chrome comes back here with ?app=0 and the page carries on),
-   with a button too, in case Chrome wants a tap first. */
+/* An invite opened in a browser on Android: hand it to the GirGir app when
+   it is installed (an intent:// link to girgir://invite/<code>; when the app
+   is not there the browser comes back here with ?app=0 and the page carries
+   on). Browsers often refuse to open an app without a tap, so a card asks
+   first and the invite waits: "Open in the GirGir app" (a real link, which
+   always works) or "Use the browser" (then the invite goes on here).
+   Returns true when the card is up. */
 function looksLikeAndroid() { return /Android/i.test(navigator.userAgent); }
-function openInAppOnAndroid(hash) {
-  if (window.GIRGIR_NATIVE || !looksLikeAndroid() || /[?&]app=0/.test(location.search)) return;
+function openInAppOnAndroid(hash, stay) {
+  if (window.GIRGIR_NATIVE || !looksLikeAndroid() || /[?&]app=0/.test(location.search)) return false;
   const m = /(E1[OA][DZP][A-Za-z0-9_-]{16,}|P1[A-Za-z0-9_-]{22}|H1[A-Za-z0-9_-]{22})(~[^#&?\s/]*)?(&f=1)?/.exec(String(hash || ''));
-  if (!m) return;
+  if (!m) return false;
   const back = location.origin + location.pathname + '?app=0' + hash;
   const intent = 'intent://invite/' + m[1] + (m[2] || '') + (m[3] || '') + '#Intent;scheme=girgir;package=app.girgir;' +
     'S.browser_fallback_url=' + encodeURIComponent(back) + ';end';
+  const who = m[2] ? cleanText(decodeURIComponent(m[2].slice(1).replace(/\+/g, ' '))).slice(0, 30) : '';
+  const wrap = document.createElement('div');
+  wrap.className = 'sheet ask-sheet open-app-sheet';
   const card = document.createElement('div');
-  card.className = 'open-app';
+  card.className = 'sheet-card';
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.innerHTML = '<div class="oa-ic" aria-hidden="true">\u{1F4F2}</div><h2 class="ask-title"></h2><p class="snd-hint"></p>';
+  card.querySelector('h2').textContent = who ? who + ' invited you' : 'You have a GirGir invite';
+  card.querySelector('p').textContent = 'Open it in the GirGir app, or carry on here in the browser.';
+  const row = document.createElement('div');
+  row.className = 'help-foot';
   const a = document.createElement('a');
-  a.className = 'btn primary small';
+  a.className = 'btn primary';
+  a.id = 'btnOpenAppA';
   a.href = intent;
-  a.textContent = 'Open in the Girgir app';
-  const x = document.createElement('button');
-  x.className = 'icon-btn';
-  x.setAttribute('aria-label', 'Stay in the browser');
-  x.textContent = '\u00d7';
-  x.onclick = () => card.remove();
-  card.append(a, x);
-  document.body.appendChild(card);
+  a.textContent = 'Open in the GirGir app';
+  const b = document.createElement('button');
+  b.className = 'btn';
+  b.id = 'btnStayWeb';
+  b.textContent = 'Use the browser';
+  b.onclick = () => { wrap.remove(); if (stay) stay(); };
+  row.append(a, b);
+  card.append(row);
+  /* No app yet (owner): download it straight from GirGir's releases. */
+  const get = document.createElement('a');
+  get.className = 'oa-get';
+  get.id = 'btnGetApp';
+  get.href = 'https://github.com/mottozo-gettingthere/girgir/releases/latest/download/Girgir.apk';
+  get.textContent = '\u2B07\uFE0F No app yet? Get GirGir for Android';
+  card.append(get);
+  wrap.append(card);
+  document.body.appendChild(wrap);
+  /* Try at once too: some browsers allow it straight from the message app. */
   try { location.href = intent; } catch (e) { /* the button is there */ }
+  return true;
 }
 
-function takeFromUrl(href) {
+function takeFromUrl(href, stayed) {
   let hash = '';
   try { hash = new URL(href).hash; } catch (e) { return; }
-  if (href === location.href) openInAppOnAndroid(hash);
+  if (href === location.href && !stayed && openInAppOnAndroid(hash, () => takeFromUrl(href, true))) return;
   if (houseInviteIn(hash)) {
     if (href === location.href) {
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
@@ -10856,7 +11232,10 @@ function groupVia(key, via) {
 async function groupLeave(key) {
   const g = groupsLoad().find(x => x.key === key);
   if (!g) return;
-  const ok = await askCard('Leave ' + (g.name || 'this group') + '?', 'You will need a new invite to come back. The others stay in it.', 'Leave', 'Keep it');
+  const fr = g.kind === 'friend';
+  const ok = fr
+    ? await askCard('Remove ' + friendName(g) + '?', 'Only on this phone. To talk again, one of you sends a new invite.', 'Remove', 'Keep')
+    : await askCard('Leave ' + (g.name || 'this group') + '?', 'You will need a new invite to come back. The others stay in it.', 'Leave', 'Keep it');
   if (!ok) return;
   const cur = houseLoad();
   if (cur && cur.key === key) {
@@ -10889,6 +11268,19 @@ function openGroupSheet(key) {
     color: GROUP_COLORS.includes(g.color) ? g.color || '' : (oldCol ? BAND_PAIRS[oldCol][0] : ''),
     tex: GROUP_TEX.includes(g.tex) ? g.tex : 'grid' };
   $('grpNameIn').value = g.name || '';
+  /* A friend is not a group (owner): its own title, Call and Remove. */
+  const fr = g.kind === 'friend';
+  const hd = sh.querySelector('.sheet-head h2');
+  if (hd) hd.textContent = fr ? friendName(g) : 'Group';
+  if ($('btnGroupLeave')) $('btnGroupLeave').textContent = fr ? 'Remove friend' : 'Leave this group';
+  sh.classList.toggle('is-friend', fr);
+  const cb = $('btnGrpCall');
+  if (cb) {
+    const cur = houseLoad();
+    cb.hidden = !!(house && cur && cur.key === key);
+    cb.textContent = fr ? '\u{1F4DE} Call ' + friendName(g) : '\u{1F4DE} Ring everyone';
+    cb.onclick = () => { sh.hidden = true; callFriend(key); };
+  }
   /* Internet or the Wi-Fi only: here, not on the start screen's rows
      (owner, 0.99 / 0.46). */
   const vt = $('grpViaTog');
@@ -11054,7 +11446,7 @@ function houseHere(to, lanOnly) {
   const h = houseLoad();
   if (!h || !house) return;
   houseSend(to || '*', { t: 'here', sess: house.sess, name: myName, house: h.name, houseAt: h.nameAt || 0, desc: h.desc || '', descAt: h.descAt || 0,
-    kind: h.kind === 'friend' ? 'friend' : '', ft: friendTag(), wk: h.kind === 'friend' ? wakeAddr() : '' }, lanOnly);
+    kind: h.kind === 'friend' ? 'friend' : '', ft: friendTag(), wk: wakeAddr() }, lanOnly);
 }
 
 /* The wake-up to ring (Android app, Firebase through the Worker). A friend
@@ -11089,12 +11481,18 @@ function wakeSync() {
   wakeSyncTimer = setTimeout(async () => {
     try {
       const list = [];
+      const cuts = [];
       for (const g of groupsLoad()) {
-        if (g.kind !== 'friend') continue;
-        const name = cleanName(g.peer || g.name) || 'A friend';
-        list.push({ tag: await wakeTag(g.key), name, to: wakeTargets(g).map(x => x.to) });
+        const fr = g.kind === 'friend';
+        const name = fr ? cleanName(g.peer || g.name) || 'A friend' : cleanHouseName(g.name || '') || 'Your group';
+        /* A group's Decline answers nobody: one person declining must not
+           stop the others' phones ringing. */
+        list.push({ tag: await wakeTag(g.key), name, to: fr ? wakeTargets(g).map(x => x.to) : [] });
+        if (fr && wakeTargets(g).length) cuts.push({ tag: list[list.length - 1].tag, name, at: g.usedAt || 0, color: g.color || '' });
       }
       window.girgirPush.setFriends(list);
+      /* Holding GirGir's icon: call the top three friends (owner). */
+      if (window.girgirPush.setShortcuts) window.girgirPush.setShortcuts(cuts.sort((a, b) => b.at - a.at).slice(0, 3));
     } catch (e) { /* not in the app */ }
   }, 400);
 }
@@ -11183,11 +11581,13 @@ async function houseNote(raw) {
     if (h.kind === 'friend') {
       if (cleanName(n.name)) h.name = h.peer = cleanName(n.name);
       if (/^[a-z0-9]{12}$/.test(String(n.ft || ''))) h.peerTag = String(n.ft);
-      if (wakeOk(n.wk)) {
-        h.wakes = h.wakes && typeof h.wakes === 'object' ? h.wakes : {};
-        h.wakes[from] = String(n.wk);
-        ringAskOnce(cleanName(n.name) || 'friends');
-      }
+    }
+    /* Friends and groups (owner, 2 December: ring a group) keep each
+       member's wake-up address. */
+    if (wakeOk(n.wk)) {
+      h.wakes = h.wakes && typeof h.wakes === 'object' ? h.wakes : {};
+      h.wakes[from] = String(n.wk);
+      ringAskOnce(h.kind === 'friend' ? cleanName(n.name) || 'friends' : (h.name || 'this group'));
     }
     if (h.kind !== 'friend' && n.house && (Number(n.houseAt) || 0) > (h.nameAt || 0)) {
       h.name = cleanHouseName(n.house);
@@ -11558,6 +11958,47 @@ async function friendInvite() {
   try { await navigator.clipboard.writeText(text + '\n' + url); pop('Link copied', 'Paste it into WhatsApp or any chat and send it.', 'ok'); }
   catch (e) { window.prompt('Copy this invite', url); }
 }
+/* What a held friend circle or group offers (owner, 2 December). */
+function ringPick(key, id) {
+  if (id === 'call') callFriend(key);
+  else if (id === 'ping') pingFriend(key);
+  else if (id === 'link') groupUse(key);
+  else if (id === 'text') {
+    const on = ev => {
+      if (!(ev.detail && ev.detail.up)) return;
+      document.removeEventListener('girgir:channel', on);
+      setTimeout(() => { if (typeof setCleanMode === 'function') setCleanMode('chat', 'picked'); }, 60);
+    };
+    const cur = houseLoad();
+    if (cur && cur.key === key && (house || channelUp)) { show('live'); setCleanMode('chat', 'picked'); return; }
+    document.addEventListener('girgir:channel', on);
+    groupUse(key);
+  } else openGroupSheet(key);
+}
+/* Making friends easier (owner): in a one-off call, a short card offers to
+   save the other person as a friend, once per invite; doing nothing = no. */
+var friendOfferDone = '';
+function friendOfferCheck() {
+  /* Only the phone that sent the invite asks; the other gets Accept. */
+  if (house || !channelUp || !pair || !pair.secret || pair.side !== 'O' || timedNow || friendOfferDone === pair.secret) return;
+  const d = [...document.querySelectorAll('#groupRow .pp:not(.me)')];
+  if (d.length !== 1) return;
+  const id = d[0].dataset.id, prof = profiles[id];
+  if (!prof || prof.fr !== 1 || !prof.ft || friendByTag(prof.ft) || friendAsked[id]) return;
+  friendOfferDone = pair.secret;
+  const who = cleanName(peerName) || 'them';
+  timedCard('Save ' + who + ' as a friend?', 'Then you can call them any time, even when GirGir is closed.',
+    [{ label: 'Add friend', value: 'yes', primary: true }, { label: 'Not now', value: 'no' }], 9000, 'no', true)
+    .then(v => {
+      if (v !== 'yes') return;
+      if (sendToCircle(id, { t: 'frq', name: myName, ft: friendTag() })) { friendAsked[id] = Date.now(); toast('Asked ' + who, 2200); }
+    });
+}
+document.addEventListener('girgir:channel', ev => {
+  if (!(ev.detail && ev.detail.up)) return;
+  setTimeout(friendOfferCheck, 15000);
+  setTimeout(friendOfferCheck, 45000);
+});
 function renderFriends() {
   const box = $('friendsBox'), row = $('friendsRow');
   if (!box || !row) return;
@@ -11576,18 +12017,26 @@ function renderFriends() {
     const lab = document.createElement('span');
     lab.className = 'fr-name';
     lab.textContent = name;
+    /* 📞 when their phone can be rung; grey until linked once (owner). */
+    const can = wakeTargets(g).length > 0;
+    const ring = document.createElement('span');
+    ring.className = 'fr-ring' + (can ? '' : ' off');
+    ring.textContent = '\u{1F4DE}';
+    ring.title = can ? 'Rings their phone' : 'Link once to enable ringing';
+    face.append(ring);
     b.append(face, lab);
-    b.setAttribute('aria-label', 'Talk with ' + name + '. Hold to call or ping');
+    b.setAttribute('aria-label', (can ? 'Call ' + name : name + ': link once to enable ringing. Tap to link up') + '. Hold for ping, text or more');
     holdPick(b, {
       label: name,
       current: () => '',
       items: () => [
-        { id: 'call', face: '\u{1F4DE}', name: 'Call' },
         { id: 'ping', face: '\u{1F514}', name: 'Ping' },
+        { id: 'text', face: '\u{1F4AC}', name: 'Text' },
+        { id: 'link', face: '\u{1F517}', name: 'Link quietly' },
         { id: 'more', face: '\u22EF', name: 'More' }
       ],
-      tap: () => groupUse(g.key),
-      pick: id => { if (id === 'call') callFriend(g.key); else if (id === 'ping') pingFriend(g.key); else openGroupSheet(g.key); }
+      tap: () => callFriend(g.key),
+      pick: id => ringPick(g.key, id)
     });
     row.append(b);
   });
@@ -11646,6 +12095,8 @@ async function wakeSend(g, k, id) {
   return ok;
 }
 function friendByKey(key) { return friendsLoad().find(g => g.key === key) || null; }
+function ringByKey(key) { return groupsLoad().find(g => g.key === key) || null; }
+function ringName(g) { return g.kind === 'friend' ? friendName(g) : (g.name || 'your group'); }
 let answerFree = false, answerPrev = null;
 function answerCall(key) {
   answerFree = true;
@@ -11664,7 +12115,7 @@ document.addEventListener('girgir:channel', ev => {
   }
 });
 async function friendByWakeTag(tag) {
-  for (const g of friendsLoad()) if (await wakeTag(g.key) === tag) return g;
+  for (const g of groupsLoad()) if (await wakeTag(g.key) === tag) return g;
   return null;
 }
 function friendLinked(key) {
@@ -11678,19 +12129,20 @@ function ringOutEnd(why) {
   clearTimeout(r.timer);
   clearInterval(r.poll);
   if (timedNow === r.card) timedNow.done('_');
-  if (why !== 'answered' && why !== 'declined') wakeSend(friendByKey(r.key), 'cancel', r.id);
+  if (why !== 'answered' && why !== 'declined') wakeSend(ringByKey(r.key), 'cancel', r.id);
   glog('call', 'out ' + why);
 }
 async function callFriend(key) {
-  const g = friendByKey(key);
+  const g = ringByKey(key);
   if (!g) return;
-  const name = friendName(g);
+  const name = ringName(g);
   if (friendLinked(key)) { show('live'); return; }
   if (ringOut) ringOutEnd('replaced');
   if (!wakeTargets(g).length) {
-    /* No wake-up address yet (they have not linked from the app since). */
+    /* No wake-up address yet (not invited yet, or not linked from the app
+       since): open the call and wait for them there (owner). */
     groupUse(key);
-    toast(name + ' needs the GirGir app to ring. Linking up instead', 3500);
+    toast((g.kind === 'friend' ? name + ' can\u2019t be rung yet' : 'Nobody in ' + name + ' can be rung yet') + ': waiting here for them', 3500);
     return;
   }
   const id = Math.random().toString(36).slice(2, 12);
@@ -11705,7 +12157,7 @@ async function callFriend(key) {
   }
   r.poll = setInterval(() => { if (ringOut === r && friendLinked(key)) ringOutEnd('answered'); }, 1000);
   r.timer = setTimeout(() => { if (ringOut === r) noAnswer(r); }, RING_MS);
-  const p = timedCard('Calling ' + name + '\u2026', 'Ringing their phone', [{ label: 'Cancel', value: 'cancel' }], RING_MS, '_', true);
+  const p = timedCard('Calling ' + name + '\u2026', g.kind === 'friend' ? 'Ringing their phone' : 'Ringing everyone\u2019s phone', [{ label: 'Cancel', value: 'cancel' }], RING_MS, '_', true);
   r.card = timedNow;
   p.then(v => { if (v === 'cancel' && ringOut === r) { ringOutEnd('cancelled'); hangUp(); } });
 }
@@ -11713,13 +12165,13 @@ function noAnswer(r) {
   ringOutEnd('no answer');
   if (friendLinked(r.key)) return;
   hangUp();
-  timedCard('No answer', r.name + ' did not pick up', [{ label: 'Call again', value: 'again', primary: true }, { label: 'OK', value: 'ok' }], 8000, 'ok', true)
+  timedCard('No answer', (ringByKey(r.key) && ringByKey(r.key).kind !== 'friend' ? 'Nobody in ' + r.name : r.name) + ' did not pick up', [{ label: 'Call again', value: 'again', primary: true }, { label: 'OK', value: 'ok' }], 8000, 'ok', true)
     .then(v => { if (v === 'again') callFriend(r.key); });
 }
 async function pingFriend(key) {
-  const g = friendByKey(key);
+  const g = ringByKey(key);
   if (!g) return;
-  const name = friendName(g);
+  const name = ringName(g);
   if (!wakeTargets(g).length) { toast(name + ' needs the GirGir app for pings', 3000); return; }
   const n = await wakeSend(g, 'ping', Math.random().toString(36).slice(2, 12));
   toast(n ? '\u{1F514} Pinged ' + name : 'Could not reach ' + name, 2200);
@@ -11731,7 +12183,9 @@ window.addEventListener('girgir:push', async ev => {
   const m = ev.detail || {};
   const g = await friendByWakeTag(String(m.t || ''));
   if (!g) return;
-  const name = friendName(g);
+  const name = ringName(g);
+  /* A home-screen shortcut (hold GirGir's icon): call them. */
+  if (m.k === 'dial') { glog('call', 'shortcut'); callFriend(g.key); return; }
   const age = Date.now() - (Number(m.at) || Date.now());
   if (m.k === 'cancel') {
     if (ringIn && ringIn.id === m.id) {
@@ -11741,7 +12195,7 @@ window.addEventListener('girgir:push', async ev => {
       if (!friendLinked(g.key)) toast('Missed call from ' + name, 4000);
     }
     /* They declined this phone's call. */
-    if (ringOut && ringOut.id === m.id && ringOut.key === g.key) {
+    if (ringOut && ringOut.id === m.id && ringOut.key === g.key && g.kind === 'friend') {
       const r = ringOut;
       ringOutEnd('declined');
       if (!friendLinked(r.key)) { hangUp(); toast(name + ' can\u2019t talk now', 3500); }
@@ -11771,7 +12225,7 @@ window.addEventListener('girgir:push', async ev => {
     answerCall(g.key);
   } else if (v === 'no') {
     glog('call', 'in declined');
-    wakeSend(g, 'cancel', me.id);
+    if (g.kind === 'friend') wakeSend(g, 'cancel', me.id);
   }
 });
 /* End while still ringing out counts as Cancel. */
@@ -11860,11 +12314,18 @@ const LASTCALL_MS = 24 * 3600 * 1000;
 function lastCallLoad() {
   try {
     const c = JSON.parse(localStorage.getItem(LASTCALL_KEY) || 'null');
+    if (c && c.fk && friendByKey(c.fk) && Date.now() - c.at < LASTCALL_MS) return c;
     if (c && typeof c.code === 'string' && PAIR_RE.test(c.code) && (c.side === 'O' || c.side === 'A') && Date.now() - c.at < LASTCALL_MS) return c;
   } catch (e) {}
   return null;
 }
 function lastCallKeep() {
+  /* A friend's call: the row offers Call (owner). */
+  const hh = house && houseLoad();
+  if (hh && hh.kind === 'friend') {
+    if (joinedExtras().length) try { localStorage.setItem(LASTCALL_KEY, JSON.stringify({ fk: hh.key, name: friendName(hh), at: Date.now() })); } catch (e) {}
+    return;
+  }
   if (house || !pair || !pair.secret || pair.closed) return;
   const old = lastCallLoad();
   const code = PAIR_TAG + pair.secret;
@@ -11901,8 +12362,8 @@ function renderLastCall() {
   const ic = mk('span', 'grp-ic lc-ic', (c.name || '?').slice(0, 1).toUpperCase());
   const txt = mk('span', 'grp-txt');
   txt.append(mk('b', null, c.name ? 'Last call: ' + c.name : 'Your last call'), mk('small', null, lastCallAgo(c.at)));
-  const go = mk('button', 'btn small primary', 'Rejoin');
-  go.onclick = lastCallRejoin;
+  const go = mk('button', 'btn small primary', c.fk ? '\u{1F4DE} Call' : 'Rejoin');
+  go.onclick = c.fk ? () => callFriend(c.fk) : lastCallRejoin;
   const x = mk('button', 'grp-more', '\u00d7');
   x.setAttribute('aria-label', 'Forget the last call');
   x.onclick = lastCallForget;
@@ -11936,7 +12397,19 @@ function renderGroups() {
     sw.onclick = () => groupVia(g.key, wifiOnly ? 'net' : 'wifi');
     const inCall = h && h.key === g.key && (house || channelUp);
     const go = mk('button', 'btn small ' + (inCall ? '' : 'primary'), inCall ? 'In call' : 'Link up');
-    go.onclick = () => groupUse(g.key);
+    if (inCall) go.onclick = () => groupUse(g.key);
+    else holdPick(go, {
+      label: g.name || 'Group',
+      current: () => '',
+      items: () => [
+        { id: 'call', face: '\u{1F4DE}', name: 'Ring everyone' },
+        { id: 'ping', face: '\u{1F514}', name: 'Ping' },
+        { id: 'text', face: '\u{1F4AC}', name: 'Text' },
+        { id: 'more', face: '\u22EF', name: 'More' }
+      ],
+      tap: () => groupUse(g.key),
+      pick: id => ringPick(g.key, id)
+    });
     const more = mk('button', 'grp-more', '\u22EF');
     more.setAttribute('aria-label', (g.name || 'This group') + ': name, picture, colour, leave');
     more.onclick = () => openGroupSheet(g.key);

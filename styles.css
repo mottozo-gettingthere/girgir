@@ -3632,3 +3632,107 @@ body:has(#viewLive.clean:not([hidden])) .toast { top: calc(env(safe-area-inset-t
   border: 2px solid var(--c); background: radial-gradient(circle at 40% 30%, #1b2a2d, #0a1012 70%); box-shadow: 0 0 26px color-mix(in srgb, var(--c) 45%, transparent); }
 .ma-hub span { font: 700 10px/1 var(--mono); letter-spacing: 0.12em; color: #c9d6d4; }
 .ma-hub i { width: 30px; height: 4px; border-radius: 3px; background: var(--c); box-shadow: 0 0 10px var(--c); }
+
+/* Effects live under Call (owner, 2 December): swipe down on the centre
+   button or the call picture; the centre says FX in the effects' colour. */
+.cd-nav.fx { --mc: #ff8a4c !important; border-color: #ff8a4c; }
+.cd-nav.fx .cd-core { background: #ff8a4c; box-shadow: 0 0 10px #ff8a4c; }
+.fx-note { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: #1a120b; border: 1px solid #4a2f1a; color: #f0c9ad; font: 500 12px/1.3 var(--sans); }
+.fx-note span { flex: 1 1 auto; }
+.fx-note button { flex: none; height: 30px; padding: 0 12px; border-radius: 15px; border: 0; background: #ff8a4c; color: #1f0d03; font: 700 11px/1 var(--mono); letter-spacing: .06em; cursor: pointer; }
+.cd-marks i { transform: rotate(calc(-76deg + var(--m) * var(--st, 25.3deg))) translateY(-44px); }
+@media (max-width: 340px) { .cd-marks i { transform: rotate(calc(-76deg + var(--m) * var(--st, 25.3deg))) translateY(-35px); } }
+
+/* Each line turns flat under its word: the word sits on a short bar whose
+   middle the line meets (owner). */
+.mode-arc .ma-it { transform: translate(-50%, -100%); transform-origin: 50% 100%; padding: 10px 6px 0; display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
+.mode-arc .ma-it span { order: 0; text-align: center; padding: 0 4px; }
+.mode-arc .ma-it i, .mode-arc .ma-it[data-id="call"] i {
+  display: block; order: 1; width: auto; height: 3px; border-radius: 2px; margin: 0 -2px -1.5px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, transparent), var(--c) 50%, color-mix(in srgb, var(--c) 30%, transparent));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--c) 60%, transparent);
+}
+.mode-arc .ma-it.cur i { height: 4px; box-shadow: 0 0 12px var(--c); }
+.mode-arc .ma-it.hot i { height: 5px; box-shadow: 0 0 20px var(--c); }
+.mode-arc .ma-it.hot, .mode-arc .ma-it:focus-visible { transform: translate(-50%, -100%) scale(1.15); }
+#viewLive.clean[data-cmode="call"] .stage, #viewLive.clean[data-cmode="call"] .stage * { touch-action: none; }
+
+/* ---- Half rings (owner, 2 December: dial B) ----
+   Slices hugging the held button, the mode you are on left out; Settings
+   has its own ring. Nothing selects text on a long press any more (the
+   phone's text cursor and magnifier came up on held buttons). */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable="true"], .st-msg, .st-msg * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.mode-arc.ring .ma-svg { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.ma-sl { pointer-events: visiblePainted; cursor: pointer; transform-box: view-box; animation: slIn .22s cubic-bezier(.2, .9, .3, 1.25) backwards; }
+.ma-sl path { fill: var(--c); fill-opacity: .13; stroke: var(--c); stroke-width: 1.6; stroke-linejoin: round; transition: fill-opacity .12s; }
+.ma-sl text { font: 700 10.5px/1 var(--mono); letter-spacing: .1em; fill: #dbe8e6; text-anchor: middle; pointer-events: none; }
+.ma-sl .ma-ic { font: 16px/1 system-ui, sans-serif; letter-spacing: 0; }
+.ma-sl.hot path { fill-opacity: .45; stroke-width: 3; filter: drop-shadow(0 0 10px var(--c)); }
+.ma-sl.hot text { fill: #fff; }
+@keyframes slIn { from { opacity: 0; transform: scale(.55); } }
+@media (prefers-reduced-motion: reduce) { .ma-sl { animation: none; } }
+
+/* Share and Settings hug the centre button, cut round where it sits. */
+.cd-bar { justify-content: flex-start; }
+#cdEnd { margin-right: auto; }
+#cdTalk { margin-left: auto; }
+body.lefty #cdEnd { margin-right: 0; margin-left: auto; }
+body.lefty #cdTalk { margin-left: 0; margin-right: auto; }
+.cd-bar .cd-navwrap { margin: 0 -10px; z-index: 1; }
+#cdShare, #cdSet {
+  --bx: -200px; --by: 27px; --br: 0px; width: 54px; height: 54px; border: 0;
+  background: radial-gradient(circle at var(--bx) var(--by), transparent var(--br), #2c4448 calc(var(--br) + .6px), #2c4448 calc(var(--br) + 1.6px), transparent calc(var(--br) + 2.2px)), #0f1619;
+  box-shadow: inset 0 0 0 1px #22363b;
+  -webkit-mask: radial-gradient(circle at var(--bx) var(--by), transparent var(--br), #000 calc(var(--br) + .6px));
+  mask: radial-gradient(circle at var(--bx) var(--by), transparent var(--br), #000 calc(var(--br) + .6px));
+}
+#cdShare svg, #cdSet svg { transform: translateX(var(--ix, 0)); }
+@media (max-width: 360px) { #cdShare, #cdSet { width: 48px; height: 48px; } }
+@media (max-width: 340px) { #cdShare, #cdSet { width: 42px; height: 42px; } }
+
+/* Ring slices: round corners, an icon inside, the word curved outside. */
+.ma-svg { shape-rendering: geometricPrecision; }
+.ma-sl path { stroke-width: 1.4; }
+.ma-sl .ma-ic { font: 19px/1 system-ui, sans-serif; text-anchor: middle; fill: #fff; }
+.ma-sl .ma-word { font: 700 10px/1 var(--mono); letter-spacing: .14em; fill: var(--c); text-anchor: middle; paint-order: stroke; stroke: #05080a; stroke-width: 3px; }
+.ma-sl.hot .ma-word { fill: #fff; font-size: 11.5px; }
+.ma-sl.hot .ma-ic { font-size: 22px; }
+.ma-sl path.ma-rim { fill: none; stroke: none; }
+/* Slim timed cards on phones: the words get the full width, the buttons go
+   underneath (a long "Save Bob as a friend?" was squeezed to one word a line). */
+@media (max-width: 440px) {
+  .timed-sheet.tc-slim .sheet-card { grid-template-columns: 1fr 1fr; row-gap: 8px; }
+  .timed-sheet.tc-slim .ask-title, .timed-sheet.tc-slim .snd-hint { grid-column: 1 / -1; }
+  .timed-sheet.tc-slim .help-foot .btn { grid-row: 3; }
+}
+
+/* ---- Settings as fusen (owner, 2 December): index tabs from the screen's
+   edge, low above the bar; the chosen tab's page opens just above the bar. */
+.mode-arc.fusen { background: rgba(3, 5, 7, .74); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+.fz-tab { position: absolute; right: 0; height: 36px; width: 124px; border: 0; padding: 0 12px; border-radius: 10px 0 0 10px; display: flex; align-items: center; gap: 8px; font: 700 11px/1 var(--mono); letter-spacing: .12em; color: #071012; background: var(--c); opacity: .84; box-shadow: -4px 4px 12px #0008; animation: fzIn .2s ease-out backwards; transition: width .12s, opacity .12s; cursor: pointer; }
+.fz-tab::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 28px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .25)); pointer-events: none; }
+.fz-tab span { font-size: 15px; }
+.fz-tab.hot { width: 156px; opacity: 1; box-shadow: -6px 6px 18px #000a, 0 0 16px var(--c); }
+.fz-left .fz-tab { right: auto; left: 0; border-radius: 0 10px 10px 0; flex-direction: row-reverse; animation-name: fzInL; }
+.fz-left .fz-tab::after { right: auto; left: 0; transform: scaleX(-1); }
+@keyframes fzIn { from { transform: translateX(40px); opacity: 0; } }
+@keyframes fzInL { from { transform: translateX(-40px); opacity: 0; } }
+.fz-page { position: absolute; left: 12px; right: 0; overflow: auto; padding: 12px 14px 14px; border-radius: 14px 0 0 14px; border: 1.5px solid var(--c); border-right: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 20%, #0b1214), #0b1214 75%); box-shadow: 0 -8px 30px #000a; animation: fzIn .2s ease-out; }
+.fz-left .fz-page { left: 0; right: 12px; border-radius: 0 14px 14px 0; border-right: 1.5px solid var(--c); border-left: 0; animation-name: fzInL; }
+.fz-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.fz-head span { font-size: 17px; }
+.fz-head b { font: 700 12px/1 var(--mono); letter-spacing: .14em; color: var(--c); }
+.fz-sw { margin-left: auto; display: flex; gap: 4px; }
+.fz-sw button { width: 30px; height: 26px; padding: 0; border: 0; border-radius: 7px; background: var(--c); opacity: .38; font-size: 13px; cursor: pointer; }
+.fz-sw button.on { opacity: 1; }
+.fz-sub { margin: 12px 0 8px; font: 700 10px/1 var(--mono); letter-spacing: .14em; color: #8aa19e; }
+.fz-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.fz-chip { padding: 10px 11px; border-radius: 10px; border: 1.5px solid var(--c); background: #0c1416; color: #e6efed; font: 700 11px/1 var(--mono); letter-spacing: .04em; cursor: pointer; }
+.fz-chip.cur { background: var(--c); color: #071012; }
+.fz-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.fz-row span { width: 72px; flex: none; font: 700 10px/1 var(--mono); letter-spacing: .12em; color: #8aa19e; }
+.fz-row input { flex: 1; accent-color: var(--c); }
+.fz-row i { width: 30px; text-align: right; font: 700 11px/1 var(--mono); font-style: normal; color: #e6efed; }
+.fz-note { margin: 0 0 8px; font-size: 12px; color: #ffb020; }
+@media (prefers-reduced-motion: reduce) { .fz-tab, .fz-page { animation: none; } }

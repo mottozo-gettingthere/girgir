@@ -231,14 +231,45 @@
     });
   }
 
+  /* Invite links open in the browser on Android 12+ until GirGir's link is
+     turned on in Android's "Open by default" (they are not verified App
+     Links). When an invite reached the app through the browser's hand-over
+     (a girgir:// link), the start screen offers once to turn it on
+     (girgir-links-want, then girgir-links-asked); Settings has it too. */
+  const LINKS_ASKED = 'girgir-links-asked', LINKS_WANT = 'girgir-links-want';
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const linksNote = url => { if (android && /^girgir:/i.test(String(url || '')) && !lsGet(LINKS_ASKED)) lsSet(LINKS_WANT, '1'); };
+  let linksTimer = 0;
+  const linksOffer = () => {
+    if (!android || !inCell || lsGet(LINKS_ASKED) || lsGet(LINKS_WANT) !== '1') return;
+    if (linksTimer) return;
+    linksTimer = setInterval(() => {
+      if (lsGet(LINKS_ASKED)) { clearInterval(linksTimer); return; }
+      if (document.hidden || !window.girgirTimed || document.body.dataset.view !== 'setup') return;
+      if (document.querySelector('.sheet:not([hidden])')) return;
+      clearInterval(linksTimer);
+      call('Updater', 'links').then(r => {
+        lsSet(LINKS_ASKED, '1');
+        if (!r || !r.can || r.on) return;
+        window.girgirTimed('Open invites straight in GirGir?',
+          'That invite opened in the browser first. Turn on GirGir\u2019s link and the next one opens here: on the next screen tap Add link, tick it, then Add.',
+          [{ label: 'Show me', value: 'yes', primary: true }, { label: 'Not now', value: 'no' }], 10000, 'no')
+          .then(v => { if (v === 'yes') call('Updater', 'openLinks').catch(() => {}); });
+      }).catch(() => {});
+    }, 4000);
+  };
+  if (android && inCell) call('App', 'getLaunchUrl').then(r => { linksNote(r && r.url); linksOffer(); }, () => linksOffer());
+
   /* A link opened while the app is running. */
   const route = url => {
+    linksNote(url);
     const h = codeHash(url);
     if (!h) return;
     if (inCell && window.girgirTakeUrl) window.girgirTakeUrl(location.href.split('#')[0] + h);
     else if (!up) location.href = cellUrl + h;
   };
-  try { cap.addListener('App', 'appUrlOpen', d => route(d && d.url)); } catch (e) {}
+  try { cap.addListener('App', 'appUrlOpen', d => { route(d && d.url); linksOffer(); }); } catch (e) {}
 
   /* Android's back button: one step back in the page (a pop-up, settings,
      a screen such as How to or Join); with nowhere to go back to, the app
@@ -321,6 +352,7 @@
     const pick = url => {
       if (picked) { route(url); return; }
       picked = true;
+      linksNote(url);
       if (hasCode(url)) location.replace(cellUrl + hashOf(url));
       /* A household links up with or without internet (on Android, over
          the Wi-Fi when there is none), so with one the app opens on it. */
@@ -428,6 +460,10 @@
       '<button class="sw" id="togEar" aria-pressed="true"><span class="sw-text">' +
       '<b>\u{1F442} Raise to ear</b><span>In a call, hold the phone to your ear: the sound moves to the earpiece and the screen goes dark. Move it away and it plays out loud again. Not with a headset or Bluetooth.</span>' +
       '<i id="earNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>' +
+      '<div class="ptt-key" id="linksRow"><span class="sw-text"><b>\u{1F517} Open invites in GirGir</b>' +
+      '<span>Invite links open straight in the app, not the browser. Android: Add link, tick it, Add.</span>' +
+      '<i id="linksNote"></i></span>' +
+      '<button class="btn small" id="btnLinks">Set</button></div>' +
       '<button class="sw" id="togBeta" aria-pressed="false"><span class="sw-text">' +
       '<b>\u{1F9EA} Beta updates</b><span>Get new GirGir builds before everyone else, to try them early. They may have bugs. Off: only stable updates.</span>' +
       '<i id="betaNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>';
@@ -490,6 +526,17 @@
       };
       call('AudioRoute', 'ear', { on: earWanted() }).then(paintEar, () => paintEar());
     }
+    const lRow = box.querySelector('#linksRow'), lNote = box.querySelector('#linksNote'), lBtn = box.querySelector('#btnLinks');
+    if (lRow) {
+      const paintLinks = () => call('Updater', 'links').then(r => {
+        if (!r || !r.can) { lRow.hidden = true; return; }
+        lNote.textContent = r.on ? '\u2713 On' : 'Off: invites open in the browser';
+        lBtn.textContent = r.on ? 'Change' : 'Turn on';
+      }).catch(() => { lRow.hidden = true; });
+      lBtn.onclick = () => { lsSet(LINKS_ASKED, '1'); call('Updater', 'openLinks').catch(() => {}); };
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) paintLinks(); });
+      paintLinks();
+    }
     const bt = box.querySelector('#togBeta'), btNote = box.querySelector('#betaNote');
     if (bt) {
       const paintBeta = () => { bt.setAttribute('aria-pressed', String(betaOn())); btNote.textContent = betaOn() ? 'On: beta builds are offered too' : ''; };
@@ -541,12 +588,41 @@
       try { localStorage.setItem('girgir-push-token', tok); } catch (e) {}
       window.dispatchEvent(new CustomEvent('girgir:pushtoken', { detail: { token: tok } }));
     };
-    const fire = m => { if (m && m.k) window.dispatchEvent(new CustomEvent('girgir:push', { detail: m })); };
+    /* Calls are handled by the Internet page. On the No internet page, an
+       answered call, a shortcut, or a ring while no call is up moves to it,
+       carrying the wake-up (girgir-push-hand, read there within a minute). */
+    const HAND = 'girgir-push-hand';
+    const onCell = /\/cell\//.test(location.pathname);
+    const fire = m => {
+      if (!m || !m.k) return;
+      if (!onCell && (m.k === 'ring' || m.k === 'dial')) {
+        const busy = document.body && document.body.dataset.view === 'live';
+        if (m.opened || !busy) {
+          try { localStorage.setItem(HAND, JSON.stringify(Object.assign({}, m, { handAt: Date.now() }))); } catch (e) {}
+          location.href = 'cell/index.html';
+          return;
+        }
+      }
+      window.dispatchEvent(new CustomEvent('girgir:push', { detail: m }));
+    };
+    if (onCell) {
+      try {
+        const h = JSON.parse(localStorage.getItem(HAND) || 'null');
+        localStorage.removeItem(HAND);
+        if (h && Date.now() - (h.handAt || 0) < 60000) {
+          const go = () => setTimeout(() => window.dispatchEvent(new CustomEvent('girgir:push', { detail: h })), 900);
+          if (document.readyState === 'complete') go(); else window.addEventListener('load', go);
+        }
+      } catch (e) {}
+    }
     window.girgirPush = {
       token: () => { try { return localStorage.getItem('girgir-push-token') || ''; } catch (e) { return ''; } },
       setFriends: list => Push.setFriends({ list: list || [] }).catch(() => {}),
+      setShortcuts: list => (Push.setShortcuts ? Push.setShortcuts({ list: list || [] }).catch(() => {}) : null),
       state: () => Push.state().then(r => r.notify, () => 'denied'),
-      ask: () => Push.ask().then(r => r.notify, () => 'denied')
+      ask: () => Push.ask().then(r => r.notify, () => 'denied'),
+      /* Android's notification settings: 'app' or 'ring' (the ringtone). */
+      settings: kind => (Push.settings ? Push.settings({ kind: kind || 'app' }) : Promise.reject(new Error('old app')))
     };
     Push.addListener('token', r => tell(r && r.token));
     Push.addListener('message', fire);
