@@ -9884,7 +9884,7 @@ function playInstrument(kind, n, who, me, semi, opt) {
   const k = PING_KINDS.find(x => x.id === kind);
   if (!k || k.id === 'ping') return null;
   n = Math.max(0, Math.min(5, n | 0));
-  if (me && loopRec && !(opt && opt.at)) loopRecEv({ k: 'i', kind, n, s: semi });
+  if (me && loopRec && !(opt && opt.at)) loopRecEv({ k: 'i', kind, n, s: semi, v: opt && opt.vel, pm: opt && opt.mute ? 1 : 0 });
   if (who !== undefined && typeof stageNote === 'function') stageNote(kind, n, who, me);
   if (speakerOff || phoneBusy) return null;
   const ctx = audio();
@@ -10312,7 +10312,7 @@ function musPlaySnd(h, at) {
   src.onended = () => { try { g.disconnect(); } catch (e) {} };
 }
 function musSound(s, at) {
-  if (s.k === 'i') playInstrument(s.kind, s.n, undefined, false, s.s, { at });
+  if (s.k === 'i') playInstrument(s.kind, s.n, undefined, false, s.s, { at, vel: s.v || 1, mute: !!s.pm });
   else if (s.k === 'f') funPlay(s.id, at);
   else if (s.k === 'm') musPlaySnd(s.h, at);
 }
@@ -10321,6 +10321,8 @@ function musCleanSrc(s) {
   if (s.k === 'i' && typeof s.kind === 'string' && s.kind !== 'ping' && PING_KINDS.some(k => k.id === s.kind)) {
     const o = { k: 'i', kind: s.kind, n: Math.max(0, Math.min(5, s.n | 0)) };
     if (typeof s.s === 'number' && isFinite(s.s)) o.s = Math.max(-24, Math.min(36, s.s));
+    if (typeof s.v === 'number' && isFinite(s.v) && s.v !== 1) o.v = Math.round(Math.max(0.25, Math.min(1.5, s.v)) * 100) / 100;
+    if (s.pm) o.pm = 1;
     return o;
   }
   if (s.k === 'f' && FUN_SOUNDS.some(f => f.id === s.id)) return { k: 'f', id: s.id };
