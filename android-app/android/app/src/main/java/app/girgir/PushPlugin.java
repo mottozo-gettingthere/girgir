@@ -221,6 +221,31 @@ public class PushPlugin extends Plugin {
         requestPermissionForAlias("notify", call, "asked");
     }
 
+    /**
+     * Android's own settings for GirGir's notifications: kind "app" (all of
+     * them) or "ring" (the incoming-call channel, where the ringtone is
+     * chosen; created first if it does not exist yet).
+     */
+    @PluginMethod
+    public void settings(PluginCall call) {
+        String kind = call.getString("kind", "app");
+        android.content.Context c = getContext();
+        Intent i;
+        if (Build.VERSION.SDK_INT >= 26 && "ring".equals(kind)) {
+            Ringer.channel((android.app.NotificationManager) c.getSystemService(android.content.Context.NOTIFICATION_SERVICE));
+            i = new Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.getPackageName())
+                .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, Ringer.CH_CALL);
+        } else if (Build.VERSION.SDK_INT >= 26) {
+            i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.getPackageName());
+        } else {
+            i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + c.getPackageName()));
+        }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { c.startActivity(i); call.resolve(); } catch (Exception e) { call.reject("No settings screen"); }
+    }
+
     @PermissionCallback
     private void asked(PluginCall call) {
         call.resolve(notifyState());

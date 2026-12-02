@@ -3656,3 +3656,37 @@ body:has(#viewLive.clean:not([hidden])) .toast { top: calc(env(safe-area-inset-t
 .mode-arc .ma-it.hot i { height: 5px; box-shadow: 0 0 20px var(--c); }
 .mode-arc .ma-it.hot, .mode-arc .ma-it:focus-visible { transform: translate(-50%, -100%) scale(1.15); }
 #viewLive.clean[data-cmode="call"] .stage, #viewLive.clean[data-cmode="call"] .stage * { touch-action: none; }
+
+/* ---- Half rings (owner, 2 December: dial B) ----
+   Slices hugging the held button, the mode you are on left out; Settings
+   has its own ring. Nothing selects text on a long press any more (the
+   phone's text cursor and magnifier came up on held buttons). */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable="true"], .st-msg, .st-msg * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.mode-arc.ring .ma-svg { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.ma-sl { pointer-events: visiblePainted; cursor: pointer; transform-box: view-box; animation: slIn .22s cubic-bezier(.2, .9, .3, 1.25) backwards; }
+.ma-sl path { fill: var(--c); fill-opacity: .13; stroke: var(--c); stroke-width: 1.6; stroke-linejoin: round; transition: fill-opacity .12s; }
+.ma-sl text { font: 700 10.5px/1 var(--mono); letter-spacing: .1em; fill: #dbe8e6; text-anchor: middle; pointer-events: none; }
+.ma-sl .ma-ic { font: 16px/1 system-ui, sans-serif; letter-spacing: 0; }
+.ma-sl.hot path { fill-opacity: .45; stroke-width: 3; filter: drop-shadow(0 0 10px var(--c)); }
+.ma-sl.hot text { fill: #fff; }
+@keyframes slIn { from { opacity: 0; transform: scale(.55); } }
+@media (prefers-reduced-motion: reduce) { .ma-sl { animation: none; } }
+
+/* Share and Settings hug the centre button, cut round where it sits. */
+.cd-bar { justify-content: flex-start; }
+#cdEnd { margin-right: auto; }
+#cdTalk { margin-left: auto; }
+body.lefty #cdEnd { margin-right: 0; margin-left: auto; }
+body.lefty #cdTalk { margin-left: 0; margin-right: auto; }
+.cd-bar .cd-navwrap { margin: 0 -10px; z-index: 1; }
+#cdShare, #cdSet {
+  --bx: -200px; --by: 27px; --br: 0px; width: 54px; height: 54px; border: 0;
+  background: radial-gradient(circle at var(--bx) var(--by), transparent var(--br), #2c4448 calc(var(--br) + .6px), #2c4448 calc(var(--br) + 1.6px), transparent calc(var(--br) + 2.2px)), #0f1619;
+  box-shadow: inset 0 0 0 1px #22363b;
+  -webkit-mask: radial-gradient(circle at var(--bx) var(--by), transparent var(--br), #000 calc(var(--br) + .6px));
+  mask: radial-gradient(circle at var(--bx) var(--by), transparent var(--br), #000 calc(var(--br) + .6px));
+}
+#cdShare svg, #cdSet svg { transform: translateX(var(--ix, 0)); }
+@media (max-width: 360px) { #cdShare, #cdSet { width: 48px; height: 48px; } }
+@media (max-width: 340px) { #cdShare, #cdSet { width: 42px; height: 42px; } }

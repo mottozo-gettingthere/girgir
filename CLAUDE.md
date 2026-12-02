@@ -471,6 +471,41 @@ Rules between them:
   `girgir-links-asked`, both in `SHARED_KEEP_KEYS`); Settings has
   "🔗 Open invites in GirGir" (Turn on / ✓ On). Note the HTML already has an
   iOS `#btnOpenApp`; the Android card's button is `#btnOpenAppA`.
+- **Dial B, Settings ring, notched keys, invite App Links (owner, 2 December;
+  not released; compiles).**
+  - Nothing selects text on a long press (`body` user-select none; inputs and
+    chat messages `.st-msg` still can): held buttons brought up the phone's
+    text cursor and magnifier.
+  - The centre button's ring is the prototype's "B Half ring"
+    (`ringOpen(o)`, SVG slices `.ma-sl` hugging the button, -162° to -18°;
+    `arcAim` picks the slice under the finger or by direction once 22 px
+    off the centre; `dialPick`, `ringHot`). The mode you are on is left out
+    (Call stays while the effects are open); all six on the full tools.
+  - Settings: hold (`ringHold`, `setRingOpen`) = OUTPUT (a second ring of
+    the "Plays through" routes, else Sound) · VOLUME (Sound) · ALERTS
+    (Android's notification settings: `girgirPush.settings('app')` →
+    `Push.settings`; website: Settings) · TONES (a second ring: RINGTONE =
+    Android's settings of the incoming-call channel `girgir_call_ring`,
+    where its sound is picked; PING = Settings at `#toneChips`). Tap =
+    Settings as before. Buttons with a ring need `touch-action: none`
+    (`ringHold` sets it), or the hold becomes a scroll.
+  - Share and Settings (54 px) hug the centre (its wrap has -10 px margins)
+    with a round cut where it sits: a CSS mask centred on the centre button
+    (`notchKeys()` sets `--bx/--by/--br/--ix`; ResizeObserver and
+    `paintLefty`). End and TALK keep the ends (`margin: auto`).
+  - **Name clash learnt:** `ringPick(key, id)` is the friend-call menu; the
+    dial's is `dialPick`.
+  - The browser's invite card has "⬇️ No app yet? Get GirGir for Android"
+    (`#btnGetApp`, the latest release APK).
+  - **App Links (owner's OK, 2 December, the one exception to "only this
+    repository"):** the owner's user site `mottozo-gettingthere/
+    mottozo-gettingthere.github.io` holds only `.well-known/assetlinks.json`
+    (`app.girgir`, release key SHA-256
+    `2C:18:7A:38:4C:28:06:D6:AF:F2:AC:BB:F4:E9:DF:1D:D7:C2:81:96:33:41:C7:5A:15:99:7A:D3:14:C8:4E:D7`),
+    `.nojekyll`, a README and a front page that goes to `/girgir/`. The
+    manifest's https filter has `android:autoVerify="true"`, so phones that
+    install a build with it open invite links straight in GirGir. Touch
+    nothing else there.
 - **New call bar and channel band (owner, 2 December; PROTOTYPE, not built):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by

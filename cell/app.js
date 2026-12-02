@@ -2119,7 +2119,25 @@ function paintClean() {
    a tap opens Settings, a hold the "Plays through" strip. The centre button
    opens every tool for now (its modes come next). */
 const LEFTY_KEY = 'girgir-lefty';
-function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); }
+function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); if (typeof notchKeys === 'function') notchKeys(); }
+/* Share and Settings hug the centre button with a smooth round cut where it
+   sits (owner, 2 December), so the centre leads and the two keys stay
+   whole-looking. The cut is a CSS mask centred on the centre button. */
+function notchKeys() {
+  const w = document.querySelector('#cdBar .cd-navwrap');
+  if (!w || !w.offsetWidth) return;
+  const R = w.offsetWidth / 2 + 1, ncx = w.offsetLeft + w.offsetWidth / 2, ncy = w.offsetTop + w.offsetHeight / 2;
+  ['cdShare', 'cdSet'].forEach(id => {
+    const b = $(id);
+    if (!b || !b.offsetWidth) return;
+    const bx = ncx - b.offsetLeft, by = ncy - b.offsetTop;
+    b.style.setProperty('--bx', bx + 'px');
+    b.style.setProperty('--by', by + 'px');
+    b.style.setProperty('--br', R + 'px');
+    b.style.setProperty('--ix', (bx > b.offsetWidth / 2 ? -4 : 4) + 'px');
+  });
+}
+if (window.ResizeObserver && $('cdBar')) new ResizeObserver(() => notchKeys()).observe($('cdBar'));
 paintLefty();
 (function bindClean() {
   if (!$('cleanDeck')) return;
@@ -2149,16 +2167,8 @@ paintLefty();
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => talk.addEventListener(type, () => up(type)));
   $('cdEnd').onclick = () => ui.hangup.click();
   $('cdShare').onclick = () => { const b = $('btnAdd'); if (b) b.click(); };
-  /* Settings: tap = Settings; hold = where the sound plays (a pick closes it). */
-  const routes = () => [...document.querySelectorAll('#outChips .chip')];
-  const items = () => routes().length ? routes().map((c, i) => ({ id: String(i), face: (c.querySelector('.chip-ic') || {}).textContent || '\u{1F50A}', name: (c.querySelector('b') || c).textContent }))
-    : [{ id: 'sound', face: '\u{1F50A}', name: 'Sound' }];
-  const current = () => String(routes().findIndex(c => c.getAttribute('aria-checked') === 'true'));
-  holdPick($('cdSet'), {
-    label: 'Plays through', items, current,
-    tap: () => { if (typeof openSheet === 'function') openSheet(true); },
-    pick: id => { const c = routes()[Number(id)]; if (c) c.click(); else if ($('btnSound')) $('btnSound').click(); }
-  });
+  /* Hold Settings: its ring (output, volume, alerts, tones; owner). */
+  ringHold($('cdSet'), { open: () => setRingOpen(), tap: () => { if (typeof openSheet === 'function') openSheet(true); } });
   /* A swipe up on the bar (not on its keys): every tool. The centre button's
      own gestures are in bindModes. */
   const deck = $('cleanDeck');
@@ -2297,62 +2307,86 @@ function arcClose() {
   if (holdPanel === a) holdPanel = null;
   return true;
 }
-function arcOpen() {
+/* ----- Half rings (owner, 2 December: dial B, "Half ring") -----
+   Slices hug a button: hold it, nudge the thumb towards a slice and let go
+   (picked by direction, like a game pad's stick, so the thumb travels
+   about 25 px), or tap a slice. Used by the centre button (the modes,
+   without the one you are on) and by Settings (output, volume, alerts,
+   tones). o: {el, items [{id, label, c, ic}], from, to (degrees, -90 is
+   up), hub {label, c}, top {label, fn}, pick(id)}. */
+function ringOpen(o) {
   arcClose();
   holdPickClose();
-  const nav = $('cdNav');
-  if (!nav) return null;
-  const r = nav.getBoundingClientRect();
+  if (!o.el) return null;
+  const r = o.el.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  /* The marks round the centre button grow into lines, one per mode, with
-     the mode's name above each line's end (owner, 2 December: no squares).
-     The angles are the marks' own; the length follows the mode's rank. */
-  const k = Math.min(1, innerWidth / 412), r0 = r.width / 2 + 10;
+  const k = Math.max(0.86, Math.min(1, innerWidth / 412));
+  const r0 = r.width / 2 + 6, r1 = r0 + Math.round(76 * k);
+  const n = o.items.length, step = n > 1 ? (o.to - o.from) / (n - 1) : 0;
+  const half = n > 1 ? Math.min(22, step / 2 - 1.5) : 26;
+  const W = innerWidth, H = innerHeight, f = v => v.toFixed(1);
+  const P = (rr, d) => [cx + Math.cos(d * Math.PI / 180) * rr, cy + Math.sin(d * Math.PI / 180) * rr];
+  const sector = (a0, a1, q0, q1) => {
+    const [x0, y0] = P(q1, a0), [x1, y1] = P(q1, a1), [x2, y2] = P(q0, a1), [x3, y3] = P(q0, a0);
+    return 'M' + f(x0) + ' ' + f(y0) + 'A' + q1 + ' ' + q1 + ' 0 0 1 ' + f(x1) + ' ' + f(y1) + 'L' + f(x2) + ' ' + f(y2) + 'A' + q0 + ' ' + q0 + ' 0 0 0 ' + f(x3) + ' ' + f(y3) + 'Z';
+  };
   const wrap = document.createElement('div');
-  wrap.className = 'mode-arc';
+  wrap.className = 'mode-arc ring';
   wrap.setAttribute('role', 'listbox');
-  wrap.setAttribute('aria-label', 'Modes');
+  wrap.setAttribute('aria-label', o.label || 'Choices');
   wrap.dataset.cx = cx; wrap.dataset.cy = cy;
   wrap.dataset.at = Date.now();
-  let top = cy;
-  CMODES.forEach((m, i) => {
-    const deg = -76 + i * (152 / (CMODES.length - 1)), a = deg * Math.PI / 180;
-    const L = Math.round([128, 112, 98, 86][m.rank] * k);
-    const ray = document.createElement('div');
-    ray.className = 'ma-ray' + (m.id === cleanMode ? ' cur' : '');
-    ray.dataset.id = m.id;
-    ray.dataset.deg = deg;
-    ray.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;transform:rotate(' + deg + 'deg);--c:' + m.c + ';--r0:' + r0 + 'px;--L:' + L + 'px;--d:' + (Math.abs(i - 3) * 22) + 'ms';
-    ray.innerHTML = '<i></i>';
-    wrap.append(ray);
-    /* The line ends in a flat line under its word (owner). */
-    const R = r0 + L;
-    const x = Math.max(36, Math.min(innerWidth - 36, cx + Math.sin(a) * R)), y = cy - Math.cos(a) * R + 2;
-    top = Math.min(top, y);
-    const b = document.createElement('button');
-    b.className = 'ma-it' + (m.id === cleanMode ? ' cur' : '');
-    b.dataset.id = m.id;
-    b.setAttribute('role', 'option');
-    b.style.cssText = 'left:' + x + 'px;top:' + y + 'px;--c:' + m.c + ';--d:' + (Math.abs(i - 3) * 22 + 60) + 'ms';
-    b.innerHTML = '<span></span><i></i>';
-    b.querySelector('span').textContent = m.label;
-    b.setAttribute('aria-label', m.name);
-    b.onclick = ev => { ev.stopPropagation(); arcClose(); setCleanMode(m.id, 'picked'); };
-    wrap.append(b);
+  wrap._sl = o.items.map((it, i) => ({ id: it.id, deg: o.from + i * step }));
+  wrap._half = half;
+  wrap._pick = o.pick;
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'ma-svg');
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.setAttribute('width', W); svg.setAttribute('height', H);
+  o.items.forEach((it, i) => {
+    const d = o.from + i * step;
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('class', 'ma-sl');
+    g.dataset.id = it.id;
+    g.setAttribute('role', 'option');
+    g.setAttribute('aria-label', it.name || it.label);
+    g.style.cssText = '--c:' + it.c + ';transform-origin:' + f(cx) + 'px ' + f(cy) + 'px;animation-delay:' + (i * 22) + 'ms';
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', sector(d - half, d + half, r0, r1));
+    p.dataset.d0 = sector(d - half, d + half, r0, r1);
+    p.dataset.d1 = sector(d - half - 1, d + half + 1, r0, r1 + 10);
+    g.append(p);
+    const [lx, ly] = P((r0 + r1) / 2, d);
+    if (it.ic) {
+      const ic = document.createElementNS(NS, 'text');
+      ic.setAttribute('x', f(lx)); ic.setAttribute('y', f(ly - 4));
+      ic.setAttribute('class', 'ma-ic');
+      ic.textContent = it.ic;
+      g.append(ic);
+    }
+    const t = document.createElementNS(NS, 'text');
+    t.setAttribute('x', f(lx)); t.setAttribute('y', f(ly + (it.ic ? 13 : 4)));
+    t.textContent = it.label;
+    g.append(t);
+    g.addEventListener('click', ev => { ev.stopPropagation(); dialPick(it.id); });
+    svg.append(g);
   });
-  const cm = CMODES.find(x => x.id === cleanMode) || CMODES.find(x => x.id === 'call');
+  wrap.append(svg);
   const hub = document.createElement('div');
   hub.className = 'ma-hub';
-  hub.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;width:' + r.width + 'px;height:' + r.height + 'px;--c:' + cm.c;
+  hub.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;width:' + r.width + 'px;height:' + r.height + 'px;--c:' + o.hub.c;
   hub.innerHTML = '<span></span><i></i>';
-  hub.querySelector('span').textContent = cleanScreen ? cm.label : 'TOOLS';
+  hub.querySelector('span').textContent = o.hub.label;
   wrap.append(hub);
-  const all = document.createElement('button');
-  all.className = 'ma-all';
-  all.textContent = cleanScreen ? 'ALL TOOLS' : 'CALL SCREEN';
-  all.style.cssText = 'left:' + cx + 'px;top:' + Math.max(24, top - 62) + 'px';
-  all.onclick = ev => { ev.stopPropagation(); arcClose(); if (cleanScreen) setClean(false); else { setClean(true); setCleanMode(cleanMode === 'morse' ? 'morse' : 'call', 'picked'); } };
-  wrap.append(all);
+  if (o.top) {
+    const all = document.createElement('button');
+    all.className = 'ma-all';
+    all.textContent = o.top.label;
+    all.style.cssText = 'left:' + cx + 'px;top:' + Math.max(24, cy - r1 - 40) + 'px';
+    all.onclick = ev => { ev.stopPropagation(); arcClose(); o.top.fn(); };
+    wrap.append(all);
+  }
   /* A finger's tap ends with a click on whatever is under it, which is now
      this backdrop: ignore that one, or a tap would open and close at once. */
   wrap.addEventListener('click', ev => { if (ev.target === wrap && Date.now() - Number(wrap.dataset.at) > 450) arcClose(); });
@@ -2361,30 +2395,136 @@ function arcOpen() {
   buzz(18);
   return wrap;
 }
-/* Which mode a held finger points at: by its direction from the centre
-   button, once it has moved off it (the nearest line within 14 degrees). */
+function dialPick(id) {
+  const w = document.querySelector('.mode-arc');
+  const fn = w && w._pick;
+  arcClose();
+  if (fn) fn(id);
+}
+/* Light up the slice a held finger points at; returns its id. */
+function ringHot(e, prev) {
+  const id = arcAim(e.clientX, e.clientY);
+  document.querySelectorAll('.ma-sl').forEach(g => {
+    const on = !!id && g.dataset.id === id;
+    g.classList.toggle('hot', on);
+    const p = g.querySelector('path');
+    if (p) p.setAttribute('d', on ? p.dataset.d1 : p.dataset.d0);
+  });
+  if (id !== prev && id) buzz(6);
+  return id;
+}
+/* Hold a button for its ring (open()), slide and let go to pick; a tap
+   does tap(). */
+function ringHold(btn, o) {
+  if (!btn) return;
+  let down = false, held = false, t = 0, hot = null;
+  btn.style.touchAction = 'none';
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+    down = true; held = false; hot = null;
+    clearTimeout(t);
+    t = setTimeout(() => { held = true; o.open(); }, 330);
+  });
+  btn.addEventListener('pointermove', e => { if (down && held) hot = ringHot(e, hot); });
+  btn.addEventListener('pointerup', () => {
+    if (!down) return;
+    down = false;
+    clearTimeout(t);
+    if (held) { if (hot) dialPick(hot); return; }
+    if (!arcClose()) o.tap();
+  });
+  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
+  btn.addEventListener('click', e => { if (e.detail === 0) o.tap(); });
+}
+function arcOpen() {
+  const nav = $('cdNav');
+  const cm = CMODES.find(x => x.id === cleanMode) || CMODES.find(x => x.id === 'call');
+  const tools = !cleanScreen;
+  /* Never the mode you are on (owner); Call stays while the effects are open. */
+  const items = CMODES.filter(m => tools || m.id !== cm.id || (fxOpen && m.id === 'call'))
+    .map(m => ({ id: m.id, label: m.label, name: m.name, c: m.c }));
+  return ringOpen({
+    el: nav, items, label: 'Modes',
+    from: items.length > 5 ? -165 : -162, to: items.length > 5 ? -15 : -18,
+    hub: { label: tools ? 'TOOLS' : fxOpen && cm.id === 'call' ? 'FX' : cm.label, c: cm.c },
+    top: { label: tools ? 'CALL SCREEN' : 'ALL TOOLS', fn: () => { if (cleanScreen) setClean(false); else { setClean(true); setCleanMode(cleanMode === 'morse' ? 'morse' : 'call', 'picked'); } } },
+    pick: id => setCleanMode(id, 'picked')
+  });
+}
+/* Which slice a held finger points at: the one under it, or by its
+   direction from the button once it has moved 22 px off its centre. */
 function arcAim(x, y) {
   const w = document.querySelector('.mode-arc');
-  if (!w) return null;
-  const dx = x - Number(w.dataset.cx), dy = y - Number(w.dataset.cy);
+  if (!w || !w._sl) return null;
   const el = document.elementFromPoint(x, y);
-  const lab = el && el.closest ? el.closest('.ma-it') : null;
-  if (lab) return lab.dataset.id;
-  if (Math.hypot(dx, dy) < 40 || dy > 10) return null;
-  const deg = Math.atan2(dx, -dy) * 180 / Math.PI;
-  let best = null, bd = 14;
-  w.querySelectorAll('.ma-ray').forEach(r => { const d = Math.abs(Number(r.dataset.deg) - deg); if (d < bd) { bd = d; best = r.dataset.id; } });
+  const g = el && el.closest ? el.closest('.ma-sl') : null;
+  if (g) return g.dataset.id;
+  const dx = x - Number(w.dataset.cx), dy = y - Number(w.dataset.cy);
+  if (Math.hypot(dx, dy) < 22) return null;
+  const deg = Math.atan2(dy, dx) * 180 / Math.PI;
+  let best = null, bd = w._half + 8;
+  w._sl.forEach(s => { let d = Math.abs(((deg - s.deg) % 360 + 540) % 360 - 180); if (d < bd) { bd = d; best = s.id; } });
   return best;
+}
+/* Settings' ring (owner): where the sound plays, volume, notifications,
+   ringtone and ping tone. Output and Tones branch into a second ring. */
+function setRingOpen() {
+  const el = $('cdSet');
+  if (!el) return null;
+  const r = el.getBoundingClientRect(), right = r.left + r.width / 2 > innerWidth / 2;
+  let items = [
+    { id: 'out', label: 'OUTPUT', ic: '\u{1F50A}', name: 'Plays through', c: '#3ddcc4' },
+    { id: 'vol', label: 'VOLUME', ic: '\u{1F39A}\u{FE0F}', name: 'Volume and microphone', c: '#f2a93b' },
+    { id: 'alerts', label: 'ALERTS', ic: '\u{1F514}', name: 'Notifications', c: '#ff5fa2' },
+    { id: 'tones', label: 'TONES', ic: '\u{1F3B5}', name: 'Ringtone and ping tone', c: '#b68cff' }
+  ];
+  if (!right) items = items.reverse();
+  return ringOpen({ el, items, label: 'Settings', from: right ? -196 : -112, to: right ? -68 : 16,
+    hub: { label: 'SET', c: '#9fb4b1' }, pick: setRingPick });
+}
+function setRingSub(items, hub) {
+  const el = $('cdSet');
+  const r = el.getBoundingClientRect(), right = r.left + r.width / 2 > innerWidth / 2;
+  if (!right) items = items.reverse();
+  const span = Math.min(128, Math.max(60, (items.length - 1) * 40));
+  const mid = right ? -132 : -48;
+  ringOpen({ el, items, label: hub, from: mid - span / 2, to: mid + span / 2, hub: { label: hub, c: '#9fb4b1' }, pick: id => { if (items._pick) items._pick(id); } });
+}
+function setRingPick(id) {
+  const push = window.girgirPush && window.girgirPush.settings ? window.girgirPush : null;
+  const sound = () => { const b = $('btnSound'); if (b) b.click(); };
+  if (id === 'out') {
+    const chips = [...document.querySelectorAll('#outChips .chip')];
+    if (!chips.length) { sound(); return; }
+    const cols = ['#3ddcc4', '#6aa8ff', '#f2a93b', '#b68cff', '#ff5fa2', '#9be15d'];
+    const items = chips.map((c, i) => ({ id: String(i), c: cols[i % cols.length],
+      ic: ((c.querySelector('.chip-ic') || {}).textContent || '').trim() || '\u{1F50A}',
+      name: (c.querySelector('b') || c).textContent.trim(),
+      label: (c.querySelector('b') || c).textContent.trim().toUpperCase().slice(0, 9) }));
+    items._pick = k => { const c = chips[Number(k)]; if (c) c.click(); };
+    setRingSub(items, 'OUTPUT');
+  } else if (id === 'vol') sound();
+  else if (id === 'alerts') {
+    if (push) push.settings('app').catch(() => openSheet(true));
+    else openSheet(true);
+  } else if (id === 'tones') {
+    const ping = () => { openSheet(true); setTimeout(() => { const t = $('toneChips'); if (t) t.scrollIntoView({ block: 'center' }); }, 120); };
+    if (!push) { ping(); return; }
+    const items = [
+      { id: 'ring', label: 'RINGTONE', ic: '\u{1F4DE}', name: 'Ringtone for GirGir calls', c: '#3ddcc4' },
+      { id: 'ping', label: 'PING', ic: '\u{1F514}', name: 'Ping sound', c: '#b68cff' }
+    ];
+    items._pick = k => { if (k === 'ring') push.settings('ring').catch(ping); else ping(); };
+    setRingSub(items, 'TONES');
+  }
 }
 (function bindModes() {
   const nav = $('cdNav');
   if (!nav) return;
   let sx = 0, sy = 0, down = false, held = false, t = 0, hot = null;
-  const hit = e => {
-    const id = arcAim(e.clientX, e.clientY);
-    document.querySelectorAll('.ma-it, .ma-ray').forEach(b => b.classList.toggle('hot', !!id && b.dataset.id === id));
-    if (id !== hot) { hot = id; if (id) buzz(6); }
-  };
+  const hit = e => { hot = ringHot(e, hot); };
   nav.addEventListener('contextmenu', e => e.preventDefault());
   nav.addEventListener('pointerdown', e => {
     e.preventDefault();
@@ -2403,7 +2543,7 @@ function arcAim(x, y) {
     down = false;
     clearTimeout(t);
     if (held) {
-      if (hot) { const id = hot; arcClose(); setCleanMode(id, 'picked'); }
+      if (hot) dialPick(hot);
       return; /* let go on nothing: the arc stays for a tap */
     }
     const dx = e.clientX - sx, dy = e.clientY - sy;
@@ -10775,7 +10915,7 @@ function openInAppOnAndroid(hash, stay) {
   card.setAttribute('aria-modal', 'true');
   card.innerHTML = '<div class="oa-ic" aria-hidden="true">\u{1F4F2}</div><h2 class="ask-title"></h2><p class="snd-hint"></p>';
   card.querySelector('h2').textContent = who ? who + ' invited you' : 'You have a GirGir invite';
-  card.querySelector('p').textContent = 'Open it in the GirGir app. No app yet? It carries on here in the browser.';
+  card.querySelector('p').textContent = 'Open it in the GirGir app, or carry on here in the browser.';
   const row = document.createElement('div');
   row.className = 'help-foot';
   const a = document.createElement('a');
@@ -10790,6 +10930,13 @@ function openInAppOnAndroid(hash, stay) {
   b.onclick = () => { wrap.remove(); if (stay) stay(); };
   row.append(a, b);
   card.append(row);
+  /* No app yet (owner): download it straight from GirGir's releases. */
+  const get = document.createElement('a');
+  get.className = 'oa-get';
+  get.id = 'btnGetApp';
+  get.href = 'https://github.com/mottozo-gettingthere/girgir/releases/latest/download/Girgir.apk';
+  get.textContent = '\u2B07\uFE0F No app yet? Get GirGir for Android';
+  card.append(get);
   wrap.append(card);
   document.body.appendChild(wrap);
   /* Try at once too: some browsers allow it straight from the message app. */

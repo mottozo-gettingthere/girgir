@@ -620,7 +620,9 @@
       setFriends: list => Push.setFriends({ list: list || [] }).catch(() => {}),
       setShortcuts: list => (Push.setShortcuts ? Push.setShortcuts({ list: list || [] }).catch(() => {}) : null),
       state: () => Push.state().then(r => r.notify, () => 'denied'),
-      ask: () => Push.ask().then(r => r.notify, () => 'denied')
+      ask: () => Push.ask().then(r => r.notify, () => 'denied'),
+      /* Android's notification settings: 'app' or 'ring' (the ringtone). */
+      settings: kind => (Push.settings ? Push.settings({ kind: kind || 'app' }) : Promise.reject(new Error('old app')))
     };
     Push.addListener('token', r => tell(r && r.token));
     Push.addListener('message', fire);
