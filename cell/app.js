@@ -10822,7 +10822,7 @@ function loopClick(t, acc) {
   if (!ctx) return;
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.frequency.value = acc ? 1900 : 1300;
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(acc ? 0.3 : 0.16, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, (acc ? 0.3 : 0.16) * metroGain()), t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
   o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.06);
 }
 /* The fun sounds, made here from oscillators and noise. */
@@ -11092,7 +11092,7 @@ function loopMode() {
 function loopTick() {
   const ctx = audio();
   if (!ctx) return;
-  const playing = loopS.run || loopRec;
+  const playing = loopS.run || loopRec || metroOn;
   if (playing) {
     const now = ctx.currentTime, until = now + (document.hidden ? 1.5 : 0.16), B = loopB(), L = 8 * B;
     const from = Math.max(loopSf || 0, now);
@@ -11105,11 +11105,13 @@ function loopTick() {
           for (const e of l.ev) { const tt = base + e.b * B; if (tt >= from && tt < until) musSound(e.s, tt); }
         }
       }
-      if (loopClk) {
+      if (loopClk || metroOn) {
         const j0 = Math.ceil((from - loopT0) / B - 1e-6), j1 = Math.floor((until - loopT0) / B - 1e-6);
         for (let j = j0; j <= j1; j++) {
           const tt = loopT0 + j * B;
-          if (tt >= from && tt < until && tt >= loopClk.from - 1e-4 && tt < loopClk.to - 1e-4) loopClick(tt, ((j % 4) + 4) % 4 === 0);
+          if (tt < from || tt >= until) continue;
+          const acc = metroClickAt(tt, j);
+          if (acc !== null) loopClick(tt, acc);
         }
       }
       loopSf = until;
@@ -11119,7 +11121,7 @@ function loopTick() {
   loopFrame();
 }
 function loopTimerSet() {
-  const want = !!(loopS.run || loopRec);
+  const want = !!(loopS.run || loopRec || metroOn);
   if (want && !loopTimer) loopTimer = setInterval(loopTick, 40);
   else if (!want && loopTimer) { clearInterval(loopTimer); loopTimer = 0; }
 }
@@ -11270,12 +11272,7 @@ function loopPlayTap() {
 function loopBpmTap() {
   buzz(8);
   if (loopRec) { loopSay('Wait for the take to finish'); return; }
-  const i = LOOP_BPMS.indexOf(loopS.bpm), nb = LOOP_BPMS[(i + 1) % LOOP_BPMS.length];
-  const ctx = audio();
-  if (loopS.run && ctx) { const now = ctx.currentTime, pos = (now - loopT0) / (8 * loopB()); loopT0 = now - pos * 8 * 60 / nb; loopSf = now; }
-  loopS.bpm = nb;
-  loopSend();
-  loopPaint();
+  loopBpmSet(LOOP_BPMS.find(b => b > loopS.bpm) || LOOP_BPMS[0], true);
 }
 function loopPreset(id) {
   const P = LOOP_BEATS.find(x => x.id === id), ctx = audio();
@@ -11708,6 +11705,7 @@ function musInit() {
     '<button type="button" class="lp-mic">🎤</button><button type="button" class="lp-play">▶</button></div>' +
     '<div class="lp-lanes"><i class="lp-ph" hidden></i></div>' +
     '<div class="lp-chips"><button type="button" class="lp-chip lp-bpm" aria-label="Tempo: tap to change">96 BPM</button>' +
+    '<button type="button" class="lp-chip lp-metro-btn" aria-pressed="false" aria-label="Metronome: tap to click all the time, hold for its settings">\u{1F514}</button>' +
     '<button type="button" class="lp-chip lp-snap">Snap ¼</button>' +
     '<button type="button" class="lp-chip lp-songs grow" aria-label="Songs to play together">📖</button>' +
     '<button type="button" class="lp-chip lp-beats">🥁 Beats ▾</button></div>' +
@@ -11715,7 +11713,7 @@ function musInit() {
   card.querySelector('.lp-rec').onclick = loopRecTap;
   card.querySelector('.lp-mic').onclick = loopMicTap;
   card.querySelector('.lp-play').onclick = loopPlayTap;
-  card.querySelector('.lp-bpm').onclick = loopBpmTap;
+  metroBind(card);
   card.querySelector('.lp-songs').onclick = () => { const b = $('btnSongs'); if (b) b.click(); };
   card.querySelector('.lp-snap').onclick = () => { buzz(6); loopSnap = !loopSnap; loopPaint(); };
   card.querySelector('.lp-beats').onclick = () => { buzz(6); loopBeatsOpen = !loopBeatsOpen; loopPaint(); };
@@ -11819,6 +11817,173 @@ function musInit() {
 setTimeout(musInit, 0);
 /* The loop and the sounds from the others end with the call. */
 document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) musCallEnd(); });
+
+/* ----- The metronome (owner, 3 December: "can the metronome be
+   controlled?") -----
+   On the Loop card. The BPM chip: tap = the next usual speed up, drag left
+   or right = any speed 40-200 (a buzz every 5), hold = the metronome card.
+   🔔 (`.lp-metro-btn`): tap = clicking all the time (while the loop plays,
+   records, or on its own when nothing plays), tap again = back to the old
+   way (the count-in and, if chosen, while recording); hold = the card.
+   The card: SPEED − / + and 🥁 Tap (tap tempo), BEATS per bar 2 3 4 6 (the
+   loud click), LOUDNESS, Click while recording. The speed is the loop's,
+   shared with everyone; the clicks are this phone's only. The count of 4
+   before a take always clicks. Kept in `girgir-metro` {vol, bar, rec};
+   the 🔔 itself is not kept (it stops when the call ends). */
+var metro = null, metroOn = false, metroTaps = [];
+function metroGet() {
+  if (metro) return metro;
+  let v = {};
+  try { v = JSON.parse(prefGet('girgir-metro', '{}')) || {}; } catch (e) {}
+  metro = {
+    vol: Number.isFinite(v.vol) ? Math.max(0, Math.min(100, v.vol)) : 60,
+    bar: [2, 3, 4, 6].includes(v.bar) ? v.bar : 4,
+    rec: v.rec !== false
+  };
+  return metro;
+}
+function metroSave() { prefSet('girgir-metro', JSON.stringify(metroGet())); }
+function metroGain() { return Math.max(0.001, metroGet().vol / 60); }
+/* Does a beat at time tt click, and is it the loud one? */
+function metroClickAt(tt, j) {
+  const m = metroGet();
+  const counting = !!(loopRec && loopClk && tt >= loopClk.from - 1e-4 && tt < loopRec.start - 1e-4);
+  const inTake = !!(loopClk && !counting && tt >= loopClk.from - 1e-4 && tt < loopClk.to - 1e-4);
+  if (!(counting || metroOn || (inTake && m.rec))) return null;
+  const bar = counting ? 4 : m.bar;
+  return ((j % bar) + bar) % bar === 0;
+}
+function metroToggle() {
+  const ctx = audio();
+  if (!ctx) return;
+  metroOn = !metroOn;
+  buzz(8);
+  if (metroOn && !loopS.run && !loopRec) { loopT0 = ctx.currentTime + 0.08; loopSf = ctx.currentTime; }
+  loopTimerSet();
+  metroPaint();
+}
+/* A new speed, keeping where the beat is. */
+function loopBpmSet(nb, send) {
+  nb = Math.max(40, Math.min(200, Math.round(nb)));
+  if (nb === loopS.bpm) return true;
+  if (loopRec) { loopSay('Wait for the take to finish'); return false; }
+  const ctx = audio();
+  if (ctx && (loopS.run || metroOn)) {
+    const now = ctx.currentTime, beats = (now - loopT0) / loopB();
+    loopT0 = now - beats * 60 / nb; loopSf = now;
+  }
+  loopS.bpm = nb;
+  if (send) loopSend();
+  loopPaint();
+  metroPaint();
+  return true;
+}
+function metroTap() {
+  const ctx = audio(), now = Date.now();
+  if (metroTaps.length && now - metroTaps[metroTaps.length - 1] > 2000) metroTaps = [];
+  metroTaps.push(now);
+  if (metroTaps.length > 5) metroTaps.shift();
+  buzz(10);
+  if (ctx) loopClick(ctx.currentTime + 0.005, metroTaps.length === 1);
+  if (metroTaps.length < 2) { metroPaint(); return; }
+  const gaps = metroTaps.slice(1).map((t, i) => t - metroTaps[i]);
+  loopBpmSet(60000 / (gaps.reduce((a, b) => a + b, 0) / gaps.length), true);
+}
+function metroPaint() {
+  document.querySelectorAll('.lp-metro-btn').forEach(b => { b.classList.toggle('on', metroOn); b.setAttribute('aria-pressed', String(metroOn)); });
+  const c = document.querySelector('.lp-metrocard');
+  if (!c) return;
+  const m = metroGet();
+  c.querySelector('.mc-bpm').textContent = String(loopS.bpm);
+  c.querySelectorAll('[data-a^="b:"]').forEach(b => b.classList.toggle('on', b.dataset.a === 'b:' + m.bar));
+  const r = c.querySelector('[data-a="rec"]');
+  r.classList.toggle('on', m.rec); r.setAttribute('aria-pressed', String(m.rec));
+  r.textContent = (m.rec ? '✓ ' : '') + 'While recording';
+  const go = c.querySelector('[data-a="go"]');
+  go.textContent = metroOn ? '■ Stop' : '🔔 All the time';
+  go.classList.toggle('on', metroOn);
+  const tp = c.querySelector('[data-a="tap"]');
+  tp.textContent = metroTaps.length === 1 ? '🥁 Again…' : '🥁 Tap';
+}
+function metroOpen() {
+  if (holdPanel && holdPanel.classList.contains('lp-metrocard')) { holdPickClose(); return; }
+  holdPickClose();
+  const card = $('loopCard');
+  if (!card) return;
+  metroTaps = [];
+  const w = document.createElement('div');
+  w.className = 'lp-metrocard';
+  w.setAttribute('role', 'dialog');
+  w.setAttribute('aria-label', 'Metronome');
+  w.innerHTML =
+    '<div class="mc-row"><i>SPEED</i><button type="button" data-a="-" aria-label="Slower">−</button><b class="mc-bpm"></b><button type="button" data-a="+" aria-label="Faster">+</button><button type="button" class="mc-tap" data-a="tap" aria-label="Tap in time to set the speed"></button></div>' +
+    '<div class="mc-row"><i>BEATS</i>' + [2, 3, 4, 6].map(n => '<button type="button" class="mc-chip" data-a="b:' + n + '">' + n + '</button>').join('') + '</div>' +
+    '<div class="mc-vol"></div>' +
+    '<div class="mc-row mc-end"><button type="button" class="mc-chip mc-wide" data-a="rec" aria-label="Click while a take is recording"></button><button type="button" class="mc-chip mc-wide mc-go" data-a="go"></button></div>';
+  w.querySelector('.mc-vol').append(smoothSlider('LOUDNESS', metroGet().vol, 100, v => { metroGet().vol = v; }, v => {
+    metroGet().vol = v; metroSave();
+    const ctx = audio(); if (ctx) loopClick(ctx.currentTime + 0.01, true);
+  }, v => v ? v + '%' : 'Off'));
+  w.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('button');
+    if (!b) return;
+    const a = b.dataset.a || '', m = metroGet();
+    if (a === '-' || a === '+') { buzz(6); loopBpmSet(loopS.bpm + (a === '+' ? 1 : -1), true); }
+    else if (a === 'tap') metroTap();
+    else if (a.startsWith('b:')) { buzz(6); m.bar = Number(a.slice(2)); metroSave(); }
+    else if (a === 'rec') { buzz(6); m.rec = !m.rec; metroSave(); }
+    else if (a === 'go') metroToggle();
+    metroPaint();
+  });
+  card.append(w);
+  holdPanel = w;
+  metroPaint();
+  setTimeout(() => {
+    const off = e => {
+      if (holdPanel !== w) { document.removeEventListener('pointerdown', off, true); return; }
+      if (w.contains(e.target) || (e.target.closest && e.target.closest('.lp-bpm, .lp-metro-btn'))) return;
+      document.removeEventListener('pointerdown', off, true);
+      holdPickClose();
+    };
+    document.addEventListener('pointerdown', off, true);
+  }, 0);
+}
+function metroBind(card) {
+  const bpm = card.querySelector('.lp-bpm'), bell = card.querySelector('.lp-metro-btn');
+  if (bpm) {
+    bpm.onclick = e => { if (e.detail === 0) loopBpmTap(); };
+    bpm.setAttribute('aria-label', 'Tempo: tap for the next speed, drag sideways for any speed, hold for the metronome');
+    padTouch(bpm, {
+      down(p) { p.b0 = loopS.bpm; p.last = loopS.bpm; p.drag = false; },
+      move(p) {
+        if (!p.drag && Math.abs(p.dx) < 10) return;
+        p.drag = true;
+        const nb = Math.max(40, Math.min(200, Math.round(p.b0 + p.dx / 4)));
+        if (nb === p.last) return;
+        if (Math.floor(nb / 5) !== Math.floor(p.last / 5)) buzz(4);
+        p.last = nb;
+        loopBpmSet(nb, false);
+      },
+      long(p) { if (!p.drag) { p.opened = true; buzz(10); metroOpen(); } },
+      up(p, sw, cancelled) {
+        if (p.drag) { loopSend(); return; }
+        if (p.opened || cancelled) return;
+        loopBpmTap();
+      }
+    });
+  }
+  if (bell) {
+    bell.onclick = e => { if (e.detail === 0) metroToggle(); };
+    padTouch(bell, {
+      long(p) { p.opened = true; buzz(10); metroOpen(); },
+      up(p, sw, cancelled) { if (!p.opened && !cancelled && p.moved < 14) metroToggle(); }
+    });
+  }
+  metroPaint();
+}
+document.addEventListener('girgir:channel', ev => {
+  if (!(ev.detail && ev.detail.up) && metroOn) { metroOn = false; loopTimerSet(); metroPaint(); }
+});
 
 /* ----- The pad: strike, hold, let go (Wi-Fi 0.95, 5G 0.42) ----- */
 /* How fast a held pad repeats, in ms (0: it does not). */

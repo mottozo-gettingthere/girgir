@@ -639,6 +639,25 @@ Rules between them:
       default: TALK buzzes 22 ms when talking starts and 8-60-8 when it
       stops; the Morse key buzzes while held, stopped in `keyToneOff`).
       Piano stays realistic (no bend); no hold-to-lock on game answers.
+  - **The metronome, controllable (owner, 3 December; branch `metronome`,
+    not released).** On the Loop card: the BPM chip, tap = the next usual
+    speed up (`LOOP_BPMS.find(b => b > bpm)`), drag sideways = any speed
+    40-200 (4 px a BPM, a buzz every 5; sent on letting go), hold = the
+    metronome card (`metroOpen`, `.lp-metrocard`, a `holdPanel`). 🔔
+    (`.lp-metro-btn`): tap = clicking all the time (`metroOn`: while the
+    loop plays, records, or alone; the scheduler runs for it too:
+    `loopTick`'s `playing` and `loopTimerSet` include `metroOn`), hold = the
+    card. Card: SPEED − / + and 🥁 Tap (`metroTap`, average of the last
+    taps within 2 s), BEATS per bar 2 3 4 6 (the loud click; the count-in
+    stays 4), LOUDNESS (`metroGain`, 0-100, 60 = the old level), ✓ While
+    recording (off: a take clicks only its count of 4), 🔔 All the time /
+    ■ Stop. `metroClickAt(tt, j)` decides each beat; `loopBpmSet(nb, send)`
+    changes speed keeping the beat. Speed is shared (the loop's `bpm`);
+    clicks are this phone's only. `girgir-metro` {vol, bar, rec} in
+    `SHARED_KEEP_KEYS`; `metroOn` stops at the end of a call. Under 380 px
+    wide the chips row tightens. Tested with two phones: tap 96→112, drag
+    → 90 reached Bob on letting go, tap tempo 500 ms → 120, 3/4 clicks
+    AbbAbbA, a take with recording clicks off clicked only the count-in.
 - **Music: a loop, fun sounds and your own sounds (owner, 3 December;
   released in 1.06 / 0.53).** Mockup:
   https://claude.ai/artifact/Sp8PfeC3rZz6GyJ8NQqFsM . The calm Music screen

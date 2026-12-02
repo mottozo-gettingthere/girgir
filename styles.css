@@ -4192,3 +4192,36 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 /* The touch system's pressed states (owner, 3 December). */
 .gm-a.press, .gm-buzz.press { transform: scale(.95); filter: brightness(1.25); box-shadow: 0 0 0 3px #fff6 inset, 0 0 18px #ffffff40; }
 .gm-ans, .gm-buzz { touch-action: none; user-select: none; -webkit-user-select: none; }
+
+/* The metronome (owner, 3 December). */
+.lp-chip.lp-bpm, .lp-chip.lp-metro-btn { touch-action: none; user-select: none; -webkit-user-select: none; }
+.lp-chip.lp-bpm { cursor: ew-resize; }
+.lp-chip.lp-metro-btn { padding: 0 9px; font-size: 14px; }
+.lp-metrocard {
+  position: absolute; left: 8px; right: 8px; top: 58px; z-index: 7; display: flex; flex-direction: column; gap: 8px;
+  padding: 10px; border-radius: 14px; background: #1b1430; border: 1px solid #4a3c70; box-shadow: 0 14px 30px rgba(0, 0, 0, .6);
+}
+.lp-metrocard .mc-row { display: flex; align-items: center; gap: 6px; }
+.lp-metrocard .mc-row > i { width: 52px; flex: none; font: 700 10px/1 var(--mono); letter-spacing: .12em; color: #a99bd0; font-style: normal; }
+.lp-metrocard .mc-row button { height: 36px; min-width: 40px; padding: 0 10px; border-radius: 11px; background: #120d1d; border: 1px solid #2d2445; color: #efe8ff; font: 700 14px/1 var(--sans); cursor: pointer; }
+.lp-metrocard .mc-bpm { min-width: 40px; text-align: center; font: 800 18px/1 var(--mono); color: #fff; }
+.lp-metrocard .mc-tap { margin-left: auto; font-size: 13px; }
+.lp-metrocard .mc-chip.on { background: #b68cff; border-color: #b68cff; color: #170b2a; }
+.lp-metrocard .mc-end { flex-wrap: wrap; }
+.lp-metrocard .mc-wide { flex: 1 1 140px; font-size: 12.5px; }
+.lp-metrocard .fz-row { --c: #b68cff; }
+@media (max-width: 379px) {
+  .lp-chips { gap: 4px; }
+  .lp-chips .lp-chip { padding: 0 7px; font-size: 11.5px; }
+  .lp-chips .lp-chip.lp-metro-btn { padding: 0 6px; font-size: 13px; }
+}
+.lp-metrocard { max-height: calc(100vh - 260px); overflow-y: auto; }
+.lp-metrocard .mc-tap, .lp-metrocard .mc-wide { white-space: nowrap; }
+.lp-metrocard .mc-wide { flex: 1 1 110px; }
+.lp-metrocard .fz-row { padding: 0; min-height: 0; }
+@media (max-width: 379px), (max-height: 640px) {
+  .lp-metrocard { gap: 6px; padding: 8px; top: 48px; }
+  .lp-metrocard .mc-row button { height: 32px; min-width: 34px; padding: 0 8px; font-size: 13px; }
+  .lp-metrocard .mc-row > i { width: 44px; font-size: 9.5px; }
+  .lp-metrocard .mc-wide { font-size: 11.5px; }
+}
