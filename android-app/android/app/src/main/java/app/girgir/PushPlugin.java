@@ -3,6 +3,15 @@ package app.girgir;
 import android.Manifest;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import androidx.core.content.pm.ShortcutInfoCompat;
+import androidx.core.content.pm.ShortcutManagerCompat;
+import androidx.core.graphics.drawable.IconCompat;
+import java.util.ArrayList;
+import java.util.List;
 import android.os.Build;
 import android.os.Bundle;
 import com.getcapacitor.JSArray;
@@ -27,6 +36,8 @@ import org.json.JSONObject;
  *                      is; to = their wake-up addresses (Decline answers)
  *   pending()          -> the wake-up GirGir was opened from, once, or {}
  *   state() / ask()    -> {notify: granted|denied|prompt} (Android 13+ asks)
+ *   setShortcuts({list}) up to 3 {tag, name, color}: holding GirGir's icon
+ *                      offers "Call <name>"; opens GirGir with {k: dial, t}
  * Events: 'token' {token}, 'message' {k, t, id, b, ...}.
  */
 @CapacitorPlugin(
@@ -137,6 +148,59 @@ public class PushPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setShortcuts(PluginCall call) {
+        JSArray list = call.getArray("list");
+        List<ShortcutInfoCompat> out = new ArrayList<>();
+        try {
+            if (list != null) {
+                for (int i = 0; i < list.length() && out.size() < 3; i++) {
+                    JSONObject f = list.optJSONObject(i);
+                    if (f == null) continue;
+                    String tag = f.optString("tag", ""), name = f.optString("name", "");
+                    if (tag.length() == 0 || tag.length() > 64 || name.length() == 0) continue;
+                    if (name.length() > 24) name = name.substring(0, 24);
+                    Intent in = new Intent(getContext(), MainActivity.class)
+                        .setAction(Intent.ACTION_VIEW)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        .putExtra("push", true)
+                        .putExtra("push_k", "dial")
+                        .putExtra("push_t", tag);
+                    out.add(new ShortcutInfoCompat.Builder(getContext(), "call_" + tag)
+                        .setShortLabel(name)
+                        .setLongLabel("Call " + name)
+                        .setIcon(IconCompat.createWithAdaptiveBitmap(face(name, f.optString("color", ""))))
+                        .setIntent(in)
+                        .build());
+                }
+            }
+            ShortcutManagerCompat.setDynamicShortcuts(getContext(), out);
+        } catch (Exception e) { /* launcher without shortcuts */ }
+        call.resolve();
+    }
+
+    /** A round initial on GirGir's dark background, for a shortcut. */
+    private static Bitmap face(String name, String color) {
+        int size = 216;
+        Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        c.drawColor(Color.parseColor("#0a1012"));
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        int col;
+        try { col = color != null && color.matches("#[0-9a-fA-F]{6}") ? Color.parseColor(color) : Color.parseColor("#f2a93b"); }
+        catch (Exception e) { col = Color.parseColor("#f2a93b"); }
+        p.setColor(col);
+        c.drawCircle(size / 2f, size / 2f, size * 0.30f, p);
+        p.setColor(Color.parseColor("#1a1204"));
+        p.setTextSize(size * 0.30f);
+        p.setFakeBoldText(true);
+        p.setTextAlign(Paint.Align.CENTER);
+        String ch = name.substring(0, name.offsetByCodePoints(0, 1)).toUpperCase();
+        Paint.FontMetrics fm = p.getFontMetrics();
+        c.drawText(ch, size / 2f, size / 2f - (fm.ascent + fm.descent) / 2f, p);
+        return b;
+    }
+
+    @PluginMethod
     public void pending(PluginCall call) {
         JSObject m = launch;
         launch = null;
@@ -155,6 +219,31 @@ public class PushPlugin extends Plugin {
             return;
         }
         requestPermissionForAlias("notify", call, "asked");
+    }
+
+    /**
+     * Android's own settings for GirGir's notifications: kind "app" (all of
+     * them) or "ring" (the incoming-call channel, where the ringtone is
+     * chosen; created first if it does not exist yet).
+     */
+    @PluginMethod
+    public void settings(PluginCall call) {
+        String kind = call.getString("kind", "app");
+        android.content.Context c = getContext();
+        Intent i;
+        if (Build.VERSION.SDK_INT >= 26 && "ring".equals(kind)) {
+            Ringer.channel((android.app.NotificationManager) c.getSystemService(android.content.Context.NOTIFICATION_SERVICE));
+            i = new Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.getPackageName())
+                .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, Ringer.CH_CALL);
+        } else if (Build.VERSION.SDK_INT >= 26) {
+            i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.getPackageName());
+        } else {
+            i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + c.getPackageName()));
+        }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { c.startActivity(i); call.resolve(); } catch (Exception e) { call.reject("No settings screen"); }
     }
 
     @PermissionCallback

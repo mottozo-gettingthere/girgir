@@ -4,7 +4,7 @@ How the app, the phones and the online services fit together. The diagrams
 render on GitHub, and in any Markdown viewer that supports Mermaid.
 
 **The short version:** the voice goes straight from phone to phone. The online
-services only help phones find each other, deliver the app, and (soon) wake a
+services only help phones find each other, deliver the app, and wake a
 phone up to ring. Nothing anyone says, writes or shares is stored on a server.
 
 ---
@@ -32,7 +32,7 @@ flowchart TB
 
   subgraph G["🔔 Google"]
     STUN["STUN<br/>'what is my address?'"]
-    FCM["Firebase Cloud Messaging<br/>wake-up to ring (planned)"]
+    FCM["Firebase Cloud Messaging<br/>wake-up to ring"]
   end
 
   A <==>|"🎙️ voice, chat, photos, games<br/>phone to phone (WebRTC)"| B
@@ -41,7 +41,7 @@ flowchart TB
   A -. "only when direct fails" .-> T
   T -.-> B
   A -. "address check" .-> STUN
-  W -. "ring (planned)" .-> FCM
+  W -. "ring" .-> FCM
   FCM -. "wake up and ring" .-> B
   Code --> Build --> Rel
   Code --> Pages
@@ -56,7 +56,7 @@ flowchart TB
 | **Cloudflare Worker** | A meeting point: phones leave each other sealed notes (invites, "I'm here", connection details) in a room named after a secret. Also hands out relay passes. | Read the notes (they are locked with a key only the phones have), or carry the voice. |
 | **Cloudflare TURN** | Relays the voice when two phones cannot reach each other directly (strict office or mobile networks). Still encrypted end to end. | Decrypt the voice. |
 | **Google STUN** | Tells a phone its public address, so two phones can find a direct path. | Carry any voice or data. |
-| **Firebase** *(planned)* | Wakes a friend's phone so it can ring while Girgir is closed. | Carry the call itself. |
+| **Firebase** (project GirGir) | Wakes a friend's phone so it can ring while GirGir is closed (Android, since 1.01). | Carry the call itself, or learn names (only a scrambled tag travels). |
 
 ---
 
@@ -164,7 +164,7 @@ flowchart LR
 
 ---
 
-## 5. Planned: ringing a friend (Firebase)
+## 5. Ringing a friend (Firebase, Android since 1.01)
 
 ```mermaid
 sequenceDiagram
@@ -193,6 +193,6 @@ sequenceDiagram
 |---|---|
 | Your phones | Everything personal: groups, friends, keys, settings, chats in a call, replays, the log. |
 | GitHub | The code, the app builds, the website. |
-| Cloudflare | Sealed notes for a short time (latest per sender, at most 120 per room); TURN passes. The TURN key and (soon) the Firebase key, as Worker secrets. |
+| Cloudflare | Sealed notes for a short time (latest per sender, at most 120 per room); TURN passes. The TURN key and the Firebase key, as Worker secrets. |
 | Google Drive (owner) | `My Drive/Girgir`: build tools (Java 21), backups, logs, builds. Not used by the app. |
 | The owner's Mac | Android Studio, the Android SDK, the build cache, the iPhone project (Xcode). |
