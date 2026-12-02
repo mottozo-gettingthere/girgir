@@ -543,6 +543,26 @@ Rules between them:
     manifest's https filter has `android:autoVerify="true"`, so phones that
     install a build with it open invite links straight in GirGir. Touch
     nothing else there.
+  - **Smooth sliders, Share fusen, instrument pad (owner, 2 December; not
+    released).** `smoothSlider(label, value, max, onMove, onDone, fmt)`:
+    `input.fz-range`, a thick track filled to `--pct` in the page's `--c`, a
+    30 px thumb, the value beside it, step 1, a light buzz each quarter.
+    Used in the fusen (VOLUME Mic/Speaker live, VIBRATE by name) and
+    `strengthSlider()` for the voice effect (MIC page and the FX pane): live
+    while dragging, the voice rebuilt at most every 220 ms. The fusen takes a
+    list: `fusenOpen(set, btn)`, `fzSet`, `fusenBind(btn, 'share', tap)`
+    (the list is looked up when held: `FUSEN_SHARE` / `FUSEN` are defined
+    below `bindClean`, so passing them at bind time gave undefined). Hold
+    Share: INVITE · PHOTO (pick / take) · VIDEO (pick / record) · PLACE ·
+    VOICE NOTE, each a page of big `.fz-go` buttons (a tap on Share = the
+    Share sheet). A held finger picks the tab level with it (`(innerHeight -
+    y - fusenBase()) / 42`), not by distance slid. Music pad (`#musicPad`):
+    drawn as the instrument by `data-kind` (piano keys with black keys,
+    guitar strings on a fretboard, marimba bars, trumpet valves, a drum kit
+    of hi-hat / snare / bass drum, six clapping hands, cowbells), low notes
+    on the left (row-reverse) or at the bottom; each strike re-runs `.hit`
+    (string shake, bar bounce, cymbal wobble, bell swing) with a `.mp-spark`
+    inside the pad; sliding onto the next zone plays it (strum, glissando).
 - **New call bar and channel band (owner, 2 December; the prototype, now built as steps 1-4 above):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by

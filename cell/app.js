@@ -2166,7 +2166,7 @@ paintLefty();
   };
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => talk.addEventListener(type, () => up(type)));
   $('cdEnd').onclick = () => ui.hangup.click();
-  $('cdShare').onclick = () => { const b = $('btnAdd'); if (b) b.click(); };
+  fusenBind($('cdShare'), 'share', () => { const b = $('btnAdd'); if (b) b.click(); });
   /* Hold Settings: the fusen tabs (output, mic and sound FX, volume, tones, alerts; owner). */
   fusenBind($('cdSet'));
   /* A swipe up on the bar (not on its keys): every tool. The centre button's
@@ -2291,13 +2291,8 @@ function fxPaint() {
     box.append(b);
   });
   if (voice && voice !== 'off') {
-    const row = document.createElement('label');
-    row.className = 'fx-amt';
-    row.innerHTML = '<span>Strength</span><input type="range" min="0" max="100" step="5">';
-    const r = row.querySelector('input');
-    r.value = String(Math.round(voiceAmt(voice) * 100));
-    r.setAttribute('aria-label', 'Strength of the ' + voice + ' voice');
-    r.onchange = () => { setVoiceAmt(voice, Number(r.value) / 100); setVoice(voice); };
+    const row = strengthSlider('STRENGTH');
+    row.classList.add('fx-amt');
     box.append(row);
   }
 }
@@ -2498,6 +2493,14 @@ function arcAim(x, y) {
    Slide up about 30 px a tab, let go on one: its page opens just above the
    bar for a tap. A tap on a tab opens it too; a tap outside, Back or
    Settings closes. Mic has the voice effects (owner). */
+var FUSEN_SHARE = [
+  { id: 'invite', n: 'INVITE', ic: '\u{1F465}', c: '#3ddcc4' },
+  { id: 'photo', n: 'PHOTO', ic: '\u{1F5BC}\u{FE0F}', c: '#5ab8ff' },
+  { id: 'video', n: 'VIDEO', ic: '\u{1F3AC}', c: '#b68cff' },
+  { id: 'place', n: 'PLACE', ic: '\u{1F4CD}', c: '#ff5fa2' },
+  { id: 'note', n: 'VOICE NOTE', ic: '\u{1F399}\u{FE0F}', c: '#ff8a4c' }
+];
+var fzSet = null;
 var FUSEN = [
   { id: 'out', n: 'OUTPUT', ic: '\u{1F50A}', c: '#3ddcc4' },
   { id: 'mic', n: 'MIC', ic: '\u{1F399}\u{FE0F}', c: '#ff8a4c' },
@@ -2505,19 +2508,60 @@ var FUSEN = [
   { id: 'tones', n: 'TONES', ic: '\u{1F3B5}', c: '#b68cff' },
   { id: 'alerts', n: 'ALERTS', ic: '\u{1F514}', c: '#ff5fa2' }
 ];
+/* A smooth slider (owner: "volume should have a smooth slider"): a thick
+   track filled to the value in the page's colour, a big thumb, the value
+   beside it, fine steps, and a light tick every quarter. onMove runs while
+   dragging (throttled by the caller if heavy), onDone on letting go. */
+function smoothSlider(label, value, max, onMove, onDone, fmt) {
+  const d = document.createElement('label');
+  d.className = 'fz-row';
+  d.innerHTML = '<span></span><input type="range" class="fz-range" min="0" step="1"><i></i>';
+  d.querySelector('span').textContent = label;
+  const inp = d.querySelector('input'), val = d.querySelector('i');
+  inp.max = String(max);
+  inp.value = String(value);
+  inp.setAttribute('aria-label', label);
+  const show = () => {
+    const v = Number(inp.value);
+    inp.style.setProperty('--pct', (max ? v / max * 100 : 0) + '%');
+    val.textContent = fmt ? fmt(v) : String(v);
+  };
+  let q = Math.round(Number(inp.value) / max * 4);
+  show();
+  inp.addEventListener('input', () => {
+    show();
+    const nq = Math.round(Number(inp.value) / max * 4);
+    if (nq !== q) { q = nq; buzz(4); }
+    if (onMove) onMove(Number(inp.value));
+  });
+  inp.addEventListener('change', () => { if (onDone) onDone(Number(inp.value)); });
+  return d;
+}
+/* The voice effect's strength, live while dragging (rebuilt at most every
+   220 ms, as the old strength ring did) and once more on letting go. */
+function strengthSlider(label) {
+  let t = 0, last = 0;
+  const apply = v => { setVoiceAmt(voice, v / 100); setVoice(voice); last = Date.now(); };
+  return smoothSlider(label, Math.round(voiceAmt(voice) * 100), 100, v => {
+    clearTimeout(t);
+    const wait = 220 - (Date.now() - last);
+    if (wait <= 0) apply(v); else t = setTimeout(() => apply(v), wait);
+  }, v => { clearTimeout(t); apply(v); }, v => v + '%');
+}
 function fusenBase() { const bar = $('cdBar'); const r = bar && bar.getBoundingClientRect(); return (r && r.height ? innerHeight - r.top : 100) + 8; }
-function fusenOpen() {
+function fusenOpen(set, btn) {
   arcClose();
   holdPickClose();
-  const b = $('cdSet'), r = b ? b.getBoundingClientRect() : null;
+  fzSet = set || FUSEN;
+  const b = btn || $(fzSet === FUSEN ? 'cdSet' : 'cdShare'), r = b ? b.getBoundingClientRect() : null;
   const left = r && r.left + r.width / 2 < innerWidth / 2;
   const wrap = document.createElement('div');
   wrap.className = 'mode-arc fusen' + (left ? ' fz-left' : '');
   wrap.setAttribute('role', 'menu');
-  wrap.setAttribute('aria-label', 'Settings');
+  wrap.setAttribute('aria-label', fzSet === FUSEN ? 'Settings' : 'Share');
   wrap.dataset.at = Date.now();
   const base = fusenBase();
-  FUSEN.forEach((t, i) => {
+  fzSet.forEach((t, i) => {
     const tab = document.createElement('button');
     tab.className = 'fz-tab';
     tab.dataset.i = i;
@@ -2536,9 +2580,10 @@ function fusenOpen() {
 }
 function fusenHot(i) { document.querySelectorAll('.fz-tab').forEach(b => b.classList.toggle('hot', Number(b.dataset.i) === i)); }
 function fusenPage(i) {
-  const t = FUSEN[i];
+  const set = fzSet || FUSEN;
+  const t = set[i];
   if (!t) return;
-  const w = document.querySelector('.mode-arc.fusen') || fusenOpen();
+  const w = document.querySelector('.mode-arc.fusen') || fusenOpen(set);
   w.querySelectorAll('.fz-tab').forEach(b => { b.hidden = true; });
   const old = w.querySelector('.fz-page');
   if (old) old.remove();
@@ -2551,7 +2596,7 @@ function fusenPage(i) {
   head.innerHTML = '<span></span><b></b><div class="fz-sw"></div>';
   head.querySelector('span').textContent = t.ic;
   head.querySelector('b').textContent = t.n;
-  FUSEN.forEach((x, k) => {
+  set.forEach((x, k) => {
     const s = document.createElement('button');
     s.className = k === i ? 'on' : '';
     s.style.setProperty('--c', x.c);
@@ -2579,19 +2624,28 @@ function fusenBody(id, again) {
   };
   const row = () => { const d = document.createElement('div'); d.className = 'fz-chips'; box.append(d); return d; };
   const sub = text => { const s = document.createElement('div'); s.className = 'fz-sub'; s.textContent = text; box.append(s); };
-  const slider = (label, src, max) => {
+  const slider = (label, src, max, fmt) => {
     if (!src) return;
-    const d = document.createElement('label');
-    d.className = 'fz-row';
-    d.innerHTML = '<span></span><input type="range" min="0" step="1"><i></i>';
-    d.querySelector('span').textContent = label;
-    const inp = d.querySelector('input'), val = d.querySelector('i');
-    inp.max = String(max);
-    inp.value = src.value;
-    val.textContent = inp.value;
-    inp.oninput = () => { src.value = inp.value; src.dispatchEvent(new Event('input', { bubbles: true })); val.textContent = inp.value; };
-    inp.onchange = () => src.dispatchEvent(new Event('change', { bubbles: true }));
-    box.append(d);
+    box.append(smoothSlider(label, Number(src.value) || 0, max,
+      v => { src.value = String(v); src.dispatchEvent(new Event('input', { bubbles: true })); },
+      () => src.dispatchEvent(new Event('change', { bubbles: true })), fmt));
+  };
+  const go = (label, fn, note) => {
+    const b = document.createElement('button');
+    b.className = 'fz-go';
+    b.textContent = label;
+    b.onclick = ev => { ev.stopPropagation(); fn(); };
+    box.append(b);
+    if (note) { const n = document.createElement('div'); n.className = 'fz-hint'; n.textContent = note; box.append(n); }
+  };
+  const pick = (accept, cam) => {
+    const p = $('mediaPick');
+    if (!p) return;
+    close();
+    p.accept = accept;
+    if (cam) p.setAttribute('capture', 'environment'); else p.removeAttribute('capture');
+    p.click();
+    setTimeout(() => p.removeAttribute('capture'), 1000);
   };
   const soundCard = () => { close(); const b = $('btnSound'); if (b) b.click(); };
   if (id === 'out') {
@@ -2617,20 +2671,10 @@ function fusenBody(id, again) {
     }
     const v = row();
     VOICES.forEach(x => chip(x.face + ' ' + x.name, x.id === voice, () => { setVoice(x.id); again(); }, v));
-    if (voice && voice !== 'off') {
-      const d = document.createElement('label');
-      d.className = 'fz-row';
-      d.innerHTML = '<span>STRENGTH</span><input type="range" min="0" max="100" step="5"><i></i>';
-      const inp = d.querySelector('input'), val = d.querySelector('i');
-      inp.value = String(Math.round(voiceAmt(voice) * 100));
-      val.textContent = inp.value;
-      inp.oninput = () => { val.textContent = inp.value; };
-      inp.onchange = () => { setVoiceAmt(voice, Number(inp.value) / 100); setVoice(voice); };
-      box.append(d);
-    }
+    if (voice && voice !== 'off') box.append(strengthSlider('STRENGTH'));
   } else if (id === 'vol') {
-    slider('MIC', $('micLvl'), 200);
-    slider('SPEAKER', $('vol'), 100);
+    slider('MIC', $('micLvl'), 200, v => v + '%');
+    slider('SPEAKER', $('vol'), 100, v => v + '%');
     chip('All sound settings', false, soundCard, row());
   } else if (id === 'tones') {
     const r = row();
@@ -2640,17 +2684,35 @@ function fusenBody(id, again) {
     [...document.querySelectorAll('#toneChips .chip')].forEach(c => chip((((c.querySelector('.chip-ic') || {}).textContent || '') + ' ' + (c.querySelector('b') || c).textContent).trim(),
       c.getAttribute('aria-checked') === 'true', () => { c.click(); again(); }, p));
     const vib = document.querySelector('#vibeChips input');
-    if (vib && !(vib.closest('.pref') || {}).hidden) slider('VIBRATE', vib, Number(vib.max) || 4);
+    if (vib && !(vib.closest('.pref') || {}).hidden) slider('VIBRATE', vib, Number(vib.max) || 4, v => ['Off', 'Light', 'Gentle', 'Strong', 'Max'][v] || String(v));
   } else if (id === 'alerts') {
     const r = row();
     if (push) chip('\u{1F4F1} Phone notifications', false, () => { close(); push.settings('app').catch(() => openSheet(true)); }, r);
     chip('\u{2699}\u{FE0F} All settings', false, () => { close(); openSheet(true); }, r);
+  } else if (id === 'invite') {
+    const g = typeof houseLoad === 'function' && house ? houseLoad() : null;
+    go(g ? '\u{1F465} Invite to ' + (g.name || 'the group') : '\u{1F465} Invite someone', () => { close(); const b = $('shareInvite'); if (b) b.click(); },
+      g ? 'A link or QR code that brings them into this call.' : 'Send a link that brings them into this call.');
+  } else if (id === 'photo') {
+    go('\u{1F5BC}\u{FE0F} Pick photos', () => pick('image/*'));
+    go('\u{1F4F8} Take a photo', () => pick('image/*', true), 'Goes to everyone in the call, saved straight to their phone.');
+  } else if (id === 'video') {
+    go('\u{1F3AC} Pick a video', () => pick('video/*'));
+    go('\u{1F3A5} Record a video', () => pick('video/*', true), 'On mobile data you are asked first.');
+  } else if (id === 'place') {
+    go('\u{1F4CD} Send where I am', () => { close(); const b = $('shareLoc'); if (b) b.click(); }, 'Opens in Maps on their phone. Live location: soon.');
+  } else if (id === 'note') {
+    go(recSession ? '\u{23F9}\u{FE0F} Stop recording' : '\u{1F399}\u{FE0F} Record a voice note', () => { close(); const b = $('shareVoice'); if (b) b.click(); },
+      'Up to 5 minutes, with your sound effect. Send it from Clips.');
   }
   return box;
 }
 /* Hold Settings for the fusen; slide up to move between the tabs. */
-function fusenBind(btn) {
+function fusenBind(btn, which, tap) {
   if (!btn) return;
+  /* Looked up when held: the lists are defined further down this file. */
+  const S = () => which === 'share' ? FUSEN_SHARE : FUSEN;
+  tap = tap || (() => openSheet(true));
   let down = false, held = false, t = 0, y0 = 0, hot = null;
   btn.style.touchAction = 'none';
   btn.addEventListener('contextmenu', e => e.preventDefault());
@@ -2659,14 +2721,15 @@ function fusenBind(btn) {
     try { btn.setPointerCapture(e.pointerId); } catch (err) {}
     down = true; held = false; hot = null; y0 = e.clientY;
     clearTimeout(t);
-    t = setTimeout(() => { held = true; fusenOpen(); }, 300);
+    t = setTimeout(() => { held = true; fusenOpen(S(), btn); }, 300);
   });
   btn.addEventListener('pointermove', e => {
     if (!down || !held) return;
     const el = document.elementFromPoint(e.clientX, e.clientY);
     const tab = el && el.closest ? el.closest('.fz-tab') : null;
-    const up = y0 - e.clientY;
-    const i = tab ? Number(tab.dataset.i) : up < 10 ? null : Math.min(FUSEN.length - 1, Math.floor((up - 10) / 30));
+    /* The tab level with the finger (tabs are 42 px apart from the base). */
+    const lv = Math.floor((innerHeight - e.clientY - fusenBase()) / 42);
+    const i = tab ? Number(tab.dataset.i) : lv < 0 ? null : Math.min(S().length - 1, lv);
     if (i !== hot) { hot = i; fusenHot(i); if (i != null) buzz(6); }
   });
   btn.addEventListener('pointerup', () => {
@@ -2674,10 +2737,10 @@ function fusenBind(btn) {
     down = false;
     clearTimeout(t);
     if (held) { markUp(); if (hot != null) fusenPage(hot); return; }
-    if (!arcClose()) openSheet(true);
+    if (!arcClose()) tap();
   });
   btn.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
-  btn.addEventListener('click', e => { if (e.detail === 0) { if (!arcClose()) fusenOpen(); } });
+  btn.addEventListener('click', e => { if (e.detail === 0) { if (!arcClose()) fusenOpen(S(), btn); } });
 }
 (function bindModes() {
   const nav = $('cdNav');
@@ -2779,15 +2842,51 @@ var chatQuery = '';
       pad.append(z);
     }
     pad.addEventListener('contextmenu', e => e.preventDefault());
+    /* Owner: the pad should look and feel like the instrument. Each zone
+       is drawn as the instrument (CSS by data-kind), a press moves it as
+       the real thing would (a key goes down, a string shakes, a bar or a
+       drum head bounces), with a spark where the finger lands; sliding
+       onto the next zone plays it (a strum, a glissando). */
+    const zoneAt = (x, y) => { const el = document.elementFromPoint(x, y); const z = el && el.closest ? el.closest('#musicPad > i') : null; return z && z.offsetParent ? z : null; };
+    const strike = (z, e) => {
+      const pid = 'm' + e.pointerId;
+      z.classList.add('down');
+      z.classList.remove('hit'); void z.offsetWidth; z.classList.add('hit');
+      padStrike(pid, Number(z.dataset.n));
+      const r = pad.getBoundingClientRect();
+      const s = document.createElement('span');
+      s.className = 'mp-spark k-' + pingKind;
+      s.style.left = (e.clientX - r.left) + 'px';
+      s.style.top = (e.clientY - r.top) + 'px';
+      pad.append(s);
+      setTimeout(() => s.remove(), 600);
+    };
     pad.addEventListener('pointerdown', e => {
       const z = e.target.closest && e.target.closest('i');
       if (!z) return;
       e.preventDefault();
       try { pad.setPointerCapture(e.pointerId); } catch (err) {}
       if (pingKind === 'ping') { setPingKind('piano'); musicInsts(); }
-      z.classList.add('down');
-      padStrike('m' + e.pointerId, Number(z.dataset.n), e.clientX, e.clientY);
-      const off = () => { z.classList.remove('down'); padRelease('m' + e.pointerId); pad.removeEventListener('pointerup', off); pad.removeEventListener('pointercancel', off); };
+      let cur = z;
+      strike(cur, e);
+      const move = ev => {
+        if (ev.pointerId !== e.pointerId) return;
+        const nz = zoneAt(ev.clientX, ev.clientY);
+        if (!nz || nz === cur) return;
+        cur.classList.remove('down');
+        padRelease('m' + e.pointerId);
+        cur = nz;
+        strike(cur, ev);
+      };
+      const off = ev => {
+        if (ev.pointerId !== e.pointerId) return;
+        cur.classList.remove('down');
+        padRelease('m' + e.pointerId);
+        pad.removeEventListener('pointermove', move);
+        pad.removeEventListener('pointerup', off);
+        pad.removeEventListener('pointercancel', off);
+      };
+      pad.addEventListener('pointermove', move);
       pad.addEventListener('pointerup', off);
       pad.addEventListener('pointercancel', off);
     });
