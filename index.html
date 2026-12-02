@@ -455,6 +455,10 @@
         <canvas id="stageMusic" aria-hidden="true"></canvas>
         <div class="music-insts" id="musicInsts" role="radiogroup" aria-label="Instrument"></div>
         <div class="music-pad" id="musicPad" aria-label="Play notes: higher is higher"></div>
+        <div class="mp-pianorow" id="pianoRow">
+          <button type="button" class="mp-tune-btn" id="pianoTuneBtn" aria-haspopup="true">&#127898;&#65039; <span id="pianoTuneSay">C Easy</span></button>
+          <button type="button" class="mp-pedal" id="pianoPedal" aria-pressed="false" aria-label="Sustain pedal: hold, or tap to lock"><b>PEDAL</b><span id="pianoPedalSay">hold &middot; tap to lock</span></button>
+        </div>
         <!-- A group song while it plays: the tune coming (yours in amber) and the words. -->
         <div class="song-lane" id="songLane" hidden>
           <div class="song-top"><b id="songName"></b><span id="songPart"></span><button class="st-mini" id="btnSongStop" aria-label="Stop the song">&#9632;</button></div>

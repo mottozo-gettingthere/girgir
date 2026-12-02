@@ -575,10 +575,21 @@ Rules between them:
     the pad (`#togPadShake`, `girgir-pad-shake`, `body.pad-shake`) and 💥
     Big pop words (`#togPadWords`, `girgir-pad-words`, `body.pad-bigwords`),
     both in `SHARED_KEEP_KEYS`. No pop words for other instruments (owner).
-  - **Planned (owner): tuning options so each instrument plays like the real
-    one** (not built; ask which first): e.g. key and scale for every pad,
-    piano sustain pedal and octave, guitar tuning / capo / strum direction,
-    drum kit choice, marimba mallet hardness, trumpet mute.
+  - **Tuning so each instrument plays like the real one (owner, 3
+    December; piano built first, not released).** Under the piano keys,
+    `#pianoRow`: 🎚️ tuning (`#pianoTuneBtn` → `pianoTuneOpen()`, a card
+    `.mp-tune` registered as `holdPanel`: KEY ◀ ▶ (12), OCTAVE −1/0/+1,
+    SCALE Easy (major pentatonic, the old notes) / Major / Minor (minor
+    pentatonic) / Blues; `PIANO_SCALES`, `pianoTuneGet`, `pianoSemi`, kept
+    in `girgir-piano-tune`, in `SHARED_KEEP_KEYS`) and the gold sustain
+    **PEDAL** (`#pianoPedal`: hold = down, a quick tap locks it, a tap
+    lifts it; `pedalSet`, `pedalNotes` up to 16, `noteEnd`). Keys show their
+    note names (`data-note`). The exact pitch goes with each piano note
+    (`s`), so the others hear the same key; with the pedal down a key's
+    `noteoff` waits for the pedal. Tested with two phones: D minor +1 sent
+    s 14 and Bob played it; pedal held / locked / lifted, noteoff on lift.
+    Next instruments (owner to pick): guitar tuning / capo / strum
+    direction, drum kit choice, marimba mallets, trumpet mute.
 - **New call bar and channel band (owner, 2 December; the prototype, now built as steps 1-4 above):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by

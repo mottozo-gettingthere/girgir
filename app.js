@@ -31,7 +31,7 @@ const LAST_KEY = 'girgir-last';
    hold no call data. Without them every launch in this mode forgot them. */
 const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-full-call', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
-  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words'];
+  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
    this storage. Its keys start with this and are left alone. */
@@ -2826,9 +2826,125 @@ var chatQuery = '';
   }
   setTimeout(musicInsts, 0); /* PING_KINDS is defined further down */
 })();
+/* Piano tuning (owner, 3 December: tuning options so each instrument plays
+   like the real one; piano first). Key (12), octave (-1..+1) and scale for
+   the six keys, kept on this phone; the exact pitch goes with each note
+   (`s`), so the others hear the same notes. The sustain pedal under the
+   keys: hold it, or tap to lock it; while it is down a key let go keeps
+   ringing (the others too: its noteoff waits for the pedal). */
+const PIANO_SCALES = {
+  penta: { name: 'Easy', steps: [0, 2, 4, 7, 9, 12] },
+  major: { name: 'Major', steps: [0, 2, 4, 5, 7, 9] },
+  minor: { name: 'Minor', steps: [0, 3, 5, 7, 10, 12] },
+  blues: { name: 'Blues', steps: [0, 3, 5, 6, 7, 10] }
+};
+const NOTE_NAMES = ['C', 'C\u266f', 'D', 'E\u266d', 'E', 'F', 'F\u266f', 'G', 'A\u266d', 'A', 'B\u266d', 'B'];
+var pianoTune = null, pianoPedal = false, pedalLocked = false;
+const pedalNotes = [];
+function pianoTuneGet() {
+  if (pianoTune) return pianoTune;
+  let v = {};
+  try { v = JSON.parse(prefGet('girgir-piano-tune', '{}')) || {}; } catch (e) {}
+  pianoTune = {
+    key: Math.max(0, Math.min(11, v.key | 0)),
+    oct: Math.max(-1, Math.min(1, v.oct | 0)),
+    scale: PIANO_SCALES[v.scale] ? v.scale : 'penta'
+  };
+  return pianoTune;
+}
+function pianoSemi(n) {
+  const p = pianoTuneGet();
+  return p.key + p.oct * 12 + PIANO_SCALES[p.scale].steps[Math.max(0, Math.min(5, n | 0))];
+}
+function pianoPaint() {
+  const p = pianoTuneGet();
+  const say = $('pianoTuneSay');
+  if (say) say.textContent = NOTE_NAMES[p.key] + ' ' + PIANO_SCALES[p.scale].name + (p.oct ? (p.oct > 0 ? ' +1' : ' \u22121') : '');
+  document.querySelectorAll('#musicPad > i').forEach(z => { z.dataset.note = NOTE_NAMES[(pianoSemi(Number(z.dataset.n)) % 12 + 12) % 12]; });
+  const pd = $('pianoPedal'), ps = $('pianoPedalSay');
+  if (pd) { pd.setAttribute('aria-pressed', String(pianoPedal)); pd.classList.toggle('locked', pedalLocked); }
+  if (ps) ps.textContent = pedalLocked ? 'locked \u00b7 tap to lift' : 'hold \u00b7 tap to lock';
+}
+function noteEnd(h) {
+  if (h.handle) h.handle.release();
+  if (h.id && anyLinkOpen()) sendAll({ t: 'noteoff', id: h.id });
+}
+function pedalSet(on) {
+  pianoPedal = !!on;
+  if (!pianoPedal) { pedalLocked = false; pedalNotes.splice(0).forEach(noteEnd); }
+  pianoPaint();
+}
+function pianoTuneOpen() {
+  if (holdPanel && holdPanel.classList.contains('mp-tune')) { holdPickClose(); return; }
+  holdPickClose();
+  const row = $('pianoRow');
+  if (!row) return;
+  const w = document.createElement('div');
+  w.className = 'mp-tune';
+  w.setAttribute('role', 'dialog');
+  w.setAttribute('aria-label', 'Piano tuning');
+  const draw = () => {
+    const p = pianoTuneGet();
+    w.innerHTML = '<div class="mt-row"><i>KEY</i><button type="button" data-a="k-">\u25c0</button><b>' + NOTE_NAMES[p.key] + '</b><button type="button" data-a="k+">\u25b6</button></div>' +
+      '<div class="mt-row"><i>OCTAVE</i><button type="button" data-a="o-"' + (p.oct <= -1 ? ' disabled' : '') + '>\u25c0</button><b>' + (p.oct > 0 ? '+1' : p.oct < 0 ? '\u22121' : '0') + '</b><button type="button" data-a="o+"' + (p.oct >= 1 ? ' disabled' : '') + '>\u25b6</button></div>' +
+      '<div class="mt-row mt-scales"><i>SCALE</i>' + Object.keys(PIANO_SCALES).map(id => '<button type="button" class="mt-chip' + (id === p.scale ? ' on' : '') + '" data-a="s:' + id + '">' + PIANO_SCALES[id].name + '</button>').join('') + '</div>';
+  };
+  w.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('button');
+    if (!b) return;
+    const a = b.dataset.a, p = pianoTuneGet();
+    if (a === 'k-') p.key = (p.key + 11) % 12;
+    else if (a === 'k+') p.key = (p.key + 1) % 12;
+    else if (a === 'o-') p.oct = Math.max(-1, p.oct - 1);
+    else if (a === 'o+') p.oct = Math.min(1, p.oct + 1);
+    else if (a && a.startsWith('s:')) p.scale = a.slice(2);
+    prefSet('girgir-piano-tune', JSON.stringify(p));
+    draw(); pianoPaint();
+    if (typeof buzz === 'function') buzz(4);
+    playInstrument('piano', 0, undefined, true, pianoSemi(0));
+  });
+  draw();
+  row.parentNode.append(w);
+  holdPanel = w;
+  setTimeout(() => {
+    const off = e => {
+      if (holdPanel !== w) { document.removeEventListener('pointerdown', off, true); return; }
+      if (w.contains(e.target) || $('pianoTuneBtn').contains(e.target)) return;
+      document.removeEventListener('pointerdown', off, true);
+      holdPickClose();
+    };
+    document.addEventListener('pointerdown', off, true);
+  }, 0);
+}
+(function bindPiano() {
+  const tb = $('pianoTuneBtn'), pd = $('pianoPedal');
+  if (tb) tb.onclick = pianoTuneOpen;
+  if (pd) {
+    let t0 = 0, wasLocked = false;
+    pd.addEventListener('contextmenu', e => e.preventDefault());
+    pd.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      try { pd.setPointerCapture(e.pointerId); } catch (err) {}
+      t0 = Date.now(); wasLocked = pedalLocked;
+      if (!pianoPedal) pedalSet(true);
+      if (typeof buzz === 'function') buzz(6);
+    });
+    const up = () => {
+      if (!t0) return;
+      const quick = Date.now() - t0 < 260;
+      t0 = 0;
+      if (quick && !wasLocked) { pedalLocked = true; pianoPaint(); }
+      else pedalSet(false);
+    };
+    pd.addEventListener('pointerup', up);
+    pd.addEventListener('pointercancel', up);
+  }
+})();
 function musicInsts() {
   const box = $('musicInsts'), pad = $('musicPad');
   if (!box) return;
+  if (pingKind !== 'piano' && pianoPedal) pedalSet(false);
+  pianoPaint();
   box.innerHTML = '';
   PING_KINDS.filter(k => k.id !== 'ping').forEach(k => {
     const b = document.createElement('button');
@@ -9702,8 +9818,9 @@ function padStrike(pid, n, x, y) {
   const linked = anyLinkOpen();
   if (INST_SUSTAIN[kind]) {
     h.id = Math.random().toString(36).slice(2, 10);
-    h.handle = playInstrument(kind, n, 'You', true, undefined, { hold: true });
-    if (linked) sendAll({ t: 'note', k: kind, n, id: h.id, hold: 1 });
+    const semi = kind === 'piano' ? pianoSemi(n) : undefined;
+    h.handle = playInstrument(kind, n, 'You', true, semi, { hold: true });
+    if (linked) sendAll(semi === undefined ? { t: 'note', k: kind, n, id: h.id, hold: 1 } : { t: 'note', k: kind, n, s: semi, id: h.id, hold: 1 });
   } else {
     playInstrument(kind, n, 'You', true);
     if (linked) sendAll({ t: 'note', k: kind, n });
@@ -9732,8 +9849,10 @@ function padRelease(pid) {
   if (!h) return;
   padHolds.delete(pid);
   clearTimeout(h.roll); clearInterval(h.roll);
-  if (h.handle) h.handle.release();
-  if (h.id && anyLinkOpen()) sendAll({ t: 'noteoff', id: h.id });
+  if (h.handle && h.kind === 'piano' && pianoPedal) {
+    pedalNotes.push(h);
+    while (pedalNotes.length > 16) noteEnd(pedalNotes.shift());
+  } else noteEnd(h);
   if (h.zone) h.zone.classList.remove('held');
   ui.ping.classList.remove('shake');
 }

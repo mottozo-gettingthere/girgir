@@ -3158,3 +3158,28 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
   .music-pad[data-kind="clap"] i.hit::before { animation: none !important; }
   .music-pad[data-kind="clap"].quake { animation: none !important; }
 }
+
+/* Piano tuning and the sustain pedal (owner, 3 December). */
+.mp-pianorow { display: none; }
+#viewLive.clean .st-pane[data-pane="music"] { position: relative; }
+#viewLive.clean .st-pane[data-pane="music"]:has(.music-pad[data-kind="piano"]) .mp-pianorow { display: flex; gap: 8px; flex: none; height: 46px; }
+.mp-tune-btn { flex: none; min-width: 96px; padding: 0 12px; border-radius: 14px; background: #1b0c0e; border: 1px solid #4a1d22; color: #f3d9c8; font: 700 13px/1 var(--sans); cursor: pointer; }
+.mp-pedal { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 10px 10px 18px 18px; cursor: pointer;
+  touch-action: none; user-select: none; -webkit-user-select: none; color: #3a2508;
+  background: linear-gradient(#f7e3a1, #d9a940 45%, #a8761c); border: 1px solid #6b4a12; box-shadow: inset 0 2px 0 #fff8, inset 0 -4px 0 #0003, 0 4px 8px #000a; transition: transform .06s, box-shadow .06s; }
+.mp-pedal b { font: 900 13px/1 var(--mono); letter-spacing: .22em; pointer-events: none; }
+.mp-pedal span { font: 600 10px/1 var(--sans); opacity: .75; pointer-events: none; }
+.mp-pedal[aria-pressed="true"] { transform: translateY(3px) scaleY(.96); box-shadow: inset 0 3px 6px #0005, 0 1px 3px #000a, 0 0 16px #ffcf5a88; filter: brightness(1.08); }
+.mp-pedal.locked { outline: 2px solid #ffcf5a; outline-offset: 2px; }
+.music-pad[data-kind="piano"] i { position: relative; }
+.music-pad[data-kind="piano"] i::before { content: attr(data-note); position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font: 700 11px/1 var(--mono); color: #8a7f6a; pointer-events: none; }
+.mp-tune { position: absolute; left: 0; right: 0; bottom: 54px; z-index: 20; display: flex; flex-direction: column; gap: 8px; padding: 12px;
+  border-radius: 18px; background: #1b0c0eF2; border: 1px solid #7a1d28; box-shadow: 0 10px 30px #000c; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.mt-row { display: flex; align-items: center; gap: 8px; }
+.mt-row i { width: 64px; flex: none; font: 700 10.5px/1 var(--mono); letter-spacing: .12em; color: #c99a8e; font-style: normal; }
+.mt-row b { min-width: 44px; text-align: center; font: 800 18px/1 var(--sans); color: #fff3e6; }
+.mt-row button { height: 38px; min-width: 44px; border-radius: 12px; background: #2a1316; border: 1px solid #5a242b; color: #f3d9c8; font: 700 14px/1 var(--sans); cursor: pointer; }
+.mt-row button:disabled { opacity: .35; }
+.mt-scales { flex-wrap: wrap; }
+.mt-row .mt-chip { padding: 0 10px; min-width: 0; font-size: 12.5px; }
+.mt-row .mt-chip.on { background: #ffcf5a; border-color: #ffcf5a; color: #2a1708; }
