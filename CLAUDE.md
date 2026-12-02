@@ -127,8 +127,196 @@ Rules between them:
   kept 14 days). A planned change (not pushed): publish working-branch builds
   as pre-releases (`/releases/latest` skips them, so no phone is offered one);
   it needs a token with `workflow` scope or a cloud session.
-- **Version now 1.00 / 0.47** (`APP_VERSION` 100 / 47, `version.json`,
-  caches `girgir-v100` / `girgir5g-v47`).
+- **Released 1.00 / 0.47 (1 December):** test build #94 of the working branch
+  passed first (the native engine compiles), then merged into main with a
+  merge commit and pushed from the Mac.
+- **Building the Android app on the owner's Mac (1 December):** Android
+  Studio is installed (SDK in `~/Library/Android/sdk`). Its own Java is 25,
+  which Gradle 8.14 cannot run on, so Java 21 (Temurin 21.0.13.1, same as
+  GitHub's) lives in the owner's Google Drive:
+  `~/Library/CloudStorage/GoogleDrive-mottozo@gmail.com/My Drive/Girgir/Tools/jdk-21.0.13.1+2/Contents/Home`.
+  Build: `cd android-app && npm ci && npm run sync`, then in `android/`:
+  `JAVA_HOME=<that path> ANDROID_HOME=~/Library/Android/sdk ./gradlew --no-daemon assembleDebug`
+  (about 4 minutes the first time). The Gradle cache stays local (`~/.gradle`,
+  about 1.1 GB): in a synced folder it would churn and corrupt. A local debug
+  build is signed with a debug key, so it does NOT install over the released
+  app; it is for checking that the code compiles. Phones get builds from
+  GitHub. The owner's Drive folder `My Drive/Girgir/` has Tools, Builds,
+  Backups and Logs (owner: big downloads go there to save the Mac's space;
+  the Mac had 15 GB free).
+- **Firebase (1 December):** project "GirGir" (`girgir-bd67d`), Android app
+  `app.girgir`, no Analytics, no Gemini. `android-app/android/app/google-services.json`
+  is committed on purpose (public IDs only, Google says it is safe; GitHub's
+  builds need it, and a secret would need a workflow change this Mac's token
+  cannot push). A copy is in Drive → Girgir. The private service-account key is
+  separate: only into the Worker's secrets, by the owner in Terminal.
+  The key in that file ("Android key (auto created by Firebase)" in Google
+  Cloud → APIs & Services → Credentials) is locked (1 December): Android apps
+  only, `app.girgir` with the release key's SHA-1
+  `1C:C1:A1:DC:B4:0C:C3:6A:0A:7D:CC:D6:9F:2F:FC:50:B2:38:A5:17`, and only the
+  FCM Registration and Firebase Installations APIs. So local debug builds
+  (debug key) get no wake-up address; test wake-ups on GitHub builds. A new
+  Firebase feature later (AI Logic for songs, App Check) needs its API added
+  to that key. GitHub's "Google API key" alert, if it comes, is closed as
+  restricted.
+- **Name (owner, 1 December): "GirGir" from now on** for what people see. The
+  app id `app.girgir`, storage keys, the repository and the Worker keep their
+  lowercase names. **No big rename:** whenever a session edits or adds visible
+  text, a page, a card or a screen, it writes "GirGir" there (and fixes the old
+  "Girgir" in the text it touches); untouched text changes over time.
+- **Wake-up, step 1 (app side, not released):** `WakeService`
+  (FirebaseMessagingService, `firebase-bom` 34.0.0) and `PushPlugin`
+  (`Capacitor.Plugins.Push`: token, setFriends, pending, state, ask; events
+  token, message). Wake-ups are data-only messages `{k: ring|cancel|ping|msg,
+  t: friend tag, id, b: sealed body}`. On screen they go to the page
+  (`girgir:push`); otherwise a notification names the friend from the tag
+  (`setFriends` keeps tag → name in SharedPreferences `girgir_push`; unknown
+  tags are ignored), tapping it opens GirGir with the message (`opened`).
+  Channels `girgir_ring` (high) and `girgir_ping`. `native.js` keeps the token
+  in `girgir-push-token` (in `SHARED_KEEP_KEYS`), `window.girgirPush`, event
+  `girgir:pushtoken`. Notification permission is never asked at start; a page
+  asks at the right moment (`girgirPush.ask()`). Analytics is off in the
+  manifest.
+- **Wake-up, step 2 (Internet page, not released):** a friend link's sealed
+  `here` note carries `wk` (this phone's wake-up address, `wakeAddr()`; only
+  for `kind: 'friend'`, never groups). The other phone keeps it per member in
+  the friend record (`h.wakes[id]`, `wakeOk` checks it). The wake-up tag of a
+  link is `wakeTag(key)` (24 hex of SHA-256 `girgir-wake|<key>`, the same on
+  both phones); `wakeSync()` (from `groupsKeep`, at start and on
+  `girgir:pushtoken`) sends every friend's tag and name to the app
+  (`girgirPush.setFriends`). A new token mid-call is re-sent at once. Tested
+  in Chrome with two phones (mock `girgirPush`): both saved each other's
+  address, the tags match, names right, a changed token reached the other
+  phone, the friends test still passes.
+- **Wake-up, step 3 (Worker, written and tested locally, NOT deployed):**
+  `POST /ring` in `turn-worker/worker.js` (`wake`): body `{to: wake-up
+  address, k: ring|cancel|ping|msg, t: 24-hex tag, id, b?: sealed ≤ 2 KB}`,
+  allowed origins only. Signs in to Google with the service account
+  (`googleAccess`: RS256 JWT, access token kept until 5 minutes before it
+  ends) and sends a data-only FCM v1 message (`android.priority` HIGH; ttl
+  30 s for ring/cancel, 1 h otherwise). Answers `{ok}`, `{gone}` (410: the
+  address is dead, forget it), 400, 403, 429 (30 a minute per IP, 8 a minute
+  per target phone, per Worker instance), 503 without the secret. Stores
+  nothing. Secret `FCM_SERVICE_ACCOUNT` = the whole service-account JSON of
+  project girgir-bd67d; the owner pastes it in the Cloudflare dashboard
+  (Workers → girgir-turn → Settings → Variables and Secrets) and deletes the
+  file; never in chat, the repo or Drive. `GOOGLE_TOKEN_URL` / `FCM_SEND_URL`
+  exist only for tests. Tested with `wrangler dev --env-file` and a stand-in
+  Google with a throwaway key (scratchpad `ring/fakegoogle.mjs`): signature
+  verified, one sign-in reused, ring/ping sent with the right data, bad kind
+  400, no origin 403, dead address 410, the 9th wake-up a minute to one phone
+  429. Deploy from a cloud session (its deploy token), then the owner adds the
+  secret. Also add a Cloudflare rate-limiting rule later if abused.
+- **Wake-up, step 4: Call and Ping on a friend's circle (Internet page, not
+  released).** Start screen friend circle: tap = link up (as before); hold
+  (`holdPick`) = 📞 Call · 🔔 Ping · ⋯ More (the group card). `callFriend`:
+  `groupUse` (link up and wait), then `wakeSend(g, 'ring', id)` to every
+  address in `g.wakes` (not this phone); "Calling Bob…" slim timed card
+  (Cancel); `ringOut` polls `friendLinked` each second: linked = answered;
+  Cancel, End (`girgir:channel` down) or 30 s (`RING_MS`) send `cancel`;
+  30 s gives "No answer" (Call again / OK) and hangs up. No address yet →
+  just links up with a note. A 410 from the Worker removes that address.
+  `pingFriend` sends `ping`. Incoming (`girgir:push`, tag → friend with
+  `friendByTag`): on screen, `ring` shows "Bob is calling" (Accept / Decline,
+  Decline after the rest of 30 s, `ringIn`) with `playPing(2)` for now;
+  Accept = `groupUse`; Decline sends `cancel` back ("Bob can't talk now" on
+  the caller). From a tapped notification (`opened`) a ring under 30 s old
+  answers straight away; older = "Missed call". `cancel` closes the card
+  ("Missed call from Bob"). `ping` plays the ping and a toast. Log lines
+  `wake:` and `call:`. Tested in Chrome with two phones and a stand-in /ring:
+  the strip, accept (linked both ways), decline, ping, answer from a
+  notification, no answer after 30 s (cancel reached Bob).
+- **Wake-up, step 5: the Android ringing (compiles on the Mac; not on a
+  phone yet, not released).** With GirGir off screen, `WakeService` hands a
+  `ring` to `Ringer.show`: Android's incoming-call notification
+  (`NotificationCompat.CallStyle.forIncomingCall`, Accept / Decline), channel
+  `girgir_call_ring` (high, the phone's default ringtone with ringtone usage,
+  vibration), `FLAG_INSISTENT` so it rings until answered, `setTimeoutAfter`
+  the rest of 30 s, and a full-screen intent to `RingActivity` (over the lock
+  screen: `showWhenLocked`, `turnScreenOn`; friend's initial, name, "GIRGIR
+  CALL", red Decline and teal Accept; Back does nothing). Permission
+  `USE_FULL_SCREEN_INTENT` (Android 14+ may need it allowed in settings for a
+  sideloaded app; otherwise it shows as a heads-up notification). Accept
+  (screen or notification): `requestDismissKeyguard`, then MainActivity with
+  the push extras (`push_answer`) → page `answerCall` (links up, hands-free
+  for the call: `answerFree`/`answerPrev`, the saved talk mode returns at
+  the end). Decline (`RingDecline` receiver or the screen): `Ringer.decline`
+  stops it and POSTs `cancel` to the caller's addresses straight from Java
+  (Origin `https://localhost`; addresses from `setFriends`' `to`, kept as
+  `w_<tag>`). A `cancel` for the ringing id → stop and "Missed GirGir call ·
+  Ann" (`Ringer.cancelled`, `missed`); a ring arriving over 28 s late → missed
+  at once. Ask (page, `ringAskOnce`, `girgir5g-ringask`): the first time a
+  friend's address arrives in the app, a slim timed card "Let Bob ring you?"
+  (Allow → Android's notification question via `girgirPush.ask()`; Not now /
+  ignored = no, and never asked again). Tested in Chrome (mock push): the card
+  once on each phone, Allow asks Android, skip does not, setFriends carries
+  the addresses, answering switches PTT to hands-free and back after.
+  Still to do: GirGir's own ringtones (now the phone's ringtone), Bluetooth
+  and car buttons (needs Android's calling system, ConnectionService),
+  "leave a text" after no answer, Do Not Disturb follows Android's rules for
+  call notifications, groups.
+- **Beta updates (owner, 2 December; app side built, workflow pending):**
+  Settings → "Talk without opening GirGir" → 🧪 Beta updates (`#togBeta`,
+  `girgir-beta` in `SHARED_KEEP_KEYS`, off by default). On: `native.js`
+  `pickRelease()` reads `/releases?per_page=15` and takes the highest build
+  number with a `Girgir.apk`, pre-releases included; off: `/releases/latest`
+  as before (which skips pre-releases). The button says "Update to beta build
+  N" (`ready.beta`). Toggling checks at once; turning it off drops a waiting
+  beta. Build numbers are the workflow's run number, so the next stable
+  release always updates a beta. Needs `android.yml` to publish working-branch
+  builds as signed pre-releases (cloud session: the Mac token cannot push
+  workflow files). `pttSettings` now always runs after the whole of
+  `native.js` (setTimeout), as the Beta switch uses the updater's `store`.
+- **The start screen is one fixed picture (owner, 2 December; both pages,
+  not released):** no top bar on the start screen (`body[data-view="setup"]`
+  or no view yet hides `.bar` and the body grid becomes one row); Settings is
+  a key in the tools row (`#btnStartSettings` → `openSheet(true)`), help is
+  How to, and "Trouble connecting?" moved into How to. `#viewSetup` never
+  scrolls: mode buttons, title, text, Invite / Join side by side, then
+  `.start-lists` (Internet page: wraps `#friendsBox` + `#groupsBox`; No
+  internet page: `#houseCardW`) takes the room left and scrolls inside, with a
+  soft fade at its bottom; friends first, one row of circles sliding sideways
+  (all shown, no "+N"); then the groups (`listFold` as before). The tools row
+  (How to · Morse · [Test phone] · Settings) and the version sit at the bottom.
+  Under 640 px tall the text line and mode subtitles hide. Measured with no
+  scrolling or sideways overflow at 412 × 800, 360 × 690, 320 × 568, both
+  pages, 5 groups and 7 friends. CSS at the end of `styles.css` / `cell.css`.
+- **Raise to ear (owner, 2 December; ON by default, unlike the other on-phone
+  tools; not released, compiles):** `AudioRoutePlugin` watches the proximity
+  sensor only while a call is up (`earWatch`) and the switch is on (`ear({on})`,
+  SharedPreferences `girgir_audio` "ear", default true): near (under 5 cm,
+  250 ms settle; away 400 ms) with no Bluetooth / wired / USB headset and the
+  earpiece not already chosen → the route in force (`effective()`) is the
+  earpiece and a `PROXIMITY_SCREEN_OFF_WAKE_LOCK` darkens the screen; away →
+  back to the chosen route (Auto → `backToAuto`). A headset arriving ends it.
+  Event `ear` {near}. Settings switch `#togEar` "👂 Raise to ear" in
+  `native.js` (`girgir-ear`, '0' = off, in `SHARED_KEEP_KEYS`; hidden on phones
+  without the sensor). To check on a real phone: that the page is not paused
+  while the screen is dark (the microphone must stay), and the WebView's own
+  route changes do not fight it (`commChanged` now follows `effective()`).
+- **New call bar and channel band (owner, 2 December; PROTOTYPE, not built):**
+  https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
+  far left · Share · centre mode button · Settings · TALK far right; mirrored by
+  Settings → Left-handed. Centre button: hold = an arc of modes (Call in the
+  middle and biggest; Text and Games next; Effects & EQ and Music; Interpreter
+  and Morse at the ends, smallest), slide and let go to pick, with haptic ticks;
+  swipe ← → next mode, ↓ Call, ↑ the arc; at rest small coloured marks round it.
+  Text mode: search, filter chips (All · Text · Photos · Videos · Links ·
+  Places); while typing the bar becomes a slim strip above the keyboard (End ·
+  Done · TALK). Games: game screen over a big square action pad (4-way for
+  trivia). Interpreter: heard → shown language, captions, read aloud by the
+  phone's voice / a downloaded pack / captions only. "Follow what I do" (auto
+  mode switching) lives in Settings, not on the screen. No header in a call: the
+  circles sit in one rounded **band** whose name tab rides its top-left edge
+  (never over a circle; tap = the channel card: invite, QR, rename, Relink,
+  colour, texture). Each channel has its own colour (two stops: Teal, Amber,
+  Sky, Violet, Coral, Lime, Rose) and texture (Plain, Grid, Dots, Lines). Live:
+  slow faint waves and a light sweep, livelier only while someone talks
+  (owner: calm when quiet); not linked: grey, still, dashed edge, "NOT LINKED ·
+  RETRYING" in the tab (no extra Relink button: Share and the card have it).
+- **Version now 1.01 / 0.48** (`APP_VERSION` 101 / 48, `version.json`,
+  caches `girgir-v101` / `girgir5g-v48`): wake-up and ringing, Call and Ping
+  on friends, the fixed start screen, Beta updates, Raise to ear.
 - **The owner's phone:** Samsung S23 Ultra, Android, about 411 × 792 CSS
   px inside the app (a 735 px tall call view), drawn edge to edge under
   the status and navigation bars. Family test phones too; an iPad on the
@@ -1571,12 +1759,34 @@ website. The website may fall behind the app ("quality over features").
 - The Internet page's old long range switch (`togRange`, 12 kbps) was also
   labelled "Data saver"; renamed "Long range" like the Wi-Fi page, so the new
   Data saver (20 kbps) is the only one with that name.
+- **The clean call screen is built (after 1.00 / 0.47, not released yet).**
+  `#viewLive.clean` (`setClean`, `cleanOn`, `paintClean`, `cleanInfo`, the
+  "clean call screen" section in both `app.js`): a call opens on it unless
+  Settings "Start calls with all the tools" (`togFullCall`,
+  `girgir-full-call`, in `SHARED_KEEP_KEYS`) is on. It hides the console, the
+  link line and the call bar, keeps the circles (flat strip) and Pulse's voice
+  ridge (only the voice pane; automatic tab switches are ignored), and adds
+  `#cleanDeck`: who is talking and the round trip, the seam, PTT | HANDS-FREE
+  (`setMode`), the full-width "HOLD TO TALK" bar in PTT (`talkDown` /
+  `talkRelease`), Mute (hands-free: `openMuted`; PTT: `#btnMicOff`) · End
+  (`ui.hangup`) · Speaker (a tap or a hold opens a "Plays through" strip from
+  `#outChips`, closing on a pick; without outputs it opens Sound), and the
+  arrow "PULSE · PING · GAMES". Swipe up on the deck or tap the arrow: all the
+  tools; the chevron in Pulse's tabs (`#btnCleanBack`) or Android Back: clean
+  again. Landscape and wide portrait (600 px+) are two columns. Tested with
+  two phones: the bar talks (heard), hands-free mute dims, every way in and
+  out; no scrolling or overflow at 412 × 800, 360 × 690, 320 × 568, 844 ×
+  390, 720 × 860 and the owner's simulated S23.
 - **Quick actions from the start screen (owner, 1 December; planned):** on a
   friend's circle or a group row: tap = open (link up); hold = a small strip
   (like the voice button's): Call (rings, see calls), Ping, Nudge. A ping or
   nudge to someone whose Girgir is closed needs the same wake-up push as calls
   (Firebase); without it, it only reaches phones with Girgir open. Build with
-  the calls work.
+  the calls work. Owner's answers: Ping and Nudge are ONE function (the
+  receiver chooses how a ping sounds and buzzes, as now), plus the full Call;
+  a group's quick Ping goes to everyone; an unanswered Call (30 s) offers to
+  leave a text; Android app-icon shortcuts (hold Girgir's icon) to the top
+  three friends: yes. Firebase: the owner agreed to set it up when calls start.
 - **Hands-free mute dims the circle** (built): `prof.mu` (hands-free and
   muted) → `.pp.hf-muted` (opacity 0.42, grey), on your phone and the others';
   sent on every mute change and mode change.

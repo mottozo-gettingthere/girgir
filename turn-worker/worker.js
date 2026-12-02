@@ -19,9 +19,17 @@
       a room number and some unreadable text, and keeps only the latest note
       from each side, for a day at most. The voice never comes here.
 
+   4. The wake-up to ring (POST /ring). A phone asks Firebase Cloud Messaging
+      to wake a friend's phone (GirGir closed): ring, cancel, ping or msg.
+      The request carries the friend's wake-up address (which only friends
+      have, sealed), a tag that only the two phones can turn into a name,
+      an id, and optionally a sealed body. Nothing is stored here.
+
    Secrets (Cloudflare dashboard, or `npx wrangler secret put NAME`):
-     TURN_KEY_ID         the TURN key's ID
-     TURN_KEY_API_TOKEN  the TURN key's API token
+     TURN_KEY_ID           the TURN key's ID
+     TURN_KEY_API_TOKEN    the TURN key's API token
+     FCM_SERVICE_ACCOUNT   the Firebase service account's JSON file, whole
+                           (project girgir-bd67d); only for /ring
    Optional variable:
      EXTRA_ORIGINS       more allowed page origins, comma-separated
                          (for example http://localhost:8777 for testing)
@@ -45,6 +53,105 @@ const SOCKETS_MAX = 6;
 const MEMBER_ID = /^[a-z0-9]{8,16}$/;
 const HOUSE_SOCKETS_MAX = 16;
 const HOUSE_NOTES_MAX = 120;
+
+/* The wake-up (POST /ring). */
+const WAKE_KINDS = ['ring', 'cancel', 'ping', 'msg'];
+const WAKE_TOKEN = /^[A-Za-z0-9:_-]{20,400}$/;
+const WAKE_TAG = /^[0-9a-f]{24}$/;
+const WAKE_ID = /^[A-Za-z0-9_-]{1,32}$/;
+const WAKE_BODY_MAX = 2048;
+const WAKE_PER_IP_MIN = 30;     // wake-ups a minute from one address
+const WAKE_PER_TARGET_MIN = 8;  // wake-ups a minute to one phone
+const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
+const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+const wakeCounts = new Map(); // per Worker instance: a first line only
+let googleToken = null;       // {token, until, key}
+
+function wakeLimited(key, max) {
+  const now = Date.now();
+  const e = wakeCounts.get(key);
+  if (!e || now - e.at > 60000) {
+    if (wakeCounts.size > 5000) wakeCounts.clear();
+    wakeCounts.set(key, { at: now, n: 1 });
+    return false;
+  }
+  e.n++;
+  return e.n > max;
+}
+
+function b64url(bytes) {
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+const b64urlText = t => b64url(new TextEncoder().encode(t));
+
+/* Google's sign-in for a service account: a JWT signed with its private key,
+   swapped for an access token (kept until 5 minutes before it ends). */
+async function googleAccess(env) {
+  let sa;
+  try { sa = JSON.parse(env.FCM_SERVICE_ACCOUNT); } catch (e) { return null; }
+  if (!sa || !sa.private_key || !sa.client_email || !sa.project_id) return null;
+  const now = Math.floor(Date.now() / 1000);
+  if (googleToken && googleToken.key === sa.client_email && googleToken.until > now + 300) {
+    return { token: googleToken.token, project: sa.project_id };
+  }
+  const head = b64urlText(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claim = b64urlText(JSON.stringify({ iss: sa.client_email, scope: FCM_SCOPE, aud: GOOGLE_TOKEN_URL, iat: now, exp: now + 3600 }));
+  const pem = sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  const der = Uint8Array.from(atob(pem), c => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(head + '.' + claim)));
+  const res = await fetch(env.GOOGLE_TOKEN_URL || GOOGLE_TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=' + encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer') +
+      '&assertion=' + head + '.' + claim + '.' + b64url(sig)
+  });
+  if (!res.ok) return null;
+  const t = await res.json();
+  if (!t || !t.access_token) return null;
+  googleToken = { token: t.access_token, until: now + (Number(t.expires_in) || 3600), key: sa.client_email };
+  return { token: t.access_token, project: sa.project_id };
+}
+
+async function wake(request, env, cors) {
+  if (!env.FCM_SERVICE_ACCOUNT) return json({ error: 'wake-up not configured' }, 503, cors);
+  let m;
+  try { m = JSON.parse(await request.text()); } catch (e) { return json({ error: 'bad request' }, 400, cors); }
+  if (!m || !WAKE_TOKEN.test(String(m.to || '')) || !WAKE_KINDS.includes(m.k) || !WAKE_TAG.test(String(m.t || ''))
+    || !WAKE_ID.test(String(m.id || '')) || (m.b !== undefined && (typeof m.b !== 'string' || m.b.length > WAKE_BODY_MAX))) {
+    return json({ error: 'bad request' }, 400, cors);
+  }
+  const ip = request.headers.get('CF-Connecting-IP') || 'x';
+  if (wakeLimited('ip:' + ip, WAKE_PER_IP_MIN) || wakeLimited('to:' + m.to, WAKE_PER_TARGET_MIN)) {
+    return json({ error: 'slow down' }, 429, cors);
+  }
+  let g;
+  try { g = await googleAccess(env); } catch (e) { g = null; }
+  if (!g) return json({ error: 'wake-up sign-in failed' }, 502, cors);
+  const data = { k: m.k, t: m.t, id: String(m.id), at: String(Date.now()) };
+  if (m.b) data.b = m.b;
+  const sendUrl = (env.FCM_SEND_URL || 'https://fcm.googleapis.com/v1/projects/{p}/messages:send')
+    .replace('{p}', encodeURIComponent(g.project));
+  let res;
+  try {
+    res = await fetch(sendUrl, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + g.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: { token: m.to, data,
+        android: { priority: 'HIGH', ttl: m.k === 'ring' || m.k === 'cancel' ? '30s' : '3600s' } } })
+    });
+  } catch (e) {
+    return json({ error: 'wake-up unreachable' }, 502, cors);
+  }
+  if (res.ok) return json({ ok: true }, 200, cors);
+  /* The address is no longer valid (app removed, data cleared): the phone
+     that asked can forget it. */
+  if (res.status === 404 || res.status === 410) return json({ gone: true }, 410, cors);
+  if (res.status === 401 || res.status === 403) googleToken = null;
+  return json({ error: 'wake-up refused: ' + res.status }, 502, cors);
+}
 
 function json(body, status, headers) {
   return new Response(JSON.stringify(body), {
@@ -126,6 +233,7 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: allowed ? 204 : 403, headers: cors });
     if (request.method !== 'POST') return json({ error: 'POST only' }, 405, cors);
     if (!allowed) return json({ error: 'origin not allowed' }, 403, cors);
+    if (url.pathname === '/ring') return wake(request, env, cors);
     return relayCredentials(env, cors);
   }
 };

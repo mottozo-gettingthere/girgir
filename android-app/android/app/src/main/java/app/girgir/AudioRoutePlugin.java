@@ -15,6 +15,11 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.os.PowerManager;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,6 +58,98 @@ public class AudioRoutePlugin extends Plugin {
        Android is feeding silence to (one app kept quiet for another). */
     private AudioManager.AudioRecordingCallback recCb;
 
+    /* Raise to ear (owner, 2 December; on by default, Settings): during a
+       call with no headset or Bluetooth, the proximity sensor near = the
+       sound goes to the earpiece and the screen goes dark (no cheek taps);
+       away = back to what was chosen. The sensor is watched only while a
+       call is up. ear({on}) keeps the switch (SharedPreferences "ear"). */
+    private boolean earOn = true, earNear = false;
+    private SensorManager sm;
+    private Sensor prox;
+    private SensorEventListener proxCb;
+    private PowerManager.WakeLock proxLock;
+    private final Runnable earSettle = this::earApply;
+    private boolean earPending = false;
+
+    @PluginMethod
+    public void ear(PluginCall call) {
+        boolean on = call.getBoolean("on", true);
+        main.post(() -> {
+            earOn = on;
+            prefs().edit().putBoolean("ear", on).apply();
+            earWatch();
+            JSObject o = new JSObject();
+            o.put("on", earOn);
+            o.put("sensor", prox != null);
+            call.resolve(o);
+        });
+    }
+
+    private boolean headsetIn() {
+        if (Build.VERSION.SDK_INT >= 31) return find("bluetooth") != null || find("wired") != null || find("usb") != null;
+        try { return am.isWiredHeadsetOn() || am.isBluetoothScoOn() || am.isBluetoothA2dpOn(); } catch (Exception e) { return false; }
+    }
+
+    /** The route in force: the earpiece while held to the ear, else the choice. */
+    private String effective() {
+        return earNear ? "earpiece" : chosen;
+    }
+
+    private void earWatch() {
+        boolean want = callUp && earOn;
+        if (sm == null) sm = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+        if (sm != null && prox == null) prox = sm.getDefaultSensor(Sensor.TYPE_PROXIMITY);
+        if (prox == null) return;
+        if (want && proxCb == null) {
+            proxCb = new SensorEventListener() {
+                @Override public void onSensorChanged(SensorEvent e) {
+                    boolean near = e.values.length > 0 && e.values[0] < Math.min(5f, prox.getMaximumRange());
+                    if (near == earPending) return;
+                    earPending = near;
+                    main.removeCallbacks(earSettle);
+                    main.postDelayed(earSettle, near ? 250 : 400);
+                }
+                @Override public void onAccuracyChanged(Sensor s, int a) { }
+            };
+            sm.registerListener(proxCb, prox, SensorManager.SENSOR_DELAY_NORMAL, main);
+        } else if (!want && proxCb != null) {
+            sm.unregisterListener(proxCb);
+            proxCb = null;
+            main.removeCallbacks(earSettle);
+            earPending = false;
+            if (earNear) { earNear = false; earLock(false); }
+        }
+    }
+
+    private void earApply() {
+        boolean near = earPending && callUp && earOn && !headsetIn() && !"earpiece".equals(chosen);
+        if (near == earNear) return;
+        earNear = near;
+        earLock(near);
+        if (near) apply();
+        else if ("auto".equals(chosen)) backToAuto();
+        else apply();
+        JSObject o = new JSObject();
+        o.put("near", near);
+        notifyListeners("ear", o);
+    }
+
+    private void earLock(boolean on) {
+        try {
+            if (on) {
+                if (proxLock == null) {
+                    PowerManager pm = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+                    if (pm != null && pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
+                        proxLock = pm.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "girgir:ear");
+                    }
+                }
+                if (proxLock != null && !proxLock.isHeld()) proxLock.acquire(60 * 60 * 1000L);
+            } else if (proxLock != null && proxLock.isHeld()) {
+                proxLock.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY);
+            }
+        } catch (Exception ignored) { }
+    }
+
     @PluginMethod
     public void watchMic(PluginCall call) {
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
@@ -88,6 +185,7 @@ public class AudioRoutePlugin extends Plugin {
     public void load() {
         am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
         chosen = prefs().getString("route", "auto");
+        earOn = prefs().getBoolean("ear", true);
         devCb = new AudioDeviceCallback() {
             @Override
             public void onAudioDevicesAdded(AudioDeviceInfo[] added) { devicesChanged(); }
@@ -111,6 +209,8 @@ public class AudioRoutePlugin extends Plugin {
         if (Build.VERSION.SDK_INT >= 31 && commCb != null) {
             try { am.removeOnCommunicationDeviceChangedListener((AudioManager.OnCommunicationDeviceChangedListener) commCb); } catch (Exception ignored) { }
         }
+        callUp = false;
+        earWatch();
         release();
     }
 
@@ -142,6 +242,7 @@ public class AudioRoutePlugin extends Plugin {
         main.post(() -> {
             callUp = on;
             fixes = 0;
+            earWatch();
             if (on) apply(); else release();
             call.resolve();
         });
@@ -216,17 +317,18 @@ public class AudioRoutePlugin extends Plugin {
 
     private void apply() {
         if (!callUp) return;
-        if ("auto".equals(chosen)) { backToAuto(); return; }
+        String want = effective();
+        if ("auto".equals(want)) { backToAuto(); return; }
         try {
             if (Build.VERSION.SDK_INT >= 31) {
-                AudioDeviceInfo d = find(chosen);
+                AudioDeviceInfo d = find(want);
                 if (d == null) { backToAuto(); return; }
                 ensureMode();
                 am.setCommunicationDevice(d);
                 touched = true;
-            } else if ("speaker".equals(chosen) || "earpiece".equals(chosen)) {
+            } else if ("speaker".equals(want) || "earpiece".equals(want)) {
                 ensureMode();
-                am.setSpeakerphoneOn("speaker".equals(chosen));
+                am.setSpeakerphoneOn("speaker".equals(want));
                 touched = true;
             }
         } catch (Exception ignored) { }
@@ -273,15 +375,17 @@ public class AudioRoutePlugin extends Plugin {
     private void devicesChanged() {
         main.postDelayed(() -> {
             notifyListeners("routes", state());
-            if (callUp && !"auto".equals(chosen)) apply();
+            if (earNear && headsetIn()) { earPending = false; earApply(); }
+            if (callUp && !"auto".equals(effective())) apply();
         }, 400);
     }
 
     /* Something else moved the sound (the WebView opening the microphone
        picks its own output): put it back, a few times at most. */
     private void commChanged(AudioDeviceInfo d) {
-        if (!callUp || "auto".equals(chosen)) return;
-        if (d != null && chosen.equals(kindOf(d.getType()))) return;
+        String want = effective();
+        if (!callUp || "auto".equals(want)) return;
+        if (d != null && want.equals(kindOf(d.getType()))) return;
         long now = System.currentTimeMillis();
         if (now - fixWindow > 10000) { fixWindow = now; fixes = 0; }
         if (++fixes > 6) return;

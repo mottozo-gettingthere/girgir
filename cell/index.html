@@ -60,6 +60,7 @@
         <a class="msw" href="../index.html"><span class="msw-ic" aria-hidden="true">&#128225;</span><b>No internet</b><small>Wi-Fi or hotspot, nearby</small></a>
         <a class="msw on" aria-current="page" href="index.html"><span class="msw-ic" aria-hidden="true">&#127760;</span><b>Internet</b><small>4G, 5G or Wi-Fi, anywhere</small></a>
       </nav>
+      <div class="start-lists" id="startLists">
       <!-- Saved groups (households): family, work, a partner... one tap links up. -->
       <div class="groups" id="groupsBox" hidden>
         <div class="groups-head"><b>Your groups</b><button class="link" id="btnGroupNew">+ New group</button></div>
@@ -69,6 +70,7 @@
       <div class="groups friends" id="friendsBox" hidden>
         <div class="groups-head"><b>Your friends</b></div>
         <div class="friends-row" id="friendsRow"></div>
+      </div>
       </div>
       <!-- The group in use (kept for the code; the list above shows it). -->
       <div class="house-card" id="houseCard" hidden>
@@ -101,16 +103,12 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="2.4" class="solid"/><rect x="10.5" y="10" width="10.5" height="4" rx="2" class="solid"/></svg>
           <span>Morse</span>
         </button>
+        <button class="tool" id="btnStartSettings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg>
+          <span>Settings</span>
+        </button>
       </nav>
 
-      <details class="trouble">
-        <summary>Trouble connecting?</summary>
-        <ul class="icon-list">
-          <li><span class="ic">&#9200;</span><span><b>Old invite?</b> Tap <b>Cancel</b> and send a fresh one.</span></li>
-          <li><span class="ic">&#128203;</span><span><b>Reply opened in another tab?</b> Tap <b>Copy reply</b> there, then <b>Paste reply</b> here.</span></li>
-          <li><span class="ic">&#128225;</span><span><b>No internet?</b> Tap <b>No internet</b> at the top, on one Wi-Fi or hotspot.</span></li>
-        </ul>
-      </details>
 
       <p class="ver-foot"><span id="verFoot"></span><button class="ver-check" id="verCheck" aria-label="Check for updates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4.5V11h-6.5"/></svg></button><span class="ver-note" id="verNote" role="status" hidden></span><button class="ver-up" id="verUp" hidden></button></p>
     </div>
@@ -166,6 +164,14 @@
   <section class="view" id="viewHelp" hidden>
     <div class="stack">
       <h1 class="headline">How it works</h1>
+      <details class="trouble">
+        <summary>Trouble connecting?</summary>
+        <ul class="icon-list">
+          <li><span class="ic">&#9200;</span><span><b>Old invite?</b> Tap <b>Cancel</b> and send a fresh one.</span></li>
+          <li><span class="ic">&#128203;</span><span><b>Reply opened in another tab?</b> Tap <b>Copy reply</b> there, then <b>Paste reply</b> here.</span></li>
+          <li><span class="ic">&#128225;</span><span><b>No internet?</b> Tap <b>No internet</b> at the top, on one Wi-Fi or hotspot.</span></li>
+        </ul>
+      </details>
 
       <ol class="steps">
         <li><span class="big">&#128246;</span><span><b>Both online</b><small>4G, 5G or any Wi-Fi with internet. Anywhere.</small></span></li>
@@ -418,7 +424,7 @@
         <button class="st-tab" data-tab="clips" role="tab" aria-label="Replays and recordings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4.5V9h4.5"/><path d="M10.5 9.5v5l4-2.5z" class="solid"/></svg><i class="st-dot" id="clipsDot" hidden></i></button>
         <button class="st-tab" data-tab="music" role="tab" aria-label="Ping music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5" class="solid"/><circle cx="17.5" cy="16" r="2.5" class="solid"/></svg></button>
         <button class="st-tab" data-tab="games" role="tab" aria-label="Games"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.4" class="solid"/><circle cx="15.5" cy="15.5" r="1.4" class="solid"/><circle cx="12" cy="12" r="1.4" class="solid"/></svg></button>
-        <button class="st-size" id="btnPulseSize" aria-pressed="false" aria-label="Make Pulse bigger"></button>
+        <button class="st-size" id="btnCleanBack" aria-label="Back to the clean call screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button class="st-size" id="btnPulseSize" aria-pressed="false" aria-label="Make Pulse bigger"></button>
       </div>
       <div class="st-pane" data-pane="voice"><canvas id="stageVoice" aria-hidden="true"></canvas><span class="st-who" id="stageWho">Voices show here as people talk</span></div>
       <div class="st-pane" data-pane="morse"><div class="kx-phrase" id="callPhrase" aria-live="polite" hidden></div></div>
@@ -440,6 +446,23 @@
         <div class="st-music-bar"><span id="musicCount">Tap Ping on an instrument (&#9835;) and the notes land here</span><button class="st-mini" id="btnMusicPlay" hidden aria-label="Play back">&#9654;</button><button class="st-mini" id="btnMusicSave" hidden aria-label="Save as a song">&#128190; Save</button><button class="st-mini" id="btnSongs" aria-label="Your songs">&#128214;</button><button class="st-mini" id="btnMusicClear" hidden aria-label="Clear">&#10005;</button></div>
       </div>
     </section>
+    <!-- The clean call screen (1.00 / 0.47): the voice picture above, this
+         under it. Swipe up (or tap the arrow) for all of Girgir's tools. -->
+    <div class="clean-deck" id="cleanDeck" hidden>
+      <div class="cd-info"><span id="cdWho">Quiet</span><span id="cdLink"></span></div>
+      <div class="cd-seam" aria-hidden="true"></div>
+      <div class="cd-modes" role="group" aria-label="Talk mode">
+        <button class="cd-mode" id="cdPtt" aria-pressed="true">PTT</button>
+        <button class="cd-mode" id="cdFree" aria-pressed="false">HANDS-FREE</button>
+      </div>
+      <button class="cd-ptt" id="cdTalk"><i aria-hidden="true"></i><span id="cdTalkText">HOLD TO TALK</span></button>
+      <div class="cd-keys">
+        <button class="cd-key" id="cdMute" aria-pressed="false" aria-label="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="slash" d="M4 4l16 16"/></svg></button>
+        <button class="cd-key end" id="cdEnd" aria-label="End the call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg></button>
+        <button class="cd-key" id="cdSpk" aria-label="Plays through: tap or hold to choose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg></button>
+      </div>
+      <button class="cd-up" id="cdUp" aria-label="All of Girgir's tools: Pulse, Ping, games (or swipe up)"><svg viewBox="0 0 22 12" aria-hidden="true"><path d="M3 10l8-7 8 7"/></svg><span>PULSE · PING · GAMES</span></button>
+    </div>
     <div id="callKeyer" hidden></div>
 
   </section>
@@ -726,6 +749,10 @@
       </button>
       <button class="sw" id="togReplay" aria-pressed="true">
         <span class="sw-text"><b>Replay the last message</b><span>The &#8635; on someone&rsquo;s circle plays again what they just said.</span><i>Kept on this phone only, until the next message replaces it.</i></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togFullCall" aria-pressed="false">
+        <span class="sw-text"><b>&#128377;&#65039; Start calls with all the tools</b><span>Off: calls open on the clean screen (voice picture, talk, mute, end, speaker); swipe up for everything.</span></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togData" aria-pressed="false">

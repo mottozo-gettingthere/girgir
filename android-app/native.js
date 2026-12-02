@@ -402,6 +402,10 @@
     } catch (e) {}
   }
 
+  /* Raise to ear: on unless switched off (girgir-ear '0'). */
+  const earWanted = () => { try { return localStorage.getItem('girgir-ear') !== '0'; } catch (e) { return true; } };
+  if (android) call('AudioRoute', 'ear', { on: earWanted() }).catch(() => {});
+
   /* Settings, "Talk without opening Girgir" (Android app only). */
   function pttSettings() {
     const card = document.querySelector('#sheet .sheet-card');
@@ -420,7 +424,13 @@
       '<button class="btn small" id="btnKeySet">Set</button></div>' +
       '<button class="sw" id="togNativeVoice" aria-pressed="false" hidden><span class="sw-text">' +
       '<b>\u{1F9EA} New voice engine (test)</b><span>The voice runs in the app itself: it keeps working with the screen off and uses the phone\u2019s own echo and noise cleaning. Voice effects pause while it is on. Girgir restarts the page to switch.</span>' +
-      '<i id="nativeVoiceNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>';
+      '<i id="nativeVoiceNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>' +
+      '<button class="sw" id="togEar" aria-pressed="true"><span class="sw-text">' +
+      '<b>\u{1F442} Raise to ear</b><span>In a call, hold the phone to your ear: the sound moves to the earpiece and the screen goes dark. Move it away and it plays out loud again. Not with a headset or Bluetooth.</span>' +
+      '<i id="earNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>' +
+      '<button class="sw" id="togBeta" aria-pressed="false"><span class="sw-text">' +
+      '<b>\u{1F9EA} Beta updates</b><span>Get new GirGir builds before everyone else, to try them early. They may have bugs. Off: only stable updates.</span>' +
+      '<i id="betaNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>';
     const anchor = card.querySelector('#togBg');
     if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling); else card.appendChild(box);
     const tog = box.querySelector('#togBubble'), bubbleNote = box.querySelector('#bubbleNote');
@@ -466,6 +476,33 @@
     render();
 
     /* The new voice engine (test, 1.00 / 0.47): shown when the app has it. */
+    const ear = box.querySelector('#togEar'), earNote = box.querySelector('#earNote');
+    if (ear) {
+      const paintEar = r => {
+        const on = earWanted();
+        ear.setAttribute('aria-pressed', String(on));
+        if (r && r.sensor === false) { ear.hidden = true; return; }
+        earNote.textContent = '';
+      };
+      ear.onclick = () => {
+        try { localStorage.setItem('girgir-ear', earWanted() ? '0' : '1'); } catch (e) {}
+        call('AudioRoute', 'ear', { on: earWanted() }).then(paintEar, () => paintEar());
+      };
+      call('AudioRoute', 'ear', { on: earWanted() }).then(paintEar, () => paintEar());
+    }
+    const bt = box.querySelector('#togBeta'), btNote = box.querySelector('#betaNote');
+    if (bt) {
+      const paintBeta = () => { bt.setAttribute('aria-pressed', String(betaOn())); btNote.textContent = betaOn() ? 'On: beta builds are offered too' : ''; };
+      paintBeta();
+      bt.onclick = () => {
+        store.set(BETA_KEY, betaOn() ? '0' : '1');
+        paintBeta();
+        /* Look now, not in 30 minutes. */
+        store.drop(CHECKED_KEY);
+        if (!betaOn()) { const r = readyUpdate(); if (r && r.beta) { store.drop(READY_KEY); hideBar(); } }
+        checkUpdate();
+      };
+    }
     const nv = box.querySelector('#togNativeVoice'), nvNote = box.querySelector('#nativeVoiceNote');
     const V = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Voice;
     if (nv && V && V.available) {
@@ -488,7 +525,35 @@
   syncBubble();
   if (android) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pttSettings);
-    else pttSettings();
+    else setTimeout(pttSettings, 0); /* after the whole file: the Beta switch uses the updater below */
+  }
+
+  /* The wake-up to ring (Firebase, through the Worker). This phone's
+     wake-up address is kept in girgir-push-token and handed to the pages
+     (window.girgirPush, event girgir:pushtoken); a page shares it only with
+     friends, sealed. Wake-ups arrive as girgir:push {k, t, id, b, opened}.
+     Nothing asks for notification permission here: a page asks at the
+     right moment with girgirPush.ask(). */
+  const Push = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Push;
+  if (android && Push && Push.token) {
+    const tell = tok => {
+      if (!tok) return;
+      try { localStorage.setItem('girgir-push-token', tok); } catch (e) {}
+      window.dispatchEvent(new CustomEvent('girgir:pushtoken', { detail: { token: tok } }));
+    };
+    const fire = m => { if (m && m.k) window.dispatchEvent(new CustomEvent('girgir:push', { detail: m })); };
+    window.girgirPush = {
+      token: () => { try { return localStorage.getItem('girgir-push-token') || ''; } catch (e) { return ''; } },
+      setFriends: list => Push.setFriends({ list: list || [] }).catch(() => {}),
+      state: () => Push.state().then(r => r.notify, () => 'denied'),
+      ask: () => Push.ask().then(r => r.notify, () => 'denied')
+    };
+    Push.addListener('token', r => tell(r && r.token));
+    Push.addListener('message', fire);
+    Push.token().then(r => tell(r && r.token), () => {});
+    const opened = () => Push.pending().then(fire, () => {});
+    if (document.readyState === 'complete') setTimeout(opened, 800);
+    else window.addEventListener('load', () => setTimeout(opened, 800));
   }
 
   /* Updates. Each time the app is opened or comes back to the screen (at
@@ -498,6 +563,12 @@
      which asks to confirm (and the first time, to allow Girgir to install
      its updates). Android keeps the name and settings. */
   const LATEST = 'https://api.github.com/repos/mottozo-gettingthere/girgir/releases/latest';
+  /* Beta updates (Settings, off by default): also builds of the working
+     branch, published as GitHub pre-releases (which /releases/latest skips,
+     so phones without Beta never see them). The newest build wins; build
+     numbers keep rising, so the next stable release updates a beta too. */
+  const RELEASES = 'https://api.github.com/repos/mottozo-gettingthere/girgir/releases?per_page=15';
+  const BETA_KEY = 'girgir-beta';
   const CHECK_EVERY_MS = 30 * 60 * 1000;
   const RECHECK_BEFORE_INSTALL_MS = 10 * 60 * 1000;
   const CHECKED_KEY = 'girgir-update-checked';
@@ -552,7 +623,7 @@
     let later = false;
     try { later = sessionStorage.getItem(LATER_KEY) === '1'; } catch (e) {}
     if (!r || up || later) { hideBar(); return; }
-    showBar('Update to build ' + (r.code > 100 ? r.code - 100 : r.name || 'new'), installUpdate);
+    showBar('Update to ' + (r.beta ? 'beta ' : '') + 'build ' + (r.code > 100 ? r.code - 100 : r.name || 'new'), installUpdate);
   }
 
   async function installUpdate() {
@@ -614,6 +685,25 @@
     note(lastCheckOk ? '\u2713 Latest' : 'Could not check', !lastCheckOk);
   });
 
+  const betaOn = () => store.get(BETA_KEY) === '1';
+  async function pickRelease() {
+    const head = { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' };
+    if (!betaOn()) {
+      const res = await fetch(LATEST, head);
+      return res.ok ? res.json() : null;
+    }
+    const res = await fetch(RELEASES, head);
+    if (!res.ok) return null;
+    let best = null, bestN = -1;
+    for (const x of await res.json()) {
+      if (!x || x.draft) continue;
+      const m = /^android-(.+)-(\d+)$/.exec(String(x.tag_name || ''));
+      if (!m || !(x.assets || []).some(a => a && a.name === 'Girgir.apk')) continue;
+      if (Number(m[2]) > bestN) { best = x; bestN = Number(m[2]); }
+    }
+    return best;
+  }
+
   async function checkUpdate() {
     if (checking || up || navigator.onLine === false) return;
     const last = Number(store.get(CHECKED_KEY)) || 0;
@@ -625,9 +715,8 @@
       if (have) installedCode = have;
       const r = readyUpdate();
       if (r && r.code <= have) store.drop(READY_KEY);
-      const res = await fetch(LATEST, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
-      if (!res.ok) return;
-      const rel = await res.json();
+      const rel = await pickRelease();
+      if (!rel) return;
       store.set(CHECKED_KEY, String(Date.now()));
       const m = /^android-(.+)-(\d+)$/.exec(String(rel.tag_name || ''));
       const code = m ? 100 + Number(m[2]) : 0;
@@ -636,7 +725,7 @@
       const ready = readyUpdate();
       if (!ready || ready.code < code) {
         const got = await call('Updater', 'download', { url: String(asset.browser_download_url) });
-        store.set(READY_KEY, JSON.stringify({ code: Number(got.versionCode) || code, name: m[1] }));
+        store.set(READY_KEY, JSON.stringify({ code: Number(got.versionCode) || code, name: m[1], beta: !!rel.prerelease }));
       }
       lastCheckOk = true;
     } catch (e) {

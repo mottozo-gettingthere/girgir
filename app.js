@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 100;
+const APP_VERSION = 101;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -29,9 +29,9 @@ const LAST_KEY = 'girgir-last';
 /* Also kept: choices the person made that both modes share (ping sound,
    vibration, the floating talk button) and the app's update notes. They
    hold no call data. Without them every launch in this mode forgot them. */
-const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
+const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-full-call', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
-  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag'];
+  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
    this storage. Its keys start with this and are left alone. */
@@ -284,6 +284,8 @@ function goBack() {
   if (v === 'scan') { ui.cancel2.click(); return true; }
   if (v === 'landing' && ui.btnLandHome) { ui.btnLandHome.click(); return true; }
   if (v === 'live' && adding) { cancelAdd(); return true; }
+  /* In a call, Back from the full tools goes to the clean screen first. */
+  if (v === 'live' && channelUp && typeof cleanOn !== 'undefined' && !cleanOn && !ui.views.live.classList.contains('morse-on') && !fullCallPref()) { setClean(true); return true; }
   return false;
 }
 window.girgirBack = goBack;
@@ -981,6 +983,7 @@ function paintMicChip() {
   if (b.textContent !== text) b.textContent = text;
   c.title = why;
   c.setAttribute('aria-label', 'Microphone: ' + text + '. ' + why);
+  if (typeof paintClean === 'function') paintClean();
 }
 /* Fix everything a restart used to fix: a new microphone and a new engine,
    with the call kept. */
@@ -1935,6 +1938,117 @@ document.addEventListener('girgir:channel', ev => {
   callStartedAt = ev.detail && ev.detail.up ? Date.now() : 0;
   saverCheck();
 });
+/* ----- The clean call screen (owner's design, 1 December; 1.00 / 0.47) -----
+   A call opens on a calm screen: the circles, the voice picture, who is
+   talking and the round trip, a PTT | HANDS-FREE toggle, a full-width talk
+   bar in PTT, and Mute · End · Speaker (End in the middle). Swipe up, or the
+   arrow, for every tool (the screen as before); Back, or the chevron in
+   Pulse's tabs, comes back. Setting "Start calls with all the tools" skips it.
+   Everything here drives the same functions as the full screen. */
+var cleanOn = false, cleanInfoT = 0;
+function fullCallPref() { return prefGet('girgir-full-call', '0') === '1'; }
+function setClean(on) {
+  const view = ui.views.live;
+  on = !!on && !view.classList.contains('morse-on');
+  if (on && typeof pulseBig !== 'undefined' && pulseBig) setPulseBig(false);
+  if (on === cleanOn && view.classList.contains('clean') === on) { paintClean(); return; }
+  cleanOn = on;
+  view.classList.toggle('clean', on);
+  if ($('cleanDeck')) $('cleanDeck').hidden = !on;
+  holdPickClose();
+  clearInterval(cleanInfoT); cleanInfoT = 0;
+  if (on) {
+    stageShow('voice');
+    cleanInfo();
+    cleanInfoT = setInterval(cleanInfo, 800);
+  }
+  paintClean();
+  if (typeof glog === 'function') glog('screen', on ? 'clean call screen' : 'all the tools');
+  if (typeof callFit === 'function') requestAnimationFrame(callFit);
+}
+function cleanInfo() {
+  if (!cleanOn) return;
+  const who = $('stageWho') ? $('stageWho').textContent : '';
+  if ($('cdWho')) $('cdWho').textContent = /talking|live/i.test(who) ? who : 'Quiet';
+  if ($('cdLink')) $('cdLink').textContent = $('vLink') ? $('vLink').textContent.replace(/\u2014/, '') : '';
+}
+function paintClean() {
+  if (!cleanOn || !$('cleanDeck')) return;
+  const free = mode === 'open';
+  $('cdPtt').setAttribute('aria-pressed', String(!free));
+  $('cdFree').setAttribute('aria-pressed', String(free));
+  const bar = $('cdTalk');
+  bar.hidden = free;
+  bar.classList.toggle('live', !free && live);
+  $('cdTalkText').textContent = live ? 'TALKING' : 'HOLD TO TALK';
+  const muted = free ? openMuted : micOff;
+  const m = $('cdMute');
+  m.setAttribute('aria-pressed', String(!!muted));
+  m.setAttribute('aria-label', muted ? 'Muted: tap to unmute' : 'Mute');
+}
+(function bindClean() {
+  if (!$('cleanDeck')) return;
+  $('cdPtt').onclick = () => setMode('hold');
+  $('cdFree').onclick = () => setMode('open');
+  const bar = $('cdTalk');
+  bar.addEventListener('contextmenu', e => e.preventDefault());
+  bar.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { bar.setPointerCapture(e.pointerId); } catch (err) {}
+    talkDown();
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => bar.addEventListener(type, () => { if (mode === 'hold') talkRelease(type); }));
+  $('cdMute').onclick = () => {
+    if (mode === 'open') talkRelease('pointerup');
+    else if ($('btnMicOff')) $('btnMicOff').click();
+    paintClean();
+  };
+  $('cdEnd').onclick = () => ui.hangup.click();
+  /* Speaker: a tap or a hold opens the same small chooser; a pick closes it.
+     Where the phone lists no outputs (a browser), it opens Sound. */
+  const routes = () => [...document.querySelectorAll('#outChips .chip')];
+  const items = () => routes().map((c, i) => ({ id: String(i), face: (c.querySelector('.chip-ic') || {}).textContent || '\u{1F50A}', name: (c.querySelector('b') || c).textContent }));
+  const current = () => String(routes().findIndex(c => c.getAttribute('aria-checked') === 'true'));
+  const pick = id => { const c = routes()[Number(id)]; if (c) c.click(); };
+  const spk = $('cdSpk');
+  const tap = () => {
+    if (!routes().length || ($('outChips') && $('outChips').hidden)) { if ($('btnSound')) $('btnSound').click(); return; }
+    holdPickClose();
+    const p = document.createElement('div');
+    p.className = 'hold-pick';
+    p.setAttribute('role', 'listbox');
+    p.setAttribute('aria-label', 'Plays through');
+    items().forEach(it => {
+      const c = document.createElement('button');
+      c.className = 'hp-it' + (it.id === current() ? ' cur' : '');
+      c.setAttribute('role', 'option');
+      c.innerHTML = '<i></i><b></b>';
+      c.querySelector('i').textContent = it.face;
+      c.querySelector('b').textContent = it.name;
+      c.onclick = ev => { ev.stopPropagation(); holdPickClose(); pick(it.id); };
+      p.append(c);
+    });
+    document.body.append(p);
+    holdPanel = p;
+    const r = spk.getBoundingClientRect();
+    p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.right - p.offsetWidth)) + 'px';
+    p.style.top = Math.max(8, r.top - p.offsetHeight - 12) + 'px';
+  };
+  holdPick(spk, { label: 'Plays through', items, current, tap, pick: id => { if (routes().length) pick(id); else tap(); } });
+  /* Swipe up, or tap the arrow: every tool. */
+  const deck = $('cleanDeck');
+  let sy = null;
+  deck.addEventListener('pointerdown', e => { sy = e.target.closest('.cd-ptt, .cd-key, .cd-mode') ? null : e.clientY; });
+  deck.addEventListener('pointermove', e => { if (sy != null && sy - e.clientY > 40) { sy = null; setClean(false); } });
+  ['pointerup', 'pointercancel'].forEach(t => deck.addEventListener(t, () => { sy = null; }));
+  $('cdUp').onclick = () => setClean(false);
+  if ($('btnCleanBack')) $('btnCleanBack').onclick = () => setClean(true);
+  document.addEventListener('girgir:channel', ev => {
+    if (ev.detail && ev.detail.up) setClean(!fullCallPref());
+    else setClean(false);
+  });
+})();
+
 /* Data saver (owner, 1 December): the voice at about half the data (20 kbps
    while talking instead of up to 40), a little less clear; applied to every
    link at once, no reconnect. Show when on a phone call: a 📞 on your circle
@@ -1956,6 +2070,7 @@ prefSwitch('togData', 'girgir-datasaver', () => {
   if (typeof pc !== 'undefined' && pc) capBitrate(rangeBps());
   if (typeof extras !== 'undefined') extras.forEach(x => { if (x.pc) extraBitrate(x); });
 });
+prefSwitch('togFullCall', 'girgir-full-call');
 prefSwitch('togShowCall', 'girgir-show-call', () => { if (typeof sendProfileSoon === 'function') sendProfileSoon(); });
 if ($('togSaver')) {
   $('togSaver').setAttribute('aria-pressed', String(saverPref));
@@ -2069,6 +2184,7 @@ function setMode(m) {
 }
 
 function updateTalk() {
+  if (typeof paintClean === 'function') paintClean();
   ui.talk.classList.toggle('live', live);
   ui.talk.classList.toggle('muted', mode === 'open' && openMuted);
   ui.liveBanner.hidden = !live;
@@ -6463,6 +6579,7 @@ const stg = { tab: '', pinnedAt: 0, frames: [], voiceRaf: 0, quietSince: 0, note
 function stageEl(q) { return document.querySelector(q); }
 function stageShow(tab, auto) {
   if (!$('stage')) return;
+  if (typeof cleanOn !== 'undefined' && cleanOn) { if (auto) return; tab = 'voice'; }
   if (ui.views.live.classList.contains('morse-on')) tab = 'morse';
   if (auto && stg.tab && stg.tab !== tab && Date.now() - stg.pinnedAt < STAGE_PIN_MS) return;
   stg.tab = tab;
@@ -9149,6 +9266,8 @@ function openSheet(on) {
 }
 renderPingPrefs();
 ui.btnSettings.onclick = () => openSheet(ui.sheet.hidden);
+/* The start screen has no top bar: its tools row has a Settings key. */
+if ($('btnStartSettings')) $('btnStartSettings').onclick = () => openSheet(true);
 ui.btnSheetClose.onclick = () => openSheet(false);
 /* Tapping the backdrop closes it; taps inside the card must not. */
 ui.sheet.addEventListener('click', e => { if (e.target === ui.sheet) openSheet(false); });
