@@ -3447,3 +3447,44 @@ body.lefty .cd-bar { flex-direction: row-reverse; }
 @media (max-width: 360px) { .cd-bar { padding: 8px; gap: 4px; } .cb2 { width: 42px; height: 42px; } .cb2.end { width: 52px; height: 52px; } .cd-navwrap { width: 82px; height: 82px; } .cd-talk { width: 66px; height: 66px; } }
 @media (max-height: 640px) { .cd-hint { display: none; } }
 @media (max-width: 340px) { .cd-bar { padding: 6px; gap: 2px; } .cb2 { width: 38px; height: 38px; } .cb2.end { width: 48px; height: 48px; } .cd-navwrap { width: 74px; height: 74px; } .cd-marks i { transform: rotate(calc(-76deg + var(--m) * 25.3deg)) translateY(-35px); } .cd-nav { inset: 8px; } .cd-talk { width: 58px; height: 58px; border-radius: 18px; } }
+
+/* ---- The centre button's modes (step 3) ---- */
+#viewLive.clean .st-pane { display: none !important; }
+#viewLive.clean .st-pane:not([hidden]) { display: flex !important; flex-direction: column; flex: 1 1 0; height: auto !important; min-height: 0; overflow: auto; }
+#viewLive.clean .st-pane[data-pane="voice"]:not([hidden]) { display: block !important; }
+.cd-nav { --mc: #3ddcc4; border-color: var(--mc); box-shadow: 0 0 22px color-mix(in srgb, var(--mc) 33%, transparent), inset 0 0 14px color-mix(in srgb, var(--mc) 13%, transparent); transition: border-color .25s, box-shadow .25s; }
+.cd-core { background: radial-gradient(circle at 35% 30%, var(--mc, #3ddcc4), color-mix(in srgb, var(--mc, #3ddcc4) 40%, transparent)); transition: background .25s, border-radius .25s; }
+#viewLive:not([data-cmode="call"]) .cd-core { border-radius: 7px; }
+.mode-arc { position: fixed; inset: 0; z-index: 60; background: radial-gradient(70% 45% at 50% 92%, rgba(61, 220, 196, .10), rgba(3, 5, 7, .45) 70%); animation: maIn .16s ease-out; }
+@keyframes maIn { from { opacity: 0; } }
+.ma-it {
+  position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 5px;
+  background: none; border: 0; padding: 0; cursor: pointer; color: #9db3b0; transition: transform .12s;
+}
+.ma-it i {
+  width: var(--s); height: var(--s); border-radius: 16px;
+  background: radial-gradient(circle at 35% 30%, var(--c), color-mix(in srgb, var(--c) 35%, transparent) 72%);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--c) 40%, transparent);
+}
+.ma-it[data-id="call"] i { border-radius: 50%; }
+.ma-it span { font: 700 9.5px/1 var(--mono); letter-spacing: 0.08em; white-space: nowrap; }
+.ma-it.cur i { box-shadow: 0 0 0 3px var(--bg, #070a0d), 0 0 0 5px var(--c), 0 0 14px var(--c); }
+.ma-it.hot, .ma-it:focus-visible { transform: translate(-50%, -50%) scale(1.15); color: var(--c); }
+.ma-it.hot i { box-shadow: 0 0 26px var(--c); }
+.ma-all {
+  position: absolute; transform: translate(-50%, -50%); height: 30px; padding: 0 14px; border-radius: 15px; cursor: pointer;
+  background: #0b1214; border: 1px solid #22363b; color: #9db3b0; font: 700 10px/1 var(--mono); letter-spacing: 0.12em;
+}
+.fx-pane { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 6px 2px; }
+.fx-chip { height: 56px; border-radius: 14px; border: 1px solid #3d2616; background: #140e0a; color: #f0c9ad; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
+.fx-chip i { font-style: normal; font-size: 20px; }
+.fx-chip b { font: 600 12px/1 var(--sans); text-transform: capitalize; }
+.fx-chip.on { background: #ff8a4c; color: #1f0d03; border-color: #ff8a4c; }
+.interp-pane { display: flex; flex-direction: column; gap: 14px; padding: 10px 4px; }
+.ip-langs { display: flex; align-items: center; gap: 10px; }
+.ip-langs span { flex: 1 1 0; height: 42px; border-radius: 12px; display: grid; place-items: center; background: #0f1810; border: 1px solid #2c4a2a; color: #c8f19f; font: 600 14px/1 var(--sans); }
+.ip-langs b { color: #9be15d; }
+.ip-soon { margin: 0; color: #a9c0bd; font: 14px/1.45 var(--sans); }
+.ip-soon b { color: #c8f19f; }
+@media (prefers-reduced-motion: reduce) { .mode-arc { animation: none; } }
+#viewLive.clean .st-pane[data-pane="voice"][hidden] { display: none !important; }

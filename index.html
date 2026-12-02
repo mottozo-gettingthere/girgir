@@ -442,6 +442,11 @@
       </div>
       <div class="st-pane" data-pane="clips"><div class="st-clips" id="stageClips"></div></div>
       <div class="st-pane" data-pane="games"><div class="gm" id="gameBox"></div></div>
+      <div class="st-pane" data-pane="fx" hidden><div class="fx-pane" id="fxPane"></div></div>
+      <div class="st-pane" data-pane="interp" hidden><div class="interp-pane">
+        <div class="ip-langs"><span>Heard</span><b>&rarr;</b><span>Shown</span></div>
+        <p class="ip-soon"><b>Live interpreter</b> is coming soon: what someone says, shown and read aloud in your language, worked out on this phone.</p>
+      </div></div>
       <div class="st-pane" data-pane="music">
         <canvas id="stageMusic" aria-hidden="true"></canvas>
         <!-- A group song while it plays: the tune coming (yours in amber) and the words. -->
@@ -695,6 +700,10 @@
       </button>
       <button class="sw" id="togReplay" aria-pressed="true">
         <span class="sw-text"><b>Replay the last message</b><span>The &#8635; on someone&rsquo;s circle plays again what they just said.</span><i>Kept on this phone only, until the next message replaces it.</i></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togFollow" aria-pressed="true">
+        <span class="sw-text"><b>&#129517; Follow what I do</b><span>In a call, the screen moves to what is happening: a message opens Text, a game opens Games. Off: it stays where you put it.</span></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togLefty" aria-pressed="false">

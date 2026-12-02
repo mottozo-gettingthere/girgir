@@ -2152,11 +2152,11 @@ paintLefty();
     tap: () => { if (typeof openSheet === 'function') openSheet(true); },
     pick: id => { const c = routes()[Number(id)]; if (c) c.click(); else if ($('btnSound')) $('btnSound').click(); }
   });
-  /* The centre button, and a swipe up on the bar: every tool. */
-  $('cdNav').onclick = () => setClean(false);
+  /* A swipe up on the bar (not on its keys): every tool. The centre button's
+     own gestures are in bindModes. */
   const deck = $('cleanDeck');
   let sy = null;
-  deck.addEventListener('pointerdown', e => { sy = e.target.closest('.cd-talk, .cb2') ? null : e.clientY; });
+  deck.addEventListener('pointerdown', e => { sy = e.target.closest('.cd-talk, .cb2, .cd-nav') ? null : e.clientY; });
   deck.addEventListener('pointermove', e => { if (sy != null && sy - e.clientY > 40) { sy = null; setClean(false); } });
   ['pointerup', 'pointercancel'].forEach(t => deck.addEventListener(t, () => { sy = null; }));
   if ($('btnCleanBack')) $('btnCleanBack').onclick = () => setClean(true);
@@ -2173,6 +2173,169 @@ paintLefty();
     if (ev.detail && ev.detail.up) setClean(!fullCallPref());
     else setClean(false);
   });
+})();
+
+/* ----- The centre button's modes (owner, 2 December; step 3) -----
+   Each mode shows one of Pulse's panes on the calm screen, in its own
+   colour: Call (the voice picture), Text, Games, Music, Effects, Interpreter
+   (soon); Morse opens the Morse screen. Hold the centre: an arc of modes,
+   Call in the middle and biggest, the less used further out; slide and let
+   go, or tap one. Swipe the centre left or right: the next mode; down: Call;
+   up: the arc. A tap toggles the arc. "Follow what I do" (Settings, on by
+   default) lets messages, games and notes move the screen by themselves. */
+var CMODES = [
+  { id: 'interp', tab: 'interp', c: '#9be15d', label: 'INTERP', name: 'Interpreter', rank: 3 },
+  { id: 'fx', tab: 'fx', c: '#ff8a4c', label: 'FX', name: 'Effects', rank: 2 },
+  { id: 'chat', tab: 'chat', c: '#6aa8ff', label: 'TEXT', name: 'Text', rank: 1 },
+  { id: 'call', tab: 'voice', c: '#3ddcc4', label: 'CALL', name: 'Call', rank: 0 },
+  { id: 'games', tab: 'games', c: '#ff5fa2', label: 'GAMES', name: 'Games', rank: 1 },
+  { id: 'music', tab: 'music', c: '#b68cff', label: 'MUSIC', name: 'Music', rank: 2 },
+  { id: 'morse', tab: 'morse', c: '#f2a93b', label: 'MORSE', name: 'Morse', rank: 3 }
+];
+var cleanMode = 'call';
+function followOn() { return prefGet('girgir-follow', '1') === '1'; }
+function cmodeOfTab(tab) { const m = CMODES.find(x => x.tab === tab); return m ? m.id : null; }
+function paintMode() {
+  const m = CMODES.find(x => x.id === cleanMode) || CMODES[3];
+  const nav = $('cdNav');
+  if (!nav) return;
+  nav.style.setProperty('--mc', m.c);
+  const lbl = nav.querySelector('.cd-navlbl');
+  if (lbl) lbl.textContent = m.label;
+  nav.setAttribute('aria-label', 'Mode: ' + m.name + '. Hold or tap for every mode; swipe left or right for the next');
+  document.querySelectorAll('.cd-marks i').forEach((i, k) => i.classList.toggle('on', CMODES[k] && CMODES[k].id === m.id));
+  ui.views.live.dataset.cmode = m.id;
+}
+function setCleanMode(id, why) {
+  const m = CMODES.find(x => x.id === id);
+  if (!m) return;
+  if (id === 'morse') {
+    /* Morse has its own screen with the key. */
+    if (typeof cleanScreen !== 'undefined' && cleanScreen) setClean(false);
+    if (typeof openCallKeyer === 'function' && ui.callKeyer && ui.callKeyer.hidden) openCallKeyer(true, true);
+    return;
+  }
+  cleanMode = id;
+  stg.pinnedAt = Date.now();
+  stageShow(m.tab);
+  paintMode();
+  if (why !== 'auto') buzz(14);
+  glog('mode', id + (why ? ' (' + why + ')' : ''));
+}
+function fxPaint() {
+  const box = $('fxPane');
+  if (!box) return;
+  box.innerHTML = '';
+  VOICES.forEach(v => {
+    const b = document.createElement('button');
+    b.className = 'fx-chip' + (v.id === voice ? ' on' : '');
+    b.innerHTML = '<i></i><b></b>';
+    b.querySelector('i').textContent = v.face;
+    b.querySelector('b').textContent = v.name;
+    b.onclick = () => { setVoice(v.id); fxPaint(); };
+    box.append(b);
+  });
+}
+function arcClose() {
+  const a = document.querySelector('.mode-arc');
+  if (!a) return false;
+  a.remove();
+  if (holdPanel === a) holdPanel = null;
+  return true;
+}
+function arcOpen() {
+  arcClose();
+  holdPickClose();
+  const nav = $('cdNav');
+  if (!nav) return null;
+  const r = nav.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  /* An arc high above the bar, wide enough that nothing overlaps. */
+  const R = Math.min(160, innerWidth * 0.40), RY = Math.min(150, innerHeight * 0.22), base = cy - 74;
+  const wrap = document.createElement('div');
+  wrap.className = 'mode-arc';
+  wrap.setAttribute('role', 'listbox');
+  wrap.setAttribute('aria-label', 'Modes');
+  CMODES.forEach((m, i) => {
+    const ang = Math.PI * (0.94 - (i / 6) * 0.88);
+    const x = Math.max(34, Math.min(innerWidth - 34, cx + Math.cos(ang) * R)), y = base - Math.sin(ang) * RY;
+    const size = Math.round([62, 52, 46, 42][m.rank] * Math.min(1, innerWidth / 390));
+    const b = document.createElement('button');
+    b.className = 'ma-it' + (m.id === cleanMode ? ' cur' : '');
+    b.dataset.id = m.id;
+    b.setAttribute('role', 'option');
+    b.style.cssText = 'left:' + x + 'px;top:' + y + 'px;--c:' + m.c + ';--s:' + size + 'px';
+    b.innerHTML = '<i></i><span></span>';
+    b.querySelector('span').textContent = m.label;
+    b.setAttribute('aria-label', m.name);
+    b.onclick = ev => { ev.stopPropagation(); arcClose(); setCleanMode(m.id, 'picked'); };
+    wrap.append(b);
+  });
+  const all = document.createElement('button');
+  all.className = 'ma-all';
+  all.textContent = 'ALL TOOLS';
+  all.style.cssText = 'left:' + cx + 'px;top:' + (base - RY - 66) + 'px';
+  all.onclick = ev => { ev.stopPropagation(); arcClose(); setClean(false); };
+  wrap.append(all);
+  wrap.addEventListener('click', ev => { if (ev.target === wrap) arcClose(); });
+  document.body.append(wrap);
+  holdPanel = wrap;
+  buzz(18);
+  return wrap;
+}
+(function bindModes() {
+  const nav = $('cdNav');
+  if (!nav) return;
+  let sx = 0, sy = 0, down = false, held = false, t = 0, hot = null;
+  const hit = e => {
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const it = el && el.closest ? el.closest('.ma-it') : null;
+    document.querySelectorAll('.ma-it').forEach(b => b.classList.toggle('hot', b === it));
+    if (it !== hot) { hot = it; if (it) buzz(6); }
+  };
+  nav.addEventListener('contextmenu', e => e.preventDefault());
+  nav.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { nav.setPointerCapture(e.pointerId); } catch (err) {}
+    down = true; held = false; hot = null; sx = e.clientX; sy = e.clientY;
+    clearTimeout(t);
+    t = setTimeout(() => { held = true; arcOpen(); }, 330);
+  });
+  nav.addEventListener('pointermove', e => {
+    if (!down) return;
+    if (held) { hit(e); return; }
+    if (Math.hypot(e.clientX - sx, e.clientY - sy) > 24) clearTimeout(t);
+  });
+  const up = e => {
+    if (!down) return;
+    down = false;
+    clearTimeout(t);
+    if (held) {
+      if (hot) { const id = hot.dataset.id; arcClose(); setCleanMode(id, 'picked'); }
+      return; /* let go on nothing: the arc stays for a tap */
+    }
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.hypot(dx, dy) < 24) { if (!arcClose()) arcOpen(); return; }
+    if (Math.abs(dx) > Math.abs(dy)) {
+      const i = CMODES.findIndex(m => m.id === cleanMode);
+      let j = i + (dx > 0 ? 1 : -1);
+      if (CMODES[j] && CMODES[j].id === 'morse') j += dx > 0 ? 1 : -1;
+      if (CMODES[j]) setCleanMode(CMODES[j].id, 'swipe');
+    } else if (dy > 0) setCleanMode('call', 'swipe');
+    else arcOpen();
+  };
+  nav.addEventListener('pointerup', up);
+  nav.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
+  if ($('togFollow')) {
+    $('togFollow').setAttribute('aria-pressed', String(followOn()));
+    $('togFollow').onclick = () => {
+      const now = !followOn();
+      prefSet('girgir-follow', now ? '1' : '0');
+      $('togFollow').setAttribute('aria-pressed', String(now));
+    };
+  }
+  document.addEventListener('girgir:channel', ev => { if (ev.detail && ev.detail.up) { cleanMode = 'call'; paintMode(); } else arcClose(); });
+  paintMode();
 })();
 
 /* Data saver (owner, 1 December): the voice at about half the data (20 kbps
@@ -7312,7 +7475,11 @@ const stg = { tab: '', pinnedAt: 0, frames: [], voiceRaf: 0, quietSince: 0, note
 function stageEl(q) { return document.querySelector(q); }
 function stageShow(tab, auto) {
   if (!$('stage')) return;
-  if (typeof cleanScreen !== 'undefined' && cleanScreen) { if (auto) return; tab = 'voice'; }
+  if (typeof cleanScreen !== 'undefined' && cleanScreen) {
+    if (auto && !followOn()) return;
+    if (!cmodeOfTab(tab) || tab === 'morse') tab = auto ? null : 'voice';
+    if (!tab) return;
+  }
   if (ui.views.live.classList.contains('morse-on')) tab = 'morse';
   if (auto && stg.tab && stg.tab !== tab && Date.now() - stg.pinnedAt < STAGE_PIN_MS) return;
   stg.tab = tab;
@@ -7327,6 +7494,8 @@ function stageShow(tab, auto) {
   if (tab === 'games' && typeof gameRender === 'function') gameRender();
   if ($('stageTitle')) $('stageTitle').textContent = 'PULSE \u00b7 ' + (STAGE_TITLES[tab] || '').toUpperCase() + (saverOn ? ' \u00b7 SAVER' : '');
   if (tab === 'music') stageMusicKick();
+  if (tab === 'fx') fxPaint();
+  if (typeof cleanScreen !== 'undefined' && cleanScreen && cmodeOfTab(tab) && cleanMode !== cmodeOfTab(tab)) { cleanMode = cmodeOfTab(tab); paintMode(); }
 }
 document.querySelectorAll('.st-tab').forEach(b => {
   b.onclick = () => { stg.pinnedAt = Date.now(); stageShow(b.dataset.tab); };
@@ -7613,7 +7782,7 @@ document.addEventListener('girgir:channel', ev => {
 });
 
 /* ----- Pulse: chat, photos / videos / voice notes, recording ----- */
-const STAGE_TITLES = { voice: 'Voices', morse: 'Morse', chat: 'Chat', clips: 'Clips', music: 'Music', games: 'Games' };
+const STAGE_TITLES = { voice: 'Voices', morse: 'Morse', chat: 'Chat', clips: 'Clips', music: 'Music', games: 'Games', fx: 'Effects', interp: 'Interpreter' };
 
 /* ----- Games in Pulse (Wi-Fi 0.99, 5G 0.46) -----
    Whoever starts a game is its host: their phone decides who was first.

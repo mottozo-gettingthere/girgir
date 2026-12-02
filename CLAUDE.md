@@ -330,6 +330,27 @@ Rules between them:
   tools, End; no overflow at 412, 360, 320 wide and 844 × 390.
   Fixed with it: the clean screen's flag `cleanOn` clashed with the noise
   cleaner's (see Lessons); now `cleanScreen`.
+- **Call screen, step 3 built: the centre button's modes (both pages; beta).**
+  `CMODES` (interp, fx, chat "Text", call, games, music, morse; colour, rank),
+  `cleanMode`, `setCleanMode(id, why)`, `paintMode()` (the centre's `--mc`
+  colour, label, the `.on` mark, `#viewLive[data-cmode]`). On the calm screen
+  `stageShow` no longer forces the voice pane: each mode shows its pane (new
+  panes `fx` = voice chips, `fxPaint`; `interp` = "coming soon"); Morse opens
+  the Morse screen (`openCallKeyer`). `bindModes`: hold 330 ms on `#cdNav` =
+  `arcOpen()` (a fixed `.mode-arc` overlay, items on an ellipse high above the
+  bar, sized by rank and screen width, "ALL TOOLS" above; registered as
+  `holdPanel`, so Back and `setClean` close it); slide and let go picks
+  (`elementFromPoint`, buzz per item), let go on nothing leaves it for a tap;
+  tap = toggle the arc; swipe ← → = next mode (Morse skipped), ↓ = Call,
+  ↑ = arc. A swipe up elsewhere on the deck still opens every tool. Settings
+  → 🧭 Follow what I do (`#togFollow`, `girgir-follow`, default on, in
+  `SHARED_KEEP_KEYS`): automatic `stageShow(tab, true)` switches move the mode
+  (a hand-picked mode still holds 15 s, `STAGE_PIN_MS`); off: never. Tested
+  with two phones: tap/outside, hold-slide to Games, swipes, a message → Text
+  (follow on) / stays (off), Morse → Morse screen; no overflow at 412, 360,
+  320 wide, the arc inside the screen. Step 4 next: each mode's own screen
+  (Text search and the keyboard strip, the games pad, Music pad, Effects EQ,
+  the interpreter).
 - **New call bar and channel band (owner, 2 December; PROTOTYPE, not built):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by
