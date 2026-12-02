@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 48;
+const APP_VERSION = 49;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -315,7 +315,55 @@ function setPill(state, text) {
   ui.pill.dataset.state = state;
   ui.pill.textContent = text;
   ui.brandDot.classList.toggle('on', state === 'linked');
+  paintBand();
 }
+
+/* The channel band (owner, 2 December): in a call there is no top bar; the
+   circles sit in one band whose name tab rides its top edge. Its colours are
+   the channel's own (a group's card colour; 1-on-1 amber, others teal), with a
+   faint texture; while linked, slow waves (livelier while someone talks, in
+   CSS); not linked, grey and still. Tap the tab: the group card, or Relink. */
+var BAND_PAIRS = {
+  teal: ['#3ddcc4', '#2a8fd8'], amber: ['#f2a93b', '#e2574c'], sky: ['#6aa8ff', '#8a6cff'], violet: ['#b68cff', '#ff7ab3'],
+  coral: ['#ff7a6b', '#f2a93b'], lime: ['#9be15d', '#3ddcc4'], rose: ['#ff5fa2', '#b68cff']
+};
+var BAND_OF_COLOR = {
+  '#c8644f': 'coral', '#d39b3a': 'amber', '#4fb6a3': 'teal', '#4f86c8': 'sky', '#8a6cc8': 'violet', '#c85f9c': 'rose', '#6a9c4f': 'lime',
+  '#ff7a6b': 'coral', '#f2a93b': 'amber', '#3ddcc4': 'teal', '#6aa8ff': 'sky', '#b68cff': 'violet', '#ff5fa2': 'rose', '#9be15d': 'lime'
+};
+function bandGroup() {
+  try { return (typeof houseLoad === 'function' && typeof house !== 'undefined' && house) ? houseLoad() : null; } catch (e) { return null; }
+}
+function paintBand() {
+  const box = document.querySelector('#viewLive .people-box');
+  const tab = document.getElementById('chanTab');
+  if (!box || !tab) return;
+  const st = ui.pill.dataset.state;
+  const linked = st === 'linked';
+  const h = bandGroup();
+  const friend = !!(h && h.kind === 'friend');
+  const name = h ? (friend ? (h.peer || h.name || 'Friend') : (h.name || 'Group')) : 'Channel';
+  const count = document.querySelectorAll('#groupRow .pp:not(.pp-more)').length;
+  const g5 = document.querySelector('.brand .g5');
+  const net = g5 && !g5.hidden && g5.textContent.trim() ? ' · ' + g5.textContent.trim().toUpperCase() : '';
+  const sub = linked ? (friend ? '1-ON-1' : (h ? 'GROUP' : 'LINKED') + (count > 1 ? ' · ' + count : '')) + net
+    : String(ui.pill.textContent || '').replace(/^.*·\s*/, '') || 'NOT LINKED';
+  const pair = BAND_PAIRS[(h && BAND_OF_COLOR[String(h.color || '').toLowerCase()]) || (friend ? 'amber' : 'teal')];
+  box.style.setProperty('--bc1', pair[0]);
+  box.style.setProperty('--bc2', pair[1]);
+  box.dataset.tex = (h && h.tex) || 'grid';
+  box.classList.toggle('band-off', !linked);
+  document.getElementById('chanName').textContent = name.toUpperCase();
+  document.getElementById('chanSub').textContent = sub;
+  tab.setAttribute('aria-label', name + ', ' + sub.toLowerCase() + '. Open the channel card');
+}
+document.addEventListener('click', ev => {
+  if (!ev.target.closest || !ev.target.closest('#chanTab')) return;
+  const h = bandGroup();
+  if (h && typeof openGroupSheet === 'function') { openGroupSheet(h.key); return; }
+  if (ui.btnRelink && !ui.btnRelink.hidden) { ui.btnRelink.click(); return; }
+  if (typeof openCallHelp === 'function') openCallHelp();
+});
 
 let toastTimer = 0;
 function toast(msg, ms = 2600) {
@@ -4599,6 +4647,7 @@ function listFold(list, n) {
 }
 
 function renderGroup() {
+  requestAnimationFrame(paintBand);
   const row = ui.groupRow;
   const list = circlePeople();
   row.hidden = !list;
@@ -10517,7 +10566,8 @@ async function groupLeave(key) {
    phone, so each person can mark their groups their own way. */
 const GROUP_ICONS = ['', '\u{1F46A}', '\u{1F3E0}', '\u{1F4BC}', '\u2764\uFE0F', '\u26BD', '\u{1F3AE}',
   '\u{1F697}', '\u{1F3D5}\uFE0F', '\u{1F3B5}', '\u2B50', '\u{1F43E}', '\u{1F355}', '\u{1F393}'];
-const GROUP_COLORS = ['', '#c8644f', '#d39b3a', '#4fb6a3', '#4f86c8', '#8a6cc8', '#c85f9c', '#6a9c4f'];
+const GROUP_COLORS = ['', '#3ddcc4', '#f2a93b', '#6aa8ff', '#b68cff', '#ff7a6b', '#9be15d', '#ff5fa2'];
+const GROUP_TEX = ['grid', 'dots', 'lines', 'plain'];
 function groupPaintIc(el, g) {
   el.textContent = g.icon || (g.name || 'G').trim().charAt(0).toUpperCase();
   el.classList.toggle('emoji', !!g.icon);
@@ -10529,7 +10579,11 @@ function openGroupSheet(key) {
   const g = groupsLoad().find(x => x.key === key);
   const sh = $('groupSheet');
   if (!g || !sh) return;
-  grpEdit = { key, icon: GROUP_ICONS.includes(g.icon) ? g.icon || '' : '', color: GROUP_COLORS.includes(g.color) ? g.color || '' : '' };
+  /* A colour picked before 1.02 maps onto the band's palette. */
+  const oldCol = BAND_OF_COLOR[String(g.color || '').toLowerCase()];
+  grpEdit = { key, icon: GROUP_ICONS.includes(g.icon) ? g.icon || '' : '',
+    color: GROUP_COLORS.includes(g.color) ? g.color || '' : (oldCol ? BAND_PAIRS[oldCol][0] : ''),
+    tex: GROUP_TEX.includes(g.tex) ? g.tex : 'grid' };
   $('grpNameIn').value = g.name || '';
   /* Internet or the Wi-Fi only: here, not on the start screen's rows
      (owner, 0.99 / 0.46). */
@@ -10546,6 +10600,7 @@ function openGroupSheet(key) {
     groupPaintIc($('grpPrevIc'), { name: $('grpNameIn').value || g.name, icon: grpEdit.icon, color: grpEdit.color });
     [...$('grpIcons').children].forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === grpEdit.icon)));
     [...$('grpColors').children].forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === grpEdit.color)));
+    [...$('grpTex').children].forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === grpEdit.tex)));
   };
   const icons = $('grpIcons');
   icons.innerHTML = '';
@@ -10567,10 +10622,29 @@ function openGroupSheet(key) {
     b.dataset.v = v;
     b.setAttribute('role', 'radio');
     b.setAttribute('aria-label', v ? 'Colour' : 'No colour');
-    if (v) b.style.background = v;
+    const pair = v && BAND_PAIRS[BAND_OF_COLOR[v]];
+    if (v) b.style.background = pair ? 'linear-gradient(135deg, ' + pair[0] + ', ' + pair[1] + ')' : v;
     b.onclick = () => { grpEdit.color = v; paint(); };
     cols.append(b);
   });
+  const tex = $('grpTex');
+  tex.innerHTML = '';
+  GROUP_TEX.forEach(v => {
+    const b = document.createElement('button');
+    b.className = 'grp-tx t-' + v;
+    b.dataset.v = v;
+    b.setAttribute('role', 'radio');
+    b.textContent = v.charAt(0).toUpperCase() + v.slice(1);
+    b.onclick = () => { grpEdit.tex = v; paint(); };
+    tex.append(b);
+  });
+  /* In a call with this group: Relink is here now (no top bar in a call). */
+  const rl = $('btnGrpRelink');
+  if (rl) {
+    const cur = houseLoad();
+    rl.hidden = !(house && cur && cur.key === key);
+    rl.onclick = () => { sh.hidden = true; if (typeof houseRelink === 'function') houseRelink(); };
+  }
   $('grpNameIn').oninput = paint;
   paint();
   /* The note everyone sees, and the invite: a QR code to scan, Send and
@@ -10608,6 +10682,7 @@ function groupSaveEdit() {
     if (redesc) { x.desc = desc; x.descAt = Date.now(); }
     x.icon = grpEdit.icon || undefined;
     x.color = grpEdit.color || undefined;
+    x.tex = grpEdit.tex && grpEdit.tex !== 'grid' ? grpEdit.tex : undefined;
   };
   const cur = houseLoad();
   if (cur && cur.key === g.key) { apply(cur); houseSave(cur); }
@@ -11284,7 +11359,7 @@ document.addEventListener('girgir:channel', ev => {
     updateDial();
   }
 });
-async function friendByTag(tag) {
+async function friendByWakeTag(tag) {
   for (const g of friendsLoad()) if (await wakeTag(g.key) === tag) return g;
   return null;
 }
@@ -11350,7 +11425,7 @@ async function pingFriend(key) {
    screen, or after Android's notification was tapped (opened). */
 window.addEventListener('girgir:push', async ev => {
   const m = ev.detail || {};
-  const g = await friendByTag(String(m.t || ''));
+  const g = await friendByWakeTag(String(m.t || ''));
   if (!g) return;
   const name = friendName(g);
   const age = Date.now() - (Number(m.at) || Date.now());

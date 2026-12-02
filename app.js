@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 101;
+const APP_VERSION = 102;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -294,7 +294,55 @@ function setPill(state, text) {
   ui.pill.dataset.state = state;
   ui.pill.textContent = text;
   ui.brandDot.classList.toggle('on', state === 'linked');
+  paintBand();
 }
+
+/* The channel band (owner, 2 December): in a call there is no top bar; the
+   circles sit in one band whose name tab rides its top edge. Its colours are
+   the channel's own (a group's card colour; 1-on-1 amber, others teal), with a
+   faint texture; while linked, slow waves (livelier while someone talks, in
+   CSS); not linked, grey and still. Tap the tab: the group card, or Relink. */
+var BAND_PAIRS = {
+  teal: ['#3ddcc4', '#2a8fd8'], amber: ['#f2a93b', '#e2574c'], sky: ['#6aa8ff', '#8a6cff'], violet: ['#b68cff', '#ff7ab3'],
+  coral: ['#ff7a6b', '#f2a93b'], lime: ['#9be15d', '#3ddcc4'], rose: ['#ff5fa2', '#b68cff']
+};
+var BAND_OF_COLOR = {
+  '#c8644f': 'coral', '#d39b3a': 'amber', '#4fb6a3': 'teal', '#4f86c8': 'sky', '#8a6cc8': 'violet', '#c85f9c': 'rose', '#6a9c4f': 'lime',
+  '#ff7a6b': 'coral', '#f2a93b': 'amber', '#3ddcc4': 'teal', '#6aa8ff': 'sky', '#b68cff': 'violet', '#ff5fa2': 'rose', '#9be15d': 'lime'
+};
+function bandGroup() {
+  try { return (typeof houseLoad === 'function' && typeof house !== 'undefined' && house) ? houseLoad() : null; } catch (e) { return null; }
+}
+function paintBand() {
+  const box = document.querySelector('#viewLive .people-box');
+  const tab = document.getElementById('chanTab');
+  if (!box || !tab) return;
+  const st = ui.pill.dataset.state;
+  const linked = st === 'linked';
+  const h = bandGroup();
+  const friend = !!(h && h.kind === 'friend');
+  const name = h ? (friend ? (h.peer || h.name || 'Friend') : (h.name || 'Group')) : 'Channel';
+  const count = document.querySelectorAll('#groupRow .pp:not(.pp-more)').length;
+  const g5 = document.querySelector('.brand .g5');
+  const net = g5 && !g5.hidden && g5.textContent.trim() ? ' · ' + g5.textContent.trim().toUpperCase() : '';
+  const sub = linked ? (friend ? '1-ON-1' : (h ? 'GROUP' : 'LINKED') + (count > 1 ? ' · ' + count : '')) + net
+    : String(ui.pill.textContent || '').replace(/^.*·\s*/, '') || 'NOT LINKED';
+  const pair = BAND_PAIRS[(h && BAND_OF_COLOR[String(h.color || '').toLowerCase()]) || (friend ? 'amber' : 'teal')];
+  box.style.setProperty('--bc1', pair[0]);
+  box.style.setProperty('--bc2', pair[1]);
+  box.dataset.tex = (h && h.tex) || 'grid';
+  box.classList.toggle('band-off', !linked);
+  document.getElementById('chanName').textContent = name.toUpperCase();
+  document.getElementById('chanSub').textContent = sub;
+  tab.setAttribute('aria-label', name + ', ' + sub.toLowerCase() + '. Open the channel card');
+}
+document.addEventListener('click', ev => {
+  if (!ev.target.closest || !ev.target.closest('#chanTab')) return;
+  const h = bandGroup();
+  if (h && typeof openGroupSheet === 'function') { openGroupSheet(h.key); return; }
+  if (ui.btnRelink && !ui.btnRelink.hidden) { ui.btnRelink.click(); return; }
+  if (typeof openCallHelp === 'function') openCallHelp();
+});
 
 let toastTimer = 0;
 function toast(msg, ms = 2600) {
@@ -3937,6 +3985,7 @@ function listFold(list, n) {
 }
 
 function renderGroup() {
+  requestAnimationFrame(paintBand);
   const row = ui.groupRow;
   const list = circlePeople();
   row.hidden = !list;

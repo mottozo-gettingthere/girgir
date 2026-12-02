@@ -334,6 +334,8 @@
     </div>
 
     <div class="people-box">
+      <div class="band-bg" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+      <button class="chan-tab" id="chanTab" type="button" aria-label="Channel card"><span class="ct-dot"></span><span class="ct-name" id="chanName">CHANNEL</span><span class="ct-sub" id="chanSub"></span></button>
       <div class="group-row" id="groupRow" aria-label="Phones in this channel" hidden></div>
       <button class="people-view" id="btnPeopleView" aria-pressed="false" aria-label="Show people as a list" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.4" class="solid"/><circle cx="4.5" cy="12" r="1.4" class="solid"/><circle cx="4.5" cy="18" r="1.4" class="solid"/></svg></button>
     </div>
@@ -535,6 +537,7 @@
       <div class="grp-inv-btns">
         <button class="btn primary" id="btnGrpSend">&#128228; Send invite</button>
         <button class="btn" id="btnGrpCopy">&#128203; Copy link</button>
+        <button class="btn" id="btnGrpRelink" hidden>&#128260; Relink now</button>
       </div>
     </div>
     <div class="grp-edit-top">
@@ -548,7 +551,9 @@
     <div class="grp-icons" id="grpIcons" role="radiogroup" aria-label="Picture"></div>
     <span class="snd-label">Colour</span>
     <div class="grp-colors" id="grpColors" role="radiogroup" aria-label="Colour"></div>
-    <p class="snd-hint">The name and the note reach everyone in the group. The picture and colour are just for this phone.</p>
+    <span class="snd-label">Texture</span>
+    <div class="grp-tex" id="grpTex" role="radiogroup" aria-label="Texture"></div>
+    <p class="snd-hint">The name and the note reach everyone in the group. The picture, colour and texture are just for this phone.</p>
     <button class="sw" id="grpViaTog" aria-pressed="false"><span class="sw-text"><b>&#128225; Wi-Fi only</b><span>Links over the same Wi-Fi or hotspot, never the internet (Android app).</span></span><span class="sw-knob" aria-hidden="true"></span></button>
     <button class="btn primary" id="btnGroupSave">Save</button>
     <button class="btn grp-leave" id="btnGroupLeave">Leave this group</button>
