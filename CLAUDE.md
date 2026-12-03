@@ -774,6 +774,9 @@ Rules between them:
     `callLine` + `callWhen`), then 💬 Text (friends only: `dmOpen`) · 🔔 Ping
     (`pingFriend`; a group pings everyone) · 📞 Call (`callSwitch`) · ←
     Everyone.
+    **The owner heard how the hold works and kept it ("it's nice trick"):**
+    it is deliberate, not a stand-in. Do not quietly drop it, and do not
+    rebuild it as a real two-link hold unless the owner asks.
     **`callSwitch(key)` is the one way to ring someone from inside a call.**
     Not in a call, or already linked to them, it does what it always did.
     Otherwise a slim `timedCard` (12 s, default: stay) asks ⏸️ Hold <current>
