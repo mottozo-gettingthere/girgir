@@ -890,6 +890,47 @@ Rules between them:
     seen 10, saved loops refused past 25 MB, the pop 30 px and clear of ✎.
     `three.mjs` and `four.mjs` now tap ⋯ before choosing 4 bars on an
     empty card; `two.mjs`, `wifi.mjs` unchanged and passing.
+- **Reactions, global between modes (owner, 3 December: "animated reactions
+  should be global between modes" ... "hold a circle and also hold the group
+  name if you want it to express a general gesture or to all"; not released
+  yet; both pages).** The five pops (`KEPT_POPS`: ❤️ Love, ⭐ Star, 👏 Clap,
+  🙌 Cheer, 👍 Nice) are now something people send, from any call mode (the
+  circles and the band are on every call screen; tested in Call, Text, Games,
+  Music and Morse at 411 and 320 wide; the Interpreter shares the same band):
+  - **Hold someone's circle** (`reactBindCircle`, called per circle from
+    `circleBadges`): the hold strip (`holdPick`, now with options `plain`: no
+    hold mark or charging ring, `title`: a line "TO BOB" above the five,
+    `skip`: selectors that never start a hold, `.pp-x`, `.pp-rp`, `.pp-edit`)
+    opens after 330 ms; slide and let go. The message `reactto` {r, by} goes
+    straight to that person (`reactTo`: the pair link or the extra link;
+    NOT in `RELAY_TYPES`, so a hub never passes it on); on both phones the
+    pop plays on the OTHER person's circle (yours: theirs; theirs: yours).
+    Others in the group see nothing. If the person cannot be reached directly
+    (a Wi-Fi hub with 3+ phones and a roster id) a toast says so.
+  - **Hold the group's name** (`#chanTab`, `reactInit`): "TO EVERYONE";
+    `react` {r, by} (in `RELAY_TYPES`) to everyone: the pop on the sender's
+    circle and a big burst of the same emoji with their name at the right of
+    the band (`reactBand`, `.band-react`, 1.8 s).
+  - A quick tap on the name still opens the group card and a double tap on a
+    circle their card: after a hold the click that follows is ignored for
+    0.7 s (`dataset.heldAt`, set in `holdPick`, read by the chanTab handler
+    and the circle's click). `touch-action: none` on other people's circles
+    and the tab, or a touch hold becomes a scroll.
+  - Limits: one reaction per 220 ms per phone (`reactAt`); receivers apply
+    `musRate` to `react` and `reactto` (10 a second). A light buzz on send,
+    and on the person who is reacted to.
+  - **A pop is no longer lost when the circles are redrawn** (`renderGroup`
+    clears the row): `keptLive` remembers the pop in flight and
+    `reactLive` (called from `circleBadges`) puts it back.
+  - Not discoverable by itself: the call help (?) has a "Reactions" line
+    (`CALL_HELP`); no pop-up or mark on the circles (owner dislikes clutter).
+    Could be added to the call tour if the owner wants.
+  - Tested with two phones (`eight.mjs`): hold + slide on a circle in each
+    mode (pop on both, only the two), hold on the name (pop on the sender's
+    circle on both phones and the burst with the name on the other), no card
+    or group sheet opens after a hold, a tap on the name opens the group card,
+    a double tap their card, the pop survives a redraw, 50 reactions in a
+    moment show 20. `wifi2.mjs` (No internet page): the name's strip and burst.
 - **New call bar and channel band (owner, 2 December; the prototype, now built as steps 1-4 above):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by

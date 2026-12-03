@@ -363,6 +363,7 @@ function paintBand() {
 }
 document.addEventListener('click', ev => {
   if (!ev.target.closest || !ev.target.closest('#chanTab')) return;
+  if (Date.now() - Number($('chanTab').dataset.heldAt || 0) < 700) return;
   const h = bandGroup();
   if (h && typeof openGroupSheet === 'function') { openGroupSheet(h.key); return; }
   if (ui.btnRelink && !ui.btnRelink.hidden) { ui.btnRelink.click(); return; }
@@ -5518,7 +5519,7 @@ function hangUp(byThem) {
    A phone that is a member of one hub can be a hub for others; the links
    form a tree, so nothing loops. */
 const GROUP_MAX = 5;
-const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof', 'fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept']);
+const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof', 'fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react']);
 
 function cleanList(v) {
   return clipText(cleanText(v), 40, 160).trim();
@@ -7764,6 +7765,7 @@ const CALL_HELP = [
   ['\u{1F3B6}', 'Songs together', 'In the instrument list: Play a song together. Each phone plays its own notes, or everyone sings along.'],
   ['\u23FA', 'REC', 'Above the dial: a voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
   ['\u2022\u2013', 'The middle button', 'A Morse key: tap = dot, hold = dash. Swipe it up for the Morse screen, where it talks.'],
+  ['\u{1F44F}', 'Reactions', 'Hold someone\u2019s circle to send them a \u2764\uFE0F, \u2B50, \u{1F44F}, \u{1F64C} or \u{1F44D}. Hold the group\u2019s name at the top to send one to everyone. Works in every mode.'],
   ['\u21BB', 'Replay', 'The \u21BB on someone\u2019s circle plays their last message again (a red dot while it is new); on your own circle, yours, voice and all.'],
   ['\u{1F50A}', 'Sound', 'Microphone and speaker on or off, levels, tests, and where it plays.'],
   ['\u{1F504}', 'Relink', 'Top right: a QR code or link that brings someone back.'],
@@ -9620,6 +9622,7 @@ function takeProfile(m, id) {
 function circleBadges(d, p) {
   const prof = p.me ? myProfile() : profiles[p.id];
   d.dataset.name = p.name || '';
+  if (typeof reactLive === 'function') reactLive(d, p.me ? 'me' : p.id);
   if (p.me) {
     d.classList.add('mine');
     d.addEventListener('click', e => { if (!e.target.closest('.pp-x')) openProfile(true); });
@@ -9627,9 +9630,11 @@ function circleBadges(d, p) {
     /* Double-tap someone's circle: their card. */
     d.addEventListener('click', e => {
       if (e.target.closest('.pp-x, .pp-rp')) return;
+      if (Date.now() - Number(d.dataset.heldAt || 0) < 700) return;
       const t = Date.now();
       if (t - (d.tapAt || 0) < 380) { d.tapAt = 0; personShow(p.id); } else d.tapAt = t;
     });
+    if (typeof reactBindCircle === 'function') reactBindCircle(d, p);
   }
   if (!prof) return;
   const mk = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; return s; };
@@ -10761,7 +10766,7 @@ const MUS_PAD_COLORS = ['#3ddcc4', '#f2a93b', '#b68cff', '#ff5fa2', '#6aa8ff', '
 const MUS_INST_COLORS = { piano: '#f2a93b', guitar: '#ff8a4c', marimba: '#9be15d', trumpet: '#ffd166', drums: '#ff6b6b', clap: '#ff5fa2', cowbell: '#6aa8ff' };
 const LOOP_BPMS = [72, 84, 96, 112, 128];
 const LOOP_MAX = 4, LOOP_EV_MAX = 128, LOOP_ASK_MS = 5 * 60 * 1000, LOOP_SAVED_MAX = 30, MUS_PADS = 8, MUS_RATE = 22050, MUS_MAX_S = 10, MUS_CHUNK = 16000;
-const MUS_TYPES = new Set(['fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept']);
+const MUS_TYPES = new Set(['fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react', 'reactto']);
 const LOOP_MIX_GAP = 4000, LOOP_SND_MAX = 64 * MUS_CHUNK, METRO_ASK_SAVER_MS = 2 * 60 * 1000, METRO_AWAY_MS = 2 * 60 * 1000;
 NOTE_COLORS.fx = '#ff8a4c';
 NOTE_COLORS.mine = '#3ddcc4';
@@ -10810,7 +10815,7 @@ var loopAt = 0, loopAsk = null, loopSaved = [], loopDelArm = '', loopSavedV = ''
 var loopPick = [], loopMixAt = 0, musKeptSeen = new Set();
 /* Start simple (owner, 3 December): an empty loop card shows only the
    essentials; ⋯ (loopMore) or a loop brings back the rest. */
-var loopMore = false, loopWasSimple = true, loopRevealSaid = false, musRates = new Map();
+var loopMore = false, loopWasSimple = true, loopRevealSaid = false, musRates = new Map(), keptLive = new Map(), reactAt = 0;
 /* Safeguards for resources: sounds from the others (12 MB at most), saved
    loops (25 MB at most). */
 const MUS_THEIRS_MAX = 12 * 1024 * 1024, LOOP_SAVED_BYTES = 25 * 1024 * 1024;
@@ -11095,7 +11100,7 @@ function musRate(cid, kind) {
   return true;
 }
 function musMsg(m, cid) {
-  if ((m.t === 'fx' || m.t === 'padhit' || m.t === 'sndkept' || m.t === 'loop') && !musRate(cid, m.t)) return;
+  if ((m.t === 'fx' || m.t === 'padhit' || m.t === 'sndkept' || m.t === 'loop' || m.t === 'react' || m.t === 'reactto') && !musRate(cid, m.t)) return;
   if (m.t === 'fx') {
     if (!FUN_SOUNDS.some(f => f.id === m.id)) return;
     funPlay(m.id);
@@ -11128,6 +11133,13 @@ function musMsg(m, cid) {
       musKeptSeen.add(seen);
       toast((String(m.by || '').trim().slice(0, 24) || 'A friend') + ' kept your ' + pad.name + ' \u2764\uFE0F');
     }
+  } else if (m.t === 'react' || m.t === 'reactto') {
+    /* Someone's reaction (owner: global between modes): it pops on THEIR
+       circle; one for everyone also bursts over the band with their name. */
+    const r = Math.max(0, Math.min(KEPT_POPS.length - 1, m.r | 0));
+    reactShow(cid, false, r);
+    if (m.t === 'react') reactBand(r, String(m.by || '').trim().slice(0, 24));
+    else buzz(10);
   } else if (m.t === 'loop') loopIn(m);
 }
 function musCallEnd() {
@@ -12080,11 +12092,16 @@ function circleKept(id, me) {
   if (!d) return null;
   const old = d.querySelector('.pp-kept');
   if (old) { clearTimeout(old.t); old.remove(); }
-  const k = musEl('span', 'pp-kept');
+  keptLive.delete(me ? 'me' : id);
+  const k = musEl('span', 'pp-kept'), key = me ? 'me' : id;
   k.setAttribute('aria-hidden', 'true');
   k.append(musEl('i'), musEl('b', '', '\u{1F4BE}'));
   d.append(k);
-  k.t = setTimeout(() => k.remove(), 8000);
+  /* The circles are redrawn now and then (a new profile, a link change);
+     a pop in flight is put back on its circle (reactLive). */
+  keptLive.set(key, k);
+  const gone = () => { k.remove(); if (keptLive.get(key) === k) keptLive.delete(key); };
+  k.t = setTimeout(gone, 8000);
   return (ok, r) => {
     if (!k.isConnected) return;
     const p = KEPT_POPS[Math.max(0, Math.min(KEPT_POPS.length - 1, r | 0))];
@@ -12093,7 +12110,7 @@ function circleKept(id, me) {
     k.style.setProperty('--kc', ok === false ? '#ffb35a' : p[2]);
     k.querySelector('b').textContent = ok === false ? '\u26A0\uFE0F' : p[0];
     clearTimeout(k.t);
-    k.t = setTimeout(() => k.remove(), 1800);
+    k.t = setTimeout(gone, 1800);
   };
 }
 /* ---------- the loop's tour (owner, 3 December: "quite overwhelming ... not
@@ -12101,6 +12118,91 @@ function circleKept(id, me) {
    The call screen's tour, lighting one part of the loop card at a time with
    a line on what it does. Offered once, the first time Music opens (a slim
    timed card, nothing chosen = no); the ? by LOOP starts it any time. */
+/* ---------- reactions (owner, 3 December: "animated reactions should be global
+   between modes ... hold a circle and also hold the group name") ----------
+   The five pops of "kept your sound" are now a way to say something, in every
+   mode (the circles and the band are on every call screen, on both pages).
+   Hold someone's circle: a strip of five; slide, let go. Only the two of you
+   see it, on each other's circle. Hold the group's name (the tab on the band):
+   the same strip for everyone; it pops on your circle and bursts over the band
+   with your name on every phone. */
+const REACT_NAMES = ['Love', 'Star', 'Clap', 'Cheer', 'Nice'];
+function reactItems() { return KEPT_POPS.map((p, i) => ({ id: String(i), face: p[0], name: REACT_NAMES[i] })); }
+/* The pop on a circle ('me' = your own). */
+function reactShow(cid, me, r) {
+  const f = circleKept(cid, me);
+  if (f) f(true, r);
+}
+/* A circle redrawn while its pop plays gets the pop back. */
+function reactLive(d, key) {
+  const k = keptLive.get(key);
+  if (k && !k.isConnected) d.append(k);
+}
+/* A big one over the band: the whole channel reacts. */
+function reactBand(r, who) {
+  const box = document.querySelector('#viewLive .people-box');
+  if (!box) return;
+  const p = KEPT_POPS[r];
+  box.querySelectorAll('.band-react').forEach(x => x.remove());
+  const e = musEl('div', 'band-react');
+  e.dataset.pop = p[1];
+  e.style.setProperty('--kc', p[2]);
+  e.setAttribute('aria-hidden', 'true');
+  e.append(musEl('i', '', p[0]));
+  if (who) e.append(musEl('small', '', who));
+  box.append(e);
+  setTimeout(() => e.remove(), 1900);
+}
+/* One person: straight to them (never relayed). */
+function reactTo(id, obj) {
+  if (id === 'p' || id === 'them') return sendCtl(obj);
+  const x = extras.find(e => 'x' + e.id === id);
+  return x ? sendTo(x, obj) : false;
+}
+function reactSend(to, r) {
+  r = Math.max(0, Math.min(KEPT_POPS.length - 1, r | 0));
+  const now = Date.now();
+  if (now - reactAt < 220) return;
+  reactAt = now;
+  const by = String(myName || '').slice(0, 24);
+  if (to === '*') {
+    if (anyLinkOpen()) sendAll({ t: 'react', r, by });
+    reactShow('', true, r);
+    reactBand(r, '');
+  } else if (reactTo(to, { t: 'reactto', r, by })) reactShow(to, false, r);
+  else { toast('Could not reach them just now'); return; }
+  buzz(12);
+}
+/* Hold someone else's circle (called for each circle as it is drawn). */
+function reactBindCircle(d, p) {
+  if (p.me) return;
+  holdPick(d, {
+    label: 'React to ' + (p.name || 'them'),
+    title: 'TO ' + String(p.name || 'THEM').toUpperCase().slice(0, 14),
+    plain: true,
+    skip: '.pp-x, .pp-rp, .pp-edit',
+    items: reactItems,
+    current: () => '',
+    tap: () => {},
+    pick: id => reactSend(p.id, Number(id))
+  });
+}
+/* Hold the group's name: one for everyone. */
+function reactInit() {
+  const tab = $('chanTab');
+  if (!tab || tab.dataset.react) return;
+  tab.dataset.react = '1';
+  holdPick(tab, {
+    label: 'React to everyone',
+    title: 'TO EVERYONE',
+    plain: true,
+    items: reactItems,
+    current: () => '',
+    tap: () => {},
+    pick: id => reactSend('*', Number(id))
+  });
+}
+setTimeout(reactInit, 0);
 function loopTourList() {
   const card = $('loopCard');
   if (!card) return [];
@@ -12865,7 +12967,7 @@ document.addEventListener('girgir:channel', ev => {
 });
 function holdPick(btn, opts) {
   if (!btn) return;
-  holdMark(btn);
+  if (!opts.plain) holdMark(btn);
   let timer = 0, hot = null, sx = 0, sy = 0, down = false, opened = false;
   const open = () => {
     btn.classList.remove('hold-charging');
@@ -12875,6 +12977,7 @@ function holdPick(btn, opts) {
     p.className = 'hold-pick';
     p.setAttribute('role', 'listbox');
     p.setAttribute('aria-label', opts.label);
+    if (opts.title) p.dataset.title = opts.title;
     opts.items().forEach(it => {
       const c = document.createElement('button');
       c.className = 'hp-it' + (it.id === opts.current() ? ' cur' : '') + (it.off ? ' off' : '');
@@ -12909,12 +13012,13 @@ function holdPick(btn, opts) {
   };
   btn.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
+    if (opts.skip && e.target.closest && e.target.closest(opts.skip)) return;
     down = true; opened = false; hot = null;
     sx = e.clientX; sy = e.clientY;
     if (holdPanel) { holdPickClose(); opened = true; return; }
     try { btn.setPointerCapture(e.pointerId); } catch (_) {}
     clearTimeout(timer);
-    btn.classList.remove('hold-charging'); void btn.offsetWidth; btn.classList.add('hold-charging');
+    if (!opts.plain) { btn.classList.remove('hold-charging'); void btn.offsetWidth; btn.classList.add('hold-charging'); }
     timer = setTimeout(open, 330);
   });
   btn.addEventListener('pointermove', e => {
@@ -12927,6 +13031,9 @@ function holdPick(btn, opts) {
     if (!down) return;
     down = false;
     clearTimeout(timer);
+    /* A press that opened the strip must not also count as a tap (the click
+       that follows is ignored for a moment: see heldAt). */
+    if (opened || holdPanel) btn.dataset.heldAt = String(Date.now());
     if (holdPanel) {
       over(e);
       const id = hot && hot.dataset.id;

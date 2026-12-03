@@ -4339,3 +4339,23 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 .pp-kept { width: 30px; height: 30px; top: -10px; right: -10px; }
 .pp-kept.done b { font-size: 18px; }
 .pp.me .pp-kept { right: auto; left: -10px; }
+
+/* Reactions: hold a circle or the group's name. */
+.hold-pick[data-title]::before {
+  content: attr(data-title); grid-column: 1 / -1; text-align: center; padding: 0 0 4px;
+  font: 700 9.5px/1 var(--mono); letter-spacing: .1em; color: var(--muted);
+}
+#groupRow .pp:not(.me):not(.pp-more), #chanTab { touch-action: none; -webkit-touch-callout: none; }
+.band-react {
+  position: absolute; z-index: 6; right: 7%; top: 50%; min-width: 64px; pointer-events: none; display: grid; justify-items: center; gap: 2px;
+  transform: translateY(-50%); animation: br-life 1.8s ease-out both;
+}
+.band-react i { font-style: normal; font-size: 44px; line-height: 1; filter: drop-shadow(0 0 14px var(--kc, #ff6b9a)); }
+.band-react small { font: 700 11px/1 var(--mono); letter-spacing: .06em; color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
+.band-react[data-pop="beat"] i { animation: kp-beat 1.1s ease-out both; }
+.band-react[data-pop="spin"] i { animation: kp-spin 1s cubic-bezier(.3, 1.4, .5, 1) both; }
+.band-react[data-pop="clap"] i { animation: kp-clap 1.1s ease-out both; }
+.band-react[data-pop="raise"] i { animation: kp-raise 1.1s ease-out both; }
+.band-react[data-pop="nod"] i { animation: kp-nod 1s ease-out both; }
+@keyframes br-life { 0% { opacity: 0; } 8% { opacity: 1; } 70% { opacity: 1; transform: translateY(-50%); } 100% { opacity: 0; transform: translateY(-84%); } }
+@media (prefers-reduced-motion: reduce) { .band-react, .band-react i { animation: none; } }
