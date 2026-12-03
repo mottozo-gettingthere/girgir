@@ -9197,7 +9197,7 @@ async function heicToJpeg(f) {
   } catch (e) { return f; }
 }
 function mediaKind(mime) { return /^image\//.test(mime) ? 'photo' : /^video\//.test(mime) ? 'video' : /^audio\//.test(mime) ? 'voice' : ''; }
-async function sendMedia(blob, name) {
+async function sendMedia(blob, name, dm) {
   const kind = mediaKind(blob.type || '');
   if (!kind) { pop('Not sent', 'Only photos, videos and voice notes can be sent.', 'err'); return; }
   if (!anyLinkOpen()) { toast('Not linked'); return; }
@@ -9210,6 +9210,9 @@ async function sendMedia(blob, name) {
   chatAdd(item);
   stg.pinnedAt = Date.now();
   stageShow('chat');
+  /* In a friend call it is also in their thread. */
+  const fhm = house && houseLoad();
+  if (!dm && fhm && fhm.kind === 'friend') dm = dmMediaOut(fhm.key, blob, name, kind);
   sendAll({ t: 'fstart', id, name: String(name || kind).slice(0, 80), mime: blob.type, size: blob.size });
   for (let off = 0, i = 0; off < blob.size; off += FT_CHUNK, i++) {
     if (!anyLinkOpen()) { item.state = 'failed'; renderChat(); return; }
@@ -9223,6 +9226,7 @@ async function sendMedia(blob, name) {
   }
   sendAll({ t: 'fend', id });
   item.state = 'sent';
+  if (dm) dmMark(dm.key, [dm.id], 'd');
   renderChat();
 }
 /* Keeps something on this phone: the app puts it in the Girgir folder
@@ -9257,7 +9261,7 @@ async function mediaSaveAgain(item) {
     const { id } = await S.start({ name: item.name, mime: item.mime });
     for (let off = 0; off < item.blob.size; off += FT_CHUNK) await S.append({ id, b64: b64of(await item.blob.slice(off, off + FT_CHUNK).arrayBuffer()) });
     const r = await S.finish({ id });
-    item.state = 'saved'; item.uri = r.uri; item.where = r.where;
+    item.state = 'saved'; item.uri = r.uri; item.where = r.where; dmMediaSaved(item);
   } catch (e) {
     item.err = String((e && e.message) || e || '');
     item.state = 'notsaved';
@@ -9313,9 +9317,10 @@ function takeFile(m, who) {
       item.blob = blob;
       item.url = URL.createObjectURL(blob);
     }
+    { const fhi = house && houseLoad(); if (fhi && fhi.kind === 'friend') item.dmId = dmMediaIn(fhi.key, item); }
     if (S && item.kind !== 'voice') {
       inc.chain.then(() => { if (inc.failed) throw new Error(inc.err || 'failed'); return S.finish({ id: inc.nid }); })
-        .then(r => { item.state = 'saved'; item.uri = r.uri; item.where = r.where; buzz(30); renderChat(); })
+        .then(r => { item.state = 'saved'; item.uri = r.uri; item.where = r.where; dmMediaSaved(item); buzz(30); renderChat(); })
         .catch(e => {
           if (inc.nid) S.cancel({ id: inc.nid }).catch(() => {});
           item.err = String((e && e.message) || e || '');
@@ -14670,7 +14675,8 @@ if ($('btnCalls')) { $('btnCalls').onclick = callsOpen; callsBadge(); }
    - Otherwise the text waits and goes when the two next link up.
    Opening a thread never links the voice: that is a slide (owner). */
 var DM_KEY = OWN_PREFIX + 'dm', DM_AWAY_KEY = OWN_PREFIX + 'dmaway', DM_ASKED_KEY = OWN_PREFIX + 'dmasked', DM_KEEP_KEY = OWN_PREFIX + 'dmkeep';
-var DM_MAX = 400, DM_DAYS = 30, DM_NOTE_MAX = 9000, DM_SWEEP_MS = 5 * 60000;
+var DM_MAX = 400, DM_DAYS = 30, DM_NOTE_MAX = 9000, DM_SWEEP_MS = 5 * 60000, DM_FAIL_MS = 3 * 86400000;
+var dmRec = null, dmFlushing = false;
 var dmOpenKey = '';
 var dmSocks = {};
 var dmKeyCache = {};
@@ -14735,7 +14741,7 @@ function dmTake(key, msgs, me) {
 function dmMark(key, ids, st) {
   const o = dmAll(), t = o[key];
   if (!t) return;
-  const order = { q: 0, s: 1, d: 2, r: 3 };
+  const order = { f: 0, q: 0, s: 1, d: 2, r: 3 };
   let ch = false;
   for (const x of t.m) if (x.me && ids.includes(x.id) && (order[st] || 0) > (order[x.st] || 0)) { x.st = st; ch = true; }
   if (ch) dmSaveAll(o);
@@ -14765,7 +14771,7 @@ function dmNoteFor(key) {
   const msgs = [];
   let size = 0;
   for (const x of t.m) {
-    if (!x.me || (x.st !== 'q' && x.st !== 's')) continue;
+    if (!x.me || x.k || (x.st !== 'q' && x.st !== 's')) continue;
     size += x.s.length * 3 + 60;
     if (size > DM_NOTE_MAX) break;
     msgs.push({ id: x.id, at: x.at, s: x.s });
@@ -14897,9 +14903,10 @@ function dmFlushCall() {
   if (!h || h.kind !== 'friend' || !anyLinkOpen()) return;
   const t = dmAll()[h.key];
   if (!t) return;
-  const wait = t.m.filter(x => x.me && (x.st === 'q' || x.st === 's'));
+  const wait = t.m.filter(x => x.me && !x.k && (x.st === 'q' || x.st === 's'));
   for (const x of wait) if (sendAll({ t: 'txt', s: x.s, id: x.id, at: x.at })) dmMark(h.key, [x.id], 'd');
   if (wait.length) glog('dm', 'sent ' + wait.length + ' waiting over the call');
+  dmFlushMedia(h.key);
 }
 document.addEventListener('girgir:linked', ev => { if (ev.detail && ev.detail.on) setTimeout(dmFlushCall, 800); });
 /* A text over the call, in a friend call: into the thread too. Returns
@@ -14914,6 +14921,7 @@ function dmFromCall(m) {
 /* Look in every friend's room now and then (texts that came while this
    phone was off or without wake-ups). */
 async function dmSweep(now) {
+  dmExpire();
   if (!dmAway() || !HOUSE_URL || document.hidden) return;
   if (!now && Date.now() - dmSweptAt < DM_SWEEP_MS) return;
   dmSweptAt = Date.now();
@@ -14958,7 +14966,10 @@ function dmPrune() {
   if (keep === 'all') return;
   const tidy = () => {
     const p = dmAll();
-    for (const k of Object.keys(p)) { const t = p[k]; if (t && Array.isArray(t.m)) t.m = t.m.filter(x => x.at >= old); }
+    for (const k of Object.keys(p)) {
+      const t = p[k];
+      if (t && Array.isArray(t.m)) { t.m.filter(x => x.k && x.at < old).forEach(x => dmFileDel(x.id)); t.m = t.m.filter(x => x.at >= old); }
+    }
     dmSaveAll(p);
     glog('dm', 'tidied texts over 30 days');
   };
@@ -14984,7 +14995,8 @@ function dmEl() {
     '<button class="btn primary dm-incall" id="dmInCall" hidden>\u{1F3A7} Back to the call</button>' +
     '<div class="dm-list" id="dmList"></div>' +
     '<p class="dm-note" id="dmNote" hidden></p>' +
-    '<form class="dm-form" id="dmForm"><textarea id="dmIn" rows="1" maxlength="500" enterkeyhint="send" autocomplete="off"></textarea><button type="submit" class="dm-send" aria-label="Send">➤</button></form>' +
+    '<input type="file" id="dmPick" accept="image/*" hidden>' +
+    '<form class="dm-form" id="dmForm"><button type="button" class="dm-att" id="dmPhoto" aria-label="Send a photo">\u{1F4F7}</button><button type="button" class="dm-att" id="dmMic" aria-label="Record a voice note">\u{1F399}\uFE0F</button><textarea id="dmIn" rows="1" maxlength="500" enterkeyhint="send" autocomplete="off"></textarea><button type="submit" class="dm-send" aria-label="Send">➤</button></form>' +
     '</div>';
   document.body.append(w);
   $('dmBack').onclick = dmClose;
@@ -14996,6 +15008,15 @@ function dmEl() {
     inp.focus();
   });
   $('dmIn').addEventListener('input', dmGrow);
+  $('dmPhoto').onclick = () => $('dmPick').click();
+  $('dmPick').onchange = async () => {
+    const f = $('dmPick').files && $('dmPick').files[0];
+    $('dmPick').value = '';
+    if (!f || !dmOpenKey) return;
+    const j = await heicToJpeg(f);
+    dmSendMedia(dmOpenKey, j, j.name || 'photo.jpg');
+  };
+  $('dmMic').onclick = dmRecToggle;
   $('dmIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('dmForm').requestSubmit(); } });
   dmSlideBind();
   if (window.visualViewport) {
@@ -15048,6 +15069,7 @@ function dmOpen(key) {
   const g = friendByKey(key);
   if (!g) return;
   dmOpenKey = key;
+  dmExpire();
   const w = dmEl();
   w.hidden = false;
   document.body.classList.add('dm-on');
@@ -15107,6 +15129,10 @@ function dmPaint() {
       note.append(on);
     }
   }
+  if (!linked) {
+    if (note.childNodes.length) note.append(document.createElement('br'));
+    note.append(document.createTextNode('\u{1F4F7} \u{1F399}\uFE0F Photos and voice notes go in your next call.'));
+  }
   note.hidden = !note.childNodes.length;
   const list = $('dmList');
   const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
@@ -15131,16 +15157,23 @@ function dmPaint() {
       list.append(d);
     }
     const b = document.createElement('div');
-    b.className = 'dm-msg ' + (x.me ? 'me' : 'them');
-    b.append(chatTextNode(x.s));
+    b.className = 'dm-msg ' + (x.me ? 'me' : 'them') + (x.k ? ' media' : '') + (x.st === 'f' ? ' failed' : '');
+    if (x.k) b.append(dmMediaBody(key, x)); else b.append(chatTextNode(x.s));
+    if (x.me && x.st === 'f') {
+      const rs = document.createElement('button');
+      rs.className = 'dm-resend';
+      rs.textContent = 'Did not reach \u00b7 Send again';
+      rs.onclick = () => dmResend(key);
+      b.append(rs);
+    }
     const meta = document.createElement('span');
     meta.className = 'dm-meta';
     meta.textContent = chatClock(x.at).replace(/^.* (?=\d\d:)/, '');
     if (x.me) {
       const tick = document.createElement('i');
       tick.className = 'dm-tick ' + (x.st || 'q');
-      tick.textContent = x.st === 'q' ? '\u{1F552}' : x.st === 's' ? '✓' : '✓✓';
-      tick.title = x.st === 'q' ? 'Waiting to go' : x.st === 's' ? 'Sent' : x.st === 'd' ? 'Delivered' : 'Read';
+      tick.textContent = x.st === 'f' ? '\u26A0\uFE0F' : x.st === 'q' ? '\u{1F552}' : x.st === 's' ? '\u2713' : '\u2713\u2713';
+      tick.title = x.st === 'f' ? 'Did not reach them' : x.st === 'q' ? 'Waiting to go' : x.st === 's' ? 'Sent' : x.st === 'd' ? 'Delivered' : 'Read';
       meta.append(tick);
     }
     b.append(meta);
@@ -15180,7 +15213,7 @@ function dmInboxPaint() {
     const b = document.createElement('b');
     b.textContent = name;
     const sm = document.createElement('small');
-    sm.textContent = (last.me ? 'You: ' : '') + last.s;
+    sm.textContent = (last.me ? 'You: ' : '') + dmLabel(last);
     txt.append(b, sm);
     const side = document.createElement('span');
     side.className = 'dm-row-side';
@@ -15195,6 +15228,202 @@ function dmInboxPaint() {
   }
   listFold(list, 3);
 }
+
+/* ----- Photos and voice notes in a thread (owner: yes). They travel over a
+   call (the same pipeline as Share, full quality; the room's notes are too
+   small for pictures), so outside a call one waits (🕒) on this phone and
+   goes when the two next link up; 3 days waiting = "did not reach". The
+   files themselves are kept in IndexedDB girgir-dmfiles (photos and voice
+   notes up to 25 MB), so a photo or a voice note can be opened again; a
+   received photo or video is also saved in the Gallery as always. */
+function dmFiles() {
+  return new Promise((res, rej) => {
+    const q = indexedDB.open('girgir-dmfiles', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('f');
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+}
+async function dmFilePut(id, blob) {
+  try { const db = await dmFiles(); await new Promise(r => { const tx = db.transaction('f', 'readwrite'); tx.objectStore('f').put(blob, id); tx.oncomplete = tx.onerror = tx.onabort = r; }); } catch (e) { /* no room */ }
+}
+async function dmFileGet(id) {
+  try { const db = await dmFiles(); return await new Promise(r => { const q = db.transaction('f').objectStore('f').get(id); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); } catch (e) { return null; }
+}
+async function dmFileDel(id) {
+  try { const db = await dmFiles(); await new Promise(r => { const tx = db.transaction('f', 'readwrite'); tx.objectStore('f').delete(id); tx.oncomplete = tx.onerror = tx.onabort = r; }); } catch (e) {}
+}
+function dmPutRaw(key, e) {
+  const o = dmAll(), t = dmThread(o, key);
+  t.m.push(e);
+  t.m.sort((a, b) => a.at - b.at);
+  if (t.m.length > DM_MAX) t.m.splice(0, t.m.length - DM_MAX);
+  t.at = Date.now();
+  dmSaveAll(o);
+}
+function dmLabel(x) { return x.k ? (x.k === 'voice' ? '\u{1F399}\uFE0F Voice note' : x.k === 'video' ? '\u{1F3AC} Video' : '\u{1F5BC}\uFE0F Photo') : x.s; }
+/* A thread entry for something sent; the file is kept for opening. */
+function dmMediaOut(key, blob, name, kind) {
+  const e = { id: dmNewId(), at: Date.now(), me: 1, k: kind, n: String(name || kind).slice(0, 80), mime: blob.type || '', size: blob.size, st: 'q' };
+  dmPutRaw(key, e);
+  if (kind !== 'video' && blob.size <= FT_KEEP_MAX) dmFilePut(e.id, blob);
+  return { key, id: e.id };
+}
+/* Something arrived in a friend call: into their thread. */
+function dmMediaIn(key, item) {
+  const e = { id: dmNewId(), at: Date.now(), me: 0, k: item.kind, n: item.name, mime: item.mime || '', size: item.size || 0 };
+  dmPutRaw(key, e);
+  if (item.blob && item.kind !== 'video' && item.blob.size <= FT_KEEP_MAX) dmFilePut(e.id, item.blob);
+  if (dmOpenKey === key && !document.hidden) dmReadNow(key);
+  return e.id;
+}
+function dmMediaSaved(item) {
+  if (!item.dmId) return;
+  const o = dmAll();
+  for (const t of Object.values(o)) for (const x of t.m) if (x.id === item.dmId) { x.uri = item.uri; x.where = item.where; dmSaveAll(o); return; }
+}
+function dmMediaBody(key, x) {
+  const w = document.createElement('span');
+  w.className = 'dm-media';
+  const ic = document.createElement('span');
+  ic.className = 'dm-media-ic';
+  ic.textContent = x.k === 'voice' ? '\u{1F399}\uFE0F' : x.k === 'video' ? '\u{1F3AC}' : '\u{1F5BC}\uFE0F';
+  const tx = document.createElement('span');
+  tx.className = 'dm-media-tx';
+  const b = document.createElement('b');
+  b.textContent = x.k === 'voice' ? 'Voice note' : x.k === 'video' ? 'Video' : 'Photo';
+  const sm = document.createElement('small');
+  sm.textContent = (x.size ? fmtSize(x.size) : '') + (x.me ? (x.st === 'q' ? ' \u00b7 goes in your next call' : '') : (x.where ? ' \u00b7 in ' + x.where : ''));
+  tx.append(b, sm);
+  w.append(ic, tx);
+  const open = document.createElement('button');
+  open.className = 'dm-media-open';
+  open.textContent = x.k === 'voice' ? '\u25B6' : 'Open';
+  open.onclick = () => dmMediaOpen(x);
+  if (!(x.me && x.st === 'f')) w.append(open);
+  return w;
+}
+async function dmMediaOpen(x) {
+  if (x.k === 'voice') {
+    const bl = await dmFileGet(x.id);
+    if (bl) new Audio(URL.createObjectURL(bl)).play().catch(() => {}); else toast('Not on this phone any more', 2500);
+    return;
+  }
+  const S = saverPlugin();
+  if (x.uri && S) { S.open({ uri: x.uri, mime: x.mime }).catch(() => toast('No app here opens it', 3000)); return; }
+  const bl = await dmFileGet(x.id);
+  if (bl) openMedia({ kind: x.k, url: URL.createObjectURL(bl), mime: x.mime }); else toast('Not on this phone any more', 2500);
+}
+/* From the thread: in a call it goes now, else it waits. */
+async function dmSendMedia(key, blob, name) {
+  const kind = mediaKind(blob.type || '');
+  if (kind !== 'photo' && kind !== 'voice') { toast('Photos and voice notes only here', 2500); return; }
+  if (blob.size > FT_KEEP_MAX) { toast('That is too big for a text (25 MB at most)', 3000); return; }
+  if (dmLinked(key)) { await sendMedia(blob, name); return; }
+  dmMediaOut(key, blob, name, kind);
+  toast('\u{1F552} It goes in your next call with ' + friendName(friendByKey(key)), 3500);
+}
+async function dmFlushMedia(key) {
+  if (dmFlushing) return;
+  dmFlushing = true;
+  try {
+    const t = dmAll()[key];
+    for (const x of (t ? t.m : []).filter(y => y.me && y.k && y.st === 'q')) {
+      if (!dmLinked(key)) break;
+      const bl = await dmFileGet(x.id);
+      if (!bl) { const o = dmAll(); const y = o[key].m.find(z => z.id === x.id); if (y) { y.st = 'f'; dmSaveAll(o); } continue; }
+      await sendMedia(bl, x.n, { key, id: x.id });
+    }
+  } finally { dmFlushing = false; }
+}
+/* A voice note from the thread: the plain voice, up to a minute; tap the
+   microphone again to stop. */
+async function dmRecToggle() {
+  if (dmRec) { dmRecStop(); return; }
+  if (typeof MediaRecorder === 'undefined') { pop('No recording here', 'This browser cannot record.', 'err'); return; }
+  if (micTesting || recSession) { toast('The microphone is busy', 2500); return; }
+  const key = dmOpenKey;
+  micTesting = true;
+  try { await acquireMic(); } catch (e) { micTesting = false; toast(micBlockedText(), 4000); micPolicy(); return; }
+  const ctx = audio();
+  if (!ctx) { micTesting = false; setTimeout(micPolicy, 0); return; }
+  const src = ctx.createMediaStreamSource(micRaw), g = ctx.createGain(), dest = ctx.createMediaStreamDestination();
+  g.gain.value = micGain / 100;
+  src.connect(g);
+  g.connect(dest);
+  const chunks = [];
+  let mr;
+  try { mr = new MediaRecorder(dest.stream); } catch (e) { micTesting = false; setTimeout(micPolicy, 0); return; }
+  mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  mr.start(500);
+  dmRec = { mr, chunks, src, g, key, start: Date.now() };
+  const b = $('dmMic');
+  b.classList.add('rec');
+  dmRec.tick = setInterval(() => {
+    const s = Math.floor((Date.now() - dmRec.start) / 1000);
+    b.textContent = '\u23F9 ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    if (s >= 60) dmRecStop();
+  }, 250);
+  b.textContent = '\u23F9 0:00';
+  buzz(15);
+}
+function dmRecStop() {
+  const r = dmRec;
+  dmRec = null;
+  if (!r) return;
+  clearInterval(r.tick);
+  const b = $('dmMic');
+  if (b) { b.classList.remove('rec'); b.textContent = '\u{1F399}\uFE0F'; }
+  const ms = Date.now() - r.start;
+  r.mr.onstop = () => {
+    try { r.src.disconnect(); r.g.disconnect(); } catch (e) {}
+    micTesting = false;
+    setTimeout(micPolicy, 0);
+    if (ms < 700 || !r.chunks.length) return;
+    const blob = new Blob(r.chunks, { type: (r.mr.mimeType || 'audio/webm').split(';')[0] });
+    dmSendMedia(r.key, blob, 'Voice note.' + (/mp4|aac/.test(blob.type) ? 'm4a' : 'webm'));
+  };
+  try { r.mr.stop(); } catch (e) { micTesting = false; }
+}
+/* Waiting 3 days with nobody to hand it to: it did not reach them (the
+   sender is told once, gently, and can send again). */
+function dmExpire() {
+  const o = dmAll(), lim = Date.now() - DM_FAIL_MS, by = {};
+  let n = 0;
+  for (const g of friendsLoad()) {
+    const t = o[g.key];
+    if (!t) continue;
+    for (const x of t.m) if (x.me && (x.st === 'q' || x.st === 's') && (x.rt || x.at) < lim) { x.st = 'f'; by[g.key] = (by[g.key] || 0) + 1; n++; }
+  }
+  if (!n) return;
+  dmSaveAll(o);
+  glog('dm', n + ' did not reach them in 3 days');
+  const keys = Object.keys(by);
+  const names = keys.map(k => friendName(friendByKey(k))).join(', ');
+  const show = () => {
+    if (timedNow || ringIn || ringOut) { setTimeout(show, 15000); return; }
+    timedCard('\u{1F4AC} Did not reach ' + names, n + (n === 1 ? ' message' : ' messages') + ' waited 3 days and never arrived. Their phone may be off.', [{ label: 'Send again', value: 'again', primary: true }, { label: 'OK', value: 'ok' }], 12000, 'ok', true)
+      .then(v => { if (v === 'again') keys.forEach(dmResend); });
+  };
+  setTimeout(show, 1500);
+}
+function dmResend(key) {
+  const o = dmAll(), t = o[key];
+  if (!t) return;
+  let any = false;
+  for (const x of t.m) if (x.me && x.st === 'f') { x.st = 'q'; x.rt = Date.now(); any = true; }
+  if (!any) return;
+  dmSaveAll(o);
+  const g = friendByKey(key);
+  if (!g) return;
+  if (dmLinked(key)) dmFlushCall();
+  else if (dmCanAway(g)) {
+    dmSync(g, 20000);
+    t.m.filter(x => x.me && !x.k && x.st === 'q').slice(-5).forEach(x => dmWake(g, x));
+  }
+  glog('dm', 'sent again');
+}
+setTimeout(dmExpire, 6000);
 
 /* Settings: Texts. */
 function dmSettingsPaint() {
@@ -15212,7 +15441,7 @@ function dmExport() {
     out.push('== ' + friendName(g) + ' ==');
     for (const x of t.m) {
       const d = new Date(x.at);
-      out.push('[' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + chatClock(x.at).replace(/^.* /, '') + '] ' + (x.me ? 'You' : friendName(g)) + ': ' + x.s);
+      out.push('[' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + chatClock(x.at).replace(/^.* /, '') + '] ' + (x.me ? 'You' : friendName(g)) + ': ' + dmLabel(x));
     }
     out.push('');
   }

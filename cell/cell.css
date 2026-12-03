@@ -3609,3 +3609,20 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 .dm-keep-chips { display: flex; gap: 6px; }
 .dm-keep-chips button { height: 36px; padding: 0 14px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); color: var(--fg); font: 600 14px var(--sans); cursor: pointer; }
 .dm-keep-chips button[aria-pressed="true"] { background: var(--rx); color: #04211b; border-color: transparent; }
+
+/* Photos and voice notes in a thread; a text that did not reach. */
+.dm-att {
+  width: 44px; height: 44px; border-radius: 50%; flex: none; cursor: pointer; font-size: 20px;
+  background: var(--panel); border: 1px solid var(--line); color: var(--fg);
+}
+.dm-att.rec { width: auto; padding: 0 12px; border-radius: 22px; background: var(--bad); border-color: transparent; color: #fff; font: 700 14px var(--sans); }
+.dm-msg.media { padding-bottom: 4px; }
+.dm-media { display: flex; align-items: center; gap: 10px; }
+.dm-media-ic { font-size: 28px; flex: none; }
+.dm-media-tx { display: flex; flex-direction: column; min-width: 0; }
+.dm-media-tx b { font: 700 16px var(--sans); }
+.dm-media-tx small { font: 13px var(--sans); color: var(--muted); }
+.dm-media-open { margin-left: 6px; min-width: 44px; height: 38px; padding: 0 12px; border-radius: 19px; background: var(--panel); border: 1px solid var(--line); color: var(--fg); font: 700 14px var(--sans); cursor: pointer; }
+.dm-msg.failed { border-color: var(--bad); }
+.dm-resend { display: block; margin-top: 4px; padding: 0; background: none; border: 0; color: var(--bad); font: 700 13px var(--sans); text-decoration: underline; cursor: pointer; }
+@media (max-width: 340px) { .dm-att { width: 40px; height: 40px; font-size: 18px; } .dm-form { gap: 5px; } }

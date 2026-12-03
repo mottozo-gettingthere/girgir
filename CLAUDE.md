@@ -304,6 +304,28 @@ Rules between them:
     slim card "Save a backup?" (Save / Later) 30 days after the last
     backup (the first start only sets the date), only with friends or
     groups, never in a call.
+    **Photos and voice notes in texts (built, tested `t/dm2.mjs`):** 📷
+    and 🎙️ beside the thread's box. They travel over a call (the Share
+    pipeline, full quality; the room's notes are too small for pictures);
+    outside a call one waits (🕒 "goes in your next call") and is sent when
+    the two next link up (`dmFlushMedia` from `dmFlushCall`). Entries
+    {id, at, me, k: photo|voice|video, n, mime, size, st, uri, where}; the
+    files (photos and voice notes up to 25 MB) live in IndexedDB
+    `girgir-dmfiles` (store `f`) so they open again (Open / ▶); a received
+    photo or video is still saved in the Gallery (`dmMediaSaved` keeps its
+    uri). Anything sent or received in a friend call through Share also
+    lands in the thread (`sendMedia(blob, name, dm)`, `dmMediaOut`,
+    `dmMediaIn`). The voice note is the plain voice, up to a minute, tap
+    the microphone again to stop (`dmRecToggle`, holds the mic with the
+    `micTesting` flag like the mic test; it is let go after).
+    **3 days:** the Worker's group and friend rooms now keep notes 3 days
+    (`HOUSE_TTL_MS`; pairing rooms stay 1 day) — **needs a deploy from a
+    cloud session**. A text or photo still unconfirmed after 3 days
+    (`DM_FAIL_MS`, counted from the last send) becomes ⚠️ "Did not reach"
+    (`dmExpire`, on opening, at each sweep and 6 s after start): the sender
+    gets one slim card "Did not reach Bob · Send again / OK" and the
+    message shows "Send again" (`dmResend`). Before it expires, a sender's
+    phone re-posts any unconfirmed text whenever it syncs.
     To check on phones: the wake-up's notification ("Message from Bob")
     and tapping it, the keyboard with the thread, sweeping with many
     friends.

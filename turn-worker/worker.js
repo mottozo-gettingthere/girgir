@@ -48,6 +48,9 @@ const CF_TURN = 'https://rtc.live.cloudflare.com/v1/turn/keys/';
 
 const ROOM_ID = /^[0-9a-f]{32}$/;
 const ROOM_TTL_MS = 24 * 3600 * 1000;
+/* Group and friend rooms keep their notes 3 days (owner, 3 December): a
+   text waits that long for a phone that is off. */
+const HOUSE_TTL_MS = 3 * 24 * 3600 * 1000;
 const NOTE_MAX = 16384;
 const SOCKETS_MAX = 6;
 const MEMBER_ID = /^[a-z0-9]{8,16}$/;
@@ -279,7 +282,7 @@ export class Room extends DurableObject {
         try { server.send(JSON.stringify({ from, body })); } catch (e) { /* gone */ }
       }
     }
-    await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
+    await this.ctx.storage.setAlarm(Date.now() + HOUSE_TTL_MS);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -302,7 +305,7 @@ export class Room extends DurableObject {
     for (const peer of targets) {
       try { peer.send(out); } catch (e) { /* gone */ }
     }
-    await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
+    await this.ctx.storage.setAlarm(Date.now() + HOUSE_TTL_MS);
   }
 
   async webSocketMessage(ws, message) {
