@@ -637,7 +637,9 @@
       state: () => Push.state().then(r => r.notify, () => 'denied'),
       ask: () => Push.ask().then(r => r.notify, () => 'denied'),
       /* Android's notification settings: 'app' or 'ring' (the ringtone). */
-      settings: kind => (Push.settings ? Push.settings({ kind: kind || 'app' }) : Promise.reject(new Error('old app')))
+      settings: kind => (Push.settings ? Push.settings({ kind: kind || 'app' }) : Promise.reject(new Error('old app'))),
+      /* Calls missed or declined while GirGir was closed (call history). */
+      calls: () => (Push.calls ? Push.calls().then(r => (r && Array.isArray(r.list) ? r.list : []), () => []) : Promise.resolve([]))
     };
     Push.addListener('token', r => tell(r && r.token));
     Push.addListener('message', fire);

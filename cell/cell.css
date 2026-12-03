@@ -3450,8 +3450,61 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 .move-qr { display: flex; justify-content: center; margin: 4px 0 8px; }
 .move-qr canvas { width: min(220px, 60vw); height: auto; aspect-ratio: 1; border-radius: 12px; background: #fff; }
 .move-status { min-height: 1.4em; margin: 6px 0; text-align: center; font-family: var(--sans); font-size: 16px; color: var(--muted); }
-.move-status[data-kind="ok"] { color: var(--ok, #5ec4aa); font-weight: 600; }
-.move-status[data-kind="err"] { color: var(--danger, #e06a6a); }
+.move-status[data-kind="ok"] { color: var(--rx); font-weight: 600; }
+.move-status[data-kind="err"] { color: var(--bad); }
 .move-list { margin: 4px 0 12px; }
 .move-pass { display: block; width: 100%; margin: 6px 0; font-size: 18px; }
 .move-sheet .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+
+/* Call history (the Calls key on the start screen). */
+#viewSetup .tools .tool { position: relative; }
+.tool-badge {
+  position: absolute; top: 3px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 9px; background: var(--bad); color: #fff;
+  font: 700 11px/18px var(--sans); font-style: normal; text-align: center; pointer-events: none;
+}
+.fr-face .fr-miss {
+  position: absolute; top: -4px; left: -4px; min-width: 20px; height: 20px; padding: 0 5px;
+  border-radius: 10px; background: var(--bad); color: #fff; border: 2px solid var(--bg);
+  font: 700 11px/16px var(--sans); font-style: normal; text-align: center;
+}
+.calls-sheet .sheet-card { max-height: 88vh; display: flex; flex-direction: column; }
+.calls-chips { display: flex; gap: 8px; margin: 0 0 10px; flex: none; }
+.calls-chips[hidden] { display: none; }
+.calls-chip {
+  height: 38px; padding: 0 16px; border-radius: 19px; cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line); color: var(--fg); font: 600 15px var(--sans);
+}
+.calls-chip.on { background: var(--rx); border-color: transparent; color: #04211b; }
+.calls-list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; flex: 1 1 auto; overscroll-behavior: contain; }
+.cl-row {
+  display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  padding: 8px 4px; border-bottom: 1px solid var(--line);
+}
+.cl-row:last-child { border-bottom: 0; }
+.cl-face {
+  width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--c, #3a4a52); color: #10181c; font: 800 20px var(--sans); overflow: hidden;
+}
+.cl-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cl-txt b { font: 700 17px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-txt small { font: 14px var(--sans); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-row.missed .cl-txt b { color: var(--bad); }
+.cl-row.new .cl-txt b::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--bad); vertical-align: middle; }
+.cl-ic { font-style: normal; font-weight: 800; }
+.cl-ic.talked { color: var(--rx); }
+.cl-ic.missed, .cl-ic.busy { color: var(--bad); }
+.cl-ic.declined, .cl-ic.noanswer, .cl-ic.cancelled { color: var(--tx); }
+.cl-go {
+  width: 48px; height: 48px; border-radius: 50%; font-size: 22px; cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line); color: var(--fg);
+}
+.cl-go:active { background: var(--panel-2); }
+.cl-go.cl-rejoin { width: auto; border-radius: 24px; padding: 0 14px; font: 700 14px var(--sans); }
+.calls-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 10px; text-align: center; }
+.calls-empty .big { font-size: 44px; }
+.calls-empty b { font: 700 18px var(--sans); }
+.calls-empty small { font: 15px var(--sans); color: var(--muted); }
+.calls-foot { flex: none; display: flex; justify-content: center; padding-top: 8px; }
+.calls-foot:empty { display: none; }
+.calls-clear { font-size: 15px; }

@@ -209,6 +209,39 @@ Rules between them:
     song and a pad sound moved; same member id; no push token; the old
     phone removed them; a backup with no readable names or keys, wrong
     passcode refused, restored on a third phone; 360 px wide fits.
+  - **Call history (item 4; Internet page; tested in Chrome).** A 📞
+    Calls key in the start screen's tools row (`#btnCalls`, between Morse
+    and Settings; four keys fit at 320 px) opens `#callsSheet`
+    (`callsOpen`, `callsPaint`): All · Missed chips, one row per call
+    (the friend's circle or the group's picture, name, ↙ / ↗ / 🔗 with
+    Answered / Called / Linked · length, Missed in red, Declined, No
+    answer, Cancelled, Couldn't talk, then when: "5 min ago", "14:05",
+    "Yesterday", a weekday, a date), 📞 to call back (a saved friend or
+    group; an invite's row says Rejoin while its link works), the same
+    result from the same person in a row shown once as "Ann (2)",
+    "🗑 Clear the list" (two taps). Missed calls not yet seen: a red count
+    on the Calls key (`callsBadge`) and on the friend's circle
+    (`.fr-miss`); opening Calls or calling them back clears it
+    (`callsSeenFor`). Kept in `girgir5g-calls` (in `KEEP_KEYS`; 100
+    calls, 90 days; it moves with Move to a new phone). Recorded by
+    `callRing` (rings that did not become a call: `ringOutEnd`, the
+    decline, the caller's cancel, a ring over 30 s old) and `callTalk`
+    (from `girgir:linked` on to `girgir:channel` down; `callDir` 'out'
+    from `callFriend`, 'in' from `answerCall`, else 'link'; the length
+    counts only the time someone was linked; groups keep who was there,
+    `with`). Rings missed or declined while GirGir was closed are noted
+    by the app (`Ringer.logCall` in SharedPreferences `girgir_push`
+    "call_log", from `missed()`, `decline()` and the call's 32 s timer,
+    `Ringer.timedOut`) and taken by the page with `Push.calls()` /
+    `girgirPush.calls()` at start and on coming back on screen; the same
+    ring id is listed once. Note: after the caller hangs up, the friend's
+    phone stays waiting on the link (as before), so its row lands when it
+    hangs up too. Tested (scratchpad `t/calls.mjs`, a stand-in local
+    network and /ring, `fakeNet` in `t/harness.mjs`): declined, cancelled
+    (missed with the badge and the circle's 1), answered with lengths on
+    both phones, a missed call from the app listed once, the card's rows,
+    filter, call back, Back, Clear; no overflow at 360, no scrolling at
+    320 × 568.
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.

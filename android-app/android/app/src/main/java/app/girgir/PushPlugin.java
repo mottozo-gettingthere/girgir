@@ -207,6 +207,15 @@ public class PushPlugin extends Plugin {
         call.resolve(m != null ? m : new JSObject());
     }
 
+    /** Calls missed or declined while GirGir was closed (for its call
+        history); taken once. */
+    @PluginMethod
+    public void calls(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("list", Ringer.takeCallLog(getContext()));
+        call.resolve(o);
+    }
+
     @PluginMethod
     public void state(PluginCall call) {
         call.resolve(notifyState());

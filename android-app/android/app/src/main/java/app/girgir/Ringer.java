@@ -73,7 +73,7 @@ public class Ringer {
         long sent = 0;
         try { sent = Long.parseLong(at); } catch (Exception e) { sent = System.currentTimeMillis(); at = String.valueOf(sent); }
         long left = RING_MS - Math.max(0, System.currentTimeMillis() - sent);
-        if (left < 2000) { missed(c, name, tag); return; }
+        if (left < 2000) { missed(c, name, tag, id); return; }
         prefs(c).edit().putString("ring_tag", tag).putString("ring_id", id).putString("ring_at", at)
             .putString("ring_name", name).apply();
         if (!post(c, false)) return;
@@ -149,10 +149,50 @@ public class Ringer {
         String tag = prefs(c).getString("ring_tag", "");
         stop(c);
         CallLink.endRinging(c, id, android.telecom.DisconnectCause.MISSED);
-        missed(c, name, tag);
+        missed(c, name, tag, id);
     }
 
-    static void missed(Context c, String name, String tag) {
+    /** The ring ran out here with no word from the caller (offline). */
+    static void timedOut(Context c, String id) {
+        if (!isRinging(c, id)) return;
+        String name = prefs(c).getString("ring_name", "A friend");
+        String tag = prefs(c).getString("ring_tag", "");
+        stop(c);
+        missed(c, name, tag, id);
+    }
+
+    /* Calls GirGir's page did not see (it was closed): kept for its call
+       history, which takes them with Push.calls() when GirGir opens. */
+    static void logCall(Context c, String k, String tag, String id, String name) {
+        try {
+            SharedPreferences p = prefs(c);
+            JSONArray a = new JSONArray(p.getString("call_log", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o != null && id != null && id.equals(o.optString("id")) && k.equals(o.optString("k"))) return;
+            }
+            JSONObject o = new JSONObject();
+            o.put("k", k);
+            o.put("t", tag == null ? "" : tag);
+            o.put("id", id == null ? "" : id);
+            o.put("at", System.currentTimeMillis());
+            o.put("name", name == null ? "" : name);
+            a.put(o);
+            while (a.length() > 30) a.remove(0);
+            p.edit().putString("call_log", a.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    static JSONArray takeCallLog(Context c) {
+        SharedPreferences p = prefs(c);
+        JSONArray a;
+        try { a = new JSONArray(p.getString("call_log", "[]")); } catch (Exception e) { a = new JSONArray(); }
+        p.edit().remove("call_log").apply();
+        return a;
+    }
+
+    static void missed(Context c, String name, String tag, String id) {
+        logCall(c, "missed", tag, id, name);
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         WakeService.channels(c, nm);
@@ -221,6 +261,7 @@ public class Ringer {
     }
 
     static void decline(Context c, String tag, String id) {
+        logCall(c, "declined", tag, id, prefs(c).getString("ring_name", "A friend"));
         stop(c);
         CallLink.endRinging(c, id, android.telecom.DisconnectCause.REJECTED);
         String saved = prefs(c).getString("w_" + tag, null);

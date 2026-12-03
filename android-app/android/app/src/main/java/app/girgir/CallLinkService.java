@@ -113,7 +113,12 @@ public class CallLinkService extends ConnectionService {
         void timers() {
             long left = 32000;
             try { if (at != null) left = 32000 - Math.max(0, System.currentTimeMillis() - Long.parseLong(at)); } catch (Exception ignored) { }
-            h.postDelayed(() -> { if (!on) finish(incoming ? DisconnectCause.MISSED : DisconnectCause.CANCELED); }, Math.max(3000, incoming ? left : 35000));
+            h.postDelayed(() -> {
+                if (on) return;
+                /* Rang out with no word from the caller: a missed call. */
+                if (incoming && !page) Ringer.timedOut(ctx, id);
+                finish(incoming ? DisconnectCause.MISSED : DisconnectCause.CANCELED);
+            }, Math.max(3000, incoming ? left : 35000));
         }
 
         void goActive(boolean confirm) {
