@@ -746,9 +746,9 @@ Rules between them:
     list: `fusenOpen(set, btn)`, `fzSet`, `fusenBind(btn, 'share', tap)`
     (the list is looked up when held: `FUSEN_SHARE` / `FUSEN` are defined
     below `bindClean`, so passing them at bind time gave undefined). Hold
-    Share: INVITE · PHOTO (pick / take) · VIDEO (pick / record) · PLACE ·
-    VOICE NOTE, each a page of big `.fz-go` buttons (a tap on Share = the
-    Share sheet). A held finger picks the tab level with it (`(innerHeight -
+    Share: TEXTS · FRIENDS · GROUPS · INVITE · PHOTO (pick / take) · VIDEO
+    (pick / record) · PLACE · VOICE NOTE, each a page of big `.fz-go` buttons
+    (a tap on Share = the Share sheet). A held finger picks the tab level with it (`(innerHeight -
     y - fusenBase()) / 42`), not by distance slid. Music pad (`#musicPad`):
     drawn as the instrument by `data-kind` (piano keys with black keys,
     guitar strings on a fretboard, marimba bars, trumpet valves, a drum kit
@@ -756,6 +756,41 @@ Rules between them:
     on the left (row-reverse) or at the bottom; each strike re-runs `.hit`
     (string shake, bar bounce, cymbal wobble, bell swing) with a `.mp-spark`
     inside the pad; sliding onto the next zone plays it (strum, glissando).
+  - **TEXTS is the first Share tab (owner, 3 December; not released).** Hold
+    Share during a call → TEXTS, the tab nearest the bar, lists up to six
+    friends with a thread, newest first, each `💬 Name · N new` opening
+    `dmOpen(key)` over the call; with friends but no threads it lists them
+    under NO TEXTS YET, with no friends at all one "Add a friend" button.
+    Internet mode only — `app.js` has no DMs, so the tab is not in
+    `FUSEN_SHARE` there. **The fusen is bound only to `#cdShare` on the call
+    bar, so every tab in it is reachable during a call and nowhere else.**
+  - **FRIENDS and GROUPS tabs, and holding a call (owner, 3 December; not
+    released).** Share → FRIENDS (or GROUPS) lists up to eight, last used
+    first (a friend's row carries its unread count); a tap opens that
+    person's or group's card in the same page (`fzWho`, redrawn through
+    `fusenBody`'s `again`): the name, then one line of what is known of them
+    (In this call / Can be rung / "Link once to enable ringing", a group's
+    number of people, unread texts, and the last call from `callsLoad` as
+    `callLine` + `callWhen`), then 💬 Text (friends only: `dmOpen`) · 🔔 Ping
+    (`pingFriend`; a group pings everyone) · 📞 Call (`callSwitch`) · ←
+    Everyone.
+    **`callSwitch(key)` is the one way to ring someone from inside a call.**
+    Not in a call, or already linked to them, it does what it always did.
+    Otherwise a slim `timedCard` (12 s, default: stay) asks ⏸️ Hold <current>
+    · 📞 End and call · Stay here. **A phone holds one link at a time, so
+    "hold" is not a real hold:** it drops the link like any other switch and
+    only remembers where to go back to (`heldCall` {key, name}, a `var` for
+    this session), which shows as "↩️ Back to <name>" at the top of FRIENDS
+    and GROUPS and relinks with `groupUse`. `groupUse` clears the hold when
+    that call is linked again by any route. A one-off invite call cannot be
+    held (nothing saved to relink), so its card offers only End and call.
+    If the second call is ended outright, the held group is still in the
+    start screen's groups list — no dead end. A true two-link hold would
+    need two channels at once: `channelUp`, `house`, `pair`, `profiles` and
+    `hubWire` all assume one.
+    Reach: eight tabs is 336 px of thumb travel above the bar
+    (`fusenBase() + i * 42`) — it fits down to 320 × 568, but watch on a
+    phone whether the top tabs are comfortable.
   - **Clap is a body beat (owner: "more creative"; not released).** The six
     clap notes are six sounds, low to high: n0 STOMP 🦶 (deep drop, shakes
     the pad: `.quake`), n1 THUMP ✊, n2 PAT 🦵 (knee slap), n3 YEAH 🙌 (a
