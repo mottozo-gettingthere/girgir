@@ -141,7 +141,9 @@ Rules between them:
   strength only). The owner tests on real phones and sends screenshots,
   recordings and logs.
 - **Branch `missing-features` (3 December, not released; owner's order
-  5, 6, 4, 1, 2, 7, 3 of the "missing main features" list):**
+  5, 6, 4, 1, 2, 7, 3 of the "missing main features" list; the owner
+  stopped after 1: the live interpreter (2), live video (7) and iPhone
+  parity (3) come later):**
   - **Bluetooth and car buttons (item 5; compiles, not yet on a phone).**
     A call that rings (in or out) is also a call in Android's calling
     system, as a self-managed app like WhatsApp (`CallLink`,
@@ -242,6 +244,56 @@ Rules between them:
     both phones, a missed call from the app listed once, the card's rows,
     filter, call back, Back, Clear; no overflow at 360, no scrolling at
     320 × 568.
+  - **Texts with friends, in a call or not (item 1; Internet page;
+    tested in Chrome).** One thread per friend (1-on-1 only; groups later),
+    kept in `girgir5g-dm` {key: {m: [{id, at, me, s, st}], rd}} (400 a
+    friend; texts over 30 days: a slim card asks once "Tidy up / Keep all",
+    ignored = tidy, kept in `girgir5g-dmkeep` '30' / 'all'). **Opening a
+    thread never links the voice** (owner): hold a friend's circle → Text,
+    an inbox row, "💬 Leave a text" on the No answer card, or a tapped
+    message notification opens `#dmSheet` (`dmOpen`, full screen, sized
+    to `visualViewport` so the keyboard never covers the box; ← and Back
+    close it). Talking takes **"Slide to call Bob"** (`dmSlideBind`: 85 %
+    of the track; a tap or half a slide does nothing), or "🎧 Back to the
+    call" when already linked. Ticks: 🕒 waiting, ✓ sent, ✓✓ delivered,
+    teal ✓✓ read. Inbox: rows under the friends' circles (`#dmInbox`,
+    `dmInboxPaint`, `listFold` 3), unread count; a teal count on the
+    friend's circle (`.fr-unread`; missed calls are the red one, top
+    left). **How a text travels** (`dmSend`): in a call with them, over
+    the call (`txt` now carries `id`, `at`; the call's Text chat and the
+    thread are one, `dmFromCall`, nothing twice); not in a call, when BOTH
+    have Settings → Texts → "💬 Texts when not in a call" on
+    (`girgir5g-dmaway`, off until asked: `dmAskOnce`, a slim card the
+    first time a friend is added, ignored = off; the friend's choice
+    travels in `here` as `dm`, kept as `g.dm`): a sealed note in the
+    friend link's room on the Worker, addressed to the friend's **text
+    box** (`dmBox`: 12 hex of SHA-256 `girgir-dm|key|member`, so the
+    call's own offers to their member id never replace it; this phone
+    joins the room as its own text box, never as its member id), holding
+    every text not yet confirmed (`dmNoteFor`, up to 9000 characters),
+    which of theirs this phone has (`got`, ids) and has read (`rd`), plus
+    a wake-up (`wakeSend(g, 'msg', id, b)`, the text sealed inside when
+    under 2 KB). The other phone takes it from the wake-up or the room
+    (`dmSync`, `dmNote`) and confirms; it looks in every friend's room
+    on opening and coming back on screen (`dmSweep`, at most every 5
+    min, 4 at a time); an open thread keeps its room open (live texting).
+    Otherwise the text waits (🕒) and goes over the next call
+    (`dmFlushCall` on `girgir:linked`). The Worker keeps a note a day
+    (its rooms forget after a day): a phone off for longer, with no
+    wake-up, misses it. Settings → Texts also has Keep texts (30 days /
+    Always) and "📤 Save my texts as a file" (`dmExport`, a .txt through
+    `backupWrite(blob, name, 'text/plain')`; SaverPlugin takes text/plain
+    into Downloads › GirGir). `native.js` hands an opened message on the
+    No internet page to the Internet page. Tested (scratchpad `t/dm.mjs`,
+    stand-in Worker rooms `fakeRooms` now with `/house/`, `fakeNet` with
+    wake-up bodies): a text by wake-up (sealed, ✓✓), by the room alone,
+    read ticks, a live reply with a link, tap / half slide do nothing, a
+    full slide calls, Bob off → waits → went over the call once, call
+    chat in both threads once, Leave a text, Back, the ask card and the
+    Settings switch, the thread at 360 × 690 and 320 × 568, the file.
+    To check on phones: the wake-up's notification ("Message from Bob")
+    and tapping it, the keyboard with the thread, sweeping with many
+    friends.
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.

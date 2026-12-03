@@ -610,7 +610,7 @@
     const onCell = /\/cell\//.test(location.pathname);
     const fire = m => {
       if (!m || !m.k) return;
-      if (!onCell && (m.k === 'ring' || m.k === 'dial')) {
+      if (!onCell && (m.k === 'ring' || m.k === 'dial' || (m.k === 'msg' && m.opened))) {
         const busy = document.body && document.body.dataset.view === 'live';
         if (m.opened || !busy) {
           try { localStorage.setItem(HAND, JSON.stringify(Object.assign({}, m, { handAt: Date.now() }))); } catch (e) {}

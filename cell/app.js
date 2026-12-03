@@ -42,7 +42,7 @@ const NAME_KEY = 'girgir-name';
 const LAST_KEY = 'girgir5g-last';
 const WIFI_OK_KEY = 'girgir5g-wifi-ok';
 const WIFI_INSTALLED_KEY = 'girgir-installed';
-const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY, OWN_PREFIX + 'house', OWN_PREFIX + 'groups', OWN_PREFIX + 'lastcall', OWN_PREFIX + 'calls'];
+const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY, OWN_PREFIX + 'house', OWN_PREFIX + 'groups', OWN_PREFIX + 'lastcall', OWN_PREFIX + 'calls', OWN_PREFIX + 'dm', OWN_PREFIX + 'dmaway', OWN_PREFIX + 'dmasked', OWN_PREFIX + 'dmkeep'];
 
 /* The Worker: a small Cloudflare Worker (turn-worker/ in this repository)
    that hands out TURN relay credentials good for a few hours, and is the
@@ -286,6 +286,7 @@ function goBack() {
   const ask = document.querySelector('.tour-ask');
   if (ask) { ask.remove(); return true; }
   if (ui.pop && !ui.pop.hidden) { closePop(); return true; }
+  if ($('dmSheet') && !$('dmSheet').hidden) { dmClose(); return true; }
   if ($('moveSheet') && !$('moveSheet').hidden) { moveClose(); return true; }
   if ($('callsSheet') && !$('callsSheet').hidden) { callsClose(); return true; }
   if (ui.sheet && !ui.sheet.hidden) { ui.sheet.hidden = true; return true; }
@@ -9135,13 +9136,20 @@ if ($('chatForm')) $('chatForm').addEventListener('submit', e => {
   const s = cleanText($('chatIn').value).slice(0, 500);
   if (!s) return;
   if (!anyLinkOpen()) { toast('Not linked'); return; }
-  sendAll({ t: 'txt', s });
+  const fh = house && houseLoad();
+  if (fh && fh.kind === 'friend') {
+    const x = { id: dmNewId(), at: Date.now(), s, st: 'q' };
+    dmTake(fh.key, [x], true);
+    if (sendAll({ t: 'txt', s, id: x.id, at: x.at })) dmMark(fh.key, [x.id], 'd');
+  } else sendAll({ t: 'txt', s });
   $('chatIn').value = '';
   chatAdd({ type: 'text', me: true, who: 'You', s });
 });
 function takeText(m, who) {
   const s = cleanText(m.s).slice(0, 500);
   if (!s) return;
+  /* A friend call's text is also their thread's (already there: no more). */
+  if (m.id && !dmFromCall(m)) return;
   chatAdd({ type: 'text', who, s });
   buzz(20);
   stageShow('chat', true);
@@ -13498,7 +13506,7 @@ function houseHere(to, lanOnly) {
   const h = houseLoad();
   if (!h || !house) return;
   houseSend(to || '*', { t: 'here', sess: house.sess, name: myName, house: h.name, houseAt: h.nameAt || 0, desc: h.desc || '', descAt: h.descAt || 0,
-    kind: h.kind === 'friend' ? 'friend' : '', ft: friendTag(), wk: wakeAddr() }, lanOnly);
+    kind: h.kind === 'friend' ? 'friend' : '', ft: friendTag(), wk: wakeAddr(), dm: dmAway() ? 1 : 0 }, lanOnly);
 }
 
 /* The wake-up to ring (Android app, Firebase through the Worker). A friend
@@ -13633,6 +13641,8 @@ async function houseNote(raw) {
     if (h.kind === 'friend') {
       if (cleanName(n.name)) h.name = h.peer = cleanName(n.name);
       if (/^[a-z0-9]{12}$/.test(String(n.ft || ''))) h.peerTag = String(n.ft);
+      /* Whether they take texts when not in a call. */
+      if ('dm' in n) h.dm = n.dm ? 1 : 0;
     }
     /* Friends and groups (owner, 2 December: ring a group) keep each
        member's wake-up address. */
@@ -13894,6 +13904,8 @@ function friendSave(rec) {
   const i = list.findIndex(g => g.key === rec.key);
   if (i >= 0) list[i] = rec; else list.push(rec);
   groupsKeep(list);
+  /* The first friend: may they text you when you're not in a call? */
+  if (i < 0) setTimeout(dmAskOnce, 4000);
 }
 function sendToCircle(id, obj) {
   if (id === 'p' || id === 'them') return sendCtl(obj);
@@ -14025,6 +14037,7 @@ function ringPick(key, id) {
   if (id === 'call') callFriend(key);
   else if (id === 'ping') pingFriend(key);
   else if (id === 'link') groupUse(key);
+  else if (id === 'text' && ringByKey(key) && ringByKey(key).kind === 'friend') dmOpen(key);
   else if (id === 'text') {
     const on = ev => {
       if (!(ev.detail && ev.detail.up)) return;
@@ -14094,6 +14107,14 @@ function renderFriends() {
       mi.textContent = miss > 9 ? '9+' : String(miss);
       face.append(mi);
     }
+    /* Texts not read yet. */
+    const un = dmUnread(g.key);
+    if (un) {
+      const ui2 = document.createElement('i');
+      ui2.className = 'fr-unread';
+      ui2.textContent = un > 9 ? '9+' : String(un);
+      face.append(ui2);
+    }
     b.append(face, lab);
     b.setAttribute('aria-label', (can ? 'Call ' + name : name + ': link once to enable ringing. Tap to link up') + '. Hold for ping, text or more');
     holdPick(b, {
@@ -14133,6 +14154,7 @@ function renderFriends() {
     row.append(mv);
   }
   box.hidden = false;
+  dmInboxPaint();
 }
 
 /* Calls and pings to a friend whose GirGir may be closed (step 4 of the
@@ -14150,7 +14172,7 @@ function wakeTargets(g) {
   const w = g && g.wakes && typeof g.wakes === 'object' ? g.wakes : {};
   return Object.keys(w).filter(id => id !== g.me && wakeOk(w[id])).map(id => ({ id, to: w[id] }));
 }
-async function wakeSend(g, k, id) {
+async function wakeSend(g, k, id, b) {
   const tos = wakeTargets(g);
   if (!tos.length || !RELAY_ENDPOINT) return 0;
   const t = await wakeTag(g.key);
@@ -14159,7 +14181,7 @@ async function wakeSend(g, k, id) {
     try {
       const r = await fetch(RELAY_ENDPOINT.replace(/\/+$/, '') + '/ring', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: x.to, k, t, id })
+        body: JSON.stringify(Object.assign({ to: x.to, k, t, id }, b ? { b } : {}))
       });
       if (r.ok) ok++;
       else if (r.status === 410) {
@@ -14266,8 +14288,12 @@ function noAnswer(r) {
   ringOutEnd('no answer');
   if (friendLinked(r.key)) return;
   hangUp();
-  timedCard('No answer', (ringByKey(r.key) && ringByKey(r.key).kind !== 'friend' ? 'Nobody in ' + r.name : r.name) + ' did not pick up', [{ label: 'Call again', value: 'again', primary: true }, { label: 'OK', value: 'ok' }], 8000, 'ok', true)
-    .then(v => { if (v === 'again') callFriend(r.key); });
+  const fr = ringByKey(r.key) && ringByKey(r.key).kind === 'friend';
+  const btns = [{ label: 'Call again', value: 'again', primary: true }];
+  if (fr) btns.push({ label: '\u{1F4AC} Leave a text', value: 'text' });
+  btns.push({ label: 'OK', value: 'ok' });
+  timedCard('No answer', (!fr ? 'Nobody in ' + r.name : r.name) + ' did not pick up', btns, 8000, 'ok', true)
+    .then(v => { if (v === 'again') callFriend(r.key); else if (v === 'text') dmOpen(r.key); });
 }
 async function pingFriend(key) {
   const g = ringByKey(key);
@@ -14625,6 +14651,597 @@ function callsPaint() {
   }
 }
 if ($('btnCalls')) { $('btnCalls').onclick = callsOpen; callsBadge(); }
+
+/* ---------- Texts with friends, in a call or not (owner's list, item 1) ---------- */
+/* One thread per friend (1-on-1 only; groups later). Kept on this phone
+   (girgir5g-dm; 30 days unless the person keeps everything). Three ways a
+   text travels, always locked with the friend link's key:
+   - In a call with them: over the call (the call's Text chat is the same
+     thread; each text carries an id, so nothing shows twice).
+   - Not in a call, when both have "Texts when not in a call" on (Settings;
+     off until asked, the first time a friend is added): a note in the
+     friend link's room on the Worker, addressed to the friend's text box
+     (an id made from the link and their member id, so the call's own notes
+     never replace it), holding every text they have not confirmed yet, plus
+     which of theirs this phone has and has read. The Worker keeps the
+     latest note a day. A wake-up (k msg, the text sealed inside when it
+     fits 2 KB) tells their phone at once; it then opens the room, takes
+     the note and confirms.
+   - Otherwise the text waits and goes when the two next link up.
+   Opening a thread never links the voice: that is a slide (owner). */
+var DM_KEY = OWN_PREFIX + 'dm', DM_AWAY_KEY = OWN_PREFIX + 'dmaway', DM_ASKED_KEY = OWN_PREFIX + 'dmasked', DM_KEEP_KEY = OWN_PREFIX + 'dmkeep';
+var DM_MAX = 400, DM_DAYS = 30, DM_NOTE_MAX = 9000, DM_SWEEP_MS = 5 * 60000;
+var dmOpenKey = '';
+var dmSocks = {};
+var dmKeyCache = {};
+var dmSweptAt = 0;
+function dmAll() {
+  try { const o = JSON.parse(localStorage.getItem(DM_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+}
+function dmSaveAll(o) {
+  try { localStorage.setItem(DM_KEY, JSON.stringify(o)); } catch (e) { /* full */ }
+  dmPaintSoon();
+}
+function dmThread(o, key) {
+  const t = o[key] || (o[key] = { m: [], rd: 0 });
+  if (!Array.isArray(t.m)) t.m = [];
+  return t;
+}
+function dmAway() { return localStorage.getItem(DM_AWAY_KEY) === '1'; }
+function dmAwaySet(on) {
+  try { localStorage.setItem(DM_AWAY_KEY, on ? '1' : '0'); localStorage.setItem(DM_ASKED_KEY, '1'); } catch (e) {}
+  glog('dm', 'texts when not in a call ' + (on ? 'on' : 'off'));
+  dmSettingsPaint();
+  /* Friends learn it with the next "here" (now, if a friend is linked). */
+  if (house) houseHere();
+  if (on) setTimeout(() => dmSweep(true), 300);
+}
+function dmNewId() { return b64u(crypto.getRandomValues(new Uint8Array(8))); }
+function dmUnread(key) {
+  const t = dmAll()[key];
+  return t ? t.m.filter(x => !x.me && x.at > (t.rd || 0)).length : 0;
+}
+function dmUnreadAll() {
+  const o = dmAll();
+  let n = 0;
+  for (const g of friendsLoad()) { const t = o[g.key]; if (t) n += t.m.filter(x => !x.me && x.at > (t.rd || 0)).length; }
+  return n;
+}
+function dmCanAway(g) { return !!(g && dmAway() && g.dm === 1 && HOUSE_URL && houseOthers(g).length); }
+function dmLinked(key) { return friendLinked(key) && anyLinkOpen(); }
+/* Texts into the thread; returns how many were new. */
+function dmTake(key, msgs, me) {
+  const o = dmAll(), t = dmThread(o, key);
+  const have = new Set(t.m.map(x => x.id));
+  let n = 0;
+  for (const x of msgs) {
+    if (!x || typeof x.id !== 'string' || !x.id || have.has(x.id)) continue;
+    const s = cleanText(String(x.s || '')).slice(0, 500);
+    if (!s) continue;
+    const e = { id: x.id.slice(0, 24), at: Number(x.at) || Date.now(), me: me ? 1 : 0, s };
+    if (me) e.st = x.st || 'q';
+    t.m.push(e);
+    have.add(e.id);
+    n++;
+  }
+  if (!n) return 0;
+  t.m.sort((a, b) => a.at - b.at);
+  if (t.m.length > DM_MAX) t.m.splice(0, t.m.length - DM_MAX);
+  t.at = Date.now();
+  dmSaveAll(o);
+  return n;
+}
+function dmMark(key, ids, st) {
+  const o = dmAll(), t = o[key];
+  if (!t) return;
+  const order = { q: 0, s: 1, d: 2, r: 3 };
+  let ch = false;
+  for (const x of t.m) if (x.me && ids.includes(x.id) && (order[st] || 0) > (order[x.st] || 0)) { x.st = st; ch = true; }
+  if (ch) dmSaveAll(o);
+}
+/* Theirs arrived (from the room, a wake-up or the call). */
+function dmGot(g, msgs, how) {
+  const n = dmTake(g.key, msgs, false);
+  if (!n) return 0;
+  glog('dm', 'in ' + n + ' (' + how + ')');
+  if (dmOpenKey === g.key && !document.hidden) dmReadNow(g.key);
+  else if (how !== 'call') {
+    buzz(20);
+    const last = msgs[msgs.length - 1];
+    toast('\u{1F4AC} ' + friendName(g) + ': ' + clipText(cleanText(String(last.s || '')), 40), 3500);
+  }
+  return n;
+}
+function dmReadNow(key) {
+  const o = dmAll(), t = o[key];
+  if (!t) return;
+  const top = t.m.filter(x => !x.me).reduce((a, x) => Math.max(a, x.at), 0);
+  if (top > (t.rd || 0)) { t.rd = top; dmSaveAll(o); const g = friendByKey(key); if (g && dmCanAway(g)) dmSync(g); }
+}
+/* What this phone says to the friend in the room. */
+function dmNoteFor(key) {
+  const t = dmAll()[key] || { m: [], rd: 0 };
+  const msgs = [];
+  let size = 0;
+  for (const x of t.m) {
+    if (!x.me || (x.st !== 'q' && x.st !== 's')) continue;
+    size += x.s.length * 3 + 60;
+    if (size > DM_NOTE_MAX) break;
+    msgs.push({ id: x.id, at: x.at, s: x.s });
+  }
+  const got = t.m.filter(x => !x.me).slice(-60).map(x => x.id);
+  return { t: 'dm', v: 1, msgs, got, rd: t.rd || 0, name: myName || '' };
+}
+async function dmKeys(key) { return dmKeyCache[key] || (dmKeyCache[key] = await houseKeys(key)); }
+async function dmBox(key, member) {
+  return Array.from((await sha256('girgir-dm|' + key + '|' + member)).slice(0, 6), b => b.toString(16).padStart(2, '0')).join('');
+}
+async function dmSync(g, stayMs) {
+  if (!g || !HOUSE_URL || !houseOthers(g).length) return null;
+  const key = g.key;
+  let s = dmSocks[key];
+  if (s && !s.closed) {
+    s.until = Math.max(s.until, Date.now() + (stayMs || 4000));
+    if (s.open) dmPost(s); else s.want = true;
+    dmTimer(s);
+    return s;
+  }
+  s = dmSocks[key] = { key, until: Date.now() + (stayMs || 4000), want: true, open: false, closed: false, sig: '' };
+  s.keys = await dmKeys(key);
+  s.me = await dmBox(key, g.me);
+  s.peers = await Promise.all(houseOthers(g).map(id => dmBox(key, id)));
+  if (dmSocks[key] !== s) return null;
+  let ws;
+  try { ws = new WebSocket(HOUSE_URL + s.keys.room + '?id=' + s.me); }
+  catch (e) { s.closed = true; delete dmSocks[key]; return null; }
+  s.ws = ws;
+  ws.onopen = () => {
+    s.open = true;
+    if (s.want) dmPost(s);
+    clearInterval(s.ping);
+    s.ping = setInterval(() => { try { ws.send('ping'); } catch (e) {} }, 30000);
+  };
+  ws.onmessage = ev => {
+    if (typeof ev.data !== 'string' || ev.data === 'pong') return;
+    s.until = Math.max(s.until, Date.now() + 2500);
+    dmNote(s, ev.data);
+  };
+  ws.onclose = () => {
+    s.open = false;
+    s.closed = true;
+    clearInterval(s.ping);
+    clearTimeout(s.t);
+    if (dmSocks[key] === s) delete dmSocks[key];
+    /* The thread is on screen: stay reachable. */
+    if (!s.ended && dmOpenKey === key) setTimeout(() => { const f = friendByKey(key); if (dmOpenKey === key && f && dmCanAway(f)) dmSync(f); }, 3000);
+  };
+  ws.onerror = () => {};
+  dmTimer(s);
+  return s;
+}
+function dmTimer(s) {
+  clearTimeout(s.t);
+  s.t = setTimeout(() => {
+    if (Date.now() < s.until || dmOpenKey === s.key) { dmTimer(s); return; }
+    dmEnd(s);
+  }, Math.max(500, Math.min(30000, s.until - Date.now())));
+}
+function dmEnd(s) {
+  s.ended = true;
+  clearTimeout(s.t);
+  clearInterval(s.ping);
+  if (dmSocks[s.key] === s) delete dmSocks[s.key];
+  if (s.ws) { try { s.ws.close(); } catch (e) {} }
+}
+async function dmPost(s, force) {
+  s.want = false;
+  if (!s.open) { s.want = true; return; }
+  const note = dmNoteFor(s.key);
+  const sig = JSON.stringify([note.msgs.map(x => x.id), note.got.slice(-3), note.got.length, note.rd]);
+  if (!force && sig === s.sig) return;
+  s.sig = sig;
+  const body = await seal(s.keys, note);
+  for (const to of s.peers) { try { s.ws.send(JSON.stringify({ to, body })); } catch (e) {} }
+  const q = note.msgs.map(x => x.id);
+  if (q.length) dmMark(s.key, q, 's');
+}
+async function dmNote(s, raw) {
+  let env;
+  try { env = JSON.parse(raw); } catch (e) { return; }
+  if (!env || !s.peers.includes(env.from) || typeof env.body !== 'string') return;
+  const n = await unseal(s.keys, env.body);
+  if (!n || n.t !== 'dm') return;
+  const g = friendByKey(s.key);
+  if (!g) return;
+  const msgs = Array.isArray(n.msgs) ? n.msgs.slice(0, 80) : [];
+  const fresh = dmGot(g, msgs, 'room');
+  /* Theirs: which of mine they have, and have read. */
+  const got = Array.isArray(n.got) ? n.got.filter(x => typeof x === 'string').slice(0, 100) : [];
+  if (got.length) dmMark(s.key, got, 'd');
+  const rd = Number(n.rd) || 0;
+  if (rd) {
+    const t = dmAll()[s.key];
+    if (t) dmMark(s.key, t.m.filter(x => x.me && x.at <= rd && got.includes(x.id)).map(x => x.id), 'r');
+  }
+  /* Say we have them (and read them, if the thread is open). */
+  if (fresh) dmPost(s);
+}
+/* Wake their phone: the text sealed inside when it fits. */
+async function dmWake(g, x) {
+  if (!wakeTargets(g).length) return 0;
+  let b = await seal(await dmKeys(g.key), { t: 'dm1', id: x.id, at: x.at, s: x.s });
+  if (b.length > 2000) b = undefined;
+  return wakeSend(g, 'msg', x.id, b);
+}
+/* Send a text from the thread. */
+async function dmSend(key, text) {
+  const g = friendByKey(key);
+  const s = cleanText(String(text || '')).slice(0, 500);
+  if (!g || !s) return false;
+  const x = { id: dmNewId(), at: Date.now(), s, st: 'q' };
+  dmTake(key, [x], true);
+  if (dmLinked(key)) {
+    if (sendAll({ t: 'txt', s, id: x.id, at: x.at })) dmMark(key, [x.id], 'd');
+    chatAdd({ type: 'text', me: true, who: 'You', s });
+  } else if (dmCanAway(g)) {
+    dmSync(g, 20000);
+    dmWake(g, x).then(n => { if (n) dmMark(key, [x.id], 's'); });
+  }
+  glog('dm', 'out');
+  return true;
+}
+/* Linked with a friend: what waited goes over the call. */
+function dmFlushCall() {
+  const h = house && houseLoad();
+  if (!h || h.kind !== 'friend' || !anyLinkOpen()) return;
+  const t = dmAll()[h.key];
+  if (!t) return;
+  const wait = t.m.filter(x => x.me && (x.st === 'q' || x.st === 's'));
+  for (const x of wait) if (sendAll({ t: 'txt', s: x.s, id: x.id, at: x.at })) dmMark(h.key, [x.id], 'd');
+  if (wait.length) glog('dm', 'sent ' + wait.length + ' waiting over the call');
+}
+document.addEventListener('girgir:linked', ev => { if (ev.detail && ev.detail.on) setTimeout(dmFlushCall, 800); });
+/* A text over the call, in a friend call: into the thread too. Returns
+   false when it was already there. */
+function dmFromCall(m) {
+  const h = house && houseLoad();
+  if (!h || h.kind !== 'friend' || typeof m.id !== 'string') return true;
+  const n = dmGot(h, [{ id: m.id, at: m.at, s: m.s }], 'call');
+  if (n) dmReadNow(h.key);
+  return n > 0;
+}
+/* Look in every friend's room now and then (texts that came while this
+   phone was off or without wake-ups). */
+async function dmSweep(now) {
+  if (!dmAway() || !HOUSE_URL || document.hidden) return;
+  if (!now && Date.now() - dmSweptAt < DM_SWEEP_MS) return;
+  dmSweptAt = Date.now();
+  const list = friendsLoad().filter(g => g.dm === 1 && houseOthers(g).length);
+  for (let i = 0; i < list.length; i += 4) {
+    await Promise.all(list.slice(i, i + 4).map(g => dmSync(g, 2500)));
+    await new Promise(r => setTimeout(r, 2600));
+  }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(dmSweep, 1200); });
+setTimeout(dmSweep, 3000);
+window.addEventListener('girgir:push', async ev => {
+  const m = ev.detail || {};
+  if (m.k !== 'msg') return;
+  const g = await friendByWakeTag(String(m.t || ''));
+  if (!g || g.kind !== 'friend') return;
+  if (m.b) {
+    const n = await unseal(await dmKeys(g.key), String(m.b));
+    if (n && n.t === 'dm1') dmGot(g, [n], 'wake');
+  }
+  if (m.opened) dmOpen(g.key);
+  dmSync(g, 4000);
+});
+
+/* Asked once, the first time a friend is added (owner): ignored = off. */
+function dmAskOnce(tries) {
+  if (localStorage.getItem(DM_ASKED_KEY)) return;
+  if (timedNow || ringIn || ringOut) { if ((tries || 0) < 6) setTimeout(() => dmAskOnce((tries || 0) + 1), 20000); return; }
+  try { localStorage.setItem(DM_ASKED_KEY, '1'); } catch (e) {}
+  timedCard('\u{1F4AC} Texts when you’re not in a call?', 'Friends can leave you a text. Locked: only you two can read it.', [{ label: 'Yes', value: 'yes', primary: true }, { label: 'Not now', value: 'no' }], 12000, 'no', true)
+    .then(v => { if (v === 'yes') dmAwaySet(true); else glog('dm', 'asked: not now'); });
+}
+/* Older than 30 days: asked once, then kept that way (Settings changes it). */
+function dmPrune() {
+  const o = dmAll();
+  const old = Date.now() - DM_DAYS * 86400000;
+  const any = Object.values(o).some(t => t && Array.isArray(t.m) && t.m.some(x => x.at < old));
+  if (!any) return;
+  const keep = localStorage.getItem(DM_KEEP_KEY);
+  if (keep === 'all') return;
+  const tidy = () => {
+    const p = dmAll();
+    for (const k of Object.keys(p)) { const t = p[k]; if (t && Array.isArray(t.m)) t.m = t.m.filter(x => x.at >= old); }
+    dmSaveAll(p);
+    glog('dm', 'tidied texts over 30 days');
+  };
+  if (keep === '30') { tidy(); return; }
+  if (timedNow) return;
+  timedCard('\u{1F4AC} Texts over 30 days old', 'Tidy them away, or keep every text?', [{ label: 'Tidy up', value: '30', primary: true }, { label: 'Keep all', value: 'all' }], 12000, '30', true)
+    .then(v => { try { localStorage.setItem(DM_KEEP_KEY, v === 'all' ? 'all' : '30'); } catch (e) {} if (v !== 'all') tidy(); dmSettingsPaint(); });
+}
+setTimeout(dmPrune, 6000);
+
+/* The thread on screen. */
+function dmEl() {
+  let w = $('dmSheet');
+  if (w) return w;
+  w = document.createElement('div');
+  w.className = 'dm-sheet';
+  w.id = 'dmSheet';
+  w.hidden = true;
+  w.innerHTML = '<div class="dm-card" role="dialog" aria-modal="true" aria-label="Texts">' +
+    '<div class="dm-head"><button class="dm-back" id="dmBack" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>' +
+    '<span class="dm-face" id="dmFace"></span><span class="dm-who"><b id="dmName"></b><small id="dmSub"></small></span></div>' +
+    '<div class="dm-slide" id="dmSlide"><span class="dm-track-txt" id="dmSlideTxt">Slide to talk</span><span class="dm-thumb" id="dmThumb">\u{1F4DE}</span></div>' +
+    '<button class="btn primary dm-incall" id="dmInCall" hidden>\u{1F3A7} Back to the call</button>' +
+    '<div class="dm-list" id="dmList"></div>' +
+    '<p class="dm-note" id="dmNote" hidden></p>' +
+    '<form class="dm-form" id="dmForm"><textarea id="dmIn" rows="1" maxlength="500" enterkeyhint="send" autocomplete="off"></textarea><button type="submit" class="dm-send" aria-label="Send">➤</button></form>' +
+    '</div>';
+  document.body.append(w);
+  $('dmBack').onclick = dmClose;
+  $('dmInCall').onclick = () => { dmClose(); show('live'); if (typeof setCleanMode === 'function') setCleanMode('chat', 'picked'); };
+  $('dmForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const inp = $('dmIn');
+    if (dmOpenKey && inp.value.trim() && dmSend(dmOpenKey, inp.value)) { inp.value = ''; dmGrow(); }
+    inp.focus();
+  });
+  $('dmIn').addEventListener('input', dmGrow);
+  $('dmIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('dmForm').requestSubmit(); } });
+  dmSlideBind();
+  if (window.visualViewport) {
+    const fit = () => { w.style.setProperty('--vvh', Math.round(window.visualViewport.height) + 'px'); w.style.setProperty('--vvt', Math.round(window.visualViewport.offsetTop) + 'px'); };
+    window.visualViewport.addEventListener('resize', fit);
+    window.visualViewport.addEventListener('scroll', fit);
+    fit();
+  }
+  return w;
+}
+function dmGrow() {
+  const t = $('dmIn');
+  if (!t) return;
+  t.style.height = 'auto';
+  t.style.height = Math.min(120, t.scrollHeight) + 'px';
+}
+/* Talking takes a deliberate slide (owner: never by accident). */
+function dmSlideBind() {
+  const track = $('dmSlide'), th = $('dmThumb');
+  let x0 = 0, pid = null, max = 0;
+  const set = dx => { th.style.transform = 'translateX(' + dx + 'px)'; track.style.setProperty('--sp', max ? dx / max : 0); };
+  th.addEventListener('pointerdown', e => {
+    pid = e.pointerId;
+    x0 = e.clientX;
+    max = track.clientWidth - th.offsetWidth - 8;
+    th.setPointerCapture(pid);
+    track.classList.add('sliding');
+  });
+  th.addEventListener('pointermove', e => {
+    if (e.pointerId !== pid) return;
+    set(Math.max(0, Math.min(max, e.clientX - x0)));
+  });
+  const up = e => {
+    if (e.pointerId !== pid) return;
+    pid = null;
+    track.classList.remove('sliding');
+    const dx = Math.max(0, Math.min(max, e.clientX - x0));
+    if (e.type === 'pointerup' && max > 0 && dx >= max * 0.85) {
+      set(max);
+      buzz(25);
+      const key = dmOpenKey;
+      glog('dm', 'slid to talk');
+      setTimeout(() => { set(0); dmClose(); callFriend(key); }, 180);
+    } else set(0);
+  };
+  th.addEventListener('pointerup', up);
+  th.addEventListener('pointercancel', up);
+}
+function dmOpen(key) {
+  const g = friendByKey(key);
+  if (!g) return;
+  dmOpenKey = key;
+  const w = dmEl();
+  w.hidden = false;
+  document.body.classList.add('dm-on');
+  dmPaint();
+  dmReadNow(key);
+  if (dmCanAway(g)) dmSync(g, 600000);
+  requestAnimationFrame(() => { const l = $('dmList'); if (l) l.scrollTop = l.scrollHeight; });
+  glog('dm', 'opened');
+}
+function dmClose() {
+  const w = $('dmSheet');
+  if (w) w.hidden = true;
+  document.body.classList.remove('dm-on');
+  const s = dmSocks[dmOpenKey];
+  dmOpenKey = '';
+  if (s) { s.until = Date.now() + 3000; dmTimer(s); }
+  if ($('dmIn')) $('dmIn').blur();
+}
+var dmPaintT = 0;
+function dmPaintSoon() {
+  if (dmPaintT) return;
+  dmPaintT = setTimeout(() => {
+    dmPaintT = 0;
+    if (dmOpenKey && $('dmSheet') && !$('dmSheet').hidden) dmPaint();
+    if (document.body.dataset.view !== 'live') renderFriends();
+  }, 60);
+}
+function dmDay(at) {
+  const d = new Date(at), now = new Date();
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((day(now) - day(d)) / 86400000);
+  return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : d.toLocaleDateString([], { weekday: days < 7 ? 'long' : undefined, day: 'numeric', month: 'short' });
+}
+function dmPaint() {
+  const key = dmOpenKey, g = friendByKey(key);
+  if (!g) { dmClose(); return; }
+  const name = friendName(g);
+  const face = $('dmFace');
+  face.textContent = g.icon || String(name).trim().charAt(0).toUpperCase() || '?';
+  face.style.setProperty('--c', g.color || RING_COLORS[[...g.key].reduce((s, c) => s + c.charCodeAt(0), 0) % RING_COLORS.length]);
+  $('dmName').textContent = name;
+  const linked = dmLinked(key);
+  $('dmSub').textContent = linked ? 'In a call now' : dmCanAway(g) ? 'Texts reach ' + name + ' any time' : 'Texts go when you next link up';
+  $('dmSlide').hidden = linked;
+  $('dmInCall').hidden = !linked;
+  $('dmSlideTxt').textContent = (wakeTargets(g).length ? 'Slide to call ' : 'Slide to link up with ') + name;
+  $('dmIn').placeholder = 'Text ' + name;
+  const note = $('dmNote');
+  note.innerHTML = '';
+  if (!linked && !dmCanAway(g)) {
+    note.append(document.createTextNode(!dmAway() ? 'Texts outside a call are off on this phone. ' : name + ' gets texts only in a call for now. '));
+    if (!dmAway()) {
+      const on = document.createElement('button');
+      on.className = 'link';
+      on.textContent = 'Turn on';
+      on.onclick = () => { dmAwaySet(true); dmPaint(); };
+      note.append(on);
+    }
+  }
+  note.hidden = !note.childNodes.length;
+  const list = $('dmList');
+  const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+  list.innerHTML = '';
+  const t = dmAll()[key];
+  const msgs = t ? t.m : [];
+  if (!msgs.length) {
+    const e = document.createElement('div');
+    e.className = 'dm-empty';
+    e.innerHTML = '<span class="big">\u{1F4AC}</span><b></b><small>Locked: only you two can read it.</small>';
+    e.querySelector('b').textContent = 'Say hi to ' + name;
+    list.append(e);
+  }
+  let lastDay = '';
+  for (const x of msgs) {
+    const day = dmDay(x.at);
+    if (day !== lastDay) {
+      lastDay = day;
+      const d = document.createElement('div');
+      d.className = 'dm-day';
+      d.textContent = day;
+      list.append(d);
+    }
+    const b = document.createElement('div');
+    b.className = 'dm-msg ' + (x.me ? 'me' : 'them');
+    b.append(chatTextNode(x.s));
+    const meta = document.createElement('span');
+    meta.className = 'dm-meta';
+    meta.textContent = chatClock(x.at).replace(/^.* (?=\d\d:)/, '');
+    if (x.me) {
+      const tick = document.createElement('i');
+      tick.className = 'dm-tick ' + (x.st || 'q');
+      tick.textContent = x.st === 'q' ? '\u{1F552}' : x.st === 's' ? '✓' : '✓✓';
+      tick.title = x.st === 'q' ? 'Waiting to go' : x.st === 's' ? 'Sent' : x.st === 'd' ? 'Delivered' : 'Read';
+      meta.append(tick);
+    }
+    b.append(meta);
+    list.append(b);
+  }
+  if (atEnd || msgs.length < 6) list.scrollTop = list.scrollHeight;
+}
+
+/* The inbox: one row per friend you have texts with, under the circles. */
+function dmInboxPaint() {
+  const box = $('friendsBox');
+  if (!box) return;
+  let list = $('dmInbox');
+  if (!list) {
+    list = document.createElement('div');
+    list.className = 'dm-inbox';
+    list.id = 'dmInbox';
+    box.append(list);
+  }
+  const o = dmAll();
+  const rows = friendsLoad().map(g => ({ g, t: o[g.key] })).filter(r => r.t && r.t.m && r.t.m.length)
+    .sort((a, b) => b.t.m[b.t.m.length - 1].at - a.t.m[a.t.m.length - 1].at);
+  list.innerHTML = '';
+  list.hidden = !rows.length;
+  for (const { g, t } of rows) {
+    const last = t.m[t.m.length - 1];
+    const unread = t.m.filter(x => !x.me && x.at > (t.rd || 0)).length;
+    const name = friendName(g);
+    const row = document.createElement('button');
+    row.className = 'dm-row' + (unread ? ' unread' : '');
+    const face = document.createElement('span');
+    face.className = 'dm-face';
+    face.textContent = g.icon || String(name).trim().charAt(0).toUpperCase() || '?';
+    face.style.setProperty('--c', g.color || RING_COLORS[[...g.key].reduce((s, c) => s + c.charCodeAt(0), 0) % RING_COLORS.length]);
+    const txt = document.createElement('span');
+    txt.className = 'dm-row-txt';
+    const b = document.createElement('b');
+    b.textContent = name;
+    const sm = document.createElement('small');
+    sm.textContent = (last.me ? 'You: ' : '') + last.s;
+    txt.append(b, sm);
+    const side = document.createElement('span');
+    side.className = 'dm-row-side';
+    const tm = document.createElement('time');
+    tm.textContent = callWhen(last.at).replace(/ \d.*$/, '') || chatClock(last.at);
+    side.append(tm);
+    if (unread) { const u = document.createElement('i'); u.className = 'dm-count'; u.textContent = unread > 9 ? '9+' : String(unread); side.append(u); }
+    row.append(face, txt, side);
+    row.setAttribute('aria-label', name + (unread ? ', ' + unread + ' new' : '') + ': ' + last.s);
+    row.onclick = () => dmOpen(g.key);
+    list.append(row);
+  }
+  listFold(list, 3);
+}
+
+/* Settings: Texts. */
+function dmSettingsPaint() {
+  const sw = $('togDmAway');
+  if (sw) sw.setAttribute('aria-pressed', String(dmAway()));
+  const keep = localStorage.getItem(DM_KEEP_KEY) === 'all' ? 'all' : '30';
+  document.querySelectorAll('#dmKeepChips button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === keep)));
+}
+function dmExport() {
+  const o = dmAll();
+  const out = [];
+  for (const g of friendsLoad()) {
+    const t = o[g.key];
+    if (!t || !t.m.length) continue;
+    out.push('== ' + friendName(g) + ' ==');
+    for (const x of t.m) {
+      const d = new Date(x.at);
+      out.push('[' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + chatClock(x.at).replace(/^.* /, '') + '] ' + (x.me ? 'You' : friendName(g)) + ': ' + x.s);
+    }
+    out.push('');
+  }
+  if (!out.length) { toast('No texts yet', 2000); return; }
+  backupWrite(new Blob([out.join('\n')], { type: 'text/plain' }), 'GirGir texts ' + new Date().toISOString().slice(0, 10) + '.txt', 'text/plain')
+    .then(where => { if (where) toast('\u{1F4E4} Texts saved: ' + where, 3000); });
+}
+function dmInit() {
+  const card = document.querySelector('#sheet .sheet-card');
+  if (card && !$('togDmAway')) {
+    const h = document.createElement('h3');
+    h.className = 'sub';
+    h.textContent = 'Texts';
+    const sw = document.createElement('button');
+    sw.className = 'sw';
+    sw.id = 'togDmAway';
+    sw.innerHTML = '<span class="sw-text"><b>\u{1F4AC} Texts when not in a call</b><span>Friends can leave you a text, and yours reach them. Locked: only you two can read it.</span></span><span class="sw-knob" aria-hidden="true"></span>';
+    sw.onclick = () => dmAwaySet(!dmAway());
+    const keep = document.createElement('div');
+    keep.className = 'dm-keep';
+    keep.innerHTML = '<span>\u{1F5C2}️ Keep texts</span><span class="dm-keep-chips" id="dmKeepChips" role="group" aria-label="Keep texts"><button data-v="30">30 days</button><button data-v="all">Always</button></span>';
+    keep.querySelectorAll('button').forEach(b => b.onclick = () => { try { localStorage.setItem(DM_KEEP_KEY, b.dataset.v); } catch (e) {} dmSettingsPaint(); if (b.dataset.v === '30') dmPrune(); });
+    const ex = document.createElement('button');
+    ex.className = 'btn your-circle';
+    ex.id = 'btnDmExport';
+    ex.textContent = '\u{1F4E4} Save my texts as a file';
+    ex.onclick = dmExport;
+    card.append(h, sw, keep, ex);
+  }
+  dmSettingsPaint();
+}
+dmInit();
 
 /* ---------- Move to a new phone, and a backup file ---------- */
 /* Everything GirGir keeps only on this phone (friends and groups with their
@@ -15098,11 +15715,11 @@ async function backupSave() {
 }
 /* Where the file goes: the app saves to Downloads › GirGir; a browser
    shares it (iPhone) or downloads it. Returns where, or false. */
-async function backupWrite(blob, name) {
+async function backupWrite(blob, name, mime) {
   const S = saverPlugin();
   if (S) {
     try {
-      const { id } = await S.start({ name, mime: 'application/x-girgir-backup' });
+      const { id } = await S.start({ name, mime: mime || 'application/x-girgir-backup' });
       for (let off = 0; off < blob.size; off += FT_CHUNK) await S.append({ id, b64: b64of(await blob.slice(off, off + FT_CHUNK).arrayBuffer()) });
       const r = await S.finish({ id });
       return 'In ' + (r.where || 'Downloads') + ' › GirGir';

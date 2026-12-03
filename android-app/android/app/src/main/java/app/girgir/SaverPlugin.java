@@ -50,7 +50,7 @@ public class SaverPlugin extends Plugin {
         if (mime.startsWith("image/")) return "image";
         if (mime.startsWith("video/")) return "video";
         if (mime.startsWith("audio/")) return "audio";
-        if ("application/x-girgir-backup".equals(mime)) return "backup";
+        if ("application/x-girgir-backup".equals(mime) || "text/plain".equals(mime)) return "backup";
         return null;
     }
 
