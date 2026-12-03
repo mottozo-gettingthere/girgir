@@ -109,9 +109,11 @@ Rules between them:
 
 ## Now (3 December 2026): read this first
 
-- **Released: 1.06 / 0.53, build 114** (`android-1.06-5g0.53-114`, main
-  7a0bdea, 3 December 2026); the website is on No internet 1.06 / Internet
-  0.53. Merges are merge commits pushed to main from the owner's Mac (its
+- **Released: 1.07 / 0.54, build 117** (`android-1.07-5g0.54-117`, main
+  763add8, 3 December 2026); the website is on No internet 1.07 / Internet
+  0.54. **Most of 1.07 had never run on a phone** — it carried the whole of
+  `missing-features` on the owner's word, so the family's first reports are
+  its real test. Merges are merge commits pushed to main from the owner's Mac (its
   token now pushes workflow changes too; it cannot use the PR buttons). PR
   #24 (Mac session) is already included; leave it open unless the owner says
   to close it. **Push only when the owner says so**; a push to the working
@@ -120,11 +122,7 @@ Rules between them:
   Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
   run the name-clash check (Lessons), merge into main with `--no-ff`, push,
   then check `/releases/latest` and the live `version.json` files. Next
-  version: 1.08 / 0.55. **PR #30 ("GirGir's own ringtones: Glow and Beacon")
-  was opened as 1.07 / 0.54 by a cloud session while 1.07 / 0.54 was being
-  released from the Mac; whoever merges it must update it from main and
-  renumber it to 1.08 / 0.55** (the rule below: whichever merges second
-  updates from main first). Push the working branch BEFORE main, so its beta
+  version: 1.09 / 0.56. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
   gets the lower build number and beta phones move on to the release.
   The local working branch can lack a merge commit made on GitHub: fetch,
   then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
@@ -138,7 +136,7 @@ Rules between them:
 - **Owed next (owner's list):** test the ringing on the two Android phones
   (Accept, Decline, 30 s missed, Ping, Raise to ear; logs via Sound → 📋 Copy
   log); the Live interpreter (on-phone speech, translation, read aloud);
-  GirGir's five own ringtones; "leave a text" after no answer; Bluetooth and
+  more of GirGir's own ringtones (two built in 1.07, PR #30); "leave a text" after no answer; Bluetooth and
   car buttons (ConnectionService); Settings in tabs; the DM inbox; iPhone
   ringing (CallKit + Apple push, needs the $99 Apple Developer account,
   owner deciding); the effects equaliser (Effects mode has voices and
@@ -467,7 +465,7 @@ Rules between them:
   ignored = no, and never asked again). Tested in Chrome (mock push): the card
   once on each phone, Allow asks Android, skip does not, setFriends carries
   the addresses, answering switches PTT to hands-free and back after.
-  Still to do: GirGir's own ringtones (now the phone's ringtone), Bluetooth
+  Still to do (ringtones done in 1.07, below): Bluetooth
   and car buttons (needs Android's calling system, ConnectionService),
   "leave a text" after no answer, Do Not Disturb follows Android's rules for
   call notifications, groups.
@@ -722,8 +720,8 @@ Rules between them:
     tabs in its head to switch. OUTPUT: the "Plays through" chips. MIC: mic
     on/off, Test, and **SOUND FX** (owner: effects under Mic): every voice
     from `VOICES` (`setVoice`), Strength, the paused note. VOLUME: Mic and
-    Speaker sliders (they drive `#micLvl` / `#vol`). TONES: Ringtone
-    (Android, `girgirPush.settings('ring')`), the ping sounds, Vibrate.
+    Speaker sliders (they drive `#micLvl` / `#vol`). TONES: the
+    ringtone chips (Android; see Ringtones), the ping sounds, Vibrate.
     ALERTS: phone notifications (Android), All settings. Tap = Settings.
   - A held finger lifts with a click on the dimmed backdrop: `markUp()`
     (in every hold binder) keeps that click from closing a ring or the
@@ -1038,8 +1036,57 @@ Rules between them:
 - **Released 1.04 / 0.51 (2 December, build 108, `android-1.04-5g0.51-108`; main 301bbae).**
 - **Released 1.05 / 0.52 (2 December, build 110, `android-1.05-5g0.52-110`; main 4f177fb).**
 - **Released 1.06 / 0.53 (3 December, build 114, `android-1.06-5g0.53-114`; main 7a0bdea).**
-- **Version now 1.07 / 0.54** (`APP_VERSION` 107 / 54, `version.json`,
-  caches `girgir-v107` / `girgir5g-v54`): 1.07 = everything on
+- **Ringtones (owner, 2 December; 1.07 / 0.54, not released; the Java
+  compiles: GitHub's check build 112 of PR #30):** the "ringtones" section of both `app.js` (between
+  `ringtones:start` / `ringtones:end`, byte for byte the same,
+  self-contained) synthesises them: `RING_TONES` (glow, beacon, phone, and
+  girgir kept for later), voices `RING_VOICES` neon / glass / laser,
+  `ringBus` (compressor, echo, level), `ringCycle` (one cycle; the ring
+  repeats it), `ringFeel` (the vibration from the same notes),
+  `ringMorse(code, u, pitch)`. **Glow** (the default): FM glass bells, Dmaj9
+  rising and settling, 4.2 s cycle, -18 LUFS, soft taps. **Beacon** (alert):
+  laser blips spelling CQ in Morse (u 0.065 s), dahs E6 dits A6, a rising
+  sweep, 2.21 s, -13 LUFS. **Phone**: Android's own ringtone (on screen, the
+  urgent ping as before). **GirGir, the signature: kept for later (owner,
+  2 December: "remove signature for later on")**: `later: true` hides it
+  from the chips, `ringOk` refuses it (a saved one falls back to Glow) and
+  the render script skips it (no `ring_girgir.ogg`). It is a neon pluck
+  spelling GG in Morse (u 0.1 s), E5 A5 B5 | C#6 B5 A5, echo 0.3 s, a soft
+  Asus2 pad, 2.8 s, -14 LUFS, felt as GG `{0,300,100,300,100,100,300,300,
+  100,300,100,100,700}`. To bring it back: delete `later`, rerun the render
+  script, and add "girgir" to `Ringer.TONES`, `toneUri` (R.raw.ring_girgir)
+  and `toneFeel`. Page side: `ringTone` (`girgir-ringtone`, in
+  `SHARED_KEEP_KEYS`), `ringStart(key, {once, gain, preview})` returns a stop
+  (`ringStop`, fades and cancels the buzzing), `ringBuzz`. Settings →
+  RINGTONE chips (`#ringChips`, before Ping sound, both pages) only where
+  `window.girgirPush` exists (the Android app); a tap saves, tells Android
+  and plays one cycle. The TONES page of the Settings hold menu shows the
+  same chips (`fusenBody` copies `#ringChips`); with Phone chosen, "📱 Choose
+  in Android" opens that channel's Android screen (`girgirPush.settings('ring')`,
+  which now opens the chosen tone's channel, `Ringer.channel(c, nm)`). An
+  incoming ring (a friend's or a group's) on screen loops the tone until
+  Accept / Decline / cancel / 30 s; during a call (`channelUp`) once at 0.6.
+  Android: `res/raw/ring_glow.ogg`, `ring_beacon.ogg` (one steady-state cycle
+  each, about 30 KB, looped by FLAG_INSISTENT), rendered from app.js with
+  `cd android-app && node scripts/render-ringtones.mjs` (Chromium
+  OfflineAudioContext + ffmpeg libvorbis; prints the vibration patterns,
+  which are copied into `Ringer.toneFeel`). **Rerun it after any change to
+  the section** (Vorbis output differs byte-wise on each run: commit only
+  files whose sound changed). `Ringer`: `tone(c)` (SharedPreferences
+  `girgir_push` "ring_tone", default glow), a channel per tone
+  (`girgir_ring_<tone>`, the phone's own stays `girgir_call_ring`; a
+  channel's sound cannot change, so the others are deleted and Android shows
+  one "Incoming calls"), the notification builder also gets the sound and
+  pattern for Android 7. `Push.setRing({tone})` (`girgirPush.setRing`;
+  `native.js` re-sends the saved choice at start). Listening page:
+  https://claude.ai/artifact/Y3kCKhjngjjGo1F15jTimV . Tested in Chrome: the
+  row (app only, three chips), choosing and trying, the choice sent to
+  Android, a ring looping with CQ buzzes, Decline / cancel stop it, once in
+  a call, a saved signature falls back to Glow, the choice kept by the No
+  internet page, no overflow at 412 and 360. Not yet: a ring on a real phone
+  (a beta), the caller hearing a ringback, more tones.
+- **Version now 1.08 / 0.55** (`APP_VERSION` 108 / 55, `version.json`,
+  caches `girgir-v108` / `girgir5g-v55`): 1.08 = GirGir's own ringtones (Glow, Beacon; the GG signature kept for later). 1.07 = everything on
   `missing-features` — Bluetooth and car buttons, Move to a new phone and
   the locked backup file, call history, texts with friends in a call or not
   (with photos and voice notes), the controllable metronome with 2 or 4 bar
@@ -1110,6 +1157,11 @@ Rules between them:
   [A-Za-z0-9_$]+" app.js | awk '{print $NF}' | sort | uniq -d` must be empty
   (cell/app.js: only the unused `showNet(a, b)`).
   Grep a name before using it.
+- **Escapes in tool input:** a `\uXXXX` (four hex digits) typed into a
+  session's tool call (Write, Edit, a heredoc) arrives as the character
+  itself, so `\u2019` becomes a curly apostrophe in the file and an Edit
+  looking for `\u2026` will not match. Write `\u{2019}` in new code
+  (same meaning in JavaScript) or build the backslash with `chr(92)` in Python.
 - **Both `app.js` files share most code byte for byte.** Patch them with the
   same exact-string replacements and check each count is 1 in both; the
   Wi-Fi page (`index.html`, `styles.css`) gets the same markup and CSS.

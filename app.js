@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 107;
+const APP_VERSION = 108;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -31,7 +31,7 @@ const LAST_KEY = 'girgir-last';
    hold no call data. Without them every launch in this mode forgot them. */
 const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-full-call', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
-  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-guitar-tune', 'girgir-touch-strength', 'girgir-feel-keys', 'girgir-metro'];
+  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-guitar-tune', 'girgir-touch-strength', 'girgir-feel-keys', 'girgir-metro', 'girgir-ringtone'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
    this storage. Its keys start with this and are left alone. */
@@ -661,6 +661,28 @@ function renderPingPrefs() {
       tones.appendChild(b);
     });
   }
+  /* Ringtone: only where GirGir calls can ring (the Android app). */
+  const rings = $('ringChips');
+  if (rings) {
+    const row = rings.closest('.pref');
+    if (row) row.hidden = !window.girgirPush;
+    rings.innerHTML = '';
+    Object.entries(RING_TONES).filter(([key]) => ringOk(key)).forEach(([key, t]) => {
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(key === ringTone));
+      b.innerHTML = '<span class="chip-ic">' + t.icon + '</span><b>' + t.label + '</b><small>' + t.kind + '</small>';
+      b.onclick = () => {
+        ringTone = key;
+        prefSet(RING_KEY, key);
+        if (window.girgirPush && window.girgirPush.setRing) window.girgirPush.setRing(key);
+        renderPingPrefs();
+        ringStart(key, { once: true, preview: true });
+      };
+      rings.appendChild(b);
+    });
+  }
   if (vibes) {
     const row = vibes.closest('.pref');
     if (row) row.hidden = !(window.girgirVibrate || navigator.vibrate);
@@ -687,6 +709,277 @@ function renderPingPrefs() {
     vibes.querySelector('.vibe-word').textContent = VIBES[pingVibe].label;
     [...vibes.querySelectorAll('.vibe-ticks span')].forEach((s, j) => s.classList.toggle('on', j === i));
   }
+}
+
+/* ringtones:start (android-app/scripts/render-ringtones.mjs turns this
+   section into the Android app's ring files, so it uses nothing from the
+   rest of the page) */
+/* GirGir's own ringtones, synthesised here (no sound files on the page).
+   Glow (the default): soft glass bells, for quiet places. Beacon: CQ in
+   Morse, the radio call "calling anyone", fast and bright, for when a call
+   must not be missed. Phone: the phone's own ringtone (Android plays it; on
+   screen, the urgent ping). GirGir, the signature, is kept for later
+   (`later`: not offered, not rendered for Android; the owner's word,
+   2 December): a neon pluck spelling GG in Morse (dah dah dit, dah dah dit)
+   over a rising and falling arch, E A B | C# B A, with an echo on the Morse
+   beat. Deleting `later` (and rendering the files again) brings it back.
+   A tone is one cycle (`cycle` s, its pause included) that the ring repeats.
+   Notes are [start s, length s, MIDI note, level]. */
+function ringMorse(code, u, pitch) {
+  const out = [];
+  let t = 0, i = 0;
+  for (const ch of code) {
+    if (ch === ' ') { t += 2 * u; continue; }
+    const d = ch === '-' ? 3 * u : u;
+    out.push([t, d, typeof pitch === 'function' ? pitch(ch, i) : pitch[i % pitch.length], 1]);
+    i++;
+    t += d + u;
+  }
+  return out;
+}
+const RING_U = 0.1, BEACON_U = 0.065;
+const RING_TONES = {
+  girgir: { label: 'GirGir', icon: '\u{2728}', kind: 'signature', inst: 'neon', vol: 0.95, later: true,
+            cycle: 2.1 + 7 * RING_U, echo: [3 * RING_U, 0.3, 0.3, 2600],
+            pad: { notes: [57, 64, 71], amp: 0.018, cut: 1500 },
+            notes: ringMorse('--. --.', RING_U, [76, 81, 83, 85, 83, 81]) },
+  glow:   { label: 'Glow', icon: '\u{1F319}', kind: 'gentle', inst: 'glass', vol: 0.58, tap: 0.09,
+            cycle: 4.2, echo: [0.36, 0.34, 0.3, 2200],
+            pad: { notes: [62, 69], amp: 0.02, cut: 900 },
+            notes: [[0, 0.5, 74, 0.8], [0.36, 0.5, 81, 0.75], [0.72, 0.5, 78, 0.75], [1.08, 0.5, 85, 0.75],
+                    [1.44, 1.1, 88, 0.85], [2.52, 0.5, 83, 0.6], [2.88, 1.1, 81, 0.7]] },
+  beacon: { label: 'Beacon', icon: '\u{1F4E1}', kind: 'alert', inst: 'laser', vol: 0.92,
+            cycle: 27 * BEACON_U + 7 * BEACON_U, echo: [2 * BEACON_U, 0.18, 0.18, 5000],
+            sweep: { from: 700, to: 2100, len: 0.26, amp: 0.22 },
+            notes: ringMorse('-.-. --.-', BEACON_U, ch => ch === '-' ? 88 : 93) },
+  phone:  { label: 'Phone', icon: '\u{1F4F1}', kind: 'phone\u{2019}s own' }
+};
+const RING_KEY = 'girgir-ringtone';
+const ringHz = m => 440 * Math.pow(2, (m - 69) / 12);
+
+/* The voices. Each plays one note of length d at t0 into out. */
+const RING_VOICES = {
+  /* Two detuned saws and a square an octave down, through a resonant
+     filter that closes fast: a bright pluck with a glassy edge. */
+  neon(ctx, out, f, t0, d, lvl) {
+    const g = ctx.createGain(), lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 5;
+    lp.frequency.setValueAtTime(Math.min(9000, f * 9), t0);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(700, f * 1.7), t0 + 0.24);
+    const end = t0 + d, rel = 0.38;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(lvl, t0 + 0.005);
+    g.gain.exponentialRampToValueAtTime(lvl * 0.5, t0 + Math.min(d, 0.14));
+    g.gain.setValueAtTime(lvl * 0.5, end);
+    g.gain.exponentialRampToValueAtTime(0.0001, end + rel);
+    [['sawtooth', 1, -9, 0.5], ['sawtooth', 1, 9, 0.5], ['square', 0.5, 0, 0.32]].forEach(([w, k, cents, a]) => {
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.type = w;
+      o.frequency.value = f * k;
+      o.detune.value = cents;
+      og.gain.value = a;
+      o.connect(og).connect(lp);
+      o.start(t0);
+      o.stop(end + rel + 0.05);
+    });
+    lp.connect(g).connect(out);
+  },
+  /* FM bells: a soft body (ratio 1) and a bright tine (ratio 7) that fades
+     in a blink, like an electric piano heard through glass. */
+  glass(ctx, out, f, t0, d, lvl) {
+    const c = ctx.createOscillator(), g = ctx.createGain();
+    c.type = 'sine';
+    c.frequency.value = f;
+    const len = Math.max(1.2, d + 1);
+    [[1, 1.5, 0.08, len * 0.7], [7, 0.9, 0.001, 0.09]].forEach(([ratio, i0, i1, t]) => {
+      const m = ctx.createOscillator(), mg = ctx.createGain();
+      m.type = 'sine';
+      m.frequency.value = f * ratio;
+      mg.gain.setValueAtTime(f * i0, t0);
+      mg.gain.exponentialRampToValueAtTime(f * i1, t0 + t);
+      m.connect(mg).connect(c.frequency);
+      m.start(t0);
+      m.stop(t0 + len + 0.05);
+    });
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(lvl * 0.6, t0 + 0.006);
+    g.gain.exponentialRampToValueAtTime(lvl * 0.22, t0 + 0.35);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+    c.connect(g).connect(out);
+    c.start(t0);
+    c.stop(t0 + len + 0.05);
+  },
+  /* A square and a saw an octave up, each note starting a little sharp
+     and dropping into tune in 20 ms: a laser blip, hard to miss. */
+  laser(ctx, out, f, t0, d, lvl) {
+    const g = ctx.createGain(), lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 6500;
+    const end = t0 + d;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(lvl * 0.5, t0 + 0.003);
+    g.gain.setValueAtTime(lvl * 0.5, Math.max(t0 + 0.004, end - 0.012));
+    g.gain.exponentialRampToValueAtTime(0.0001, end + 0.02);
+    [['square', 1, 0.6], ['sawtooth', 2.006, 0.28]].forEach(([w, k, a]) => {
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.type = w;
+      o.frequency.setValueAtTime(f * k * 1.26, t0);
+      o.frequency.exponentialRampToValueAtTime(f * k, t0 + 0.02);
+      og.gain.value = a;
+      o.connect(og).connect(lp);
+      o.start(t0);
+      o.stop(end + 0.05);
+    });
+    lp.connect(g).connect(out);
+  }
+};
+
+/* A soft chord swelling under the cycle, and Beacon's rising sweep that
+   leads back into the next cycle. */
+function ringPad(ctx, out, tone, t0) {
+  const p = tone.pad, len = tone.cycle;
+  const g = ctx.createGain(), lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = p.cut;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(p.amp, t0 + len * 0.3);
+  g.gain.setValueAtTime(p.amp, t0 + len * 0.62);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+  p.notes.forEach(m => [-12, 12].forEach(cents => {
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = ringHz(m);
+    o.detune.value = cents;
+    o.connect(lp);
+    o.start(t0);
+    o.stop(t0 + len + 0.05);
+  }));
+  lp.connect(g).connect(out);
+}
+function ringSweep(ctx, out, tone, t0) {
+  const s = tone.sweep, at = t0 + tone.cycle - s.len - 0.03;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(s.from, at);
+  o.frequency.exponentialRampToValueAtTime(s.to, at + s.len);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(s.amp, at + s.len * 0.8);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + s.len);
+  o.connect(g).connect(out);
+  o.start(at);
+  o.stop(at + s.len + 0.05);
+}
+
+/* Where a ring plays: its level and the echo, into dest. */
+function ringBus(ctx, dest, tone, gain) {
+  const bus = ctx.createGain(), sq = ctx.createDynamicsCompressor(), master = ctx.createGain();
+  /* Evens the plucks out so a ring is loud without peaks. */
+  sq.threshold.value = -20;
+  sq.knee.value = 8;
+  sq.ratio.value = 4;
+  sq.attack.value = 0.003;
+  sq.release.value = 0.15;
+  master.gain.value = tone.vol * gain;
+  bus.connect(sq);
+  sq.connect(master);
+  master.connect(dest);
+  if (tone.echo) {
+    const [time, fb, wet, cut] = tone.echo;
+    const d = ctx.createDelay(1), f = ctx.createGain(), lp = ctx.createBiquadFilter(), w = ctx.createGain();
+    d.delayTime.value = time;
+    f.gain.value = fb;
+    lp.type = 'lowpass';
+    lp.frequency.value = cut;
+    w.gain.value = wet;
+    bus.connect(d);
+    d.connect(lp);
+    lp.connect(f);
+    f.connect(d);
+    lp.connect(w);
+    w.connect(sq);
+  }
+  return { bus, master };
+}
+
+/* One cycle of a ringtone from t0. */
+function ringCycle(ctx, out, key, t0) {
+  const tone = RING_TONES[key];
+  tone.notes.forEach(n => RING_VOICES[tone.inst](ctx, out, ringHz(n[2]), t0 + n[0], n[1], n[3]));
+  if (tone.pad) ringPad(ctx, out, tone, t0);
+  if (tone.sweep) ringSweep(ctx, out, tone, t0);
+}
+/* When a ring buzzes, in ms: on for each note (at least 70 ms; a tone with
+   `tap` gives each note a short tap instead), and the length of a cycle. */
+function ringFeel(key) {
+  const tone = RING_TONES[key], spans = [];
+  tone.notes.forEach(n => {
+    const s = Math.round(n[0] * 1000);
+    const e = s + Math.max(70, Math.round((tone.tap || n[1]) * 1000));
+    const last = spans[spans.length - 1];
+    if (last && s <= last[1] + 20) last[1] = Math.max(last[1], e);
+    else spans.push([s, e]);
+  });
+  return { spans, cycle: Math.round(tone.cycle * 1000) };
+}
+/* ringtones:end */
+
+/* Ringing on this phone: the ringtone chosen in Settings (girgir-ringtone;
+   Android's own ring follows it through girgirPush.setRing). ringStart
+   repeats it, buzzing with its notes at the Vibration strength, until the
+   stop it returns is called. {once}: one cycle that also quiets the call
+   for that moment (a call arriving during a call, or trying a tone). */
+const ringOk = k => !!(RING_TONES[k] && !RING_TONES[k].later);
+let ringTone = ringOk(prefGet(RING_KEY, 'glow')) ? prefGet(RING_KEY, 'glow') : 'glow';
+let ringNow = null;
+function ringBuzz(key) {
+  const v = VIBES[pingVibe] || VIBES.strong;
+  if (!v.amp) return null;
+  const timings = [], amplitudes = [];
+  let t = 0;
+  ringFeel(key).spans.forEach(([s, e]) => {
+    timings.push(Math.max(0, s - t), e - s);
+    amplitudes.push(0, v.amp);
+    t = e;
+  });
+  return { timings, amplitudes };
+}
+function ringStart(key, opt) {
+  opt = opt || {};
+  ringStop();
+  if (!ringOk(key)) key = ringTone;
+  const tone = RING_TONES[key];
+  /* The phone's own ringtone is Android's to play; on screen, the urgent
+     ping as before. */
+  if (!tone.notes) { if (!opt.preview) playPing(2); return () => {}; }
+  const ctx = audio();
+  if (!ctx) return () => {};
+  const r = ringNow = { ctx, out: ringBus(ctx, ctx.destination, tone, opt.gain || 1), at: ctx.currentTime + 0.06, timers: [] };
+  const feel = ringBuzz(key);
+  if (opt.once) duck(Math.round(tone.cycle * 1000));
+  const next = () => {
+    if (ringNow !== r) return;
+    ringCycle(ctx, r.out.bus, key, r.at);
+    if (feel) r.timers.push(setTimeout(() => { if (ringNow === r) vibrate(feel); }, Math.max(0, (r.at - ctx.currentTime) * 1000)));
+    r.at += tone.cycle;
+    if (opt.once) r.timers.push(setTimeout(() => ringStop(r, true), (r.at - ctx.currentTime) * 1000 + 1500));
+    else r.timers.push(setTimeout(next, Math.max(30, (r.at - ctx.currentTime - 0.5) * 1000)));
+  };
+  next();
+  return () => ringStop(r);
+}
+function ringStop(r, quiet) {
+  r = r || ringNow;
+  if (!r || r.done) return;
+  r.done = true;
+  if (ringNow === r) ringNow = null;
+  r.timers.forEach(clearTimeout);
+  const g = r.out.master.gain, t = r.ctx.currentTime;
+  g.cancelScheduledValues(t);
+  g.setValueAtTime(g.value, t);
+  g.linearRampToValueAtTime(0, t + 0.15);
+  setTimeout(() => { try { r.out.master.disconnect(); } catch (e) { /* gone */ } }, 400);
+  if (!quiet) vibrate({ timings: [0, 1], amplitudes: [0, 0] });
 }
 
 function playRoger() {
@@ -2605,8 +2898,17 @@ function fusenBody(id, again) {
     slider('SPEAKER', $('vol'), 100, v => v + '%');
     chip('All sound settings', false, soundCard, row());
   } else if (id === 'tones') {
-    const r = row();
-    if (push) chip('\u{1F4DE} Ringtone', false, () => { close(); push.settings('ring').catch(() => openSheet(true)); }, r);
+    /* GirGir's ringtones (the chips in Settings, Android app only); with
+       the phone's own, Android's screen picks which of the phone's. */
+    const rings = [...document.querySelectorAll('#ringChips .chip')];
+    const android = () => { close(); push.settings('ring').catch(() => openSheet(true)); };
+    if (push && rings.length) {
+      sub('RINGTONE');
+      const r = row();
+      rings.forEach(c => chip((((c.querySelector('.chip-ic') || {}).textContent || '') + ' ' + (c.querySelector('b') || c).textContent).trim(),
+        c.getAttribute('aria-checked') === 'true', () => { c.click(); again(); }, r));
+      if (ringTone === 'phone') chip('\u{1F4F1} Choose in Android', false, android, r);
+    } else if (push) chip('\u{1F4DE} Ringtone', false, android, row());
     sub('PING SOUND');
     const p = row();
     [...document.querySelectorAll('#toneChips .chip')].forEach(c => chip((((c.querySelector('.chip-ic') || {}).textContent || '') + ' ' + (c.querySelector('b') || c).textContent).trim(),
