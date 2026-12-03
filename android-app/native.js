@@ -460,6 +460,9 @@
       '<button class="sw" id="togEar" aria-pressed="true"><span class="sw-text">' +
       '<b>\u{1F442} Raise to ear</b><span>In a call, hold the phone to your ear: the sound moves to the earpiece and the screen goes dark. Move it away and it plays out loud again. Not with a headset or Bluetooth.</span>' +
       '<i id="earNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>' +
+      '<button class="sw" id="togCarKeys" aria-pressed="true" hidden><span class="sw-text">' +
+      '<b>\u{1F697} Bluetooth and car buttons</b><span>Calls from friends show on your headset, in the car and on a watch: their buttons answer, decline and hang up. A phone call puts GirGir on hold.</span>' +
+      '<i id="carNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>' +
       '<div class="ptt-key" id="linksRow"><span class="sw-text"><b>\u{1F517} Open invites in GirGir</b>' +
       '<span>Invite links open straight in the app, not the browser. Android: Add link, tick it, Add.</span>' +
       '<i id="linksNote"></i></span>' +
@@ -525,6 +528,18 @@
         call('AudioRoute', 'ear', { on: earWanted() }).then(paintEar, () => paintEar());
       };
       call('AudioRoute', 'ear', { on: earWanted() }).then(paintEar, () => paintEar());
+    }
+    const car = box.querySelector('#togCarKeys'), carNote = box.querySelector('#carNote');
+    const CallsP = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Calls;
+    if (car && CallsP && CallsP.state) {
+      const paintCar = r => {
+        if (!r || !r.supported) { car.hidden = true; return; }
+        car.hidden = false;
+        car.setAttribute('aria-pressed', String(!!r.on));
+        carNote.textContent = r.on ? '' : 'Off: only GirGir\u2019s own screen answers';
+      };
+      car.onclick = () => CallsP.enable({ on: car.getAttribute('aria-pressed') !== 'true' }).then(() => CallsP.state()).then(paintCar).catch(() => {});
+      CallsP.state().then(paintCar).catch(() => { car.hidden = true; });
     }
     const lRow = box.querySelector('#linksRow'), lNote = box.querySelector('#linksNote'), lBtn = box.querySelector('#btnLinks');
     if (lRow) {
@@ -630,6 +645,30 @@
     const opened = () => Push.pending().then(fire, () => {});
     if (document.readyState === 'complete') setTimeout(opened, 800);
     else window.addEventListener('load', () => setTimeout(opened, 800));
+  }
+
+  /* Bluetooth and car buttons (CallLink, Android 8+): a call that rings
+     (in or out) is also a call in Android's calling system, so a headset,
+     the car or a watch answers, declines and hangs up. The Internet page
+     says when a call rings, is on or ends (window.girgirCalls); the buttons
+     come back as girgir:callkey {k: answer|decline, t, id}, and a hang-up
+     ends the call here. Settings: "Bluetooth and car buttons". */
+  const Calls = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Calls;
+  if (android && Calls && Calls.state) {
+    window.girgirCalls = {
+      incoming: (t, id, name) => Calls.incoming({ t: t || '', id: String(id || ''), name: name || '' }).catch(() => {}),
+      outgoing: (t, id, name) => Calls.outgoing({ t: t || '', id: String(id || ''), name: name || '' }).catch(() => {}),
+      active: () => Calls.active().catch(() => {}),
+      end: why => Calls.end({ why: why || '' }).catch(() => {})
+    };
+    try {
+      Calls.addListener('hangup', () => {
+        try { if (window.girgirEndCall) window.girgirEndCall(); } catch (e) {}
+      });
+      ['answer', 'decline'].forEach(k => Calls.addListener(k, d => {
+        window.dispatchEvent(new CustomEvent('girgir:callkey', { detail: Object.assign({}, d || {}, { k }) }));
+      }));
+    } catch (e) {}
   }
 
   /* Updates. Each time the app is opened or comes back to the screen (at

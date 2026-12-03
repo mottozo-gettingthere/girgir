@@ -71,14 +71,30 @@ public class Ringer {
     static void show(Context c, Map<String, String> d, String name) {
         String tag = d.get("t"), id = d.get("id"), at = d.get("at");
         long sent = 0;
-        try { sent = Long.parseLong(at); } catch (Exception e) { sent = System.currentTimeMillis(); }
+        try { sent = Long.parseLong(at); } catch (Exception e) { sent = System.currentTimeMillis(); at = String.valueOf(sent); }
         long left = RING_MS - Math.max(0, System.currentTimeMillis() - sent);
         if (left < 2000) { missed(c, name, tag); return; }
-        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null) return;
-        channel(nm);
         prefs(c).edit().putString("ring_tag", tag).putString("ring_id", id).putString("ring_at", at)
             .putString("ring_name", name).apply();
+        if (!post(c, false)) return;
+        /* Bluetooth, the car and a watch see the call too (CallLink). */
+        CallLink.incoming(c, tag, id, at, name, false);
+    }
+
+    /** The ring's notification, from what show() kept; silent = no sound
+        (the volume key while it rings). */
+    static boolean post(Context c, boolean silent) {
+        SharedPreferences p = prefs(c);
+        String tag = p.getString("ring_tag", null), id = p.getString("ring_id", null);
+        String at = p.getString("ring_at", null), name = p.getString("ring_name", "A friend");
+        if (id == null) return false;
+        long sent;
+        try { sent = Long.parseLong(at); } catch (Exception e) { sent = System.currentTimeMillis(); }
+        long left = RING_MS - Math.max(0, System.currentTimeMillis() - sent);
+        if (left < 1000) return false;
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return false;
+        channel(nm);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         PendingIntent answer = PendingIntent.getActivity(c, 1, openIntent(c, tag, id, at, true), flags);
         Intent dec = new Intent(c, RingDecline.class).putExtra("t", tag).putExtra("id", id);
@@ -98,12 +114,19 @@ public class Ringer {
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(fullPi)
-            .setFullScreenIntent(fullPi, true)
             .setTimeoutAfter(left)
             .setStyle(NotificationCompat.CallStyle.forIncomingCall(caller, decline, answer));
+        if (silent) b.setSilent(true).setOnlyAlertOnce(true);
+        else b.setFullScreenIntent(fullPi, true);
         Notification n = b.build();
-        n.flags |= Notification.FLAG_INSISTENT;
-        try { nm.notify(RING_NOTE, n); } catch (SecurityException e) { /* notifications not allowed */ }
+        if (!silent) n.flags |= Notification.FLAG_INSISTENT;
+        try { nm.notify(RING_NOTE, n); } catch (SecurityException e) { return false; /* notifications not allowed */ }
+        return true;
+    }
+
+    /** The volume key while it rings (Android's silence): no more sound. */
+    static void silence(Context c) {
+        if (prefs(c).getString("ring_id", null) != null) post(c, true);
     }
 
     /** The ring this phone is showing, if any, is for this id. */
@@ -125,6 +148,7 @@ public class Ringer {
         String name = prefs(c).getString("ring_name", "A friend");
         String tag = prefs(c).getString("ring_tag", "");
         stop(c);
+        CallLink.endRinging(c, id, android.telecom.DisconnectCause.MISSED);
         missed(c, name, tag);
     }
 
@@ -146,11 +170,59 @@ public class Ringer {
 
     static void answer(Context c, String tag, String id, String at) {
         stop(c);
+        CallLink.answered(c);
         c.startActivity(openIntent(c, tag, id, at, true));
+    }
+
+    static final String CH_ON = "girgir_call_on";
+    static final int ANSWER_NOTE = 4102;
+
+    /**
+     * Answered with a Bluetooth headset, the car or a watch while GirGir is
+     * not on screen and the ring screen is not up: GirGir opens over the lock
+     * screen for the call (no unlocking, like a phone call). If Android does
+     * not let it open from the background, a silent full-screen card does it
+     * (or "Tap to talk" when the phone is in use); GirGir removes the card
+     * when it comes on screen.
+     */
+    static void answerFromButton(Context c, String tag, String id, String at, String name) {
+        stop(c);
+        Intent i = openIntent(c, tag, id, at, true).putExtra("over_lock", true);
+        try { c.startActivity(i); } catch (Exception ignored) { }
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH_ON) == null) {
+            NotificationChannel ch = new NotificationChannel(CH_ON, "Answered calls", NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("Opens GirGir for a call you answered with a headset or in the car");
+            ch.setSound(null, null);
+            ch.enableVibration(false);
+            ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            nm.createNotificationChannel(ch);
+        }
+        PendingIntent pi = PendingIntent.getActivity(c, 5, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_ON)
+            .setSmallIcon(c.getApplicationInfo().icon)
+            .setContentTitle("GirGir call with " + (name == null ? "a friend" : name))
+            .setContentText("Tap to talk")
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(pi)
+            .setFullScreenIntent(pi, true)
+            .setSilent(true)
+            .setAutoCancel(true)
+            .setTimeoutAfter(45000);
+        try { nm.notify(ANSWER_NOTE, b.build()); } catch (SecurityException e) { /* not allowed */ }
+    }
+
+    static void answeredShown(Context c) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(ANSWER_NOTE);
     }
 
     static void decline(Context c, String tag, String id) {
         stop(c);
+        CallLink.endRinging(c, id, android.telecom.DisconnectCause.REJECTED);
         String saved = prefs(c).getString("w_" + tag, null);
         if (saved == null || tag == null || id == null) return;
         final String t = tag, i = id, list = saved;

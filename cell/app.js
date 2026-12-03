@@ -14153,6 +14153,13 @@ function answerCall(key) {
 }
 document.addEventListener('girgir:channel', ev => {
   const up = !!(ev.detail && ev.detail.up);
+  /* A rung call in Android's calling system (Bluetooth and car buttons):
+     on once the page links up after answering; over when the call ends,
+     but not when an old call ends to make way for the answered one. */
+  if (window.girgirCalls) {
+    if (up && answerFree) window.girgirCalls.active();
+    else if (!up && !answerFree && !ringIn) window.girgirCalls.end('');
+  }
   if (up && answerFree) {
     answerFree = false;
     if (mode !== 'open') { answerPrev = mode; setMode('open'); }
@@ -14179,6 +14186,11 @@ function ringOutEnd(why) {
   clearInterval(r.poll);
   if (timedNow === r.card) timedNow.done('_');
   if (why !== 'answered' && why !== 'declined') wakeSend(ringByKey(r.key), 'cancel', r.id);
+  /* Bluetooth and the car follow (CallLink). */
+  if (window.girgirCalls) {
+    if (why === 'answered') window.girgirCalls.active();
+    else window.girgirCalls.end(why === 'declined' ? 'declined' : why === 'no answer' ? 'missed' : 'cancelled');
+  }
   glog('call', 'out ' + why);
 }
 async function callFriend(key) {
@@ -14204,6 +14216,8 @@ async function callFriend(key) {
     toast('Could not ring ' + name + '. Linking up instead', 3500);
     return;
   }
+  if (window.girgirCalls) window.girgirCalls.outgoing(await wakeTag(g.key), id, name);
+  if (ringOut !== r) { if (window.girgirCalls) window.girgirCalls.end('cancelled'); return; }
   r.poll = setInterval(() => { if (ringOut === r && friendLinked(key)) ringOutEnd('answered'); }, 1000);
   r.timer = setTimeout(() => { if (ringOut === r) noAnswer(r); }, RING_MS);
   const p = timedCard('Calling ' + name + '\u2026', g.kind === 'friend' ? 'Ringing their phone' : 'Ringing everyone\u2019s phone', [{ label: 'Cancel', value: 'cancel' }], RING_MS, '_', true);
@@ -14240,6 +14254,7 @@ window.addEventListener('girgir:push', async ev => {
     if (ringIn && ringIn.id === m.id) {
       const c = ringIn.card;
       ringIn = null;
+      if (window.girgirCalls) window.girgirCalls.end('missed');
       if (timedNow === c) timedNow.done('_');
       if (!friendLinked(g.key)) toast('Missed call from ' + name, 4000);
     }
@@ -14266,16 +14281,27 @@ window.addEventListener('girgir:push', async ev => {
   playPing(2);
   const p = timedCard(name + ' is calling', 'GirGir call', [{ label: 'Accept', value: 'yes', primary: true }, { label: 'Decline', value: 'no' }], Math.max(3000, RING_MS - age), 'no');
   me.card = timedNow;
+  /* A headset, the car or a watch can answer it too. */
+  if (window.girgirCalls) window.girgirCalls.incoming(String(m.t || ''), me.id, name);
   const v = await p;
   if (ringIn !== me) return;
   ringIn = null;
   if (v === 'yes') {
-    glog('call', 'in answered');
+    glog('call', 'in answered' + (me.byKey ? ' (button)' : ''));
     answerCall(g.key);
   } else if (v === 'no') {
-    glog('call', 'in declined');
+    glog('call', 'in declined' + (me.byKey ? ' (button)' : ''));
+    if (window.girgirCalls) window.girgirCalls.end('declined');
     if (g.kind === 'friend') wakeSend(g, 'cancel', me.id);
   }
+});
+/* Answer or Decline from a Bluetooth headset, the car or a watch while the
+   "is calling" card is up (native.js, girgir:callkey). */
+window.addEventListener('girgir:callkey', ev => {
+  const d = ev.detail || {};
+  if (!ringIn || (d.id && d.id !== ringIn.id) || timedNow !== ringIn.card) return;
+  ringIn.byKey = true;
+  timedNow.done(d.k === 'answer' ? 'yes' : 'no');
 });
 /* End while still ringing out counts as Cancel. */
 document.addEventListener('girgir:channel', ev => {

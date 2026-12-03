@@ -140,6 +140,40 @@ Rules between them:
   owner deciding); the effects equaliser (Effects mode has voices and
   strength only). The owner tests on real phones and sends screenshots,
   recordings and logs.
+- **Branch `missing-features` (3 December, not released; owner's order
+  5, 6, 4, 1, 2, 7, 3 of the "missing main features" list):**
+  - **Bluetooth and car buttons (item 5; compiles, not yet on a phone).**
+    A call that rings (in or out) is also a call in Android's calling
+    system, as a self-managed app like WhatsApp (`CallLink`,
+    `CallLinkService` with one `Line` connection, `CallsPlugin` =
+    `Capacitor.Plugins.Calls`; permission `MANAGE_OWN_CALLS`, normal, no
+    prompt; Android 8+). Group links and walkie channels are not. The ring
+    stays GirGir's own (Ringer); Telecom only adds the buttons: headset,
+    car and watch answer / decline / hang up, the car shows the name, a
+    phone call puts it on hold (`onHold`; `CallServicePlugin`'s watcher
+    resumes it, `CallLink.resume`). `Ringer.show` → `CallLink.incoming`;
+    `Ringer.post(c, silent)` builds the ring notification (volume key =
+    `onSilence` → silent repost). Answered by a button with GirGir off
+    screen: `RingActivity.acceptNow()` if the ring screen is up, else
+    `Ringer.answerFromButton` (start MainActivity, plus a silent
+    full-screen "Tap to talk" card, removed on `onResume`); either way
+    `over_lock` makes MainActivity show over the lock screen for that call
+    only (`MainActivity.overLock`, cleared when the `Line` ends). Timers:
+    ringing 30 s → missed, dialing 35 s, answered but the page never
+    confirmed 45 s → ended. A rung call plays out loud unless a headset is
+    on or Sound's choice is the earpiece (`routeOnce`, `setAudioRoute`).
+    Page: `window.girgirCalls` {incoming, outgoing, active, end} (native.js);
+    `callFriend` → outgoing, `ringOutEnd` → active / end, the "is calling"
+    card → incoming, `girgir:callkey` {k: answer|decline, id} resolves it
+    (`ringIn.byKey`), `hangup` → `girgirEndCall`. Channel down ends it
+    unless an answer is switching calls (`answerFree`). Settings → 🚗
+    Bluetooth and car buttons (`#togCarKeys`, SharedPreferences
+    `girgir_calls` "on", default on). Tested in Chrome with a stand-in
+    `girgirCalls` (scratchpad `t/ring.mjs`): incoming, headset answer and
+    decline, other ids ignored, caller cancel = missed, outgoing, end. To
+    check on a phone: the car and headset really see the call, Telecom's
+    route vs. AudioRoute's, the over-lock-screen answer, and the ringtone
+    while Telecom holds the ring.
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.
