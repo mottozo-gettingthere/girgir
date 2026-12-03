@@ -2498,6 +2498,10 @@ function arcAim(x, y) {
    bar for a tap. A tap on a tab opens it too; a tap outside, Back or
    Settings closes. Mic has the voice effects (owner). */
 var FUSEN_SHARE = [
+  /* Texts first: nearest the bar, so the most-used tab is the easiest reach. */
+  { id: 'texts', n: 'TEXTS', ic: '\u{1F4AC}', c: '#ffd34d' },
+  { id: 'friends', n: 'FRIENDS', ic: '\u{1F464}', c: '#8de06a' },
+  { id: 'groups', n: 'GROUPS', ic: '\u{1F46A}', c: '#7aa5d8' },
   { id: 'invite', n: 'INVITE', ic: '\u{1F465}', c: '#3ddcc4' },
   { id: 'photo', n: 'PHOTO', ic: '\u{1F5BC}\u{FE0F}', c: '#5ab8ff' },
   { id: 'video', n: 'VIDEO', ic: '\u{1F3AC}', c: '#b68cff' },
@@ -2505,6 +2509,11 @@ var FUSEN_SHARE = [
   { id: 'note', n: 'VOICE NOTE', ic: '\u{1F399}\u{FE0F}', c: '#ff8a4c' }
 ];
 var fzSet = null;
+/* The person or group whose card the FRIENDS / GROUPS tab is showing. */
+var fzWho = '';
+/* A call put aside to ring someone else (owner, 3 December). A phone holds
+   one link at a time, so this only remembers where to go back to. */
+var heldCall = null;
 var FUSEN = [
   { id: 'out', n: 'OUTPUT', ic: '\u{1F50A}', c: '#3ddcc4' },
   { id: 'mic', n: 'MIC', ic: '\u{1F399}\u{FE0F}', c: '#ff8a4c' },
@@ -2693,6 +2702,82 @@ function fusenBody(id, again) {
     const r = row();
     if (push) chip('\u{1F4F1} Phone notifications', false, () => { close(); push.settings('app').catch(() => openSheet(true)); }, r);
     chip('\u{2699}\u{FE0F} All settings', false, () => { close(); openSheet(true); }, r);
+  } else if (id === 'texts') {
+    /* Reach a friend's texts without leaving the call (owner, 3 December). */
+    const all = dmAll();
+    const rows = friendsLoad().map(g => {
+      const t = all[g.key];
+      const last = t && t.m.length ? t.m[t.m.length - 1] : null;
+      return { g: g, at: last ? last.at || 0 : 0, un: dmUnread(g.key) };
+    }).sort((a, b) => b.at - a.at);
+    const live = rows.filter(x => x.at > 0);
+    const list = live.length ? live.slice(0, 6) : rows.slice(0, 6);
+    if (!list.length) {
+      go('\u{1F465} Add a friend', () => { close(); const b = $('btnAdd'); if (b) b.click(); },
+        'Texts need a friend in GirGir first.');
+      return box;
+    }
+    if (!live.length) sub('NO TEXTS YET');
+    for (const x of list) {
+      const un = x.un ? '  · ' + x.un + ' new' : '';
+      go('\u{1F4AC} ' + friendName(x.g) + un, () => { close(); dmOpen(x.g.key); });
+    }
+    const h = document.createElement('div');
+    h.className = 'fz-hint';
+    h.textContent = 'Your call keeps running while you text.';
+    box.append(h);
+  } else if (id === 'friends' || id === 'groups') {
+    const fr = id === 'friends';
+    /* Where a held call comes back (one tap; the link is made again). */
+    if (heldCall && !fzWho) {
+      go('\u{21A9}\u{FE0F} Back to ' + heldCall.name, () => {
+        close();
+        const k = heldCall.key;
+        heldCall = null;
+        groupUse(k);
+      }, 'Links that call up again.');
+    }
+    const who = fzWho ? ringByKey(fzWho) : null;
+    if (!who || (who.kind === 'friend') !== fr) {
+      fzWho = '';
+      const list = (fr ? friendsLoad() : groupsLoad().filter(g => g.kind !== 'friend'))
+        .slice().sort((a, b) => (b.usedAt || 0) - (a.usedAt || 0));
+      if (!list.length) {
+        go(fr ? '\u{1F465} Add a friend' : '\u{1F465} Start a group',
+          () => { close(); const b = $('btnAdd'); if (b) b.click(); },
+          fr ? 'Friends you add show up here.' : 'Groups you join show up here.');
+        return box;
+      }
+      for (const g of list.slice(0, 8)) {
+        const un = fr ? dmUnread(g.key) : 0;
+        go(ringName(g) + (un ? '  · ' + un + ' new' : ''), () => { fzWho = g.key; again(); });
+      }
+      return box;
+    }
+    /* Their card: who they are, then what you can do about it. */
+    const name = ringName(who);
+    sub(name.toUpperCase());
+    const det = [];
+    if (friendLinked(who.key)) det.push('In this call');
+    else det.push(wakeTargets(who).length
+      ? (fr ? 'Can be rung' : 'Everyone can be rung')
+      : 'Link once to enable ringing');
+    if (!fr && who.members) det.push(Object.keys(who.members).length + ' people');
+    const un = fr ? dmUnread(who.key) : 0;
+    if (un) det.push(un + ' new text' + (un > 1 ? 's' : ''));
+    const lastC = callsLoad().find(e => e.key === who.key);
+    if (lastC) det.push(callLine(lastC).word + ' ' + callWhen(lastC.at));
+    const d = document.createElement('div');
+    d.className = 'fz-hint';
+    d.textContent = det.join(' · ');
+    box.append(d);
+    if (fr) go('\u{1F4AC} Text ' + name, () => { close(); dmOpen(who.key); },
+      'Opens their texts. Your call carries on.');
+    go('\u{1F514} Ping ' + name, () => { close(); pingFriend(who.key); },
+      fr ? 'A buzz on their phone.' : 'A buzz for everyone in the group.');
+    go((fr ? '\u{1F4DE} Call ' : '\u{1F4DE} Ring everyone in ') + name,
+      () => { close(); callSwitch(who.key); });
+    go('\u{2190} Everyone', () => { fzWho = ''; again(); });
   } else if (id === 'invite') {
     const g = typeof houseLoad === 'function' && house ? houseLoad() : null;
     go(g ? '\u{1F465} Invite to ' + (g.name || 'the group') : '\u{1F465} Invite someone', () => { close(); const b = $('shareInvite'); if (b) b.click(); },
@@ -13271,6 +13356,8 @@ function groupUse(key) {
   const g = groupsLoad().find(x => x.key === key);
   if (!g) return;
   const cur = houseLoad();
+  /* Going back to the call that was held clears the hold. */
+  if (heldCall && heldCall.key === key) heldCall = null;
   if (cur && cur.key === key && (house || channelUp)) { show('live'); return; }
   if (channelUp || pc || house) hangUp();
   g.pausedAt = 0;
@@ -14255,6 +14342,33 @@ function ringOutEnd(why) {
     callDir = null;
     callRing(ringByKey(r.key) || { key: r.key, kind: 'friend', name: r.name }, 'out', why === 'declined' ? 'busy' : why === 'no answer' ? 'noanswer' : 'cancelled', r.id);
   }
+}
+/* Ringing someone while a call is up (owner, 3 December). A phone holds one
+   link at a time, so "hold" is not a real hold: it drops this link and keeps
+   where to go back to, one tap away in Share → FRIENDS. */
+async function callSwitch(key) {
+  const g = ringByKey(key);
+  if (!g) return;
+  const name = ringName(g);
+  if (friendLinked(key)) { show('live'); return; }
+  const cur = houseLoad();
+  if (!(channelUp || house || pc)) { callFriend(key); return; }
+  /* Only a saved group or friend can be linked again; a one-off invite cannot. */
+  const curName = cur ? ringName(cur) : '';
+  const canHold = !!(cur && cur.key && cur.key !== key && ringByKey(cur.key));
+  const btns = [];
+  if (canHold) btns.push({ label: '\u{23F8}\u{FE0F} Hold ' + curName, value: 'hold', primary: true });
+  btns.push({ label: '\u{1F4DE} End and call', value: 'drop', primary: !canHold });
+  btns.push({ label: 'Stay here', value: 'no' });
+  const v = await timedCard('Call ' + name + '?',
+    canHold
+      ? 'You are in ' + curName + '. One call at a time: holding drops that link and brings it back on one tap.'
+      : 'This call ends when ' + name + ' is rung.',
+    btns, 12000, 'no', true);
+  if (v !== 'hold' && v !== 'drop') return;
+  heldCall = v === 'hold' ? { key: cur.key, name: curName } : null;
+  glog('call', (v === 'hold' ? 'held ' + curName + ', ' : '') + 'calling ' + name);
+  callFriend(key);
 }
 async function callFriend(key) {
   const g = ringByKey(key);
