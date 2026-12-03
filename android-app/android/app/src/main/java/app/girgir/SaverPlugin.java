@@ -34,7 +34,9 @@ import java.util.UUID;
  * (Pictures/Girgir, Movies/Girgir, Music/Girgir; Android 10+ through
  * MediaStore, so no storage permission), and open shows it in the phone's
  * own app. Nothing is previewed inside Girgir. Files of other kinds are not
- * accepted (the owner's rule, for safety).
+ * accepted (the owner's rule, for safety), except GirGir's own backup file
+ * (application/x-girgir-backup, made on this phone by Move to a new phone),
+ * which goes to Downloads/GirGir under its own name.
  */
 @CapacitorPlugin(name = "Saver")
 public class SaverPlugin extends Plugin {
@@ -48,6 +50,7 @@ public class SaverPlugin extends Plugin {
         if (mime.startsWith("image/")) return "image";
         if (mime.startsWith("video/")) return "video";
         if (mime.startsWith("audio/")) return "audio";
+        if ("application/x-girgir-backup".equals(mime)) return "backup";
         return null;
     }
 
@@ -101,7 +104,7 @@ public class SaverPlugin extends Plugin {
         String mime = mimes.remove(id), name = names.remove(id);
         if (f == null || mime == null) { call.reject("Unknown"); return; }
         String kind = kindOf(mime);
-        String display = "Girgir_" + System.currentTimeMillis() + "_" + name;
+        String display = "backup".equals(kind) ? name : "Girgir_" + System.currentTimeMillis() + "_" + name;
         Context ctx = getContext();
         try {
             Uri uri;
@@ -110,11 +113,12 @@ public class SaverPlugin extends Plugin {
                 String dir;
                 if ("image".equals(kind)) { coll = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY); dir = Environment.DIRECTORY_PICTURES; }
                 else if ("video".equals(kind)) { coll = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY); dir = Environment.DIRECTORY_MOVIES; }
+                else if ("backup".equals(kind)) { coll = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY); dir = Environment.DIRECTORY_DOWNLOADS; }
                 else { coll = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY); dir = Environment.DIRECTORY_MUSIC; }
                 ContentValues v = new ContentValues();
                 v.put(MediaStore.MediaColumns.DISPLAY_NAME, display);
                 v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                v.put(MediaStore.MediaColumns.RELATIVE_PATH, dir + "/Girgir");
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, dir + ("backup".equals(kind) ? "/GirGir" : "/Girgir"));
                 v.put(MediaStore.MediaColumns.IS_PENDING, 1);
                 ContentResolver cr = ctx.getContentResolver();
                 uri = cr.insert(coll, v);
@@ -127,7 +131,8 @@ public class SaverPlugin extends Plugin {
                 cr.update(uri, v, null, null);
             } else {
                 String dir = "image".equals(kind) ? Environment.DIRECTORY_PICTURES
-                    : "video".equals(kind) ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_MUSIC;
+                    : "video".equals(kind) ? Environment.DIRECTORY_MOVIES
+                    : "backup".equals(kind) ? Environment.DIRECTORY_DOWNLOADS : Environment.DIRECTORY_MUSIC;
                 File folder = new File(ctx.getExternalFilesDir(dir), "Girgir");
                 folder.mkdirs();
                 File dest = new File(folder, display);
@@ -139,7 +144,7 @@ public class SaverPlugin extends Plugin {
             }
             JSObject r = new JSObject();
             r.put("uri", uri.toString());
-            r.put("where", "image".equals(kind) ? "Gallery" : "video".equals(kind) ? "Gallery" : "Music");
+            r.put("where", "image".equals(kind) ? "Gallery" : "video".equals(kind) ? "Gallery" : "backup".equals(kind) ? "Downloads" : "Music");
             call.resolve(r);
         } catch (Exception e) {
             call.reject("Could not save it on this phone");

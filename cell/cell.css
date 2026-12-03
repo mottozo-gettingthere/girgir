@@ -3430,3 +3430,28 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
   .lp-metrocard .mc-row > i { width: 44px; font-size: 9.5px; }
   .lp-metrocard .mc-wide { font-size: 11.5px; }
 }
+
+/* Move to a new phone, and the backup file (Settings › New phone). */
+.move-sheet .sheet-card { max-height: 92vh; overflow-y: auto; }
+.move-opts { display: flex; flex-direction: column; gap: 10px; }
+.move-opt {
+  display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+  padding: 14px 16px; border-radius: 16px; cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line); color: var(--fg);
+}
+.move-opt:active { background: var(--panel-2); }
+.move-opt .big { font-size: 34px; line-height: 1; flex: none; width: 46px; text-align: center; }
+.move-opt > span:last-child { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.move-opt b { font-family: var(--sans); font-size: 18px; }
+.move-opt small { font-family: var(--sans); font-size: 15px; color: var(--muted); }
+.move-steps { margin-bottom: 12px; }
+.move-steps li { padding: 10px 14px; }
+.move-steps .big { font-size: 30px; width: 40px; }
+.move-qr { display: flex; justify-content: center; margin: 4px 0 8px; }
+.move-qr canvas { width: min(220px, 60vw); height: auto; aspect-ratio: 1; border-radius: 12px; background: #fff; }
+.move-status { min-height: 1.4em; margin: 6px 0; text-align: center; font-family: var(--sans); font-size: 16px; color: var(--muted); }
+.move-status[data-kind="ok"] { color: var(--ok, #5ec4aa); font-weight: 600; }
+.move-status[data-kind="err"] { color: var(--danger, #e06a6a); }
+.move-list { margin: 4px 0 12px; }
+.move-pass { display: block; width: 100%; margin: 6px 0; font-size: 18px; }
+.move-sheet .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }

@@ -174,6 +174,41 @@ Rules between them:
     check on a phone: the car and headset really see the call, Telecom's
     route vs. AudioRoute's, the over-lock-screen answer, and the ringtone
     while Telecom holds the ring.
+  - **Move to a new phone, and a backup file (item 6; Internet page;
+    tested in Chrome, not yet on phones).** Settings → 📲 "Move to a new
+    phone · Backup" (`#btnMove`, `moveOpen`, card `#moveSheet`): Send to a
+    new phone · Bring from my old phone · Save a backup file · Open a
+    backup file. An empty start screen shows a "📥 Old phone?" circle
+    (`.fr-move`). **Phone to phone:** the old phone shows a QR / link
+    `APP_URL#M1<22-char secret>` (`MOVE_RE`, taken by `houseInviteIn` and
+    `takeHouseInvite`, so Join's scanner and opened links work); both use
+    a pairing room of the Worker (room and AES key from `girgir-move|` /
+    `girgir-move-key|` + secret; nothing new on the Worker). New phone
+    says `hi` {name, dev}; the old phone asks "Send to the new phone?"
+    (`askCard`), then sends the bundle in sealed `part`s of 9000
+    characters (`MOVE_PART`, the Worker keeps notes up to 16 KB; `again`
+    re-sends). The new phone shows what came (`moveConfirmIn`: name,
+    friends, groups, songs, sounds, settings) and on "Bring them over"
+    (`moveApply`) replaces settings, ADDS friends and groups (none lost),
+    adds pads and saved loops (IndexedDB), reloads, and welcomes "Welcome
+    back, Ann" (`girgir-moved` in sessionStorage). Then the old phone
+    offers "Remove here" (`moveForget`: groups and the group in use) so
+    two phones with the same member ids don't fight. The same member ids
+    and `girgir-ftag` travel, so friends see the same person; the ring
+    address (`girgir-push-token`) does not: friends get the new one at
+    the next link-up. `MOVE_SKIP` lists keys that stay per phone (push
+    token, log, updater, beta, native voice, last call…). **Backup file:**
+    the same bundle, locked with a passcode (PBKDF2-SHA256 310 000 rounds,
+    `passKey`, AES-GCM), `{girgir: 'backup', v, it, salt, iv, data}`,
+    named "GirGir backup YYYY-MM-DD.girgir"; the app saves it to
+    Downloads › GirGir (`SaverPlugin` kind `backup`, type
+    `application/x-girgir-backup`); iPhone shares it; a browser
+    downloads it. Open: pick the file, type the passcode (a wrong one asks
+    again). Tested (scratchpad `t/move.mjs`, a stand-in pairing room
+    `fakeRooms` in `t/harness.mjs`): friends, a group, name, a setting, a
+    song and a pad sound moved; same member id; no push token; the old
+    phone removed them; a backup with no readable names or keys, wrong
+    passcode refused, restored on a third phone; 360 px wide fits.
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.
