@@ -30,6 +30,7 @@ public class WakeService extends FirebaseMessagingService {
     static final String PREFS = "girgir_push";
     static final String CH_RING = "girgir_ring";
     static final String CH_PING = "girgir_ping";
+    static final String CH_MSG = "girgir_msg";
     static final int NOTE_BASE = 4200;
 
     @Override
@@ -63,14 +64,14 @@ public class WakeService extends FirebaseMessagingService {
         open.putExtra("push", true);
         PendingIntent pi = PendingIntent.getActivity(this, noteId, open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        NotificationCompat.Builder b = new NotificationCompat.Builder(this, ring ? CH_RING : CH_PING)
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, ring ? CH_RING : "msg".equals(k) ? CH_MSG : CH_PING)
             .setSmallIcon(getApplicationInfo().icon)
             .setContentTitle("GirGir")
             .setContentText(text)
             .setContentIntent(pi)
             .setAutoCancel(true)
             .setCategory(ring ? NotificationCompat.CATEGORY_CALL : NotificationCompat.CATEGORY_MESSAGE)
-            .setPriority(NotificationCompat.PRIORITY_HIGH);
+            .setPriority("msg".equals(k) ? NotificationCompat.PRIORITY_LOW : NotificationCompat.PRIORITY_HIGH);
         if (ring) b.setTimeoutAfter(30000);
         try { nm.notify(noteId, b.build()); } catch (SecurityException e) { /* notifications not allowed */ }
     }
@@ -94,6 +95,12 @@ public class WakeService extends FirebaseMessagingService {
         if (nm.getNotificationChannel(CH_PING) == null) {
             NotificationChannel ch = new NotificationChannel(CH_PING, "Pings and messages", NotificationManager.IMPORTANCE_DEFAULT);
             ch.setDescription("Pings and messages from friends while GirGir is closed");
+            nm.createNotificationChannel(ch);
+        }
+        if (nm.getNotificationChannel(CH_MSG) == null) {
+            /* Texts: quiet. No sound, no pop-up over what you are doing. */
+            NotificationChannel ch = new NotificationChannel(CH_MSG, "Texts", NotificationManager.IMPORTANCE_LOW);
+            ch.setDescription("Texts from friends: shown quietly, no sound");
             nm.createNotificationChannel(ch);
         }
     }

@@ -54,6 +54,8 @@ public class CallServicePlugin extends Plugin {
             || (Build.VERSION.SDK_INT >= 33 && m == AudioManager.MODE_CALL_REDIRECT);
         if (busy == phoneBusy) return;
         phoneBusy = busy;
+        /* A phone call that put a rung GirGir call on hold is over. */
+        if (!busy) CallLink.resume();
         JSObject r = new JSObject();
         r.put("active", busy);
         notifyListeners("phoneCall", r);

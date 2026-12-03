@@ -25,6 +25,22 @@ public class RingActivity extends Activity {
     private static WeakReference<RingActivity> current = new WeakReference<>(null);
     private String tag, id, at;
 
+    /**
+     * Answered with a headset, car or watch button while this screen is up:
+     * GirGir opens over the lock screen for the call (nobody can unlock a
+     * phone in a pocket). False when the ring screen is not up.
+     */
+    static boolean acceptNow() {
+        RingActivity a = current.get();
+        if (a == null || a.isFinishing()) return false;
+        a.runOnUiThread(() -> {
+            Ringer.stop(a);
+            a.startActivity(Ringer.openIntent(a, a.tag, a.id, a.at, true).putExtra("over_lock", true));
+            a.finish();
+        });
+        return true;
+    }
+
     static void closeAll() {
         RingActivity a = current.get();
         if (a != null) a.runOnUiThread(a::finish);

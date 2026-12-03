@@ -68,6 +68,17 @@
             android:name=".RingDecline"
             android:exported="false" />
 
+        <!-- GirGir calls in Android's calling system (CallLink): Bluetooth
+             headsets, the car and watches answer, decline and hang up. -->
+        <service
+            android:name=".CallLinkService"
+            android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.telecom.ConnectionService" />
+            </intent-filter>
+        </service>
+
         <!-- The wake-up to ring: Firebase delivers it here (WakeService). -->
         <service
             android:name=".WakeService"
@@ -116,6 +127,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- A friend's GirGir call rings full screen, like a phone call. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- GirGir's own calls in Android's calling system, for Bluetooth and
+         car buttons (a normal permission: no prompt). -->
+    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
     <!-- Updating itself from its GitHub releases (Android asks each time). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- The floating talk button over other apps (only once the person allows it). -->

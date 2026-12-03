@@ -129,6 +129,7 @@ public class CallService extends Service {
     @Override
     public void onTaskRemoved(Intent rootIntent) {
         // Swiped away from recents: the page and the call are gone.
+        CallLink.end(this, android.telecom.DisconnectCause.LOCAL);
         stopSelf();
         super.onTaskRemoved(rootIntent);
     }

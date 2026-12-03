@@ -120,7 +120,11 @@ Rules between them:
   Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
   run the name-clash check (Lessons), merge into main with `--no-ff`, push,
   then check `/releases/latest` and the live `version.json` files. Next
-  version: 1.07 / 0.54. Push the working branch BEFORE main, so its beta
+  version: 1.08 / 0.55. **PR #30 ("GirGir's own ringtones: Glow and Beacon")
+  was opened as 1.07 / 0.54 by a cloud session while 1.07 / 0.54 was being
+  released from the Mac; whoever merges it must update it from main and
+  renumber it to 1.08 / 0.55** (the rule below: whichever merges second
+  updates from main first). Push the working branch BEFORE main, so its beta
   gets the lower build number and beta phones move on to the release.
   The local working branch can lack a merge commit made on GitHub: fetch,
   then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
@@ -140,6 +144,195 @@ Rules between them:
   owner deciding); the effects equaliser (Effects mode has voices and
   strength only). The owner tests on real phones and sends screenshots,
   recordings and logs.
+- **Branch `missing-features` (3 December, not released; owner's order
+  5, 6, 4, 1, 2, 7, 3 of the "missing main features" list; the owner
+  stopped after 1: the live interpreter (2), live video (7) and iPhone
+  parity (3) come later):**
+  - **Bluetooth and car buttons (item 5; compiles, not yet on a phone).**
+    A call that rings (in or out) is also a call in Android's calling
+    system, as a self-managed app like WhatsApp (`CallLink`,
+    `CallLinkService` with one `Line` connection, `CallsPlugin` =
+    `Capacitor.Plugins.Calls`; permission `MANAGE_OWN_CALLS`, normal, no
+    prompt; Android 8+). Group links and walkie channels are not. The ring
+    stays GirGir's own (Ringer); Telecom only adds the buttons: headset,
+    car and watch answer / decline / hang up, the car shows the name, a
+    phone call puts it on hold (`onHold`; `CallServicePlugin`'s watcher
+    resumes it, `CallLink.resume`). `Ringer.show` → `CallLink.incoming`;
+    `Ringer.post(c, silent)` builds the ring notification (volume key =
+    `onSilence` → silent repost). Answered by a button with GirGir off
+    screen: `RingActivity.acceptNow()` if the ring screen is up, else
+    `Ringer.answerFromButton` (start MainActivity, plus a silent
+    full-screen "Tap to talk" card, removed on `onResume`); either way
+    `over_lock` makes MainActivity show over the lock screen for that call
+    only (`MainActivity.overLock`, cleared when the `Line` ends). Timers:
+    ringing 30 s → missed, dialing 35 s, answered but the page never
+    confirmed 45 s → ended. A rung call plays out loud unless a headset is
+    on or Sound's choice is the earpiece (`routeOnce`, `setAudioRoute`).
+    Page: `window.girgirCalls` {incoming, outgoing, active, end} (native.js);
+    `callFriend` → outgoing, `ringOutEnd` → active / end, the "is calling"
+    card → incoming, `girgir:callkey` {k: answer|decline, id} resolves it
+    (`ringIn.byKey`), `hangup` → `girgirEndCall`. Channel down ends it
+    unless an answer is switching calls (`answerFree`). Settings → 🚗
+    Bluetooth and car buttons (`#togCarKeys`, SharedPreferences
+    `girgir_calls` "on", default on). Tested in Chrome with a stand-in
+    `girgirCalls` (scratchpad `t/ring.mjs`): incoming, headset answer and
+    decline, other ids ignored, caller cancel = missed, outgoing, end. To
+    check on a phone: the car and headset really see the call, Telecom's
+    route vs. AudioRoute's, the over-lock-screen answer, and the ringtone
+    while Telecom holds the ring.
+  - **Move to a new phone, and a backup file (item 6; Internet page;
+    tested in Chrome, not yet on phones).** Settings → 📲 "Move to a new
+    phone · Backup" (`#btnMove`, `moveOpen`, card `#moveSheet`): Send to a
+    new phone · Bring from my old phone · Save a backup file · Open a
+    backup file. An empty start screen shows a "📥 Old phone?" circle
+    (`.fr-move`). **Phone to phone:** the old phone shows a QR / link
+    `APP_URL#M1<22-char secret>` (`MOVE_RE`, taken by `houseInviteIn` and
+    `takeHouseInvite`, so Join's scanner and opened links work); both use
+    a pairing room of the Worker (room and AES key from `girgir-move|` /
+    `girgir-move-key|` + secret; nothing new on the Worker). New phone
+    says `hi` {name, dev}; the old phone asks "Send to the new phone?"
+    (`askCard`), then sends the bundle in sealed `part`s of 9000
+    characters (`MOVE_PART`, the Worker keeps notes up to 16 KB; `again`
+    re-sends). The new phone shows what came (`moveConfirmIn`: name,
+    friends, groups, songs, sounds, settings) and on "Bring them over"
+    (`moveApply`) replaces settings, ADDS friends and groups (none lost),
+    adds pads and saved loops (IndexedDB), reloads, and welcomes "Welcome
+    back, Ann" (`girgir-moved` in sessionStorage). Then the old phone
+    offers "Remove here" (`moveForget`: groups and the group in use) so
+    two phones with the same member ids don't fight. The same member ids
+    and `girgir-ftag` travel, so friends see the same person; the ring
+    address (`girgir-push-token`) does not: friends get the new one at
+    the next link-up. `MOVE_SKIP` lists keys that stay per phone (push
+    token, log, updater, beta, native voice, last call…). **Backup file:**
+    the same bundle, locked with a passcode (PBKDF2-SHA256 310 000 rounds,
+    `passKey`, AES-GCM), `{girgir: 'backup', v, it, salt, iv, data}`,
+    named "GirGir backup YYYY-MM-DD.girgir"; the app saves it to
+    Downloads › GirGir (`SaverPlugin` kind `backup`, type
+    `application/x-girgir-backup`); iPhone shares it; a browser
+    downloads it. Open: pick the file, type the passcode (a wrong one asks
+    again). Tested (scratchpad `t/move.mjs`, a stand-in pairing room
+    `fakeRooms` in `t/harness.mjs`): friends, a group, name, a setting, a
+    song and a pad sound moved; same member id; no push token; the old
+    phone removed them; a backup with no readable names or keys, wrong
+    passcode refused, restored on a third phone; 360 px wide fits.
+  - **Call history (item 4; Internet page; tested in Chrome).** A 📞
+    Calls key in the start screen's tools row (`#btnCalls`, between Morse
+    and Settings; four keys fit at 320 px) opens `#callsSheet`
+    (`callsOpen`, `callsPaint`): All · Missed chips, one row per call
+    (the friend's circle or the group's picture, name, ↙ / ↗ / 🔗 with
+    Answered / Called / Linked · length, Missed in red, Declined, No
+    answer, Cancelled, Couldn't talk, then when: "5 min ago", "14:05",
+    "Yesterday", a weekday, a date), 📞 to call back (a saved friend or
+    group; an invite's row says Rejoin while its link works), the same
+    result from the same person in a row shown once as "Ann (2)",
+    "🗑 Clear the list" (two taps). Missed calls not yet seen: a red count
+    on the Calls key (`callsBadge`) and on the friend's circle
+    (`.fr-miss`); opening Calls or calling them back clears it
+    (`callsSeenFor`). Kept in `girgir5g-calls` (in `KEEP_KEYS`; 100
+    calls, 90 days; it moves with Move to a new phone). Recorded by
+    `callRing` (rings that did not become a call: `ringOutEnd`, the
+    decline, the caller's cancel, a ring over 30 s old) and `callTalk`
+    (from `girgir:linked` on to `girgir:channel` down; `callDir` 'out'
+    from `callFriend`, 'in' from `answerCall`, else 'link'; the length
+    counts only the time someone was linked; groups keep who was there,
+    `with`). Rings missed or declined while GirGir was closed are noted
+    by the app (`Ringer.logCall` in SharedPreferences `girgir_push`
+    "call_log", from `missed()`, `decline()` and the call's 32 s timer,
+    `Ringer.timedOut`) and taken by the page with `Push.calls()` /
+    `girgirPush.calls()` at start and on coming back on screen; the same
+    ring id is listed once. Note: after the caller hangs up, the friend's
+    phone stays waiting on the link (as before), so its row lands when it
+    hangs up too. Tested (scratchpad `t/calls.mjs`, a stand-in local
+    network and /ring, `fakeNet` in `t/harness.mjs`): declined, cancelled
+    (missed with the badge and the circle's 1), answered with lengths on
+    both phones, a missed call from the app listed once, the card's rows,
+    filter, call back, Back, Clear; no overflow at 360, no scrolling at
+    320 × 568.
+  - **Texts with friends, in a call or not (item 1; Internet page;
+    tested in Chrome).** One thread per friend (1-on-1 only; groups later),
+    kept in `girgir5g-dm` {key: {m: [{id, at, me, s, st}], rd}} (400 a
+    friend; texts over 30 days: a slim card asks once "Tidy up / Keep all",
+    ignored = tidy, kept in `girgir5g-dmkeep` '30' / 'all'). **Opening a
+    thread never links the voice** (owner): hold a friend's circle → Text,
+    an inbox row, "💬 Leave a text" on the No answer card, or a tapped
+    message notification opens `#dmSheet` (`dmOpen`, full screen, sized
+    to `visualViewport` so the keyboard never covers the box; ← and Back
+    close it). Talking takes **"Slide to call Bob"** (`dmSlideBind`: 85 %
+    of the track; a tap or half a slide does nothing), or "🎧 Back to the
+    call" when already linked. Ticks: 🕒 waiting, ✓ sent, ✓✓ delivered,
+    teal ✓✓ read. Inbox: rows under the friends' circles (`#dmInbox`,
+    `dmInboxPaint`, `listFold` 3), unread count; a teal count on the
+    friend's circle (`.fr-unread`; missed calls are the red one, top
+    left). **How a text travels** (`dmSend`): in a call with them, over
+    the call (`txt` now carries `id`, `at`; the call's Text chat and the
+    thread are one, `dmFromCall`, nothing twice); not in a call, when BOTH
+    have Settings → Texts → "💬 Texts when not in a call" on
+    (`girgir5g-dmaway`, off until asked: `dmAskOnce`, a slim card the
+    first time a friend is added, or 9 s after opening for someone who
+    already has friends; ignored = off; the friend's choice
+    travels in `here` as `dm`, kept as `g.dm`): a sealed note in the
+    friend link's room on the Worker, addressed to the friend's **text
+    box** (`dmBox`: 12 hex of SHA-256 `girgir-dm|key|member`, so the
+    call's own offers to their member id never replace it; this phone
+    joins the room as its own text box, never as its member id), holding
+    every text not yet confirmed (`dmNoteFor`, up to 9000 characters),
+    which of theirs this phone has (`got`, ids) and has read (`rd`), plus
+    a wake-up (`wakeSend(g, 'msg', id, b)`, the text sealed inside when
+    under 2 KB). The other phone takes it from the wake-up or the room
+    (`dmSync`, `dmNote`) and confirms; it looks in every friend's room
+    on opening and coming back on screen (`dmSweep`, at most every 5
+    min, 4 at a time); an open thread keeps its room open (live texting).
+    Otherwise the text waits (🕒) and goes over the next call
+    (`dmFlushCall` on `girgir:linked`). The Worker keeps a note a day
+    (its rooms forget after a day): a phone off for longer, with no
+    wake-up, misses it. Settings → Texts also has Keep texts (30 days /
+    Always) and "📤 Save my texts as a file" (`dmExport`, a .txt through
+    `backupWrite(blob, name, 'text/plain')`; SaverPlugin takes text/plain
+    into Downloads › GirGir). `native.js` hands an opened message on the
+    No internet page to the Internet page. Tested (scratchpad `t/dm.mjs`,
+    stand-in Worker rooms `fakeRooms` now with `/house/`, `fakeNet` with
+    wake-up bodies): a text by wake-up (sealed, ✓✓), by the room alone,
+    read ticks, a live reply with a link, tap / half slide do nothing, a
+    full slide calls, Bob off → waits → went over the call once, call
+    chat in both threads once, Leave a text, Back, the ask card and the
+    Settings switch, the thread at 360 × 690 and 320 × 568, the file.
+    **Owner's answers (3 December):** texts outside a call are ON by
+    default (`dmAway()` is true unless `girgir5g-dmaway` is '0'; no ask
+    card any more), with very gentle alerts: texts use their own
+    Android channel `girgir_msg` (low importance: no sound, no pop-up)
+    and a light 8 ms buzz and a toast in the app. Photos and voice notes
+    in texts: wanted, built later (not yet). The Worker's one-day note
+    keeping may go to 7 days later (a cloud-session deploy; after that
+    the sender's phone re-posts any text still unconfirmed). A
+    **monthly backup reminder** (`backupRemind`, `girgir5g-backupat`): a
+    slim card "Save a backup?" (Save / Later) 30 days after the last
+    backup (the first start only sets the date), only with friends or
+    groups, never in a call.
+    **Photos and voice notes in texts (built, tested `t/dm2.mjs`):** 📷
+    and 🎙️ beside the thread's box. They travel over a call (the Share
+    pipeline, full quality; the room's notes are too small for pictures);
+    outside a call one waits (🕒 "goes in your next call") and is sent when
+    the two next link up (`dmFlushMedia` from `dmFlushCall`). Entries
+    {id, at, me, k: photo|voice|video, n, mime, size, st, uri, where}; the
+    files (photos and voice notes up to 25 MB) live in IndexedDB
+    `girgir-dmfiles` (store `f`) so they open again (Open / ▶); a received
+    photo or video is still saved in the Gallery (`dmMediaSaved` keeps its
+    uri). Anything sent or received in a friend call through Share also
+    lands in the thread (`sendMedia(blob, name, dm)`, `dmMediaOut`,
+    `dmMediaIn`). The voice note is the plain voice, up to a minute, tap
+    the microphone again to stop (`dmRecToggle`, holds the mic with the
+    `micTesting` flag like the mic test; it is let go after).
+    **3 days:** the Worker's group and friend rooms now keep notes 3 days
+    (`HOUSE_TTL_MS`; pairing rooms stay 1 day) — **needs a deploy from a
+    cloud session**. A text or photo still unconfirmed after 3 days
+    (`DM_FAIL_MS`, counted from the last send) becomes ⚠️ "Did not reach"
+    (`dmExpire`, on opening, at each sweep and 6 s after start): the sender
+    gets one slim card "Did not reach Bob · Send again / OK" and the
+    message shows "Send again" (`dmResend`). Before it expires, a sender's
+    phone re-posts any unconfirmed text whenever it syncs.
+    To check on phones: the wake-up's notification ("Message from Bob")
+    and tapping it, the keyboard with the thread, sweeping with many
+    friends.
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.
@@ -557,9 +750,9 @@ Rules between them:
     list: `fusenOpen(set, btn)`, `fzSet`, `fusenBind(btn, 'share', tap)`
     (the list is looked up when held: `FUSEN_SHARE` / `FUSEN` are defined
     below `bindClean`, so passing them at bind time gave undefined). Hold
-    Share: INVITE · PHOTO (pick / take) · VIDEO (pick / record) · PLACE ·
-    VOICE NOTE, each a page of big `.fz-go` buttons (a tap on Share = the
-    Share sheet). A held finger picks the tab level with it (`(innerHeight -
+    Share: TEXTS · FRIENDS · GROUPS · INVITE · PHOTO (pick / take) · VIDEO
+    (pick / record) · PLACE · VOICE NOTE, each a page of big `.fz-go` buttons
+    (a tap on Share = the Share sheet). A held finger picks the tab level with it (`(innerHeight -
     y - fusenBase()) / 42`), not by distance slid. Music pad (`#musicPad`):
     drawn as the instrument by `data-kind` (piano keys with black keys,
     guitar strings on a fretboard, marimba bars, trumpet valves, a drum kit
@@ -567,6 +760,44 @@ Rules between them:
     on the left (row-reverse) or at the bottom; each strike re-runs `.hit`
     (string shake, bar bounce, cymbal wobble, bell swing) with a `.mp-spark`
     inside the pad; sliding onto the next zone plays it (strum, glissando).
+  - **TEXTS is the first Share tab (owner, 3 December; not released).** Hold
+    Share during a call → TEXTS, the tab nearest the bar, lists up to six
+    friends with a thread, newest first, each `💬 Name · N new` opening
+    `dmOpen(key)` over the call; with friends but no threads it lists them
+    under NO TEXTS YET, with no friends at all one "Add a friend" button.
+    Internet mode only — `app.js` has no DMs, so the tab is not in
+    `FUSEN_SHARE` there. **The fusen is bound only to `#cdShare` on the call
+    bar, so every tab in it is reachable during a call and nowhere else.**
+  - **FRIENDS and GROUPS tabs, and holding a call (owner, 3 December; not
+    released).** Share → FRIENDS (or GROUPS) lists up to eight, last used
+    first (a friend's row carries its unread count); a tap opens that
+    person's or group's card in the same page (`fzWho`, redrawn through
+    `fusenBody`'s `again`): the name, then one line of what is known of them
+    (In this call / Can be rung / "Link once to enable ringing", a group's
+    number of people, unread texts, and the last call from `callsLoad` as
+    `callLine` + `callWhen`), then 💬 Text (friends only: `dmOpen`) · 🔔 Ping
+    (`pingFriend`; a group pings everyone) · 📞 Call (`callSwitch`) · ←
+    Everyone.
+    **The owner heard how the hold works and kept it ("it's nice trick"):**
+    it is deliberate, not a stand-in. Do not quietly drop it, and do not
+    rebuild it as a real two-link hold unless the owner asks.
+    **`callSwitch(key)` is the one way to ring someone from inside a call.**
+    Not in a call, or already linked to them, it does what it always did.
+    Otherwise a slim `timedCard` (12 s, default: stay) asks ⏸️ Hold <current>
+    · 📞 End and call · Stay here. **A phone holds one link at a time, so
+    "hold" is not a real hold:** it drops the link like any other switch and
+    only remembers where to go back to (`heldCall` {key, name}, a `var` for
+    this session), which shows as "↩️ Back to <name>" at the top of FRIENDS
+    and GROUPS and relinks with `groupUse`. `groupUse` clears the hold when
+    that call is linked again by any route. A one-off invite call cannot be
+    held (nothing saved to relink), so its card offers only End and call.
+    If the second call is ended outright, the held group is still in the
+    start screen's groups list — no dead end. A true two-link hold would
+    need two channels at once: `channelUp`, `house`, `pair`, `profiles` and
+    `hubWire` all assume one.
+    Reach: eight tabs is 336 px of thumb travel above the bar
+    (`fusenBase() + i * 42`) — it fits down to 320 × 568, but watch on a
+    phone whether the top tabs are comfortable.
   - **Clap is a body beat (owner: "more creative"; not released).** The six
     clap notes are six sounds, low to high: n0 STOMP 🦶 (deep drop, shakes
     the pad: `.quake`), n1 THUMP ✊, n2 PAT 🦵 (knee slap), n3 YEAH 🙌 (a
@@ -592,8 +823,86 @@ Rules between them:
     (`s`), so the others hear the same key; with the pedal down a key's
     `noteoff` waits for the pedal. Tested with two phones: D minor +1 sent
     s 14 and Bob played it; pedal held / locked / lifted, noteoff on lift.
-    Next instruments (owner to pick): guitar tuning / capo / strum
-    direction, drum kit choice, marimba mallets, trumpet mute.
+    **Guitar (owner, 3 December; branch `guitar-tuning`, built in its own
+    worktree while the Music session releases 1.06 / 0.53):** `#guitarRow`
+    under the strings: 🎚️ (`guitarTuneOpen`, `.mp-tune.gt`) and chord
+    buttons (`#guitarChords`: G C D Em Am F E A Dm Open; a tap picks the
+    chord and strums it, `guitarStrum`). PLAY Chords (default; each string
+    plays the chord shape's fret, `GT_CHORDS`, × strings are silent and
+    dimmed, `.dead`) or Notes (key and scale like the piano). TUNING
+    Standard / Drop D / Open G / Open D / DADGAD (`GT_TUNINGS`, open strings
+    as MIDI), CAPO 0-7, ✋ Palm mute (short damped notes, `opt.mute` in
+    `heldNote` and the pluck, sent as `pm`). `guitarSemi(n)` gives semitones
+    from E3 (MIDI 52); `instSemi(kind, n)` is the one place pads get exact
+    pitches (piano, guitar; undefined = the old notes). Strings show note
+    names at the left. Kept in `girgir-guitar-tune` (`SHARED_KEEP_KEYS`).
+    Tested with two phones: C strummed × C E G C E and Bob got the same;
+    Open G + capo 2 + mute reached Bob muted; Notes in C with capo 2 = D.
+    Next (owner to pick): drum kit choice, marimba mallets, trumpet mute.
+  - **One touch system for instruments and the game pad (owner, 3
+    December: multitouch, haptics, touch intensity, long taps, swipes; on
+    branch `guitar-tuning`).** `padTouch(el, {down, move, long, up})`
+    follows each finger on its own (pointer capture): `p` has x/y, dx/dy,
+    moved, speed, `vel` and `long` (380 ms still); `up` gets a flick
+    direction (36 px in 320 ms) or cancelled. `touchForce(e)`: real
+    `pressure` where the screen gives one (not 0 / 0.5 / 1), else the
+    contact patch (`width × height`) against this phone's running average;
+    0.45-1.3, 1 = normal. `touchBuzz(vel)`: a tap you feel, longer for
+    harder hits, scaled by the Vibration setting (off = none).
+    - Music pad: every finger plays (chords, two-hand drums), loudness by
+      `vel` (sent as `v`, receivers play it), a slide onto the next zone
+      plays it with the slide's speed; on a held guitar string a slide
+      along it bends up to +2 semitones, on a trumpet valve up/down bends
+      −2..+1 (`padBend`, `heldNote`'s `bend` via detune, sent as `nbend`,
+      at most every 60 ms, in `RELAY_TYPES`). Ping pad: `vel` too.
+    - Games: BUZZ fires on any finger's press (felt harder). Answers: press
+      one (felt), slide to another to change your mind, let go to answer;
+      or flick from where you pressed toward an answer (2 × 2 directions).
+      Keyboard Enter still works (`e.detail === 0`).
+    - Tested (CDP touch with `force`): two fingers held two piano keys;
+      force 0.2 → v 0.64, 0.95 → v 1.3, buzzes 10 and 17 ms; a guitar bend
+      reached Bob in 8 steps to +2; slide 0→3 answered 3, a flick right
+      from 0 answered 1, a tap answered; BUZZ won.
+    - Owner's answers (3 December): strength range wider (0.25 whisper to
+      1.5 hard); Settings → 💪 Touch strength (`#togTouchStrength`,
+      `girgir-touch-strength`, ON by default; off = every note 1); 📳 Feel
+      TALK and the Morse key (`#togFeelKeys`, `girgir-feel-keys`, OFF by
+      default: TALK buzzes 22 ms when talking starts and 8-60-8 when it
+      stops; the Morse key buzzes while held, stopped in `keyToneOff`).
+      Piano stays realistic (no bend); no hold-to-lock on game answers.
+  - **The metronome, controllable (owner, 3 December; branch `metronome`,
+    not released).** On the Loop card: the BPM chip, tap = the next usual
+    speed up (`LOOP_BPMS.find(b => b > bpm)`), drag sideways = any speed
+    40-200 (4 px a BPM, a buzz every 5; sent on letting go), hold = the
+    metronome card (`metroOpen`, `.lp-metrocard`, a `holdPanel`). 🔔
+    (`.lp-metro-btn`): tap = clicking all the time (`metroOn`: while the
+    loop plays, records, or alone; the scheduler runs for it too:
+    `loopTick`'s `playing` and `loopTimerSet` include `metroOn`), hold = the
+    card. Card: SPEED − / + and 🥁 Tap (`metroTap`, average of the last
+    taps within 2 s), BEATS per bar 2 3 4 6 (the loud click; the count-in
+    stays 4), LOUDNESS (`metroGain`, 0-100, 60 = the old level), ✓ While
+    recording (off: a take clicks only its count of 4), 🔔 All the time /
+    ■ Stop. `metroClickAt(tt, j)` decides each beat; `loopBpmSet(nb, send)`
+    changes speed keeping the beat. Speed is shared (the loop's `bpm`);
+    clicks are this phone's only. `girgir-metro` {vol, bar, rec} in
+    `SHARED_KEEP_KEYS`; `metroOn` stops at the end of a call. Under 380 px
+    wide the chips row tightens. Tested with two phones: tap 96→112, drag
+    → 90 reached Bob on letting go, tap tempo 500 ms → 120, 3/4 clicks
+    AbbAbbA, a take with recording clicks off clicked only the count-in.
+    **Owner's answers:** beats per bar are shared like the speed (`bar` in
+    the loop message, `loopS.bar`; `metroBar()` = the shared value, else
+    this phone's last pick), so everyone's loud click lands together. No
+    flash: the loop's ribbon is the beat light, with stronger bar lines
+    every `bar` beats (`--bs` on `.lp-lanes`) and the playhead running
+    whenever the 🔔 is on, even with no loop. The 🔔 still starts off each
+    call. Drag speed is fine. Not released yet (owner).
+    **With the 2 / 4 bar loops (merged 3 December):** `loopS.bars` is the
+    loop's length (2 or 4 bars, 8 or 16 beats, `loopBeats()`), `loopS.bar`
+    the beats per bar; both travel in the loop message. Chips: BPM · BARS ·
+    🔔 · Snap · 🥁 Beats (fit at 320 px). The bar lines are always the
+    ribbon's `::after` with `--bs` = `metroBar() / loopBeats()`; the 16-beat
+    strip only makes the faint beat lines denser. The metronome card opens
+    just under the chips (like the Beats list), set in `metroOpen`.
 - **Music: a loop, fun sounds and your own sounds (owner, 3 December;
   released in 1.06 / 0.53).** Mockup:
   https://claude.ai/artifact/Sp8PfeC3rZz6GyJ8NQqFsM . The calm Music screen
@@ -655,6 +964,51 @@ Rules between them:
     hands-free microphone; how far two phones drift apart over minutes (each
     has its own clock; a change realigns them); picking files in the app;
     iPhone (Mac).
+- **Music, the owner's answers (3 December; not released yet).** No iOS
+  rebuild for 1.06 (owner: "no"); the iPad stays on its older build.
+  - **2 or 4 bars** (owner: 4 now; longer loops later, in a paid pro mode,
+    not built): `loopS.bars`, `loopBeats()` (8 or 16) is the one place for
+    the loop's length; a layer keeps its own `n` (`loopLn`), and a 2-bar
+    layer plays twice in a 4-bar loop (its second time drawn fainter,
+    `.lp-dot.rep`). The chip `.lp-bars` ("4 over BARS") toggles; back to 2
+    is refused while a layer is 4 bars long, and both are refused during a
+    take. `loop` messages carry `bars` and a layer's `n: 16`; 1.06 phones
+    ignore them (they hear the first 2 bars). `LOOP_EV_MAX` 128 (a loop
+    message stays under 40 KB); `snd` takes up to 64 pieces (4 bars of voice
+    at 40 BPM).
+  - **"Still looping?"** (owner: ask after a while, stop if nobody
+    answers): `loopAt` is the last change on any phone; after 5 minutes
+    (`LOOP_ASK_MS`) the phone that changed it last shows a slim timed card
+    (`loopAskCheck`, from `loopTick`): 🔁 Keep going (a `loopSend`, which
+    resets every phone) / ⏹ Stop; nothing in 12 s = stop for everyone. The
+    other phones ask only 90 s later (the last changer may have left). Any
+    change from another phone closes the card (`loopAskClose`). Note: a
+    newer timed card replacing it counts as no answer.
+  - **Saved loops** (owner: yes): 🥁 Beats opens the list under the chips
+    (so the chip closes it; it ends inside the Music area and scrolls
+    inside): 📖 Songs · 💾 Save loop on top (Songs moved here from the chip
+    row, which was full at 320 px), YOUR LOOPS (tap = plays it for everyone,
+    ✕ twice to delete), then READY BEATS. Kept in IndexedDB `girgir-sounds`
+    **version 2**, new store `loops` (`loopSavedLoad`, `loopSaveTap`,
+    `loopLoad`, `loopDelTap`, `loopListPaint`), up to 30, named Loop N, with
+    the sounds a voice layer or a pad needs (`snd`), so it comes back whole
+    in any call. A build that opens the database as version 1 now fails to
+    read the pads on that phone (only matters going back to an older test
+    build).
+  - **Keep a friend's sound** (owner: why not): `musPush` sends a pad's
+    name and the sender's name with the first piece (`nm`, `by`); received
+    named sounds are "gifts" (`mineGifts`) until kept. The pad's card shows
+    "🎁 Keep a sound from this call" chips (`mineKeepGift`: the pad takes
+    the sound, saved like your own); empty pads say "🎁 add" and the Mine
+    tips line says who shared what.
+  - Tested in Chrome with two phones (`three.mjs` in the scratchpad): 4 bars
+    reached Bob, a ready beat played its 2-bar layers twice (66 of 66 notes
+    in a round), Bob's 4-bar fun layer landed on beats 1, 5, 9, 13 and
+    reached Ann, back to 2 refused, Save / Already saved / load (Bob
+    followed), Still looping (Ann asks at 5 min, Bob only at 6.5, Ann's Keep
+    closed Bob's card, no answer stopped both), Bob kept Ann's Beep, saved
+    loops and kept pads survive a restart; no overflow at 412, 360, 320
+    wide. The earlier Music test and the No internet page still pass.
 - **New call bar and channel band (owner, 2 December; the prototype, now built as steps 1-4 above):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by
@@ -684,8 +1038,16 @@ Rules between them:
 - **Released 1.04 / 0.51 (2 December, build 108, `android-1.04-5g0.51-108`; main 301bbae).**
 - **Released 1.05 / 0.52 (2 December, build 110, `android-1.05-5g0.52-110`; main 4f177fb).**
 - **Released 1.06 / 0.53 (3 December, build 114, `android-1.06-5g0.53-114`; main 7a0bdea).**
-- **Version now 1.06 / 0.53** (`APP_VERSION` 106 / 53, `version.json`,
-  caches `girgir-v106` / `girgir5g-v53`): 1.06 = Music's loop, fun sounds
+- **Version now 1.07 / 0.54** (`APP_VERSION` 107 / 54, `version.json`,
+  caches `girgir-v107` / `girgir5g-v54`): 1.07 = everything on
+  `missing-features` — Bluetooth and car buttons, Move to a new phone and
+  the locked backup file, call history, texts with friends in a call or not
+  (with photos and voice notes), the controllable metronome with 2 or 4 bar
+  loops and saved loops, guitar tuning, one touch system for the pads, and
+  the Share menu's people tabs (TEXTS · FRIENDS · GROUPS with hold-or-end).
+  **Most of 1.07 has never run on a real phone** (each entry above says so):
+  it went out as a full release on the owner's word, so the first reports
+  from the family are the real test. 1.06 = Music's loop, fun sounds
   and your own pads, and everything built after 1.05 (tap a friend to call,
   groups ring, shortcuts, invites open in the app, the half-ring dial,
   Settings and Share as hold menus, effects under Call, piano tuning and

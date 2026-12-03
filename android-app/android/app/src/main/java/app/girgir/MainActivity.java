@@ -1,5 +1,6 @@
 package app.girgir;
 
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.os.Build;
@@ -8,9 +9,46 @@ import android.view.KeyEvent;
 import android.view.Window;
 import android.webkit.WebView;
 import java.io.File;
+import java.lang.ref.WeakReference;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private static WeakReference<MainActivity> me = new WeakReference<>(null);
+
+    /**
+     * A GirGir call answered with a Bluetooth headset, the car or a watch
+     * while the phone was locked: GirGir shows over the lock screen for that
+     * call only, like a phone call's screen (CallLink ends it with the call).
+     */
+    static void overLock(boolean on) {
+        MainActivity a = me.get();
+        if (a != null) a.runOnUiThread(() -> a.setOverLock(on));
+    }
+
+    private void setOverLock(boolean on) {
+        if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(on);
+        else if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+        else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+    }
+
+    private void takeOverLock(Intent i) {
+        if (i != null && i.getBooleanExtra("over_lock", false) && CallLinkService.line != null) {
+            setOverLock(true);
+            i.removeExtra("over_lock");
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        takeOverLock(intent);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        Ringer.answeredShown(this);
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -23,10 +61,13 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SaverPlugin.class);
         registerPlugin(VoicePlugin.class);
         registerPlugin(PushPlugin.class);
+        registerPlugin(CallsPlugin.class);
         forgetOldPagesAfterUpdate();
         // Girgir draws its own black header: never a title bar above it.
         try { supportRequestWindowFeature(Window.FEATURE_NO_TITLE); } catch (Exception ignored) { }
         super.onCreate(savedInstanceState);
+        me = new WeakReference<>(this);
+        takeOverLock(getIntent());
         try { if (getSupportActionBar() != null) getSupportActionBar().hide(); } catch (Exception ignored) { }
         try { if (getActionBar() != null) getActionBar().hide(); } catch (Exception ignored) { }
     }

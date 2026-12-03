@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 106;
+const APP_VERSION = 107;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -31,7 +31,7 @@ const LAST_KEY = 'girgir-last';
    hold no call data. Without them every launch in this mode forgot them. */
 const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-full-call', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
-  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune'];
+  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-guitar-tune', 'girgir-touch-strength', 'girgir-feel-keys', 'girgir-metro'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
    this storage. Its keys start with this and are left alone. */
@@ -2078,14 +2078,14 @@ paintLefty();
     downAt = Date.now(); holding = false;
     clearTimeout(holdT);
     if (mode === 'open') return;
-    holdT = setTimeout(() => { holding = true; talkDown(); }, 180);
+    holdT = setTimeout(() => { holding = true; talkDown(); if (feelKeys()) buzz(22); }, 180);
   });
   const up = type => {
     clearTimeout(holdT);
     if (!downAt) return;
     const quick = Date.now() - downAt < 180 && !holding;
     downAt = 0;
-    if (holding) { holding = false; talkRelease(type); return; }
+    if (holding) { holding = false; talkRelease(type); if (feelKeys()) buzz([8, 60, 8]); return; }
     if (quick && type === 'pointerup') {
       buzz(12);
       setMode(mode === 'open' ? 'hold' : 'open');
@@ -2710,10 +2710,11 @@ function fusenBind(btn, which, tap) {
   nav.addEventListener('pointerup', up);
   nav.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
   /* Music pad extras (owner: off by default, a switch each). */
-  [['togPadShake', 'girgir-pad-shake', 'pad-shake'], ['togPadWords', 'girgir-pad-words', 'pad-bigwords']].forEach(([id, key, cls]) => {
-    const b = $(id), paint = () => { const v = prefGet(key, '0') === '1'; document.body.classList.toggle(cls, v); if (b) b.setAttribute('aria-pressed', String(v)); };
+  [['togPadShake', 'girgir-pad-shake', 'pad-shake'], ['togPadWords', 'girgir-pad-words', 'pad-bigwords'],
+   ['togTouchStrength', 'girgir-touch-strength', 'touch-strength', '1'], ['togFeelKeys', 'girgir-feel-keys', 'feel-keys']].forEach(([id, key, cls, def = '0']) => {
+    const b = $(id), paint = () => { const v = prefGet(key, def) === '1'; document.body.classList.toggle(cls, v); if (b) b.setAttribute('aria-pressed', String(v)); };
     paint();
-    if (b) b.onclick = () => { prefSet(key, prefGet(key, '0') === '1' ? '0' : '1'); paint(); };
+    if (b) b.onclick = () => { prefSet(key, prefGet(key, def) === '1' ? '0' : '1'); paint(); };
   });
   if ($('togFollow')) {
     $('togFollow').setAttribute('aria-pressed', String(followOn()));
@@ -2751,6 +2752,78 @@ function fusenBind(btn, which, tap) {
    Music: a pad of six notes (higher is higher) and the instruments.
    Effects: the voices and the strength of the chosen one. Games: the
    buzzer and the answers as one big square pad (CSS). */
+/* One touch system for the instruments and the game pad (owner, 3
+   December: multitouch, haptics, touch intensity, long taps and swipes in
+   every action pad). padTouch(el, {down, move, long, up}) follows each
+   finger on its own (pointer capture, so a slide off the element still
+   ends right); each gets p = {id, x, y, x0, y0, dx, dy, moved, speed (px
+   per ms), vel, fingers, long}. long fires after TOUCH_LONG_MS without
+   moving; up gets the swipe direction ('l' 'r' 'u' 'd') of a quick flick
+   (TOUCH_SWIPE_PX in under TOUCH_SWIPE_MS), and true when cancelled. */
+const TOUCH_LONG_MS = 380, TOUCH_SWIPE_PX = 36, TOUCH_SWIPE_MS = 320;
+var touchArea = 0;
+/* How hard a finger pressed, about 0.25 (a whisper) to 1.5 (hard), 1 normal
+   (Settings → Touch strength off: always 1):
+   the screen's pressure where it is real (not the 0 / 0.5 / 1 that most
+   touch screens report), else how flat the finger is against the glass
+   (a firmer press is a bigger contact patch), against this phone's own
+   running average. */
+function touchForce(e) {
+  const p = e.pressure;
+  if (prefGet('girgir-touch-strength', '1') !== '1') return 1;
+  if (e.pointerType !== 'mouse' && p > 0 && p !== 0.5 && p !== 1) return Math.max(0.25, Math.min(1.5, 0.2 + p * 1.4));
+  const a = (e.width || 0) * (e.height || 0);
+  if (e.pointerType === 'touch' && a > 2) {
+    const base = touchArea || a;
+    touchArea = base * 0.85 + a * 0.15;
+    return Math.max(0.25, Math.min(1.5, 1 + (a / base - 1) * 1.2));
+  }
+  return 1;
+}
+/* Settings → Feel TALK and the Morse key (owner: off by default). */
+function feelKeys() { return prefGet('girgir-feel-keys', '0') === '1'; }
+/* A tap you feel, stronger for a harder hit; follows the Vibration setting. */
+function touchBuzz(vel) {
+  const v = VIBES[pingVibe];
+  if (!v || !v.amp) return;
+  buzz(Math.max(3, Math.round((4 + (vel || 1) * 10) * v.amp / 200)));
+}
+function padTouch(el, h) {
+  const live = new Map();
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    e.preventDefault();
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+    const p = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, moved: 0, speed: 0, t0: Date.now(), tm: Date.now(), vel: touchForce(e), fingers: live.size + 1, long: false, type: e.pointerType };
+    live.set(e.pointerId, p);
+    p.lt = setTimeout(() => { if (live.get(p.id) === p && p.moved < 12) { p.long = true; if (h.long) h.long(p); } }, TOUCH_LONG_MS);
+    if (h.down) h.down(p, e);
+  });
+  el.addEventListener('pointermove', e => {
+    const p = live.get(e.pointerId);
+    if (!p) return;
+    const now = Date.now(), d = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+    p.speed = d / Math.max(8, now - p.tm);
+    p.tm = now; p.x = e.clientX; p.y = e.clientY;
+    p.dx = p.x - p.x0; p.dy = p.y - p.y0;
+    p.moved = Math.max(p.moved, Math.hypot(p.dx, p.dy));
+    if (h.move) h.move(p, e);
+  });
+  const end = e => {
+    const p = live.get(e.pointerId);
+    if (!p) return;
+    live.delete(e.pointerId);
+    clearTimeout(p.lt);
+    const cancelled = e.type !== 'pointerup';
+    let sw = null;
+    if (!cancelled && Math.hypot(p.dx, p.dy) >= TOUCH_SWIPE_PX && Date.now() - p.t0 <= TOUCH_SWIPE_MS)
+      sw = Math.abs(p.dx) > Math.abs(p.dy) ? (p.dx > 0 ? 'r' : 'l') : (p.dy > 0 ? 'd' : 'u');
+    if (h.up) h.up(p, sw, cancelled);
+  };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => el.addEventListener(t, end));
+  return live;
+}
 var chatQuery = '';
 (function bindModeScreens() {
   const find = $('chatFind'), q = $('chatQ'), head = $('chatHead');
@@ -2786,7 +2859,7 @@ var chatQuery = '';
       const pid = 'm' + e.pointerId;
       z.classList.add('down');
       z.classList.remove('hit'); void z.offsetWidth; z.classList.add('hit');
-      padStrike(pid, Number(z.dataset.n));
+      padStrike(pid, Number(z.dataset.n), undefined, undefined, e.vel);
       if (pingKind === 'clap' && z.dataset.n === '0') { pad.classList.remove('quake'); void pad.offsetWidth; pad.classList.add('quake'); }
       const r = pad.getBoundingClientRect();
       const s = document.createElement('span');
@@ -2796,34 +2869,37 @@ var chatQuery = '';
       pad.append(s);
       setTimeout(() => s.remove(), 600);
     };
-    pad.addEventListener('pointerdown', e => {
-      const z = e.target.closest && e.target.closest('i');
-      if (!z) return;
-      e.preventDefault();
-      try { pad.setPointerCapture(e.pointerId); } catch (err) {}
-      if (pingKind === 'ping') { setPingKind('piano'); musicInsts(); }
-      let cur = z;
-      strike(cur, e);
-      const move = ev => {
-        if (ev.pointerId !== e.pointerId) return;
-        const nz = zoneAt(ev.clientX, ev.clientY);
-        if (!nz || nz === cur) return;
-        cur.classList.remove('down');
-        padRelease('m' + e.pointerId);
-        cur = nz;
-        strike(cur, ev);
-      };
-      const off = ev => {
-        if (ev.pointerId !== e.pointerId) return;
-        cur.classList.remove('down');
-        padRelease('m' + e.pointerId);
-        pad.removeEventListener('pointermove', move);
-        pad.removeEventListener('pointerup', off);
-        pad.removeEventListener('pointercancel', off);
-      };
-      pad.addEventListener('pointermove', move);
-      pad.addEventListener('pointerup', off);
-      pad.addEventListener('pointercancel', off);
+    /* Every finger on its own (chords, two-hand drums), as hard as it
+       pressed (padTouch), sliding onto the next zone plays it; on a held
+       guitar string a slide along it bends the note up, on a trumpet valve
+       up or down bends it (the real moves). */
+    padTouch(pad, {
+      down(p) {
+        const z = zoneAt(p.x, p.y);
+        if (!z) return;
+        if (pingKind === 'ping') { setPingKind('piano'); musicInsts(); }
+        p.z = z; p.bx = p.x; p.by = p.y;
+        strike(z, { pointerId: p.id, clientX: p.x, clientY: p.y, vel: p.vel });
+      },
+      move(p) {
+        if (!p.z) return;
+        const nz = zoneAt(p.x, p.y);
+        if (nz && nz !== p.z) {
+          p.z.classList.remove('down');
+          padRelease('m' + p.id);
+          p.z = nz; p.bx = p.x; p.by = p.y;
+          strike(nz, { pointerId: p.id, clientX: p.x, clientY: p.y, vel: Math.min(1.25, 0.7 + p.speed * 0.35) });
+          return;
+        }
+        if (pingKind === 'guitar') padBend('m' + p.id, Math.min(2, Math.abs(p.x - p.bx) / 45));
+        else if (pingKind === 'trumpet') padBend('m' + p.id, Math.max(-2, Math.min(1, (p.by - p.y) / 45)));
+      },
+      long(p) { if (p.z) touchBuzz(0.3); },
+      up(p) {
+        if (!p.z) return;
+        p.z.classList.remove('down');
+        padRelease('m' + p.id);
+      }
     });
   }
   setTimeout(musicInsts, 0); /* PING_KINDS is defined further down */
@@ -2862,7 +2938,12 @@ function pianoPaint() {
   const p = pianoTuneGet();
   const say = $('pianoTuneSay');
   if (say) say.textContent = NOTE_NAMES[p.key] + ' ' + PIANO_SCALES[p.scale].name + (p.oct ? (p.oct > 0 ? ' +1' : ' \u22121') : '');
-  document.querySelectorAll('#musicPad > i').forEach(z => { z.dataset.note = NOTE_NAMES[(pianoSemi(Number(z.dataset.n)) % 12 + 12) % 12]; });
+  document.querySelectorAll('#musicPad > i').forEach(z => {
+    const s = instSemi(pingKind, Number(z.dataset.n));
+    z.dataset.note = s === null ? '\u00d7' : s === undefined ? '' : NOTE_NAMES[((s + (pingKind === 'guitar' ? 4 : 0)) % 12 + 12) % 12];
+    z.classList.toggle('dead', s === null);
+  });
+  if (typeof guitarPaint === 'function') guitarPaint();
   const pd = $('pianoPedal'), ps = $('pianoPedalSay');
   if (pd) { pd.setAttribute('aria-pressed', String(pianoPedal)); pd.classList.toggle('locked', pedalLocked); }
   if (ps) ps.textContent = pedalLocked ? 'locked \u00b7 tap to lift' : 'hold \u00b7 tap to lock';
@@ -2942,6 +3023,144 @@ function pianoTuneOpen() {
     pd.addEventListener('pointercancel', up);
   }
 })();
+/* Guitar tuning (owner, 3 December, after the piano). CHORDS (default):
+   the six strings are a real chord shape (frets on the strings, low E at
+   the bottom); tap a chord to strum it, slide across the strings to strum
+   by hand; a × string is not played, as on a real guitar. The shape sits
+   on the chosen TUNING (Standard, Drop D, Open G, Open D, DADGAD), so an
+   open tuning changes how the chords ring, as it does for a player. NOTES:
+   key and scale like the piano. CAPO raises everything 0-7 frets; PALM
+   MUTE makes short, damped notes (sent as `pm`). Pitches are semitones
+   from the guitar's base, E3 (MIDI 52). */
+const GT_TUNINGS = {
+  std: { name: 'Standard', open: [40, 45, 50, 55, 59, 64] },
+  dropd: { name: 'Drop D', open: [38, 45, 50, 55, 59, 64] },
+  openg: { name: 'Open G', open: [38, 43, 50, 55, 59, 62] },
+  opend: { name: 'Open D', open: [38, 45, 50, 54, 57, 62] },
+  dadgad: { name: 'DADGAD', open: [38, 45, 50, 55, 57, 62] }
+};
+const GT_CHORDS = {
+  G: [3, 2, 0, 0, 0, 3], C: [null, 3, 2, 0, 1, 0], D: [null, null, 0, 2, 3, 2], Em: [0, 2, 2, 0, 0, 0],
+  Am: [null, 0, 2, 2, 1, 0], F: [1, 3, 3, 2, 1, 1], E: [0, 2, 2, 1, 0, 0], A: [null, 0, 2, 2, 2, 0],
+  Dm: [null, null, 0, 2, 3, 1], Open: [0, 0, 0, 0, 0, 0]
+};
+var guitarTune = null;
+function guitarTuneGet() {
+  if (guitarTune) return guitarTune;
+  let v = {};
+  try { v = JSON.parse(prefGet('girgir-guitar-tune', '{}')) || {}; } catch (e) {}
+  guitarTune = {
+    mode: v.mode === 'notes' ? 'notes' : 'chords',
+    chord: GT_CHORDS[v.chord] ? v.chord : 'G',
+    tuning: GT_TUNINGS[v.tuning] ? v.tuning : 'std',
+    capo: Math.max(0, Math.min(7, v.capo | 0)),
+    key: Math.max(0, Math.min(11, v.key | 0)),
+    scale: PIANO_SCALES[v.scale] ? v.scale : 'penta',
+    mute: !!v.mute
+  };
+  return guitarTune;
+}
+function guitarSave() { prefSet('girgir-guitar-tune', JSON.stringify(guitarTuneGet())); }
+/* Semitones from E3 for string n (0 = low E), or null for a string the
+   chord does not play. */
+function guitarSemi(n) {
+  const g = guitarTuneGet();
+  n = Math.max(0, Math.min(5, n | 0));
+  if (g.mode === 'notes') return g.key - 4 + g.capo + PIANO_SCALES[g.scale].steps[n];
+  const fr = GT_CHORDS[g.chord][n];
+  return fr === null ? null : GT_TUNINGS[g.tuning].open[n] + fr + g.capo - 52;
+}
+/* The exact pitch an instrument's pad plays: undefined = the old notes. */
+function instSemi(kind, n) {
+  if (kind === 'piano') return pianoSemi(n);
+  if (kind === 'guitar') return guitarSemi(n);
+  return undefined;
+}
+function guitarStrum(up) {
+  const g = guitarTuneGet(), linked = anyLinkOpen();
+  const order = up ? [5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5];
+  let i = 0;
+  order.forEach(n => {
+    const s = guitarSemi(n);
+    if (s === null) return;
+    const first = i === 0, at = (i++) * 18;
+    setTimeout(() => {
+      playInstrument('guitar', n, first ? 'You' : undefined, true, s, g.mute ? { mute: true } : undefined);
+      if (linked) sendAll(g.mute ? { t: 'note', k: 'guitar', n, s, pm: 1 } : { t: 'note', k: 'guitar', n, s });
+      const z = document.querySelector('#musicPad > i[data-n="' + n + '"]');
+      if (z) { z.classList.remove('hit'); void z.offsetWidth; z.classList.add('hit'); }
+    }, at);
+  });
+  noteGlow('', 'guitar', true);
+}
+function guitarPaint() {
+  const g = guitarTuneGet(), say = $('guitarTuneSay'), box = $('guitarChords'), row = $('guitarRow');
+  if (say) say.textContent = (g.mode === 'chords' ? GT_TUNINGS[g.tuning].name : NOTE_NAMES[g.key] + ' ' + PIANO_SCALES[g.scale].name) + (g.capo ? ' \u00b7 capo ' + g.capo : '') + (g.mute ? ' \u00b7 mute' : '');
+  if (row) row.classList.toggle('notes', g.mode === 'notes');
+  if (!box) return;
+  if (box.dataset.drawn !== '1') {
+    box.dataset.drawn = '1';
+    Object.keys(GT_CHORDS).forEach(c => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'gt-chord'; b.dataset.c = c; b.textContent = c;
+      b.setAttribute('role', 'radio');
+      b.onclick = () => { g.chord = c; guitarSave(); pianoPaint(); guitarStrum(false); };
+      box.append(b);
+    });
+  }
+  box.querySelectorAll('.gt-chord').forEach(b => { const on = b.dataset.c === g.chord; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+}
+function guitarTuneOpen() {
+  if (holdPanel && holdPanel.classList.contains('mp-tune')) { holdPickClose(); return; }
+  holdPickClose();
+  const row = $('guitarRow');
+  if (!row) return;
+  const w = document.createElement('div');
+  w.className = 'mp-tune gt';
+  w.setAttribute('role', 'dialog');
+  w.setAttribute('aria-label', 'Guitar tuning');
+  const chips = (label, list, cur, pre) => '<div class="mt-row mt-scales"><i>' + label + '</i>' + list.map(([id, name]) => '<button type="button" class="mt-chip' + (id === cur ? ' on' : '') + '" data-a="' + pre + id + '">' + name + '</button>').join('') + '</div>';
+  const draw = () => {
+    const g = guitarTuneGet();
+    w.innerHTML = chips('PLAY', [['chords', 'Chords'], ['notes', 'Notes']], g.mode, 'm:') +
+      (g.mode === 'chords'
+        ? chips('TUNING', Object.keys(GT_TUNINGS).map(id => [id, GT_TUNINGS[id].name]), g.tuning, 't:')
+        : '<div class="mt-row"><i>KEY</i><button type="button" data-a="k-">\u25c0</button><b>' + NOTE_NAMES[g.key] + '</b><button type="button" data-a="k+">\u25b6</button></div>' +
+          chips('SCALE', Object.keys(PIANO_SCALES).map(id => [id, PIANO_SCALES[id].name]), g.scale, 's:')) +
+      '<div class="mt-row"><i>CAPO</i><button type="button" data-a="c-"' + (g.capo <= 0 ? ' disabled' : '') + '>\u25c0</button><b>' + (g.capo || 'off') + '</b><button type="button" data-a="c+"' + (g.capo >= 7 ? ' disabled' : '') + '>\u25b6</button>' +
+      '<button type="button" class="mt-chip mt-mute' + (g.mute ? ' on' : '') + '" data-a="pm">\u270b Palm mute</button></div>';
+  };
+  w.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('button');
+    if (!b) return;
+    const a = b.dataset.a || '', g = guitarTuneGet();
+    if (a.startsWith('m:')) g.mode = a.slice(2);
+    else if (a.startsWith('t:')) g.tuning = a.slice(2);
+    else if (a.startsWith('s:')) g.scale = a.slice(2);
+    else if (a === 'k-') g.key = (g.key + 11) % 12;
+    else if (a === 'k+') g.key = (g.key + 1) % 12;
+    else if (a === 'c-') g.capo = Math.max(0, g.capo - 1);
+    else if (a === 'c+') g.capo = Math.min(7, g.capo + 1);
+    else if (a === 'pm') g.mute = !g.mute;
+    guitarSave(); draw(); pianoPaint();
+    if (typeof buzz === 'function') buzz(4);
+    if (g.mode === 'chords') guitarStrum(false);
+    else playInstrument('guitar', 0, undefined, true, guitarSemi(0), g.mute ? { mute: true } : undefined);
+  });
+  draw();
+  row.parentNode.append(w);
+  holdPanel = w;
+  setTimeout(() => {
+    const off = e => {
+      if (holdPanel !== w) { document.removeEventListener('pointerdown', off, true); return; }
+      if (w.contains(e.target) || $('guitarTuneBtn').contains(e.target)) return;
+      document.removeEventListener('pointerdown', off, true);
+      holdPickClose();
+    };
+    document.addEventListener('pointerdown', off, true);
+  }, 0);
+}
+if ($('guitarTuneBtn')) $('guitarTuneBtn').onclick = guitarTuneOpen;
 function musicInsts() {
   const box = $('musicInsts'), pad = $('musicPad');
   if (!box) return;
@@ -3191,6 +3410,7 @@ function wireChannel(channel) {
     }
     else if (m.t === 'note') { noteGlow(primaryCircleId(m), String(m.k || '')); noteIn(m, cleanList(m.from) || peerName || 'They'); songHeard(m.s); }
     else if (m.t === 'noteoff') noteOff(m);
+    else if (m.t === 'nbend') noteBend(m);
     else if (MUS_TYPES.has(m.t)) musMsg(m, primaryCircleId(m));
     else if (GAME_TYPES.has(m.t)) gameMsg(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, cleanList(m.from) || peerName || 'They');
@@ -4635,7 +4855,7 @@ function hangUp() {
    A phone that is a member of one hub can be a hub for others; the links
    form a tree, so nothing loops. */
 const GROUP_MAX = 5;
-const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof', 'fx', 'loop', 'snd', 'sndwant', 'padhit']);
+const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof', 'fx', 'loop', 'snd', 'sndwant', 'padhit']);
 
 function cleanList(v) {
   return clipText(cleanText(v), 40, 160).trim();
@@ -5239,6 +5459,7 @@ function wireExtra(x) {
     else if (m.t === 'hb') sendTo(x, { t: 'hbr', ts: m.ts });
     else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); noteIn(m, who); songHeard(m.s); }
     else if (m.t === 'noteoff') noteOff(m);
+    else if (m.t === 'nbend') noteBend(m);
     else if (MUS_TYPES.has(m.t)) musMsg(m, 'x' + x.id);
     else if (GAME_TYPES.has(m.t)) gameMsg(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, who);
@@ -5764,6 +5985,7 @@ function keyToneOn() {
 }
 
 function keyToneOff() {
+  if (feelKeys()) buzz(0);
   if (!keyOsc) return;
   const o = keyOsc, g = keyGain;
   keyOsc = keyGain = null;
@@ -6636,6 +6858,7 @@ function makeKeyer(root, opts) {
     note = '';
     downAt = Date.now();
     keyToneOn();
+    if (feelKeys()) buzz(4000);
   }
 
   function up() {
@@ -7992,8 +8215,9 @@ function gameRender() {
   box.append(top);
   if (game.kind === 'buzz') {
     if (game.phase === 'open') {
-      const b = btn('gm-buzz' + (game.mine ? ' done' : ''), game.mine ? 'BUZZED!' : 'BUZZ', gameBuzz);
-      b.addEventListener('pointerdown', e => { e.preventDefault(); gameBuzz(); });
+      const b = btn('gm-buzz' + (game.mine ? ' done' : ''), game.mine ? 'BUZZED!' : 'BUZZ', e => { if (e.detail === 0) gameBuzz(); });
+      /* Any finger, at once, felt as hard as it was hit. */
+      padTouch(b, { down(p) { b.classList.add('press'); touchBuzz(p.vel * 1.4); gameBuzz(); }, up() { b.classList.remove('press'); } });
       box.append(b);
     } else box.append(mk('div', 'gm-win', '\u{1F3C6} ' + (game.win === gameMe() ? 'You were first!' : game.win + ' was first')));
   } else {
@@ -8004,9 +8228,34 @@ function gameRender() {
       if (game.pick === i) cls += ' picked';
       if (game.phase === 'shown' && i === game.c) cls += ' right';
       else if (game.phase === 'shown' && game.pick === i) cls += ' wrong';
-      const b = btn(cls, s, () => gameAnswer(i));
+      const b = btn(cls, s, e => { if (e.detail === 0) gameAnswer(i); });
+      b.dataset.i = String(i);
       b.disabled = game.phase !== 'ask' || game.pick >= 0;
       grid.append(b);
+    });
+    /* The answer pad: press one (you feel it), slide to another to change
+       your mind, let go to answer; or flick from where you pressed toward
+       an answer (up-left = top left, down = the one below...). */
+    const ansAt = (x, y) => { const el = document.elementFromPoint(x, y); const a = el && el.closest ? el.closest('.gm-a') : null; return a && grid.contains(a) && !a.disabled ? a : null; };
+    padTouch(grid, {
+      down(p) { const a = ansAt(p.x, p.y); p.a = a; p.a0 = a; if (a) { a.classList.add('press'); touchBuzz(p.vel); } },
+      move(p) {
+        const a = ansAt(p.x, p.y);
+        if (a && a !== p.a) { if (p.a) p.a.classList.remove('press'); p.a = a; a.classList.add('press'); touchBuzz(0.5); }
+      },
+      up(p, sw, cancelled) {
+        if (p.a) p.a.classList.remove('press');
+        if (cancelled) return;
+        let i = p.a ? Number(p.a.dataset.i) : -1;
+        if (sw || (p.moved >= TOUCH_SWIPE_PX && Date.now() - p.t0 <= TOUCH_SWIPE_MS)) {
+          const s0 = p.a0 ? Number(p.a0.dataset.i) : 0;
+          const ax = Math.abs(p.dx), ay = Math.abs(p.dy);
+          const col = ax < ay * 0.45 ? s0 % 2 : (p.dx > 0 ? 1 : 0);
+          const row = ay < ax * 0.45 ? (s0 >> 1) : (p.dy > 0 ? 1 : 0);
+          i = row * 2 + col;
+        }
+        if (i >= 0 && i < game.a.length) { touchBuzz(1.2); gameAnswer(i); }
+      }
     });
     box.append(grid);
     if (game.phase === 'ask') {
@@ -9519,7 +9768,7 @@ ui.ping.addEventListener('pointerdown', e => {
     const n = Math.max(0, Math.min(5, Math.floor((1 - (e.clientY - r.top) / r.height) * 6)));
     try { ui.ping.setPointerCapture(e.pointerId); } catch (err) {}
     audio();
-    padStrike(e.pointerId, n, e.clientX - r.left, e.clientY - r.top);
+    padStrike(e.pointerId, n, e.clientX - r.left, e.clientY - r.top, touchForce(e));
     setTimeout(() => ui.ping.classList.remove('pressed'), 140);
     return;
   }
@@ -9635,7 +9884,7 @@ function playInstrument(kind, n, who, me, semi, opt) {
   const k = PING_KINDS.find(x => x.id === kind);
   if (!k || k.id === 'ping') return null;
   n = Math.max(0, Math.min(5, n | 0));
-  if (me && loopRec && !(opt && opt.at)) loopRecEv({ k: 'i', kind, n, s: semi });
+  if (me && loopRec && !(opt && opt.at)) loopRecEv({ k: 'i', kind, n, s: semi, v: opt && opt.vel, pm: opt && opt.mute ? 1 : 0 });
   if (who !== undefined && typeof stageNote === 'function') stageNote(kind, n, who, me);
   if (speakerOff || phoneBusy) return null;
   const ctx = audio();
@@ -9663,7 +9912,7 @@ function playInstrument(kind, n, who, me, semi, opt) {
     src.connect(flt); flt.connect(g); g.connect(out);
     src.start(at); src.stop(at + decay + 0.05);
   };
-  if (hold) return heldNote(ctx, kind, f, t, out);
+  if (hold) return heldNote(ctx, kind, f, t, out, opt);
   if (kind === 'piano') {
     tone('triangle', f, 0.5, 1.4); tone('sine', f * 2, 0.18, 0.8); tone('sine', f * 3, 0.06, 0.4);
   } else if (kind === 'marimba') {
@@ -9672,8 +9921,9 @@ function playInstrument(kind, n, who, me, semi, opt) {
     const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
     o.type = 'sawtooth'; o.frequency.value = f;
     lp.type = 'lowpass'; lp.Q.value = 2;
-    lp.frequency.setValueAtTime(f * 8, t); lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + 0.6);
-    instEnv(g, t, 0.003, 0.4, 1.0);
+    const pm = !!(opt && opt.mute);
+    lp.frequency.setValueAtTime(f * (pm ? 4 : 8), t); lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + (pm ? 0.08 : 0.6));
+    instEnv(g, t, 0.003, pm ? 0.5 : 0.4, pm ? 0.16 : 1.0);
     o.connect(lp); lp.connect(g); g.connect(out);
     o.start(t); o.stop(t + 1.1);
   } else if (kind === 'trumpet') {
@@ -9738,7 +9988,7 @@ function playInstrument(kind, n, who, me, semi, opt) {
    with a little vibrato. Released, it stops as the real one would (the
    piano's damper, a hand on the string, the player's breath), but never
    before it has sounded a moment, so a quick tap still sounds full. */
-function heldNote(ctx, kind, f, t, out) {
+function heldNote(ctx, kind, f, t, out, opt) {
   const gs = [], os = [];
   const osc = (type, freq) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq; os.push(o); return o; };
   const amp = () => { const g = ctx.createGain(); gs.push(g); return g; };
@@ -9753,10 +10003,11 @@ function heldNote(ctx, kind, f, t, out) {
   } else if (kind === 'guitar') {
     const o = osc('sawtooth', f), lp = ctx.createBiquadFilter(), g = amp();
     lp.type = 'lowpass'; lp.Q.value = 2;
-    lp.frequency.setValueAtTime(f * 8, t); lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + 1.2);
-    instEnv(g, t, 0.003, 0.4, 4);
+    const pm = !!(opt && opt.mute);
+    lp.frequency.setValueAtTime(f * (pm ? 4 : 8), t); lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + (pm ? 0.08 : 1.2));
+    instEnv(g, t, 0.003, pm ? 0.5 : 0.4, pm ? 0.16 : 4);
     o.connect(lp); lp.connect(g); g.connect(out);
-    minDur = 0.5; fade = 0.1;
+    minDur = pm ? 0.05 : 0.5; fade = 0.1;
   } else {
     const o = osc('sawtooth', f), lp = ctx.createBiquadFilter(), g = amp();
     lp.type = 'lowpass';
@@ -9766,6 +10017,7 @@ function heldNote(ctx, kind, f, t, out) {
     g.gain.setValueAtTime(0.35, t + 0.3);
     g.gain.linearRampToValueAtTime(0.3, t + INST_HOLD_MAX);
     const lfo = osc('sine', 5.5), depth = ctx.createGain();
+    lfo.noBend = true;
     depth.gain.setValueAtTime(0, t); depth.gain.linearRampToValueAtTime(f * 0.008, t + 0.6);
     lfo.connect(depth); depth.connect(o.frequency);
     o.connect(lp); lp.connect(g); g.connect(out);
@@ -9783,15 +10035,19 @@ function heldNote(ctx, kind, f, t, out) {
     setTimeout(() => { try { out.disconnect(); } catch (e) {} }, (at - ctx.currentTime + fade * 2 + 0.3) * 1000);
   };
   setTimeout(release, INST_HOLD_MAX * 1000);
-  return { release };
+  const bend = s => {
+    const c = Math.max(-300, Math.min(300, s * 100));
+    os.forEach(o => { if (!o.noBend) try { o.detune.setTargetAtTime(c, ctx.currentTime, 0.015); } catch (e) {} });
+  };
+  return { release, bend };
 }
 
 /* ----- Music: the loop, fun sounds and your own sounds (owner, 3 December) -----
    Three tabs on the Music screen: Play (the instruments, as before), Fun (16
    sounds made here from oscillators and noise: nothing copied, so nothing to
    license) and Mine (8 pads for your own sounds: hold Record, or pick a
-   file). Above them the loop: ● records 2 bars of whatever this phone plays
-   (notes, fun sounds, pads), 🎤 records 2 bars of your voice; up to 4
+   file). Above them the loop: ● records 2 or 4 bars of whatever this phone
+   plays (notes, fun sounds, pads), 🎤 records them of your voice; up to 4
    layers, and every phone in the call plays it (only the notes travel; a
    voice or a pad's sound is sent once, then played there). The loop is
    shared: anyone can add, remove, pause or change it; the newest change
@@ -9818,7 +10074,7 @@ const MUS_PAD_ICONS = ['🎵', '🎤', '🔊', '🎶', '🎧', '📢', '🎙️'
 const MUS_PAD_COLORS = ['#3ddcc4', '#f2a93b', '#b68cff', '#ff5fa2', '#6aa8ff', '#9be15d', '#ff8a4c', '#ffd166'];
 const MUS_INST_COLORS = { piano: '#f2a93b', guitar: '#ff8a4c', marimba: '#9be15d', trumpet: '#ffd166', drums: '#ff6b6b', clap: '#ff5fa2', cowbell: '#6aa8ff' };
 const LOOP_BPMS = [72, 84, 96, 112, 128];
-const LOOP_MAX = 4, LOOP_EV_MAX = 96, MUS_PADS = 8, MUS_RATE = 22050, MUS_MAX_S = 10, MUS_CHUNK = 16000;
+const LOOP_MAX = 4, LOOP_EV_MAX = 128, LOOP_ASK_MS = 5 * 60 * 1000, LOOP_SAVED_MAX = 30, MUS_PADS = 8, MUS_RATE = 22050, MUS_MAX_S = 10, MUS_CHUNK = 16000;
 const MUS_TYPES = new Set(['fx', 'loop', 'snd', 'sndwant', 'padhit']);
 NOTE_COLORS.fx = '#ff8a4c';
 NOTE_COLORS.mine = '#3ddcc4';
@@ -9859,8 +10115,11 @@ const LOOP_BEATS = (() => {
 var musTab = 'play';
 const musMe = Math.random().toString(36).slice(2, 10);
 /* The shared loop; `rec` (this phone's take in progress) is never sent. */
-var loopS = { v: 0, by: '', bpm: 96, run: false, layers: [] };
+var loopS = { v: 0, by: '', bpm: 96, bars: 2, run: false, layers: [] };
 var loopT0 = 0, loopSf = 0, loopRec = null, loopClk = null, loopTimer = 0, loopSnap = true, loopSeq = 0, loopBeatsOpen = false, loopSayT = 0, loopSaid = '';
+/* loopAt: the last change to the loop (any phone); loopAsk: the "Still
+   looping?" card while it is up; loopSaved: the loops kept on this phone. */
+var loopAt = 0, loopAsk = null, loopSaved = [], loopDelArm = '', loopSavedV = '';
 /* Sounds by hash: { b64 (8-bit mu-law at r Hz), r, own, buf } */
 const musSnd = new Map(), musParts = new Map(), musAsked = new Map(), musSent = new Map();
 var musPads = [], musMic = null, musNoiseBuf = null, musDbP = null, mineSlot = -1, mineRec = null, mineTakes = 0;
@@ -9884,7 +10143,7 @@ function loopClick(t, acc) {
   if (!ctx) return;
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.frequency.value = acc ? 1900 : 1300;
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(acc ? 0.3 : 0.16, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, (acc ? 0.3 : 0.16) * metroGain()), t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
   o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.06);
 }
 /* The fun sounds, made here from oscillators and noise. */
@@ -10056,7 +10315,7 @@ function musPlaySnd(h, at) {
   src.onended = () => { try { g.disconnect(); } catch (e) {} };
 }
 function musSound(s, at) {
-  if (s.k === 'i') playInstrument(s.kind, s.n, undefined, false, s.s, { at });
+  if (s.k === 'i') playInstrument(s.kind, s.n, undefined, false, s.s, { at, vel: s.v || 1, mute: !!s.pm });
   else if (s.k === 'f') funPlay(s.id, at);
   else if (s.k === 'm') musPlaySnd(s.h, at);
 }
@@ -10065,6 +10324,8 @@ function musCleanSrc(s) {
   if (s.k === 'i' && typeof s.kind === 'string' && s.kind !== 'ping' && PING_KINDS.some(k => k.id === s.kind)) {
     const o = { k: 'i', kind: s.kind, n: Math.max(0, Math.min(5, s.n | 0)) };
     if (typeof s.s === 'number' && isFinite(s.s)) o.s = Math.max(-24, Math.min(36, s.s));
+    if (typeof s.v === 'number' && isFinite(s.v) && s.v !== 1) o.v = Math.round(Math.max(0.25, Math.min(1.5, s.v)) * 100) / 100;
+    if (s.pm) o.pm = 1;
     return o;
   }
   if (s.k === 'f' && FUN_SOUNDS.some(f => f.id === s.id)) return { k: 'f', id: s.id };
@@ -10085,12 +10346,17 @@ function musPush(h) {
   if (!e || !e.own || !e.b64 || !anyLinkOpen()) return;
   if (Date.now() - (musSent.get(h) || 0) < 10000) return;
   musSent.set(h, Date.now());
-  const n = Math.ceil(e.b64.length / MUS_CHUNK);
-  for (let i = 0; i < n; i++) sendAll({ t: 'snd', h, r: e.r, n, i, d: e.b64.slice(i * MUS_CHUNK, (i + 1) * MUS_CHUNK) });
+  const n = Math.ceil(e.b64.length / MUS_CHUNK), pad = musPads.find(p => p && p.h === h);
+  for (let i = 0; i < n; i++) {
+    const o = { t: 'snd', h, r: e.r, n, i, d: e.b64.slice(i * MUS_CHUNK, (i + 1) * MUS_CHUNK) };
+    /* A pad's sound carries its name and who made it: a friend can keep it. */
+    if (i === 0 && pad) { o.nm = pad.name; o.by = String(myName || '').slice(0, 24); }
+    sendAll(o);
+  }
   if (typeof glog === 'function') glog('music', 'sent a sound (' + Math.round(e.b64.length / 1024) + ' KB)');
 }
-function musKeep(h, b64, r, own) {
-  musSnd.set(h, { b64, r, own: !!own, buf: null });
+function musKeep(h, b64, r, own, meta) {
+  musSnd.set(h, Object.assign({ b64, r, own: !!own, buf: null }, meta || {}));
   /* Sounds from the others stay for this call only, at most 32. */
   const theirs = [...musSnd.keys()].filter(k => !musSnd.get(k).own);
   while (theirs.length > 32) musSnd.delete(theirs.shift());
@@ -10111,17 +10377,19 @@ function musMsg(m, cid) {
     if (e && e.own) musPush(h);
   } else if (m.t === 'snd') {
     const h = String(m.h || ''), n = m.n | 0, i = m.i | 0, r = m.r | 0;
-    if (!/^[0-9a-f]{16}$/.test(h) || musSnd.has(h) || n < 1 || n > 40 || i < 0 || i >= n || r < 8000 || r > 48000 || typeof m.d !== 'string' || m.d.length > MUS_CHUNK) return;
+    if (!/^[0-9a-f]{16}$/.test(h) || musSnd.has(h) || n < 1 || n > 64 || i < 0 || i >= n || r < 8000 || r > 48000 || typeof m.d !== 'string' || m.d.length > MUS_CHUNK) return;
     let p = musParts.get(h);
     if (!p || p.n !== n) { p = { n, got: 0, d: new Array(n) }; musParts.set(h, p); }
+    if (i === 0 && typeof m.nm === 'string' && m.nm.trim()) { p.nm = m.nm.trim().slice(0, 14); p.by = String(m.by || '').slice(0, 24); }
     if (p.d[i] === undefined) { p.d[i] = m.d; p.got++; }
-    if (p.got === n) { musParts.delete(h); musKeep(h, p.d.join(''), r, false); minePaint(); }
+    if (p.got === n) { musParts.delete(h); musKeep(h, p.d.join(''), r, false, p.nm ? { nm: p.nm, by: p.by } : null); minePaint(); mineSheetPaint(); }
     if (musParts.size > 6) musParts.delete(musParts.keys().next().value);
   } else if (m.t === 'loop') loopIn(m);
 }
 function musCallEnd() {
   loopStop(true);
-  loopS = { v: 0, by: '', bpm: loopS.bpm, run: false, layers: [] };
+  loopS = { v: 0, by: '', bpm: loopS.bpm, bars: loopS.bars, run: false, layers: [] };
+  loopAt = 0;
   musParts.clear(); musAsked.clear(); musSent.clear();
   [...musSnd.keys()].forEach(k => { if (!musSnd.get(k).own) musSnd.delete(k); });
   loopPaint();
@@ -10129,6 +10397,11 @@ function musCallEnd() {
 
 /* ---------- the loop ---------- */
 function loopB() { return 60 / loopS.bpm; }
+/* The loop is 2 or 4 bars (owner: 4; longer ones later, in a paid pro
+   mode). A layer keeps its own length (`n` beats): a 2-bar layer plays
+   twice in a 4-bar loop. */
+function loopBeats() { return loopS.bars === 4 ? 16 : 8; }
+function loopLn(l) { return l && l.n === 16 ? 16 : 8; }
 function loopLook(l) {
   if (l.vh) return { icon: '🎤', c: '#3ddcc4' };
   const s = l.ev && l.ev.length ? l.ev[0].s : null;
@@ -10152,34 +10425,63 @@ function loopMode() {
 function loopTick() {
   const ctx = audio();
   if (!ctx) return;
-  const playing = loopS.run || loopRec;
+  const playing = loopS.run || loopRec || metroOn;
   if (playing) {
-    const now = ctx.currentTime, until = now + (document.hidden ? 1.5 : 0.16), B = loopB(), L = 8 * B;
+    const now = ctx.currentTime, until = now + (document.hidden ? 1.5 : 0.16), B = loopB(), L = loopBeats() * B;
     const from = Math.max(loopSf || 0, now);
     if (until > from) {
       const k0 = Math.max(0, Math.floor((from - loopT0) / L)), k1 = Math.floor((until - loopT0) / L);
       for (let k = k0; k <= k1; k++) {
         const base = loopT0 + k * L;
         if (loopS.run) for (const l of loopS.layers) {
-          if (l.vh) { if (base >= from && base < until) musPlaySnd(l.vh, base); continue; }
-          for (const e of l.ev) { const tt = base + e.b * B; if (tt >= from && tt < until) musSound(e.s, tt); }
+          const ln = loopLn(l), reps = Math.max(1, loopBeats() / ln | 0);
+          for (let q = 0; q < reps; q++) {
+            const lb = base + q * ln * B;
+            if (l.vh) { if (lb >= from && lb < until) musPlaySnd(l.vh, lb); continue; }
+            for (const e of l.ev) { const tt = lb + e.b * B; if (tt >= from && tt < until) musSound(e.s, tt); }
+          }
         }
       }
-      if (loopClk) {
+      if (loopClk || metroOn) {
         const j0 = Math.ceil((from - loopT0) / B - 1e-6), j1 = Math.floor((until - loopT0) / B - 1e-6);
         for (let j = j0; j <= j1; j++) {
           const tt = loopT0 + j * B;
-          if (tt >= from && tt < until && tt >= loopClk.from - 1e-4 && tt < loopClk.to - 1e-4) loopClick(tt, ((j % 4) + 4) % 4 === 0);
+          if (tt < from || tt >= until) continue;
+          const acc = metroClickAt(tt, j);
+          if (acc !== null) loopClick(tt, acc);
         }
       }
       loopSf = until;
     }
     if (loopRec && now >= loopRec.end) { loopFinishRec(); return; }
   }
+  loopAskCheck();
   loopFrame();
 }
+/* A loop left running (owner): after 5 minutes with no change, the phone
+   that changed it last asks "Still looping?" (the others only if it has
+   said nothing 90 s later, as it may have left). No answer stops it. */
+function loopAskCheck() {
+  if (!loopS.run || loopRec || loopAsk || !loopAt) return;
+  const idle = Date.now() - loopAt;
+  if (idle < LOOP_ASK_MS || (loopS.by !== musMe && idle < LOOP_ASK_MS + 90000)) return;
+  const p = timedCard('Still looping?', 'The loop has played ' + Math.round(idle / 60000) + ' minutes. It stops unless you keep it.',
+    [{ label: '🔁 Keep going', value: 'keep', primary: true }, { label: '⏹ Stop', value: 'stop' }], 12000, 'stop', true);
+  loopAsk = timedNow;
+  p.then(v => {
+    loopAsk = null;
+    if (v === 'later' || !loopS.run) return;
+    if (v === 'keep') { loopSend(); loopSay('🔁 Looping on'); return; }
+    loopS.run = false;
+    loopSend();
+    loopTimerSet();
+    loopSay('⏹ The loop stopped. ▶ plays it again.');
+  });
+}
+/* Someone changed the loop, or it ended: the question is moot. */
+function loopAskClose() { const a = loopAsk; loopAsk = null; if (a && timedNow === a) a.done('later'); }
 function loopTimerSet() {
-  const want = !!(loopS.run || loopRec);
+  const want = !!(loopS.run || loopRec || metroOn);
   if (want && !loopTimer) loopTimer = setInterval(loopTick, 40);
   else if (!want && loopTimer) { clearInterval(loopTimer); loopTimer = 0; }
 }
@@ -10191,8 +10493,8 @@ function loopFrame() {
   const m = loopMode();
   if (box.dataset.mode !== m) loopPaint();
   const ph = box.querySelector('.lp-ph'), cnt = $('loopCount');
-  if (ctx && (loopS.run || loopRec)) {
-    const L = 8 * loopB(), pos = (ctx.currentTime - loopT0) / L;
+  if (ctx && (loopS.run || loopRec || metroOn)) {
+    const L = loopBeats() * loopB(), pos = (ctx.currentTime - loopT0) / L;
     if (ph) { ph.hidden = pos < 0; ph.style.setProperty('--p', (pos - Math.floor(pos)).toFixed(4)); }
     if (cnt) {
       const c = loopRec && ctx.currentTime < loopRec.start ? Math.ceil((loopRec.start - ctx.currentTime) / loopB() - 1e-6) : 0;
@@ -10214,14 +10516,15 @@ function loopStartRec(voice) {
   const ctx = audio();
   if (!ctx) return false;
   if (loopS.layers.length >= LOOP_MAX) { loopSay('4 layers is the most. Remove one with ✕ first.'); return false; }
-  const B = loopB(), L = 8 * B, now = ctx.currentTime;
+  const B = loopB(), L = loopBeats() * B, now = ctx.currentTime;
   let start, fresh = false;
+  loopAt = Date.now();
   if (!loopS.run) {
     /* A count of four, then the take; an existing loop starts with it. */
     loopT0 = now + 0.15 + 4 * B; loopSf = now; start = loopT0; fresh = true;
     if (loopS.layers.length) { loopS.run = true; loopSend(); }
   } else { const k = Math.floor((now - loopT0) / L) + 1; start = loopT0 + k * L; }
-  loopRec = { layer: { id: musMe + (++loopSeq), ev: [] }, start, end: start + L, voice, fresh };
+  loopRec = { layer: { id: musMe + (++loopSeq), n: loopBeats(), ev: [] }, start, end: start + L, voice, fresh };
   loopClk = { from: start - 4 * B, to: start + L };
   loopBeatsOpen = false;
   loopTimerSet();
@@ -10253,7 +10556,7 @@ function loopFinishRec() {
     r.layer.vh = enc.h;
     musPush(enc.h);
     /* Heard at once from where the loop is now, then each round. */
-    const L = 8 * loopB(), now = ctx.currentTime;
+    const L = loopBeats() * loopB(), now = ctx.currentTime;
     const buf = musBufOf(enc.h);
     if (buf && now < r.end + L - 0.05) {
       const src = ctx.createBufferSource(), gg = ctx.createGain();
@@ -10277,12 +10580,12 @@ function loopRecEv(s) {
   if (!r || r.voice || !ctx) return;
   const src = musCleanSrc(s);
   if (!src) return;
-  const B = loopB();
+  const B = loopB(), n = loopLn(r.layer);
   let b = (ctx.currentTime - r.start) / B;
-  if (b < -0.35 || b >= 8) return;
+  if (b < -0.35 || b >= n) return;
   if (b < 0) b = 0;
   if (loopSnap) b = Math.round(b * 4) / 4;
-  if (b >= 8) b -= 8;
+  if (b >= n) b -= n;
   if (r.layer.ev.length >= LOOP_EV_MAX) return;
   r.layer.ev.push({ b: Math.round(b * 1000) / 1000, s: src });
   loopPaint();
@@ -10293,7 +10596,7 @@ function loopRecTap() {
     if (loopMode() === 'rec' && !loopRec.voice) loopFinishRec(); else loopCancelRec('Take cancelled');
     return;
   }
-  if (loopStartRec(false)) loopSay(loopS.run ? 'Play along from the top of the next round' : 'Count of 4, then play 2 bars');
+  if (loopStartRec(false)) loopSay(loopS.run ? 'Play along from the top of the next round' : 'Count of 4, then play ' + loopS.bars + ' bars');
 }
 async function loopMicTap() {
   buzz(8);
@@ -10313,7 +10616,7 @@ async function loopMicTap() {
     const off = Math.round((pt - d.length / sr - lat - r.start) * sr);
     for (let i = 0; i < d.length; i++) { const j = off + i; if (j >= 0 && j < n) r.data[j] = d[i]; }
   };
-  loopSay(loopS.run ? 'Sing from the top of the next round' : 'Count of 4, then sing 2 bars');
+  loopSay(loopS.run ? 'Sing from the top of the next round' : 'Count of 4, then sing ' + loopS.bars + ' bars');
 }
 function loopPlayTap() {
   buzz(8);
@@ -10330,10 +10633,17 @@ function loopPlayTap() {
 function loopBpmTap() {
   buzz(8);
   if (loopRec) { loopSay('Wait for the take to finish'); return; }
-  const i = LOOP_BPMS.indexOf(loopS.bpm), nb = LOOP_BPMS[(i + 1) % LOOP_BPMS.length];
-  const ctx = audio();
-  if (loopS.run && ctx) { const now = ctx.currentTime, pos = (now - loopT0) / (8 * loopB()); loopT0 = now - pos * 8 * 60 / nb; loopSf = now; }
-  loopS.bpm = nb;
+  loopBpmSet(LOOP_BPMS.find(b => b > loopS.bpm) || LOOP_BPMS[0], true);
+}
+/* 2 or 4 bars. Going to 4 keeps everything in step (2-bar layers play
+   twice); back to 2 only when no layer is 4 bars long. */
+function loopBarsTap() {
+  buzz(8);
+  if (loopRec) { loopSay('Wait for the take to finish'); return; }
+  if (loopS.bars === 4) {
+    if (loopS.layers.some(l => loopLn(l) === 16)) { loopSay('A layer is 4 bars long: ✕ it first'); return; }
+    loopS.bars = 2;
+  } else loopS.bars = 4;
   loopSend();
   loopPaint();
 }
@@ -10360,6 +10670,7 @@ function loopRemove(id) {
   loopPaint();
 }
 function loopStop(silent) {
+  loopAskClose();
   if (loopRec) loopCancelRec();
   loopS.run = false;
   loopTimerSet();
@@ -10368,13 +10679,14 @@ function loopStop(silent) {
 /* ---------- the loop on every phone ---------- */
 function loopMsg() {
   const ctx = actx;
-  const o = { t: 'loop', v: loopS.v, by: loopS.by, bpm: loopS.bpm, run: !!loopS.run, L: loopS.layers.map(l => l.vh ? { id: l.id, vh: l.vh } : { id: l.id, ev: l.ev }) };
+  const o = { t: 'loop', v: loopS.v, by: loopS.by, bpm: loopS.bpm, bars: loopS.bars, bar: metroBar(), run: !!loopS.run, L: loopS.layers.map(l => Object.assign(l.vh ? { id: l.id, vh: l.vh } : { id: l.id, ev: l.ev }, l.n === 16 ? { n: 16 } : {})) };
   if (loopS.run && ctx) o.ph = Math.round((ctx.currentTime - loopT0) / loopB() * 1000) / 1000;
   return o;
 }
 function loopSend() {
   loopS.v++;
   loopS.by = musMe;
+  loopAt = Date.now();
   if (anyLinkOpen()) sendAll(loopMsg());
 }
 /* A new link: it hears the loop as it is now. */
@@ -10383,33 +10695,40 @@ function loopShare(send) {
   try { send(loopMsg()); } catch (e) {}
   musPads.forEach(p => { if (p) musSent.delete(p.h); });
 }
-function loopIn(m) {
-  const v = m.v | 0, by = String(m.by || '').slice(0, 24);
-  if (v < loopS.v || (v === loopS.v && by <= loopS.by)) return;
-  const L = Array.isArray(m.L) ? m.L.slice(0, LOOP_MAX) : [];
+/* Layers from another phone or a saved loop, checked. */
+function loopClean(L) {
   const layers = [];
-  L.forEach(l => {
+  (Array.isArray(L) ? L.slice(0, LOOP_MAX) : []).forEach(l => {
     if (!l || typeof l !== 'object') return;
-    const id = String(l.id || '').slice(0, 24) || 'r' + (++loopSeq);
-    if (/^[0-9a-f]{16}$/.test(String(l.vh))) { layers.push({ id, vh: l.vh, ev: [] }); return; }
+    const id = String(l.id || '').slice(0, 24) || 'r' + (++loopSeq), n = l.n === 16 ? 16 : 8;
+    if (/^[0-9a-f]{16}$/.test(String(l.vh))) { layers.push({ id, n, vh: l.vh, ev: [] }); return; }
     const ev = [];
     (Array.isArray(l.ev) ? l.ev.slice(0, LOOP_EV_MAX) : []).forEach(e => {
       const b = Number(e && e.b), s = musCleanSrc(e && e.s);
-      if (s && isFinite(b) && b >= 0 && b < 8) ev.push({ b, s });
+      if (s && isFinite(b) && b >= 0 && b < n) ev.push({ b, s });
     });
-    if (ev.length) layers.push({ id, ev });
+    if (ev.length) layers.push({ id, n, ev });
   });
+  return layers;
+}
+function loopIn(m) {
+  const v = m.v | 0, by = String(m.by || '').slice(0, 24);
+  if (v < loopS.v || (v === loopS.v && by <= loopS.by)) return;
+  const layers = loopClean(m.L);
   const bpm = Math.max(40, Math.min(200, m.bpm | 0 || 96));
+  const bars = m.bars === 4 || layers.some(l => l.n === 16) ? 4 : 2;
   const ctx = audio();
-  if (loopRec && (bpm !== loopS.bpm || !m.run || layers.length >= LOOP_MAX)) loopCancelRec('The loop changed on another phone');
+  if (loopRec && (bpm !== loopS.bpm || bars !== loopS.bars || !m.run || layers.length >= LOOP_MAX)) loopCancelRec('The loop changed on another phone');
+  loopAskClose();
+  loopAt = Date.now();
   const wasRun = loopS.run, wasBpm = loopS.bpm;
-  loopS = { v, by, bpm, run: !!m.run && layers.length > 0, layers };
+  loopS = { v, by, bpm, bars, bar: [2, 3, 4, 6].includes(m.bar) ? m.bar : loopS.bar, run: !!m.run && layers.length > 0, layers };
   if (loopS.run && ctx) {
-    const B = 60 / bpm, ph = Number(m.ph);
+    const B = 60 / bpm, ph = Number(m.ph), LB = bars * 4;
     const want = ctx.currentTime - (isFinite(ph) ? ph : 0) * B;
     /* Line up with the phone that sent it, unless already close. */
     let off = (loopT0 - want) / B;
-    off = ((off % 8) + 12) % 8 - 4;
+    off = ((off % LB) + LB * 1.5) % LB - LB / 2;
     if (!wasRun || wasBpm !== bpm || Math.abs(off) > 0.3) {
       if (loopRec) loopCancelRec();
       loopT0 = want; loopSf = ctx.currentTime;
@@ -10418,6 +10737,131 @@ function loopIn(m) {
   layers.forEach(l => { if (l.vh && !musSnd.has(l.vh)) musWant(l.vh); l.ev && l.ev.forEach(e => { if (e.s.k === 'm' && !musSnd.has(e.s.h)) musWant(e.s.h); }); });
   loopTimerSet();
   loopPaint();
+  metroPaint();
+}
+
+/* ---------- saved loops (owner: keep a loop you like, bring it back) ----------
+   Kept on this phone in IndexedDB (girgir-sounds, store `loops`), with the
+   sounds a voice layer or a pad needs, so a loop comes back whole in any
+   call. Loading one plays it for everyone, as a change of the loop. */
+function loopSavedLoad() {
+  musDb().then(db => {
+    const q = db.transaction('loops').objectStore('loops').getAll();
+    q.onsuccess = () => {
+      loopSaved = (q.result || []).filter(x => x && typeof x.id === 'string' && Array.isArray(x.layers)).sort((a, b) => (b.at || 0) - (a.at || 0));
+      loopPaint();
+    };
+  }).catch(() => {});
+}
+function loopSaveTap() {
+  buzz(8);
+  if (!loopS.layers.length) return;
+  const sig = loopS.v + '|' + loopS.by;
+  const was = loopSavedV.split('#');
+  if (was[0] === sig && loopSaved.some(x => x.id === was[1])) { loopSay('💾 Already saved as ' + loopSaved.find(x => x.id === was[1]).name); return; }
+  if (loopSaved.length >= LOOP_SAVED_MAX) { loopSay(LOOP_SAVED_MAX + ' saved loops is the most: ✕ an old one'); return; }
+  const snd = {};
+  const keep = h => { const e = musSnd.get(h); if (e && e.b64 && !snd[h]) snd[h] = { b64: e.b64, r: e.r || MUS_RATE }; };
+  loopS.layers.forEach(l => { if (l.vh) keep(l.vh); (l.ev || []).forEach(e => { if (e.s.k === 'm') keep(e.s.h); }); });
+  let num = 1;
+  loopSaved.forEach(x => { const k = /^Loop (\d+)$/.exec(x.name || ''); if (k) num = Math.max(num, Number(k[1]) + 1); });
+  const rec = {
+    id: 'l' + Date.now().toString(36), name: 'Loop ' + num, at: Date.now(), bpm: loopS.bpm, bars: loopS.bars,
+    layers: loopS.layers.map(l => l.vh ? { n: loopLn(l), vh: l.vh } : { n: loopLn(l), ev: l.ev.map(e => ({ b: e.b, s: Object.assign({}, e.s) })) }),
+    snd
+  };
+  loopSaved.unshift(rec);
+  loopSavedV = sig + '#' + rec.id;
+  musDb().then(db => { db.transaction('loops', 'readwrite').objectStore('loops').put(rec, rec.id); }).catch(() => {});
+  loopSay('💾 Saved as ' + rec.name + ': it comes back in any call');
+}
+function loopLoad(id) {
+  const x = loopSaved.find(s => s.id === id), ctx = audio();
+  if (!x || !ctx) return;
+  buzz(8);
+  const layers = loopClean(x.layers);
+  if (!layers.length) { loopSay('That loop is empty'); return; }
+  if (loopRec) loopCancelRec();
+  Object.keys(x.snd || {}).forEach(h => {
+    const s = x.snd[h];
+    if (!/^[0-9a-f]{16}$/.test(h) || !s || typeof s.b64 !== 'string') return;
+    const e = musSnd.get(h);
+    if (!e) musKeep(h, s.b64, s.r || MUS_RATE, true); else e.own = true;
+  });
+  loopS.layers = layers.map(l => Object.assign(l, { id: musMe + (++loopSeq) }));
+  loopS.bpm = Math.max(40, Math.min(200, x.bpm | 0 || 96));
+  loopS.bars = x.bars === 4 || layers.some(l => l.n === 16) ? 4 : 2;
+  loopT0 = ctx.currentTime + 0.1; loopSf = ctx.currentTime; loopS.run = true;
+  loopBeatsOpen = false;
+  loopSend();
+  loopSavedV = loopS.v + '|' + loopS.by + '#' + x.id;
+  Object.keys(x.snd || {}).forEach(musPush);
+  loopTimerSet();
+  loopSay('💾 ' + x.name + ' is looping' + (anyLinkOpen() ? ' for everyone.' : '.'));
+}
+/* Two taps: the first asks, the second deletes. */
+function loopDelTap(id) {
+  buzz(8);
+  if (loopDelArm !== id) {
+    loopDelArm = id;
+    setTimeout(() => { if (loopDelArm === id) { loopDelArm = ''; loopPaint(); } }, 3000);
+    loopPaint();
+    return;
+  }
+  loopDelArm = '';
+  loopSaved = loopSaved.filter(x => x.id !== id);
+  musDb().then(db => { db.transaction('loops', 'readwrite').objectStore('loops').delete(id); }).catch(() => {});
+  loopPaint();
+}
+/* The Beats list: Songs and Save on top, your loops, then the ready
+   beats. Redrawn only when it changes, so a tap is never lost to a redraw. */
+function loopListPaint(bl) {
+  const saved = loopSaved.map(x => x.id + ':' + (loopDelArm === x.id ? 1 : 0)).join(',');
+  const sig = saved + '|' + (loopS.layers.length ? 1 : 0);
+  if (bl.dataset.sig === sig) return;
+  bl.dataset.sig = sig;
+  bl.textContent = '';
+  const sg = musEl('button', 'lp-bt lp-songs' + (loopS.layers.length ? '' : ' lp-wide'));
+  sg.type = 'button';
+  const si = musEl('i', '', '📖'); si.setAttribute('aria-hidden', 'true');
+  sg.append(si, musEl('b', '', loopS.layers.length ? 'Songs' : 'Songs to play together'));
+  sg.onclick = () => { loopBeatsOpen = false; loopPaint(); const b = $('btnSongs'); if (b) b.click(); };
+  bl.append(sg);
+  if (loopS.layers.length) {
+    const sv = musEl('button', 'lp-bt lp-save');
+    sv.type = 'button';
+    const i = musEl('i', '', '💾'); i.setAttribute('aria-hidden', 'true');
+    sv.append(i, musEl('b', '', 'Save loop'));
+    sv.setAttribute('aria-label', 'Save this loop on this phone');
+    sv.onclick = loopSaveTap;
+    bl.append(sv);
+  }
+  if (loopSaved.length) bl.append(musEl('div', 'lp-bl-h', 'YOUR LOOPS'));
+  loopSaved.forEach(x => {
+    const row = musEl('div', 'lp-sv');
+    const b = musEl('button', 'lp-bt');
+    b.type = 'button';
+    const ics = (x.layers || []).slice(0, 4).map(l => l.vh ? '🎤' : loopLook({ ev: (l.ev || []).filter(e => musCleanSrc(e.s)) }).icon).join('');
+    const i = musEl('i', '', ics || '🔁'); i.setAttribute('aria-hidden', 'true');
+    b.append(i, musEl('b', '', x.name || 'Loop'), musEl('small', '', (x.bpm | 0) + (x.bars === 4 ? ' · 4 BARS' : '')));
+    b.setAttribute('aria-label', 'Play ' + (x.name || 'Loop') + ' for everyone');
+    b.onclick = () => loopLoad(x.id);
+    const del = musEl('button', 'lp-svx' + (loopDelArm === x.id ? ' arm' : ''), loopDelArm === x.id ? 'Delete?' : '✕');
+    del.type = 'button';
+    del.setAttribute('aria-label', 'Delete ' + (x.name || 'Loop'));
+    del.onclick = () => loopDelTap(x.id);
+    row.append(b, del);
+    bl.append(row);
+  });
+  bl.append(musEl('div', 'lp-bl-h', 'READY BEATS'));
+  LOOP_BEATS.forEach(P => {
+    const b = musEl('button', 'lp-bt lp-pre');
+    b.type = 'button';
+    const i = musEl('i', '', P.face); i.setAttribute('aria-hidden', 'true');
+    b.append(i, musEl('b', '', P.name), musEl('small', '', String(P.bpm)));
+    b.onclick = () => loopPreset(P.id);
+    bl.append(b);
+  });
 }
 
 /* ---------- the microphone, borrowed for a take (never a second one) ---------- */
@@ -10455,8 +10899,12 @@ function musCapStop() {
 function musDb() {
   if (!musDbP) musDbP = new Promise((res, rej) => {
     if (!window.indexedDB) { rej(new Error('no storage')); return; }
-    const q = indexedDB.open('girgir-sounds', 1);
-    q.onupgradeneeded = () => q.result.createObjectStore('pads');
+    const q = indexedDB.open('girgir-sounds', 2);
+    q.onupgradeneeded = () => {
+      const db = q.result;
+      if (!db.objectStoreNames.contains('pads')) db.createObjectStore('pads');
+      if (!db.objectStoreNames.contains('loops')) db.createObjectStore('loops');
+    };
     q.onsuccess = () => res(q.result);
     q.onerror = () => rej(q.error);
   });
@@ -10524,6 +10972,25 @@ function mineHit(i, el) {
   noteGlow('', 'mine', true);
   if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
 }
+/* Pad sounds a friend played in this call, not on a pad here yet. */
+function mineGifts() {
+  const out = [];
+  musSnd.forEach((e, h) => { if (!e.own && e.nm && !musPads.some(p => p && p.h === h)) out.push({ h, nm: e.nm, by: e.by || '' }); });
+  return out;
+}
+function mineKeepGift(h) {
+  const i = mineSlot, e = musSnd.get(h);
+  if (i < 0 || !e || !e.b64) return;
+  buzz(10);
+  e.own = true;
+  const r = e.r || MUS_RATE, secs = Math.round(Math.floor(e.b64.length * 3 / 4) / r * 10) / 10;
+  musPads[i] = { h, name: e.nm || 'Sound', secs };
+  musDbPut(i, { h, name: musPads[i].name, b64: e.b64, r, secs });
+  minePaint();
+  mineSheetPaint();
+  musPlaySnd(h);
+  $('padSay').textContent = 'Kept ' + (e.by ? e.by + '\u2019s ' : '') + musPads[i].name + ' on this pad.';
+}
 function funHit(id, el) {
   funPlay(id);
   if (anyLinkOpen()) sendAll({ t: 'fx', id });
@@ -10549,10 +11016,10 @@ function loopPaint() {
   box.classList.toggle('recb', m === 'rec' || m === 'count' || m === 'armed');
   const voice = !!(loopRec && loopRec.voice);
   const T = {
-    empty: ['LOOP', 'Tap ● and play 2 bars, or 🥁 Beats'],
+    empty: ['LOOP', 'Tap ● and play ' + loopS.bars + ' bars, or 🥁 Beats'],
     paused: ['LOOP · PAUSED', n + (n === 1 ? ' layer' : ' layers') + ' · ▶ plays'],
     play: ['LOOPING · ' + n + '/' + LOOP_MAX, n >= LOOP_MAX ? 'Full: ✕ a layer to add one' : '● adds a layer · 🎤 sings one'],
-    count: ['GET READY', voice ? 'Count of 4, then sing 2 bars' : 'Count of 4, then play 2 bars'],
+    count: ['GET READY', (voice ? 'Count of 4, then sing ' : 'Count of 4, then play ') + loopS.bars + ' bars'],
     armed: ['NEXT ROUND', 'Starts at the top of the loop'],
     rec: ['● RECORDING', voice ? 'Sing now · ✕ cancels' : 'Play now · ● again ends it']
   }[m];
@@ -10563,16 +11030,18 @@ function loopPaint() {
   rb.classList.toggle('armed', m === 'count' || m === 'armed');
   rb.classList.toggle('recing', m === 'rec' && !voice);
   rb.textContent = loopRec && !voice ? (m === 'rec' ? '■' : '✕') : '●';
-  rb.setAttribute('aria-label', loopRec && !voice ? (m === 'rec' ? 'End the take' : 'Cancel the take') : 'Record a layer: play 2 bars');
+  rb.setAttribute('aria-label', loopRec && !voice ? (m === 'rec' ? 'End the take' : 'Cancel the take') : 'Record a layer: play ' + loopS.bars + ' bars');
   const mb = box.querySelector('.lp-mic');
   mb.classList.toggle('on', voice);
   mb.textContent = voice ? '✕' : '🎤';
-  mb.setAttribute('aria-label', voice ? 'Cancel singing' : 'Sing a layer: 2 bars of your voice');
+  mb.setAttribute('aria-label', voice ? 'Cancel singing' : 'Sing a layer: ' + loopS.bars + ' bars of your voice');
   const pb = box.querySelector('.lp-play');
   pb.disabled = !n;
   pb.textContent = loopS.run ? '⏸' : '▶';
   pb.setAttribute('aria-label', loopS.run ? 'Pause the loop' : 'Play the loop');
   box.querySelector('.lp-bpm').textContent = loopS.bpm + ' BPM';
+  const br = box.querySelector('.lp-bars');
+  if (br) { br.firstChild.textContent = String(loopS.bars); br.classList.toggle('four', loopS.bars === 4); }
   const sn = box.querySelector('.lp-snap');
   sn.textContent = loopSnap ? 'Snap ¼' : 'Free';
   sn.classList.toggle('on', loopSnap);
@@ -10580,15 +11049,28 @@ function loopPaint() {
   const bt = box.querySelector('.lp-beats');
   bt.classList.toggle('on', loopBeatsOpen);
   bt.setAttribute('aria-expanded', String(loopBeatsOpen));
-  box.querySelector('.lp-beatlist').hidden = !loopBeatsOpen;
+  const bl = box.querySelector('.lp-beatlist');
+  bl.hidden = !loopBeatsOpen;
+  if (loopBeatsOpen) {
+    loopListPaint(bl);
+    /* Just under the chips (so 🥁 Beats closes it again), ending inside
+       the Music area (nothing there scrolls); the list scrolls inside. */
+    const chips = box.querySelector('.lp-chips'), pane = box.closest('.st-pane');
+    bl.style.top = (chips.offsetTop + chips.offsetHeight + 6) + 'px';
+    const lim = (pane ? pane.getBoundingClientRect().bottom : innerHeight) - bl.getBoundingClientRect().top - 4;
+    bl.style.maxHeight = Math.max(120, Math.round(lim)) + 'px';
+  }
   const lanes = box.querySelector('.lp-lanes');
+  lanes.dataset.bars = String(loopS.bars);
+  lanes.style.setProperty('--bs', (metroBar() / loopBeats() * 100) + '%');
   [...lanes.querySelectorAll('.lp-lane')].forEach(e => e.remove());
   const ph = lanes.querySelector('.lp-ph');
+  if (!(loopS.run || loopRec || metroOn)) ph.hidden = true;
   if (!all.length) {
     const ln = musEl('div', 'lp-lane');
     ln.append(musEl('span', 'lp-lic', '·'));
     const tr = musEl('div', 'lp-tr');
-    tr.append(musEl('span', 'lp-empty', '2 BARS · 8 BEATS'));
+    tr.append(musEl('span', 'lp-empty', loopS.bars + ' BARS · ' + loopBeats() + ' BEATS'));
     ln.append(tr, musEl('span', 'lp-lx'));
     lanes.insertBefore(ln, ph);
   }
@@ -10598,7 +11080,9 @@ function loopPaint() {
     ln.append(musEl('span', 'lp-lic', recl && !l.ev.length ? (voice ? '🎤' : '●') : lk.icon));
     const tr = musEl('div', 'lp-tr');
     if (l.vh || (recl && voice)) { const w = musEl('span', 'lp-wave'); w.style.color = lk.c; tr.append(w); }
-    (l.ev || []).forEach(e => { const d = musEl('span', 'lp-dot'); d.style.left = (e.b / 8 * 100).toFixed(2) + '%'; d.style.background = loopSrcLook(e.s).c; tr.append(d); });
+    /* A 2-bar layer in a 4-bar loop shows its second time fainter. */
+    const LB = loopBeats(), lnb = loopLn(l), reps = Math.max(1, LB / lnb | 0);
+    for (let q = 0; q < reps; q++) (l.ev || []).forEach(e => { const d = musEl('span', 'lp-dot' + (q ? ' rep' : '')); d.style.left = ((q * lnb + e.b) / LB * 100).toFixed(2) + '%'; d.style.background = loopSrcLook(e.s).c; tr.append(d); });
     const x = musEl('button', 'lp-lx', '✕');
     x.type = 'button';
     x.setAttribute('aria-label', recl ? 'Cancel the take' : 'Remove this layer');
@@ -10611,6 +11095,14 @@ function loopPaint() {
 function minePaint() {
   const box = $('musMine');
   if (!box) return;
+  const gifts = mineGifts();
+  const gl = box.querySelector('.mine-gift');
+  if (gl) {
+    gl.hidden = !gifts.length;
+    const mx = box.querySelector('.mine-mix');
+    if (mx) mx.hidden = !!gifts.length;
+    if (gifts.length) gl.querySelector('span:last-child').textContent = (gifts[0].by || 'A friend') + ' shared ' + gifts[0].nm + (gifts.length > 1 ? ' and ' + (gifts.length - 1) + ' more' : '') + ': tap a pad to keep it';
+  }
   box.querySelectorAll('.mine-pad').forEach((b, i) => {
     const p = musPads[i], c = MUS_PAD_COLORS[i];
     b.classList.toggle('has', !!p);
@@ -10619,7 +11111,7 @@ function minePaint() {
     b.style.background = p ? c + '24' : 'transparent';
     b.querySelector('i').textContent = p ? MUS_PAD_ICONS[i] : '+';
     b.querySelector('b').textContent = p ? p.name : 'Pad ' + (i + 1);
-    b.querySelector('small').textContent = p ? p.secs.toFixed(1) + ' s' : 'add';
+    b.querySelector('small').textContent = p ? p.secs.toFixed(1) + ' s' : gifts.length ? '🎁 add' : 'add';
     b.setAttribute('aria-label', p ? 'Play ' + p.name + '. Hold to change it' : 'Pad ' + (i + 1) + ': add a sound');
   });
 }
@@ -10643,6 +11135,21 @@ function mineSheetPaint() {
   $('padTitle').textContent = p ? p.name : 'Pad ' + (i + 1);
   $('padSub').textContent = p ? p.secs.toFixed(1) + ' s · tap the pad to play' : 'Empty: add a sound';
   $('padHas').hidden = !p;
+  const gifts = mineGifts(), gb = $('padGifts');
+  gb.hidden = !gifts.length;
+  const sig = gifts.map(g => g.h).join(',');
+  if (gb.dataset.sig !== sig) {
+    gb.dataset.sig = sig;
+    const list = $('padGiftList');
+    list.textContent = '';
+    gifts.forEach(g => {
+      const b = musEl('button', 'pad-gift', '🎁 ' + g.nm + (g.by ? ' · ' + g.by : ''));
+      b.type = 'button';
+      b.setAttribute('aria-label', 'Keep ' + g.nm + (g.by ? ' from ' + g.by : '') + ' on this pad');
+      b.onclick = () => mineKeepGift(g.h);
+      list.append(b);
+    });
+  }
   const rb = $('padRec');
   rb.classList.toggle('on', !!mineRec);
   $('padRecTxt').textContent = mineRec ? '● Recording… ' + mineRec.secs.toFixed(1) + ' s' : '🎙️ Hold to record';
@@ -10768,26 +11275,18 @@ function musInit() {
     '<button type="button" class="lp-mic">🎤</button><button type="button" class="lp-play">▶</button></div>' +
     '<div class="lp-lanes"><i class="lp-ph" hidden></i></div>' +
     '<div class="lp-chips"><button type="button" class="lp-chip lp-bpm" aria-label="Tempo: tap to change">96 BPM</button>' +
+    '<button type="button" class="lp-chip lp-bars" aria-label="Loop length: 2 or 4 bars"><b>2</b><small>BARS</small></button>' +
+    '<button type="button" class="lp-chip lp-metro-btn" aria-pressed="false" aria-label="Metronome: tap to click all the time, hold for its settings">\u{1F514}</button>' +
     '<button type="button" class="lp-chip lp-snap">Snap ¼</button>' +
-    '<button type="button" class="lp-chip lp-songs grow" aria-label="Songs to play together">📖</button>' +
-    '<button type="button" class="lp-chip lp-beats">🥁 Beats ▾</button></div>' +
+    '<button type="button" class="lp-chip lp-beats grow" aria-label="Ready beats, your saved loops and songs">🥁 Beats ▾</button></div>' +
     '<div class="lp-beatlist" hidden></div>';
   card.querySelector('.lp-rec').onclick = loopRecTap;
   card.querySelector('.lp-mic').onclick = loopMicTap;
   card.querySelector('.lp-play').onclick = loopPlayTap;
-  card.querySelector('.lp-bpm').onclick = loopBpmTap;
-  card.querySelector('.lp-songs').onclick = () => { const b = $('btnSongs'); if (b) b.click(); };
+  metroBind(card);
+  card.querySelector('.lp-bars').onclick = loopBarsTap;
   card.querySelector('.lp-snap').onclick = () => { buzz(6); loopSnap = !loopSnap; loopPaint(); };
   card.querySelector('.lp-beats').onclick = () => { buzz(6); loopBeatsOpen = !loopBeatsOpen; loopPaint(); };
-  const bl = card.querySelector('.lp-beatlist');
-  LOOP_BEATS.forEach(P => {
-    const b = musEl('button', 'lp-bt');
-    b.type = 'button';
-    const i = musEl('i', '', P.face); i.setAttribute('aria-hidden', 'true');
-    b.append(i, musEl('b', '', P.name), musEl('small', '', String(P.bpm)));
-    b.onclick = () => loopPreset(P.id);
-    bl.append(b);
-  });
   top.append(tabs, card);
   pane.insertBefore(top, insts);
   const cnt = musEl('div', 'lp-count');
@@ -10837,7 +11336,8 @@ function musInit() {
   const tips = musEl('ul', 'icon-list mine-tips');
   tips.innerHTML = '<li><span class="ic" aria-hidden="true">🎙️</span><span>Tap a pad, hold Record, make any sound</span></li>' +
     '<li><span class="ic" aria-hidden="true">📁</span><span>Or pick a file: MP3, M4A, WAV, OGG</span></li>' +
-    '<li><span class="ic" aria-hidden="true">🎛️</span><span>Mixer? Plug it in by USB-C</span></li>';
+    '<li class="mine-mix"><span class="ic" aria-hidden="true">🎛️</span><span>Mixer? Plug it in by USB-C</span></li>' +
+    '<li class="mine-gift" hidden><span class="ic" aria-hidden="true">🎁</span><span></span></li>';
   mine.append(grid, tips);
   const lane = $('songLane');
   pane.insertBefore(fun, lane || null);
@@ -10855,10 +11355,11 @@ function musInit() {
     '<button type="button" class="pad-big rec" id="padRec"><span id="padRecTxt">🎙️ Hold to record</span><i class="pad-lvl" id="padLvl"></i></button>' +
     '<label class="pad-big"><span aria-hidden="true">📁</span>Pick a file<input type="file" id="padFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" aria-label="Pick a sound file"></label>' +
     '<div class="pad-row" id="padHas" hidden><button type="button" id="padPlay">▶ Play</button><button type="button" class="del" id="padDel">🗑 Remove</button></div>' +
+    '<div class="pad-gifts" id="padGifts" hidden><b>🎁 Keep a sound from this call</b><div class="pad-gl" id="padGiftList"></div></div>' +
     '<p class="pad-say" id="padSay" aria-live="polite"></p>' +
     '<ul class="icon-list pad-tips"><li><span class="ic" aria-hidden="true">⏱️</span><span>Up to 10 s · silence at the ends is cut</span></li>' +
     '<li><span class="ic" aria-hidden="true">🎛️</span><span>Mixer: plug it in by USB-C, then hold Record</span></li>' +
-    '<li><span class="ic" aria-hidden="true">📤</span><span>Kept on this phone, sent once to the call</span></li></ul></div>';
+    '<li><span class="ic" aria-hidden="true">📤</span><span>Sent once to the call; friends can keep it</span></li></ul></div>';
   document.body.append(sh);
   sh.addEventListener('click', e => { if (e.target === sh && Date.now() - Number(sh.dataset.at || 0) > 450) mineSheetOpen(-1); });
   $('padClose').onclick = () => mineSheetOpen(-1);
@@ -10875,10 +11376,185 @@ function musInit() {
   loopPaint();
   minePaint();
   musDbLoad();
+  loopSavedLoad();
 }
 setTimeout(musInit, 0);
 /* The loop and the sounds from the others end with the call. */
 document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) musCallEnd(); });
+
+/* ----- The metronome (owner, 3 December: "can the metronome be
+   controlled?") -----
+   On the Loop card. The BPM chip: tap = the next usual speed up, drag left
+   or right = any speed 40-200 (a buzz every 5), hold = the metronome card.
+   🔔 (`.lp-metro-btn`): tap = clicking all the time (while the loop plays,
+   records, or on its own when nothing plays), tap again = back to the old
+   way (the count-in and, if chosen, while recording); hold = the card.
+   The card: SPEED − / + and 🥁 Tap (tap tempo), BEATS per bar 2 3 4 6 (the
+   loud click), LOUDNESS, Click while recording. The speed is the loop's,
+   shared with everyone, and so are the beats per bar; the clicks are this phone's only. The count of 4
+   before a take always clicks. Kept in `girgir-metro` {vol, bar, rec};
+   the 🔔 itself is not kept (it stops when the call ends). */
+var metro = null, metroOn = false, metroTaps = [];
+function metroGet() {
+  if (metro) return metro;
+  let v = {};
+  try { v = JSON.parse(prefGet('girgir-metro', '{}')) || {}; } catch (e) {}
+  metro = {
+    vol: Number.isFinite(v.vol) ? Math.max(0, Math.min(100, v.vol)) : 60,
+    bar: [2, 3, 4, 6].includes(v.bar) ? v.bar : 4,
+    rec: v.rec !== false
+  };
+  return metro;
+}
+function metroSave() { prefSet('girgir-metro', JSON.stringify(metroGet())); }
+/* Beats per bar are shared like the speed (in the loop message), so everyone's
+   loud click lands together; this phone's last choice starts each call. */
+function metroBar() { return loopS.bar || metroGet().bar; }
+function metroGain() { return Math.max(0.001, metroGet().vol / 60); }
+/* Does a beat at time tt click, and is it the loud one? */
+function metroClickAt(tt, j) {
+  const m = metroGet();
+  const counting = !!(loopRec && loopClk && tt >= loopClk.from - 1e-4 && tt < loopRec.start - 1e-4);
+  const inTake = !!(loopClk && !counting && tt >= loopClk.from - 1e-4 && tt < loopClk.to - 1e-4);
+  if (!(counting || metroOn || (inTake && m.rec))) return null;
+  const bar = counting ? 4 : metroBar();
+  return ((j % bar) + bar) % bar === 0;
+}
+function metroToggle() {
+  const ctx = audio();
+  if (!ctx) return;
+  metroOn = !metroOn;
+  buzz(8);
+  if (metroOn && !loopS.run && !loopRec) { loopT0 = ctx.currentTime + 0.08; loopSf = ctx.currentTime; }
+  loopTimerSet();
+  metroPaint();
+  loopPaint();
+}
+/* A new speed, keeping where the beat is. */
+function loopBpmSet(nb, send) {
+  nb = Math.max(40, Math.min(200, Math.round(nb)));
+  if (nb === loopS.bpm) return true;
+  if (loopRec) { loopSay('Wait for the take to finish'); return false; }
+  const ctx = audio();
+  if (ctx && (loopS.run || metroOn)) {
+    const now = ctx.currentTime, beats = (now - loopT0) / loopB();
+    loopT0 = now - beats * 60 / nb; loopSf = now;
+  }
+  loopS.bpm = nb;
+  if (send) loopSend();
+  loopPaint();
+  metroPaint();
+  return true;
+}
+function metroTap() {
+  const ctx = audio(), now = Date.now();
+  if (metroTaps.length && now - metroTaps[metroTaps.length - 1] > 2000) metroTaps = [];
+  metroTaps.push(now);
+  if (metroTaps.length > 5) metroTaps.shift();
+  buzz(10);
+  if (ctx) loopClick(ctx.currentTime + 0.005, metroTaps.length === 1);
+  if (metroTaps.length < 2) { metroPaint(); return; }
+  const gaps = metroTaps.slice(1).map((t, i) => t - metroTaps[i]);
+  loopBpmSet(60000 / (gaps.reduce((a, b) => a + b, 0) / gaps.length), true);
+}
+function metroPaint() {
+  document.querySelectorAll('.lp-metro-btn').forEach(b => { b.classList.toggle('on', metroOn); b.setAttribute('aria-pressed', String(metroOn)); });
+  const c = document.querySelector('.lp-metrocard');
+  if (!c) return;
+  const m = metroGet();
+  c.querySelector('.mc-bpm').textContent = String(loopS.bpm);
+  c.querySelectorAll('[data-a^="b:"]').forEach(b => b.classList.toggle('on', b.dataset.a === 'b:' + metroBar()));
+  const r = c.querySelector('[data-a="rec"]');
+  r.classList.toggle('on', m.rec); r.setAttribute('aria-pressed', String(m.rec));
+  r.textContent = (m.rec ? '✓ ' : '') + 'While recording';
+  const go = c.querySelector('[data-a="go"]');
+  go.textContent = metroOn ? '■ Stop' : '🔔 All the time';
+  go.classList.toggle('on', metroOn);
+  const tp = c.querySelector('[data-a="tap"]');
+  tp.textContent = metroTaps.length === 1 ? '🥁 Again…' : '🥁 Tap';
+}
+function metroOpen() {
+  if (holdPanel && holdPanel.classList.contains('lp-metrocard')) { holdPickClose(); return; }
+  holdPickClose();
+  const card = $('loopCard');
+  if (!card) return;
+  metroTaps = [];
+  const w = document.createElement('div');
+  w.className = 'lp-metrocard';
+  w.setAttribute('role', 'dialog');
+  w.setAttribute('aria-label', 'Metronome');
+  w.innerHTML =
+    '<div class="mc-row"><i>SPEED</i><button type="button" data-a="-" aria-label="Slower">−</button><b class="mc-bpm"></b><button type="button" data-a="+" aria-label="Faster">+</button><button type="button" class="mc-tap" data-a="tap" aria-label="Tap in time to set the speed"></button></div>' +
+    '<div class="mc-row"><i>BEATS</i>' + [2, 3, 4, 6].map(n => '<button type="button" class="mc-chip" data-a="b:' + n + '">' + n + '</button>').join('') + '</div>' +
+    '<div class="mc-vol"></div>' +
+    '<div class="mc-row mc-end"><button type="button" class="mc-chip mc-wide" data-a="rec" aria-label="Click while a take is recording"></button><button type="button" class="mc-chip mc-wide mc-go" data-a="go"></button></div>';
+  w.querySelector('.mc-vol').append(smoothSlider('LOUDNESS', metroGet().vol, 100, v => { metroGet().vol = v; }, v => {
+    metroGet().vol = v; metroSave();
+    const ctx = audio(); if (ctx) loopClick(ctx.currentTime + 0.01, true);
+  }, v => v ? v + '%' : 'Off'));
+  w.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('button');
+    if (!b) return;
+    const a = b.dataset.a || '', m = metroGet();
+    if (a === '-' || a === '+') { buzz(6); loopBpmSet(loopS.bpm + (a === '+' ? 1 : -1), true); }
+    else if (a === 'tap') metroTap();
+    else if (a.startsWith('b:')) { buzz(6); m.bar = loopS.bar = Number(a.slice(2)); metroSave(); loopSend(); loopPaint(); }
+    else if (a === 'rec') { buzz(6); m.rec = !m.rec; metroSave(); }
+    else if (a === 'go') metroToggle();
+    metroPaint();
+  });
+  card.append(w);
+  /* Just under the chips, like the Beats list, so the BPM and 🔔 chips stay free. */
+  const ch = card.querySelector('.lp-chips');
+  if (ch) w.style.top = (ch.offsetTop + ch.offsetHeight + 6) + 'px';
+  holdPanel = w;
+  metroPaint();
+  setTimeout(() => {
+    const off = e => {
+      if (holdPanel !== w) { document.removeEventListener('pointerdown', off, true); return; }
+      if (w.contains(e.target) || (e.target.closest && e.target.closest('.lp-bpm, .lp-metro-btn'))) return;
+      document.removeEventListener('pointerdown', off, true);
+      holdPickClose();
+    };
+    document.addEventListener('pointerdown', off, true);
+  }, 0);
+}
+function metroBind(card) {
+  const bpm = card.querySelector('.lp-bpm'), bell = card.querySelector('.lp-metro-btn');
+  if (bpm) {
+    bpm.onclick = e => { if (e.detail === 0) loopBpmTap(); };
+    bpm.setAttribute('aria-label', 'Tempo: tap for the next speed, drag sideways for any speed, hold for the metronome');
+    padTouch(bpm, {
+      down(p) { p.b0 = loopS.bpm; p.last = loopS.bpm; p.drag = false; },
+      move(p) {
+        if (!p.drag && Math.abs(p.dx) < 10) return;
+        p.drag = true;
+        const nb = Math.max(40, Math.min(200, Math.round(p.b0 + p.dx / 4)));
+        if (nb === p.last) return;
+        if (Math.floor(nb / 5) !== Math.floor(p.last / 5)) buzz(4);
+        p.last = nb;
+        loopBpmSet(nb, false);
+      },
+      long(p) { if (!p.drag) { p.opened = true; buzz(10); metroOpen(); } },
+      up(p, sw, cancelled) {
+        if (p.drag) { loopSend(); return; }
+        if (p.opened || cancelled) return;
+        loopBpmTap();
+      }
+    });
+  }
+  if (bell) {
+    bell.onclick = e => { if (e.detail === 0) metroToggle(); };
+    padTouch(bell, {
+      long(p) { p.opened = true; buzz(10); metroOpen(); },
+      up(p, sw, cancelled) { if (!p.opened && !cancelled && p.moved < 14) metroToggle(); }
+    });
+  }
+  metroPaint();
+}
+document.addEventListener('girgir:channel', ev => {
+  if (!(ev.detail && ev.detail.up) && metroOn) { metroOn = false; loopTimerSet(); metroPaint(); loopPaint(); }
+});
 
 /* ----- The pad: strike, hold, let go (Wi-Fi 0.95, 5G 0.42) ----- */
 /* How fast a held pad repeats, in ms (0: it does not). */
@@ -10914,18 +11590,28 @@ function padHit(h, x, y) {
   }
 }
 const padHolds = new Map();
-function padStrike(pid, n, x, y) {
+function padStrike(pid, n, x, y, vel) {
   const kind = pingKind;
+  vel = Math.max(0.25, Math.min(1.5, Number(vel) || 1));
+  const v2 = Math.round(vel * 100) / 100;
+  touchBuzz(vel);
   const h = { kind, n, zone: padZone(kind, n), roll: 0 };
   const linked = anyLinkOpen();
   if (INST_SUSTAIN[kind]) {
     h.id = Math.random().toString(36).slice(2, 10);
-    const semi = kind === 'piano' ? pianoSemi(n) : undefined;
-    h.handle = playInstrument(kind, n, 'You', true, semi, { hold: true });
-    if (linked) sendAll(semi === undefined ? { t: 'note', k: kind, n, id: h.id, hold: 1 } : { t: 'note', k: kind, n, s: semi, id: h.id, hold: 1 });
+    const semi = instSemi(kind, n);
+    const pm = kind === 'guitar' && guitarTuneGet().mute;
+    if (semi !== null) {
+      h.handle = playInstrument(kind, n, 'You', true, semi, { hold: true, mute: pm, vel });
+      const m = { t: 'note', k: kind, n, id: h.id, hold: 1 };
+      if (semi !== undefined) m.s = semi;
+      if (v2 !== 1) m.v = v2;
+      if (pm) m.pm = 1;
+      if (linked) sendAll(m);
+    }
   } else {
-    playInstrument(kind, n, 'You', true);
-    if (linked) sendAll({ t: 'note', k: kind, n });
+    playInstrument(kind, n, 'You', true, undefined, { vel });
+    if (linked) sendAll(v2 !== 1 ? { t: 'note', k: kind, n, v: v2 } : { t: 'note', k: kind, n });
   }
   noteGlow('', kind, true);
   pingRipple('note');
@@ -10938,7 +11624,7 @@ function padStrike(pid, n, x, y) {
       let i = 0;
       h.roll = setInterval(() => {
         if (++i * every > INST_HOLD_MAX * 1000) { padRelease(pid); return; }
-        playInstrument(kind, n, undefined, true, undefined, { vel: 0.7 + (i % 2) * 0.15 });
+        playInstrument(kind, n, undefined, true, undefined, { vel: (0.7 + (i % 2) * 0.15) * vel });
         if (anyLinkOpen()) sendAll({ t: 'note', k: kind, n });
         padHit(h);
       }, every);
@@ -10958,13 +11644,32 @@ function padRelease(pid) {
   if (h.zone) h.zone.classList.remove('held');
   ui.ping.classList.remove('shake');
 }
+/* Bend a held note by semitones (guitar along the string, trumpet up or
+   down); the others get it as `nbend`, at most every 60 ms and the last. */
+function padBend(pid, b) {
+  const h = padHolds.get(pid);
+  if (!h || !h.handle || !h.handle.bend) return;
+  b = Math.round(b * 20) / 20;
+  if (b === (h.bend || 0)) return;
+  h.bend = b;
+  h.handle.bend(b);
+  if (!h.id || !anyLinkOpen()) return;
+  const send = () => { h.bendT = 0; sendAll({ t: 'nbend', id: h.id, b: h.bend }); h.bendAt = Date.now(); };
+  if (Date.now() - (h.bendAt || 0) >= 60) send();
+  else if (!h.bendT) h.bendT = setTimeout(send, 60);
+}
+function noteBend(m) {
+  const hd = heldIn.get(String(m.id || '').slice(0, 24));
+  if (hd && hd.bend) hd.bend(Math.max(-3, Math.min(3, Number(m.b) || 0)));
+}
 /* Held notes from the others, until their release (or 8 s). */
 const heldIn = new Map();
 function noteIn(m, who) {
   const kind = String(m.k || '');
   const semi = typeof m.s === 'number' ? m.s : undefined;
   const hold = !!m.hold && typeof m.id === 'string' && !!INST_SUSTAIN[kind];
-  const hd = playInstrument(kind, Number(m.n) || 0, who, false, semi, hold ? { hold: true } : undefined);
+  const vel = Math.max(0.25, Math.min(1.5, Number(m.v) || 1));
+  const hd = playInstrument(kind, Number(m.n) || 0, who, false, semi, { hold, mute: !!m.pm, vel });
   if (!hold || !hd) return;
   const id = m.id.slice(0, 24);
   const old = heldIn.get(id);
