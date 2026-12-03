@@ -122,7 +122,7 @@ Rules between them:
   Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
   run the name-clash check (Lessons), merge into main with `--no-ff`, push,
   then check `/releases/latest` and the live `version.json` files. Next
-  version: 1.09 / 0.56. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
+  version: 1.10 / 0.57. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
   gets the lower build number and beta phones move on to the release.
   The local working branch can lack a merge commit made on GitHub: fetch,
   then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
@@ -1238,8 +1238,14 @@ Rules between them:
   a call, a saved signature falls back to Glow, the choice kept by the No
   internet page, no overflow at 412 and 360. Not yet: a ring on a real phone
   (a beta), the caller hearing a ringback, more tones.
-- **Version now 1.08 / 0.55** (`APP_VERSION` 108 / 55, `version.json`,
-  caches `girgir-v108` / `girgir5g-v55`): 1.08 = GirGir's own ringtones (Glow, Beacon; the GG signature kept for later). 1.07 = everything on
+- **Version now 1.09 / 0.56** (`APP_VERSION` 109 / 56, `version.json`,
+  caches `girgir-v109` / `girgir5g-v56`): 1.09 = Music pads record from a real
+  microphone when the new voice engine is on (`window.girgirRealMic` in
+  `native-voice.js`; the page's microphone is a silent stand-in there), the
+  No internet page keeps the text photos (`girgir-dmfiles`), and after an
+  update the app reopens (`UpdatedReceiver`, MY_PACKAGE_REPLACED: tries to
+  start MainActivity, always leaves a "GirGir is updated · tap to open"
+  note; not yet seen on a phone). 1.08 = GirGir's own ringtones (Glow, Beacon; the GG signature kept for later). 1.07 = everything on
   `missing-features` — Bluetooth and car buttons, Move to a new phone and
   the locked backup file, call history, texts with friends in a call or not
   (with photos and voice notes), the controllable metronome with 2 or 4 bar
