@@ -137,7 +137,7 @@ function purgeStoredData() {
     if (indexedDB.databases) {
       indexedDB.databases()
         /* Your own sound pads (Music › Mine) are kept. */
-        .then(dbs => dbs.forEach(db => db.name && db.name !== 'girgir-sounds' && indexedDB.deleteDatabase(db.name)))
+        .then(dbs => dbs.forEach(db => db.name && db.name !== 'girgir-sounds' && db.name !== 'girgir-dmfiles' && indexedDB.deleteDatabase(db.name)))
         .catch(() => {});
     }
   } catch (e) { /* not supported */ }
