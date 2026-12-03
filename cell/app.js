@@ -12035,14 +12035,18 @@ function loopListPaint(bl) {
 /* ---------- the microphone, borrowed for a take (never a second one) ---------- */
 async function musCapStart() {
   if (musMic) return true;
-  try { await acquireMic(); } catch (e) { return false; }
+  /* With the new voice engine the page's microphone is silent: record
+     from a real one of our own (stopped again in musCapStop). */
+  let real = null;
+  if (window.girgirRealMic) { try { real = await window.girgirRealMic(); } catch (e) { return false; } }
+  else { try { await acquireMic(); } catch (e) { return false; } }
   const ctx = audio();
-  if (!ctx || !micRaw) return false;
+  if (!ctx || (!real && !micRaw)) { if (real) real.getTracks().forEach(t => t.stop()); return false; }
   try {
-    const src = ctx.createMediaStreamSource(micRaw), sp = ctx.createScriptProcessor(2048, 1, 1), z = ctx.createGain();
+    const src = ctx.createMediaStreamSource(real || micRaw), sp = ctx.createScriptProcessor(2048, 1, 1), z = ctx.createGain();
     z.gain.value = 0;
     src.connect(sp); sp.connect(z); z.connect(ctx.destination);
-    musMic = { src, sp, z, fn: null, lvl: 0 };
+    musMic = { src, sp, z, fn: null, lvl: 0, real };
     sp.onaudioprocess = e => {
       const mm = musMic;
       if (!mm) return;
@@ -12053,13 +12057,14 @@ async function musCapStart() {
       if (mm.fn) mm.fn(d, e.playbackTime);
     };
     return true;
-  } catch (e) { musMic = null; return false; }
+  } catch (e) { musMic = null; if (real) real.getTracks().forEach(t => t.stop()); return false; }
 }
 function musCapStop() {
   const mm = musMic;
   if (!mm) return;
   musMic = null;
   try { mm.sp.onaudioprocess = null; mm.src.disconnect(); mm.sp.disconnect(); mm.z.disconnect(); } catch (e) {}
+  if (mm.real) mm.real.getTracks().forEach(t => t.stop());
   micPolicy();
 }
 
