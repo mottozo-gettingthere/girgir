@@ -15240,6 +15240,8 @@ function dmInit() {
     card.append(h, sw, keep, ex);
   }
   dmSettingsPaint();
+  /* People who had friends before texts came: asked once too. */
+  if (!localStorage.getItem(DM_ASKED_KEY) && friendsLoad().length) setTimeout(dmAskOnce, 9000);
 }
 dmInit();
 

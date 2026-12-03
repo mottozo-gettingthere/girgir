@@ -264,7 +264,8 @@ Rules between them:
     thread are one, `dmFromCall`, nothing twice); not in a call, when BOTH
     have Settings → Texts → "💬 Texts when not in a call" on
     (`girgir5g-dmaway`, off until asked: `dmAskOnce`, a slim card the
-    first time a friend is added, ignored = off; the friend's choice
+    first time a friend is added, or 9 s after opening for someone who
+    already has friends; ignored = off; the friend's choice
     travels in `here` as `dm`, kept as `g.dm`): a sealed note in the
     friend link's room on the Worker, addressed to the friend's **text
     box** (`dmBox`: 12 hex of SHA-256 `girgir-dm|key|member`, so the
