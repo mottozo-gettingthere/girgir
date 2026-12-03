@@ -778,6 +778,54 @@ Rules between them:
     closed Bob's card, no answer stopped both), Bob kept Ann's Beep, saved
     loops and kept pads survive a restart; no overflow at 412, 360, 320
     wide. The earlier Music test and the No internet page still pass.
+- **Music, the owner's second answers (3 December; not released yet).**
+  - Joining bars when switching to 4: the owner said "no" to repeating a
+    2-bar layer to fill 4 bars; asked whether that means bars 3-4 should
+    stay empty. Nothing changed yet (a 2-bar layer still plays twice).
+    The brighter bar lines in 4 bars stay ("current look is good").
+  - **Join and Mix** (owner: join "ok why not, but ... block abuse"; mix
+    "yes, with prompt it cannot be undone, with don't show this again"):
+    a tap on a lane (`.lp-lane.tap`) opens `.lp-mixcard` under the chips (a
+    `holdPanel` with `keepFor = '.lp-lane.tap'`, so the lanes pick too; the
+    shared outside-tap rule now respects `keepFor`). It lists every layer;
+    pick two (`loopPick`, numbered 1 and 2). ⛓ Join = 1 then 2, two 2-bar
+    layers into one 4-bar layer (the loop becomes 4 bars); 🔀 Mix = both at
+    once into one layer (a 2-bar one plays twice inside a 4-bar one), which
+    frees a place. Limits (`loopMixWhy`): never over 4 bars, at most
+    `LOOP_EV_MAX` notes (same sound at the same moment kept once), a sung
+    layer only with a sung layer (`loopVoiceMono` cuts each at its length,
+    summed and kept under 0.85, a new own sound, `musPush`ed) within
+    `LOOP_SND_MAX` (64 `snd` pieces), one every 4 s (`LOOP_MIX_GAP`), never
+    during a take. It asks first in the card ("This can't be undone", ☐
+    Don't show this again → `girgir-loop-mixok`, in `SHARED_KEEP_KEYS`).
+    The full loop's line says "Full: ✕ one, or tap to mix".
+  - **The bell asks too** (owner: "yes, better put safe guards to save
+    resources"): the 🔔 is this phone's own, so only this phone asks.
+    `metroAskCheck` (from `loopTick`): after `LOOP_ASK_MS` of the bell alone
+    (`metroAt`, reset by any metronome touch or tempo change; 2 minutes,
+    `METRO_ASK_SAVER_MS`, under the battery saver) a slim "Still ticking?"
+    card; no answer turns it off (`metroStop`). Off screen it stops by
+    itself after 2 minutes (`METRO_AWAY_MS`) and says so on return. It
+    never replaces another timed card. While the loop runs the loop's
+    question covers it, and a "Still looping?" Stop stops the bell too.
+    The call ending stops it (as before).
+  - **"Bob kept your Beep"** (owner: "cool ... a heart + floppy disk with
+    an active saving circle animation"): keeping a friend's sound sends
+    `sndkept` {h, by} (in `MUS_TYPES` and `RELAY_TYPES`). The keeper's
+    circle shows `.pp-kept` on every phone (`circleKept`): 💾 in a turning
+    ring while it saves (`musDbPut` now returns a promise when IndexedDB is
+    done; at least 0.9 s), then ❤️ (⚠️ if it could not save). The sound's
+    maker also gets a note (`toast`, once per person and sound).
+  - Tested with two phones (`four.mjs` in the scratchpad): join (17 notes
+    over 16 beats, the loop went to 4 bars, Bob followed), Cancel, Mix with
+    "Don't show this again" (too soon refused, then 49 notes; no question
+    after), the limits, two sung layers joined into 10 s (440 Hz then
+    660 Hz on both phones), the bell (asks at 5 min, Keep, 2 min under the
+    saver, no answer stops it, off screen stops it, loop and bell stop
+    together), Bob keeping Ann's Beep (💾 then ❤️ on Bob's circle on both
+    phones, "Bob kept your Beep ❤️" on Ann's), the card inside the Music
+    area with its buttons in view at 412, 360 and 320 wide. `three.mjs`,
+    `two.mjs` and the No internet page still pass.
 - **New call bar and channel band (owner, 2 December; the prototype, now built as steps 1-4 above):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by

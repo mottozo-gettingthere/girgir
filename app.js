@@ -31,7 +31,7 @@ const LAST_KEY = 'girgir-last';
    hold no call data. Without them every launch in this mode forgot them. */
 const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-full-call', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
-  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-guitar-tune', 'girgir-touch-strength', 'girgir-feel-keys', 'girgir-metro'];
+  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-guitar-tune', 'girgir-touch-strength', 'girgir-feel-keys', 'girgir-metro', 'girgir-loop-mixok'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
    this storage. Its keys start with this and are left alone. */
@@ -4855,7 +4855,7 @@ function hangUp() {
    A phone that is a member of one hub can be a hub for others; the links
    form a tree, so nothing loops. */
 const GROUP_MAX = 5;
-const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof', 'fx', 'loop', 'snd', 'sndwant', 'padhit']);
+const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof', 'fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept']);
 
 function cleanList(v) {
   return clipText(cleanText(v), 40, 160).trim();
@@ -10075,7 +10075,8 @@ const MUS_PAD_COLORS = ['#3ddcc4', '#f2a93b', '#b68cff', '#ff5fa2', '#6aa8ff', '
 const MUS_INST_COLORS = { piano: '#f2a93b', guitar: '#ff8a4c', marimba: '#9be15d', trumpet: '#ffd166', drums: '#ff6b6b', clap: '#ff5fa2', cowbell: '#6aa8ff' };
 const LOOP_BPMS = [72, 84, 96, 112, 128];
 const LOOP_MAX = 4, LOOP_EV_MAX = 128, LOOP_ASK_MS = 5 * 60 * 1000, LOOP_SAVED_MAX = 30, MUS_PADS = 8, MUS_RATE = 22050, MUS_MAX_S = 10, MUS_CHUNK = 16000;
-const MUS_TYPES = new Set(['fx', 'loop', 'snd', 'sndwant', 'padhit']);
+const MUS_TYPES = new Set(['fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept']);
+const LOOP_MIX_GAP = 4000, LOOP_SND_MAX = 64 * MUS_CHUNK, METRO_ASK_SAVER_MS = 2 * 60 * 1000, METRO_AWAY_MS = 2 * 60 * 1000;
 NOTE_COLORS.fx = '#ff8a4c';
 NOTE_COLORS.mine = '#3ddcc4';
 function loopEvery(from, to, step) { const a = []; for (let b = from; b < to - 1e-9; b += step) a.push(b); return a; }
@@ -10120,6 +10121,7 @@ var loopT0 = 0, loopSf = 0, loopRec = null, loopClk = null, loopTimer = 0, loopS
 /* loopAt: the last change to the loop (any phone); loopAsk: the "Still
    looping?" card while it is up; loopSaved: the loops kept on this phone. */
 var loopAt = 0, loopAsk = null, loopSaved = [], loopDelArm = '', loopSavedV = '';
+var loopPick = [], loopMixAt = 0, musKeptSeen = new Set();
 /* Sounds by hash: { b64 (8-bit mu-law at r Hz), r, own, buf } */
 const musSnd = new Map(), musParts = new Map(), musAsked = new Map(), musSent = new Map();
 var musPads = [], musMic = null, musNoiseBuf = null, musDbP = null, mineSlot = -1, mineRec = null, mineTakes = 0;
@@ -10384,6 +10386,16 @@ function musMsg(m, cid) {
     if (p.d[i] === undefined) { p.d[i] = m.d; p.got++; }
     if (p.got === n) { musParts.delete(h); musKeep(h, p.d.join(''), r, false, p.nm ? { nm: p.nm, by: p.by } : null); minePaint(); mineSheetPaint(); }
     if (musParts.size > 6) musParts.delete(musParts.keys().next().value);
+  } else if (m.t === 'sndkept') {
+    const h = String(m.h || '');
+    if (!/^[0-9a-f]{16}$/.test(h)) return;
+    const fin = circleKept(cid);
+    if (fin) setTimeout(fin, 900);
+    const e = musSnd.get(h), pad = musPads.find(p => p && p.h === h), seen = cid + '|' + h;
+    if (e && e.own && pad && !musKeptSeen.has(seen)) {
+      musKeptSeen.add(seen);
+      toast((String(m.by || '').trim().slice(0, 24) || 'A friend') + ' kept your ' + pad.name + ' \u2764\uFE0F');
+    }
   } else if (m.t === 'loop') loopIn(m);
 }
 function musCallEnd() {
@@ -10456,6 +10468,7 @@ function loopTick() {
     if (loopRec && now >= loopRec.end) { loopFinishRec(); return; }
   }
   loopAskCheck();
+  metroAskCheck();
   loopFrame();
 }
 /* A loop left running (owner): after 5 minutes with no change, the phone
@@ -10474,8 +10487,10 @@ function loopAskCheck() {
     if (v === 'keep') { loopSend(); loopSay('🔁 Looping on'); return; }
     loopS.run = false;
     loopSend();
+    const bell = metroOn;
+    if (bell) metroStop();
     loopTimerSet();
-    loopSay('⏹ The loop stopped. ▶ plays it again.');
+    loopSay(bell ? '⏹ The loop and the bell stopped. ▶ plays it again.' : '⏹ The loop stopped. ▶ plays it again.');
   });
 }
 /* Someone changed the loop, or it ended: the question is moot. */
@@ -10911,10 +10926,12 @@ function musDb() {
   return musDbP;
 }
 function musDbPut(slot, val) {
-  musDb().then(db => {
-    const st = db.transaction('pads', 'readwrite').objectStore('pads');
+  return musDb().then(db => new Promise(res => {
+    const tx = db.transaction('pads', 'readwrite'), st = tx.objectStore('pads');
     if (val) st.put(val, slot); else st.delete(slot);
-  }).catch(() => {});
+    tx.oncomplete = () => res(true);
+    tx.onerror = tx.onabort = () => res(false);
+  })).catch(() => false);
 }
 function musDbLoad() {
   musDb().then(db => {
@@ -10985,7 +11002,10 @@ function mineKeepGift(h) {
   e.own = true;
   const r = e.r || MUS_RATE, secs = Math.round(Math.floor(e.b64.length * 3 / 4) / r * 10) / 10;
   musPads[i] = { h, name: e.nm || 'Sound', secs };
-  musDbPut(i, { h, name: musPads[i].name, b64: e.b64, r, secs });
+  const fin = circleKept('', true), t0 = Date.now();
+  musDbPut(i, { h, name: musPads[i].name, b64: e.b64, r, secs }).then(ok => setTimeout(() => { if (fin) fin(ok); }, Math.max(0, 900 - (Date.now() - t0))));
+  /* The friend hears of it: their note, and the 💾 ❤️ on this circle everywhere. */
+  if (anyLinkOpen()) sendAll({ t: 'sndkept', h, by: String(myName || '').slice(0, 24) });
   minePaint();
   mineSheetPaint();
   musPlaySnd(h);
@@ -11018,7 +11038,7 @@ function loopPaint() {
   const T = {
     empty: ['LOOP', 'Tap ● and play ' + loopS.bars + ' bars, or 🥁 Beats'],
     paused: ['LOOP · PAUSED', n + (n === 1 ? ' layer' : ' layers') + ' · ▶ plays'],
-    play: ['LOOPING · ' + n + '/' + LOOP_MAX, n >= LOOP_MAX ? 'Full: ✕ a layer to add one' : '● adds a layer · 🎤 sings one'],
+    play: ['LOOPING · ' + n + '/' + LOOP_MAX, n >= LOOP_MAX ? 'Full: ✕ one, or tap to mix' : '● adds a layer · 🎤 sings one'],
     count: ['GET READY', (voice ? 'Count of 4, then sing ' : 'Count of 4, then play ') + loopS.bars + ' bars'],
     armed: ['NEXT ROUND', 'Starts at the top of the loop'],
     rec: ['● RECORDING', voice ? 'Sing now · ✕ cancels' : 'Play now · ● again ends it']
@@ -11088,9 +11108,233 @@ function loopPaint() {
     x.setAttribute('aria-label', recl ? 'Cancel the take' : 'Remove this layer');
     x.onclick = () => loopRemove(l.id);
     ln.append(tr, x);
+    if (!recl) {
+      ln.classList.add('tap');
+      if (loopPick.includes(l.id)) ln.classList.add('picked');
+      ln.setAttribute('role', 'button');
+      ln.tabIndex = 0;
+      ln.setAttribute('aria-label', 'Layer: tap to join or mix it with another');
+      ln.onclick = e => { if (!(e.target.closest && e.target.closest('.lp-lx'))) loopMixOpen(l.id); };
+      ln.onkeydown = e => { if (e.key === 'Enter' && e.target === ln) loopMixOpen(l.id); };
+    }
     lanes.insertBefore(ln, ph);
   });
+  if (holdPanel && holdPanel.classList.contains('lp-mixcard')) loopMixPaint(holdPanel);
   loopFrame();
+}
+/* ---------- joining and mixing layers (owner, 3 December) ----------
+   Tap a layer: a card lists every layer; pick a second one (on the card or
+   on the lanes). ⛓ Join plays the first, then the second: two 2-bar takes
+   become one 4-bar part. 🔀 Mix plays both at once as one layer, which frees
+   a place. Kept small on purpose ("block abuse"): never longer than 4 bars,
+   at most LOOP_EV_MAX notes, a sung layer only with a sung layer and within
+   what a call sends (LOOP_SND_MAX), one every LOOP_MIX_GAP, never during a
+   take. It asks first, as it can't be undone, unless "Don't show this
+   again" was ticked (girgir-loop-mixok). The new layer travels like any. */
+function loopMixWhy(a, b, join) {
+  if (!a || !b) return 'Pick a second layer';
+  if (!!a.vh !== !!b.vh) return 'A sung layer goes only with a sung layer';
+  if (join && (loopLn(a) !== 8 || loopLn(b) !== 8)) return 'Join takes two 2-bar layers';
+  if (a.vh) {
+    const n = join ? 16 : Math.max(loopLn(a), loopLn(b));
+    if (!musSnd.has(a.vh) || !musSnd.has(b.vh)) return 'A sung layer has not arrived yet';
+    if (Math.ceil(n * loopB() * MUS_RATE / 3) * 4 > LOOP_SND_MAX) return 'Too long to send at this speed';
+    return '';
+  }
+  return loopMixEv(a, b, join).length > LOOP_EV_MAX ? 'Too many notes for one layer' : '';
+}
+/* The notes of the joined or mixed layer (a 2-bar layer mixed into a 4-bar
+   one plays twice, as it did); the same sound at the same moment once. */
+function loopMixEv(a, b, join) {
+  const n = join ? 16 : Math.max(loopLn(a), loopLn(b)), ev = [], seen = new Set();
+  const add = (l, from, to) => {
+    const ln = loopLn(l);
+    for (let q = from; q < to; q += ln) for (const e of l.ev) {
+      const bb = Math.round((q + e.b) * 1000) / 1000, k = bb + '|' + JSON.stringify(e.s);
+      if (bb >= n || seen.has(k)) continue;
+      seen.add(k);
+      ev.push({ b: bb, s: Object.assign({}, e.s) });
+    }
+  };
+  if (join) { add(a, 0, 8); add(b, 8, 16); } else { add(a, 0, n); add(b, 0, n); }
+  return ev.sort((x, y) => x.b - y.b);
+}
+/* A sung layer as it plays, at MUS_RATE, cut at `beats` of the tempo now
+   (a short fade where it is cut). */
+function loopVoiceMono(h, beats) {
+  const e = musSnd.get(h);
+  if (!e || !e.b64) return null;
+  let bin;
+  try { bin = atob(e.b64); } catch (err) { return null; }
+  const r = e.r || MUS_RATE, full = Math.floor(bin.length * MUS_RATE / r), m = Math.min(Math.round(beats * loopB() * MUS_RATE), full), out = new Float32Array(m);
+  for (let i = 0; i < m; i++) out[i] = MU_TAB[bin.charCodeAt(Math.min(bin.length - 1, Math.floor(i * r / MUS_RATE)))];
+  if (m < full) { const fd = Math.min(m, Math.round(0.006 * MUS_RATE)); for (let i = 0; i < fd; i++) out[m - 1 - i] *= i / fd; }
+  return out;
+}
+function loopMixBuild(a, b, join) {
+  const why = loopMixWhy(a, b, join);
+  if (why) return { why };
+  const n = join ? 16 : Math.max(loopLn(a), loopLn(b)), id = musMe + (++loopSeq);
+  if (!a.vh) return { layer: { id, n, ev: loopMixEv(a, b, join) } };
+  const B = loopB(), len = Math.round(n * B * MUS_RATE), out = new Float32Array(len);
+  const put = (l, from, to) => {
+    const ln = loopLn(l), d = loopVoiceMono(l.vh, ln);
+    if (!d) return false;
+    for (let q = from; q < to; q += ln) { const s0 = Math.round(q * B * MUS_RATE); for (let i = 0; i < d.length && s0 + i < len; i++) out[s0 + i] += d[i]; }
+    return true;
+  };
+  if (!(join ? put(a, 0, 8) && put(b, 8, 16) : put(a, 0, n) && put(b, 0, n))) return { why: 'A sung layer has not arrived yet' };
+  let pk = 0;
+  for (let i = 0; i < len; i++) { const v = Math.abs(out[i]); if (v > pk) pk = v; }
+  if (pk > 0.85) { const g = 0.85 / pk; for (let i = 0; i < len; i++) out[i] *= g; }
+  const enc = musEncode(out, MUS_RATE);
+  if (enc.b64.length > LOOP_SND_MAX) return { why: 'Too long to send at this speed' };
+  musKeep(enc.h, enc.b64, MUS_RATE, true);
+  return { layer: { id, n, vh: enc.h, ev: [] } };
+}
+function loopMixDo(a, b, join) {
+  if (loopRec) { loopSay('Wait for the take to finish'); return; }
+  if (!a || !b || !loopS.layers.includes(a) || !loopS.layers.includes(b)) { holdPickClose(); loopPaint(); return; }
+  if (Date.now() - loopMixAt < LOOP_MIX_GAP) { loopSay('One at a time: try again in a moment'); return; }
+  const r = loopMixBuild(a, b, join);
+  if (!r.layer) { loopSay(r.why); return; }
+  loopMixAt = Date.now();
+  buzz(12);
+  const at = loopS.layers.slice(0, loopS.layers.indexOf(a)).filter(l => l !== b).length, rest = loopS.layers.filter(l => l !== a && l !== b);
+  rest.splice(at, 0, r.layer);
+  loopS.layers = rest;
+  const grew = r.layer.n === 16 && loopS.bars !== 4;
+  if (grew) loopS.bars = 4;
+  if (r.layer.vh) musPush(r.layer.vh);
+  loopPick = [];
+  holdPickClose();
+  loopSend();
+  loopTimerSet();
+  loopSay(join ? '⛓ Joined into one 4-bar part' + (grew ? ': the loop is 4 bars now' : '') : '🔀 Mixed into one layer: a place is free');
+  if (typeof glog === 'function') glog('music', (join ? 'joined' : 'mixed') + ' two layers');
+}
+function loopMixOpen(id) {
+  const w0 = holdPanel && holdPanel.classList.contains('lp-mixcard') ? holdPanel : null;
+  if (w0) {
+    /* The card is open: a lane picks or unpicks, like the card's rows. */
+    const k = loopPick.indexOf(id);
+    if (k === 0 && loopPick.length === 1) { holdPickClose(); loopPaint(); return; }
+    if (k >= 0) loopPick.splice(k, 1); else if (loopPick.length < 2) loopPick.push(id); else loopPick[1] = id;
+    delete w0.dataset.ask;
+    buzz(6);
+    loopPaint();
+    return;
+  }
+  if (loopRec) { loopSay('Wait for the take to finish'); return; }
+  if (loopS.layers.length < 2) { loopSay('Add a second layer: two can be joined or mixed'); return; }
+  const card = $('loopCard');
+  if (!card) return;
+  holdPickClose();
+  buzz(8);
+  loopBeatsOpen = false;
+  loopPick = [id];
+  const w = musEl('div', 'lp-mixcard');
+  w.setAttribute('role', 'dialog');
+  w.setAttribute('aria-label', 'Join or mix two layers');
+  w.addEventListener('change', e => { if (e.target.type === 'checkbox') w.dataset.chk = e.target.checked ? '1' : ''; });
+  w.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('button');
+    if (!t || !w.contains(t)) return;
+    const [a, b] = loopPick.map(x => loopS.layers.find(l => l.id === x));
+    if (t.dataset.id) {
+      buzz(6);
+      const k = loopPick.indexOf(t.dataset.id);
+      if (k >= 0) loopPick.splice(k, 1); else if (loopPick.length < 2) loopPick.push(t.dataset.id); else loopPick[1] = t.dataset.id;
+    } else if (t.dataset.a === 'join' || t.dataset.a === 'mix') {
+      if (prefGet('girgir-loop-mixok', '') === '1') { loopMixDo(a, b, t.dataset.a === 'join'); return; }
+      buzz(6);
+      w.dataset.ask = t.dataset.a;
+      w.dataset.chk = '';
+    } else if (t.dataset.a === 'cancel') { buzz(6); delete w.dataset.ask; }
+    else if (t.dataset.a === 'do') {
+      if (w.dataset.chk === '1') prefSet('girgir-loop-mixok', '1');
+      loopMixDo(a, b, w.dataset.ask === 'join');
+      return;
+    }
+    loopPaint();
+  });
+  /* A tap elsewhere closes it (the hold panels' rule); the lanes pick. */
+  w.keepFor = '.lp-lane.tap';
+  card.append(w);
+  holdPanel = w;
+  loopPaint();
+}
+function loopMixPaint(w) {
+  loopPick = loopPick.filter(id => loopS.layers.some(l => l.id === id));
+  if (loopS.layers.length < 2 || loopRec || !loopPick.length) { loopPick = []; holdPickClose(); return; }
+  const [a, b] = loopPick.map(id => loopS.layers.find(l => l.id === id));
+  const ask = a && b && (w.dataset.ask === 'join' || w.dataset.ask === 'mix') ? w.dataset.ask : '';
+  if (!ask) delete w.dataset.ask;
+  w.textContent = '';
+  if (ask) {
+    const j = ask === 'join', ia = loopLook(a).icon, ib = loopLook(b).icon;
+    w.append(musEl('b', 'mx-q', j ? '⛓ Join ' + ia + ' then ' + ib + '?' : '🔀 Mix ' + ia + ' and ' + ib + ' into one layer?'));
+    w.append(musEl('small', 'mx-t', (j ? 'One 4-bar part' : 'One layer') + ' for everyone in the call. This can’t be undone.'));
+    const lb = musEl('label', 'mx-chk'), cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = w.dataset.chk === '1';
+    lb.append(cb, document.createTextNode('Don’t show this again'));
+    const go = musEl('div', 'mx-go'), c = musEl('button', 'mx-b', 'Cancel'), d = musEl('button', 'mx-b primary', j ? '⛓ Join' : '🔀 Mix');
+    c.type = d.type = 'button';
+    c.dataset.a = 'cancel'; d.dataset.a = 'do';
+    go.append(c, d);
+    w.append(lb, go);
+  } else {
+    w.append(musEl('div', 'mx-h', b ? 'JOIN OR MIX THESE TWO' : 'PICK A SECOND LAYER'));
+    loopS.layers.forEach(l => {
+      const k = loopPick.indexOf(l.id), lk = loopLook(l), ln = loopLn(l);
+      const r = musEl('button', 'mx-l' + (k >= 0 ? ' on' : ''));
+      r.type = 'button';
+      r.dataset.id = l.id;
+      r.setAttribute('aria-pressed', String(k >= 0));
+      const tr = musEl('span', 'lp-tr');
+      tr.style.setProperty('--bs', (metroBar() / ln * 100) + '%');
+      tr.style.backgroundSize = (100 / ln) + '% 100%';
+      if (l.vh) { const wv = musEl('span', 'lp-wave'); wv.style.color = lk.c; tr.append(wv); }
+      (l.ev || []).forEach(e => { const d = musEl('span', 'lp-dot'); d.style.left = (e.b / ln * 100).toFixed(2) + '%'; d.style.background = loopSrcLook(e.s).c; tr.append(d); });
+      const ic = musEl('i', '', lk.icon);
+      ic.setAttribute('aria-hidden', 'true');
+      r.append(musEl('b', 'mx-n', k >= 0 ? String(k + 1) : ''), ic, tr, musEl('small', '', (ln / 4) + ' BARS'));
+      w.append(r);
+    });
+    const wj = loopMixWhy(a, b, true), wm = loopMixWhy(a, b, false);
+    const go = musEl('div', 'mx-go'), bj = musEl('button', 'mx-b', '⛓ Join 1 → 2'), bm = musEl('button', 'mx-b', '🔀 Mix into one');
+    bj.type = bm.type = 'button';
+    bj.dataset.a = 'join'; bm.dataset.a = 'mix';
+    bj.disabled = !!wj; bm.disabled = !!wm;
+    go.append(bj, bm);
+    w.append(musEl('small', 'mx-t', !b ? '⛓ Join: one, then the other (4 bars) · 🔀 Mix: both at once, one layer' : wj || wm || '⛓ Join: 1 plays, then 2 · 🔀 Mix: both at once'), go);
+  }
+  /* Just under the chips, like the Beats list, ending inside the Music area. */
+  const card = $('loopCard'), ch = card && card.querySelector('.lp-chips'), pane = card && card.closest('.st-pane');
+  if (ch) w.style.top = (ch.offsetTop + ch.offsetHeight + 6) + 'px';
+  const lim = (pane ? pane.getBoundingClientRect().bottom : innerHeight) - w.getBoundingClientRect().top - 4;
+  w.style.maxHeight = Math.max(120, Math.round(lim)) + 'px';
+}
+/* Someone kept a sound on a pad (owner, 3 December): on their circle a 💾
+   with a ring turning while it saves, then a ❤️. Gives finish(ok). */
+function circleKept(id, me) {
+  const d = me ? document.querySelector('#groupRow .pp.me') : document.querySelector('#groupRow .pp[data-id="' + id + '"]');
+  if (!d) return null;
+  const old = d.querySelector('.pp-kept');
+  if (old) { clearTimeout(old.t); old.remove(); }
+  const k = musEl('span', 'pp-kept');
+  k.setAttribute('aria-hidden', 'true');
+  k.append(musEl('i'), musEl('b', '', '\u{1F4BE}'));
+  d.append(k);
+  k.t = setTimeout(() => k.remove(), 8000);
+  return ok => {
+    if (!k.isConnected) return;
+    k.classList.add('done');
+    k.querySelector('b').textContent = ok === false ? '⚠️' : '❤️';
+    clearTimeout(k.t);
+    k.t = setTimeout(() => k.remove(), 1300);
+  };
 }
 function minePaint() {
   const box = $('musMine');
@@ -11394,7 +11638,7 @@ document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail
    shared with everyone, and so are the beats per bar; the clicks are this phone's only. The count of 4
    before a take always clicks. Kept in `girgir-metro` {vol, bar, rec};
    the 🔔 itself is not kept (it stops when the call ends). */
-var metro = null, metroOn = false, metroTaps = [];
+var metro = null, metroOn = false, metroTaps = [], metroAt = 0, metroAsk = null, metroAway = 0, metroAwaySaid = false;
 function metroGet() {
   if (metro) return metro;
   let v = {};
@@ -11424,6 +11668,8 @@ function metroToggle() {
   const ctx = audio();
   if (!ctx) return;
   metroOn = !metroOn;
+  metroAt = Date.now(); metroAway = 0;
+  if (!metroOn) metroAskClose();
   buzz(8);
   if (metroOn && !loopS.run && !loopRec) { loopT0 = ctx.currentTime + 0.08; loopSf = ctx.currentTime; }
   loopTimerSet();
@@ -11441,6 +11687,7 @@ function loopBpmSet(nb, send) {
     loopT0 = now - beats * 60 / nb; loopSf = now;
   }
   loopS.bpm = nb;
+  metroAt = Date.now();
   if (send) loopSend();
   loopPaint();
   metroPaint();
@@ -11496,6 +11743,7 @@ function metroOpen() {
     const b = e.target.closest && e.target.closest('button');
     if (!b) return;
     const a = b.dataset.a || '', m = metroGet();
+    metroAt = Date.now();
     if (a === '-' || a === '+') { buzz(6); loopBpmSet(loopS.bpm + (a === '+' ? 1 : -1), true); }
     else if (a === 'tap') metroTap();
     else if (a.startsWith('b:')) { buzz(6); m.bar = loopS.bar = Number(a.slice(2)); metroSave(); loopSend(); loopPaint(); }
@@ -11553,7 +11801,53 @@ function metroBind(card) {
   metroPaint();
 }
 document.addEventListener('girgir:channel', ev => {
-  if (!(ev.detail && ev.detail.up) && metroOn) { metroOn = false; loopTimerSet(); metroPaint(); loopPaint(); }
+  if (!(ev.detail && ev.detail.up) && metroOn) metroStop();
+});
+/* The bell alone is this phone's own (owner, 3 December: "better put safe
+   guards to save resources"): after LOOP_ASK_MS of bell alone (2 minutes
+   with the battery saver) the same slim card asks, and no answer turns it
+   off. Off screen nobody can answer: it stops after METRO_AWAY_MS. While
+   the loop runs, the loop's own question covers it. */
+function metroAskCheck() {
+  if (!metroOn) return;
+  const now = Date.now();
+  if (loopS.run || loopRec) { metroAt = now; metroAway = 0; metroAskClose(); return; }
+  if (document.hidden) {
+    if (!metroAway) metroAway = now;
+    else if (now - metroAway >= METRO_AWAY_MS) { metroStop(); metroAwaySaid = true; }
+    return;
+  }
+  metroAway = 0;
+  if (!metroAt) metroAt = now;
+  if (metroAsk || loopAsk || timedNow) return;
+  const idle = now - metroAt;
+  if (idle < (saverOn ? METRO_ASK_SAVER_MS : LOOP_ASK_MS)) return;
+  const mins = Math.max(1, Math.round(idle / 60000));
+  const p = timedCard('Still ticking?', 'The bell has clicked ' + mins + (mins === 1 ? ' minute' : ' minutes') + '. It stops unless you keep it.',
+    [{ label: '🔔 Keep going', value: 'keep', primary: true }, { label: '⏹ Stop', value: 'stop' }], 12000, 'stop', true);
+  metroAsk = timedNow;
+  p.then(v => {
+    metroAsk = null;
+    if (v === 'later' || !metroOn) return;
+    if (v === 'keep') { metroAt = Date.now(); return; }
+    metroStop();
+    loopSay('🔔 The bell stopped. Tap 🔔 to start it again.');
+  });
+}
+function metroAskClose() { const a = metroAsk; metroAsk = null; if (a && timedNow === a) a.done('later'); }
+function metroStop() {
+  metroAskClose();
+  if (!metroOn) return;
+  metroOn = false;
+  metroAway = 0;
+  loopTimerSet();
+  metroPaint();
+  loopPaint();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !metroAwaySaid) return;
+  metroAwaySaid = false;
+  loopSay('🔔 The bell stopped while GirGir was away. Tap 🔔 to start it again.');
 });
 
 /* ----- The pad: strike, hold, let go (Wi-Fi 0.95, 5G 0.42) ----- */
@@ -11833,7 +12127,9 @@ function holdPick(btn, opts) {
   btn.addEventListener('click', e => { if (e.detail === 0) opts.tap(); });
 }
 document.addEventListener('pointerdown', e => {
-  if (holdPanel && !holdPanel.contains(e.target)) setTimeout(holdPickClose, 0);
+  /* A panel may name what else it listens to (keepFor): the loop lanes pick
+     for the join / mix card. */
+  if (holdPanel && !holdPanel.contains(e.target) && !(holdPanel.keepFor && e.target.closest && e.target.closest(holdPanel.keepFor))) setTimeout(holdPickClose, 0);
 }, true);
 
 holdPick(ui.voice, {

@@ -3430,3 +3430,52 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
   .lp-metrocard .mc-row > i { width: 44px; font-size: 9.5px; }
   .lp-metrocard .mc-wide { font-size: 11.5px; }
 }
+
+/* Joining and mixing layers (owner, 3 December). */
+.lp-lane.tap { cursor: pointer; }
+.lp-lane.tap:active .lp-tr, .lp-card:has(> .lp-mixcard) .lp-lane.picked .lp-tr { box-shadow: inset 0 0 0 1px #b68cff; filter: brightness(1.3); }
+.lp-mixcard {
+  position: absolute; left: 8px; right: 8px; top: 58px; z-index: 7; display: flex; flex-direction: column; gap: 6px;
+  padding: 10px; border-radius: 14px; background: #1b1430; border: 1px solid #4a3c70; box-shadow: 0 14px 30px rgba(0, 0, 0, .6);
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.lp-mixcard .mx-h { font: 700 10px/1 var(--mono); letter-spacing: .12em; color: #a99bd0; padding: 2px 2px 0; }
+.lp-mixcard .mx-l {
+  display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; border-radius: 11px; flex: none;
+  background: #120d1d; border: 1px solid #2d2445; color: #efe8ff; cursor: pointer; font: 600 13px/1 var(--sans); text-align: left;
+}
+.lp-mixcard .mx-l.on { background: #241a3a; border-color: #b68cff; box-shadow: inset 0 0 0 1px #b68cff; }
+.lp-mixcard .mx-n {
+  width: 18px; height: 18px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  font: 800 11px/1 var(--mono); border: 1px dashed #4a3c70; color: #170b2a;
+}
+.lp-mixcard .mx-l.on .mx-n { background: #b68cff; border-color: #b68cff; }
+.lp-mixcard .mx-l > i { font-style: normal; font-size: 15px; width: 18px; text-align: center; flex: none; }
+.lp-mixcard .mx-l small { flex: none; font: 700 9.5px/1 var(--mono); letter-spacing: .08em; color: #a99bd0; }
+.lp-mixcard .mx-go { display: flex; gap: 6px; flex: none; position: sticky; bottom: 0; background: #1b1430; box-shadow: 0 -6px 8px #1b1430; }
+.lp-mixcard .mx-b {
+  flex: 1 1 0; min-width: 0; height: 38px; padding: 0 8px; border-radius: 11px; cursor: pointer; white-space: nowrap;
+  background: #120d1d; border: 1px solid #2d2445; color: #efe8ff; font: 700 13px/1 var(--sans);
+}
+.lp-mixcard .mx-b.primary { background: #b68cff; border-color: #b68cff; color: #170b2a; }
+.lp-mixcard .mx-b:disabled { opacity: .38; cursor: default; }
+.lp-mixcard .mx-t { font: 12px/1.3 var(--sans); color: #b3a6d0; padding: 0 2px; }
+.lp-mixcard .mx-q { font: 700 15px/1.3 var(--sans); color: #fff; padding: 2px 2px 0; }
+.lp-mixcard .mx-chk { display: flex; align-items: center; gap: 8px; padding: 4px 2px; cursor: pointer; font: 13px/1.2 var(--sans); color: #d2c6ee; }
+.lp-mixcard .mx-chk input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: #b68cff; }
+@media (max-width: 379px), (max-height: 640px) {
+  .lp-mixcard { padding: 8px; gap: 5px; }
+  .lp-mixcard .mx-l { min-height: 32px; }
+  .lp-mixcard .mx-b { height: 34px; font-size: 12px; }
+}
+/* Someone kept a sound: 💾 with a turning ring on their circle, then ❤️. */
+.pp-kept { position: absolute; z-index: 4; top: -8px; right: -8px; width: 26px; height: 26px; display: grid; place-items: center; pointer-events: none; animation: kept-in .25s ease-out; }
+.pp-kept i { position: absolute; inset: 0; border-radius: 50%; border: 2.5px solid rgba(182, 140, 255, .25); border-top-color: #b68cff; animation: kept-spin .7s linear infinite; }
+.pp-kept b { position: relative; font-size: 14px; line-height: 1; }
+.pp-kept.done i { border-color: #ff6b9a; animation: kept-burst .6s ease-out forwards; }
+.pp-kept.done b { animation: kept-pop .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes kept-in { from { transform: scale(.3); opacity: 0; } }
+@keyframes kept-spin { to { transform: rotate(360deg); } }
+@keyframes kept-burst { to { transform: scale(1.9); opacity: 0; } }
+@keyframes kept-pop { 0% { transform: scale(.4); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .pp-kept, .pp-kept i, .pp-kept.done b { animation: none; } }
