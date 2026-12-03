@@ -42,7 +42,7 @@ const NAME_KEY = 'girgir-name';
 const LAST_KEY = 'girgir5g-last';
 const WIFI_OK_KEY = 'girgir5g-wifi-ok';
 const WIFI_INSTALLED_KEY = 'girgir-installed';
-const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY, OWN_PREFIX + 'house', OWN_PREFIX + 'groups', OWN_PREFIX + 'lastcall', OWN_PREFIX + 'calls', OWN_PREFIX + 'dm', OWN_PREFIX + 'dmaway', OWN_PREFIX + 'dmasked', OWN_PREFIX + 'dmkeep'];
+const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY, OWN_PREFIX + 'house', OWN_PREFIX + 'groups', OWN_PREFIX + 'lastcall', OWN_PREFIX + 'calls', OWN_PREFIX + 'dm', OWN_PREFIX + 'dmaway', OWN_PREFIX + 'dmasked', OWN_PREFIX + 'dmkeep', OWN_PREFIX + 'backupat'];
 
 /* The Worker: a small Cloudflare Worker (turn-worker/ in this repository)
    that hands out TURN relay credentials good for a few hours, and is the
@@ -14687,7 +14687,8 @@ function dmThread(o, key) {
   if (!Array.isArray(t.m)) t.m = [];
   return t;
 }
-function dmAway() { return localStorage.getItem(DM_AWAY_KEY) === '1'; }
+/* On unless switched off (owner, 3 December): quiet alerts. */
+function dmAway() { return localStorage.getItem(DM_AWAY_KEY) !== '0'; }
 function dmAwaySet(on) {
   try { localStorage.setItem(DM_AWAY_KEY, on ? '1' : '0'); localStorage.setItem(DM_ASKED_KEY, '1'); } catch (e) {}
   glog('dm', 'texts when not in a call ' + (on ? 'on' : 'off'));
@@ -14746,7 +14747,7 @@ function dmGot(g, msgs, how) {
   glog('dm', 'in ' + n + ' (' + how + ')');
   if (dmOpenKey === g.key && !document.hidden) dmReadNow(g.key);
   else if (how !== 'call') {
-    buzz(20);
+    buzz(8);
     const last = msgs[msgs.length - 1];
     toast('\u{1F4AC} ' + friendName(g) + ': ' + clipText(cleanText(String(last.s || '')), 40), 3500);
   }
@@ -14939,6 +14940,8 @@ window.addEventListener('girgir:push', async ev => {
 
 /* Asked once, the first time a friend is added (owner): ignored = off. */
 function dmAskOnce(tries) {
+  /* On by default now: nothing to ask. */
+  return;
   if (localStorage.getItem(DM_ASKED_KEY)) return;
   if (timedNow || ringIn || ringOut) { if ((tries || 0) < 6) setTimeout(() => dmAskOnce((tries || 0) + 1), 20000); return; }
   try { localStorage.setItem(DM_ASKED_KEY, '1'); } catch (e) {}
@@ -15699,6 +15702,7 @@ async function backupSave() {
     const where = await backupWrite(new Blob([file], { type: 'application/x-girgir-backup' }), name);
     if (where === false) { moveClose(); return; }
     glog('move', 'backup saved');
+    try { localStorage.setItem(BACKUP_AT_KEY, String(Date.now())); } catch (e) {}
     moveScreen('✅ Backup saved', body => {
       body.append(moveSteps([
         ['\u{1F4C1}', where || 'Saved', name],
@@ -15772,6 +15776,20 @@ async function backupUnlock(wrap, again) {
   glog('move', 'backup opened');
   await moveConfirmIn(b, null, null);
 }
+/* A monthly nudge to save a backup file (owner): a slim card, Later = a
+   month on; only for people who have friends or groups. */
+var BACKUP_AT_KEY = OWN_PREFIX + 'backupat';
+function backupRemind() {
+  if (!groupsLoad().length) return;
+  const at = Number(localStorage.getItem(BACKUP_AT_KEY)) || 0;
+  if (!at) { try { localStorage.setItem(BACKUP_AT_KEY, String(Date.now())); } catch (e) {} return; }
+  if (Date.now() - at < 30 * 86400000) return;
+  if (timedNow || ringIn || ringOut || house || channelUp) { setTimeout(backupRemind, 60000); return; }
+  try { localStorage.setItem(BACKUP_AT_KEY, String(Date.now())); } catch (e) {}
+  timedCard('\u{1F4BE} Save a backup?', 'A file with your friends and groups, in case this phone is lost.', [{ label: 'Save', value: 'yes', primary: true }, { label: 'Later', value: 'no' }], 12000, 'no', true)
+    .then(v => { if (v === 'yes') backupSave(); });
+}
+setTimeout(backupRemind, 12000);
 /* Settings → New phone, and a welcome after moving in. */
 function moveInit() {
   const card = document.querySelector('#sheet .sheet-card');

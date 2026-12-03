@@ -292,6 +292,18 @@ Rules between them:
     full slide calls, Bob off → waits → went over the call once, call
     chat in both threads once, Leave a text, Back, the ask card and the
     Settings switch, the thread at 360 × 690 and 320 × 568, the file.
+    **Owner's answers (3 December):** texts outside a call are ON by
+    default (`dmAway()` is true unless `girgir5g-dmaway` is '0'; no ask
+    card any more), with very gentle alerts: texts use their own
+    Android channel `girgir_msg` (low importance: no sound, no pop-up)
+    and a light 8 ms buzz and a toast in the app. Photos and voice notes
+    in texts: wanted, built later (not yet). The Worker's one-day note
+    keeping may go to 7 days later (a cloud-session deploy; after that
+    the sender's phone re-posts any text still unconfirmed). A
+    **monthly backup reminder** (`backupRemind`, `girgir5g-backupat`): a
+    slim card "Save a backup?" (Save / Later) 30 days after the last
+    backup (the first start only sets the date), only with friends or
+    groups, never in a call.
     To check on phones: the wake-up's notification ("Message from Bob")
     and tapping it, the keyboard with the thread, sweeping with many
     friends.
