@@ -1007,6 +1007,159 @@ Rules between them:
     closed Bob's card, no answer stopped both), Bob kept Ann's Beep, saved
     loops and kept pads survive a restart; no overflow at 412, 360, 320
     wide. The earlier Music test and the No internet page still pass.
+- **Music, the owner's second answers (3 December; not released yet).**
+  - Joining bars when switching to 4: the owner said "no" to repeating a
+    2-bar layer to fill 4 bars; asked whether that means bars 3-4 should
+    stay empty. Nothing changed yet (a 2-bar layer still plays twice).
+    The brighter bar lines in 4 bars stay ("current look is good").
+  - **Join and Mix** (owner: join "ok why not, but ... block abuse"; mix
+    "yes, with prompt it cannot be undone, with don't show this again"):
+    a tap on a lane (`.lp-lane.tap`) opens `.lp-mixcard` under the chips (a
+    `holdPanel` with `keepFor = '.lp-lane.tap'`, so the lanes pick too; the
+    shared outside-tap rule now respects `keepFor`). It lists every layer;
+    pick two (`loopPick`, numbered 1 and 2). ⛓ Join = 1 then 2, two 2-bar
+    layers into one 4-bar layer (the loop becomes 4 bars); 🔀 Mix = both at
+    once into one layer (a 2-bar one plays twice inside a 4-bar one), which
+    frees a place. Limits (`loopMixWhy`): never over 4 bars, at most
+    `LOOP_EV_MAX` notes (same sound at the same moment kept once), a sung
+    layer only with a sung layer (`loopVoiceMono` cuts each at its length,
+    summed and kept under 0.85, a new own sound, `musPush`ed) within
+    `LOOP_SND_MAX` (64 `snd` pieces), one every 4 s (`LOOP_MIX_GAP`), never
+    during a take. It asks first in the card ("This can't be undone", ☐
+    Don't show this again → `girgir-loop-mixok`, in `SHARED_KEEP_KEYS`).
+    The full loop's line says "Full: ✕ one, or tap to mix".
+  - **The bell asks too** (owner: "yes, better put safe guards to save
+    resources"): the 🔔 is this phone's own, so only this phone asks.
+    `metroAskCheck` (from `loopTick`): after `LOOP_ASK_MS` of the bell alone
+    (`metroAt`, reset by any metronome touch or tempo change; 2 minutes,
+    `METRO_ASK_SAVER_MS`, under the battery saver) a slim "Still ticking?"
+    card; no answer turns it off (`metroStop`). Off screen it stops by
+    itself after 2 minutes (`METRO_AWAY_MS`) and says so on return. It
+    never replaces another timed card. While the loop runs the loop's
+    question covers it, and a "Still looping?" Stop stops the bell too.
+    The call ending stops it (as before).
+  - **"Bob kept your Beep"** (owner: "cool ... a heart + floppy disk with
+    an active saving circle animation"): keeping a friend's sound sends
+    `sndkept` {h, by} (in `MUS_TYPES` and `RELAY_TYPES`). The keeper's
+    circle shows `.pp-kept` on every phone (`circleKept`): 💾 in a turning
+    ring while it saves (`musDbPut` now returns a promise when IndexedDB is
+    done; at least 0.9 s), then ❤️ (⚠️ if it could not save). The sound's
+    maker also gets a note (`toast`, once per person and sound).
+  - Tested with two phones (`four.mjs` in the scratchpad): join (17 notes
+    over 16 beats, the loop went to 4 bars, Bob followed), Cancel, Mix with
+    "Don't show this again" (too soon refused, then 49 notes; no question
+    after), the limits, two sung layers joined into 10 s (440 Hz then
+    660 Hz on both phones), the bell (asks at 5 min, Keep, 2 min under the
+    saver, no answer stops it, off screen stops it, loop and bell stop
+    together), Bob keeping Ann's Beep (💾 then ❤️ on Bob's circle on both
+    phones, "Bob kept your Beep ❤️" on Ann's), the card inside the Music
+    area with its buttons in view at 412, 360 and 320 wide. `three.mjs`,
+    `two.mjs` and the No internet page still pass.
+- **Music, the owner's third answers (3 December; not released yet).**
+  The owner: Join keeps its "can't be undone" question; the bell's timings
+  stay (5 min alone, 2 under the battery saver, 2 min off screen); the pop
+  when a sound is kept is sometimes ❤️ ⭐ 👏 🙌 👍, each animated; sung and
+  played layers still can't be mixed. And "the loop looks quite
+  overwhelming ... I don't know how to use the loop and layers ... not
+  aware of the bell and snap buttons ... suggest a tutorial or make it
+  intuitive". Then: simplify without losing the cool functions, and find
+  loopholes that could hurt the phones' resources.
+  - **Start simple, with ⋯ (`loopMore`)**: `#loopCard.lp-simple` (set in
+    `loopPaint`) when there are no layers, no take, no bell and ⋯ was not
+    tapped: only ● 🎤 and the text on top, and "🥁 Beats & saved loops ▾"
+    with a small ⋯ chip (`.lp-more`) in the chips row; ▶ and the BPM /
+    BARS / 🔔 / Snap chips are hidden by CSS. ⋯, a layer (a ready beat, a
+    take, a friend's loop), a take or the bell bring the full row back
+    (`.lp-chips.reveal`, a 0.5 s fade); with ⋯ it stays for the rest of the
+    call (`musCallEnd` resets `loopMore`). Removing every layer goes back
+    to simple unless ⋯ was used. The first time a loop brings the row, a
+    few seconds later (when what the loop said has gone) the subtitle says
+    "Speed, length, 🔔 and Snap are here now · ? shows them", once per app
+    run (`loopRevealSaid`) and not after the tour was finished. The
+    metronome session's 🔔 and BPM chips are part of this row: on an empty
+    card they are hidden (use ⋯).
+  - **The loop's tour**: `startTour(list, key, label)` (the call tour is
+    `startTour()`; both end by `prefSet(key, 'done')`). `loopTourList()`
+    lights one part of the card at a time and drops what is hidden (6
+    steps on a simple card, 10 on the full one; the ⋯ step says the rest
+    appears once a loop plays). The ? next to LOOP (`.lp-txt`, a button)
+    starts it any time; `loopTourOffer(retry)` offers it once the first
+    time Music opens (a slim "New to the loop?" card, 👀 Show me / Not now,
+    9 s, default no, `girgir-loop-tour` 'offered' → 'seen' → 'done' in
+    `SHARED_KEEP_KEYS`), never over another notice or card: while a timed
+    card, a take, a panel or the pop notice (`ui.pop`) is up it tries again
+    in 4 s, three times.
+  - **The five pops** (`KEPT_POPS`): the keeper's phone picks one at random
+    and sends it as `r` in `sndkept`, so everyone sees the same on the
+    circle: ❤️ beat, ⭐ spin, 👏 clap, 🙌 raise, 👍 nod, each its own
+    keyframes (`kp-*`) and colour; 30 px, emoji 18 px, on your own circle
+    shifted to the left so it clears the ✎; none with reduced motion.
+  - **Safeguards for resources (the owner asked for loopholes):**
+    - `musGc()` frees this phone's own sounds (and their decoded buffers,
+      about 2 MB for 24 s) that no pad, layer or take uses: after every loop
+      change (`loopSend`, `loopIn`), pad set / remove and the end of a call.
+      Saved loops keep their own copy in IndexedDB. `musUsed()` is the set.
+    - `musKeep` caps sounds from others at 32 AND 12 MB
+      (`MUS_THEIRS_MAX`), oldest first, never one a layer plays.
+    - `musRate(cid, kind)` (top of `musMsg`): per sender, `fx` / `padhit` /
+      `sndkept` 10 a second (bucket of 20) and `loop` 5 a second (bucket of
+      10); the rest is ignored. `snd` pieces are not limited (they come in
+      bursts; the 64-piece and 6-sound caps hold).
+    - Saved loops: at most 25 MB of sounds in all (`LOOP_SAVED_BYTES`);
+      "Saved loops are full: ✕ an old one".
+    - Left for the owner to decide, not built: asking before sending a
+      loop with sung layers over mobile data (about 0.7 MB per sung layer
+      per friend), like photos over 1 MB.
+  - Tested with two phones (`five.mjs`, `six.mjs`): the simple card at 412
+    and 320 wide, ⋯ and the bell with no loop, the end of the call
+    resetting it, a ready beat bringing the row (fade and line), the offer
+    waiting for a notice, `musGc` (a loose sound freed, a layer's and a
+    pad's kept), 14 × 1 MB of fake sounds trimmed to 11.4 MB with the
+    layer's kept, 50 fun sounds in a moment playing 20, 30 loop changes
+    seen 10, saved loops refused past 25 MB, the pop 30 px and clear of ✎.
+    `three.mjs` and `four.mjs` now tap ⋯ before choosing 4 bars on an
+    empty card; `two.mjs`, `wifi.mjs` unchanged and passing.
+- **Reactions, global between modes (owner, 3 December: "animated reactions
+  should be global between modes" ... "hold a circle and also hold the group
+  name if you want it to express a general gesture or to all"; not released
+  yet; both pages).** The five pops (`KEPT_POPS`: ❤️ Love, ⭐ Star, 👏 Clap,
+  🙌 Cheer, 👍 Nice) are now something people send, from any call mode (the
+  circles and the band are on every call screen; tested in Call, Text, Games,
+  Music and Morse at 411 and 320 wide; the Interpreter shares the same band):
+  - **Hold someone's circle** (`reactBindCircle`, called per circle from
+    `circleBadges`): the hold strip (`holdPick`, now with options `plain`: no
+    hold mark or charging ring, `title`: a line "TO BOB" above the five,
+    `skip`: selectors that never start a hold, `.pp-x`, `.pp-rp`, `.pp-edit`)
+    opens after 330 ms; slide and let go. The message `reactto` {r, by} goes
+    straight to that person (`reactTo`: the pair link or the extra link;
+    NOT in `RELAY_TYPES`, so a hub never passes it on); on both phones the
+    pop plays on the OTHER person's circle (yours: theirs; theirs: yours).
+    Others in the group see nothing. If the person cannot be reached directly
+    (a Wi-Fi hub with 3+ phones and a roster id) a toast says so.
+  - **Hold the group's name** (`#chanTab`, `reactInit`): "TO EVERYONE";
+    `react` {r, by} (in `RELAY_TYPES`) to everyone: the pop on the sender's
+    circle and a big burst of the same emoji with their name at the right of
+    the band (`reactBand`, `.band-react`, 1.8 s).
+  - A quick tap on the name still opens the group card and a double tap on a
+    circle their card: after a hold the click that follows is ignored for
+    0.7 s (`dataset.heldAt`, set in `holdPick`, read by the chanTab handler
+    and the circle's click). `touch-action: none` on other people's circles
+    and the tab, or a touch hold becomes a scroll.
+  - Limits: one reaction per 220 ms per phone (`reactAt`); receivers apply
+    `musRate` to `react` and `reactto` (10 a second). A light buzz on send,
+    and on the person who is reacted to.
+  - **A pop is no longer lost when the circles are redrawn** (`renderGroup`
+    clears the row): `keptLive` remembers the pop in flight and
+    `reactLive` (called from `circleBadges`) puts it back.
+  - Not discoverable by itself: the call help (?) has a "Reactions" line
+    (`CALL_HELP`); no pop-up or mark on the circles (owner dislikes clutter).
+    Could be added to the call tour if the owner wants.
+  - Tested with two phones (`eight.mjs`): hold + slide on a circle in each
+    mode (pop on both, only the two), hold on the name (pop on the sender's
+    circle on both phones and the burst with the name on the other), no card
+    or group sheet opens after a hold, a tap on the name opens the group card,
+    a double tap their card, the pop survives a redraw, 50 reactions in a
+    moment show 20. `wifi2.mjs` (No internet page): the name's strip and burst.
 - **New call bar and channel band (owner, 2 December; the prototype, now built as steps 1-4 above):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by
