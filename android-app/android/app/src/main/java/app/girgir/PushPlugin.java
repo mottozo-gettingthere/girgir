@@ -1,6 +1,8 @@
 package app.girgir;
 
 import android.Manifest;
+import android.app.NotificationManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
@@ -36,6 +38,7 @@ import org.json.JSONObject;
  *                      is; to = their wake-up addresses (Decline answers)
  *   pending()          -> the wake-up GirGir was opened from, once, or {}
  *   state() / ask()    -> {notify: granted|denied|prompt} (Android 13+ asks)
+ *   setRing({tone})    glow | beacon | phone: what a call rings with
  *   setShortcuts({list}) up to 3 {tag, name, color}: holding GirGir's icon
  *                      offers "Call <name>"; opens GirGir with {k: dial, t}
  * Events: 'token' {token}, 'message' {k, t, id, b, ...}.
@@ -148,6 +151,15 @@ public class PushPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setRing(PluginCall call) {
+        String t = call.getString("tone", "glow");
+        if (!Ringer.isTone(t)) { call.reject("Unknown ringtone"); return; }
+        WakeService.prefs(getContext()).edit().putString("ring_tone", t).apply();
+        NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) Ringer.channel(getContext(), nm);
+        call.resolve();
+    }
+
     public void setShortcuts(PluginCall call) {
         JSArray list = call.getArray("list");
         List<ShortcutInfoCompat> out = new ArrayList<>();
@@ -241,10 +253,11 @@ public class PushPlugin extends Plugin {
         android.content.Context c = getContext();
         Intent i;
         if (Build.VERSION.SDK_INT >= 26 && "ring".equals(kind)) {
-            Ringer.channel((android.app.NotificationManager) c.getSystemService(android.content.Context.NOTIFICATION_SERVICE));
+            /* The channel of the ringtone chosen in GirGir (one per tone). */
+            String ch = Ringer.channel(c, (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE));
             i = new Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                 .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.getPackageName())
-                .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, Ringer.CH_CALL);
+                .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, ch);
         } else if (Build.VERSION.SDK_INT >= 26) {
             i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.getPackageName());
