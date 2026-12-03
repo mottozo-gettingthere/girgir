@@ -665,6 +665,13 @@ Rules between them:
     every `bar` beats (`--bs` on `.lp-lanes`) and the playhead running
     whenever the 🔔 is on, even with no loop. The 🔔 still starts off each
     call. Drag speed is fine. Not released yet (owner).
+    **With the 2 / 4 bar loops (merged 3 December):** `loopS.bars` is the
+    loop's length (2 or 4 bars, 8 or 16 beats, `loopBeats()`), `loopS.bar`
+    the beats per bar; both travel in the loop message. Chips: BPM · BARS ·
+    🔔 · Snap · 🥁 Beats (fit at 320 px). The bar lines are always the
+    ribbon's `::after` with `--bs` = `metroBar() / loopBeats()`; the 16-beat
+    strip only makes the faint beat lines denser. The metronome card opens
+    just under the chips (like the Beats list), set in `metroOpen`.
 - **Music: a loop, fun sounds and your own sounds (owner, 3 December;
   released in 1.06 / 0.53).** Mockup:
   https://claude.ai/artifact/Sp8PfeC3rZz6GyJ8NQqFsM . The calm Music screen
@@ -726,6 +733,51 @@ Rules between them:
     hands-free microphone; how far two phones drift apart over minutes (each
     has its own clock; a change realigns them); picking files in the app;
     iPhone (Mac).
+- **Music, the owner's answers (3 December; not released yet).** No iOS
+  rebuild for 1.06 (owner: "no"); the iPad stays on its older build.
+  - **2 or 4 bars** (owner: 4 now; longer loops later, in a paid pro mode,
+    not built): `loopS.bars`, `loopBeats()` (8 or 16) is the one place for
+    the loop's length; a layer keeps its own `n` (`loopLn`), and a 2-bar
+    layer plays twice in a 4-bar loop (its second time drawn fainter,
+    `.lp-dot.rep`). The chip `.lp-bars` ("4 over BARS") toggles; back to 2
+    is refused while a layer is 4 bars long, and both are refused during a
+    take. `loop` messages carry `bars` and a layer's `n: 16`; 1.06 phones
+    ignore them (they hear the first 2 bars). `LOOP_EV_MAX` 128 (a loop
+    message stays under 40 KB); `snd` takes up to 64 pieces (4 bars of voice
+    at 40 BPM).
+  - **"Still looping?"** (owner: ask after a while, stop if nobody
+    answers): `loopAt` is the last change on any phone; after 5 minutes
+    (`LOOP_ASK_MS`) the phone that changed it last shows a slim timed card
+    (`loopAskCheck`, from `loopTick`): 🔁 Keep going (a `loopSend`, which
+    resets every phone) / ⏹ Stop; nothing in 12 s = stop for everyone. The
+    other phones ask only 90 s later (the last changer may have left). Any
+    change from another phone closes the card (`loopAskClose`). Note: a
+    newer timed card replacing it counts as no answer.
+  - **Saved loops** (owner: yes): 🥁 Beats opens the list under the chips
+    (so the chip closes it; it ends inside the Music area and scrolls
+    inside): 📖 Songs · 💾 Save loop on top (Songs moved here from the chip
+    row, which was full at 320 px), YOUR LOOPS (tap = plays it for everyone,
+    ✕ twice to delete), then READY BEATS. Kept in IndexedDB `girgir-sounds`
+    **version 2**, new store `loops` (`loopSavedLoad`, `loopSaveTap`,
+    `loopLoad`, `loopDelTap`, `loopListPaint`), up to 30, named Loop N, with
+    the sounds a voice layer or a pad needs (`snd`), so it comes back whole
+    in any call. A build that opens the database as version 1 now fails to
+    read the pads on that phone (only matters going back to an older test
+    build).
+  - **Keep a friend's sound** (owner: why not): `musPush` sends a pad's
+    name and the sender's name with the first piece (`nm`, `by`); received
+    named sounds are "gifts" (`mineGifts`) until kept. The pad's card shows
+    "🎁 Keep a sound from this call" chips (`mineKeepGift`: the pad takes
+    the sound, saved like your own); empty pads say "🎁 add" and the Mine
+    tips line says who shared what.
+  - Tested in Chrome with two phones (`three.mjs` in the scratchpad): 4 bars
+    reached Bob, a ready beat played its 2-bar layers twice (66 of 66 notes
+    in a round), Bob's 4-bar fun layer landed on beats 1, 5, 9, 13 and
+    reached Ann, back to 2 refused, Save / Already saved / load (Bob
+    followed), Still looping (Ann asks at 5 min, Bob only at 6.5, Ann's Keep
+    closed Bob's card, no answer stopped both), Bob kept Ann's Beep, saved
+    loops and kept pads survive a restart; no overflow at 412, 360, 320
+    wide. The earlier Music test and the No internet page still pass.
 - **New call bar and channel band (owner, 2 December; the prototype, now built as steps 1-4 above):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by
