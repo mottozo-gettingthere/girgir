@@ -4166,7 +4166,7 @@ function sendPing(level) {
    what it does, Back / Next and a progress bar. After that a link-up is a
    quiet "Connected". The How to page can start it again. */
 const TOUR_KEY = 'girgir-tour';
-let tourBox = null, tourStep = 0, tourSteps = [];
+let tourBox = null, tourStep = 0, tourSteps = [], tourKey = TOUR_KEY;
 
 function tourList() {
   const relinkText = $('relinkSheet')
@@ -4203,15 +4203,18 @@ function firstLinkTip() {
   document.body.appendChild(box);
 }
 
-function startTour() {
+/* Also other tours (the loop's): a list of {el, title, text}, the key that
+   remembers it was seen, and a name for screen readers. */
+function startTour(list, key, label) {
   closeTour();
-  tourSteps = tourList();
+  tourSteps = Array.isArray(list) ? list : tourList();
+  tourKey = Array.isArray(list) && key ? key : TOUR_KEY;
   if (!tourSteps.length) return;
   tourStep = 0;
   tourBox = document.createElement('div');
   tourBox.className = 'tour';
   tourBox.setAttribute('role', 'dialog');
-  tourBox.setAttribute('aria-label', 'Tour of the call screen');
+  tourBox.setAttribute('aria-label', Array.isArray(list) && label ? label : 'Tour of the call screen');
   tourBox.innerHTML = '<div class="tour-hole"></div><div class="tour-card">' +
     '<button class="icon-btn tour-x" aria-label="Skip the tour">×</button>' +
     '<div class="tour-bar"><i></i></div><span class="tour-n"></span>' +
@@ -4221,7 +4224,7 @@ function startTour() {
   tourBox.querySelector('.tour-x').onclick = closeTour;
   tourBox.querySelector('[data-a="back"]').onclick = () => showTourStep(tourStep - 1);
   tourBox.querySelector('[data-a="next"]').onclick = () => {
-    if (tourStep >= tourSteps.length - 1) { prefSet(TOUR_KEY, 'done'); closeTour(); return; }
+    if (tourStep >= tourSteps.length - 1) { prefSet(tourKey, 'done'); closeTour(); return; }
     showTourStep(tourStep + 1);
   };
   document.body.appendChild(tourBox);
@@ -8425,6 +8428,7 @@ function stageShow(tab, auto) {
   if (tab === 'fx') fxPaint();
   else if (typeof fxOpen !== 'undefined' && fxOpen) { fxOpen = false; paintMode(); }
   if (tab === 'music' && typeof musicInsts === 'function') musicInsts();
+  if (tab === 'music' && typeof loopTourOffer === 'function') setTimeout(() => loopTourOffer(), 700);
   if (typeof cleanScreen !== 'undefined' && cleanScreen && cmodeOfTab(tab) && cleanMode !== cmodeOfTab(tab)) { cleanMode = cmodeOfTab(tab); paintMode(); }
 }
 document.querySelectorAll('.st-tab').forEach(b => {
@@ -10804,6 +10808,16 @@ var loopT0 = 0, loopSf = 0, loopRec = null, loopClk = null, loopTimer = 0, loopS
    looping?" card while it is up; loopSaved: the loops kept on this phone. */
 var loopAt = 0, loopAsk = null, loopSaved = [], loopDelArm = '', loopSavedV = '';
 var loopPick = [], loopMixAt = 0, musKeptSeen = new Set();
+/* Start simple (owner, 3 December): an empty loop card shows only the
+   essentials; ⋯ (loopMore) or a loop brings back the rest. */
+var loopMore = false, loopWasSimple = true, loopRevealSaid = false, musRates = new Map();
+/* Safeguards for resources: sounds from the others (12 MB at most), saved
+   loops (25 MB at most). */
+const MUS_THEIRS_MAX = 12 * 1024 * 1024, LOOP_SAVED_BYTES = 25 * 1024 * 1024;
+/* What pops on a circle when its person keeps a sound (owner: a heart, a star,
+   a clap, raised hands, a thumbs up, each with its own move). */
+const KEPT_POPS = [['\u2764\uFE0F', 'beat', '#ff6b9a'], ['\u2B50', 'spin', '#ffd25a'], ['\u{1F44F}', 'clap', '#ffb35a'], ['\u{1F64C}', 'raise', '#ffe07a'], ['\u{1F44D}', 'nod', '#4fd6c0']];
+const LOOP_TOUR_KEY = 'girgir-loop-tour';
 /* Sounds by hash: { b64 (8-bit mu-law at r Hz), r, own, buf } */
 const musSnd = new Map(), musParts = new Map(), musAsked = new Map(), musSent = new Map();
 var musPads = [], musMic = null, musNoiseBuf = null, musDbP = null, mineSlot = -1, mineRec = null, mineTakes = 0;
@@ -11039,13 +11053,49 @@ function musPush(h) {
   }
   if (typeof glog === 'function') glog('music', 'sent a sound (' + Math.round(e.b64.length / 1024) + ' KB)');
 }
+/* The sounds something still needs: a pad, a layer, the take in progress. */
+function musUsed() {
+  const u = new Set();
+  musPads.forEach(p => { if (p) u.add(p.h); });
+  loopAll().forEach(l => { if (l.vh) u.add(l.vh); (l.ev || []).forEach(e => { if (e.s && e.s.k === 'm') u.add(e.s.h); }); });
+  return u;
+}
 function musKeep(h, b64, r, own, meta) {
   musSnd.set(h, Object.assign({ b64, r, own: !!own, buf: null }, meta || {}));
-  /* Sounds from the others stay for this call only, at most 32. */
+  /* Sounds from the others stay for this call only: at most 32 and 12 MB,
+     the oldest go first, never one a layer plays. */
   const theirs = [...musSnd.keys()].filter(k => !musSnd.get(k).own);
-  while (theirs.length > 32) musSnd.delete(theirs.shift());
+  let cnt = theirs.length, bytes = theirs.reduce((s, k) => s + (musSnd.get(k).b64 || '').length, 0);
+  const used = musUsed();
+  for (const k of theirs) {
+    if (cnt <= 32 && bytes <= MUS_THEIRS_MAX) break;
+    if (k === h || used.has(k)) continue;
+    bytes -= (musSnd.get(k).b64 || '').length; cnt--;
+    musSnd.delete(k);
+  }
+}
+/* Frees this phone's own sounds (and their decoded buffers) that nothing
+   uses any more: an old take, a layer that was removed or mixed. A saved
+   loop keeps its own copy, so nothing is lost. */
+function musGc() {
+  const used = musUsed();
+  [...musSnd.keys()].forEach(k => { if (musSnd.get(k).own && !used.has(k)) { musSnd.delete(k); musSent.delete(k); } });
+}
+/* A busy phone must not be made busier by another: per sender, fun sounds,
+   pad hits, kept notes and loop changes are let through at a sensible pace
+   (a bucket of 20 refilling 10 a second; loop changes 10 and 5). */
+function musRate(cid, kind) {
+  const now = Date.now(), key = String(cid || '') + '|' + kind, per = kind === 'loop' ? 5 : 10, cap = kind === 'loop' ? 10 : 20;
+  let b = musRates.get(key);
+  if (!b) { if (musRates.size > 200) musRates.clear(); b = { n: cap, at: now }; musRates.set(key, b); }
+  b.n = Math.min(cap, b.n + (now - b.at) / 1000 * per);
+  b.at = now;
+  if (b.n < 1) return false;
+  b.n -= 1;
+  return true;
 }
 function musMsg(m, cid) {
+  if ((m.t === 'fx' || m.t === 'padhit' || m.t === 'sndkept' || m.t === 'loop') && !musRate(cid, m.t)) return;
   if (m.t === 'fx') {
     if (!FUN_SOUNDS.some(f => f.id === m.id)) return;
     funPlay(m.id);
@@ -11071,8 +11121,8 @@ function musMsg(m, cid) {
   } else if (m.t === 'sndkept') {
     const h = String(m.h || '');
     if (!/^[0-9a-f]{16}$/.test(h)) return;
-    const fin = circleKept(cid);
-    if (fin) setTimeout(fin, 900);
+    const fin = circleKept(cid), pop = Math.max(0, Math.min(KEPT_POPS.length - 1, m.r | 0));
+    if (fin) setTimeout(() => fin(true, pop), 900);
     const e = musSnd.get(h), pad = musPads.find(p => p && p.h === h), seen = cid + '|' + h;
     if (e && e.own && pad && !musKeptSeen.has(seen)) {
       musKeptSeen.add(seen);
@@ -11084,8 +11134,10 @@ function musCallEnd() {
   loopStop(true);
   loopS = { v: 0, by: '', bpm: loopS.bpm, bars: loopS.bars, run: false, layers: [] };
   loopAt = 0;
-  musParts.clear(); musAsked.clear(); musSent.clear();
+  musParts.clear(); musAsked.clear(); musSent.clear(); musRates.clear();
   [...musSnd.keys()].forEach(k => { if (!musSnd.get(k).own) musSnd.delete(k); });
+  musGc();
+  loopMore = false;
   loopPaint();
 }
 
@@ -11385,6 +11437,7 @@ function loopSend() {
   loopS.by = musMe;
   loopAt = Date.now();
   if (anyLinkOpen()) sendAll(loopMsg());
+  musGc();
 }
 /* A new link: it hears the loop as it is now. */
 function loopShare(send) {
@@ -11432,6 +11485,7 @@ function loopIn(m) {
     }
   }
   layers.forEach(l => { if (l.vh && !musSnd.has(l.vh)) musWant(l.vh); l.ev && l.ev.forEach(e => { if (e.s.k === 'm' && !musSnd.has(e.s.h)) musWant(e.s.h); }); });
+  musGc();
   loopTimerSet();
   loopPaint();
   metroPaint();
@@ -11460,6 +11514,8 @@ function loopSaveTap() {
   const snd = {};
   const keep = h => { const e = musSnd.get(h); if (e && e.b64 && !snd[h]) snd[h] = { b64: e.b64, r: e.r || MUS_RATE }; };
   loopS.layers.forEach(l => { if (l.vh) keep(l.vh); (l.ev || []).forEach(e => { if (e.s.k === 'm') keep(e.s.h); }); });
+  const bytesOf = x => Object.keys(x.snd || {}).reduce((s, k) => s + (x.snd[k] && x.snd[k].b64 ? x.snd[k].b64.length : 0), 0);
+  if (loopSaved.reduce((s, x) => s + bytesOf(x), 0) + bytesOf({ snd }) > LOOP_SAVED_BYTES) { loopSay('Saved loops are full: ✕ an old one'); return; }
   let num = 1;
   loopSaved.forEach(x => { const k = /^Loop (\d+)$/.exec(x.name || ''); if (k) num = Math.max(num, Number(k[1]) + 1); });
   const rec = {
@@ -11656,6 +11712,7 @@ function mineSet(i, tr, name) {
   musKeep(enc.h, enc.b64, MUS_RATE, true);
   musPads[i] = { h: enc.h, name, secs: Math.round(enc.secs * 10) / 10 };
   musDbPut(i, { h: enc.h, name, b64: enc.b64, r: MUS_RATE, secs: musPads[i].secs });
+  musGc();
   minePaint();
   mineSheetPaint();
 }
@@ -11684,10 +11741,10 @@ function mineKeepGift(h) {
   e.own = true;
   const r = e.r || MUS_RATE, secs = Math.round(Math.floor(e.b64.length * 3 / 4) / r * 10) / 10;
   musPads[i] = { h, name: e.nm || 'Sound', secs };
-  const fin = circleKept('', true), t0 = Date.now();
-  musDbPut(i, { h, name: musPads[i].name, b64: e.b64, r, secs }).then(ok => setTimeout(() => { if (fin) fin(ok); }, Math.max(0, 900 - (Date.now() - t0))));
+  const fin = circleKept('', true), t0 = Date.now(), pop = Math.floor(Math.random() * KEPT_POPS.length);
+  musDbPut(i, { h, name: musPads[i].name, b64: e.b64, r, secs }).then(ok => setTimeout(() => { if (fin) fin(ok, pop); }, Math.max(0, 900 - (Date.now() - t0))));
   /* The friend hears of it: their note, and the 💾 ❤️ on this circle everywhere. */
-  if (anyLinkOpen()) sendAll({ t: 'sndkept', h, by: String(myName || '').slice(0, 24) });
+  if (anyLinkOpen()) sendAll({ t: 'sndkept', h, by: String(myName || '').slice(0, 24), r: pop });
   minePaint();
   mineSheetPaint();
   musPlaySnd(h);
@@ -11715,6 +11772,22 @@ function loopPaint() {
   if (!box) return;
   const m = loopMode(), all = loopAll(), n = loopS.layers.length;
   box.dataset.mode = m;
+  /* Start simple: with no loop, no take and no bell, only the essentials show
+     (●, 🎤, Beats and ⋯). A loop, a take, the bell or ⋯ bring back the rest,
+     with a short fade and, once, a line on where they went. */
+  const simple = !n && !loopRec && !metroOn && !loopMore;
+  box.classList.toggle('lp-simple', simple);
+  if (loopWasSimple && !simple) {
+    const ch = box.querySelector('.lp-chips');
+    ch.classList.remove('reveal'); void ch.offsetWidth; ch.classList.add('reveal');
+    setTimeout(() => ch.classList.remove('reveal'), 700);
+    if (n && !loopRec && !loopRevealSaid && prefGet(LOOP_TOUR_KEY, '') !== 'done') {
+      /* A few seconds on, once whatever the loop just said has gone. */
+      loopRevealSaid = true;
+      setTimeout(() => { if (!loopSaid && !loopRec && !$('loopCard').classList.contains('lp-simple')) loopSay('Speed, length, 🔔 and Snap are here now · ? shows them'); }, 3900);
+    }
+  }
+  loopWasSimple = simple;
   box.classList.toggle('recb', m === 'rec' || m === 'count' || m === 'armed');
   const voice = !!(loopRec && loopRec.voice);
   const T = {
@@ -11749,6 +11822,8 @@ function loopPaint() {
   sn.classList.toggle('on', loopSnap);
   sn.setAttribute('aria-pressed', String(loopSnap));
   const bt = box.querySelector('.lp-beats');
+  const btx = simple ? '🥁 Beats & saved loops ▾' : '🥁 Beats ▾';
+  if (bt.textContent !== btx) bt.textContent = btx;
   bt.classList.toggle('on', loopBeatsOpen);
   bt.setAttribute('aria-expanded', String(loopBeatsOpen));
   const bl = box.querySelector('.lp-beatlist');
@@ -12010,13 +12085,60 @@ function circleKept(id, me) {
   k.append(musEl('i'), musEl('b', '', '\u{1F4BE}'));
   d.append(k);
   k.t = setTimeout(() => k.remove(), 8000);
-  return ok => {
+  return (ok, r) => {
     if (!k.isConnected) return;
+    const p = KEPT_POPS[Math.max(0, Math.min(KEPT_POPS.length - 1, r | 0))];
     k.classList.add('done');
-    k.querySelector('b').textContent = ok === false ? '⚠️' : '❤️';
+    k.dataset.pop = ok === false ? 'fail' : p[1];
+    k.style.setProperty('--kc', ok === false ? '#ffb35a' : p[2]);
+    k.querySelector('b').textContent = ok === false ? '\u26A0\uFE0F' : p[0];
     clearTimeout(k.t);
-    k.t = setTimeout(() => k.remove(), 1300);
+    k.t = setTimeout(() => k.remove(), 1800);
   };
+}
+/* ---------- the loop's tour (owner, 3 December: "quite overwhelming ... not
+   aware of some features, such as the bell and snap") ----------
+   The call screen's tour, lighting one part of the loop card at a time with
+   a line on what it does. Offered once, the first time Music opens (a slim
+   timed card, nothing chosen = no); the ? by LOOP starts it any time. */
+function loopTourList() {
+  const card = $('loopCard');
+  if (!card) return [];
+  return [
+    ['.lp-rec', '● Record a layer', 'Tap it, wait for the count of 4, then play ' + loopS.bars + ' bars on the instrument below. It repeats for everyone in the call.'],
+    ['.lp-mic', '🎤 Sing a layer', 'The same with your voice: sing for ' + loopS.bars + ' bars.'],
+    ['.lp-play', '▶ Play or pause', 'Starts or stops the loop on every phone.'],
+    ['.lp-lanes', 'Layers', 'One line per layer, up to 4. ✕ removes one. Tap a line to join two layers, or mix them into one.'],
+    ['.lp-more', '⋯ More', 'Speed, length, a 🔔 metronome and Snap. They also appear once a loop plays.'],
+    ['.lp-bpm', 'Speed', 'Tap for the next speed, or drag sideways for any speed. Hold it for the metronome.'],
+    ['.lp-bars', 'Length', 'The loop starts again every 2 or 4 bars. Tap to switch.'],
+    ['.lp-metro-btn', '🔔 Metronome', 'A click on every beat to play along with, on your phone only. Hold it for loudness and beats per bar.'],
+    ['.lp-snap', 'Snap', 'Snap ¼ puts what you play neatly on the beat. Free keeps it exactly as you played it.'],
+    ['.lp-beats', '🥁 Beats', 'Ready beats to start from, your saved loops, and songs.']
+  ].map(([sel, title, text]) => ({ el: card.querySelector(sel), title, text }))
+    .concat([{ el: document.querySelector('.mus-tabs'), title: 'Play · Fun · Mine', text: 'Instruments, fun sounds and your own sounds: anything you play here can go into a layer.' }])
+    .filter(s => s.el && !s.el.hidden && s.el.offsetParent !== null);
+}
+function loopTour() {
+  holdPickClose();
+  if (loopBeatsOpen) { loopBeatsOpen = false; loopPaint(); }
+  prefSet(LOOP_TOUR_KEY, 'seen');
+  startTour(loopTourList(), LOOP_TOUR_KEY, 'Tour of the loop');
+}
+/* Offered when Music opens, but never over another notice (the "connected"
+   one, a call card): it waits and tries again, up to three times. */
+function loopTourOffer(retry) {
+  const card = $('loopCard');
+  retry = typeof retry === 'number' ? retry : 0;
+  if (!card || !card.offsetParent || prefGet(LOOP_TOUR_KEY, '') || tourBox) return;
+  if (timedNow || loopRec || holdPanel || (ui.pop && !ui.pop.hidden)) {
+    if (retry < 3) setTimeout(() => loopTourOffer(retry + 1), 4000);
+    return;
+  }
+  prefSet(LOOP_TOUR_KEY, 'offered');
+  timedCard('New to the loop?', 'A short tour shows what each button does.',
+    [{ label: '👀 Show me', value: 'yes', primary: true }, { label: 'Not now', value: 'no' }], 9000, 'no', true)
+    .then(v => { if (v === 'yes') loopTour(); });
 }
 function minePaint() {
   const box = $('musMine');
@@ -12153,6 +12275,7 @@ function mineRemove() {
   if (!p) return;
   musPads[i] = null;
   musDbPut(i, null);
+  musGc();
   if (!musPads.some(q => q && q.h === p.h)) {
     const e = musSnd.get(p.h);
     if (e) e.own = false;
@@ -12204,15 +12327,23 @@ function musInit() {
     '<button type="button" class="lp-chip lp-bars" aria-label="Loop length: 2 or 4 bars"><b>2</b><small>BARS</small></button>' +
     '<button type="button" class="lp-chip lp-metro-btn" aria-pressed="false" aria-label="Metronome: tap to click all the time, hold for its settings">\u{1F514}</button>' +
     '<button type="button" class="lp-chip lp-snap">Snap ¼</button>' +
-    '<button type="button" class="lp-chip lp-beats grow" aria-label="Ready beats, your saved loops and songs">🥁 Beats ▾</button></div>' +
+    '<button type="button" class="lp-chip lp-beats grow" aria-label="Ready beats, your saved loops and songs">🥁 Beats ▾</button>' +
+    '<button type="button" class="lp-chip lp-more" aria-label="More: speed, length, metronome and snap">⋯</button></div>' +
     '<div class="lp-beatlist" hidden></div>';
   card.querySelector('.lp-rec').onclick = loopRecTap;
   card.querySelector('.lp-mic').onclick = loopMicTap;
   card.querySelector('.lp-play').onclick = loopPlayTap;
+  const lt = card.querySelector('.lp-txt');
+  lt.setAttribute('role', 'button');
+  lt.tabIndex = 0;
+  lt.setAttribute('aria-label', 'How the loop works: a short tour');
+  lt.onclick = () => { buzz(6); loopTour(); };
+  lt.onkeydown = e => { if (e.key === 'Enter') loopTour(); };
   metroBind(card);
   card.querySelector('.lp-bars').onclick = loopBarsTap;
   card.querySelector('.lp-snap').onclick = () => { buzz(6); loopSnap = !loopSnap; loopPaint(); };
   card.querySelector('.lp-beats').onclick = () => { buzz(6); loopBeatsOpen = !loopBeatsOpen; loopPaint(); };
+  card.querySelector('.lp-more').onclick = () => { buzz(6); loopMore = true; loopPaint(); };
   top.append(tabs, card);
   pane.insertBefore(top, insts);
   const cnt = musEl('div', 'lp-count');

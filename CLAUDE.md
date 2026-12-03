@@ -826,6 +826,70 @@ Rules between them:
     phones, "Bob kept your Beep ❤️" on Ann's), the card inside the Music
     area with its buttons in view at 412, 360 and 320 wide. `three.mjs`,
     `two.mjs` and the No internet page still pass.
+- **Music, the owner's third answers (3 December; not released yet).**
+  The owner: Join keeps its "can't be undone" question; the bell's timings
+  stay (5 min alone, 2 under the battery saver, 2 min off screen); the pop
+  when a sound is kept is sometimes ❤️ ⭐ 👏 🙌 👍, each animated; sung and
+  played layers still can't be mixed. And "the loop looks quite
+  overwhelming ... I don't know how to use the loop and layers ... not
+  aware of the bell and snap buttons ... suggest a tutorial or make it
+  intuitive". Then: simplify without losing the cool functions, and find
+  loopholes that could hurt the phones' resources.
+  - **Start simple, with ⋯ (`loopMore`)**: `#loopCard.lp-simple` (set in
+    `loopPaint`) when there are no layers, no take, no bell and ⋯ was not
+    tapped: only ● 🎤 and the text on top, and "🥁 Beats & saved loops ▾"
+    with a small ⋯ chip (`.lp-more`) in the chips row; ▶ and the BPM /
+    BARS / 🔔 / Snap chips are hidden by CSS. ⋯, a layer (a ready beat, a
+    take, a friend's loop), a take or the bell bring the full row back
+    (`.lp-chips.reveal`, a 0.5 s fade); with ⋯ it stays for the rest of the
+    call (`musCallEnd` resets `loopMore`). Removing every layer goes back
+    to simple unless ⋯ was used. The first time a loop brings the row, a
+    few seconds later (when what the loop said has gone) the subtitle says
+    "Speed, length, 🔔 and Snap are here now · ? shows them", once per app
+    run (`loopRevealSaid`) and not after the tour was finished. The
+    metronome session's 🔔 and BPM chips are part of this row: on an empty
+    card they are hidden (use ⋯).
+  - **The loop's tour**: `startTour(list, key, label)` (the call tour is
+    `startTour()`; both end by `prefSet(key, 'done')`). `loopTourList()`
+    lights one part of the card at a time and drops what is hidden (6
+    steps on a simple card, 10 on the full one; the ⋯ step says the rest
+    appears once a loop plays). The ? next to LOOP (`.lp-txt`, a button)
+    starts it any time; `loopTourOffer(retry)` offers it once the first
+    time Music opens (a slim "New to the loop?" card, 👀 Show me / Not now,
+    9 s, default no, `girgir-loop-tour` 'offered' → 'seen' → 'done' in
+    `SHARED_KEEP_KEYS`), never over another notice or card: while a timed
+    card, a take, a panel or the pop notice (`ui.pop`) is up it tries again
+    in 4 s, three times.
+  - **The five pops** (`KEPT_POPS`): the keeper's phone picks one at random
+    and sends it as `r` in `sndkept`, so everyone sees the same on the
+    circle: ❤️ beat, ⭐ spin, 👏 clap, 🙌 raise, 👍 nod, each its own
+    keyframes (`kp-*`) and colour; 30 px, emoji 18 px, on your own circle
+    shifted to the left so it clears the ✎; none with reduced motion.
+  - **Safeguards for resources (the owner asked for loopholes):**
+    - `musGc()` frees this phone's own sounds (and their decoded buffers,
+      about 2 MB for 24 s) that no pad, layer or take uses: after every loop
+      change (`loopSend`, `loopIn`), pad set / remove and the end of a call.
+      Saved loops keep their own copy in IndexedDB. `musUsed()` is the set.
+    - `musKeep` caps sounds from others at 32 AND 12 MB
+      (`MUS_THEIRS_MAX`), oldest first, never one a layer plays.
+    - `musRate(cid, kind)` (top of `musMsg`): per sender, `fx` / `padhit` /
+      `sndkept` 10 a second (bucket of 20) and `loop` 5 a second (bucket of
+      10); the rest is ignored. `snd` pieces are not limited (they come in
+      bursts; the 64-piece and 6-sound caps hold).
+    - Saved loops: at most 25 MB of sounds in all (`LOOP_SAVED_BYTES`);
+      "Saved loops are full: ✕ an old one".
+    - Left for the owner to decide, not built: asking before sending a
+      loop with sung layers over mobile data (about 0.7 MB per sung layer
+      per friend), like photos over 1 MB.
+  - Tested with two phones (`five.mjs`, `six.mjs`): the simple card at 412
+    and 320 wide, ⋯ and the bell with no loop, the end of the call
+    resetting it, a ready beat bringing the row (fade and line), the offer
+    waiting for a notice, `musGc` (a loose sound freed, a layer's and a
+    pad's kept), 14 × 1 MB of fake sounds trimmed to 11.4 MB with the
+    layer's kept, 50 fun sounds in a moment playing 20, 30 loop changes
+    seen 10, saved loops refused past 25 MB, the pop 30 px and clear of ✎.
+    `three.mjs` and `four.mjs` now tap ⋯ before choosing 4 bars on an
+    empty card; `two.mjs`, `wifi.mjs` unchanged and passing.
 - **New call bar and channel band (owner, 2 December; the prototype, now built as steps 1-4 above):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by
