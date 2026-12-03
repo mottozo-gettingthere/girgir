@@ -120,7 +120,11 @@ Rules between them:
   Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
   run the name-clash check (Lessons), merge into main with `--no-ff`, push,
   then check `/releases/latest` and the live `version.json` files. Next
-  version: 1.07 / 0.54. Push the working branch BEFORE main, so its beta
+  version: 1.08 / 0.55. **PR #30 ("GirGir's own ringtones: Glow and Beacon")
+  was opened as 1.07 / 0.54 by a cloud session while 1.07 / 0.54 was being
+  released from the Mac; whoever merges it must update it from main and
+  renumber it to 1.08 / 0.55** (the rule below: whichever merges second
+  updates from main first). Push the working branch BEFORE main, so its beta
   gets the lower build number and beta phones move on to the release.
   The local working branch can lack a merge commit made on GitHub: fetch,
   then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
@@ -1034,8 +1038,16 @@ Rules between them:
 - **Released 1.04 / 0.51 (2 December, build 108, `android-1.04-5g0.51-108`; main 301bbae).**
 - **Released 1.05 / 0.52 (2 December, build 110, `android-1.05-5g0.52-110`; main 4f177fb).**
 - **Released 1.06 / 0.53 (3 December, build 114, `android-1.06-5g0.53-114`; main 7a0bdea).**
-- **Version now 1.06 / 0.53** (`APP_VERSION` 106 / 53, `version.json`,
-  caches `girgir-v106` / `girgir5g-v53`): 1.06 = Music's loop, fun sounds
+- **Version now 1.07 / 0.54** (`APP_VERSION` 107 / 54, `version.json`,
+  caches `girgir-v107` / `girgir5g-v54`): 1.07 = everything on
+  `missing-features` — Bluetooth and car buttons, Move to a new phone and
+  the locked backup file, call history, texts with friends in a call or not
+  (with photos and voice notes), the controllable metronome with 2 or 4 bar
+  loops and saved loops, guitar tuning, one touch system for the pads, and
+  the Share menu's people tabs (TEXTS · FRIENDS · GROUPS with hold-or-end).
+  **Most of 1.07 has never run on a real phone** (each entry above says so):
+  it went out as a full release on the owner's word, so the first reports
+  from the family are the real test. 1.06 = Music's loop, fun sounds
   and your own pads, and everything built after 1.05 (tap a friend to call,
   groups ring, shortcuts, invites open in the app, the half-ring dial,
   Settings and Share as hold menus, effects under Call, piano tuning and
