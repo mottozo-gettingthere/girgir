@@ -2888,3 +2888,25 @@ How the recent sessions tested (Wi-Fi 0.89 to 0.93):
   `android-app/www` served after `node scripts/build-www.mjs`.
 - The Android SDK cannot be downloaded in the cloud container; GitHub's
   check build is the compile test. Xcode builds happen on the owner's Mac.
+  - **The engraved call bar (owner, 4 December; not released).** The dial
+    prototype's machined finish, put on the parts that already exist, in a
+    block at the end of both `styles.css` and `cell.css`: the mode marks are
+    gems sunk in drilled cavities along a shallow groove (`.cd-navwrap::before`,
+    masked to the seats' arc), the centre button a knurled knob
+    (`.cd-nav::before`, a masked `repeating-conic-gradient`) with an engraved
+    ring round the word (`.cd-nav::after`), and Share and Settings carved
+    panels lit from the top. **Looks only — no size, angle, hit area or
+    gesture changed**, so nothing about using the bar moved.
+    `--seatR` on `.cd-navwrap` now drives both the groove and the seats'
+    own `translateY` (44 / 39 / 35 px at 412 / 360 / 340): the seats used a
+    fixed 44 px while the dial shrank to 82 px, so once the cavities were
+    bigger than the old 6 px marks they sat on top of the Share and
+    brightness keys at 360 px wide. Checked at 412, 360 and 320 wide: no
+    sideways overflow.
+    **The prototype's proportions are NOT matched** — its knob is far bigger
+    relative to the bar and its seats orbit much wider. Copying that would
+    move hit areas, so only the finish was taken. Prototype:
+    https://claude.ai/artifact/UP8DPXN6hTAV764yVwDcXw
+    Not seen on a phone yet; `color-mix`, CSS masks and
+    `repeating-conic-gradient` all need checking in the Android WebView and
+    on iOS.
