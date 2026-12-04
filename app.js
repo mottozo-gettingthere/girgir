@@ -394,8 +394,17 @@ function friendly(e, what) {
 }
 function oops(what) { return e => pop('Something went wrong', friendly(e, what), 'err'); }
 
+/* The Vibration setting is the one switch for everything you feel: Off
+   means nothing buzzes anywhere. The ping and ringtone patterns already
+   looked at it (vibeFor, ringBuzz) and so did the instrument pads
+   (touchBuzz), but the plain buzzes — the dial, the hold menus, picking a
+   mode, TALK — went straight to the phone and ignored it. */
 function buzz(pattern) {
-  try { navigator.vibrate && navigator.vibrate(pattern); } catch (e) { /* iOS has no vibration */ }
+  try {
+    const v = VIBES[pingVibe];
+    if (!v || !v.amp) return;
+    navigator.vibrate && navigator.vibrate(pattern);
+  } catch (e) { /* iOS has no vibration, and nothing buzzes before settings load */ }
 }
 
 function fmtBytes(n) {

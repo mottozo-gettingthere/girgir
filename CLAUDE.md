@@ -2987,3 +2987,18 @@ How the recent sessions tested (Wi-Fi 0.89 to 0.93):
     way (the half-ring `ringOpen` / `dialPick`, and Share and Settings as
     fusen hold menus). Building them means deciding which of the two
     survives. The board's iOS haptic column is marked unverified.
+  - **Vibration Off now means off (owner, 4 December; not released).** The
+    haptic score's last row (`NO_HAPTICS`) asked the question: Settings →
+    Vibration → Off did NOT silence the app. `vibeFor` and `ringBuzz` (ping
+    and ringtone patterns) and `touchBuzz` (the instrument pads) all
+    checked `VIBES[pingVibe].amp`, but the plain `buzz(pattern)` went
+    straight to `navigator.vibrate` and ignored it — and that is what the
+    dial, the hold menus, picking a mode, TALK and about twenty other
+    places use. `buzz` now returns early when the amplitude is 0, so the
+    setting is the one switch for everything you feel. Tested on both
+    pages: Strong buzzes as before (6 ms per Settings tab), Off makes no
+    call to the vibrator at all and everything still works.
+    Not done, and still open from the score: the 30 ms throttle on fast
+    sweeps, `prepare()` before a tick, and the real Android constants with
+    their pre-34 fallbacks (a page can only ask for a duration, so those
+    need a small native plugin).
