@@ -2539,7 +2539,10 @@ function ringOpen(o) {
   const r = o.el.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   const k = Math.max(0.86, Math.min(1, innerWidth / 412));
-  const r0 = r.width / 2 + 6, r1 = r0 + Math.round(58 * k);
+  /* The slices hug what you see: the dial's collar when there is one,
+     otherwise the button itself. */
+  const rimEl = o.rimEl && o.rimEl.getBoundingClientRect ? o.rimEl.getBoundingClientRect() : r;
+  const r0 = Math.max(r.width, rimEl.width) / 2 + 6, r1 = r0 + Math.round(58 * k);
   const n = o.items.length, step = n > 1 ? (o.to - o.from) / (n - 1) : 0;
   const half = n > 1 ? Math.min(22, step / 2 - 1.5) : 26;
   const W = innerWidth, H = innerHeight, f = v => v.toFixed(1);
@@ -2687,7 +2690,7 @@ function arcOpen() {
   const items = CMODES.filter(m => tools || m.id !== cm.id || (fxOpen && m.id === 'call'))
     .map(m => ({ id: m.id, label: m.label, name: m.name, c: m.c, ic: MODE_ICONS[m.id] }));
   return ringOpen({
-    el: nav, items, label: 'Modes',
+    el: nav, rimEl: nav.closest('.cd-navwrap'), items, label: 'Modes',
     from: items.length > 5 ? -165 : -162, to: items.length > 5 ? -15 : -18,
     hub: { label: tools ? 'TOOLS' : fxOpen && cm.id === 'call' ? 'FX' : cm.label, c: cm.c },
     top: { label: tools ? 'CALL SCREEN' : 'ALL TOOLS', fn: () => { if (cleanScreen) setClean(false); else { setClean(true); setCleanMode(cleanMode === 'morse' ? 'morse' : 'call', 'picked'); } } },

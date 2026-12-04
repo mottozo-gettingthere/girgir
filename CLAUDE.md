@@ -2941,3 +2941,49 @@ How the recent sessions tested (Wi-Fi 0.89 to 0.93):
     rows landing in Alerts (floating button, phone button, invites, beta),
     Tools (raise to ear, car buttons) and More (the new voice engine).
     Not seen on a phone yet.
+  - **The dial as one instrument (owner, 4 December; not released).** The
+    owner asked twice why the app did not look like the prototype
+    (https://claude.ai/artifact/UP8DPXN6hTAV764yVwDcXw, board
+    `KnobStyles.dc.html`, "Mode dial B2"), so this round takes its SHAPE,
+    not only its finish, and the owner chose **shrink the knob** over
+    making the bar taller. The bar's height, the other keys, the layout
+    and every gesture are unchanged; only the knob's own target shrinks.
+    - One number drives it: `--dia` on `.cd-navwrap` (the collar, which is
+      the box the bar already lays out: 92 / 82 / 74 px at 412 / 360 / 340).
+      From the board's own proportions, knob = collar / 1.57 and the seats
+      sit at 0.64 of the knob's radius, so **knob 59 / 52 / 47 px** (was
+      74) and the groove always clears both the knob's rim and the
+      collar's edge.
+    - `.cd-navwrap` is now the **collar**: concentric turned ridges, a lit
+      top edge (`::after`, masked to the rim). `::before` is the **groove**
+      cut across the top arc (dark wall, floor, lit lower lip), drawn only
+      where the seats are. `.cd-marks i` are **gems in drilled holes**;
+      `.cd-marks i.on` is the **lens** — an elongated lit pill lying along
+      the groove with the colour spilling out. The knob is sunk in the
+      middle: fine ridges on its rim only (the outer 14 %), the mode's
+      colour as a thin halo ring inside them (`::after`), the word, and the
+      underline in a cut slot.
+    - **`.cd-marks` was never positioned**, so it could not sit above the
+      groove and the gems vanished under it: it now has `position:
+      absolute; inset: 0; z-index: 2`.
+    - `ringOpen` takes `rimEl`: the half-ring dial hugs the **collar** now,
+      not the knob, or its slices would start inside the instrument.
+      `arcOpen` passes `nav.closest('.cd-navwrap')`.
+    - **The gems are the one thing NOT scaled.** True to the board they
+      would be 4 px across and disappear; they are about twice that
+      (`--gem` = 0.087 × collar). Said here so nobody "fixes" it later.
+    - Checked at 412, 360 and 320 px wide: bar 114 / 100 / 88 px tall as
+      before, no gem outside the collar or over the knob, the word inside
+      the halo ring, no sideways overflow.
+    - **Not seen on a phone.** The collar, groove and knurling are masks,
+      `color-mix` and conic gradients; whether the Android WebView draws
+      them is still the open question, and a 47 px knob at 320 px wide is
+      near the smallest comfortable target.
+  - **Shortcut layers: still not built** (`ShortcutLayers.dc.html`,
+    `HapticScore.dc.html`). The swipe-down layers that turn the seats into
+    Messages / Friends / Groups, Copy link / Send / Post, Profile / Stats /
+    Flashlight / SOS, the engraved pull marking, the SOS hold and the full
+    haptic score are a design for ground the app already covers another
+    way (the half-ring `ringOpen` / `dialPick`, and Share and Settings as
+    fusen hold menus). Building them means deciding which of the two
+    survives. The board's iOS haptic column is marked unverified.
