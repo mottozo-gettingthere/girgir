@@ -4462,3 +4462,46 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
     inset 0 -2px 5px rgba(0, 0, 0, 0.75),
     inset 0 0 0 1px rgba(0, 0, 0, 0.5);
 }
+
+/* ---- Settings in tabs (owner, 4 December) ----
+   Six sections with a pill that slides to the one you are on. The rows
+   themselves are untouched: a row carries data-tab and the card shows one
+   tab at a time, so every switch keeps its id and what it does. A row with
+   no section named for it lands in More, so nothing can go missing. */
+.set-tabs {
+  position: sticky; top: 0; z-index: 3; display: grid;
+  grid-template-columns: repeat(var(--n, 6), 1fr);
+  gap: 2px; padding: 4px; margin: 0 0 12px; border-radius: 14px;
+  background: #0d1316; box-shadow: inset 0 0 0 1px #1d292d, inset 0 2px 5px rgba(0, 0, 0, 0.6);
+}
+.set-tabs .set-pill {
+  position: absolute; top: 4px; bottom: 4px; left: 4px; z-index: 0; pointer-events: none;
+  width: calc((100% - 8px - (var(--n, 6) - 1) * 2px) / var(--n, 6));
+  transform: translateX(calc(var(--pill, 0) * (100% + 2px)));
+  border-radius: 11px; background: #1b282c;
+  box-shadow: inset 0 0 0 1px #2b3d42, 0 2px 6px rgba(0, 0, 0, 0.5);
+  transition: transform .22s cubic-bezier(.3, .9, .3, 1);
+}
+.set-tab {
+  position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  min-width: 0; padding: 7px 2px; border: 0; background: transparent; cursor: pointer;
+  color: #6f8a87; border-radius: 11px; transition: color .18s;
+}
+.set-tab span { font-size: 15px; line-height: 1; filter: grayscale(1) opacity(0.65); transition: filter .18s; }
+.set-tab b { font: 700 9px/1 var(--mono); letter-spacing: 0.06em; }
+.set-tab.on { color: #e6f1f0; }
+.set-tab.on span { filter: none; }
+.set-tab:focus-visible { outline: 2px solid #3ddcc4; outline-offset: -2px; }
+/* One section at a time: hide what is not in the tab you are on, so every
+   row keeps the look it already had. A box tagged with several tabs stays
+   while any of its rows belong here. */
+.sheet-card[data-stab="you"] [data-tab]:not([data-tab~="you"]),
+.sheet-card[data-stab="sound"] [data-tab]:not([data-tab~="sound"]),
+.sheet-card[data-stab="alerts"] [data-tab]:not([data-tab~="alerts"]),
+.sheet-card[data-stab="data"] [data-tab]:not([data-tab~="data"]),
+.sheet-card[data-stab="tools"] [data-tab]:not([data-tab~="tools"]),
+.sheet-card[data-stab="more"] [data-tab]:not([data-tab~="more"]) { display: none !important; }
+/* A tab with nothing in it (the app's rows are not on the website). */
+.set-tab[hidden] { display: none; }
+@media (max-width: 360px) { .set-tab b { font-size: 8px; letter-spacing: 0; } .set-tab span { font-size: 14px; } }
+@media (max-width: 320px) { .set-tab b { display: none; } .set-tab { padding: 9px 2px; } }

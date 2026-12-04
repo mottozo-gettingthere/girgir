@@ -2910,3 +2910,34 @@ How the recent sessions tested (Wi-Fi 0.89 to 0.93):
     Not seen on a phone yet; `color-mix`, CSS masks and
     `repeating-conic-gradient` all need checking in the Android WebView and
     on iOS.
+  - **Settings in tabs (owner, 4 December; not released).** The Settings card
+    opens with a sticky strip of six sections and a pill that slides to the
+    one you are on (`#setTabs`, `.set-tabs` / `.set-tab` / `.set-pill`;
+    both pages, markup after `#btnSheetClose`, CSS at the end of
+    `styles.css` / `cell.css`): 👤 You · 🔊 Sound · 🔔 Alerts · 📶 Data ·
+    🧰 Tools · ⋯ More, from the prototype `Settings.dc.html`.
+    **Nothing in the card moved or was rewritten**: every row keeps its id,
+    its look and what it does. `SET_TABS` names the rows of each section;
+    `setTabsMark()` (run from `openSheet`) walks the card in the order
+    things appear, seeing through the grouping boxes (`.switches`, `#pttBox`),
+    and gives every row a `data-tab`: a named row its own, an unnamed one the
+    tab of the next named row (so a heading goes with what follows it), else
+    the previous, else `more` — **so a row added later can never go
+    missing**, it lands in More. A box gets every tab its own rows are in
+    (space separated). The card shows one section at a time by HIDING what
+    is not in it (`[data-tab]:not([data-tab~="you"])` and so on), never by
+    forcing `display`, or rows like 🙂 Your circle stretch.
+    A tab with no rows on this phone is not shown at all
+    (`.set-tab[hidden]`, and `--n` counts only the ones left): on the
+    website Alerts is empty (those rows are `native.js`'s), and the No
+    internet page has no More either. The pill's width and travel allow for
+    the 2 px gaps, and it counts only the tabs shown. Under 320 px wide the
+    words hide and only the pictures are left. `setTabShow` sets
+    `card.dataset.stab`, scrolls the card back to the top and buzzes;
+    ← → move between tabs.
+    Tested in Chrome on both pages at 412 and 320 wide, and with a stand-in
+    `#pttBox` for the app: every row tagged (23 of 23 on the No internet
+    page), the pill exactly on each tab, no sideways overflow, and the app's
+    rows landing in Alerts (floating button, phone button, invites, beta),
+    Tools (raise to ear, car buttons) and More (the new voice engine).
+    Not seen on a phone yet.
