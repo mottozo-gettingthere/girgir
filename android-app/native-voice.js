@@ -246,6 +246,11 @@
       var ask = asked ? Promise.resolve() : real({ audio: true }).then(function (s) { asked = true; s.getTracks().forEach(function (t) { t.stop(); }); });
       return ask.then(function () { return silentStream(); });
     };
+    /* Recording a sound for a pad (Music) needs the real microphone, not
+       the stand-in: the page asks for it here and stops it when done. */
+    window.girgirRealMic = function () {
+      return real({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
+    };
   }
 
   window.girgirNativeVoice = {

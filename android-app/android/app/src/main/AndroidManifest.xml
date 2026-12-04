@@ -67,6 +67,14 @@
         <receiver
             android:name=".RingDecline"
             android:exported="false" />
+        <!-- After an update closes GirGir: reopen it (or a tap-to-open note). -->
+        <receiver
+            android:name=".UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- GirGir calls in Android's calling system (CallLink): Bluetooth
              headsets, the car and watches answer, decline and hang up. -->

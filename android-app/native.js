@@ -636,11 +636,17 @@
       setShortcuts: list => (Push.setShortcuts ? Push.setShortcuts({ list: list || [] }).catch(() => {}) : null),
       state: () => Push.state().then(r => r.notify, () => 'denied'),
       ask: () => Push.ask().then(r => r.notify, () => 'denied'),
+      /* The ringtone Android rings with when GirGir is closed (Settings). */
+      setRing: tone => Push.setRing({ tone }).catch(() => {}),
       /* Android's notification settings: 'app' or 'ring' (the ringtone). */
       settings: kind => (Push.settings ? Push.settings({ kind: kind || 'app' }) : Promise.reject(new Error('old app'))),
       /* Calls missed or declined while GirGir was closed (call history). */
       calls: () => (Push.calls ? Push.calls().then(r => (r && Array.isArray(r.list) ? r.list : []), () => []) : Promise.resolve([]))
     };
+    try {
+      const rt = localStorage.getItem('girgir-ringtone');
+      if (rt) window.girgirPush.setRing(rt);
+    } catch (e) { /* storage blocked: Android keeps Glow */ }
     Push.addListener('token', r => tell(r && r.token));
     Push.addListener('message', fire);
     Push.token().then(r => tell(r && r.token), () => {});

@@ -109,9 +109,11 @@ Rules between them:
 
 ## Now (3 December 2026): read this first
 
-- **Released: 1.06 / 0.53, build 114** (`android-1.06-5g0.53-114`, main
-  7a0bdea, 3 December 2026); the website is on No internet 1.06 / Internet
-  0.53. Merges are merge commits pushed to main from the owner's Mac (its
+- **Released: 1.07 / 0.54, build 117** (`android-1.07-5g0.54-117`, main
+  763add8, 3 December 2026); the website is on No internet 1.07 / Internet
+  0.54. **Most of 1.07 had never run on a phone** — it carried the whole of
+  `missing-features` on the owner's word, so the family's first reports are
+  its real test. Merges are merge commits pushed to main from the owner's Mac (its
   token now pushes workflow changes too; it cannot use the PR buttons). PR
   #24 (Mac session) is already included; leave it open unless the owner says
   to close it. **Push only when the owner says so**; a push to the working
@@ -120,11 +122,7 @@ Rules between them:
   Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
   run the name-clash check (Lessons), merge into main with `--no-ff`, push,
   then check `/releases/latest` and the live `version.json` files. Next
-  version: 1.08 / 0.55. **PR #30 ("GirGir's own ringtones: Glow and Beacon")
-  was opened as 1.07 / 0.54 by a cloud session while 1.07 / 0.54 was being
-  released from the Mac; whoever merges it must update it from main and
-  renumber it to 1.08 / 0.55** (the rule below: whichever merges second
-  updates from main first). Push the working branch BEFORE main, so its beta
+  version: 1.10 / 0.57. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
   gets the lower build number and beta phones move on to the release.
   The local working branch can lack a merge commit made on GitHub: fetch,
   then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
@@ -138,7 +136,7 @@ Rules between them:
 - **Owed next (owner's list):** test the ringing on the two Android phones
   (Accept, Decline, 30 s missed, Ping, Raise to ear; logs via Sound → 📋 Copy
   log); the Live interpreter (on-phone speech, translation, read aloud);
-  GirGir's five own ringtones; "leave a text" after no answer; Bluetooth and
+  more of GirGir's own ringtones (two built in 1.07, PR #30); "leave a text" after no answer; Bluetooth and
   car buttons (ConnectionService); Settings in tabs; the DM inbox; iPhone
   ringing (CallKit + Apple push, needs the $99 Apple Developer account,
   owner deciding); the effects equaliser (Effects mode has voices and
@@ -467,7 +465,7 @@ Rules between them:
   ignored = no, and never asked again). Tested in Chrome (mock push): the card
   once on each phone, Allow asks Android, skip does not, setFriends carries
   the addresses, answering switches PTT to hands-free and back after.
-  Still to do: GirGir's own ringtones (now the phone's ringtone), Bluetooth
+  Still to do (ringtones done in 1.07, below): Bluetooth
   and car buttons (needs Android's calling system, ConnectionService),
   "leave a text" after no answer, Do Not Disturb follows Android's rules for
   call notifications, groups.
@@ -722,8 +720,8 @@ Rules between them:
     tabs in its head to switch. OUTPUT: the "Plays through" chips. MIC: mic
     on/off, Test, and **SOUND FX** (owner: effects under Mic): every voice
     from `VOICES` (`setVoice`), Strength, the paused note. VOLUME: Mic and
-    Speaker sliders (they drive `#micLvl` / `#vol`). TONES: Ringtone
-    (Android, `girgirPush.settings('ring')`), the ping sounds, Vibrate.
+    Speaker sliders (they drive `#micLvl` / `#vol`). TONES: the
+    ringtone chips (Android; see Ringtones), the ping sounds, Vibrate.
     ALERTS: phone notifications (Android), All settings. Tap = Settings.
   - A held finger lifts with a click on the dimmed backdrop: `markUp()`
     (in every hold binder) keeps that click from closing a ring or the
@@ -1009,6 +1007,159 @@ Rules between them:
     closed Bob's card, no answer stopped both), Bob kept Ann's Beep, saved
     loops and kept pads survive a restart; no overflow at 412, 360, 320
     wide. The earlier Music test and the No internet page still pass.
+- **Music, the owner's second answers (3 December; not released yet).**
+  - Joining bars when switching to 4: the owner said "no" to repeating a
+    2-bar layer to fill 4 bars; asked whether that means bars 3-4 should
+    stay empty. Nothing changed yet (a 2-bar layer still plays twice).
+    The brighter bar lines in 4 bars stay ("current look is good").
+  - **Join and Mix** (owner: join "ok why not, but ... block abuse"; mix
+    "yes, with prompt it cannot be undone, with don't show this again"):
+    a tap on a lane (`.lp-lane.tap`) opens `.lp-mixcard` under the chips (a
+    `holdPanel` with `keepFor = '.lp-lane.tap'`, so the lanes pick too; the
+    shared outside-tap rule now respects `keepFor`). It lists every layer;
+    pick two (`loopPick`, numbered 1 and 2). ⛓ Join = 1 then 2, two 2-bar
+    layers into one 4-bar layer (the loop becomes 4 bars); 🔀 Mix = both at
+    once into one layer (a 2-bar one plays twice inside a 4-bar one), which
+    frees a place. Limits (`loopMixWhy`): never over 4 bars, at most
+    `LOOP_EV_MAX` notes (same sound at the same moment kept once), a sung
+    layer only with a sung layer (`loopVoiceMono` cuts each at its length,
+    summed and kept under 0.85, a new own sound, `musPush`ed) within
+    `LOOP_SND_MAX` (64 `snd` pieces), one every 4 s (`LOOP_MIX_GAP`), never
+    during a take. It asks first in the card ("This can't be undone", ☐
+    Don't show this again → `girgir-loop-mixok`, in `SHARED_KEEP_KEYS`).
+    The full loop's line says "Full: ✕ one, or tap to mix".
+  - **The bell asks too** (owner: "yes, better put safe guards to save
+    resources"): the 🔔 is this phone's own, so only this phone asks.
+    `metroAskCheck` (from `loopTick`): after `LOOP_ASK_MS` of the bell alone
+    (`metroAt`, reset by any metronome touch or tempo change; 2 minutes,
+    `METRO_ASK_SAVER_MS`, under the battery saver) a slim "Still ticking?"
+    card; no answer turns it off (`metroStop`). Off screen it stops by
+    itself after 2 minutes (`METRO_AWAY_MS`) and says so on return. It
+    never replaces another timed card. While the loop runs the loop's
+    question covers it, and a "Still looping?" Stop stops the bell too.
+    The call ending stops it (as before).
+  - **"Bob kept your Beep"** (owner: "cool ... a heart + floppy disk with
+    an active saving circle animation"): keeping a friend's sound sends
+    `sndkept` {h, by} (in `MUS_TYPES` and `RELAY_TYPES`). The keeper's
+    circle shows `.pp-kept` on every phone (`circleKept`): 💾 in a turning
+    ring while it saves (`musDbPut` now returns a promise when IndexedDB is
+    done; at least 0.9 s), then ❤️ (⚠️ if it could not save). The sound's
+    maker also gets a note (`toast`, once per person and sound).
+  - Tested with two phones (`four.mjs` in the scratchpad): join (17 notes
+    over 16 beats, the loop went to 4 bars, Bob followed), Cancel, Mix with
+    "Don't show this again" (too soon refused, then 49 notes; no question
+    after), the limits, two sung layers joined into 10 s (440 Hz then
+    660 Hz on both phones), the bell (asks at 5 min, Keep, 2 min under the
+    saver, no answer stops it, off screen stops it, loop and bell stop
+    together), Bob keeping Ann's Beep (💾 then ❤️ on Bob's circle on both
+    phones, "Bob kept your Beep ❤️" on Ann's), the card inside the Music
+    area with its buttons in view at 412, 360 and 320 wide. `three.mjs`,
+    `two.mjs` and the No internet page still pass.
+- **Music, the owner's third answers (3 December; not released yet).**
+  The owner: Join keeps its "can't be undone" question; the bell's timings
+  stay (5 min alone, 2 under the battery saver, 2 min off screen); the pop
+  when a sound is kept is sometimes ❤️ ⭐ 👏 🙌 👍, each animated; sung and
+  played layers still can't be mixed. And "the loop looks quite
+  overwhelming ... I don't know how to use the loop and layers ... not
+  aware of the bell and snap buttons ... suggest a tutorial or make it
+  intuitive". Then: simplify without losing the cool functions, and find
+  loopholes that could hurt the phones' resources.
+  - **Start simple, with ⋯ (`loopMore`)**: `#loopCard.lp-simple` (set in
+    `loopPaint`) when there are no layers, no take, no bell and ⋯ was not
+    tapped: only ● 🎤 and the text on top, and "🥁 Beats & saved loops ▾"
+    with a small ⋯ chip (`.lp-more`) in the chips row; ▶ and the BPM /
+    BARS / 🔔 / Snap chips are hidden by CSS. ⋯, a layer (a ready beat, a
+    take, a friend's loop), a take or the bell bring the full row back
+    (`.lp-chips.reveal`, a 0.5 s fade); with ⋯ it stays for the rest of the
+    call (`musCallEnd` resets `loopMore`). Removing every layer goes back
+    to simple unless ⋯ was used. The first time a loop brings the row, a
+    few seconds later (when what the loop said has gone) the subtitle says
+    "Speed, length, 🔔 and Snap are here now · ? shows them", once per app
+    run (`loopRevealSaid`) and not after the tour was finished. The
+    metronome session's 🔔 and BPM chips are part of this row: on an empty
+    card they are hidden (use ⋯).
+  - **The loop's tour**: `startTour(list, key, label)` (the call tour is
+    `startTour()`; both end by `prefSet(key, 'done')`). `loopTourList()`
+    lights one part of the card at a time and drops what is hidden (6
+    steps on a simple card, 10 on the full one; the ⋯ step says the rest
+    appears once a loop plays). The ? next to LOOP (`.lp-txt`, a button)
+    starts it any time; `loopTourOffer(retry)` offers it once the first
+    time Music opens (a slim "New to the loop?" card, 👀 Show me / Not now,
+    9 s, default no, `girgir-loop-tour` 'offered' → 'seen' → 'done' in
+    `SHARED_KEEP_KEYS`), never over another notice or card: while a timed
+    card, a take, a panel or the pop notice (`ui.pop`) is up it tries again
+    in 4 s, three times.
+  - **The five pops** (`KEPT_POPS`): the keeper's phone picks one at random
+    and sends it as `r` in `sndkept`, so everyone sees the same on the
+    circle: ❤️ beat, ⭐ spin, 👏 clap, 🙌 raise, 👍 nod, each its own
+    keyframes (`kp-*`) and colour; 30 px, emoji 18 px, on your own circle
+    shifted to the left so it clears the ✎; none with reduced motion.
+  - **Safeguards for resources (the owner asked for loopholes):**
+    - `musGc()` frees this phone's own sounds (and their decoded buffers,
+      about 2 MB for 24 s) that no pad, layer or take uses: after every loop
+      change (`loopSend`, `loopIn`), pad set / remove and the end of a call.
+      Saved loops keep their own copy in IndexedDB. `musUsed()` is the set.
+    - `musKeep` caps sounds from others at 32 AND 12 MB
+      (`MUS_THEIRS_MAX`), oldest first, never one a layer plays.
+    - `musRate(cid, kind)` (top of `musMsg`): per sender, `fx` / `padhit` /
+      `sndkept` 10 a second (bucket of 20) and `loop` 5 a second (bucket of
+      10); the rest is ignored. `snd` pieces are not limited (they come in
+      bursts; the 64-piece and 6-sound caps hold).
+    - Saved loops: at most 25 MB of sounds in all (`LOOP_SAVED_BYTES`);
+      "Saved loops are full: ✕ an old one".
+    - Left for the owner to decide, not built: asking before sending a
+      loop with sung layers over mobile data (about 0.7 MB per sung layer
+      per friend), like photos over 1 MB.
+  - Tested with two phones (`five.mjs`, `six.mjs`): the simple card at 412
+    and 320 wide, ⋯ and the bell with no loop, the end of the call
+    resetting it, a ready beat bringing the row (fade and line), the offer
+    waiting for a notice, `musGc` (a loose sound freed, a layer's and a
+    pad's kept), 14 × 1 MB of fake sounds trimmed to 11.4 MB with the
+    layer's kept, 50 fun sounds in a moment playing 20, 30 loop changes
+    seen 10, saved loops refused past 25 MB, the pop 30 px and clear of ✎.
+    `three.mjs` and `four.mjs` now tap ⋯ before choosing 4 bars on an
+    empty card; `two.mjs`, `wifi.mjs` unchanged and passing.
+- **Reactions, global between modes (owner, 3 December: "animated reactions
+  should be global between modes" ... "hold a circle and also hold the group
+  name if you want it to express a general gesture or to all"; not released
+  yet; both pages).** The five pops (`KEPT_POPS`: ❤️ Love, ⭐ Star, 👏 Clap,
+  🙌 Cheer, 👍 Nice) are now something people send, from any call mode (the
+  circles and the band are on every call screen; tested in Call, Text, Games,
+  Music and Morse at 411 and 320 wide; the Interpreter shares the same band):
+  - **Hold someone's circle** (`reactBindCircle`, called per circle from
+    `circleBadges`): the hold strip (`holdPick`, now with options `plain`: no
+    hold mark or charging ring, `title`: a line "TO BOB" above the five,
+    `skip`: selectors that never start a hold, `.pp-x`, `.pp-rp`, `.pp-edit`)
+    opens after 330 ms; slide and let go. The message `reactto` {r, by} goes
+    straight to that person (`reactTo`: the pair link or the extra link;
+    NOT in `RELAY_TYPES`, so a hub never passes it on); on both phones the
+    pop plays on the OTHER person's circle (yours: theirs; theirs: yours).
+    Others in the group see nothing. If the person cannot be reached directly
+    (a Wi-Fi hub with 3+ phones and a roster id) a toast says so.
+  - **Hold the group's name** (`#chanTab`, `reactInit`): "TO EVERYONE";
+    `react` {r, by} (in `RELAY_TYPES`) to everyone: the pop on the sender's
+    circle and a big burst of the same emoji with their name at the right of
+    the band (`reactBand`, `.band-react`, 1.8 s).
+  - A quick tap on the name still opens the group card and a double tap on a
+    circle their card: after a hold the click that follows is ignored for
+    0.7 s (`dataset.heldAt`, set in `holdPick`, read by the chanTab handler
+    and the circle's click). `touch-action: none` on other people's circles
+    and the tab, or a touch hold becomes a scroll.
+  - Limits: one reaction per 220 ms per phone (`reactAt`); receivers apply
+    `musRate` to `react` and `reactto` (10 a second). A light buzz on send,
+    and on the person who is reacted to.
+  - **A pop is no longer lost when the circles are redrawn** (`renderGroup`
+    clears the row): `keptLive` remembers the pop in flight and
+    `reactLive` (called from `circleBadges`) puts it back.
+  - Not discoverable by itself: the call help (?) has a "Reactions" line
+    (`CALL_HELP`); no pop-up or mark on the circles (owner dislikes clutter).
+    Could be added to the call tour if the owner wants.
+  - Tested with two phones (`eight.mjs`): hold + slide on a circle in each
+    mode (pop on both, only the two), hold on the name (pop on the sender's
+    circle on both phones and the burst with the name on the other), no card
+    or group sheet opens after a hold, a tap on the name opens the group card,
+    a double tap their card, the pop survives a redraw, 50 reactions in a
+    moment show 20. `wifi2.mjs` (No internet page): the name's strip and burst.
 - **New call bar and channel band (owner, 2 December; the prototype, now built as steps 1-4 above):**
   https://claude.ai/artifact/BCCqrEiLBuvuonCfjoAts6 . Bar (right-handed): End
   far left · Share · centre mode button · Settings · TALK far right; mirrored by
@@ -1038,8 +1189,63 @@ Rules between them:
 - **Released 1.04 / 0.51 (2 December, build 108, `android-1.04-5g0.51-108`; main 301bbae).**
 - **Released 1.05 / 0.52 (2 December, build 110, `android-1.05-5g0.52-110`; main 4f177fb).**
 - **Released 1.06 / 0.53 (3 December, build 114, `android-1.06-5g0.53-114`; main 7a0bdea).**
-- **Version now 1.07 / 0.54** (`APP_VERSION` 107 / 54, `version.json`,
-  caches `girgir-v107` / `girgir5g-v54`): 1.07 = everything on
+- **Ringtones (owner, 2 December; 1.07 / 0.54, not released; the Java
+  compiles: GitHub's check build 112 of PR #30):** the "ringtones" section of both `app.js` (between
+  `ringtones:start` / `ringtones:end`, byte for byte the same,
+  self-contained) synthesises them: `RING_TONES` (glow, beacon, phone, and
+  girgir kept for later), voices `RING_VOICES` neon / glass / laser,
+  `ringBus` (compressor, echo, level), `ringCycle` (one cycle; the ring
+  repeats it), `ringFeel` (the vibration from the same notes),
+  `ringMorse(code, u, pitch)`. **Glow** (the default): FM glass bells, Dmaj9
+  rising and settling, 4.2 s cycle, -18 LUFS, soft taps. **Beacon** (alert):
+  laser blips spelling CQ in Morse (u 0.065 s), dahs E6 dits A6, a rising
+  sweep, 2.21 s, -13 LUFS. **Phone**: Android's own ringtone (on screen, the
+  urgent ping as before). **GirGir, the signature: kept for later (owner,
+  2 December: "remove signature for later on")**: `later: true` hides it
+  from the chips, `ringOk` refuses it (a saved one falls back to Glow) and
+  the render script skips it (no `ring_girgir.ogg`). It is a neon pluck
+  spelling GG in Morse (u 0.1 s), E5 A5 B5 | C#6 B5 A5, echo 0.3 s, a soft
+  Asus2 pad, 2.8 s, -14 LUFS, felt as GG `{0,300,100,300,100,100,300,300,
+  100,300,100,100,700}`. To bring it back: delete `later`, rerun the render
+  script, and add "girgir" to `Ringer.TONES`, `toneUri` (R.raw.ring_girgir)
+  and `toneFeel`. Page side: `ringTone` (`girgir-ringtone`, in
+  `SHARED_KEEP_KEYS`), `ringStart(key, {once, gain, preview})` returns a stop
+  (`ringStop`, fades and cancels the buzzing), `ringBuzz`. Settings →
+  RINGTONE chips (`#ringChips`, before Ping sound, both pages) only where
+  `window.girgirPush` exists (the Android app); a tap saves, tells Android
+  and plays one cycle. The TONES page of the Settings hold menu shows the
+  same chips (`fusenBody` copies `#ringChips`); with Phone chosen, "📱 Choose
+  in Android" opens that channel's Android screen (`girgirPush.settings('ring')`,
+  which now opens the chosen tone's channel, `Ringer.channel(c, nm)`). An
+  incoming ring (a friend's or a group's) on screen loops the tone until
+  Accept / Decline / cancel / 30 s; during a call (`channelUp`) once at 0.6.
+  Android: `res/raw/ring_glow.ogg`, `ring_beacon.ogg` (one steady-state cycle
+  each, about 30 KB, looped by FLAG_INSISTENT), rendered from app.js with
+  `cd android-app && node scripts/render-ringtones.mjs` (Chromium
+  OfflineAudioContext + ffmpeg libvorbis; prints the vibration patterns,
+  which are copied into `Ringer.toneFeel`). **Rerun it after any change to
+  the section** (Vorbis output differs byte-wise on each run: commit only
+  files whose sound changed). `Ringer`: `tone(c)` (SharedPreferences
+  `girgir_push` "ring_tone", default glow), a channel per tone
+  (`girgir_ring_<tone>`, the phone's own stays `girgir_call_ring`; a
+  channel's sound cannot change, so the others are deleted and Android shows
+  one "Incoming calls"), the notification builder also gets the sound and
+  pattern for Android 7. `Push.setRing({tone})` (`girgirPush.setRing`;
+  `native.js` re-sends the saved choice at start). Listening page:
+  https://claude.ai/artifact/Y3kCKhjngjjGo1F15jTimV . Tested in Chrome: the
+  row (app only, three chips), choosing and trying, the choice sent to
+  Android, a ring looping with CQ buzzes, Decline / cancel stop it, once in
+  a call, a saved signature falls back to Glow, the choice kept by the No
+  internet page, no overflow at 412 and 360. Not yet: a ring on a real phone
+  (a beta), the caller hearing a ringback, more tones.
+- **Version now 1.09 / 0.56** (`APP_VERSION` 109 / 56, `version.json`,
+  caches `girgir-v109` / `girgir5g-v56`): 1.09 = Music pads record from a real
+  microphone when the new voice engine is on (`window.girgirRealMic` in
+  `native-voice.js`; the page's microphone is a silent stand-in there), the
+  No internet page keeps the text photos (`girgir-dmfiles`), and after an
+  update the app reopens (`UpdatedReceiver`, MY_PACKAGE_REPLACED: tries to
+  start MainActivity, always leaves a "GirGir is updated · tap to open"
+  note; not yet seen on a phone). 1.08 = GirGir's own ringtones (Glow, Beacon; the GG signature kept for later). 1.07 = everything on
   `missing-features` — Bluetooth and car buttons, Move to a new phone and
   the locked backup file, call history, texts with friends in a call or not
   (with photos and voice notes), the controllable metronome with 2 or 4 bar
@@ -1110,6 +1316,11 @@ Rules between them:
   [A-Za-z0-9_$]+" app.js | awk '{print $NF}' | sort | uniq -d` must be empty
   (cell/app.js: only the unused `showNet(a, b)`).
   Grep a name before using it.
+- **Escapes in tool input:** a `\uXXXX` (four hex digits) typed into a
+  session's tool call (Write, Edit, a heredoc) arrives as the character
+  itself, so `\u2019` becomes a curly apostrophe in the file and an Edit
+  looking for `\u2026` will not match. Write `\u{2019}` in new code
+  (same meaning in JavaScript) or build the backslash with `chr(92)` in Python.
 - **Both `app.js` files share most code byte for byte.** Patch them with the
   same exact-string replacements and check each count is 1 in both; the
   Wi-Fi page (`index.html`, `styles.css`) gets the same markup and CSS.
@@ -2677,3 +2888,56 @@ How the recent sessions tested (Wi-Fi 0.89 to 0.93):
   `android-app/www` served after `node scripts/build-www.mjs`.
 - The Android SDK cannot be downloaded in the cloud container; GitHub's
   check build is the compile test. Xcode builds happen on the owner's Mac.
+  - **The engraved call bar (owner, 4 December; not released).** The dial
+    prototype's machined finish, put on the parts that already exist, in a
+    block at the end of both `styles.css` and `cell.css`: the mode marks are
+    gems sunk in drilled cavities along a shallow groove (`.cd-navwrap::before`,
+    masked to the seats' arc), the centre button a knurled knob
+    (`.cd-nav::before`, a masked `repeating-conic-gradient`) with an engraved
+    ring round the word (`.cd-nav::after`), and Share and Settings carved
+    panels lit from the top. **Looks only — no size, angle, hit area or
+    gesture changed**, so nothing about using the bar moved.
+    `--seatR` on `.cd-navwrap` now drives both the groove and the seats'
+    own `translateY` (44 / 39 / 35 px at 412 / 360 / 340): the seats used a
+    fixed 44 px while the dial shrank to 82 px, so once the cavities were
+    bigger than the old 6 px marks they sat on top of the Share and
+    brightness keys at 360 px wide. Checked at 412, 360 and 320 wide: no
+    sideways overflow.
+    **The prototype's proportions are NOT matched** — its knob is far bigger
+    relative to the bar and its seats orbit much wider. Copying that would
+    move hit areas, so only the finish was taken. Prototype:
+    https://claude.ai/artifact/UP8DPXN6hTAV764yVwDcXw
+    Not seen on a phone yet; `color-mix`, CSS masks and
+    `repeating-conic-gradient` all need checking in the Android WebView and
+    on iOS.
+  - **Settings in tabs (owner, 4 December; not released).** The Settings card
+    opens with a sticky strip of six sections and a pill that slides to the
+    one you are on (`#setTabs`, `.set-tabs` / `.set-tab` / `.set-pill`;
+    both pages, markup after `#btnSheetClose`, CSS at the end of
+    `styles.css` / `cell.css`): 👤 You · 🔊 Sound · 🔔 Alerts · 📶 Data ·
+    🧰 Tools · ⋯ More, from the prototype `Settings.dc.html`.
+    **Nothing in the card moved or was rewritten**: every row keeps its id,
+    its look and what it does. `SET_TABS` names the rows of each section;
+    `setTabsMark()` (run from `openSheet`) walks the card in the order
+    things appear, seeing through the grouping boxes (`.switches`, `#pttBox`),
+    and gives every row a `data-tab`: a named row its own, an unnamed one the
+    tab of the next named row (so a heading goes with what follows it), else
+    the previous, else `more` — **so a row added later can never go
+    missing**, it lands in More. A box gets every tab its own rows are in
+    (space separated). The card shows one section at a time by HIDING what
+    is not in it (`[data-tab]:not([data-tab~="you"])` and so on), never by
+    forcing `display`, or rows like 🙂 Your circle stretch.
+    A tab with no rows on this phone is not shown at all
+    (`.set-tab[hidden]`, and `--n` counts only the ones left): on the
+    website Alerts is empty (those rows are `native.js`'s), and the No
+    internet page has no More either. The pill's width and travel allow for
+    the 2 px gaps, and it counts only the tabs shown. Under 320 px wide the
+    words hide and only the pictures are left. `setTabShow` sets
+    `card.dataset.stab`, scrolls the card back to the top and buzzes;
+    ← → move between tabs.
+    Tested in Chrome on both pages at 412 and 320 wide, and with a stand-in
+    `#pttBox` for the app: every row tagged (23 of 23 on the No internet
+    page), the pill exactly on each tab, no sideways overflow, and the app's
+    rows landing in Alerts (floating button, phone button, invites, beta),
+    Tools (raise to ear, car buttons) and More (the new voice engine).
+    Not seen on a phone yet.

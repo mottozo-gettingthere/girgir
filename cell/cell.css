@@ -3626,3 +3626,255 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 .dm-msg.failed { border-color: var(--bad); }
 .dm-resend { display: block; margin-top: 4px; padding: 0; background: none; border: 0; color: var(--bad); font: 700 13px var(--sans); text-decoration: underline; cursor: pointer; }
 @media (max-width: 340px) { .dm-att { width: 40px; height: 40px; font-size: 18px; } .dm-form { gap: 5px; } }
+/* Joining and mixing layers (owner, 3 December). */
+.lp-lane.tap { cursor: pointer; }
+.lp-lane.tap:active .lp-tr, .lp-card:has(> .lp-mixcard) .lp-lane.picked .lp-tr { box-shadow: inset 0 0 0 1px #b68cff; filter: brightness(1.3); }
+.lp-mixcard {
+  position: absolute; left: 8px; right: 8px; top: 58px; z-index: 7; display: flex; flex-direction: column; gap: 6px;
+  padding: 10px; border-radius: 14px; background: #1b1430; border: 1px solid #4a3c70; box-shadow: 0 14px 30px rgba(0, 0, 0, .6);
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.lp-mixcard .mx-h { font: 700 10px/1 var(--mono); letter-spacing: .12em; color: #a99bd0; padding: 2px 2px 0; }
+.lp-mixcard .mx-l {
+  display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; border-radius: 11px; flex: none;
+  background: #120d1d; border: 1px solid #2d2445; color: #efe8ff; cursor: pointer; font: 600 13px/1 var(--sans); text-align: left;
+}
+.lp-mixcard .mx-l.on { background: #241a3a; border-color: #b68cff; box-shadow: inset 0 0 0 1px #b68cff; }
+.lp-mixcard .mx-n {
+  width: 18px; height: 18px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  font: 800 11px/1 var(--mono); border: 1px dashed #4a3c70; color: #170b2a;
+}
+.lp-mixcard .mx-l.on .mx-n { background: #b68cff; border-color: #b68cff; }
+.lp-mixcard .mx-l > i { font-style: normal; font-size: 15px; width: 18px; text-align: center; flex: none; }
+.lp-mixcard .mx-l small { flex: none; font: 700 9.5px/1 var(--mono); letter-spacing: .08em; color: #a99bd0; }
+.lp-mixcard .mx-go { display: flex; gap: 6px; flex: none; position: sticky; bottom: 0; background: #1b1430; box-shadow: 0 -6px 8px #1b1430; }
+.lp-mixcard .mx-b {
+  flex: 1 1 0; min-width: 0; height: 38px; padding: 0 8px; border-radius: 11px; cursor: pointer; white-space: nowrap;
+  background: #120d1d; border: 1px solid #2d2445; color: #efe8ff; font: 700 13px/1 var(--sans);
+}
+.lp-mixcard .mx-b.primary { background: #b68cff; border-color: #b68cff; color: #170b2a; }
+.lp-mixcard .mx-b:disabled { opacity: .38; cursor: default; }
+.lp-mixcard .mx-t { font: 12px/1.3 var(--sans); color: #b3a6d0; padding: 0 2px; }
+.lp-mixcard .mx-q { font: 700 15px/1.3 var(--sans); color: #fff; padding: 2px 2px 0; }
+.lp-mixcard .mx-chk { display: flex; align-items: center; gap: 8px; padding: 4px 2px; cursor: pointer; font: 13px/1.2 var(--sans); color: #d2c6ee; }
+.lp-mixcard .mx-chk input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: #b68cff; }
+@media (max-width: 379px), (max-height: 640px) {
+  .lp-mixcard { padding: 8px; gap: 5px; }
+  .lp-mixcard .mx-l { min-height: 32px; }
+  .lp-mixcard .mx-b { height: 34px; font-size: 12px; }
+}
+/* Someone kept a sound: 💾 with a turning ring on their circle, then ❤️. */
+.pp-kept { position: absolute; z-index: 4; top: -8px; right: -8px; width: 26px; height: 26px; display: grid; place-items: center; pointer-events: none; animation: kept-in .25s ease-out; }
+.pp-kept i { position: absolute; inset: 0; border-radius: 50%; border: 2.5px solid rgba(182, 140, 255, .25); border-top-color: #b68cff; animation: kept-spin .7s linear infinite; }
+.pp-kept b { position: relative; font-size: 14px; line-height: 1; }
+.pp-kept.done i { border-color: #ff6b9a; animation: kept-burst .6s ease-out forwards; }
+.pp-kept.done b { animation: kept-pop .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes kept-in { from { transform: scale(.3); opacity: 0; } }
+@keyframes kept-spin { to { transform: rotate(360deg); } }
+@keyframes kept-burst { to { transform: scale(1.9); opacity: 0; } }
+@keyframes kept-pop { 0% { transform: scale(.4); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .pp-kept, .pp-kept i, .pp-kept.done b { animation: none; } }
+
+/* The pop when someone keeps a sound: each its own move (owner, 3 December). */
+.pp-kept.done i { border-color: var(--kc, #ff6b9a); }
+.pp-kept.done[data-pop="beat"] b { animation: kp-beat .9s ease-out both; }
+.pp-kept.done[data-pop="spin"] b { animation: kp-spin .8s cubic-bezier(.3, 1.4, .5, 1) both; }
+.pp-kept.done[data-pop="clap"] b { animation: kp-clap .9s ease-out both; }
+.pp-kept.done[data-pop="raise"] b { animation: kp-raise .9s ease-out both; }
+.pp-kept.done[data-pop="nod"] b { animation: kp-nod .8s ease-out both; }
+@keyframes kp-beat { 0% { transform: scale(.4); } 25% { transform: scale(1.35); } 40% { transform: scale(1); } 55% { transform: scale(1.25); } 75%, 100% { transform: scale(1); } }
+@keyframes kp-spin { 0% { transform: scale(.3) rotate(-200deg); } 70% { transform: scale(1.3) rotate(15deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes kp-clap { 0% { transform: scale(.4); } 20% { transform: scale(1.2) rotate(-16deg); } 35% { transform: scale(1.05) rotate(14deg); } 50% { transform: rotate(-12deg); } 65% { transform: rotate(9deg); } 80% { transform: rotate(-4deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes kp-raise { 0% { transform: translateY(8px) scale(.4); } 35% { transform: translateY(-9px) scale(1.25); } 55% { transform: translateY(0) scale(1); } 72% { transform: translateY(-4px); } 100% { transform: translateY(0) scale(1); } }
+@keyframes kp-nod { 0% { transform: scale(.4) rotate(-35deg); } 45% { transform: scale(1.3) rotate(12deg); } 70% { transform: rotate(-8deg); } 100% { transform: scale(1) rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .pp-kept.done b { animation: none !important; } }
+/* The ? by LOOP: the loop's tour. */
+.lp-txt { cursor: pointer; }
+.lp-txt b::after {
+  content: "?"; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 7px; border-radius: 50%; vertical-align: 1px;
+  border: 1.5px solid #4fb6a3; color: #8fe3d3; font: 700 10px/1 var(--sans); letter-spacing: 0;
+}
+
+/* Start simple: an empty loop card shows only record, sing, Beats and the
+   three dots; those bring back speed, length, the bell and Snap. */
+.lp-card.lp-simple .lp-play { display: none; }
+.lp-card.lp-simple .lp-chips > :not(.lp-beats):not(.lp-more) { display: none; }
+.lp-card:not(.lp-simple) .lp-more { display: none; }
+.lp-card.lp-simple .lp-chip.lp-beats { flex: 1 1 auto; margin-left: 0; }
+.lp-chip.lp-more { padding: 0 14px; font-size: 16px; letter-spacing: .08em; }
+.lp-chips.reveal > .lp-chip { animation: lp-reveal .5s ease-out both; }
+.lp-chips.reveal > .lp-chip:nth-child(2) { animation-delay: .06s; }
+.lp-chips.reveal > .lp-chip:nth-child(3) { animation-delay: .12s; }
+.lp-chips.reveal > .lp-chip:nth-child(4) { animation-delay: .18s; }
+@keyframes lp-reveal { from { opacity: 0; transform: translateY(6px) scale(.9); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lp-chips.reveal > .lp-chip { animation: none; } }
+/* The pop on a circle: bigger (owner), clear of the pencil on your own. */
+.pp-kept { width: 30px; height: 30px; top: -10px; right: -10px; }
+.pp-kept.done b { font-size: 18px; }
+.pp.me .pp-kept { right: auto; left: -10px; }
+
+/* Reactions: hold a circle or the group's name. */
+.hold-pick[data-title]::before {
+  content: attr(data-title); grid-column: 1 / -1; text-align: center; padding: 0 0 4px;
+  font: 700 9.5px/1 var(--mono); letter-spacing: .1em; color: var(--muted);
+}
+#groupRow .pp:not(.me):not(.pp-more), #chanTab { touch-action: none; -webkit-touch-callout: none; }
+.band-react {
+  position: absolute; z-index: 6; right: 7%; top: 50%; min-width: 64px; pointer-events: none; display: grid; justify-items: center; gap: 2px;
+  transform: translateY(-50%); animation: br-life 1.8s ease-out both;
+}
+.band-react i { font-style: normal; font-size: 44px; line-height: 1; filter: drop-shadow(0 0 14px var(--kc, #ff6b9a)); }
+.band-react small { font: 700 11px/1 var(--mono); letter-spacing: .06em; color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
+.band-react[data-pop="beat"] i { animation: kp-beat 1.1s ease-out both; }
+.band-react[data-pop="spin"] i { animation: kp-spin 1s cubic-bezier(.3, 1.4, .5, 1) both; }
+.band-react[data-pop="clap"] i { animation: kp-clap 1.1s ease-out both; }
+.band-react[data-pop="raise"] i { animation: kp-raise 1.1s ease-out both; }
+.band-react[data-pop="nod"] i { animation: kp-nod 1s ease-out both; }
+@keyframes br-life { 0% { opacity: 0; } 8% { opacity: 1; } 70% { opacity: 1; transform: translateY(-50%); } 100% { opacity: 0; transform: translateY(-84%); } }
+@media (prefers-reduced-motion: reduce) { .band-react, .band-react i { animation: none; } }
+
+/* ---- The engraved call bar (owner, 4 December) ----
+   The dial prototype's machined look, put on the parts that already exist:
+   the mode marks become gems sunk in drilled cavities along a shallow
+   groove, the centre button a knurled knob with an engraved ring, and
+   Share and Settings carved panels. Looks only — every size, angle, hit
+   area and gesture is exactly as it was, so nothing about using the bar
+   changes. Prototype: https://claude.ai/artifact/UP8DPXN6hTAV764yVwDcXw */
+
+/* The seats' radius. It drives both the groove and the seats themselves,
+   so they shrink with the dial instead of drifting onto the Share and
+   brightness keys on a narrow phone. */
+.cd-navwrap { --seatR: 44px; }
+@media (max-width: 360px) { .cd-navwrap { --seatR: 39px; } }
+@media (max-width: 340px) { .cd-navwrap { --seatR: 35px; } }
+.cd-marks i, .cd-marks i.on {
+  transform: rotate(calc(-76deg + var(--m) * var(--st, 25.3deg))) translateY(calc(-1 * var(--seatR)));
+}
+
+/* The groove: a shallow channel cut across the top arc, dark floor with a
+   lit lower lip, drawn only where the seats are (-76deg to +76deg). */
+.cd-navwrap::before {
+  content: ''; position: absolute; left: 50%; top: 50%; pointer-events: none;
+  width: calc(var(--seatR) * 2 + 26px); height: calc(var(--seatR) * 2 + 26px);
+  margin-left: calc(-1 * (var(--seatR) + 13px)); margin-top: calc(-1 * (var(--seatR) + 13px));
+  border-radius: 50%;
+  background:
+    radial-gradient(circle,
+      transparent calc(var(--seatR) - 9px),
+      rgba(0, 0, 0, 0.5) calc(var(--seatR) - 8px),
+      rgba(0, 0, 0, 0.5) calc(var(--seatR) + 8px),
+      transparent calc(var(--seatR) + 9px)),
+    radial-gradient(circle,
+      transparent calc(var(--seatR) + 8px),
+      rgba(255, 255, 255, 0.07) calc(var(--seatR) + 9px),
+      transparent calc(var(--seatR) + 10.5px));
+  -webkit-mask: conic-gradient(from 0deg, #000 0deg 80deg, transparent 88deg 272deg, #000 280deg 360deg);
+  mask: conic-gradient(from 0deg, #000 0deg 80deg, transparent 88deg 272deg, #000 280deg 360deg);
+}
+
+/* Each mode is a gem in its own cavity: a drilled hole with the light
+   caught on its lower lip, the colour sitting down inside it. */
+.cd-marks i, .cd-marks i.on {
+  width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; opacity: 1;
+  background:
+    radial-gradient(circle at 50% 58%, var(--c) 0 2.1px, color-mix(in srgb, var(--c) 42%, #05080a) 2.6px, transparent 3.1px),
+    radial-gradient(circle at 50% 28%, #0c1215, #05080a 72%);
+  box-shadow:
+    inset 0 1.4px 2.4px rgba(0, 0, 0, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 0 0 0.5px rgba(0, 0, 0, 0.65);
+}
+/* The mode you are on: the gem lit, with a glow spilling out of its hole. */
+.cd-marks i.on {
+  background:
+    radial-gradient(circle at 50% 54%, #fff 0 0.9px, var(--c) 1.3px 2.8px, color-mix(in srgb, var(--c) 38%, #05080a) 3.3px, transparent 3.9px),
+    radial-gradient(circle at 50% 28%, #0c1215, #05080a 72%);
+  box-shadow:
+    inset 0 1.4px 2.4px rgba(0, 0, 0, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 0 8px color-mix(in srgb, var(--c) 65%, transparent);
+}
+
+/* The knob: a raised cap in a machined ring, lit from the top. */
+.cd-nav {
+  background: radial-gradient(circle at 50% 26%, #1e292c, #0d1315 60%, #080d0f 100%);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.85),
+    inset 0 2px 3px rgba(255, 255, 255, 0.07),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.8),
+    0 5px 14px rgba(0, 0, 0, 0.55),
+    0 0 20px color-mix(in srgb, var(--mc, #3ddcc4) 28%, transparent),
+    inset 0 0 14px color-mix(in srgb, var(--mc, #3ddcc4) 11%, transparent);
+}
+/* Knurling round the rim (out of flow, so the label and bar are untouched). */
+.cd-nav::before {
+  content: ''; position: absolute; inset: 3px; border-radius: 50%; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.085) 0deg 1.1deg, transparent 1.1deg 3deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 63%, #000 67%, #000 92%, transparent 97%);
+  mask: radial-gradient(circle, transparent 0 63%, #000 67%, #000 92%, transparent 97%);
+}
+/* The engraved ring the word sits inside. */
+.cd-nav::after {
+  content: ''; position: absolute; inset: 12px; border-radius: 50%; pointer-events: none;
+  box-shadow:
+    inset 0 1.4px 2px rgba(0, 0, 0, 0.9),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.cd-navlbl { text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9), 0 -0.5px 0 rgba(255, 255, 255, 0.06); }
+
+/* Share and Settings: carved panels, cut away where the knob sits. The
+   lit edge of that cut is the machined rim, so no outer shadow (the mask
+   would clip it). */
+#cdShare, #cdSet {
+  background:
+    radial-gradient(circle at var(--bx) var(--by), transparent var(--br), rgba(255, 255, 255, 0.11) calc(var(--br) + 0.6px), rgba(255, 255, 255, 0.11) calc(var(--br) + 1.5px), transparent calc(var(--br) + 2.3px)),
+    linear-gradient(180deg, #1b2427 0%, #121a1d 46%, #0a1013 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.075),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.75),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+
+/* ---- Settings in tabs (owner, 4 December) ----
+   Six sections with a pill that slides to the one you are on. The rows
+   themselves are untouched: a row carries data-tab and the card shows one
+   tab at a time, so every switch keeps its id and what it does. A row with
+   no section named for it lands in More, so nothing can go missing. */
+.set-tabs {
+  position: sticky; top: 0; z-index: 3; display: grid;
+  grid-template-columns: repeat(var(--n, 6), 1fr);
+  gap: 2px; padding: 4px; margin: 0 0 12px; border-radius: 14px;
+  background: #0d1316; box-shadow: inset 0 0 0 1px #1d292d, inset 0 2px 5px rgba(0, 0, 0, 0.6);
+}
+.set-tabs .set-pill {
+  position: absolute; top: 4px; bottom: 4px; left: 4px; z-index: 0; pointer-events: none;
+  width: calc((100% - 8px - (var(--n, 6) - 1) * 2px) / var(--n, 6));
+  transform: translateX(calc(var(--pill, 0) * (100% + 2px)));
+  border-radius: 11px; background: #1b282c;
+  box-shadow: inset 0 0 0 1px #2b3d42, 0 2px 6px rgba(0, 0, 0, 0.5);
+  transition: transform .22s cubic-bezier(.3, .9, .3, 1);
+}
+.set-tab {
+  position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  min-width: 0; padding: 7px 2px; border: 0; background: transparent; cursor: pointer;
+  color: #6f8a87; border-radius: 11px; transition: color .18s;
+}
+.set-tab span { font-size: 15px; line-height: 1; filter: grayscale(1) opacity(0.65); transition: filter .18s; }
+.set-tab b { font: 700 9px/1 var(--mono); letter-spacing: 0.06em; }
+.set-tab.on { color: #e6f1f0; }
+.set-tab.on span { filter: none; }
+.set-tab:focus-visible { outline: 2px solid #3ddcc4; outline-offset: -2px; }
+/* One section at a time: hide what is not in the tab you are on, so every
+   row keeps the look it already had. A box tagged with several tabs stays
+   while any of its rows belong here. */
+.sheet-card[data-stab="you"] [data-tab]:not([data-tab~="you"]),
+.sheet-card[data-stab="sound"] [data-tab]:not([data-tab~="sound"]),
+.sheet-card[data-stab="alerts"] [data-tab]:not([data-tab~="alerts"]),
+.sheet-card[data-stab="data"] [data-tab]:not([data-tab~="data"]),
+.sheet-card[data-stab="tools"] [data-tab]:not([data-tab~="tools"]),
+.sheet-card[data-stab="more"] [data-tab]:not([data-tab~="more"]) { display: none !important; }
+/* A tab with nothing in it (the app's rows are not on the website). */
+.set-tab[hidden] { display: none; }
+@media (max-width: 360px) { .set-tab b { font-size: 8px; letter-spacing: 0; } .set-tab span { font-size: 14px; } }
+@media (max-width: 320px) { .set-tab b { display: none; } .set-tab { padding: 9px 2px; } }

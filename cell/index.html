@@ -747,26 +747,39 @@
       <h2>Settings</h2>
       <button class="icon-btn" id="btnSheetClose" aria-label="Close settings">&times;</button>
     </div>
+    <div class="set-tabs" id="setTabs" role="tablist" aria-label="Settings sections">
+      <button class="set-tab on" data-stab="you" role="tab" aria-selected="true"><span aria-hidden="true">👤</span><b>You</b></button>
+      <button class="set-tab" data-stab="sound" role="tab" aria-selected="false"><span aria-hidden="true">🔊</span><b>Sound</b></button>
+      <button class="set-tab" data-stab="alerts" role="tab" aria-selected="false"><span aria-hidden="true">🔔</span><b>Alerts</b></button>
+      <button class="set-tab" data-stab="data" role="tab" aria-selected="false"><span aria-hidden="true">📶</span><b>Data</b></button>
+      <button class="set-tab" data-stab="tools" role="tab" aria-selected="false"><span aria-hidden="true">🧰</span><b>Tools</b></button>
+      <button class="set-tab" data-stab="more" role="tab" aria-selected="false"><span aria-hidden="true">⋯</span><b>More</b></button>
+      <span class="set-pill" aria-hidden="true"></span>
+    </div>
 
-    <div class="vol">
+    <div class="vol" id="nameBox">
       <span class="k">NAME</span>
       <input type="text" id="nameIn" maxlength="64" dir="auto" placeholder="optional"
              autocomplete="off" autocapitalize="words" spellcheck="false"
              aria-label="Your name, shown on the other phone">
     </div>
-    <p class="note">Shown on their phone instead of THEM. Optional.</p>
+    <p class="note" id="nameNote">Shown on their phone instead of THEM. Optional.</p>
     <button class="btn your-circle" id="btnYourCircle">&#128512; Your circle: mood, battery, network</button>
 
     <div class="switches">
-      <div class="pref">
+      <div class="pref" id="ringPref">
+        <span class="k">RINGTONE</span>
+        <div class="chips" id="ringChips" role="radiogroup" aria-label="Ringtone for GirGir calls"></div>
+      </div>
+      <div class="pref" id="tonePref">
         <span class="k">PING SOUND</span>
         <div class="chips" id="toneChips" role="radiogroup" aria-label="Ping sound"></div>
       </div>
-      <div class="pref">
+      <div class="pref" id="vibePref">
         <span class="k">VIBRATION</span>
         <div class="chips" id="vibeChips" role="radiogroup" aria-label="Vibration strength"></div>
       </div>
-      <p class="note pref-note">Tap one to try it. Pings and alarms sound and buzz like this on this phone.</p>
+      <p class="note pref-note" id="prefNote">Tap one to try it. Calls, pings and alarms sound and buzz like this on this phone.</p>
       <button class="sw" id="togHalf" aria-pressed="true">
         <span class="sw-text"><b>Half duplex</b><span>Mutes them while you talk. Off: you hear everyone even while you talk.</span><i>So your own voice never echoes back. PTT only.</i></span>
         <span class="sw-knob" aria-hidden="true"></span>
