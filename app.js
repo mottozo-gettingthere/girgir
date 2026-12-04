@@ -394,8 +394,17 @@ function friendly(e, what) {
 }
 function oops(what) { return e => pop('Something went wrong', friendly(e, what), 'err'); }
 
+/* The Vibration setting is the one switch for everything you feel: Off
+   means nothing buzzes anywhere. The ping and ringtone patterns already
+   looked at it (vibeFor, ringBuzz) and so did the instrument pads
+   (touchBuzz), but the plain buzzes — the dial, the hold menus, picking a
+   mode, TALK — went straight to the phone and ignored it. */
 function buzz(pattern) {
-  try { navigator.vibrate && navigator.vibrate(pattern); } catch (e) { /* iOS has no vibration */ }
+  try {
+    const v = VIBES[pingVibe];
+    if (!v || !v.amp) return;
+    navigator.vibrate && navigator.vibrate(pattern);
+  } catch (e) { /* iOS has no vibration, and nothing buzzes before settings load */ }
 }
 
 function fmtBytes(n) {
@@ -2539,7 +2548,10 @@ function ringOpen(o) {
   const r = o.el.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   const k = Math.max(0.86, Math.min(1, innerWidth / 412));
-  const r0 = r.width / 2 + 6, r1 = r0 + Math.round(58 * k);
+  /* The slices hug what you see: the dial's collar when there is one,
+     otherwise the button itself. */
+  const rimEl = o.rimEl && o.rimEl.getBoundingClientRect ? o.rimEl.getBoundingClientRect() : r;
+  const r0 = Math.max(r.width, rimEl.width) / 2 + 6, r1 = r0 + Math.round(58 * k);
   const n = o.items.length, step = n > 1 ? (o.to - o.from) / (n - 1) : 0;
   const half = n > 1 ? Math.min(22, step / 2 - 1.5) : 26;
   const W = innerWidth, H = innerHeight, f = v => v.toFixed(1);
@@ -2687,7 +2699,7 @@ function arcOpen() {
   const items = CMODES.filter(m => tools || m.id !== cm.id || (fxOpen && m.id === 'call'))
     .map(m => ({ id: m.id, label: m.label, name: m.name, c: m.c, ic: MODE_ICONS[m.id] }));
   return ringOpen({
-    el: nav, items, label: 'Modes',
+    el: nav, rimEl: nav.closest('.cd-navwrap'), items, label: 'Modes',
     from: items.length > 5 ? -165 : -162, to: items.length > 5 ? -15 : -18,
     hub: { label: tools ? 'TOOLS' : fxOpen && cm.id === 'call' ? 'FX' : cm.label, c: cm.c },
     top: { label: tools ? 'CALL SCREEN' : 'ALL TOOLS', fn: () => { if (cleanScreen) setClean(false); else { setClean(true); setCleanMode(cleanMode === 'morse' ? 'morse' : 'call', 'picked'); } } },
@@ -12855,7 +12867,128 @@ ui.togHalf.onclick = () => {
 
 function openSheet(on) {
   ui.sheet.hidden = !on;
+  if (on) setTabsMark();
 }
+
+/* ---- Settings in tabs (owner, 4 December) ----
+   The sheet keeps every row it had; the tabs only decide which are shown,
+   so nothing a row does, and no id anything else looks up, changes.
+   Prototype: Settings.dc.html, six tabs with a sliding pill. */
+var SET_TAB = 'you';
+/* Where each row lives. A row that is not named here goes to More, so a
+   new switch can never vanish — it just lands in the last tab. */
+var SET_TABS = {
+  you: ['nameBox', 'nameNote', 'btnYourCircle', 'togShowCall'],
+  sound: ['ringPref', 'tonePref', 'vibePref', 'prefNote', 'togHalf', 'togRoger'],
+  alerts: ['pttHead', 'togBubble', 'pttKeyRow', 'linksRow', 'togBeta'],
+  data: ['togData', 'togRange', 'togSaver', 'togAwake', 'togReplay', 'togBg'],
+  tools: ['togEar', 'togCarKeys', 'togFollow', 'togLefty', 'togFullCall',
+    'togPadShake', 'togPadWords', 'togTouchStrength', 'togFeelKeys'],
+  more: ['togNativeVoice', 'togDmAway', 'btnDmExport', 'btnMove']
+};
+function setTabOf(el) {
+  for (const t in SET_TABS) if (SET_TABS[t].indexOf(el.id) >= 0) return t;
+  return '';
+}
+/* The boxes that only group rows: they show whenever any row inside them
+   belongs to the tab you are on. */
+var SET_WRAPS = '.switches, #pttBox, .ptt-box';
+/* Give every row in the sheet its tab. Runs again whenever rows arrive
+   (the app adds a box of its own after the page has loaded). */
+function setTabsMark() {
+  const card = document.querySelector('#sheet .sheet-card');
+  if (!card) return;
+  const box = $('pttBox');
+  if (box) {
+    const h = box.querySelector('h3');
+    if (h && !h.id) h.id = 'pttHead';
+    const k = box.querySelector('.ptt-key');
+    if (k && !k.id) k.id = 'pttKeyRow';
+  }
+  const wraps = [...card.querySelectorAll(SET_WRAPS)];
+  /* In the order they appear, with the grouping boxes seen through, so a
+     heading really is followed by its own rows. */
+  const rows = [];
+  (function walk(parent) {
+    [...parent.children].forEach(el => {
+      if (el.classList.contains('sheet-head') || el.id === 'setTabs' || el.classList.contains('set-pill')) return;
+      if (wraps.indexOf(el) >= 0) { walk(el); return; }
+      rows.push(el);
+    });
+  })(card);
+  /* 1. the rows a tab names. */
+  rows.forEach(el => { const t = setTabOf(el); if (t) el.dataset.tab = t; });
+  /* 2. the rest take the tab of the next named row, so a heading goes with
+        what follows it; failing that, the row before. Nothing is left out:
+        whatever is still loose lands in More. */
+  rows.forEach((el, i) => {
+    if (el.dataset.tab) return;
+    let t = '';
+    for (let j = i + 1; j < rows.length && !t; j++) t = rows[j].dataset.tab || '';
+    for (let j = i - 1; j >= 0 && !t; j--) t = rows[j].dataset.tab || '';
+    el.dataset.tab = t || 'more';
+  });
+  /* 3. a box shows for every tab its own rows are in. */
+  wraps.forEach(w => {
+    const ts = [];
+    [...w.children].forEach(c => { const t = c.dataset.tab; if (t && ts.indexOf(t) < 0) ts.push(t); });
+    w.dataset.tab = ts.join(' ') || 'more';
+  });
+  /* A tab with no rows on this phone (the app's own rows are not on the
+     website) is not shown at all. */
+  const strip = $('setTabs');
+  if (strip) {
+    strip.querySelectorAll('.set-tab').forEach(b => {
+      b.hidden = !rows.some(r => (r.dataset.tab || '').split(' ').indexOf(b.dataset.stab) >= 0);
+    });
+    const live = [...strip.querySelectorAll('.set-tab')].filter(b => !b.hidden);
+    strip.style.setProperty('--n', live.length);
+    if (live.length && !live.some(b => b.dataset.stab === SET_TAB)) SET_TAB = live[0].dataset.stab;
+    live.forEach((b, i) => {
+      b.classList.toggle('on', b.dataset.stab === SET_TAB);
+      b.setAttribute('aria-selected', b.dataset.stab === SET_TAB ? 'true' : 'false');
+      if (b.dataset.stab === SET_TAB) strip.style.setProperty('--pill', i);
+    });
+  }
+  card.dataset.stab = SET_TAB;
+}
+function setTabShow(id) {
+  SET_TAB = id;
+  const card = document.querySelector('#sheet .sheet-card');
+  if (card) { card.dataset.stab = id; card.scrollTop = 0; }
+  /* The pill counts only the tabs that are shown, so a tab this phone does
+     not have (the app's own) does not push it along. */
+  const strip = $('setTabs');
+  const live = strip ? [...strip.querySelectorAll('.set-tab')].filter(b => !b.hidden) : [];
+  live.forEach((b, i) => {
+    const on = b.dataset.stab === id;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+    if (on && strip) strip.style.setProperty('--pill', i);
+  });
+  buzz(6);
+}
+(function setTabsBind() {
+  const strip = $('setTabs');
+  if (!strip) return;
+  strip.querySelectorAll('.set-tab').forEach(b => {
+    b.onclick = ev => { ev.stopPropagation(); setTabShow(b.dataset.stab); };
+  });
+  strip.style.setProperty('--n', strip.querySelectorAll('.set-tab').length);
+  strip.style.setProperty('--pill', 0);
+  setTabsMark();
+  /* Arrows move between tabs, as a tablist should. */
+  strip.addEventListener('keydown', ev => {
+    const all = [...strip.querySelectorAll('.set-tab')];
+    const i = all.findIndex(b => b.dataset.stab === SET_TAB);
+    if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') {
+      const j = (i + (ev.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length;
+      setTabShow(all[j].dataset.stab);
+      all[j].focus();
+      ev.preventDefault();
+    }
+  });
+})();
 renderPingPrefs();
 ui.btnSettings.onclick = () => openSheet(ui.sheet.hidden);
 /* The start screen has no top bar: its tools row has a Settings key. */

@@ -2888,3 +2888,117 @@ How the recent sessions tested (Wi-Fi 0.89 to 0.93):
   `android-app/www` served after `node scripts/build-www.mjs`.
 - The Android SDK cannot be downloaded in the cloud container; GitHub's
   check build is the compile test. Xcode builds happen on the owner's Mac.
+  - **The engraved call bar (owner, 4 December; not released).** The dial
+    prototype's machined finish, put on the parts that already exist, in a
+    block at the end of both `styles.css` and `cell.css`: the mode marks are
+    gems sunk in drilled cavities along a shallow groove (`.cd-navwrap::before`,
+    masked to the seats' arc), the centre button a knurled knob
+    (`.cd-nav::before`, a masked `repeating-conic-gradient`) with an engraved
+    ring round the word (`.cd-nav::after`), and Share and Settings carved
+    panels lit from the top. **Looks only — no size, angle, hit area or
+    gesture changed**, so nothing about using the bar moved.
+    `--seatR` on `.cd-navwrap` now drives both the groove and the seats'
+    own `translateY` (44 / 39 / 35 px at 412 / 360 / 340): the seats used a
+    fixed 44 px while the dial shrank to 82 px, so once the cavities were
+    bigger than the old 6 px marks they sat on top of the Share and
+    brightness keys at 360 px wide. Checked at 412, 360 and 320 wide: no
+    sideways overflow.
+    **The prototype's proportions are NOT matched** — its knob is far bigger
+    relative to the bar and its seats orbit much wider. Copying that would
+    move hit areas, so only the finish was taken. Prototype:
+    https://claude.ai/artifact/UP8DPXN6hTAV764yVwDcXw
+    Not seen on a phone yet; `color-mix`, CSS masks and
+    `repeating-conic-gradient` all need checking in the Android WebView and
+    on iOS.
+  - **Settings in tabs (owner, 4 December; not released).** The Settings card
+    opens with a sticky strip of six sections and a pill that slides to the
+    one you are on (`#setTabs`, `.set-tabs` / `.set-tab` / `.set-pill`;
+    both pages, markup after `#btnSheetClose`, CSS at the end of
+    `styles.css` / `cell.css`): 👤 You · 🔊 Sound · 🔔 Alerts · 📶 Data ·
+    🧰 Tools · ⋯ More, from the prototype `Settings.dc.html`.
+    **Nothing in the card moved or was rewritten**: every row keeps its id,
+    its look and what it does. `SET_TABS` names the rows of each section;
+    `setTabsMark()` (run from `openSheet`) walks the card in the order
+    things appear, seeing through the grouping boxes (`.switches`, `#pttBox`),
+    and gives every row a `data-tab`: a named row its own, an unnamed one the
+    tab of the next named row (so a heading goes with what follows it), else
+    the previous, else `more` — **so a row added later can never go
+    missing**, it lands in More. A box gets every tab its own rows are in
+    (space separated). The card shows one section at a time by HIDING what
+    is not in it (`[data-tab]:not([data-tab~="you"])` and so on), never by
+    forcing `display`, or rows like 🙂 Your circle stretch.
+    A tab with no rows on this phone is not shown at all
+    (`.set-tab[hidden]`, and `--n` counts only the ones left): on the
+    website Alerts is empty (those rows are `native.js`'s), and the No
+    internet page has no More either. The pill's width and travel allow for
+    the 2 px gaps, and it counts only the tabs shown. Under 320 px wide the
+    words hide and only the pictures are left. `setTabShow` sets
+    `card.dataset.stab`, scrolls the card back to the top and buzzes;
+    ← → move between tabs.
+    Tested in Chrome on both pages at 412 and 320 wide, and with a stand-in
+    `#pttBox` for the app: every row tagged (23 of 23 on the No internet
+    page), the pill exactly on each tab, no sideways overflow, and the app's
+    rows landing in Alerts (floating button, phone button, invites, beta),
+    Tools (raise to ear, car buttons) and More (the new voice engine).
+    Not seen on a phone yet.
+  - **The dial as one instrument (owner, 4 December; not released).** The
+    owner asked twice why the app did not look like the prototype
+    (https://claude.ai/artifact/UP8DPXN6hTAV764yVwDcXw, board
+    `KnobStyles.dc.html`, "Mode dial B2"), so this round takes its SHAPE,
+    not only its finish, and the owner chose **shrink the knob** over
+    making the bar taller. The bar's height, the other keys, the layout
+    and every gesture are unchanged; only the knob's own target shrinks.
+    - One number drives it: `--dia` on `.cd-navwrap` (the collar, which is
+      the box the bar already lays out: 92 / 82 / 74 px at 412 / 360 / 340).
+      From the board's own proportions, knob = collar / 1.57 and the seats
+      sit at 0.64 of the knob's radius, so **knob 59 / 52 / 47 px** (was
+      74) and the groove always clears both the knob's rim and the
+      collar's edge.
+    - `.cd-navwrap` is now the **collar**: concentric turned ridges, a lit
+      top edge (`::after`, masked to the rim). `::before` is the **groove**
+      cut across the top arc (dark wall, floor, lit lower lip), drawn only
+      where the seats are. `.cd-marks i` are **gems in drilled holes**;
+      `.cd-marks i.on` is the **lens** — an elongated lit pill lying along
+      the groove with the colour spilling out. The knob is sunk in the
+      middle: fine ridges on its rim only (the outer 14 %), the mode's
+      colour as a thin halo ring inside them (`::after`), the word, and the
+      underline in a cut slot.
+    - **`.cd-marks` was never positioned**, so it could not sit above the
+      groove and the gems vanished under it: it now has `position:
+      absolute; inset: 0; z-index: 2`.
+    - `ringOpen` takes `rimEl`: the half-ring dial hugs the **collar** now,
+      not the knob, or its slices would start inside the instrument.
+      `arcOpen` passes `nav.closest('.cd-navwrap')`.
+    - **The gems are the one thing NOT scaled.** True to the board they
+      would be 4 px across and disappear; they are about twice that
+      (`--gem` = 0.087 × collar). Said here so nobody "fixes" it later.
+    - Checked at 412, 360 and 320 px wide: bar 114 / 100 / 88 px tall as
+      before, no gem outside the collar or over the knob, the word inside
+      the halo ring, no sideways overflow.
+    - **Not seen on a phone.** The collar, groove and knurling are masks,
+      `color-mix` and conic gradients; whether the Android WebView draws
+      them is still the open question, and a 47 px knob at 320 px wide is
+      near the smallest comfortable target.
+  - **Shortcut layers: still not built** (`ShortcutLayers.dc.html`,
+    `HapticScore.dc.html`). The swipe-down layers that turn the seats into
+    Messages / Friends / Groups, Copy link / Send / Post, Profile / Stats /
+    Flashlight / SOS, the engraved pull marking, the SOS hold and the full
+    haptic score are a design for ground the app already covers another
+    way (the half-ring `ringOpen` / `dialPick`, and Share and Settings as
+    fusen hold menus). Building them means deciding which of the two
+    survives. The board's iOS haptic column is marked unverified.
+  - **Vibration Off now means off (owner, 4 December; not released).** The
+    haptic score's last row (`NO_HAPTICS`) asked the question: Settings →
+    Vibration → Off did NOT silence the app. `vibeFor` and `ringBuzz` (ping
+    and ringtone patterns) and `touchBuzz` (the instrument pads) all
+    checked `VIBES[pingVibe].amp`, but the plain `buzz(pattern)` went
+    straight to `navigator.vibrate` and ignored it — and that is what the
+    dial, the hold menus, picking a mode, TALK and about twenty other
+    places use. `buzz` now returns early when the amplitude is 0, so the
+    setting is the one switch for everything you feel. Tested on both
+    pages: Strong buzzes as before (6 ms per Settings tab), Off makes no
+    call to the vibrator at all and everything still works.
+    Not done, and still open from the score: the 30 ms throttle on fast
+    sweeps, `prepare()` before a tick, and the real Android constants with
+    their pre-34 fallbacks (a page can only ask for a duration, so those
+    need a small native plugin).
