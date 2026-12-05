@@ -389,6 +389,14 @@ body {
   cursor: pointer; line-height: 1; padding: 0;
 }
 .icon-btn:active { background: var(--panel-2); }
+/* Touch targets: these small round controls keep their look, but an invisible
+   ::after reaches 44px around them (header buttons grow up and down only, so
+   they don't steal taps from their neighbours). */
+.icon-btn, .ver-check, .tog.tiny { position: relative; }
+.icon-btn::after, .ver-check::after, .tog.tiny::after { content: ''; position: absolute; inset: -9px; border-radius: 14px; }
+.bar .icon-btn::after { inset: -9px -3px; }
+.backup .icon-btn::after { inset: -8px; }
+.tog.tiny::after { inset: -10px -4px; }
 
 /* signal bars */
 .bars { display: flex; align-items: flex-end; gap: 2px; height: 14px; }

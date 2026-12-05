@@ -4060,3 +4060,8 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 }
 @keyframes hdlSwap { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .hdl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Touch targets for the Loop and instrument chips: 44px tall, same look. */
+.lp-chip, .mi-chip { position: relative; }
+.lp-chip::after { content: ''; position: absolute; inset: -7px 0; }
+.mi-chip::after { content: ''; position: absolute; inset: -6px 0; }
