@@ -41,6 +41,31 @@
   --tx: #f0a830;
   --rx: #4fb6a3;
   --bad: #e2574c;
+  --mint: #3ddcc4;
+  --violet: #b68cff;
+  --amber: #ffb020;
+  --orange: #ff8a4c;
+  --rose: #ff5f7a;
+  --sky: #6aa8ff;
+  --sun: #ffd98a;
+  --deep: #0d1417;
+  /* Type scale. Anything not on it is a mistake; 34px and up are display sizes. */
+  --fs-9: 9px;
+  --fs-10: 10px;
+  --fs-11: 11px;
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-15: 15px;
+  --fs-16: 16px;
+  --fs-17: 17px;
+  --fs-18: 18px;
+  --fs-20: 20px;
+  --fs-22: 22px;
+  --fs-24: 24px;
+  --fs-26: 26px;
+  --fs-28: 28px;
+  --fs-30: 30px;
   --mono: 'Harmattan', 'Plex Mono', ui-monospace, SFMono-Regular, Menlo, 'Roboto Mono', monospace;
   --sans: 'Harmattan', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   color-scheme: dark;
@@ -58,7 +83,7 @@ body {
   background: var(--bg);
   color: var(--fg);
   font-family: var(--mono);
-  font-size: 15px;
+  font-size: var(--fs-15);
   line-height: 1.45;
   display: grid;
   grid-template-rows: auto 1fr;
@@ -84,7 +109,7 @@ body {
 
 .brand {
   display: flex; align-items: center; gap: 8px;
-  font-weight: 600; font-size: 13px; letter-spacing: 0.18em;
+  font-weight: 600; font-size: var(--fs-13); letter-spacing: 0.18em;
   color: var(--muted);
 }
 
@@ -98,10 +123,10 @@ body {
 
 .bar-right { display: flex; align-items: center; gap: 10px; }
 
-.rtt { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.rtt { font-size: var(--fs-12); color: var(--dim); font-variant-numeric: tabular-nums; }
 
 .pill {
-  font-size: 11px; font-weight: 600; letter-spacing: 0.14em;
+  font-size: var(--fs-11); font-weight: 600; letter-spacing: 0.14em;
   padding: 4px 10px; border-radius: 999px;
   border: 1px solid var(--line); color: var(--muted);
 }
@@ -127,19 +152,19 @@ body {
 }
 
 .headline {
-  font-size: 26px; font-weight: 600; margin: 0;
+  font-size: var(--fs-26); font-weight: 600; margin: 0;
   letter-spacing: -0.01em; text-wrap: balance;
 }
 
 .prose {
   margin: 0; font-family: var(--sans); color: var(--muted);
-  font-size: 15px; line-height: 1.55;
+  font-size: var(--fs-15); line-height: 1.55;
 }
 
-.note { margin: 0; font-size: 12px; color: var(--dim); font-family: var(--sans); }
+.note { margin: 0; font-size: var(--fs-12); color: var(--dim); font-family: var(--sans); }
 
 .step {
-  margin: 0; font-size: 11px; font-weight: 600;
+  margin: 0; font-size: var(--fs-11); font-weight: 600;
   letter-spacing: 0.18em; color: var(--tx);
 }
 
@@ -149,7 +174,7 @@ body {
 
 .btn {
   flex: 1 1 140px; min-width: 0;
-  font-family: var(--mono); font-size: 14px; font-weight: 600;
+  font-family: var(--mono); font-size: var(--fs-14); font-weight: 600;
   letter-spacing: 0.06em;
   padding: 14px 16px; border-radius: 10px;
   background: var(--panel-2); color: var(--fg);
@@ -157,12 +182,12 @@ body {
   cursor: pointer;
 }
 .btn.primary { background: var(--rx); color: #06201b; border-color: var(--rx); }
-.btn.small { flex: 0 0 auto; padding: 9px 14px; font-size: 13px; }
+.btn.small { flex: 0 0 auto; padding: 9px 14px; font-size: var(--fs-13); }
 .btn:active { transform: translateY(1px); }
 
 .link {
   background: none; border: 0; color: var(--dim);
-  font-family: var(--mono); font-size: 13px; padding: 6px;
+  font-family: var(--mono); font-size: var(--fs-13); padding: 6px;
   text-decoration: underline; cursor: pointer; align-self: flex-start;
 }
 
@@ -190,21 +215,21 @@ body {
    enough to read a screen. */
 .cam-switch {
   position: absolute; right: 10px; bottom: 10px;
-  font: inherit; font-size: 13px; padding: 8px 12px; border-radius: 999px;
+  font: inherit; font-size: var(--fs-13); padding: 8px 12px; border-radius: 999px;
   background: rgba(10, 14, 16, 0.78); color: var(--fg);
   border: 1px solid rgba(232, 240, 242, 0.35); cursor: pointer;
 }
 
 .fallback { border-top: 1px solid var(--line); padding-top: 12px; }
 .fallback summary {
-  font-size: 12px; color: var(--dim); cursor: pointer;
+  font-size: var(--fs-12); color: var(--dim); cursor: pointer;
   font-family: var(--sans);
 }
 .fallback textarea {
   width: 100%; margin-top: 10px; padding: 10px;
   background: var(--panel); color: var(--muted);
   border: 1px solid var(--line); border-radius: 8px;
-  font-family: var(--mono); font-size: 11px; resize: vertical;
+  font-family: var(--mono); font-size: var(--fs-11); resize: vertical;
   word-break: break-all;
 }
 
@@ -218,7 +243,7 @@ body {
 .readout { text-align: center; }
 
 .status {
-  font-size: 15px; font-weight: 600; letter-spacing: 0.2em;
+  font-size: var(--fs-15); font-weight: 600; letter-spacing: 0.2em;
   color: var(--muted); min-height: 22px;
 }
 .status.tx { color: var(--tx); }
@@ -226,7 +251,7 @@ body {
 
 .live-banner {
   margin-top: 8px; display: inline-block;
-  font-size: 11px; font-weight: 600; letter-spacing: 0.2em;
+  font-size: var(--fs-11); font-weight: 600; letter-spacing: 0.2em;
   color: #2b1a00; background: var(--tx);
   padding: 3px 12px; border-radius: 999px;
 }
@@ -236,7 +261,7 @@ body {
 .meter { display: flex; align-items: center; gap: 12px; }
 
 .meter-label {
-  font-size: 11px; letter-spacing: 0.16em; color: var(--dim);
+  font-size: var(--fs-11); letter-spacing: 0.16em; color: var(--dim);
   /* A name has to fit here too, so this grows a little rather than being
      pinned to the width of the word THEM. */
   min-width: 46px; max-width: 108px; flex: none;
@@ -244,12 +269,12 @@ body {
 }
 
 .track {
-  flex: 1; min-width: 0; height: 6px; border-radius: 3px;
+  flex: 1; min-width: 0; height: 6px; border-radius: 4px;
   background: var(--panel-2); overflow: hidden;
 }
 
 .fill {
-  height: 100%; width: 0%; border-radius: 3px;
+  height: 100%; width: 0%; border-radius: 4px;
   transition: width 70ms linear;
 }
 .fill.tx { background: var(--tx); }
@@ -262,9 +287,9 @@ body {
 }
 
 .mode {
-  font-family: var(--mono); font-size: 12px; font-weight: 600;
+  font-family: var(--mono); font-size: var(--fs-12); font-weight: 600;
   letter-spacing: 0.12em;
-  padding: 10px 4px; border-radius: 7px;
+  padding: 10px 4px; border-radius: 8px;
   background: transparent; color: var(--muted);
   border: 0; cursor: pointer;
 }
@@ -278,7 +303,7 @@ body {
   width: min(190px, 46vw); aspect-ratio: 1; border-radius: 50%;
   background: var(--panel-2); color: var(--fg);
   border: 2px solid var(--line);
-  font-family: var(--mono); font-size: 13px; font-weight: 600;
+  font-family: var(--mono); font-size: var(--fs-13); font-weight: 600;
   letter-spacing: 0.1em; cursor: pointer;
   display: flex; align-items: center; justify-content: center;
   padding: 16px; text-align: center;
@@ -297,13 +322,13 @@ body {
   width: 84px; aspect-ratio: 1; border-radius: 50%;
   background: var(--panel); color: var(--rx);
   border: 1px solid var(--line);
-  font-family: var(--mono); font-size: 11px; font-weight: 600;
+  font-family: var(--mono); font-size: var(--fs-11); font-weight: 600;
   letter-spacing: 0.12em; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 2px; touch-action: none; user-select: none; -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.ping small { font-size: 9px; color: var(--dim); letter-spacing: 0.05em; }
+.ping small { font-size: var(--fs-9); color: var(--dim); letter-spacing: 0.05em; }
 .ping:active { background: var(--panel-2); }
 .ping.sent { border-color: var(--rx); }
 
@@ -311,7 +336,7 @@ body {
 
 .tog {
   flex: 1 1 auto; min-width: 0;
-  font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em;
+  font-family: var(--mono); font-size: var(--fs-11); letter-spacing: 0.1em;
   padding: 10px 8px; border-radius: 8px;
   background: var(--panel); color: var(--dim);
   border: 1px solid var(--line); cursor: pointer;
@@ -335,7 +360,7 @@ body {
   bottom: calc(22px + env(safe-area-inset-bottom, 0px));
   background: var(--panel-2); color: var(--fg);
   border: 1px solid var(--line); border-radius: 999px;
-  padding: 9px 18px; font-size: 12px; letter-spacing: 0.08em;
+  padding: 9px 18px; font-size: var(--fs-12); letter-spacing: 0.08em;
   max-width: calc(100% - 32px); text-align: center;
 }
 
@@ -346,7 +371,7 @@ body {
 @media (max-height: 680px) {
   .view.live { gap: 12px; }
   .talk { width: min(150px, 40vw); }
-  .headline { font-size: 22px; }
+  .headline { font-size: var(--fs-22); }
 }
 
 /* ===================== added: guide, indicators ===================== */
@@ -355,14 +380,14 @@ body {
   width: 26px; height: 26px; border-radius: 50%; flex: none;
   background: transparent; color: var(--muted);
   border: 1px solid var(--line);
-  font-family: var(--mono); font-size: 13px; font-weight: 600;
+  font-family: var(--mono); font-size: var(--fs-13); font-weight: 600;
   cursor: pointer; line-height: 1; padding: 0;
 }
 .icon-btn:active { background: var(--panel-2); }
 
 /* signal bars */
 .bars { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
-.bars i { width: 3px; border-radius: 1px; background: var(--line); display: block; }
+.bars i { width: 3px; border-radius: 2px; background: var(--line); display: block; }
 .bars i:nth-child(1) { height: 5px; }
 .bars i:nth-child(2) { height: 8px; }
 .bars i:nth-child(3) { height: 11px; }
@@ -390,7 +415,7 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
   gap: 6px; min-width: 0; padding: 12px 6px 10px;
   background: transparent; color: var(--muted);
   border: 1px solid var(--line); border-radius: 10px;
-  font: inherit; font-size: 11px; letter-spacing: 0.06em;
+  font: inherit; font-size: var(--fs-11); letter-spacing: 0.06em;
   text-decoration: none; cursor: pointer;
 }
 .tool svg {
@@ -402,7 +427,7 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 
 .trouble { border-top: 1px solid var(--line); padding-top: 12px; }
 .trouble summary {
-  font-size: 13px; color: var(--muted); cursor: pointer;
+  font-size: var(--fs-13); color: var(--muted); cursor: pointer;
   list-style: none; display: flex; align-items: center; gap: 8px;
 }
 .trouble summary::-webkit-details-marker { display: none; }
@@ -413,9 +438,9 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 }
 .trouble[open] summary::before { transform: rotate(45deg); }
 .trouble dl { margin: 12px 0 0; display: flex; flex-direction: column; gap: 4px; }
-.trouble dt { font-size: 12px; font-weight: 600; color: var(--fg); margin-top: 8px; }
+.trouble dt { font-size: var(--fs-12); font-weight: 600; color: var(--fg); margin-top: 8px; }
 .trouble dd {
-  margin: 0; font-family: var(--sans); font-size: 13px;
+  margin: 0; font-family: var(--sans); font-size: var(--fs-13);
   line-height: 1.5; color: var(--muted);
 }
 .trouble dd b { color: var(--fg); font-weight: 600; }
@@ -423,7 +448,7 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 
 .ver-foot {
   margin: auto 0 0; padding-top: 12px; text-align: center;
-  font-size: 11px; letter-spacing: 0.08em; color: var(--dim);
+  font-size: var(--fs-11); letter-spacing: 0.08em; color: var(--dim);
 }
 @media (prefers-reduced-motion: reduce) { .trouble summary::before { transition: none; } }
 
@@ -440,18 +465,18 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 }
 
 .guide h2 {
-  margin: 4px 0 0; font-size: 14px; font-weight: 600;
+  margin: 4px 0 0; font-size: var(--fs-14); font-weight: 600;
   letter-spacing: 0.08em; color: var(--fg);
 }
 
 .guide p {
-  margin: 0; font-family: var(--sans); font-size: 14px;
+  margin: 0; font-family: var(--sans); font-size: var(--fs-14);
   line-height: 1.55; color: var(--muted);
 }
 .guide p b { color: var(--fg); font-weight: 600; }
 
 .guide .tip {
-  font-size: 13px; color: var(--dim);
+  font-size: var(--fs-13); color: var(--dim);
   border-left: 2px solid var(--line); padding-left: 10px;
 }
 
@@ -511,7 +536,7 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 
 .more { border-top: 1px solid var(--line); padding-top: 12px; }
 .more summary {
-  font-size: 13px; color: var(--muted); cursor: pointer;
+  font-size: var(--fs-13); color: var(--muted); cursor: pointer;
   list-style: none; display: flex; align-items: center; gap: 8px;
 }
 .more summary::-webkit-details-marker { display: none; }
@@ -522,21 +547,21 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 }
 .more[open] summary::before { transform: rotate(45deg); }
 .more p {
-  margin: 10px 0 0; font-family: var(--sans); font-size: 14px;
+  margin: 10px 0 0; font-family: var(--sans); font-size: var(--fs-14);
   line-height: 1.5; color: var(--muted);
 }
 .more p b { color: var(--fg); font-weight: 600; }
 .more .legend { margin-top: 12px; }
 
 .sub {
-  margin: 10px 0 0; font-size: 12px; font-weight: 600;
+  margin: 10px 0 0; font-size: var(--fs-12); font-weight: 600;
   letter-spacing: 0.18em; color: var(--tx);
 }
 
 .legend { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: baseline; }
-.legend dt { font-size: 11px; letter-spacing: 0.1em; color: var(--fg); white-space: nowrap; }
+.legend dt { font-size: var(--fs-11); letter-spacing: 0.1em; color: var(--fg); white-space: nowrap; }
 .legend dd {
-  margin: 0; font-family: var(--sans); font-size: 13px;
+  margin: 0; font-family: var(--sans); font-size: var(--fs-13);
   line-height: 1.5; color: var(--muted); min-width: 0;
 }
 
@@ -545,7 +570,7 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
   gap: 12px; flex-wrap: wrap;
   background: var(--panel); border: 1px solid var(--line);
   border-radius: 10px; padding: 12px 14px;
-  font-size: 12px; color: var(--muted);
+  font-size: var(--fs-12); color: var(--muted);
 }
 .storage b { color: var(--fg); font-variant-numeric: tabular-nums; }
 
@@ -565,10 +590,10 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
   min-width: 0;
 }
 
-.k { font-size: 9px; letter-spacing: 0.14em; color: var(--dim); }
+.k { font-size: var(--fs-9); letter-spacing: 0.14em; color: var(--dim); }
 
 .v {
-  font-size: 12px; color: var(--fg); font-variant-numeric: tabular-nums;
+  font-size: var(--fs-12); color: var(--fg); font-variant-numeric: tabular-nums;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
 }
 .v.warn { color: var(--tx); }
@@ -588,7 +613,7 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 
 .outnote {
   flex: 1; min-width: 0; text-align: right;
-  font-size: 12px; color: var(--fg);
+  font-size: var(--fs-12); color: var(--fg);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
@@ -596,7 +621,7 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
   flex: 1; min-width: 0;
   background: var(--panel); color: var(--fg);
   border: 1px solid var(--line); border-radius: 8px;
-  padding: 8px 10px; font-family: var(--mono); font-size: 12px;
+  padding: 8px 10px; font-family: var(--mono); font-size: var(--fs-12);
 }
 
 
@@ -623,7 +648,7 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 .sheet-head { display: flex; align-items: center; justify-content: space-between; }
 
 .sheet-head h2 {
-  margin: 0; font-family: var(--mono); font-size: 12px;
+  margin: 0; font-family: var(--mono); font-size: var(--fs-12);
   letter-spacing: 0.16em; text-transform: uppercase; color: var(--tx);
 }
 
@@ -638,11 +663,11 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 }
 .sw-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-family: var(--sans); }
 .sw-text b {
-  font-family: var(--mono); font-size: 12px; font-weight: 600;
+  font-family: var(--mono); font-size: var(--fs-12); font-weight: 600;
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg);
 }
-.sw-text span { font-size: 14px; line-height: 1.35; color: var(--fg); opacity: 0.86; }
-.sw-text i { font-style: normal; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.sw-text span { font-size: var(--fs-14); line-height: 1.35; color: var(--fg); opacity: 0.86; }
+.sw-text i { font-style: normal; font-size: var(--fs-12); line-height: 1.4; color: var(--muted); }
 .sw-knob {
   flex: none; position: relative; width: 40px; height: 24px; border-radius: 12px;
   background: var(--panel-2); border: 1px solid var(--line);
@@ -674,20 +699,20 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 
 .install-text {
   flex: 1 1 200px; min-width: 0; margin: 0;
-  font-size: 13px; line-height: 1.5; color: var(--muted);
+  font-size: var(--fs-13); line-height: 1.5; color: var(--muted);
 }
 
 .install-text b { color: var(--fg); font-weight: 600; }
 
 /* Dismiss, for the one case nothing can detect: iOS reopened in a browser
    tab after the app is already on the home screen. */
-.install .icon-btn { flex: none; width: 28px; height: 28px; font-size: 14px; }
+.install .icon-btn { flex: none; width: 28px; height: 28px; font-size: var(--fs-14); }
 
 
 /* Name field, same row shape as the sliders beside it. */
 .vol input[type="text"] {
   flex: 1; min-width: 0;
-  font-family: var(--mono); font-size: 13px;
+  font-family: var(--mono); font-size: var(--fs-13);
   background: var(--bg); color: var(--fg);
   border: 1px solid var(--line); border-radius: 8px;
   padding: 9px 10px;
@@ -708,19 +733,19 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 }
 
 .firstrun h2 {
-  margin: 0 0 8px; font-family: var(--mono); font-size: 13px;
+  margin: 0 0 8px; font-family: var(--mono); font-size: var(--fs-13);
   letter-spacing: 0.1em; text-transform: uppercase; color: var(--tx);
 }
 
 .firstrun h3 {
-  margin: 0 0 4px; font-family: var(--mono); font-size: 11px;
+  margin: 0 0 4px; font-family: var(--mono); font-size: var(--fs-11);
   letter-spacing: 0.14em; text-transform: uppercase; color: var(--rx);
 }
 
-.firstrun p { margin: 0 0 10px; font-size: 14px; line-height: 1.55; color: var(--muted); }
+.firstrun p { margin: 0 0 10px; font-size: var(--fs-14); line-height: 1.55; color: var(--muted); }
 .firstrun b { color: var(--fg); font-weight: 600; }
 .firstrun .two { display: grid; gap: 14px; margin: 14px 0 4px; }
-.firstrun .tip { margin: 10px 0 0; font-size: 13px; color: var(--dim); }
+.firstrun .tip { margin: 10px 0 0; font-size: var(--fs-13); color: var(--dim); }
 
 @media (min-width: 520px) {
   .firstrun .two { grid-template-columns: 1fr 1fr; gap: 20px; }
@@ -728,13 +753,13 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 
 /* Earpiece / speaker pair, sized to sit in the OUT row beside its label. */
 .routes { display: flex; gap: 6px; flex: 1; min-width: 0; }
-.routes .tog { padding: 7px 6px; font-size: 10px; }
+.routes .tog { padding: 7px 6px; font-size: var(--fs-10); }
 
 /* ---------------- voice disguiser ---------------- */
 
 .voice { color: var(--tx); gap: 1px; }
-.voice .face { font-size: 26px; line-height: 1; }
-.voice small { font-size: 9px; letter-spacing: 0.08em; color: var(--dim); }
+.voice .face { font-size: var(--fs-26); line-height: 1; }
+.voice small { font-size: var(--fs-9); letter-spacing: 0.08em; color: var(--dim); }
 .voice.on { border-color: var(--tx); background: var(--panel-2); }
 .voice.on small { color: var(--tx); }
 
@@ -793,9 +818,9 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 
 @keyframes watchpulse { 50% { box-shadow: inset 0 0 0 2px rgba(79, 182, 163, 0.15); } }
 
-.watch-text { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.watch-text { margin: 0; font-size: var(--fs-12); line-height: 1.5; color: var(--muted); }
 .watch-body { min-width: 0; }
-.cam-switch-link { margin-top: 6px; padding: 4px 0; font-size: 12px; }
+.cam-switch-link { margin-top: 6px; padding: 4px 0; font-size: var(--fs-12); }
 
 @media (prefers-reduced-motion: reduce) { .watch-cam::after { animation: none; } }
 
@@ -808,11 +833,11 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 .morse-head { display: flex; align-items: center; gap: 6px; }
 .morse-syms {
   flex: 1 1 auto; min-width: 0;
-  font-size: 20px; letter-spacing: 5px; color: var(--tx); min-height: 24px;
+  font-size: var(--fs-20); letter-spacing: 5px; color: var(--tx); min-height: 24px;
 }
-.tog.tiny { flex: 0 0 auto; padding: 5px 9px; font-size: 10px; }
+.tog.tiny { flex: 0 0 auto; padding: 5px 9px; font-size: var(--fs-10); }
 .morse-cands {
-  margin: 9px 0 0; font-size: 12px; line-height: 1.7;
+  margin: 9px 0 0; font-size: var(--fs-12); line-height: 1.7;
   color: var(--muted); word-spacing: 4px; overflow-wrap: anywhere;
 }
 
@@ -822,17 +847,17 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
   background: var(--panel-2); padding: 18px 12px;
 }
 .drill-prompt { font-size: 52px; line-height: 1; color: var(--tx); letter-spacing: 2px; }
-.drill-sub { font-size: 11px; letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; }
+.drill-sub { font-size: var(--fs-11); letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; }
 
 .drill-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .drill-choices button {
-  font-family: var(--mono); font-size: 22px; padding: 14px 0;
+  font-family: var(--mono); font-size: var(--fs-22); padding: 14px 0;
   border-radius: 10px; background: var(--panel); color: var(--fg);
   border: 1px solid var(--line); cursor: pointer;
 }
 .drill-choices button:disabled { opacity: 0.45; }
 
-.drill-feedback { margin: 0; min-height: 20px; font-size: 13px; color: var(--muted); }
+.drill-feedback { margin: 0; min-height: 20px; font-size: var(--fs-13); color: var(--muted); }
 .drill-feedback.good { color: var(--rx); }
 .drill-feedback.bad { color: var(--bad); }
 
@@ -840,13 +865,13 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 
 .morse-how {
   display: grid; grid-template-columns: 1.6em 1fr; gap: 4px 8px;
-  margin: 0; font-size: 13px; color: var(--muted);
+  margin: 0; font-size: var(--fs-13); color: var(--muted);
 }
-.morse-how dt { color: var(--tx); font-family: var(--mono); font-size: 18px; line-height: 1; text-align: center; }
+.morse-how dt { color: var(--tx); font-family: var(--mono); font-size: var(--fs-18); line-height: 1; text-align: center; }
 .morse-how dd { margin: 0; }
 
 .mg-title {
-  margin: 6px 0 8px; font-family: var(--mono); font-size: 11px; font-weight: 600;
+  margin: 6px 0 8px; font-family: var(--mono); font-size: var(--fs-11); font-weight: 600;
   letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted);
 }
 .morse-grid {
@@ -859,8 +884,8 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
   border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
 }
 .mg:active { transform: translateY(1px); }
-.mg b { font-size: 15px; min-width: 12px; }
-.mg span { color: var(--tx); font-size: 15px; letter-spacing: 2px; white-space: nowrap; }
+.mg b { font-size: var(--fs-15); min-width: 12px; }
+.mg span { color: var(--tx); font-size: var(--fs-15); letter-spacing: 2px; white-space: nowrap; }
 
 #viewDrill .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #viewDrill .toggles.three { grid-template-columns: 1fr 1fr 1fr; }
@@ -870,7 +895,7 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 /* Before anything is keyed the strip says so in words, rather than showing a
    mark that could be read as a dash. */
 .morse-syms:empty::before {
-  content: 'tap the key'; font-size: 13px; letter-spacing: normal; color: var(--dim);
+  content: 'tap the key'; font-size: var(--fs-13); letter-spacing: normal; color: var(--dim);
 }
 /* Room for two lines of hints, so the key does not jump down under the thumb
    the moment the first one appears. */
@@ -883,13 +908,13 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
   display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
   min-height: 30px; font-family: var(--mono); overflow-wrap: anywhere;
 }
-.kx-word { font-size: 24px; letter-spacing: 3px; color: var(--fg); }
-.kx-syms { font-size: 22px; letter-spacing: 5px; color: var(--tx); }
+.kx-word { font-size: var(--fs-24); letter-spacing: 3px; color: var(--fg); }
+.kx-syms { font-size: var(--fs-22); letter-spacing: 5px; color: var(--tx); }
 .kx-line.empty::before {
-  content: 'tap the key to start'; font-size: 13px; color: var(--dim);
+  content: 'tap the key to start'; font-size: var(--fs-13); color: var(--dim);
 }
-.kx-next { margin: 6px 0 8px; min-height: 1.5em; font-size: 12px; color: var(--muted); }
-.kx-next b { color: var(--fg); font-family: var(--mono); font-size: 15px; }
+.kx-next { margin: 6px 0 8px; min-height: 1.5em; font-size: var(--fs-12); color: var(--muted); }
+.kx-next b { color: var(--fg); font-family: var(--mono); font-size: var(--fs-15); }
 /* A fixed height: the guide grows and shrinks with every symbol, and the key
    below it must stay exactly where the thumb is. */
 .kx-guide {
@@ -901,24 +926,24 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
   display: flex; align-items: baseline; gap: 6px; min-width: 0;
   font-family: var(--mono); text-align: left; cursor: pointer;
   background: var(--panel); color: var(--fg);
-  border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px;
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px;
 }
-.kx-chip b { font-size: 15px; min-width: 11px; }
-.kx-chip .done { color: var(--dim); font-size: 13px; letter-spacing: 2px; }
-.kx-chip .left { color: var(--tx); font-size: 13px; letter-spacing: 2px; margin-left: -4px; white-space: nowrap; }
+.kx-chip b { font-size: var(--fs-15); min-width: 11px; }
+.kx-chip .done { color: var(--dim); font-size: var(--fs-13); letter-spacing: 2px; }
+.kx-chip .left { color: var(--tx); font-size: var(--fs-13); letter-spacing: 2px; margin-left: -4px; white-space: nowrap; }
 .kx-chip.now { border-color: var(--rx); }
 .kx-chip.now .left {
-  margin-left: 0; color: var(--rx); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+  margin-left: 0; color: var(--rx); font-size: var(--fs-10); letter-spacing: 0.08em; text-transform: uppercase;
 }
 .kx-row { display: flex; gap: 6px; }
 .kx-row .tog { flex: 1 1 0; min-width: 0; }
 .kx-key { align-self: center; }
 .kx-actions { display: grid; grid-template-columns: 64px 1fr 76px; gap: 8px; }
 .kx-actions .btn { width: 100%; }
-.kx-back { font-size: 20px; padding: 6px; }
+.kx-back { font-size: var(--fs-20); padding: 6px; }
 .kx-how { border-top: 1px solid var(--line); padding-top: 10px; }
 .kx-how summary {
-  font-size: 12px; color: var(--muted); cursor: pointer;
+  font-size: var(--fs-12); color: var(--muted); cursor: pointer;
   list-style: none; display: flex; align-items: center; gap: 8px;
 }
 .kx-how summary::-webkit-details-marker { display: none; }
@@ -933,18 +958,18 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
   margin: 12px 0 2px; align-items: baseline;
 }
 .kx-how dt {
-  font-family: var(--mono); font-size: 12px; letter-spacing: 0.04em; color: var(--tx);
+  font-family: var(--mono); font-size: var(--fs-12); letter-spacing: 0.04em; color: var(--tx);
   white-space: nowrap;
 }
 .kx-how dd { margin: 0; display: flex; flex-direction: column; gap: 2px; font-family: var(--sans); }
-.kx-how dd b { font-size: 14px; font-weight: 600; color: var(--fg); }
-.kx-how dd span { font-size: 12px; line-height: 1.45; color: var(--muted); }
+.kx-how dd b { font-size: var(--fs-14); font-weight: 600; color: var(--fg); }
+.kx-how dd span { font-size: var(--fs-12); line-height: 1.45; color: var(--muted); }
 .kx-phrase {
   min-height: 48px; padding: 10px 12px; border-radius: 10px;
   border: 1px solid var(--line); background: var(--panel);
-  font-family: var(--mono); font-size: 17px; line-height: 1.7; overflow-wrap: anywhere;
+  font-family: var(--mono); font-size: var(--fs-17); line-height: 1.7; overflow-wrap: anywhere;
 }
-.kx-phrase .empty { font-family: var(--sans); font-size: 12px; line-height: 1.5; color: var(--dim); }
+.kx-phrase .empty { font-family: var(--sans); font-size: var(--fs-12); line-height: 1.5; color: var(--dim); }
 .kx-w {
   font: inherit; letter-spacing: 1px; padding: 0 1px; margin: 0;
   background: none; border: 0; cursor: pointer;
@@ -953,7 +978,7 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 .kx-w.them { color: var(--rx); }
 /* A sentence break: a small tag in the sender's colour, then a new line. */
 .kx-br {
-  font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em;
+  font-family: var(--mono); font-size: var(--fs-10); letter-spacing: 0.08em;
   padding: 1px 5px; margin: 0 2px; border-radius: 4px; cursor: pointer;
   background: none; border: 1px dashed currentColor; vertical-align: 2px; opacity: 0.8;
 }
@@ -998,14 +1023,14 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 .pp.talking .pp-ring { opacity: calc(0.45 + var(--lv) * 0.55); }
 .pp-name {
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em; color: var(--muted);
+  font-family: var(--mono); font-size: var(--fs-11); letter-spacing: 0.04em; color: var(--muted);
 }
 .pp.me .pp-name, .pp.talking .pp-name { color: var(--fg); }
 .pp-x {
   position: absolute; top: -6px; right: 2px; z-index: 2;
   width: 24px; height: 24px; border-radius: 50%; padding: 0; cursor: pointer;
   border: 1px solid var(--line); background: var(--panel-2); color: var(--muted);
-  font-size: 14px; line-height: 1;
+  font-size: var(--fs-14); line-height: 1;
 }
 @media (prefers-reduced-motion: reduce) { .pp-ring, .pp-face { transition: none; } }
 
@@ -1044,10 +1069,10 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 [data-sy]::after {
   content: attr(data-sy); position: absolute; left: 50%; top: calc(100% - 7px);
   transform: translateX(-50%); pointer-events: none; white-space: nowrap;
-  font-family: var(--mono); font-size: 9px; line-height: 1; letter-spacing: 1px;
+  font-family: var(--mono); font-size: var(--fs-9); line-height: 1; letter-spacing: 1px;
   color: var(--ink); opacity: 0.9; text-shadow: none;
 }
-.kx-line [data-sy]::after { top: calc(100% - 2px); font-size: 10px; }
+.kx-line [data-sy]::after { top: calc(100% - 2px); font-size: var(--fs-10); }
 .tx-done[data-sy]::after { animation: tx-sy-out 1.7s ease-in forwards; }
 @keyframes tx-sy-out { 0%, 45% { opacity: 0.9; } 100% { opacity: 0; } }
 /* A word still arriving ends in a blinking cursor. */
