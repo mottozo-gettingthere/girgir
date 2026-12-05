@@ -1337,7 +1337,7 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 /* Your circle card: moods to pick. */
 .mood-chips { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .mood-chips .chip { min-width: 0; padding: 8px 0; font-size: 22px; line-height: 1; }
-.your-circle { width: 100%; margin: 2px 0 6px; font-family: var(--sans); }
+.your-circle { width: 100%; flex: none; margin: 2px 0 6px; font-family: var(--sans); }
 
 /* Songs and the little question cards. */
 .songs { display: flex; flex-direction: column; gap: 6px; }
