@@ -2736,6 +2736,9 @@ body:has(#viewLive.clean:not([hidden])) .toast { top: calc(env(safe-area-inset-t
 #viewSetup .lastcall-box .grp-txt { min-width: 0; }
 #viewSetup:has(.lastcall-box:not([hidden])) .prose { display: none; }
 #viewSetup .headline { flex: none; }
+/* The intro line is a fixed two-line block and "Make a group" is a button, not
+   a filler: .btn's flex-basis made it swell to ~275px and squeeze the line. */
+#viewSetup .prose, #viewSetup .house-new { flex: none; }
 
 /* Morse keeps the call bar (owner, 2 December): the key first, the bar at
    the bottom as on every other mode, without its info lines. */
