@@ -54,6 +54,17 @@ Worker's secrets, or the session's secure credential form.
   - Going back: the arrow at the top left (`#btnBack`) and Android's back
     button (through `native.js` to `window.girgirBack`), never a Back
     button at the bottom of a long page.
+  - Corners follow their frame (owner, 5 December): a button, chip or
+    key inside a rounded bar, card or sheet takes the frame's radius minus
+    its gap to the frame, with a 6px floor, long buttons included. Set
+    `--frame-r` and `--frame-inset` (padding + border) on the frame and use
+    `max(calc(var(--frame-r) - var(--frame-inset)), var(--r-inner-min))`
+    on what sits inside it, so the two always move together (the call bar's
+    TALK key, the Offline mode card's button and the simple Loop card's
+    chips already do). Circles and pills that are meant to be round stay
+    round. Radii elsewhere sit on a 2px grid, font sizes on the `--fs-9`
+    to `--fs-30` scale, accents on the colour tokens (`--mint`, `--violet`,
+    `--amber`, `--orange`, `--rose`, `--sky`, `--sun`, `--deep`).
 - Testing is with family for now; monetizing comes later (Play Store,
   TestFlight, a private repository). Keep the app ID `app.girgir` unless
   they decide otherwise before the Play Store.
@@ -331,6 +342,24 @@ Rules between them:
     To check on phones: the wake-up's notification ("Message from Bob")
     and tapping it, the keyboard with the thread, sweeping with many
     friends.
+- **Quick huddle (owner, 5 December; a TEST, Internet page only, not
+  released; tested in Chrome, not on a phone).** A plain-JS take on Bencho's
+  Huddle block (bencho.dev, MIT free block; React + framer-motion there, so
+  Girgir has its own). A card under the two big buttons on the Internet start
+  screen for the group or friend used last (`hudRender`, called from
+  `updateHouseUi`; `hudMake`; section `huddle:start`/`huddle:end` in
+  `cell/app.js`, CSS at the end of `cell/cell.css`, `#huddleBox` in
+  `cell/index.html`). **Off unless `?huddle=1` is in the page address**
+  (`girgir5g-huddle`, `?huddle=0` clears it), so the family's phones see
+  nothing. Join huddle pops "You" in, the others shuffle over (FLIP + a
+  precomputed spring), then `groupUse` links up 520 ms later; Leave = `hangUp`;
+  coming back to the start screen mid-call or after End syncs the card with
+  no animation (`api.sync`). No talking wave on purpose (nothing real to
+  show on the start screen). Known: the card takes ~180 px, so the groups
+  list squeezes (it scrolls inside, as designed); the mute key is a look
+  only. Standalone demo with a fake talking rhythm: `prototypes/huddle/`.
+  Next if kept: where on the call screen circles could pop in and out the
+  same way (`renderGroup` clears the row; keep rects by id, then FLIP).
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.

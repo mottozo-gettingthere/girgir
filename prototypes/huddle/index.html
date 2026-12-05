@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Huddle (plain JS)</title>
+<link rel="stylesheet" href="huddle.css">
+<style>
+  html, body { height: 100%; margin: 0; background: #0b0b0c; }
+  body { display: grid; place-items: center; }
+</style>
+</head>
+<body>
+<div id="room"></div>
+<script src="huddle.js"></script>
+<script>
+  /* names, hues and a talking rhythm are placeholders: a real call would
+     feed this from Girgir's own circles */
+  window.room = Huddle(document.getElementById('room'), {
+    title: 'Huddle',
+    people: [{ name: 'Ines', hue: 200 }, { name: 'Tom', hue: 140 }]
+  });
+</script>
+</body>
+</html>
