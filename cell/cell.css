@@ -4067,3 +4067,8 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 .lp-chip, .mi-chip { position: relative; }
 .lp-chip::after { content: ''; position: absolute; inset: -7px 0; }
 .mi-chip::after { content: ''; position: absolute; inset: -6px 0; }
+
+/* Under 340px the two big start buttons would otherwise touch their edges. */
+@media (max-width: 340px) {
+  #viewSetup #btnCreate, #viewSetup #btnJoin { font-size: var(--fs-14); letter-spacing: 0; padding-inline: 6px; }
+}
