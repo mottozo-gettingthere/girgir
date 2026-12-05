@@ -4359,3 +4359,273 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 .band-react[data-pop="nod"] i { animation: kp-nod 1s ease-out both; }
 @keyframes br-life { 0% { opacity: 0; } 8% { opacity: 1; } 70% { opacity: 1; transform: translateY(-50%); } 100% { opacity: 0; transform: translateY(-84%); } }
 @media (prefers-reduced-motion: reduce) { .band-react, .band-react i { animation: none; } }
+
+/* ---- The engraved call bar (owner, 4 December) ----
+   The dial prototype's machined look, put on the parts that already exist:
+   the mode marks become gems sunk in drilled cavities along a shallow
+   groove, the centre button a knurled knob with an engraved ring, and
+   Share and Settings carved panels. Looks only — every size, angle, hit
+   area and gesture is exactly as it was, so nothing about using the bar
+   changes. Prototype: https://claude.ai/artifact/UP8DPXN6hTAV764yVwDcXw */
+
+/* The seats' radius. It drives both the groove and the seats themselves,
+   so they shrink with the dial instead of drifting onto the Share and
+   brightness keys on a narrow phone. */
+.cd-navwrap { --seatR: 44px; }
+@media (max-width: 360px) { .cd-navwrap { --seatR: 39px; } }
+@media (max-width: 340px) { .cd-navwrap { --seatR: 35px; } }
+.cd-marks i, .cd-marks i.on {
+  transform: rotate(calc(-76deg + var(--m) * var(--st, 25.3deg))) translateY(calc(-1 * var(--seatR)));
+}
+
+/* The groove: a shallow channel cut across the top arc, dark floor with a
+   lit lower lip, drawn only where the seats are (-76deg to +76deg). */
+.cd-navwrap::before {
+  content: ''; position: absolute; left: 50%; top: 50%; pointer-events: none;
+  width: calc(var(--seatR) * 2 + 26px); height: calc(var(--seatR) * 2 + 26px);
+  margin-left: calc(-1 * (var(--seatR) + 13px)); margin-top: calc(-1 * (var(--seatR) + 13px));
+  border-radius: 50%;
+  background:
+    radial-gradient(circle,
+      transparent calc(var(--seatR) - 9px),
+      rgba(0, 0, 0, 0.5) calc(var(--seatR) - 8px),
+      rgba(0, 0, 0, 0.5) calc(var(--seatR) + 8px),
+      transparent calc(var(--seatR) + 9px)),
+    radial-gradient(circle,
+      transparent calc(var(--seatR) + 8px),
+      rgba(255, 255, 255, 0.07) calc(var(--seatR) + 9px),
+      transparent calc(var(--seatR) + 10.5px));
+  -webkit-mask: conic-gradient(from 0deg, #000 0deg 80deg, transparent 88deg 272deg, #000 280deg 360deg);
+  mask: conic-gradient(from 0deg, #000 0deg 80deg, transparent 88deg 272deg, #000 280deg 360deg);
+}
+
+/* Each mode is a gem in its own cavity: a drilled hole with the light
+   caught on its lower lip, the colour sitting down inside it. */
+.cd-marks i, .cd-marks i.on {
+  width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; opacity: 1;
+  background:
+    radial-gradient(circle at 50% 58%, var(--c) 0 2.1px, color-mix(in srgb, var(--c) 42%, #05080a) 2.6px, transparent 3.1px),
+    radial-gradient(circle at 50% 28%, #0c1215, #05080a 72%);
+  box-shadow:
+    inset 0 1.4px 2.4px rgba(0, 0, 0, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 0 0 0.5px rgba(0, 0, 0, 0.65);
+}
+/* The mode you are on: the gem lit, with a glow spilling out of its hole. */
+.cd-marks i.on {
+  background:
+    radial-gradient(circle at 50% 54%, #fff 0 0.9px, var(--c) 1.3px 2.8px, color-mix(in srgb, var(--c) 38%, #05080a) 3.3px, transparent 3.9px),
+    radial-gradient(circle at 50% 28%, #0c1215, #05080a 72%);
+  box-shadow:
+    inset 0 1.4px 2.4px rgba(0, 0, 0, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 0 8px color-mix(in srgb, var(--c) 65%, transparent);
+}
+
+/* The knob: a raised cap in a machined ring, lit from the top. */
+.cd-nav {
+  background: radial-gradient(circle at 50% 26%, #1e292c, #0d1315 60%, #080d0f 100%);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.85),
+    inset 0 2px 3px rgba(255, 255, 255, 0.07),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.8),
+    0 5px 14px rgba(0, 0, 0, 0.55),
+    0 0 20px color-mix(in srgb, var(--mc, #3ddcc4) 28%, transparent),
+    inset 0 0 14px color-mix(in srgb, var(--mc, #3ddcc4) 11%, transparent);
+}
+/* Knurling round the rim (out of flow, so the label and bar are untouched). */
+.cd-nav::before {
+  content: ''; position: absolute; inset: 3px; border-radius: 50%; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.085) 0deg 1.1deg, transparent 1.1deg 3deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 63%, #000 67%, #000 92%, transparent 97%);
+  mask: radial-gradient(circle, transparent 0 63%, #000 67%, #000 92%, transparent 97%);
+}
+/* The engraved ring the word sits inside. */
+.cd-nav::after {
+  content: ''; position: absolute; inset: 12px; border-radius: 50%; pointer-events: none;
+  box-shadow:
+    inset 0 1.4px 2px rgba(0, 0, 0, 0.9),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.cd-navlbl { text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9), 0 -0.5px 0 rgba(255, 255, 255, 0.06); }
+
+/* Share and Settings: carved panels, cut away where the knob sits. The
+   lit edge of that cut is the machined rim, so no outer shadow (the mask
+   would clip it). */
+#cdShare, #cdSet {
+  background:
+    radial-gradient(circle at var(--bx) var(--by), transparent var(--br), rgba(255, 255, 255, 0.11) calc(var(--br) + 0.6px), rgba(255, 255, 255, 0.11) calc(var(--br) + 1.5px), transparent calc(var(--br) + 2.3px)),
+    linear-gradient(180deg, #1b2427 0%, #121a1d 46%, #0a1013 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.075),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.75),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+
+/* ---- Settings in tabs (owner, 4 December) ----
+   Six sections with a pill that slides to the one you are on. The rows
+   themselves are untouched: a row carries data-tab and the card shows one
+   tab at a time, so every switch keeps its id and what it does. A row with
+   no section named for it lands in More, so nothing can go missing. */
+.set-tabs {
+  position: sticky; top: 0; z-index: 3; display: grid;
+  grid-template-columns: repeat(var(--n, 6), 1fr);
+  gap: 2px; padding: 4px; margin: 0 0 12px; border-radius: 14px;
+  background: #0d1316; box-shadow: inset 0 0 0 1px #1d292d, inset 0 2px 5px rgba(0, 0, 0, 0.6);
+}
+.set-tabs .set-pill {
+  position: absolute; top: 4px; bottom: 4px; left: 4px; z-index: 0; pointer-events: none;
+  width: calc((100% - 8px - (var(--n, 6) - 1) * 2px) / var(--n, 6));
+  transform: translateX(calc(var(--pill, 0) * (100% + 2px)));
+  border-radius: 11px; background: #1b282c;
+  box-shadow: inset 0 0 0 1px #2b3d42, 0 2px 6px rgba(0, 0, 0, 0.5);
+  transition: transform .22s cubic-bezier(.3, .9, .3, 1);
+}
+.set-tab {
+  position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  min-width: 0; padding: 7px 2px; border: 0; background: transparent; cursor: pointer;
+  color: #6f8a87; border-radius: 11px; transition: color .18s;
+}
+.set-tab span { font-size: 15px; line-height: 1; filter: grayscale(1) opacity(0.65); transition: filter .18s; }
+.set-tab b { font: 700 9px/1 var(--mono); letter-spacing: 0.06em; }
+.set-tab.on { color: #e6f1f0; }
+.set-tab.on span { filter: none; }
+.set-tab:focus-visible { outline: 2px solid #3ddcc4; outline-offset: -2px; }
+/* One section at a time: hide what is not in the tab you are on, so every
+   row keeps the look it already had. A box tagged with several tabs stays
+   while any of its rows belong here. */
+.sheet-card[data-stab="you"] [data-tab]:not([data-tab~="you"]),
+.sheet-card[data-stab="sound"] [data-tab]:not([data-tab~="sound"]),
+.sheet-card[data-stab="alerts"] [data-tab]:not([data-tab~="alerts"]),
+.sheet-card[data-stab="data"] [data-tab]:not([data-tab~="data"]),
+.sheet-card[data-stab="tools"] [data-tab]:not([data-tab~="tools"]),
+.sheet-card[data-stab="more"] [data-tab]:not([data-tab~="more"]) { display: none !important; }
+/* A tab with nothing in it (the app's rows are not on the website). */
+.set-tab[hidden] { display: none; }
+@media (max-width: 360px) { .set-tab b { font-size: 8px; letter-spacing: 0; } .set-tab span { font-size: 14px; } }
+@media (max-width: 320px) { .set-tab b { display: none; } .set-tab { padding: 9px 2px; } }
+
+/* ---- The dial as one instrument (owner, 4 December) ----
+   The owner asked for the prototype's own shape, not only its finish
+   (https://claude.ai/artifact/UP8DPXN6hTAV764yVwDcXw, "Mode dial B2"):
+   a collar with a groove cut across its top, the modes as gems in drilled
+   holes along it, the one you are on a lit lens, and the knob sunk in the
+   middle. The owner chose to shrink the knob rather than make the bar
+   taller, so the bar's height, the other keys and every gesture are
+   unchanged; only the knob's own target gets smaller.
+   Sizes follow the prototype's proportions from one number, --dia (the
+   collar, which is the wrap the bar already lays out): knob = collar /
+   1.57, seats at 0.64 of the knob's radius, as the board draws them.
+   The gems are the one place that does NOT scale: at true scale they
+   would be 4 px and disappear, so they stay about twice that. */
+.cd-navwrap {
+  --dia: 92px;
+  --knob: calc(var(--dia) / 1.57);
+  --seatR: calc(var(--knob) * 0.64);
+  --gem: calc(var(--dia) * 0.087);
+  --groove: calc(var(--dia) * 0.055);
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.018) 0 1px, rgba(255, 255, 255, 0) 1px 3px),
+    radial-gradient(circle at 50% 30%, #1d2328 0%, #15191c 65%, #121618 100%);
+  box-shadow:
+    0 1.5px 0 #05070a, 0 3px 6px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+/* The collar's turned edge: lit at the top, dark at the bottom. */
+.cd-navwrap::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; z-index: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.02) 48%, rgba(0, 0, 0, 0.42) 100%);
+  -webkit-mask: radial-gradient(circle, transparent calc(50% - 1.5px), #000 calc(50% - 1px));
+  mask: radial-gradient(circle, transparent calc(50% - 1.5px), #000 calc(50% - 1px));
+}
+@media (max-width: 360px) { .cd-navwrap { --dia: 82px; } }
+@media (max-width: 340px) { .cd-navwrap { --dia: 74px; } }
+
+/* The groove: a channel cut across the top arc, with a dark wall, a floor
+   and a lit lower lip, drawn only where the seats are. */
+.cd-navwrap::before {
+  width: calc(var(--seatR) * 2 + var(--groove) * 4); height: calc(var(--seatR) * 2 + var(--groove) * 4);
+  margin-left: calc(-1 * (var(--seatR) + var(--groove) * 2)); margin-top: calc(-1 * (var(--seatR) + var(--groove) * 2));
+  z-index: 1;
+  background:
+    radial-gradient(circle,
+      transparent calc(var(--seatR) - var(--groove) - 1px),
+      rgba(0, 0, 0, 0.92) calc(var(--seatR) - var(--groove)),
+      rgba(0, 0, 0, 0.92) calc(var(--seatR) + var(--groove)),
+      transparent calc(var(--seatR) + var(--groove) + 1px)),
+    radial-gradient(circle,
+      transparent calc(var(--seatR) + var(--groove)),
+      rgba(255, 255, 255, 0.085) calc(var(--seatR) + var(--groove) + 0.6px),
+      transparent calc(var(--seatR) + var(--groove) + 1.8px));
+}
+
+/* Each mode is a gem down inside a drilled hole. The marks span was never
+   positioned, so it could not sit above the groove: give it a box. */
+.cd-marks { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.cd-marks i, .cd-marks i.on {
+  width: var(--gem); height: var(--gem);
+  margin: calc(var(--gem) / -2) 0 0 calc(var(--gem) / -2);
+  border-radius: 50%; opacity: 1;
+  background:
+    radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--c) 72%, #fff) 0 18%, var(--c) 42%, color-mix(in srgb, var(--c) 45%, #05080a) 100%);
+  box-shadow:
+    inset 0 -0.8px 1px rgba(0, 0, 0, 0.45),
+    inset 0 0.6px 0 rgba(255, 255, 255, 0.3),
+    0 0 0 1.2px #020304, 0 1px 1px rgba(0, 0, 0, 0.85);
+}
+/* The mode you are on is a lens lying along the groove, lit from within,
+   with a pool of its colour spilling under it. */
+.cd-marks i.on {
+  width: calc(var(--gem) * 0.8); height: calc(var(--gem) * 1.7);
+  margin: calc(var(--gem) * -0.85) 0 0 calc(var(--gem) * -0.4);
+  border-radius: 999px;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.32) 0%, rgba(0, 0, 0, 0) 34%,
+      color-mix(in srgb, var(--c) 70%, #fff) 62%, color-mix(in srgb, var(--c) 30%, #fff) 80%, rgba(255, 255, 255, 0.14) 100%),
+    linear-gradient(var(--c), var(--c));
+  box-shadow:
+    0 0 0 1.2px #020304,
+    0 0 10px color-mix(in srgb, var(--c) 75%, transparent),
+    0 0 22px color-mix(in srgb, var(--c) 42%, transparent);
+}
+
+/* The knob, sunk in the collar: smaller than before, so the collar and its
+   groove fit inside the bar's own height. */
+.cd-nav {
+  inset: calc((var(--dia) - var(--knob)) / 2); z-index: 3;
+  border-color: transparent; gap: calc(var(--knob) * 0.1);
+  background:
+    repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.02) 0 1px, rgba(255, 255, 255, 0) 1px 3px),
+    radial-gradient(circle at 50% 30%, #283036 0%, #1a1f23 60%, #13171a 100%);
+  box-shadow:
+    0 2px 0 #05070a, 0 5px 9px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.5);
+}
+/* Fine ridges round the knob's rim only, as the board draws them. */
+.cd-nav::before {
+  inset: 0;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.09) 0deg 0.9deg, rgba(0, 0, 0, 0.32) 0.9deg 2.25deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 84%, #000 86%);
+  mask: radial-gradient(circle, transparent 0 84%, #000 86%);
+}
+/* The halo: the mode's colour as a thin lit ring inside the ridges. */
+.cd-nav::after {
+  inset: calc(var(--knob) * 0.075); border-radius: 50%;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--mc, #3ddcc4) 85%, transparent),
+    0 0 7px color-mix(in srgb, var(--mc, #3ddcc4) 55%, transparent),
+    inset 0 0 9px color-mix(in srgb, var(--mc, #3ddcc4) 18%, transparent);
+}
+.cd-navlbl { font-size: calc(var(--knob) * 0.165); letter-spacing: 0.14em; padding-left: 0.14em; color: #e6e9ec; }
+/* The word's underline sits in a cut slot, as on the board. */
+.cd-nav .cd-core, #viewLive:not([data-cmode="call"]) .cd-core {
+  width: calc(var(--knob) * 0.56); height: calc(var(--knob) * 0.075);
+  border-radius: 999px; box-sizing: border-box;
+  border: 1px solid #05070a;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mc, #3ddcc4) 85%, #fff) 0%, var(--mc, #3ddcc4) 100%);
+  box-shadow:
+    0 0 7px color-mix(in srgb, var(--mc, #3ddcc4) 70%, transparent),
+    inset 0 1px 1px rgba(0, 0, 0, 0.6);
+}
