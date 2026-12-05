@@ -4019,3 +4019,44 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
     0 0 7px color-mix(in srgb, var(--mc, var(--mint)) 70%, transparent),
     inset 0 1px 1px rgba(0, 0, 0, 0.6);
 }
+
+/* ── Quick huddle (a test, off unless ?huddle=1; plain-JS take on Bencho's Huddle block) ── */
+#huddleBox { width: 100%; max-width: 340px; margin: 0 auto 10px; }
+#viewSetup #huddleBox { order: 5; }          /* with the groups, under the two big buttons */
+.hdl {
+  --frame-r: 18px; --frame-inset: 6px;              /* keys take the frame's radius minus its gap */
+  box-sizing: border-box; padding: 10px var(--frame-inset) var(--frame-inset);
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--frame-r);
+  color: var(--fg); font-family: var(--sans); -webkit-user-select: none; user-select: none;
+}
+.hdl-head { padding: 0 8px 8px; }
+.hdl-title { font-size: var(--fs-14); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.hdl-room {
+  position: relative; display: flex; justify-content: center; gap: 12px;
+  padding: 0 8px 10px; min-height: 78px;
+}
+.hdl-person { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 56px; will-change: transform; }
+.hdl-orb {
+  display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
+  color: var(--deep); font-size: var(--fs-20); font-weight: 700;
+}
+.hdl-orb b { font-weight: 700; }
+.hdl-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-12); color: var(--muted); }
+.hdl-person[data-muted] .hdl-orb { opacity: .5; }
+.hdl-keys { display: flex; gap: var(--frame-inset); }
+.hdl-go {
+  flex: 1 1 auto; min-height: 48px; padding: 0 16px; border: 0;
+  border-radius: max(calc(var(--frame-r) - var(--frame-inset)), var(--r-inner-min));
+  background: var(--mint); color: var(--deep); font: 700 var(--fs-16) var(--sans);
+  cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s ease;
+}
+.hdl-go:active { transform: scale(.97); }
+.hdl-go[data-in] { background: var(--rose); color: var(--deep); }
+.hdl-mute { flex: 0 0 48px; width: 48px; padding: 0; background: var(--panel-2); color: var(--fg); }
+.hdl-mute[data-muted] { background: var(--amber); color: var(--deep); }
+.hdl-go > span { display: inline-grid; place-items: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .hdl-go > span { animation: hdlSwap .22s ease-out; }
+}
+@keyframes hdlSwap { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.hdl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

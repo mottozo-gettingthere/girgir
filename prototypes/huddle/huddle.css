@@ -1,0 +1,103 @@
+/* Huddle (plain JS port). Self-contained: every colour and size is a
+   variable on .hdl, so it can be re-pointed at Girgir's tokens later. */
+.hdl {
+  --hdl-bg: #1c1c1e;
+  --hdl-ink: #f2f2f4;
+  --hdl-dim: #9a9aa2;
+  --hdl-key: #2e2e32;
+  --hdl-light: #fff;
+  --hdl-light-ink: #1c1c1e;
+  --hdl-leave: #d9534f;
+  --hdl-wave: #fff;
+  --hdl-orb: 52px;
+  --hdl-r: 22px;
+  --hdl-gap: 6px;                                   /* frame padding */
+  width: 300px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 12px var(--hdl-gap) var(--hdl-gap);
+  background: var(--hdl-bg);
+  color: var(--hdl-ink);
+  border-radius: var(--hdl-r);
+  font: 500 15px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-user-select: none; user-select: none;
+}
+.hdl-head { padding: 0 8px 12px; }
+.hdl-title { font-size: 15px; }
+
+.hdl-room {
+  position: relative;                               /* leaving orbs are lifted out and positioned here */
+  display: flex; justify-content: center; gap: 14px;
+  padding: 0 8px 14px;
+  min-height: calc(var(--hdl-orb) + 14px + 17px);
+}
+.hdl-person {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  width: 56px;
+  will-change: transform;
+}
+.hdl-orb {
+  position: relative; display: grid; place-items: center;
+  width: var(--hdl-orb); height: var(--hdl-orb);
+  border-radius: 50%; overflow: hidden;
+  background: var(--hdl-key);
+  box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+  transition: box-shadow .25s ease;
+}
+.hdl-orb img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.hdl-name { font-size: 12px; color: var(--hdl-dim); }
+.hdl-person[data-talking] .hdl-name { color: var(--hdl-ink); }
+.hdl-person[data-talking] .hdl-orb { box-shadow: 0 0 0 2px var(--hdl-bg), 0 0 0 4px rgba(255, 255, 255, .55); }
+.hdl-person[data-muted] .hdl-orb { opacity: .55; }
+
+/* a small sound wave in the middle of whoever is talking: four bars, and
+   they only move (and only exist) while that person is talking */
+.hdl-wave {
+  position: absolute; inset: 0;
+  display: none; align-items: center; justify-content: center; gap: 3px;
+  background: rgba(0, 0, 0, .28);
+}
+.hdl-person[data-talking] .hdl-wave { display: flex; }
+.hdl-wave i {
+  width: 3px; height: 16px; border-radius: 2px; background: var(--hdl-wave);
+  transform-origin: center; transform: scaleY(.3);
+  animation: hdl-bar .8s ease-in-out infinite;
+}
+.hdl-wave i:nth-child(2) { animation-delay: .15s; }
+.hdl-wave i:nth-child(3) { animation-delay: .3s; }
+.hdl-wave i:nth-child(4) { animation-delay: .45s; }
+@keyframes hdl-bar { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+
+/* keys: corners follow the frame (frame radius minus its gap, 6px floor) */
+.hdl-keys { display: flex; gap: var(--hdl-gap); }
+.hdl-go {
+  --hdl-key-r: max(calc(var(--hdl-r) - var(--hdl-gap)), 6px);
+  flex: 1 1 auto; min-height: 44px; padding: 0 16px;
+  border: 0; border-radius: var(--hdl-key-r);
+  background: var(--hdl-light); color: var(--hdl-light-ink);
+  font: inherit; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .12s ease, background-color .2s ease;
+}
+.hdl-go:active { transform: scale(.97); }
+.hdl-go:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.hdl-go[data-in] { background: var(--hdl-leave); color: #fff; }
+.hdl-mute, .hdl-more {
+  flex: 0 0 44px; width: 44px; padding: 0;
+  background: var(--hdl-key); color: var(--hdl-ink);
+}
+.hdl-mute[data-muted] { background: #fff; color: var(--hdl-light-ink); }
+.hdl-go > span { display: inline-grid; place-items: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .hdl-go > span { animation: hdl-swap .22s ease-out; }
+}
+@keyframes hdl-swap { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+.hdl-sr {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hdl-wave i { animation: none; transform: scaleY(.7); }
+}

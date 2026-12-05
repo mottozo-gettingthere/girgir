@@ -42,7 +42,7 @@ const NAME_KEY = 'girgir-name';
 const LAST_KEY = 'girgir5g-last';
 const WIFI_OK_KEY = 'girgir5g-wifi-ok';
 const WIFI_INSTALLED_KEY = 'girgir-installed';
-const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY, OWN_PREFIX + 'house', OWN_PREFIX + 'groups', OWN_PREFIX + 'lastcall', OWN_PREFIX + 'calls', OWN_PREFIX + 'dm', OWN_PREFIX + 'dmaway', OWN_PREFIX + 'dmasked', OWN_PREFIX + 'dmkeep', OWN_PREFIX + 'backupat'];
+const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY, OWN_PREFIX + 'house', OWN_PREFIX + 'groups', OWN_PREFIX + 'lastcall', OWN_PREFIX + 'calls', OWN_PREFIX + 'dm', OWN_PREFIX + 'dmaway', OWN_PREFIX + 'dmasked', OWN_PREFIX + 'dmkeep', OWN_PREFIX + 'backupat', OWN_PREFIX + 'huddle'];
 
 /* The Worker: a small Cloudflare Worker (turn-worker/ in this repository)
    that hands out TURN relay credentials good for a few hours, and is the
@@ -17323,6 +17323,7 @@ ui.pill.addEventListener('click', () => {
 function updateHouseUi() {
   const h = houseLoad();
   renderGroups();
+  hudRender();
   const card = $('houseCard'), make = $('btnHouseNew'), leave = $('btnHouseLeave');
   if (card) {
     card.hidden = true;
@@ -17347,6 +17348,177 @@ function updateHouseUi() {
   else setPill('lost', 'NO INTERNET');
   updateStatus();
 }
+
+/* huddle:start
+   Quick huddle (owner, 5 December; a TEST, off unless turned on with
+   ?huddle=1 in the page address, ?huddle=0 turns it off; kept in
+   girgir5g-huddle). A card at the top of the Internet start screen for the
+   group or friend used last: their circles in a row and one Join huddle
+   key that links up with them. Join pops your circle in and the others
+   shuffle over; Leave ends the call and the row closes up again. It shows
+   no "who is talking": the start screen has no voices to show, and a made-up
+   wave would be a lie. The row moves with FLIP on the Web Animations API
+   and a precomputed spring (stiffness 500, damping 18), so nothing runs
+   between moves. A plain-JS version of the idea of Bencho's Huddle block;
+   the standalone copy is prototypes/huddle/. Names: everything is hud…. */
+const HUD_ON_KEY = OWN_PREFIX + 'huddle';
+const HUD_MS = 700;
+const HUD_EASE = (() => {
+  if (!(window.CSS && CSS.supports && CSS.supports('animation-timing-function', 'linear(0, 1)'))) return 'cubic-bezier(.34, 1.56, .64, 1)';
+  const w0 = Math.sqrt(500), z = 18 / (2 * w0), wd = w0 * Math.sqrt(1 - z * z), pts = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = (i / 40) * (HUD_MS / 1000);
+    pts.push(i === 40 ? 1 : Math.round((1 - Math.exp(-z * w0 * t) * (Math.cos(wd * t) + (z * w0 / wd) * Math.sin(wd * t))) * 1000) / 1000);
+  }
+  return 'linear(' + pts.join(', ') + ')';
+})();
+const HUD_ICONS = {
+  mic: '<svg viewBox="0 0 256 256" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M128 176a48.05 48.05 0 0 0 48-48V64a48 48 0 0 0-96 0v64a48.05 48.05 0 0 0 48 48Zm80-48a8 8 0 0 0-16 0 64 64 0 0 1-128 0 8 8 0 0 0-16 0 80.11 80.11 0 0 0 72 79.6V232a8 8 0 0 0 16 0v-24.4A80.11 80.11 0 0 0 208 128Z"/></svg>',
+  muted: '<svg viewBox="0 0 256 256" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M213.92 210.62 51.92 34.62a8 8 0 1 0-11.84 10.76L80 88.8V128a48 48 0 0 0 76.78 38.4l9.64 10.6A63.87 63.87 0 0 1 64 128a8 8 0 0 0-16 0 80.11 80.11 0 0 0 72 79.6V232a8 8 0 0 0 16 0v-24.4a79.6 79.6 0 0 0 38.52-15.24l32.56 35.82a8 8 0 1 0 11.84-10.76ZM176 128V64a48 48 0 0 0-93.5-15.2l93.46 102.8A48.13 48.13 0 0 0 176 128Zm32 0a8 8 0 0 1 16 0 79.7 79.7 0 0 1-8.47 35.8 8 8 0 0 1-14.31-7.1A63.8 63.8 0 0 0 208 128Z"/></svg>'
+};
+let hudCur = null;   /* { sig, key, api } for the card on screen */
+
+function hudCalm() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+function hudOn() {
+  try {
+    const q = /[?&]huddle=([01])/.exec(location.search);
+    if (q) { if (q[1] === '1') localStorage.setItem(HUD_ON_KEY, '1'); else localStorage.removeItem(HUD_ON_KEY); }
+    return localStorage.getItem(HUD_ON_KEY) === '1';
+  } catch (e) { return false; }
+}
+function hudOrb(p) {
+  const hue = p.color || RING_COLORS[[...p.name].reduce((s, c) => s + c.charCodeAt(0), 0) % RING_COLORS.length];
+  return 'radial-gradient(circle at 30% 25%, rgba(255,255,255,.32), transparent 62%), ' + hue;
+}
+/* opts: title, others [{name, color}], you {name, color}, joined, onJoin, onLeave */
+function hudMake(root, opts) {
+  const others = opts.others, you = opts.you;
+  let joined = !!opts.joined, muted = false;
+  const nodes = {};
+  root.classList.add('hdl');
+  root.innerHTML = '<div class="hdl-head"><span class="hdl-title"></span></div><div class="hdl-room"></div><div class="hdl-keys"></div><span class="hdl-sr" role="status"></span>';
+  root.querySelector('.hdl-title').textContent = opts.title;
+  const room = root.querySelector('.hdl-room'), keys = root.querySelector('.hdl-keys'), sr = root.querySelector('.hdl-sr');
+  const person = p => {
+    const d = document.createElement('div');
+    d.className = 'hdl-person';
+    d.innerHTML = '<span class="hdl-orb"><b></b></span><span class="hdl-name"></span>';
+    const orb = d.firstChild;
+    orb.style.background = hudOrb(p);
+    orb.firstChild.textContent = String(p.name).trim().charAt(0).toUpperCase() || '?';
+    d.lastChild.textContent = p.name;
+    return d;
+  };
+  const rects = () => { const r = {}; Object.keys(nodes).forEach(k => { r[k] = nodes[k].getBoundingClientRect(); }); return r; };
+  const add = (p, pop) => {
+    const d = person(p);
+    nodes[p.name] = d;
+    room.append(d);
+    if (pop && !hudCalm()) d.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)' }], { duration: HUD_MS, easing: HUD_EASE });
+  };
+  const drop = (name, shrink) => {
+    const d = nodes[name];
+    if (!d) return;
+    delete nodes[name];
+    if (!shrink || hudCalm()) { d.remove(); return; }
+    /* lift it out where it stands so the others close up at once */
+    const rr = d.getBoundingClientRect(), pr = room.getBoundingClientRect();
+    d.style.cssText = 'position:absolute;pointer-events:none;left:' + (rr.left - pr.left) + 'px;top:' + (rr.top - pr.top) + 'px;width:' + rr.width + 'px';
+    d.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.4)' }], { duration: 160, easing: 'ease-out', fill: 'forwards' }).onfinish = () => d.remove();
+  };
+  const flip = fn => {
+    const before = rects();
+    fn();
+    if (hudCalm()) return;
+    Object.keys(nodes).forEach(k => {
+      const was = before[k];
+      if (!was) return;
+      const now = nodes[k].getBoundingClientRect(), dx = was.left - now.left, dy = was.top - now.top;
+      if (dx || dy) nodes[k].animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }], { duration: HUD_MS, easing: HUD_EASE });
+    });
+  };
+  const paintKeys = () => {
+    keys.innerHTML = '';
+    const btn = (cls, html, label) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'hdl-go ' + cls; b.innerHTML = '<span>' + html + '</span>';
+      if (label) b.setAttribute('aria-label', label);
+      keys.append(b);
+      return b;
+    };
+    if (joined) {
+      const m = btn('hdl-mute', muted ? HUD_ICONS.muted : HUD_ICONS.mic, muted ? 'Unmute' : 'Mute');
+      m.setAttribute('aria-pressed', String(muted));
+      if (muted) m.dataset.muted = '';
+      m.onclick = () => api.mute(!muted);
+    }
+    const go = btn('', joined ? 'Leave' : 'Join huddle');
+    if (joined) go.dataset.in = '';
+    go.onclick = () => { if (joined) api.leave(); else api.join(); };
+    root.toggleAttribute('data-live', joined);
+  };
+  const api = {
+    join() {
+      if (joined) return;
+      joined = true;
+      flip(() => { add(you, true); paintKeys(); });
+      sr.textContent = 'You joined the huddle';
+      if (opts.onJoin) opts.onJoin();
+    },
+    leave() {
+      if (!joined) return;
+      joined = false; muted = false;
+      flip(() => { drop(you.name, true); paintKeys(); });
+      sr.textContent = 'You left the huddle';
+      if (opts.onLeave) opts.onLeave();
+    },
+    mute(on) {
+      if (!joined) return;
+      muted = !!on;
+      const d = nodes[you.name];
+      if (d) d.toggleAttribute('data-muted', muted);
+      paintKeys();
+      /* a look only for now: the call's own Mute is on the call screen */
+    },
+    /* the call started or ended somewhere else: show it with no show */
+    sync(on) {
+      if (on === joined) return;
+      joined = on; muted = false;
+      if (on) add(you, false); else drop(you.name, false);
+      paintKeys();
+    },
+    get joined() { return joined; }
+  };
+  others.forEach(p => add(p, false));
+  if (joined) add(you, false);
+  paintKeys();
+  return api;
+}
+function hudRender() {
+  const box = $('huddleBox');
+  if (!box) return;
+  const g = hudOn() ? groupsLoad().sort((a, b) => (b.usedAt || 0) - (a.usedAt || 0))[0] : null;
+  if (!g) { box.hidden = true; if (hudCur) { box.innerHTML = ''; hudCur = null; } return; }
+  const h = houseLoad();
+  const inCall = !!(h && h.key === g.key && (house || channelUp));
+  const fr = g.kind === 'friend';
+  const others = houseOthers(g)
+    .sort((a, b) => ((g.members[b] && g.members[b].seen) || 0) - ((g.members[a] && g.members[a].seen) || 0))
+    .slice(0, 3)
+    .map(id => ({ name: (g.members[id] && g.members[id].name) || 'Friend', color: RING_COLORS[[...id].reduce((s, c) => s + c.charCodeAt(0), 0) % RING_COLORS.length] }));
+  const title = fr ? friendName(g) : (g.name || 'Group');
+  const sig = g.key + '|' + title + '|' + others.map(o => o.name).join(',');
+  box.hidden = false;
+  if (hudCur && hudCur.sig === sig) { hudCur.api.sync(inCall); return; }
+  hudCur = { sig, key: g.key, api: hudMake(box, {
+    title, others, joined: inCall,
+    you: { name: 'You', color: 'var(--orange)' },
+    /* let the pop-in be seen, then link up as a tap on the group would */
+    onJoin: () => setTimeout(() => { if (hudCur && hudCur.api.joined) groupUse(g.key); }, 520),
+    onLeave: () => { if (house || channelUp || pc) hangUp(); }
+  }) };
+}
+/* huddle:end */
 
 /* Make a household, or join one from its invite. */
 function openHouseSheet(joinKey, from) {

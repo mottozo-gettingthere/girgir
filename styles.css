@@ -649,6 +649,9 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
   max-height: 86vh; overflow-y: auto;
   box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.55);
 }
+/* A button straight inside a sheet is a button, not a filler: .btn carries
+   flex: 1 1 140px for rows, which stretched it ~140px tall in this column. */
+.sheet-card > .btn { flex: none; }
 
 .sheet-head { display: flex; align-items: center; justify-content: space-between; }
 
