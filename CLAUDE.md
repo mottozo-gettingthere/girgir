@@ -54,6 +54,17 @@ Worker's secrets, or the session's secure credential form.
   - Going back: the arrow at the top left (`#btnBack`) and Android's back
     button (through `native.js` to `window.girgirBack`), never a Back
     button at the bottom of a long page.
+  - Corners follow their frame (owner, 5 December): a button, chip or
+    key inside a rounded bar, card or sheet takes the frame's radius minus
+    its gap to the frame, with a 6px floor, long buttons included. Set
+    `--frame-r` and `--frame-inset` (padding + border) on the frame and use
+    `max(calc(var(--frame-r) - var(--frame-inset)), var(--r-inner-min))`
+    on what sits inside it, so the two always move together (the call bar's
+    TALK key, the Offline mode card's button and the simple Loop card's
+    chips already do). Circles and pills that are meant to be round stay
+    round. Radii elsewhere sit on a 2px grid, font sizes on the `--fs-9`
+    to `--fs-30` scale, accents on the colour tokens (`--mint`, `--violet`,
+    `--amber`, `--orange`, `--rose`, `--sky`, `--sun`, `--deep`).
 - Testing is with family for now; monetizing comes later (Play Store,
   TestFlight, a private repository). Keep the app ID `app.girgir` unless
   they decide otherwise before the Play Store.
