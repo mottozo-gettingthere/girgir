@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 56;
+const APP_VERSION = 57;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -11595,7 +11595,7 @@ function loopTick() {
       for (let k = k0; k <= k1; k++) {
         const base = loopT0 + k * L;
         if (loopS.run) for (const l of loopS.layers) {
-          const ln = loopLn(l), reps = Math.max(1, loopBeats() / ln | 0);
+          const ln = loopLn(l), reps = 1;
           for (let q = 0; q < reps; q++) {
             const lb = base + q * ln * B;
             if (l.vh) { if (lb >= from && lb < until) musPlaySnd(l.vh, lb); continue; }
@@ -12278,7 +12278,7 @@ function loopPaint() {
     const tr = musEl('div', 'lp-tr');
     if (l.vh || (recl && voice)) { const w = musEl('span', 'lp-wave'); w.style.color = lk.c; tr.append(w); }
     /* A 2-bar layer in a 4-bar loop shows its second time fainter. */
-    const LB = loopBeats(), lnb = loopLn(l), reps = Math.max(1, LB / lnb | 0);
+    const LB = loopBeats(), lnb = loopLn(l), reps = 1;
     for (let q = 0; q < reps; q++) (l.ev || []).forEach(e => { const d = musEl('span', 'lp-dot' + (q ? ' rep' : '')); d.style.left = ((q * lnb + e.b) / LB * 100).toFixed(2) + '%'; d.style.background = loopSrcLook(e.s).c; tr.append(d); });
     const x = musEl('button', 'lp-lx', '✕');
     x.type = 'button';
@@ -12320,8 +12320,8 @@ function loopMixWhy(a, b, join) {
   }
   return loopMixEv(a, b, join).length > LOOP_EV_MAX ? 'Too many notes for one layer' : '';
 }
-/* The notes of the joined or mixed layer (a 2-bar layer mixed into a 4-bar
-   one plays twice, as it did); the same sound at the same moment once. */
+/* The notes of the joined or mixed layer (a 2-bar layer stays in bars 1-2 of a
+   4-bar one); the same sound at the same moment once. */
 function loopMixEv(a, b, join) {
   const n = join ? 16 : Math.max(loopLn(a), loopLn(b)), ev = [], seen = new Set();
   const add = (l, from, to) => {
@@ -12333,7 +12333,7 @@ function loopMixEv(a, b, join) {
       ev.push({ b: bb, s: Object.assign({}, e.s) });
     }
   };
-  if (join) { add(a, 0, 8); add(b, 8, 16); } else { add(a, 0, n); add(b, 0, n); }
+  if (join) { add(a, 0, 8); add(b, 8, 16); } else { add(a, 0, loopLn(a)); add(b, 0, loopLn(b)); }
   return ev.sort((x, y) => x.b - y.b);
 }
 /* A sung layer as it plays, at MUS_RATE, cut at `beats` of the tempo now
@@ -12360,7 +12360,7 @@ function loopMixBuild(a, b, join) {
     for (let q = from; q < to; q += ln) { const s0 = Math.round(q * B * MUS_RATE); for (let i = 0; i < d.length && s0 + i < len; i++) out[s0 + i] += d[i]; }
     return true;
   };
-  if (!(join ? put(a, 0, 8) && put(b, 8, 16) : put(a, 0, n) && put(b, 0, n))) return { why: 'A sung layer has not arrived yet' };
+  if (!(join ? put(a, 0, 8) && put(b, 8, 16) : put(a, 0, loopLn(a)) && put(b, 0, loopLn(b)))) return { why: 'A sung layer has not arrived yet' };
   let pk = 0;
   for (let i = 0; i < len; i++) { const v = Math.abs(out[i]); if (v > pk) pk = v; }
   if (pk > 0.85) { const g = 0.85 / pk; for (let i = 0; i < len; i++) out[i] *= g; }

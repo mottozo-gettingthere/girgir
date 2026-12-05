@@ -1055,6 +1055,8 @@ Rules between them:
     phones, "Bob kept your Beep ❤️" on Ann's), the card inside the Music
     area with its buttons in view at 412, 360 and 320 wide. `three.mjs`,
     `two.mjs` and the No internet page still pass.
+- **Released 1.10 / 0.57 (5 December): Music only** (2-bar layers play once, bars 3-4 empty). The engraved call bar, Settings in tabs and Vibration Off (working branch `ccr-32eee641-m96r46`, beta only) are NOT in it yet; next version 1.11 / 0.58.
+- **Bars 3-4 stay empty (owner, 5 December):** a 2-bar layer in a 4-bar loop plays once, in bars 1-2 (`reps = 1` in `loopTick` and the lane drawing; Mix and its sung version add each layer once). Older notes saying it plays twice are out of date.
 - **Music, the owner's third answers (3 December; not released yet).**
   The owner: Join keeps its "can't be undone" question; the bell's timings
   stay (5 min alone, 2 under the battery saver, 2 min off screen); the pop
