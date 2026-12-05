@@ -133,7 +133,7 @@ Rules between them:
   Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
   run the name-clash check (Lessons), merge into main with `--no-ff`, push,
   then check `/releases/latest` and the live `version.json` files. Next
-  version: 1.11 / 0.58. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
+  version: 1.12 / 0.59. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
   gets the lower build number and beta phones move on to the release.
   The local working branch can lack a merge commit made on GitHub: fetch,
   then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
@@ -1084,6 +1084,8 @@ Rules between them:
     phones, "Bob kept your Beep ❤️" on Ann's), the card inside the Music
     area with its buttons in view at 412, 360 and 320 wide. `three.mjs`,
     `two.mjs` and the No internet page still pass.
+- **Released 1.10 / 0.57 (5 December): Music only** (2-bar layers play once, bars 3-4 empty). The engraved call bar, Settings in tabs and Vibration Off (working branch `ccr-32eee641-m96r46`, beta only) are NOT in it yet; next version 1.11 / 0.58.
+- **Bars 3-4 stay empty (owner, 5 December):** a 2-bar layer in a 4-bar loop plays once, in bars 1-2 (`reps = 1` in `loopTick` and the lane drawing; Mix and its sung version add each layer once). Older notes saying it plays twice are out of date.
 - **Music, the owner's third answers (3 December; not released yet).**
   The owner: Join keeps its "can't be undone" question; the bell's timings
   stay (5 min alone, 2 under the battery saver, 2 min off screen); the pop
@@ -1267,12 +1269,12 @@ Rules between them:
   a call, a saved signature falls back to Glow, the choice kept by the No
   internet page, no overflow at 412 and 360. Not yet: a ring on a real phone
   (a beta), the caller hearing a ringback, more tones.
-- **Version now 1.10 / 0.57** (`APP_VERSION` 110 / 57, `version.json`,
-  caches `girgir-v110` / `girgir5g-v57`): 1.10 = the engraved call bar and
-  the dial as one instrument (collar, groove, gems, lens; looks only),
-  Settings in six tabs, and Vibration Off silencing every buzz (all
-  unseen on a phone: masks, `color-mix` and conic gradients in the Android
-  WebView). 1.09 = Music pads record from a real
+- **Version now 1.11 / 0.58** (`APP_VERSION` 111 / 58, `version.json`,
+  caches `girgir-v111` / `girgir5g-v58`): 1.11 = the engraved call bar and
+  the dial as one instrument, Settings in six tabs, Vibration Off silencing
+  every buzz (looks and a setting; unseen on a phone: masks, `color-mix` and
+  conic gradients in the Android WebView). 1.10 = a 2-bar layer plays once
+  in a 4-bar loop (bars 3-4 stay empty). 1.09 = Music pads record from a real
   microphone when the new voice engine is on (`window.girgirRealMic` in
   `native-voice.js`; the page's microphone is a silent stand-in there), the
   No internet page keeps the text photos (`girgir-dmfiles`), and after an
