@@ -1338,6 +1338,10 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 .mood-chips { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .mood-chips .chip { min-width: 0; padding: 8px 0; font-size: 22px; line-height: 1; }
 .your-circle { width: 100%; flex: none; margin: 2px 0 6px; font-family: var(--sans); }
+/* Five ping sounds: 3 + 2 filling the width, not four and a stray fifth. */
+#toneChips { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#toneChips .chip { grid-column: span 2; min-width: 0; }
+#toneChips .chip:nth-last-child(-n+2):nth-child(n+4) { grid-column: span 3; }
 
 /* Songs and the little question cards. */
 .songs { display: flex; flex-direction: column; gap: 6px; }
