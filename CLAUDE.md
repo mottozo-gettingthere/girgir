@@ -122,7 +122,7 @@ Rules between them:
   Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
   run the name-clash check (Lessons), merge into main with `--no-ff`, push,
   then check `/releases/latest` and the live `version.json` files. Next
-  version: 1.10 / 0.57. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
+  version: 1.11 / 0.58. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
   gets the lower build number and beta phones move on to the release.
   The local working branch can lack a merge commit made on GitHub: fetch,
   then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
@@ -1238,8 +1238,12 @@ Rules between them:
   a call, a saved signature falls back to Glow, the choice kept by the No
   internet page, no overflow at 412 and 360. Not yet: a ring on a real phone
   (a beta), the caller hearing a ringback, more tones.
-- **Version now 1.09 / 0.56** (`APP_VERSION` 109 / 56, `version.json`,
-  caches `girgir-v109` / `girgir5g-v56`): 1.09 = Music pads record from a real
+- **Version now 1.10 / 0.57** (`APP_VERSION` 110 / 57, `version.json`,
+  caches `girgir-v110` / `girgir5g-v57`): 1.10 = the engraved call bar and
+  the dial as one instrument (collar, groove, gems, lens; looks only),
+  Settings in six tabs, and Vibration Off silencing every buzz (all
+  unseen on a phone: masks, `color-mix` and conic gradients in the Android
+  WebView). 1.09 = Music pads record from a real
   microphone when the new voice engine is on (`window.girgirRealMic` in
   `native-voice.js`; the page's microphone is a silent stand-in there), the
   No internet page keeps the text photos (`girgir-dmfiles`), and after an
