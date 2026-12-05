@@ -2430,7 +2430,15 @@ body[data-view="setup"], body:not([data-view]) { grid-template-rows: minmax(0, 1
 #viewSetup .tools { flex: none; }
 #viewSetup .tools .tool { min-width: 0; }
 #viewSetup .ver-foot { margin-top: 0; flex: none; }
-#viewSetup .backup { flex: none; }
+#viewSetup .backup { flex: none; gap: 10px; padding: 8px 8px 8px 14px; }
+/* A secondary offer, so one slim row: icon, title, a compact button. The line
+   that explains it stays for screen readers but not on screen (it used to
+   wrap to six lines at 320px wide). "No internet" keeps its line: that is the
+   advice for the moment it shows. */
+#viewSetup .backup .backup-btn { min-height: 44px; height: 44px; padding: 0 16px; }
+#viewSetup .backup[data-state="install"] .backup-sub {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
 #viewSetup .mswitch .msw { height: 84px; }
 #viewSetup .btn-row .btn { height: 64px; min-height: 64px; }
 @media (max-height: 640px) {
