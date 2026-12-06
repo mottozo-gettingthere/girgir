@@ -64,7 +64,9 @@ Worker's secrets, or the session's secure credential form.
     chips already do). Circles and pills that are meant to be round stay
     round. Radii elsewhere sit on a 2px grid, font sizes on the `--fs-9`
     to `--fs-30` scale, accents on the colour tokens (`--mint`, `--violet`,
-    `--amber`, `--orange`, `--rose`, `--sky`, `--sun`, `--deep`).
+    `--amber`, `--orange`, `--rose`, `--sky`, `--sun`, `--deep`, `--white`, `--black`, plus the surface and text tokens `--bg`, `--panel`,
+    `--panel-2`, `--line`, `--fg`, `--muted`, `--dim`). New colours that are
+    within a few RGB steps of one of these use the token, not a new hex.)
 - Testing is with family for now; monetizing comes later (Play Store,
   TestFlight, a private repository). Keep the app ID `app.girgir` unless
   they decide otherwise before the Play Store.

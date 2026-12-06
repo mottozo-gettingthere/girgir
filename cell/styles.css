@@ -49,6 +49,8 @@
   --sky: #6aa8ff;
   --sun: #ffd98a;
   --deep: #0d1417;
+  --white: #fff;
+  --black: #000;
   /* Type scale. Anything not on it is a mistake; 34px and up are display sizes. */
   --fs-9: 9px;
   --fs-10: 10px;
@@ -199,7 +201,7 @@ body {
 /* ---------- QR + camera ---------- */
 
 .qr-wrap {
-  background: #fff; border-radius: 12px; padding: 12px;
+  background: var(--white); border-radius: 12px; padding: 12px;
   display: flex; justify-content: center;
 }
 #qrCanvas { width: 100%; max-width: 360px; height: auto; display: block; image-rendering: pixelated; }
@@ -207,7 +209,7 @@ body {
 .cam-wrap {
   position: relative; width: 100%; aspect-ratio: 1 / 1; max-width: 400px;
   margin-inline: auto; border-radius: 12px; overflow: hidden;
-  background: #000; border: 1px solid var(--line);
+  background: var(--black); border: 1px solid var(--line);
 }
 #cam { width: 100%; height: 100%; object-fit: cover; display: block; }
 .reticle {
@@ -820,7 +822,7 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 
 .watch-cam {
   flex: none; width: 64px; height: 64px; border-radius: 8px;
-  overflow: hidden; background: #000; border: 1px solid var(--line);
+  overflow: hidden; background: var(--black); border: 1px solid var(--line);
   position: relative;
 }
 
@@ -1026,7 +1028,7 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 .pp-face, .pp-ring { width: var(--sz); height: var(--sz); border-radius: 50%; }
 .pp-face {
   position: relative; z-index: 1; display: grid; place-items: center;
-  background: var(--c); color: #0a0e10;
+  background: var(--c); color: var(--bg);
   font-family: var(--sans); font-size: calc(var(--sz) * 0.42); font-weight: 700; line-height: 1;
   opacity: 0.78; transition: opacity .2s ease;
 }
