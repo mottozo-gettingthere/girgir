@@ -2981,6 +2981,13 @@ function fusenBody(id, again) {
     const r = row();
     chip(micOff ? '\u{1F507} Mic off: turn on' : '\u{1F399}\u{FE0F} Mic on', !micOff, () => { const b = $('btnMicOff'); if (b) b.click(); again(); }, r);
     chip('\u{1F9EA} Test', false, () => { close(); const b = $('btnMicTest'); if (b) b.click(); }, r);
+    chip(hearOn ? '\u{1F3A7} Stop hearing me' : '\u{1F3A7} Hear myself', hearOn, () => { (hearOn ? hearStop() : hearStart()).then(again); }, r);
+    if (hearOn) {
+      const n = document.createElement('div');
+      n.className = 'fz-note hear-meter';
+      n.textContent = 'You hear yourself live. Use headphones. It stops in a minute.';
+      box.append(n);
+    }
     sub('SOUND FX');
     if (fxBlock && voice !== 'off') {
       const n = document.createElement('div');
@@ -8426,6 +8433,80 @@ function spkTest() {
 }
 if ($('btnMicTest')) $('btnMicTest').onclick = () => micTest();
 if ($('btnSpkTest')) $('btnSpkTest').onclick = () => spkTest();
+
+/* Hear myself (owner, 10 December): try a voice effect alone, live, with no
+   one else in the call. The microphone goes through the chosen voice to this
+   phone's speaker and stops by itself after a minute, when Girgir leaves the
+   screen, or on a tap. It holds the microphone like the mic test does
+   (micTesting), so the one-microphone rule still stands. Use headphones. */
+var hearOn = false, hear = null;
+const HEAR_MS = 60000;
+function hearBuild() {
+  if (!hear) return;
+  const ctx = hear.ctx;
+  if (hear.built) { hear.built.nodes.forEach(n => { try { if (n.stop) n.stop(); } catch (e) {} try { n.disconnect(); } catch (e) {} }); hear.built = null; }
+  try { hear.g.disconnect(); } catch (e) {}
+  let tail = hear.g;
+  if (voice !== 'off' && !micDirect) {
+    try { hear.built = buildVoice(ctx, voice); if (hear.built) { hear.g.connect(hear.built.input); tail = hear.built.output; } } catch (e) { hear.built = null; }
+  }
+  tail.connect(hear.an);
+  tail.connect(hear.out);
+  hear.key = voice + '|' + (typeof voiceAmt === 'function' ? voiceAmt(voice) : '');
+}
+async function hearStop() {
+  if (!hearOn) return;
+  hearOn = false;
+  const h = hear; hear = null;
+  if (h) {
+    clearTimeout(h.timer); clearInterval(h.watch); cancelAnimationFrame(h.raf);
+    if (h.built) h.built.nodes.forEach(n => { try { if (n.stop) n.stop(); } catch (e) {} try { n.disconnect(); } catch (e) {} });
+    try { h.src.disconnect(); h.g.disconnect(); h.out.disconnect(); } catch (e) {}
+  }
+  micTesting = false;
+  document.body.classList.remove('hearing');
+  setTimeout(micPolicy, 0);
+  document.dispatchEvent(new CustomEvent('girgir:hear', { detail: { on: false } }));
+}
+async function hearStart() {
+  if (hearOn || micTesting) return;
+  micTesting = true;
+  try { await acquireMic(); } catch (e) { micTesting = false; toast(micBlockedText(), 4000); micPolicy(); return; }
+  const ctx = audio();
+  if (!ctx || !micRaw) { micTesting = false; micPolicy(); return; }
+  const g = ctx.createGain();
+  g.gain.value = micGain / 100;
+  const out = ctx.createGain();
+  out.gain.value = volumeWorks ? volume / 100 : 1;
+  out.connect(ctx.destination);
+  const an = ctx.createAnalyser();
+  an.fftSize = 512;
+  const src = ctx.createMediaStreamSource(micRaw);
+  src.connect(g);
+  hearOn = true;
+  hear = { ctx, g, out, an, src, built: null, key: '', raf: 0, timer: 0, watch: 0 };
+  hearBuild();
+  document.body.classList.add('hearing');
+  /* A change of voice or strength rebuilds the sound at once. */
+  hear.watch = setInterval(() => {
+    if (!hear) return;
+    if (hear.key !== voice + '|' + voiceAmt(voice)) hearBuild();
+    if (hear.g.gain.value !== micGain / 100) hear.g.gain.value = micGain / 100;
+  }, 250);
+  hear.timer = setTimeout(hearStop, HEAR_MS);
+  const buf = new Float32Array(an.fftSize);
+  const draw = () => {
+    if (!hear) return;
+    an.getFloatTimeDomainData(buf);
+    let peak = 0;
+    for (let i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i]));
+    document.body.style.setProperty('--hear', Math.min(1, peak * 1.6).toFixed(2));
+    hear.raf = requestAnimationFrame(draw);
+  };
+  draw();
+  document.dispatchEvent(new CustomEvent('girgir:hear', { detail: { on: true } }));
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) hearStop(); });
 
 /* Where sound comes out, in the Android app: Auto, the loudspeaker, the
    earpiece (like a phone call), Bluetooth or headphones, from Android's own

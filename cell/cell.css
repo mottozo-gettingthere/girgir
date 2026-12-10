@@ -4072,3 +4072,6 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 @media (max-width: 340px) {
   #viewSetup #btnCreate, #viewSetup #btnJoin { font-size: var(--fs-14); letter-spacing: 0; padding-inline: 6px; }
 }
+
+/* Hear myself: the note under the chips */
+.fz-note.hear-meter { margin-top: 8px; }

@@ -6,6 +6,7 @@ import android.content.pm.PackageInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.Window;
 import android.webkit.WebView;
 import java.io.File;
@@ -102,6 +103,15 @@ public class MainActivity extends BridgeActivity {
         File[] kids = f.listFiles();
         if (kids != null) for (File k : kids) deleteTree(k);
         try { f.delete(); } catch (Exception ignored) { }
+    }
+
+    /** Raise to ear must not mistake a finger on the screen for an ear. */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        int a = ev.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) AudioRoutePlugin.touch(true);
+        else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) AudioRoutePlugin.touch(false);
+        return super.dispatchTouchEvent(ev);
     }
 
     /** The talk button the person picked, while Girgir is on screen. */
