@@ -34,6 +34,14 @@ outside the lanes below, stop and ask the owner first.
 chat message or PR. Tokens go only into GitHub repository secrets, the
 Worker's secrets, or the session's secure credential form.
 
+**Shared library (owner, 13 December 2026).** Writing to `~/claude-commons/`
+on the owner's Mac is allowed and wanted: it is a local folder with no
+remote, shared by all the owner's projects. File reusable findings there
+with the `commons` skill and read it before UI, motion, security or legal
+work. It is not a repository Girgir may push to, and nothing Girgir-specific
+(names, tokens, Worker details) goes into it. Cloud sessions cannot reach
+the Mac; they note a finding in their PR for a Mac session to file.
+
 ## Working with the owner
 
 - Ask about five important questions inline at the end of a reply, about
