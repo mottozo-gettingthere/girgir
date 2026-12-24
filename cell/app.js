@@ -15714,6 +15714,7 @@ function callGoFree() {
 }
 function answerCall(key, id) {
   answerFree = callFree = true;
+  answeredRing = id || '';
   if (id) { ringSeen(id, true); lineSend(key, 'answer', id); }
   groupUse(key);
   callDir = 'in';
@@ -15887,13 +15888,25 @@ function ringInDone(v) {
 }
 /* A ring, cancel or ping for this phone, from Firebase (girgir:push, native.js)
    or the line. opened: Android's notification or ring screen was answered. */
+/* The caller gave up just as this phone answered: say so and close, not an
+   empty call to wait in. */
+const ringGone = new Set();   // rings the caller has taken back
+var answeredRing = '';        // the ring this phone answered last
+function ringHungUp(g) {
+  glog('call', 'they had hung up');
+  if (window.girgirCalls) window.girgirCalls.end('missed');
+  phoneSet('end', g.key, ringName(g) + ' hung up');
+  if (channelUp || house) hangUp();
+}
 async function takeWake(g, m) {
   const name = ringName(g), id = String(m.id || '');
   /* A home-screen shortcut (hold GirGir's icon): call them. */
   if (m.k === 'dial') { glog('call', 'shortcut'); callFriend(g.key); return; }
   const at = Number(m.at) || Date.now(), age = Date.now() - at;
   if (m.k === 'cancel') {
+    if (m.by === 'caller') ringGone.add(id);
     if (ringIn && ringIn.id === id) { ringInDone('gone'); return; }
+    if (m.by === 'caller' && id && answeredRing === id && phoneRung === g.key && !friendLinked(g.key)) { ringHungUp(g); return; }
     /* They declined this phone's call. */
     if (ringOut && ringOut.id === id && ringOut.key === g.key && g.kind === 'friend' && m.by !== 'caller') {
       ringOutEnd('declined');
@@ -15913,7 +15926,9 @@ async function takeWake(g, m) {
   if (m.opened && age <= RING_MS + RING_LATE_MS) {
     glog('call', 'in answered (ring screen)');
     if (ringIn) { const o = ringIn; ringIn = null; clearTimeout(o.timer); o.stop(); }
-    if (!friendLinked(g.key)) answerCall(g.key, id);
+    if (friendLinked(g.key)) return;
+    if (ringGone.has(id)) ringHungUp(g);
+    else answerCall(g.key, id);
     return;
   }
   if (age > RING_MS) { ringMissed(g, id, at); return; }

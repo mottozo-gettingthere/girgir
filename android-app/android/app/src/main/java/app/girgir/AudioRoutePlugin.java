@@ -378,10 +378,12 @@ public class AudioRoutePlugin extends Plugin {
                 if (d == null) { backToAuto(); return; }
                 ensureMode();
                 am.setCommunicationDevice(d);
+                CallLink.route(want);
                 touched = true;
             } else if ("speaker".equals(want) || "earpiece".equals(want)) {
                 ensureMode();
                 am.setSpeakerphoneOn("speaker".equals(want));
+                CallLink.route(want);
                 touched = true;
             }
         } catch (Exception ignored) { }
@@ -405,10 +407,12 @@ public class AudioRoutePlugin extends Plugin {
         if (!touched) return;
         try {
             if (Build.VERSION.SDK_INT >= 31) {
-                AudioDeviceInfo d = find("bluetooth");
-                if (d == null) d = find("wired");
-                if (d == null) d = find("usb");
-                if (d == null) d = find("speaker");
+                AudioDeviceInfo d = null;
+                for (String k : new String[] { "bluetooth", "wired", "usb", "speaker" }) {
+                    if ((d = find(k)) == null) continue;
+                    CallLink.route(k);
+                    break;
+                }
                 if (d != null) am.setCommunicationDevice(d); else am.clearCommunicationDevice();
             } else {
                 am.setSpeakerphoneOn(true);
