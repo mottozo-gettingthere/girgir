@@ -1928,31 +1928,151 @@ function voicePriority(pcx) {
    back by itself when things are good again. Checked every 4 s in a call;
    two bad checks to pause, three good ones to resume, so it never flickers. */
 var fxBlock = '', fxBad = 0, fxGood = 0, fxTick = 0;
-const fxLoss = new WeakMap();
 async function fxLinkWeak() {
-  const pcs = [];
-  if (typeof pc !== 'undefined' && pc) pcs.push(pc);
-  if (typeof extras !== 'undefined') extras.forEach(x => { if (x.pc) pcs.push(x.pc); });
-  let weak = false;
-  for (const p of pcs) {
-    try {
-      const rep = await p.getStats();
-      let rtt = null, lost = null, recv = null;
-      rep.forEach(r => {
-        if (r.type === 'candidate-pair' && r.state === 'succeeded' && (r.nominated || r.selected) && typeof r.currentRoundTripTime === 'number') rtt = r.currentRoundTripTime * 1000;
-        if (r.type === 'inbound-rtp' && r.kind === 'audio') { lost = r.packetsLost; recv = r.packetsReceived; }
-      });
-      let loss = 0;
-      const last = fxLoss.get(p);
-      if (lost != null && recv != null) {
-        if (last) { const dL = Math.max(0, lost - last.l), dR = Math.max(0, recv - last.r); if (dL + dR > 50) loss = dL / (dL + dR); }
-        fxLoss.set(p, { l: lost, r: recv });
-      }
-      if ((rtt != null && rtt > 300) || loss > 0.08) weak = true;
-    } catch (e) { /* closed */ }
-  }
-  return weak;
+  const ps = callPcs();
+  await Promise.all(ps.map(linkSample));
+  linkTell(ps);
+  return ps.some(p => { const q = linkQ.get(p); return q && ((q.rtt != null && q.rtt > 300) || q.in > 0.08); });
 }
+
+/* ----- Call quality (24 December) -----
+   Every 4 s each link is measured: the round trip, how much of their sound
+   is lost on the way here (in) and of ours on the way there (out, from the
+   other phone's own reports). Four things follow from it:
+   - theirs gets lost: this phone asks for it twice (Opus RED: a lost packet's
+     sound arrives with the next one), by putting RED first in its own
+     description (askTwice; friends and groups). Setting the codec on the
+     sender is accepted by Chrome and does nothing, and a lower rate alone
+     only made losses worse. Measured at 12% lost: 7.9% of the sound made up
+     before, about 1% after. The usual limit then covers both copies;
+   - the link is slow or choking: ours goes down to 16 kbps, once. Good for
+     12 s: back to normal. Each link on its own, never above what Data saver
+     or Long range allow;
+   - weak for 8 s (at once when it is bad): "Weak signal" on the call screen,
+     with whose side it is. A phone on a weak link times its own way to the
+     meeting point; only the phone that finds it slow says "mine" (sig);
+   - one line a minute in the log, and one for the whole call at its end. */
+const linkQ = new Map();
+let sigWeak = false, sigMine = false, sigProbing = false, sigSaid = 0, qLogAt = 0;
+const sigPeers = {};
+function callPcs() {
+  return (pc ? [pc] : []).concat(extras.map(x => x.pc)).filter(p => p && p.connectionState !== 'closed');
+}
+async function linkSample(p) {
+  if (p.connectionState !== 'connected') return;
+  let q = linkQ.get(p);
+  if (!q) linkQ.set(p, q = { rtt: null, in: 0, out: 0, l: null, r: null, good: 0, bad: 0, weak: false, bps: 0, n: 0, sumRtt: 0, sumIn: 0, sumOut: 0, maxIn: 0, weakN: 0, route: '' });
+  try {
+    const rep = await p.getStats();
+    let rtt = null, lost = null, recv = null, out = null, lc = null, rc = null;
+    rep.forEach(r => {
+      if (r.type === 'candidate-pair' && r.state === 'succeeded' && (r.nominated || r.selected)) {
+        if (typeof r.currentRoundTripTime === 'number') rtt = r.currentRoundTripTime * 1000;
+        lc = rep.get && rep.get(r.localCandidateId); rc = rep.get && rep.get(r.remoteCandidateId);
+      }
+      if (r.type === 'inbound-rtp' && r.kind === 'audio') { lost = r.packetsLost; recv = r.packetsReceived; }
+      if (r.type === 'remote-inbound-rtp' && r.kind === 'audio' && typeof r.fractionLost === 'number') out = r.fractionLost;
+    });
+    if (rtt != null) q.rtt = rtt;
+    if (lc && rc) q.route = lc.candidateType === 'relay' || rc.candidateType === 'relay' ? 'relay' : 'direct';
+    /* Too few packets in a quiet moment say nothing: wait for more. */
+    if (lost != null && recv != null) {
+      if (q.l == null || lost + recv < q.l + q.r) { q.l = lost; q.r = recv; }
+      const dL = Math.max(0, lost - q.l), dR = Math.max(0, recv - q.r);
+      if (dL + dR > 40) { q.in = dL / (dL + dR); q.l = lost; q.r = recv; }
+    }
+    q.out = out == null ? 0 : out;
+    q.n++; q.sumRtt += q.rtt || 0; q.sumIn += q.in; q.sumOut += q.out; q.maxIn = Math.max(q.maxIn, q.in);
+    const loss = Math.max(q.in, q.out), slow = (q.rtt || 0) > 900 || (q.out > 0.1 && q.rtt > 500);
+    const bad = loss > 0.08 || (q.rtt || 0) > 600;
+    if (bad) { q.bad++; q.good = 0; } else { q.good++; if (q.good >= 2) q.bad = 0; }
+    if (q.bad >= 2 || loss > 0.2) q.weak = true;
+    else if (q.good >= 2) q.weak = false;
+    if (q.weak) q.weakN++;
+    if (slow) linkSend(p, 16000);
+    else if (q.good >= 3 || q.bps < 0) linkSend(p, 0);
+    if (slow || (q.good >= 3 && q.in < 0.01)) askTwice(p, false);
+    else if (q.in > 0.03) askTwice(p, true);
+  } catch (e) { /* closed */ }
+}
+/* What a link sends: the usual rate, or this lower one while it struggles. */
+function linkSend(p, bps) {
+  const q = linkQ.get(p);
+  if (!q || q.bps === bps) return;
+  q.bps = bps;
+  glog('quality', bps ? 'sending ' + bps / 1000 + ' kbps' : 'sending normally');
+  linkRate(p, p === pc ? audioSender() : p.getSenders().find(s => s.track && s.track.kind === 'audio'));
+}
+function askTwice(p, on) {
+  const x = extras.find(e => e.pc === p);
+  if (!x || !!x.twice === on || (on && longRange) || !house || !(house.open || house.lan) || p.signalingState !== 'stable' || Date.now() - (x.reAt || 0) < 8000) return;
+  if (!opusOnly(p, on)) return;
+  x.twice = on;
+  glog('quality', on ? 'their sound gets lost: asking for it twice' : 'asking for normal sound');
+  houseReroute(x, true);
+}
+async function linkRate(p, sender) {
+  if (!sender || !sender.getParameters) return;
+  const q = linkQ.get(p);
+  try {
+    const prm = sender.getParameters();
+    prm.encodings = (prm.encodings && prm.encodings.length) ? prm.encodings : [{}];
+    const e = prm.encodings[0];
+    e.maxBitrate = q && q.bps ? Math.min(q.bps, rangeBps()) : rangeBps();
+    await sender.setParameters(prm);
+  } catch (err) { if (q) q.bps = -1; /* asked again at the next check */ }
+}
+function linkTell(ps) {
+  [...linkQ.keys()].forEach(p => { if (!ps.includes(p)) { linkSum(linkQ.get(p)); linkQ.delete(p); } });
+  const weak = ps.some(p => { const q = linkQ.get(p); return q && q.weak; });
+  if (weak !== sigWeak) { sigWeak = weak; glog('quality', weak ? 'weak signal' : 'signal good again'); if (!weak) sigMineSet(false); }
+  if (weak) sigProbe();
+  if (Date.now() - qLogAt > 60000 && ps.length) {
+    qLogAt = Date.now();
+    ps.forEach(p => { const q = linkQ.get(p); if (q && q.n) glog('quality', linkLine(q.rtt, q.in, q.out) + ' \u00b7 ' + q.route + ' \u00b7 ' + (lastNet.gen || lastNet.kind || 'network unknown')); });
+  }
+}
+function linkLine(rtt, a, b) { return Math.round(rtt || 0) + ' ms \u00b7 lost here ' + (a * 100).toFixed(1) + '% \u00b7 lost there ' + (b * 100).toFixed(1) + '%'; }
+function linkSum(q) {
+  if (q && q.n > 1) glog('quality', 'whole link: ' + linkLine(q.sumRtt / q.n, q.sumIn / q.n, q.sumOut / q.n) + ' \u00b7 worst ' + Math.round(q.maxIn * 100) + '% \u00b7 weak ' + Math.round(q.weakN / q.n * 100) + '% of the time');
+}
+function sigMineSet(on) {
+  if (on === sigMine && !(on && Date.now() - sigSaid > 7000)) return;
+  sigMine = on;
+  sigSaid = Date.now();
+  sendAll({ t: 'sig', w: on ? 1 : 0 });
+}
+/* Is it this phone? The quickest of three trips to the meeting point: slow
+   or not at all means this phone's own connection. Straight over the same
+   Wi-Fi the internet says nothing, so nobody is named. */
+async function sigProbe() {
+  if (sigProbing || sameWifi || !RELAY_ENDPOINT || (house && house.via === 'wifi')) return;
+  sigProbing = true;
+  let best = Infinity;
+  for (let i = 0; i < 3; i++) {
+    const ab = new AbortController(), t0 = performance.now(), t = setTimeout(() => ab.abort(), 2500);
+    try { await fetch(RELAY_ENDPOINT, { mode: 'no-cors', cache: 'no-store', signal: ab.signal }); best = Math.min(best, performance.now() - t0); } catch (e) { /* too slow, or no way there */ }
+    clearTimeout(t);
+  }
+  sigProbing = false;
+  if (sigWeak && channelUp) sigMineSet(best > 600);
+}
+function sigIn(id, on, who) { if (on) sigPeers[id] = { at: Date.now(), who }; else delete sigPeers[id]; }
+/* For the call screen: '' when all is well. */
+function sigNote() {
+  if (!sigWeak) return '';
+  if (sigMine) return '\u{1F4F6} Weak signal on your side';
+  const them = Object.values(sigPeers).find(v => Date.now() - v.at < 20000);
+  return '\u{1F4F6} Weak signal' + (them ? ' on ' + them.who + '\u{2019}s side' : '');
+}
+document.addEventListener('girgir:channel', ev => {
+  if (!ev.detail || !ev.detail.up) linkQ.forEach(linkSum);
+  linkQ.clear();
+  sigWeak = sigMine = false;
+  qLogAt = Date.now();
+  Object.keys(sigPeers).forEach(k => delete sigPeers[k]);
+});
+
 /* Clear voice before low delay (owner, 1 December): on a weak link every
    incoming voice gets a deeper jitter buffer (about 0.2 s more delay, far
    fewer gaps and robotic patches); back to the normal buffer when the link is
@@ -2115,7 +2235,11 @@ function setVoice(id) {
      cut, the check heard silence and dropped the voices (Wi-Fi 0.81-0.88). */
   if (micTap) micGainNode.connect(micTap);
   micHead = head;
-  if (hub) hubWire();
+  /* The disconnect above also cut the way into the calls. With no effect the
+     head is the same node as before, so hubWire took it for still linked: any
+     rewiring (a weak link pausing the effects) silenced this phone for the
+     rest of the call (0.89 / 0.35 to 24 December). */
+  if (hub) { hub.headLinked = null; hubWire(); }
 }
 
 function cycleVoice() {
@@ -3686,7 +3810,7 @@ function prefSwitch(id, key, after) {
   };
 }
 prefSwitch('togData', 'girgir-datasaver', () => {
-  if (typeof pc !== 'undefined' && pc) capBitrate(rangeBps());
+  if (typeof pc !== 'undefined' && pc) capBitrate();
   if (typeof extras !== 'undefined') extras.forEach(x => { if (x.pc) extraBitrate(x); });
 });
 prefSwitch('togFullCall', 'girgir-full-call');
@@ -3920,6 +4044,7 @@ function wireChannel(channel) {
     else if (m.t === 'txt') takeText(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'prof') takeProfile(m, primaryCircleId(m));
+    else if (m.t === 'sig') sigIn('p', !!m.w, peerName || 'the other');
     else if ((m.t === 'frq' || m.t === 'fra' || m.t === 'frk' || m.t === 'grpgo') && typeof friendMsg === 'function') friendMsg(m, primaryCircleId(m));
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
@@ -4723,11 +4848,17 @@ function newPeer() {
 }
 
 /* Opus only: smaller SDP, and no chance of falling back to a narrowband codec. */
+function opusFirst(codecs) {
+  /* RED (each packet also carries the one before) only as a second choice:
+     put first while sound gets lost (askTwice). */
+  const opus = codecs.filter(c => /opus/i.test(c.mimeType));
+  return opus.length ? opus.concat(codecs.filter(c => /\/red$/i.test(c.mimeType))) : [];
+}
 function preferOpus() {
   try {
     const caps = RTCRtpSender.getCapabilities('audio');
     if (!caps) return;
-    const opus = caps.codecs.filter(c => /opus/i.test(c.mimeType));
+    const opus = opusFirst(caps.codecs);
     if (!opus.length) return;
     pc.getTransceivers().forEach(t => {
       const kind = (t.receiver && t.receiver.track && t.receiver.track.kind)
@@ -4757,32 +4888,30 @@ function rangeBps() { return longRange ? LONG_BPS : dataSaverOn() ? SAVER_BPS : 
 function setLongRange(on, tell) {
   longRange = on;
   ui.togRange.setAttribute('aria-pressed', String(on));
-  if (pc) capBitrate(rangeBps());
+  if (pc) capBitrate();
   extras.forEach(extraBitrate);
   if (tell) sendAll({ t: 'range', long: on });
 }
 
-async function capBitrate(bps) {
-  if (!pc) return;
+async function capBitrate() {
   /* The transceiver's sender, found even while the microphone is released
      and the sender has no track. */
-  const sender = audioSender();
-  if (!sender || !sender.getParameters) return;
-  try {
-    const p = sender.getParameters();
-    p.encodings = (p.encodings && p.encodings.length) ? p.encodings : [{}];
-    p.encodings[0].maxBitrate = bps;
-    await sender.setParameters(p);
-  } catch (e) { /* not supported here */ }
+  if (pc) await linkRate(pc, audioSender());
 }
 
+/* On a restart the state still reads 'complete' from the last time for a
+   moment, while the new description has no address in it yet. Taking that for
+   done sent an empty offer, and relinking never worked (24 December). */
+function addressesIn(p) {
+  return p.iceGatheringState === 'complete' && /a=candidate:/.test((p.localDescription || {}).sdp || '');
+}
 function gatheringDone(timeout = GATHER_MS) {
   /* Held here: Cancel can drop the connection while this waits. */
   const conn = pc;
-  if (!conn || conn.iceGatheringState === 'complete') return Promise.resolve();
+  if (!conn || addressesIn(conn)) return Promise.resolve();
   return new Promise(resolve => {
     const done = () => { clearTimeout(t); conn.removeEventListener('icegatheringstatechange', check); resolve(); };
-    const check = () => { if (conn.iceGatheringState === 'complete') done(); };
+    const check = () => { if (addressesIn(conn)) done(); };
     const t = setTimeout(done, timeout);
     conn.addEventListener('icegatheringstatechange', check);
   });
@@ -5822,7 +5951,7 @@ function goLive() {
   updateStatus();
   initVolume();
   initOutput();
-  capBitrate(rangeBps());
+  capBitrate();
   if (longRange) sendCtl({ t: 'range', long: true });
   requestWakeLock();
   initMediaSession();
@@ -6440,14 +6569,7 @@ function hubStop() {
 }
 
 function extraBitrate(x) {
-  const sender = x.pc.getSenders().find(s => s.track && s.track.kind === 'audio');
-  if (!sender || !sender.getParameters) return;
-  try {
-    const p = sender.getParameters();
-    p.encodings = (p.encodings && p.encodings.length) ? p.encodings : [{}];
-    p.encodings[0].maxBitrate = rangeBps();
-    sender.setParameters(p).catch(() => {});
-  } catch (e) { /* not supported here */ }
+  linkRate(x.pc, x.pc.getSenders().find(s => s.track && s.track.kind === 'audio'));
 }
 
 function syncExtrasOutput() {
@@ -6464,22 +6586,24 @@ function syncExtrasOutput() {
 /* ----- links to the extra phones ----- */
 
 function gathered(p, timeout = GATHER_MS) {
-  if (p.iceGatheringState === 'complete') return Promise.resolve();
+  if (addressesIn(p)) return Promise.resolve();
   return new Promise(resolve => {
     const finish = () => { clearTimeout(t); p.removeEventListener('icegatheringstatechange', check); resolve(); };
-    const check = () => { if (p.iceGatheringState === 'complete') finish(); };
+    const check = () => { if (addressesIn(p)) finish(); };
     const t = setTimeout(finish, timeout);
     p.addEventListener('icegatheringstatechange', check);
   });
 }
 
-function opusOnly(p) {
+function opusOnly(p, twice) {
   try {
     const caps = RTCRtpSender.getCapabilities('audio');
-    const opus = caps ? caps.codecs.filter(c => /opus/i.test(c.mimeType)) : [];
-    if (!opus.length) return;
-    p.getTransceivers().forEach(t => { if (t.setCodecPreferences) t.setCodecPreferences(opus); });
-  } catch (e) { /* not supported here */ }
+    const opus = caps ? opusFirst(caps.codecs) : [];
+    if (!opus.length || (twice && opus.length < 2)) return false;
+    if (twice) opus.reverse();
+    p.getTransceivers().forEach(t => { if (t.setCodecPreferences && t.receiver.track.kind === 'audio') t.setCodecPreferences(opus); });
+    return true;
+  } catch (e) { return false; /* not supported here */ }
 }
 
 function makeExtra(offerer) {
@@ -6560,6 +6684,7 @@ function wireExtra(x) {
     else if (m.t === 'txt') takeText(m, who);
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, who);
     else if (m.t === 'prof') takeProfile(m, 'x' + x.id);
+    else if (m.t === 'sig') sigIn('x' + x.id, !!m.w, who);
     else if ((m.t === 'frq' || m.t === 'fra' || m.t === 'frk' || m.t === 'grpgo') && typeof friendMsg === 'function') friendMsg(m, 'x' + x.id);
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
@@ -6620,13 +6745,14 @@ function extraState(x) {
     /* Usually the network moving under it. Try a restart over the data
        channel first; give up if nothing comes of it. */
     clearTimeout(x.dropTimer);
+    if (house && x.member) houseProbe();
     x.dropTimer = setTimeout(() => {
       if (x.pc.connectionState === 'connected') return;
       restartExtra(x);
       x.dropTimer = setTimeout(() => {
         if (x.pc.connectionState !== 'connected') dropExtra(x, 'dropped out');
       }, 10000);
-    }, 2000);
+    }, house ? 700 : 2000);
   } else if (s === 'failed') {
     if (x.joined) dropExtra(x, 'dropped out');
     else if (adding === x) { toast('Could not link to the new phone. Add a relay in settings, or try again.', 7000); cancelAdd(); }
@@ -6634,6 +6760,7 @@ function extraState(x) {
 }
 
 async function restartExtra(x) {
+  if (house && x.member && (house.open || house.lan)) { houseReroute(x); return; }
   if (!x.offerer || x.restarting || !x.dc || x.dc.readyState !== 'open') return;
   x.restarting = true;
   try {
@@ -8527,9 +8654,27 @@ function audioRoutePlugin() {
   const c = window.Capacitor;
   return c && c.isNativePlatform && c.isNativePlatform() && c.Plugins && c.Plugins.AudioRoute;
 }
+/* This call only; the choice in Sound stays as it was. '' = back to it. */
+let routeNow = null;
+function callRoute(kind) {
+  const AR = audioRoutePlugin();
+  if (AR && AR.callRoute) AR.callRoute({ kind }).then(renderRoutes).catch(() => {});
+}
+/* Is it coming out loud? Auto means the loudspeaker unless a headset is on. */
+function routeLoud() {
+  const c = routeNow && routeNow.chosen;
+  return c === 'speaker' || (c === 'auto' && !routeNow.devices.some(d => !/^(speaker|earpiece)$/.test(d.kind)));
+}
+if (audioRoutePlugin()) {
+  $('togCallEar').hidden = false;
+  prefSwitch('togCallEar', 'girgir-call-ear', on => { const AR = audioRoutePlugin(); if (AR.callEar) AR.callEar({ on }).catch(() => {}); });
+  /* The setting can come from an old phone (Move to a new phone): tell Android too. */
+  try { audioRoutePlugin().callEar({ on: prefGet('girgir-call-ear', '0') === '1' }).catch(() => {}); } catch (e) {}
+}
 function renderRoutes(st) {
   const box = $('outChips');
   if (!box || !st || !Array.isArray(st.devices)) return;
+  routeNow = st;
   box.hidden = false;
   if (ui.outRow) ui.outRow.hidden = true;
   box.innerHTML = '';
@@ -13753,7 +13898,7 @@ var SET_TAB = 'you';
    new switch can never vanish — it just lands in the last tab. */
 var SET_TABS = {
   you: ['nameBox', 'nameNote', 'btnYourCircle', 'togShowCall'],
-  sound: ['ringPref', 'tonePref', 'vibePref', 'prefNote', 'togHalf', 'togRoger'],
+  sound: ['togCallEar', 'ringPref', 'tonePref', 'vibePref', 'prefNote', 'togHalf', 'togRoger'],
   alerts: ['pttHead', 'togBubble', 'pttKeyRow', 'linksRow', 'togBeta'],
   data: ['togData', 'togRange', 'togSaver', 'togAwake', 'togReplay', 'togBg'],
   tools: ['togEar', 'togCarKeys', 'togFollow', 'togLefty', 'togFullCall',
@@ -14744,16 +14889,21 @@ function houseConnect() {
   catch (e) { houseRetry(hs); return; }
   hs.ws = ws;
   hs.open = false;
+  /* A socket opened on a network that is going away can hang for a minute. */
+  setTimeout(() => { if (house === hs && hs.ws === ws && !hs.open && ws.readyState === 0) { hs.ws = null; try { ws.close(); } catch (e) {} houseRetry(hs); } }, 6000);
   ws.onopen = () => {
     if (house !== hs || hs.ws !== ws) return;
     hs.open = true;
     hs.tries = 0;
     houseHere();
+    /* What was asked on the old socket never left: ask again. */
+    if (hs.moved) { hs.moved = false; extras.forEach(x => { if (x.joined) { x.reAt = 0; houseReroute(x); } }); }
     clearInterval(hs.pingTimer);
     hs.pingTimer = setInterval(() => { try { ws.send('ping'); } catch (e) {} }, 45000);
     updateHouseUi();
   };
   ws.onmessage = ev => {
+    hs.heard = Date.now();
     if (house === hs && hs.ws === ws && typeof ev.data === 'string' && ev.data !== 'pong') houseNote(ev.data);
   };
   ws.onclose = () => {
@@ -14835,6 +14985,13 @@ async function houseNote(raw) {
   }
   if (!fresh) return;
   if (n.t === 'offer') houseAnswer(from, n);
+  else if (n.t === 'move' || n.t === 'reoffer' || n.t === 'reanswer') {
+    const x = houseExtra(from);
+    if (!x || !x.joined || n.to_sess !== hs.sess || n.sess !== x.memberSess) return;
+    if (n.t === 'move') { if (x.offerer) houseReroute(x, !!n.same); }
+    else if (n.t === 'reoffer') houseRerouted(x, n);
+    else if (x.offerer && (n.gen | 0) === x.gen) x.pc.setRemoteDescription({ type: 'answer', sdp: localOnly(n.sdp) }).catch(() => {});
+  }
   else if (n.t === 'answer') {
     const x = houseExtra(from);
     if (x && x.offerer && x.mySess === hs.sess && n.to_sess === hs.sess && !x.answered) {
@@ -14913,7 +15070,99 @@ function houseLost(id) {
     if (!h) return;
     if (h.me < id) houseOffer(id, hs.seen[id]);
     else houseHere(id);
-  }, 3000);
+  }, 1000);
+}
+
+/* ----- the network changed under the call (24 December) -----
+   Waiting for the old way to be declared dead cost 10 to 20 seconds of
+   silence. Now the phone that moved goes straight back to the room on its
+   new network and asks for a new route on the same call (an ICE restart),
+   told through the room, since the call's own channel is what just broke. Of
+   each two phones the one that made the offer makes the new one; the other
+   asks for it ('move'). A phone from before this ignores the notes and links
+   again the old way. */
+let movedT = 0, netReal = '', netGone = false;
+function netSeen(kind) {
+  if (kind === 'none') { netGone = true; return; }
+  if (!kind) return;
+  const moved = !!netReal && (netGone || kind !== netReal);
+  netReal = kind;
+  netGone = false;
+  if (moved) netMoved('now on ' + kind);
+}
+function netMoved(why) {
+  clearTimeout(movedT);
+  movedT = setTimeout(() => {
+    if (!channelUp) return;
+    glog('link', 'network changed (' + why + '): new route');
+    if (house) houseMoved();
+    else if (pairLive() && pair.since) {
+      meetDetach(pair);
+      pair.idle = false;
+      meetNow();
+      attemptRecovery(true);
+    }
+  }, 300);
+}
+window.addEventListener('online', () => netMoved('back online'));
+/* A fresh socket: the old one hangs on the network that is gone. */
+function houseMoved() {
+  const hs = house;
+  if (!hs || hs.closed) return;
+  hs.addrs = {};
+  if (hs.lan) { houseHere(null, true); extras.forEach(x => { if (x.joined) houseReroute(x); }); }
+  if (hs.via === 'wifi') return;
+  const old = hs.ws;
+  hs.ws = null;
+  hs.open = false;
+  hs.tries = 0;
+  hs.moved = true;
+  clearInterval(hs.pingTimer);
+  if (old) { try { old.close(); } catch (e) {} }
+  houseConnect();
+}
+/* A link went quiet with no word of a network change (iPhone, or the other
+   phone moved): make sure the way to the room is alive too. */
+function houseProbe() {
+  const hs = house;
+  if (!hs || !hs.open || !hs.ws || hs.probing) return;
+  const ws = hs.ws, at = Date.now();
+  hs.probing = true;
+  try { ws.send('ping'); } catch (e) {}
+  setTimeout(() => {
+    hs.probing = false;
+    if (house === hs && hs.ws === ws && !((hs.heard || 0) >= at)) houseMoved();
+  }, 1500);
+}
+/* same: the route is fine, only what is sent changes (askTwice). */
+async function houseReroute(x, same) {
+  const hs = house;
+  if (!hs || !x.joined || !extras.includes(x)) return;
+  const to = { sess: hs.sess, to_sess: x.memberSess };
+  if (!x.offerer) { houseSend(x.member, Object.assign({ t: 'move', same: same ? 1 : 0 }, to)); return; }
+  /* Both phones may ask at the same moment: once is enough. */
+  if (Date.now() - (x.reAt || 0) < 1500) return;
+  x.reAt = Date.now();
+  const gen = x.gen = (x.gen || 0) + 1;
+  try {
+    try { x.pc.setConfiguration(hs.open ? iceConfig() : { iceServers: [] }); } catch (e) { /* keep the old set */ }
+    await x.pc.setLocalDescription(await x.pc.createOffer({ iceRestart: !same }));
+    await gathered(x.pc, 2500);
+    if (house !== hs || x.gen !== gen) return;
+    houseSend(x.member, Object.assign({ t: 'reoffer', gen, sdp: localOnly(x.pc.localDescription.sdp) }, to));
+  } catch (e) { /* the drop timer decides */ }
+}
+async function houseRerouted(x, n) {
+  const hs = house, gen = n.gen | 0;
+  if (x.offerer || typeof n.sdp !== 'string' || gen <= (x.gen || 0)) return;
+  x.gen = gen;
+  try {
+    await x.pc.setRemoteDescription({ type: 'offer', sdp: localOnly(n.sdp) });
+    await x.pc.setLocalDescription(await x.pc.createAnswer());
+    await gathered(x.pc, 2500);
+    if (house !== hs || x.gen !== gen) return;
+    houseSend(x.member, { t: 'reanswer', gen, sess: hs.sess, to_sess: x.memberSess, sdp: localOnly(x.pc.localDescription.sdp) });
+  } catch (e) { /* the drop timer decides */ }
 }
 
 /* Into the call screen with the household: everyone online links up. */
@@ -15460,6 +15709,7 @@ let answerFree = false, callFree = false, answerPrev = null;
    comes back after it. */
 function callGoFree() {
   callFree = false;
+  if (prefGet('girgir-call-ear', '0') === '1') callRoute('earpiece');
   if (mode !== 'open') { answerPrev = mode; setMode('open'); }
 }
 function answerCall(key, id) {
@@ -15485,6 +15735,7 @@ document.addEventListener('girgir:channel', ev => {
     if (callFree) callGoFree();
   } else {
     phoneRung = '';
+    callRoute('');
     if (answerPrev) {
       mode = answerPrev;
       answerPrev = null;
@@ -15750,8 +16001,7 @@ function phoneEl() {
     if (!chips.length) { $('btnSpkOff').click(); phonePaint(); return; }
     /* A headset or Bluetooth is there too: let them choose. */
     if (chips.length > 3) { $('btnSound').click(); return; }
-    const spk = chips.find(c => /Loudspeaker/.test(c.textContent)), other = chips.find(c => /Earpiece/.test(c.textContent)) || chips[0];
-    (spk && spk.getAttribute('aria-checked') !== 'true' ? spk : other).click();
+    callRoute(routeLoud() ? 'earpiece' : 'speaker');
     setTimeout(phonePaint, 250);
   });
   on('phText', () => { const g = phone && ringByKey(phone.key); if (g && g.kind === 'friend') dmOpen(g.key); else { phoneMin(true); setCleanMode('chat', 'picked'); } });
@@ -15796,7 +16046,8 @@ function phoneClock(ms) {
 function phonePaint() {
   if (!phone) return;
   const w = phoneEl(), p = phone, g = p.key ? ringByKey(p.key) : null, fr = !g || g.kind === 'friend';
-  const linked = !!(primaryUp() || joinedExtras().length);
+  /* A link that just broke says so at once, not when it is given up. */
+  const linked = !!((primaryUp() && pc.connectionState === 'connected') || joinedExtras().some(x => x.pc.connectionState === 'connected'));
   const name = g ? ringName(g) : (peerName || 'Your call');
   if (p.st === 'talk' && linked && !p.since) p.since = Date.now();
   if (p.st === 'talk' && linked) p.was = true;
@@ -15835,7 +16086,8 @@ function phonePaint() {
   if (p.st === 'talk') {
     line = linked ? phoneClock(Date.now() - p.since) : p.was ? 'Reconnecting\u2026' : phoneRung ? 'Connecting\u2026' : fr && g ? 'Waiting for ' + name : 'Waiting for someone to join';
     if (linked && fr && g && profiles && Object.values(profiles).some(x => x && x.mu)) note = name + ' is muted';
-    if (!fr && xs.length > 6) note = '+' + (xs.length - 6) + ' more';
+    if (linked && sigNote()) note = sigNote();
+    else if (!fr && xs.length > 6) note = '+' + (xs.length - 6) + ' more';
   }
   const set = (q, v) => { const e = w.querySelector(q); if (e.textContent !== v) e.textContent = v; };
   /* The clock is not read out every second. */
@@ -15854,8 +16106,7 @@ function phonePaint() {
   press('phMute', muted, muted ? 'Unmute' : 'Mute');
   $('phMute').disabled = !free;
   const chips = [...document.querySelectorAll('#outChips .chip')];
-  const spk = chips.find(c => /Loudspeaker/.test(c.textContent));
-  press('phSpk', chips.length ? !!(spk && spk.getAttribute('aria-checked') === 'true') : !speakerOff, chips.length > 3 ? 'Sound' : 'Speaker');
+  press('phSpk', chips.length ? routeLoud() : !speakerOff, chips.length > 3 ? 'Sound' : 'Speaker');
   press('phMode', !free);
   const un = g && fr ? dmUnread(g.key) : 0;
   $('phText').dataset.n = un ? (un > 9 ? '9+' : String(un)) : '';
@@ -18293,6 +18544,7 @@ async function dropOwnCaches() {
 const netBadge = document.querySelector('.brand .g5');
 let lastNet = { kind: '', gen: '' }, sameWifi = false;
 function showNet(kind, gen) {
+  netSeen(kind);
   if (!netBadge) return;
   lastNet = { kind, gen };
   /* Every link straight over this Wi-Fi or hotspot: say so, no data used. */

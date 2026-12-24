@@ -43,6 +43,8 @@ public class AudioRoutePlugin extends Plugin {
     private static final String PREFS = "girgir_audio";
     private AudioManager am;
     private String chosen = "auto";
+    /* For this call only: the Speaker key, or "Start calls at the ear". */
+    private String callKind = "";
     private boolean callUp = false, touched = false, weSetMode = false;
     private final Handler main = new Handler(Looper.getMainLooper());
     private AudioDeviceCallback devCb;
@@ -115,7 +117,31 @@ public class AudioRoutePlugin extends Plugin {
 
     /** The route in force: the earpiece while held to the ear, else the choice. */
     private String effective() {
-        return earNear ? "earpiece" : chosen;
+        return earNear ? "earpiece" : base();
+    }
+
+    /** This call's own route, unless a headset is on; else the choice. */
+    private String base() {
+        return callKind.isEmpty() || headsetIn() ? chosen : callKind;
+    }
+
+    @PluginMethod
+    public void callRoute(PluginCall call) {
+        String k = call.getString("kind", "");
+        main.post(() -> {
+            boolean had = !callKind.isEmpty();
+            callKind = "speaker".equals(k) || "earpiece".equals(k) ? k : "";
+            fixes = 0;
+            if (had || !callKind.isEmpty()) apply();
+            call.resolve(state());
+        });
+    }
+
+    /** "Start calls at the ear": Android's calling system reads it too (CallLinkService). */
+    @PluginMethod
+    public void callEar(PluginCall call) {
+        prefs().edit().putBoolean("call_ear", Boolean.TRUE.equals(call.getBoolean("on", false))).apply();
+        call.resolve();
     }
 
     private void earWatch() {
@@ -146,12 +172,12 @@ public class AudioRoutePlugin extends Plugin {
     }
 
     private void earApply() {
-        boolean near = earPending && callUp && earOn && !headsetIn() && !"earpiece".equals(chosen);
+        boolean near = earPending && callUp && earOn && !headsetIn();
         if (near == earNear) return;
         earNear = near;
         earLock(near);
         if (near) apply();
-        else if ("auto".equals(chosen)) backToAuto();
+        else if ("auto".equals(base())) backToAuto();
         else apply();
         JSObject o = new JSObject();
         o.put("near", near);
@@ -254,6 +280,7 @@ public class AudioRoutePlugin extends Plugin {
         String k = call.getString("kind", "auto");
         main.post(() -> {
             chosen = k == null ? "auto" : k;
+            callKind = "";
             prefs().edit().putString("route", chosen).apply();
             fixes = 0;
             apply();
@@ -312,7 +339,7 @@ public class AudioRoutePlugin extends Plugin {
 
     private JSObject state() {
         JSObject o = new JSObject();
-        o.put("chosen", chosen);
+        o.put("chosen", base());
         JSArray arr = new JSArray();
         List<String> seen = new ArrayList<>();
         boolean phone = getContext().getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY);

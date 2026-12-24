@@ -159,7 +159,8 @@ public class CallLinkService extends ConnectionService {
             routed = true;
             int headset = CallAudioState.ROUTE_BLUETOOTH | CallAudioState.ROUTE_WIRED_HEADSET;
             if ((s.getRoute() & headset) != 0) return;
-            String chosen = ctx.getSharedPreferences("girgir_audio", Context.MODE_PRIVATE).getString("route", "auto");
+            android.content.SharedPreferences sound = ctx.getSharedPreferences("girgir_audio", Context.MODE_PRIVATE);
+            String chosen = sound.getBoolean("call_ear", false) ? "earpiece" : sound.getString("route", "auto");
             try {
                 if ("earpiece".equals(chosen)) setAudioRoute(CallAudioState.ROUTE_EARPIECE);
                 else if ("auto".equals(chosen) || "speaker".equals(chosen)) setAudioRoute(CallAudioState.ROUTE_SPEAKER);

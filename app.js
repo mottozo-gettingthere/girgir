@@ -29,7 +29,7 @@ const LAST_KEY = 'girgir-last';
 /* Also kept: choices the person made that both modes share (ping sound,
    vibration, the floating talk button) and the app's update notes. They
    hold no call data. Without them every launch in this mode forgot them. */
-const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-full-call', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
+const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-full-call', 'girgir-call-ear', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
   'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-guitar-tune', 'girgir-touch-strength', 'girgir-feel-keys', 'girgir-metro', 'girgir-ringtone', 'girgir-loop-mixok', 'girgir-loop-tour'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
@@ -2035,7 +2035,11 @@ function setVoice(id) {
      cut, the check heard silence and dropped the voices (Wi-Fi 0.81-0.88). */
   if (micTap) micGainNode.connect(micTap);
   micHead = head;
-  if (hub) hubWire();
+  /* The disconnect above also cut the way into the calls. With no effect the
+     head is the same node as before, so hubWire took it for still linked: any
+     rewiring (a weak link pausing the effects) silenced this phone for the
+     rest of the call (0.89 / 0.35 to 24 December). */
+  if (hub) { hub.headLinked = null; hubWire(); }
 }
 
 function cycleVoice() {
@@ -4567,11 +4571,17 @@ async function capBitrate(bps) {
   } catch (e) { /* not supported here */ }
 }
 
+/* On a restart the state still reads 'complete' from the last time for a
+   moment, while the new description has no address in it yet. Taking that for
+   done sent an empty offer, and relinking never worked (24 December). */
+function addressesIn(p) {
+  return p.iceGatheringState === 'complete' && /a=candidate:/.test((p.localDescription || {}).sdp || '');
+}
 function gatheringDone(timeout = 2500) {
-  if (pc.iceGatheringState === 'complete') return Promise.resolve();
+  if (addressesIn(pc)) return Promise.resolve();
   return new Promise(resolve => {
     const done = () => { clearTimeout(t); pc.removeEventListener('icegatheringstatechange', check); resolve(); };
-    const check = () => { if (pc.iceGatheringState === 'complete') done(); };
+    const check = () => { if (addressesIn(pc)) done(); };
     const t = setTimeout(done, timeout);
     pc.addEventListener('icegatheringstatechange', check);
   });
@@ -5695,10 +5705,10 @@ function syncExtrasOutput() {
 /* ----- links to the extra phones ----- */
 
 function gathered(p, timeout = 2500) {
-  if (p.iceGatheringState === 'complete') return Promise.resolve();
+  if (addressesIn(p)) return Promise.resolve();
   return new Promise(resolve => {
     const finish = () => { clearTimeout(t); p.removeEventListener('icegatheringstatechange', check); resolve(); };
-    const check = () => { if (p.iceGatheringState === 'complete') finish(); };
+    const check = () => { if (addressesIn(p)) finish(); };
     const t = setTimeout(finish, timeout);
     p.addEventListener('icegatheringstatechange', check);
   });

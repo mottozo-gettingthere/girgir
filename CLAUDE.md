@@ -392,6 +392,40 @@ Rules between them:
     new phone, offline install) are in the bottom keys. A friend invite no
     longer leaves you waiting in a call; accepting it rings the inviter.
   - Clashes met: the CSS classes `.talk` and `.grp` are taken.
+- **Call quality, items 1-4 (owner, 24 December: "start on 1 to 4"; Internet
+  page and the Android app; not released; tested in Chrome only).**
+  - **Relinking never worked after a network change:** `gatheringDone` /
+    `gathered` read 'complete' left over from the first link-up and sent an
+    offer with no addresses. `addressesIn(p)` also wants a candidate in the
+    description (both pages). `netSeen` (from `showNet`) / `online` →
+    `netMoved` → `houseMoved` (fresh room socket) → `houseReroute` (ICE
+    restart on the same call, notes `move` / `reoffer` / `reanswer` with
+    `gen`). With no word of a change (iPhone), a broken link checks its
+    socket (`houseProbe`). Measured: about 1 s, before: silent for 40 s+.
+  - **Quality** (`linkSample` every 4 s per link, `linkQ`): "Weak signal" on
+    the call screen (`sigNote`), "on your side" / "on Bob's side" when a
+    phone's own trip to the Worker is slow (`sigProbe`, message `sig`);
+    nobody is named on the same Wi-Fi. A line a minute and one at the end in
+    the log (`quality:`).
+  - **Weak data:** a phone losing the other's sound asks for it twice (Opus
+    RED first in its own description, `askTwice`; friends and groups, not
+    one-off invites); a slow link sends 16 kbps (`linkSend`). Setting
+    `encodings[].codec` to RED does nothing in Chrome; only the codec order
+    in the description does.
+  - **Start calls at the ear** (Settings → Sound, `#togCallEar`,
+    `girgir-call-ear`, off by default until the owner's echo test; Android):
+    `AudioRoute.callRoute` is for this call only, the Speaker key uses it
+    too and no longer changes the choice in Sound; `callEar` tells
+    `CallLinkService`. Held to the ear the screen now also goes dark when
+    the earpiece was already chosen.
+  - **"They can't hear me" on a weak link:** `setVoice` with no effect cut the
+    microphone from friend and group calls for the rest of the call (`hubWire`
+    thought it was still linked), and `fxCheck` calls it by itself on a weak
+    link, low battery or a busy phone. It now clears `hub.headLinked` (both
+    pages).
+  - Testing a lossy or cut link without phones: rewrite the candidates in
+    `setRemoteDescription` to a small UDP forwarder that drops, delays or
+    dies; kill the WebSockets too.
 - **Quick huddle (owner, 5 December; a TEST, Internet page only, not
   released; tested in Chrome, not on a phone).** A plain-JS take on Bencho's
   Huddle block (bencho.dev, MIT free block; React + framer-motion there, so
