@@ -60,19 +60,13 @@
         <a class="msw" href="../index.html"><span class="msw-ic" aria-hidden="true">&#128225;</span><b>No internet</b><small>Wi-Fi or hotspot, nearby</small></a>
         <a class="msw on" aria-current="page" href="index.html"><span class="msw-ic" aria-hidden="true">&#127760;</span><b>Internet</b><small>4G, 5G or Wi-Fi, anywhere</small></a>
       </nav>
+      <!-- Quick huddle (a test, off unless ?huddle=1): the group used last, one tap to link up. -->
+      <div id="huddleBox" hidden></div>
       <!-- The last 1-on-1 call, to rejoin on the same link for a day. -->
       <div class="groups lastcall-box" id="lastCallBox" hidden></div>
       <div class="start-lists" id="startLists">
-      <!-- Saved groups (households): family, work, a partner... one tap links up. -->
-      <div class="groups" id="groupsBox" hidden>
-        <div class="groups-head"><b>Your groups</b><button class="link" id="btnGroupNew">+ New group</button></div>
-        <div class="groups-list" id="groupsList"></div>
-      </div>
-      <!-- Friends: private links of two, as circles; a tap links up. -->
-      <div class="groups friends" id="friendsBox" hidden>
-        <div class="groups-head"><b>Your friends</b></div>
-        <div class="friends-row" id="friendsRow"></div>
-      </div>
+      <!-- Contacts: friends and groups (peopleRender). -->
+      <div class="people" id="people" hidden></div>
       </div>
       <!-- The group in use (kept for the code; the list above shows it). -->
       <div class="house-card" id="houseCard" hidden>
@@ -97,6 +91,25 @@
       </div>
 
       <nav class="tools" aria-label="More">
+        <button class="tool" id="btnCalls" aria-label="Calls">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5h3l1.6 4.4-2.1 1.4a10.5 10.5 0 0 0 5.6 5.6l1.4-2.1 4.4 1.6v3a2 2 0 0 1-2.2 2A15.6 15.6 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg>
+          <span>Calls</span>
+        </button>
+        <button class="tool add" id="btnAddPeople">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 20a6.5 6.5 0 0 1 11-4.7M18 13v7M14.5 16.5h7"/></svg>
+          <span>Add</span>
+        </button>
+        <button class="tool" id="btnStartSettings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg>
+          <span>Settings</span>
+        </button>
+        <button class="tool" id="btnMorePlus">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><circle cx="16.8" cy="16.8" r="3.3"/></svg>
+          <span>More</span>
+        </button>
+      </nav>
+      <!-- How to and Morse are in More; these keep their code. -->
+      <div hidden>
         <button class="tool" id="btnGuide">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h5.5A3.5 3.5 0 0 1 12 8.5V20a2.5 2.5 0 0 0-2.5-2.5H3z"/><path d="M21 5h-5.5A3.5 3.5 0 0 0 12 8.5V20a2.5 2.5 0 0 1 2.5-2.5H21z"/></svg>
           <span>How to</span>
@@ -105,15 +118,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="2.4" class="solid"/><rect x="10.5" y="10" width="10.5" height="4" rx="2" class="solid"/></svg>
           <span>Morse</span>
         </button>
-        <button class="tool" id="btnCalls" aria-label="Calls">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5h3l1.6 4.4-2.1 1.4a10.5 10.5 0 0 0 5.6 5.6l1.4-2.1 4.4 1.6v3a2 2 0 0 1-2.2 2A15.6 15.6 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg>
-          <span>Calls</span>
-        </button>
-        <button class="tool" id="btnStartSettings" aria-label="Settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg>
-          <span>Settings</span>
-        </button>
-      </nav>
+      </div>
 
 
       <p class="ver-foot"><span id="verFoot"></span><button class="ver-check" id="verCheck" aria-label="Check for updates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4.5V11h-6.5"/></svg></button><span class="ver-note" id="verNote" role="status" hidden></span><button class="ver-up" id="verUp" hidden></button></p>
@@ -763,7 +768,7 @@
              autocomplete="off" autocapitalize="words" spellcheck="false"
              aria-label="Your name, shown on the other phone">
     </div>
-    <p class="note" id="nameNote">Shown on their phone instead of THEM. Optional.</p>
+    <p class="note" id="nameNote">The name others see on your circle.</p>
     <button class="btn your-circle" id="btnYourCircle">&#128512; Your circle: mood, battery, network</button>
 
     <div class="switches">
@@ -781,11 +786,11 @@
       </div>
       <p class="note pref-note" id="prefNote">Tap one to try it. Calls, pings and alarms sound and buzz like this on this phone.</p>
       <button class="sw" id="togHalf" aria-pressed="true">
-        <span class="sw-text"><b>Half duplex</b><span>Mutes them while you talk. Off: you hear everyone even while you talk.</span><i>So your own voice never echoes back. PTT only.</i></span>
+        <span class="sw-text"><b>Mute others while I talk</b><span>Stops your voice echoing back from their speaker.</span><i>Works when you hold to talk. Off: you hear everyone all the time.</i></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togRoger" aria-pressed="true">
-        <span class="sw-text"><b>Roger beep</b><span>A short chirp on their phone when you let go.</span><i>So they know you're done and it's their turn.</i></span>
+        <span class="sw-text"><b>Beep when I finish</b><span>A short chirp on their phone when you let go.</span><i>So they know you're done and it's their turn.</i></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togBg" aria-pressed="true">
@@ -837,7 +842,7 @@
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togAwake" aria-pressed="true">
-        <span class="sw-text"><b>Keep screen on</b><span>Stops the screen sleeping while linked.</span><i>Turn off to pocket an Android, best in Open. An iPhone has to stay on.</i></span>
+        <span class="sw-text"><b>Keep screen on</b><span>Stops the screen sleeping while linked.</span><i>Android: turn off to carry it in a pocket, best in Hands-free. iPhone: keep it on.</i></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togRange" aria-pressed="false">

@@ -54,6 +54,19 @@ Worker's secrets, or the session's secure credential form.
   - Going back: the arrow at the top left (`#btnBack`) and Android's back
     button (through `native.js` to `window.girgirBack`), never a Back
     button at the bottom of a long page.
+  - Corners follow their frame (owner, 5 December): a button, chip or
+    key inside a rounded bar, card or sheet takes the frame's radius minus
+    its gap to the frame, with a 6px floor, long buttons included. Set
+    `--frame-r` and `--frame-inset` (padding + border) on the frame and use
+    `max(calc(var(--frame-r) - var(--frame-inset)), var(--r-inner-min))`
+    on what sits inside it, so the two always move together (the call bar's
+    TALK key, the Offline mode card's button and the simple Loop card's
+    chips already do). Circles and pills that are meant to be round stay
+    round. Radii elsewhere sit on a 2px grid, font sizes on the `--fs-9`
+    to `--fs-30` scale, accents on the colour tokens (`--mint`, `--violet`,
+    `--amber`, `--orange`, `--rose`, `--sky`, `--sun`, `--deep`, `--white`, `--black`, plus the surface and text tokens `--bg`, `--panel`,
+    `--panel-2`, `--line`, `--fg`, `--muted`, `--dim`). New colours that are
+    within a few RGB steps of one of these use the token, not a new hex.)
 - Testing is with family for now; monetizing comes later (Play Store,
   TestFlight, a private repository). Keep the app ID `app.girgir` unless
   they decide otherwise before the Play Store.
@@ -122,7 +135,7 @@ Rules between them:
   Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
   run the name-clash check (Lessons), merge into main with `--no-ff`, push,
   then check `/releases/latest` and the live `version.json` files. Next
-  version: 1.10 / 0.57. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
+  version: 1.12 / 0.59. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
   gets the lower build number and beta phones move on to the release.
   The local working branch can lack a merge commit made on GitHub: fetch,
   then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
@@ -331,6 +344,72 @@ Rules between them:
     To check on phones: the wake-up's notification ("Message from Bob")
     and tapping it, the keyboard with the thread, sweeping with many
     friends.
+- **Usability pass (24 December; branch `ui/anti-slop-cleanup`, not
+  released).** Checked in Chrome (two linked phones, 411 / 360 / 320), iPhone
+  Safari and Android Chrome in the simulators, not in the apps.
+  - A new group's card sends the invite itself (`groupReadyAsk`, 30 s, goes
+    when someone links); alone in a call the status says "Waiting for someone
+    to join" (`cleanInfo`, `linkedTold`).
+  - The start screen puts people first: with a notice up, the Offline strip
+    and the version line hide (unless an update waits), and the install
+    notice is one row; the beginner's line hides once there are friends or
+    groups. In a browser the lists had been squeezed to 0-56 px.
+  - Text: `--dim` and `--muted` are lighter for contrast; names, TALK and the
+    start tools are 12 px, Settings tabs 11; header buttons 40 px.
+  - The Android tools on the Mac are in
+    `/opt/homebrew/share/android-commandlinetools` (emulator `Phone`), no
+    longer `~/Library/Android/sdk`. Test each build on a new localhost port:
+    the service worker keeps serving the old files on the same one.
+- **Calls that ring, contacts, phone screens (owner, 24 December: "direct
+  calls are not working ... contacts list ... normal call screens ...
+  communication first, everything else is spices"; Internet page; not
+  released; tested in Chrome with the real Worker run locally, the apps and
+  iPhone not yet).**
+  - **Why calls failed:** a ring address (`wk`) was learnt only from a live
+    `here` in the friend link, and End's `bye` replaced the stored one, so two
+    phones never open together never learnt it: `callFriend` then just waited.
+    Also the caller stayed in push-to-talk (silent), gave up at 30 s while a
+    closed app was still opening, and hanging up left the other phone waiting.
+  - **The line** (`lineSync`, `lineOpen`, `lineSend`, `lineNote`, `lineLearn`):
+    on screen, a socket per friend / group used last (14) in its room, under
+    its own id (`lineBox`, never the member id: that would replace the call's
+    socket). Every note carries the card (name, `mid`, `wk`, `ft`, `dm`,
+    `miss`), and the room keeps the last. It also rings phones with GirGir
+    open that have no Firebase (website, iPhone), answers `ringing` /
+    `answer` / `no` / `gone`, and shows who is on GirGir. In the app it closes
+    off screen (Firebase rings). `ringSeen` (`girgir5g-rings`) makes a ring
+    told twice count once. No Worker change needed.
+  - `takeWake(g, m)` handles rings from both ways. Rung calls are hands-free
+    on both sides (`callGoFree`, restored after), end for both on End
+    (`phoneRung`), and a late answer gets 20 s more (`RING_LATE_MS`). `hostRun`
+    stops a link-up cancelled in its first moments.
+  - **Phone screens** (`phoneSet(out|in|talk|end)`, `phonePaint`, `#phone`,
+    z-index 38, under cards and sheets): More = the old call screen with the
+    dial and tools (`phoneMin`), "Back to call" returns. Settings → Start
+    calls with all the tools skips it for calls that were not rung.
+  - **Contacts** (`peopleRender`, `personCard`, `#people`) replace the circles,
+    group rows and inbox; Add (`addOpen`) and More (`moreOpen`: How to, Morse,
+    new phone, offline install) are in the bottom keys. A friend invite no
+    longer leaves you waiting in a call; accepting it rings the inviter.
+  - Clashes met: the CSS classes `.talk` and `.grp` are taken.
+- **Quick huddle (owner, 5 December; a TEST, Internet page only, not
+  released; tested in Chrome, not on a phone).** A plain-JS take on Bencho's
+  Huddle block (bencho.dev, MIT free block; React + framer-motion there, so
+  Girgir has its own). A card under the two big buttons on the Internet start
+  screen for the group or friend used last (`hudRender`, called from
+  `updateHouseUi`; `hudMake`; section `huddle:start`/`huddle:end` in
+  `cell/app.js`, CSS at the end of `cell/cell.css`, `#huddleBox` in
+  `cell/index.html`). **Off unless `?huddle=1` is in the page address**
+  (`girgir5g-huddle`, `?huddle=0` clears it), so the family's phones see
+  nothing. Join huddle pops "You" in, the others shuffle over (FLIP + a
+  precomputed spring), then `groupUse` links up 520 ms later; Leave = `hangUp`;
+  coming back to the start screen mid-call or after End syncs the card with
+  no animation (`api.sync`). No talking wave on purpose (nothing real to
+  show on the start screen). Known: the card takes ~180 px, so the groups
+  list squeezes (it scrolls inside, as designed); the mute key is a look
+  only. Standalone demo with a fake talking rhythm: `prototypes/huddle/`.
+  Next if kept: where on the call screen circles could pop in and out the
+  same way (`renderGroup` clears the row; keep rects by id, then FLIP).
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.
@@ -1055,6 +1134,8 @@ Rules between them:
     phones, "Bob kept your Beep ❤️" on Ann's), the card inside the Music
     area with its buttons in view at 412, 360 and 320 wide. `three.mjs`,
     `two.mjs` and the No internet page still pass.
+- **Released 1.10 / 0.57 (5 December): Music only** (2-bar layers play once, bars 3-4 empty). The engraved call bar, Settings in tabs and Vibration Off (working branch `ccr-32eee641-m96r46`, beta only) are NOT in it yet; next version 1.11 / 0.58.
+- **Bars 3-4 stay empty (owner, 5 December):** a 2-bar layer in a 4-bar loop plays once, in bars 1-2 (`reps = 1` in `loopTick` and the lane drawing; Mix and its sung version add each layer once). Older notes saying it plays twice are out of date.
 - **Music, the owner's third answers (3 December; not released yet).**
   The owner: Join keeps its "can't be undone" question; the bell's timings
   stay (5 min alone, 2 under the battery saver, 2 min off screen); the pop
@@ -1238,8 +1319,12 @@ Rules between them:
   a call, a saved signature falls back to Glow, the choice kept by the No
   internet page, no overflow at 412 and 360. Not yet: a ring on a real phone
   (a beta), the caller hearing a ringback, more tones.
-- **Version now 1.09 / 0.56** (`APP_VERSION` 109 / 56, `version.json`,
-  caches `girgir-v109` / `girgir5g-v56`): 1.09 = Music pads record from a real
+- **Version now 1.11 / 0.58** (`APP_VERSION` 111 / 58, `version.json`,
+  caches `girgir-v111` / `girgir5g-v58`): 1.11 = the engraved call bar and
+  the dial as one instrument, Settings in six tabs, Vibration Off silencing
+  every buzz (looks and a setting; unseen on a phone: masks, `color-mix` and
+  conic gradients in the Android WebView). 1.10 = a 2-bar layer plays once
+  in a 4-bar loop (bars 3-4 stay empty). 1.09 = Music pads record from a real
   microphone when the new voice engine is on (`window.girgirRealMic` in
   `native-voice.js`; the page's microphone is a silent stand-in there), the
   No internet page keeps the text photos (`girgir-dmfiles`), and after an

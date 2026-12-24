@@ -70,6 +70,29 @@ public class AudioRoutePlugin extends Plugin {
     private PowerManager.WakeLock proxLock;
     private final Runnable earSettle = this::earApply;
     private boolean earPending = false;
+    /* Near as the sensor says it, before the touch rule below. */
+    private boolean rawNear = false;
+    /* A finger on the screen is not an ear (owner, 10 December: holding a
+       friend's circle near the top edge covered the sensor and blacked the
+       screen out). MainActivity tells us when a touch starts and ends. */
+    private static volatile boolean touching = false;
+    private static AudioRoutePlugin live;
+
+    /** Called by MainActivity for every touch: down = a finger is on the glass. */
+    static void touch(boolean down) {
+        touching = down;
+        final AudioRoutePlugin p = live;
+        if (p != null) p.main.post(p::touchChanged);
+    }
+
+    private void touchChanged() {
+        boolean near = rawNear && !touching;
+        if (near == earPending) return;
+        earPending = near;
+        main.removeCallbacks(earSettle);
+        /* A finger arriving ends it at once; lifting waits as the sensor does. */
+        main.postDelayed(earSettle, near ? 400 : 0);
+    }
 
     @PluginMethod
     public void ear(PluginCall call) {
@@ -103,7 +126,8 @@ public class AudioRoutePlugin extends Plugin {
         if (want && proxCb == null) {
             proxCb = new SensorEventListener() {
                 @Override public void onSensorChanged(SensorEvent e) {
-                    boolean near = e.values.length > 0 && e.values[0] < Math.min(5f, prox.getMaximumRange());
+                    rawNear = e.values.length > 0 && e.values[0] < Math.min(5f, prox.getMaximumRange());
+                    boolean near = rawNear && !touching;
                     if (near == earPending) return;
                     earPending = near;
                     main.removeCallbacks(earSettle);
@@ -183,6 +207,7 @@ public class AudioRoutePlugin extends Plugin {
 
     @Override
     public void load() {
+        live = this;
         am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
         chosen = prefs().getString("route", "auto");
         earOn = prefs().getBoolean("ear", true);
@@ -205,6 +230,7 @@ public class AudioRoutePlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        if (live == this) live = null;
         try { am.unregisterAudioDeviceCallback(devCb); } catch (Exception ignored) { }
         if (Build.VERSION.SDK_INT >= 31 && commCb != null) {
             try { am.removeOnCommunicationDeviceChangedListener((AudioManager.OnCommunicationDeviceChangedListener) commCb); } catch (Exception ignored) { }

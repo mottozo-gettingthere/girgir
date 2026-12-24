@@ -28,11 +28,17 @@
              aspect-ratio:1; max-width:420px; background:#000; }
   .cam-box video { width:100%; height:100%; object-fit:cover; display:block; }
   .cam-read { margin:6px 0; font-size:13px; }
+  /* The same round back arrow as the app's other screens. */
+  .back-btn { display:flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:50%;
+              border:1px solid var(--line); color:var(--fg); text-decoration:none; font-size:30px; line-height:1;
+              padding-bottom:4px; position:relative; }
+  .back-btn:active { background:var(--panel); }
+  .back-btn::after { content:''; position:absolute; inset:-4px; }
   #ua { color:var(--muted); font-size:11px; word-break:break-all; margin-top:14px; line-height:1.5; }
 </style>
 </head>
 <body>
-<p><a href="./" style="color:inherit">&larr; Back to Girgir</a></p>
+<a class="back-btn" href="./" aria-label="Back to Girgir">&#8249;</a>
 <h1>Girgir diagnostics</h1>
 <p class="sub">Open this on each phone. It checks only what the app actually relies on. Nothing is sent anywhere and nothing is stored.</p>
 
