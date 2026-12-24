@@ -360,6 +360,38 @@ Rules between them:
     `/opt/homebrew/share/android-commandlinetools` (emulator `Phone`), no
     longer `~/Library/Android/sdk`. Test each build on a new localhost port:
     the service worker keeps serving the old files on the same one.
+- **Calls that ring, contacts, phone screens (owner, 24 December: "direct
+  calls are not working ... contacts list ... normal call screens ...
+  communication first, everything else is spices"; Internet page; not
+  released; tested in Chrome with the real Worker run locally, the apps and
+  iPhone not yet).**
+  - **Why calls failed:** a ring address (`wk`) was learnt only from a live
+    `here` in the friend link, and End's `bye` replaced the stored one, so two
+    phones never open together never learnt it: `callFriend` then just waited.
+    Also the caller stayed in push-to-talk (silent), gave up at 30 s while a
+    closed app was still opening, and hanging up left the other phone waiting.
+  - **The line** (`lineSync`, `lineOpen`, `lineSend`, `lineNote`, `lineLearn`):
+    on screen, a socket per friend / group used last (14) in its room, under
+    its own id (`lineBox`, never the member id: that would replace the call's
+    socket). Every note carries the card (name, `mid`, `wk`, `ft`, `dm`,
+    `miss`), and the room keeps the last. It also rings phones with GirGir
+    open that have no Firebase (website, iPhone), answers `ringing` /
+    `answer` / `no` / `gone`, and shows who is on GirGir. In the app it closes
+    off screen (Firebase rings). `ringSeen` (`girgir5g-rings`) makes a ring
+    told twice count once. No Worker change needed.
+  - `takeWake(g, m)` handles rings from both ways. Rung calls are hands-free
+    on both sides (`callGoFree`, restored after), end for both on End
+    (`phoneRung`), and a late answer gets 20 s more (`RING_LATE_MS`). `hostRun`
+    stops a link-up cancelled in its first moments.
+  - **Phone screens** (`phoneSet(out|in|talk|end)`, `phonePaint`, `#phone`,
+    z-index 38, under cards and sheets): More = the old call screen with the
+    dial and tools (`phoneMin`), "Back to call" returns. Settings → Start
+    calls with all the tools skips it for calls that were not rung.
+  - **Contacts** (`peopleRender`, `personCard`, `#people`) replace the circles,
+    group rows and inbox; Add (`addOpen`) and More (`moreOpen`: How to, Morse,
+    new phone, offline install) are in the bottom keys. A friend invite no
+    longer leaves you waiting in a call; accepting it rings the inviter.
+  - Clashes met: the CSS classes `.talk` and `.grp` are taken.
 - **Quick huddle (owner, 5 December; a TEST, Internet page only, not
   released; tested in Chrome, not on a phone).** A plain-JS take on Bencho's
   Huddle block (bencho.dev, MIT free block; React + framer-motion there, so

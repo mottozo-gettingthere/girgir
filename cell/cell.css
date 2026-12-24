@@ -4112,3 +4112,134 @@ summary { min-height: 44px; align-content: center; }
 #viewSetup .notices .install .btn { flex: 0 0 auto; width: auto; padding-inline: 14px; font-size: var(--fs-15); letter-spacing: 0; }
 #viewSetup:has(#installBar:not([hidden]) #btnInstall:not([hidden])) { padding-bottom: 122px; }
 @media (max-height: 700px) { #viewSetup:has(.notices .install:not([hidden])) .stack > .prose { display: none; } }
+
+/* ---- Contacts first (24 December) ----
+   The start screen is the people you talk to. The way to talk is a slim
+   switch on top, the keys sit at the bottom, contacts take the rest. */
+#viewSetup.has-people .btn-row, #viewSetup.has-people .headline, #viewSetup.has-people .prose, #viewSetup.has-people .house-new { display: none; }
+#viewSetup.has-people .mswitch { gap: 4px; padding: 4px; border-radius: 16px; background: var(--deep); border: 1px solid var(--line); }
+#viewSetup.has-people .mswitch .msw { height: 44px; min-height: 0; flex-direction: row; gap: 8px; border: 0; border-radius: 11px; box-shadow: none; padding: 0 8px; background: transparent; }
+#viewSetup.has-people .mswitch .msw.on { background: var(--panel-2); }
+#viewSetup.has-people .mswitch .msw small { display: none; }
+#viewSetup.has-people .mswitch .msw-ic { font-size: var(--fs-18); }
+#viewSetup.has-people .mswitch .msw b { font-size: var(--fs-14); }
+#viewSetup:not(.has-people) .start-lists { display: none; }
+#viewSetup .tools .tool svg .solid { fill: currentColor; }
+#viewSetup .tools .tool.add { color: var(--mint); }
+
+.people { display: flex; flex-direction: column; gap: 12px; }
+.people[hidden] { display: none; }
+.pl-find { width: 100%; box-sizing: border-box; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--deep); color: var(--fg); font: var(--fs-16)/1 var(--sans); }
+.pl-find[hidden] { display: none; }
+.pl-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-bottom: 14px; }
+.pl { grid-column: 1 / -1; position: relative; display: flex; align-items: center; min-width: 0; border-radius: 18px; background: var(--panel); }
+.pl-who { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 8px 4px 8px 12px; border: 0; background: none; color: var(--fg); text-align: left; cursor: pointer; border-radius: inherit; }
+.pl-face { position: relative; flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--pc); color: var(--deep); font: 700 var(--fs-20)/1 var(--sans); }
+.pl.is-group .pl-face { border-radius: 14px; }
+.pl.on .pl-face::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; background: var(--mint); border: 3px solid var(--panel); }
+.pl-n { position: absolute; top: -5px; right: -7px; min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 5px; border-radius: 10px; background: var(--mint); color: var(--deep); font: 700 var(--fs-12)/20px var(--sans); text-align: center; }
+.pl-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.pl-txt b { font: 650 var(--fs-17)/1.2 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-txt small, .pl-sub { font: var(--fs-13)/1.3 var(--sans); color: var(--muted); }
+.pl-txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-txt small.on, .pl-sub.on { color: var(--mint); }
+.pl-txt small.new, .pl-sub.new { color: var(--fg); font-weight: 600; }
+.pl-txt small.miss, .pl-sub.miss { color: #ff8a7e; font-weight: 600; }
+.pl-call { flex: none; width: 48px; height: 48px; margin-right: 10px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--panel-2); color: var(--mint); cursor: pointer; touch-action: manipulation; }
+.pl-call svg { width: 22px; height: 22px; fill: currentColor; }
+.pl-call:active { transform: scale(.94); }
+/* The four used last: a card each, in the person's colour. */
+.pl.big { grid-column: auto; align-items: stretch; height: 148px; background: var(--panel); background: linear-gradient(160deg, color-mix(in srgb, var(--pc) 46%, var(--panel)), color-mix(in srgb, var(--pc) 14%, var(--panel))); }
+.pl.big .pl-who { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 0; padding: 14px; }
+.pl.big .pl-face { width: 56px; height: 56px; font-size: var(--fs-24); }
+.pl.big.is-group .pl-face { border-radius: 16px; }
+.pl.big .pl-txt { flex: none; width: 100%; }
+.pl.big .pl-txt small { color: #d3dfe2; }
+.pl.big .pl-txt small.on { color: #8ff5e4; }
+.pl.big .pl-txt small.miss { color: #ffb4ab; }
+.pl.big .pl-call { position: absolute; top: 14px; right: 14px; margin: 0; background: var(--mint); color: var(--deep); }
+.pl-ask { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border: 0; border-radius: 14px; background: #3a2a12; color: var(--sun); text-align: left; cursor: pointer; }
+.pl-ask b { flex: 1; font: 600 var(--fs-14)/1.25 var(--sans); }
+.pl-ask em { font: 700 var(--fs-14)/1 var(--sans); color: var(--amber); }
+.pl-none { grid-column: 1 / -1; margin: 24px 0; text-align: center; color: var(--muted); }
+@media (max-height: 640px) { .pl.big { height: 124px; } .pl.big .pl-who { padding: 12px; } .pl.big .pl-face { width: 44px; height: 44px; font-size: var(--fs-20); } .pl.big .pl-call { width: 44px; height: 44px; top: 12px; right: 12px; } }
+
+/* A person's card, and the Add and More sheets. */
+.pl-sheet .sheet-card { gap: 14px; }
+#personPlSheet .sheet-card { position: relative; align-items: center; text-align: center; padding-top: 26px; background: var(--panel); background: linear-gradient(180deg, color-mix(in srgb, var(--pc) 34%, var(--panel)), var(--panel) 190px); }
+.pl-x { position: absolute; top: 10px; right: 10px; }
+.pl-face.xl { width: 88px; height: 88px; font-size: 38px; }
+.pl-name { margin: 0; font: 700 var(--fs-24)/1.2 var(--sans); overflow-wrap: anywhere; }
+.pl-sub { margin: -8px 0 0; }
+.pl-acts { display: flex; justify-content: center; gap: 6px; width: 100%; margin-top: 4px; }
+.pl-acts .ph-key { flex: 1 1 0; max-width: 84px; }
+.pl-hist { width: 100%; border-top: 1px solid var(--line); padding-top: 8px; }
+.pl-hist p { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 7px 2px; font: var(--fs-14)/1.3 var(--sans); }
+.pl-hist time { color: var(--muted); }
+.pl-hist .missed span { color: #ff8a7e; }
+.pl-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pl-tiles button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 124px; justify-content: center; padding: 12px 8px; border: 0; border-radius: 14px; background: var(--panel-2); color: var(--fg); cursor: pointer; }
+.pl-tiles button > span { font-size: 34px; line-height: 1.2; }
+.pl-tiles b { font: 650 var(--fs-16)/1.2 var(--sans); }
+.pl-tiles small { font: var(--fs-13)/1.3 var(--sans); color: var(--muted); text-align: center; }
+
+/* ---- The phone screens ---- */
+.phone {
+  position: fixed; inset: 0; z-index: 38; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; gap: clamp(10px, 2.6vh, 24px);
+  padding: calc(env(safe-area-inset-top, 0px) + 20px) 20px calc(env(safe-area-inset-bottom, 0px) + clamp(16px, 4vh, 36px));
+  background: var(--bg);
+  background: radial-gradient(120% 62% at 50% 0, color-mix(in srgb, var(--pc) 44%, var(--bg)), var(--bg));
+  color: var(--fg); user-select: none; -webkit-user-select: none;
+}
+.phone[hidden], .phone [hidden] { display: none !important; }
+.ph-mid { flex: 1 1 0; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.ph-faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; max-width: 320px; margin-bottom: clamp(16px, 4vh, 36px); }
+.ph-face { position: relative; display: flex; flex-direction: column; align-items: center; gap: 15px; --fz: clamp(96px, 19vh, 152px); }
+.ph-faces:not([data-n="1"]) .ph-face { --fz: clamp(56px, 10vh, 80px); }
+.ph-face b { position: relative; width: var(--fz); height: var(--fz); border-radius: 50%; display: grid; place-items: center; background: var(--c); color: var(--deep); font: 700 calc(var(--fz) * .42)/1 var(--sans); transition: box-shadow .18s ease-out; }
+.ph-face small { font: var(--fs-13)/1 var(--sans); max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-face.speaking b { box-shadow: 0 0 0 5px var(--bg), 0 0 0 10px var(--mint); }
+.phone[data-st="out"] .ph-face b::after, .phone[data-st="in"] .ph-face b::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--c); opacity: 0; animation: phWave 2s ease-out infinite; }
+@keyframes phWave { 0% { opacity: .8; transform: scale(1); } 100% { opacity: 0; transform: scale(1.5); } }
+.ph-name { margin: 0; font: 700 var(--fs-30)/1.15 var(--sans); overflow-wrap: anywhere; }
+.ph-state { margin: 8px 0 0; font: var(--fs-18)/1.3 var(--sans); color: #d3dfe2; font-variant-numeric: tabular-nums; }
+.ph-note { margin: 6px 0 0; min-height: 1.35em; max-width: 300px; font: var(--fs-14)/1.35 var(--sans); color: var(--muted); }
+.ph-keys { display: grid; grid-template-columns: repeat(3, 88px); justify-content: center; gap: clamp(8px, 2vh, 18px) 14px; }
+.ph-key { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 0; border: 0; background: none; color: var(--fg); cursor: pointer; touch-action: manipulation; }
+.ph-key i { width: clamp(52px, 8.4vh, 64px); height: clamp(52px, 8.4vh, 64px); border-radius: 50%; display: grid; place-items: center; background: #ffffff1c; transition: transform .1s; }
+.ph-key:active i { transform: scale(.93); }
+.ph-key svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.ph-key svg .solid { fill: currentColor; stroke: none; }
+.ph-key .slash { display: none; }
+.ph-key span { font: var(--fs-13)/1.2 var(--sans); white-space: nowrap; }
+.ph-key[aria-pressed="true"] i { background: var(--fg); color: var(--deep); }
+#phMute[aria-pressed="true"] .slash { display: inline; }
+.ph-key:disabled { opacity: .35; }
+.ph-key[data-n]:not([data-n=""])::after { content: attr(data-n); position: absolute; top: -2px; right: 10px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--mint); color: var(--deep); font: 700 var(--fs-12)/20px var(--sans); }
+.ph-main { display: flex; justify-content: center; gap: 24px; width: 100%; }
+.phone[data-st="in"] .ph-main { gap: 96px; }
+.ph-main .ph-key i { width: clamp(62px, 10vh, 76px); height: clamp(62px, 10vh, 76px); }
+.ph-main .ph-key svg { width: 32px; height: 32px; }
+#phEnd i, #phNo i { background: #d63a2f; color: var(--white); }
+#phYes i, #phAgain i, .pl-acts .go i { background: var(--mint); color: var(--deep); }
+.phone[data-st="in"] #phYes i { animation: phNudge 1.6s ease-in-out infinite; }
+@keyframes phNudge { 0%, 60%, 100% { transform: none; } 70% { transform: translateY(-7px) rotate(-7deg); } 80% { transform: translateY(-3px) rotate(6deg); } }
+.ph-ptt { width: min(100%, 340px); height: clamp(60px, 10vh, 84px); flex: none; border: 2px solid var(--amber); border-radius: 22px; background: #ffb0201c; color: var(--sun); font: 700 var(--fs-18)/1 var(--sans); touch-action: none; }
+.ph-ptt.live { background: var(--amber); color: var(--deep); }
+.phone-back { align-self: center; min-height: 40px; padding: 0 18px; border: 0; border-radius: 20px; background: var(--mint); color: var(--deep); font: 700 var(--fs-14)/1 var(--sans); font-variant-numeric: tabular-nums; cursor: pointer; }
+.phone-back[hidden] { display: none; }
+@media (max-width: 340px) { .ph-keys { grid-template-columns: repeat(3, 80px); } .ph-main { gap: 14px; } .pl-acts { gap: 2px; } }
+@media (orientation: landscape) and (max-height: 560px) {
+  .phone { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto; align-content: center; column-gap: 24px; }
+  .ph-mid { grid-row: 1 / 4; }
+  .ph-main { align-self: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone .ph-face b::after, .phone #phYes i { animation: none !important; }
+  .phone[data-st="out"] .ph-face b::after, .phone[data-st="in"] .ph-face b::after { opacity: .6; transform: scale(1.1); }
+}
+/* The offer to install the offline mode waits in More; "no internet" advice still shows. */
+#viewSetup.has-people .backup[data-state="install"] { display: none; }
+/* Notices never cover Accept, Decline or End. */
+body:has(#phone:not([hidden])) .toast { top: calc(env(safe-area-inset-top, 0px) + 14px); bottom: auto; }
