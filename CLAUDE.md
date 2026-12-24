@@ -344,6 +344,22 @@ Rules between them:
     To check on phones: the wake-up's notification ("Message from Bob")
     and tapping it, the keyboard with the thread, sweeping with many
     friends.
+- **Usability pass (24 December; branch `ui/anti-slop-cleanup`, not
+  released).** Checked in Chrome (two linked phones, 411 / 360 / 320), iPhone
+  Safari and Android Chrome in the simulators, not in the apps.
+  - A new group's card sends the invite itself (`groupReadyAsk`, 30 s, goes
+    when someone links); alone in a call the status says "Waiting for someone
+    to join" (`cleanInfo`, `linkedTold`).
+  - The start screen puts people first: with a notice up, the Offline strip
+    and the version line hide (unless an update waits), and the install
+    notice is one row; the beginner's line hides once there are friends or
+    groups. In a browser the lists had been squeezed to 0-56 px.
+  - Text: `--dim` and `--muted` are lighter for contrast; names, TALK and the
+    start tools are 12 px, Settings tabs 11; header buttons 40 px.
+  - The Android tools on the Mac are in
+    `/opt/homebrew/share/android-commandlinetools` (emulator `Phone`), no
+    longer `~/Library/Android/sdk`. Test each build on a new localhost port:
+    the service worker keeps serving the old files on the same one.
 - **Quick huddle (owner, 5 December; a TEST, Internet page only, not
   released; tested in Chrome, not on a phone).** A plain-JS take on Bencho's
   Huddle block (bencho.dev, MIT free block; React + framer-motion there, so

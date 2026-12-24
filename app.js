@@ -2329,7 +2329,7 @@ function setClean(on) {
 function cleanInfo() {
   if (!cleanScreen) return;
   const who = $('stageWho') ? $('stageWho').textContent : '';
-  if ($('cdWho')) $('cdWho').textContent = /talking|live/i.test(who) ? who : 'Quiet';
+  if ($('cdWho')) $('cdWho').textContent = /talking|live/i.test(who) ? who : linkedTold ? 'Quiet' : 'Waiting for someone to join';
   if ($('cdLink')) $('cdLink').textContent = $('vLink') ? $('vLink').textContent.replace(/\u2014/, '') : '';
 }
 function paintClean() {

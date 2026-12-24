@@ -2405,7 +2405,7 @@ function setClean(on) {
 function cleanInfo() {
   if (!cleanScreen) return;
   const who = $('stageWho') ? $('stageWho').textContent : '';
-  if ($('cdWho')) $('cdWho').textContent = /talking|live/i.test(who) ? who : 'Quiet';
+  if ($('cdWho')) $('cdWho').textContent = /talking|live/i.test(who) ? who : linkedTold ? 'Quiet' : 'Waiting for someone to join';
   if ($('cdLink')) $('cdLink').textContent = $('vLink') ? $('vLink').textContent.replace(/\u2014/, '') : '';
 }
 function paintClean() {
@@ -17213,6 +17213,19 @@ moveInit();
 
 function houseLink(key) { return APP_URL + '#' + HOUSE_TAG + key + (myName ? '~' + encodeURIComponent(myName) : ''); }
 
+/* A new group: the card sends the invite itself (it used to point at Share in
+   the bar it was covering) and goes as soon as someone links. */
+function groupReadyAsk() {
+  const h = houseLoad();
+  if (!h || !house) return;
+  timedCard((h.name || 'Group') + ' is ready', 'Send the invite to your people. They open it and link up.',
+    [{ label: 'Later', value: '' }, { label: 'Send invite', value: 'go', primary: true }], 30000, '')
+    .then(v => { document.removeEventListener('girgir:linked', gone); if (v === 'go') shareHouseInvite(); });
+  const mine = timedNow;
+  const gone = ev => { if (ev.detail && ev.detail.on && mine) mine.done(''); };
+  document.addEventListener('girgir:linked', gone);
+}
+
 async function shareHouseInvite() {
   const h = houseLoad();
   if (!h) return;
@@ -17626,7 +17639,7 @@ function openHouseSheet(joinKey, from) {
     sheet.hidden = true;
     updateHouseUi();
     houseStart().then(() => {
-      if (!joining) pop('Group ready', 'Tap Share in the bar below to invite your people.', 'ok');
+      if (!joining) groupReadyAsk();
     });
   };
   sheet.hidden = false;
