@@ -92,6 +92,7 @@ public class CallLinkService extends ConnectionService {
         final String tag, id, at, name;
         volatile boolean on = false, held = false, done = false;
         boolean confirmed = false, routed = false;
+        volatile long onAt = 0;
         private final Handler h = new Handler(Looper.getMainLooper());
 
         Line(Context c, boolean incoming, boolean page, String tag, String id, String at, String name) {
@@ -126,6 +127,7 @@ public class CallLinkService extends ConnectionService {
             if (confirm) confirmed = true;
             if (on) return;
             on = true;
+            onAt = android.os.SystemClock.elapsedRealtime();
             h.removeCallbacksAndMessages(null);
             setActive();
             routeOnce();

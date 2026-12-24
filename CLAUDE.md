@@ -426,6 +426,28 @@ Rules between them:
   - Testing a lossy or cut link without phones: rewrite the candidates in
     `setRemoteDescription` to a small UDP forwarder that drops, delays or
     dies; kill the WebSockets too.
+- **Ringing tested in the real app (25 December; Android emulator, a wake-up
+  imitated by a debug-only receiver; not released).** Works closed, locked and
+  unlocked: ring screen, Accept, Decline, caller gives up, nobody answers,
+  headset button to answer and hang up, and leaving Wi-Fi in a call (2-3 s).
+  Bugs found and fixed:
+  - **Accept on the pop-up kept ringing** for the rest of the 30 s: it opens
+    MainActivity directly. `Ringer.taken` (from `MainActivity.stopRing`,
+    before the page loads, and `CallsPlugin.active`) stops it.
+  - **The volume key crashed GirGir while it rang:** Android refuses a
+    CallStyle notification without a full-screen intent. Always set it.
+  - **GirGir's own ring was taken for a phone call** (MODE_RINGTONE), which
+    paused each answered call and showed "Back on GirGir": `CallLink.ownRing`.
+  - Answering just after the caller gave up says "Ann hung up"
+    (`ringHungUp`, `ringGone`, `answeredRing`), not an empty call.
+  - `CallLink.route`: the Speaker key and Raise to ear also tell Android's
+    calling system. **Not testable in the emulator** (it has no earpiece).
+  - To repeat: `src/debug/` with a receiver that calls
+    `WakeService.onMessageReceived` (never commit it), `am broadcast
+    --include-stopped-packages`, `am force-stop` to close, `input keyevent 79`
+    = the headset button, `svc wifi disable`; the emulator with `-read-only
+    -no-window -gpu host`. The pop-up is not in `uiautomator dump`: tap by
+    position. Wait for a quiet Mac or the timings mean nothing.
 - **Quick huddle (owner, 5 December; a TEST, Internet page only, not
   released; tested in Chrome, not on a phone).** A plain-JS take on Bencho's
   Huddle block (bencho.dev, MIT free block; React + framer-motion there, so
