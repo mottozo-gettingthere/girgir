@@ -474,6 +474,33 @@ Rules between them:
   only. Standalone demo with a fake talking rhythm: `prototypes/huddle/`.
   Next if kept: where on the call screen circles could pop in and out the
   same way (`renderGroup` clears the row; keep rects by id, then FLIP).
+- **Music made playful, clean takes, a plucked guitar (owner, 26 December;
+  both pages; branch `music-playful`, not released; tested in Chrome, not on
+  a phone). Where older Music notes below differ (lanes, BPM / BARS / Snap /
+  bell chips, `loopMore`, `loopBpmTap`, `loopBarsTap`, `metroBind`), this wins.**
+  - **Takes:** all music goes through `musOut(ctx, fromLoop)` (never
+    `ctx.destination`). A sung take, and recording your own sound in Mine,
+    silences the music and the call (`musHush`; `syncDuck` respects
+    `musQuiet`) and shows the beat as a big 1 2 3 4; "I'm wearing headphones"
+    (`musPhones`, until the call ends) keeps it playing. Before, the beat
+    from the speaker was recorded with the voice. A played take stores taps,
+    so the loop is only softer (`musDuck`); taps are moved back by the
+    phone's sound delay (`musLat`), and a strum keeps its spread.
+  - **Page:** `#loopCard` = a line of speech, `.lp-band` (up to four
+    `.lp-bud` that hop when their sound plays; tap = rest / wake, `l.z`,
+    shared, older phones keep playing it; hold = Rest / Team up / Take off),
+    `.lp-beads` (a light a beat) and Beats · Record · Sing · Play · More.
+    More (`loopMoreOpen`): speed 🐢-🐇 in words (`loopSpeedWord`), Tap the
+    speed, Short / Long (2 / 4 bars), Tidy timing (snap), Tick-tock (its ⚙️
+    is the old metronome card), headphones.
+  - **Guitar:** `gtPluck` / `gtString` (Karplus-Strong, cached by `dspKeep`),
+    `GT_TONES` wood / rock / uke, sent as `g` in `note` and loop notes
+    (missing = wood). The chord's fingers show on the neck; hold a chord =
+    keeps strumming in time (`guitarJam`).
+  - **Claps:** `bodyBeat` (several hands, a small room, five takes each).
+  - **Test trap:** Chrome's fake microphone beeps by itself, so a "silent
+    singer" test needs `--use-file-for-fake-audio-capture=<silent.wav>`, and
+    a run where the beat should leak in to prove the test can hear it.
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.

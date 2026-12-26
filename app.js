@@ -1017,7 +1017,7 @@ function syncDuck() {
   /* In open channel both sides transmit continuously, so ducking on `live`
      would mute the other person for the whole call. It only means anything
      while a press-to-talk gate is what opens the mic. */
-  ui.remoteAudio.muted = speakerOff || (halfDuplex && live && mode !== 'open');
+  ui.remoteAudio.muted = speakerOff || musQuiet || (halfDuplex && live && mode !== 'open');
   syncExtrasOutput();
 }
 
@@ -3375,7 +3375,8 @@ function guitarTuneGet() {
     capo: Math.max(0, Math.min(7, v.capo | 0)),
     key: Math.max(0, Math.min(11, v.key | 0)),
     scale: PIANO_SCALES[v.scale] ? v.scale : 'penta',
-    mute: !!v.mute
+    mute: !!v.mute,
+    tone: GT_TONES[v.tone] ? v.tone : 'wood'
   };
   return guitarTune;
 }
@@ -3395,27 +3396,60 @@ function instSemi(kind, n) {
   if (kind === 'guitar') return guitarSemi(n);
   return undefined;
 }
-function guitarStrum(up) {
-  const g = guitarTuneGet(), linked = anyLinkOpen();
-  const order = up ? [5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5];
+/* Down (low to high) or up. A down-stroke leans on the low strings, an
+   up-stroke catches only the high four; strings the chord leaves out are
+   stopped, as the hand stops them. */
+function guitarStrum(up, vel) {
+  const g = guitarTuneGet(), linked = anyLinkOpen(), gap = (vel || 1) < 0.9 ? 12 : 16;
+  const order = up ? [5, 4, 3, 2] : [0, 1, 2, 3, 4, 5];
   let i = 0;
   order.forEach(n => {
     const s = guitarSemi(n);
-    if (s === null) return;
-    const first = i === 0, at = (i++) * 18;
+    if (s === null) { if (actx) gtChoke('me|' + n, actx.currentTime); return; }
+    const first = i === 0, k = i++, v = Math.round((vel || 1) * (up ? 0.8 : 1.05 - k * 0.05) * 100) / 100;
     setTimeout(() => {
-      playInstrument('guitar', n, first ? 'You' : undefined, true, s, g.mute ? { mute: true } : undefined);
-      if (linked) sendAll(g.mute ? { t: 'note', k: 'guitar', n, s, pm: 1 } : { t: 'note', k: 'guitar', n, s });
+      playInstrument('guitar', n, first ? 'You' : undefined, true, s, { mute: g.mute, vel: v, tone: g.tone });
+      if (linked) sendAll(Object.assign({ t: 'note', k: 'guitar', n, s, v }, g.mute ? { pm: 1 } : {}, g.tone !== 'wood' ? { g: g.tone } : {}));
       const z = document.querySelector('#musicPad > i[data-n="' + n + '"]');
       if (z) { z.classList.remove('hit'); void z.offsetWidth; z.classList.add('hit'); }
-    }, at);
+    }, k * gap);
   });
   noteGlow('', 'guitar', true);
 }
+/* Hold a chord and it keeps strumming, in time with the loop: down, down up,
+   up down up, the strum under most songs. Sliding off or letting go stops. */
+const GT_PATTERN = [[0, 0, 1.05], [2, 0, 0.85], [3, 1, 0.8], [5, 1, 0.8], [6, 0, 0.95], [7, 1, 0.8]];
+var gtJam = null;
+function guitarJam(on) {
+  if (gtJam) { clearTimeout(gtJam.t); gtJam = null; }
+  if (!on) return;
+  const ctx = audio();
+  if (!ctx) return;
+  const me = gtJam = { t: 0 }, H = () => loopB() / 2, t0 = loopS.run || loopRec || metroOn ? loopT0 : ctx.currentTime + H() * 2;
+  let k = Math.ceil((ctx.currentTime - t0) / H() + 0.2);
+  const step = () => {
+    if (gtJam !== me || !channelUp) return;
+    const p = GT_PATTERN.find(x => x[0] === ((k % 8) + 8) % 8);
+    if (p) { guitarStrum(!!p[1], p[2]); buzz(6); }
+    k++;
+    arm();
+  };
+  const arm = () => { me.t = setTimeout(step, Math.max(0, (t0 + k * H() - ctx.currentTime) * 1000)); };
+  arm();
+}
 function guitarPaint() {
-  const g = guitarTuneGet(), say = $('guitarTuneSay'), box = $('guitarChords'), row = $('guitarRow');
-  if (say) say.textContent = (g.mode === 'chords' ? GT_TUNINGS[g.tuning].name : NOTE_NAMES[g.key] + ' ' + PIANO_SCALES[g.scale].name) + (g.capo ? ' \u00b7 capo ' + g.capo : '') + (g.mute ? ' \u00b7 mute' : '');
+  const g = guitarTuneGet(), say = $('guitarTuneSay'), box = $('guitarChords'), row = $('guitarRow'), pad = $('musicPad');
+  if (say) { say.textContent = GT_TONES[g.tone].name; say.parentNode.firstChild.textContent = GT_TONES[g.tone].face + ' '; }
   if (row) row.classList.toggle('notes', g.mode === 'notes');
+  if (pad) {
+    pad.dataset.gt = g.tone;
+    /* The chord's fingers on the neck. */
+    pad.querySelectorAll(':scope > i').forEach(z => {
+      const fr = pingKind === 'guitar' && g.mode === 'chords' ? GT_CHORDS[g.chord][Number(z.dataset.n)] : 0;
+      z.style.setProperty('--fr', String(fr || 0));
+      z.classList.toggle('fing', !!fr);
+    });
+  }
   if (!box) return;
   if (box.dataset.drawn !== '1') {
     box.dataset.drawn = '1';
@@ -3423,7 +3457,19 @@ function guitarPaint() {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'gt-chord'; b.dataset.c = c; b.textContent = c;
       b.setAttribute('role', 'radio');
-      b.onclick = () => { g.chord = c; guitarSave(); pianoPaint(); guitarStrum(false); };
+      const pick = () => { if (g.chord !== c) { g.chord = c; guitarSave(); pianoPaint(); } };
+      b.setAttribute('aria-label', c + ' chord: tap to strum, hold to keep strumming');
+      b.onclick = e => { if (e.detail === 0) { pick(); guitarStrum(false); } };
+      b.addEventListener('contextmenu', e => e.preventDefault());
+      /* Strums as the finger lands; the row still slides sideways. */
+      b.addEventListener('pointerdown', e => {
+        if (e.button > 0) return;
+        const v = touchForce(e);
+        pick(); touchBuzz(v); guitarStrum(false, v);
+        clearTimeout(b.jt);
+        b.jt = setTimeout(() => { b.classList.add('jam'); guitarJam(true); }, 420);
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, () => { clearTimeout(b.jt); if (b.classList.contains('jam')) { b.classList.remove('jam'); guitarJam(false); } }));
       box.append(b);
     });
   }
@@ -3441,7 +3487,8 @@ function guitarTuneOpen() {
   const chips = (label, list, cur, pre) => '<div class="mt-row mt-scales"><i>' + label + '</i>' + list.map(([id, name]) => '<button type="button" class="mt-chip' + (id === cur ? ' on' : '') + '" data-a="' + pre + id + '">' + name + '</button>').join('') + '</div>';
   const draw = () => {
     const g = guitarTuneGet();
-    w.innerHTML = chips('PLAY', [['chords', 'Chords'], ['notes', 'Notes']], g.mode, 'm:') +
+    w.innerHTML = chips('SOUND', Object.keys(GT_TONES).map(id => [id, GT_TONES[id].face + ' ' + GT_TONES[id].name]), g.tone, 'g:') +
+      chips('PLAY', [['chords', 'Chords'], ['notes', 'Notes']], g.mode, 'm:') +
       (g.mode === 'chords'
         ? chips('TUNING', Object.keys(GT_TUNINGS).map(id => [id, GT_TUNINGS[id].name]), g.tuning, 't:')
         : '<div class="mt-row"><i>KEY</i><button type="button" data-a="k-">\u25c0</button><b>' + NOTE_NAMES[g.key] + '</b><button type="button" data-a="k+">\u25b6</button></div>' +
@@ -3453,7 +3500,8 @@ function guitarTuneOpen() {
     const b = e.target.closest && e.target.closest('button');
     if (!b) return;
     const a = b.dataset.a || '', g = guitarTuneGet();
-    if (a.startsWith('m:')) g.mode = a.slice(2);
+    if (a.startsWith('g:')) g.tone = a.slice(2);
+    else if (a.startsWith('m:')) g.mode = a.slice(2);
     else if (a.startsWith('t:')) g.tuning = a.slice(2);
     else if (a.startsWith('s:')) g.scale = a.slice(2);
     else if (a === 'k-') g.key = (g.key + 11) % 12;
@@ -3464,7 +3512,7 @@ function guitarTuneOpen() {
     guitarSave(); draw(); pianoPaint();
     if (typeof buzz === 'function') buzz(4);
     if (g.mode === 'chords') guitarStrum(false);
-    else playInstrument('guitar', 0, undefined, true, guitarSemi(0), g.mute ? { mute: true } : undefined);
+    else playInstrument('guitar', 0, undefined, true, guitarSemi(0), { mute: g.mute, tone: g.tone });
   });
   draw();
   row.parentNode.append(w);
@@ -3497,6 +3545,7 @@ function musicInsts() {
     box.append(b);
   });
   if (pad) pad.dataset.kind = pingKind;
+  if (pingKind !== 'guitar') guitarJam(false);
 }
 
 /* Data saver (owner, 1 December): the voice at about half the data (20 kbps
@@ -10205,6 +10254,161 @@ function instEnv(g, t, attack, peak, decay) {
   g.gain.exponentialRampToValueAtTime(peak, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
 }
+/* ----- Plucked strings and body beats, worked out sample by sample (owner,
+   26 December: "guitar more realistic ... improve claps") -----
+   A guitar string is a burst of noise going round a loop as long as the note,
+   losing its highs first (Karplus-Strong): that is why it starts bright and
+   ends round, which no filtered saw-tooth does. Added: where the pick hits
+   (a comb), how long each string rings (low ones longer), a wooden box that
+   sings at three pitches (acoustic, ukulele), or a pickup into a driven amp
+   (rock). The claps are several hands a few thousandths of a second apart,
+   each with its own pitch, in a small room, and never the same twice. No
+   recordings are used. Made once per sound and kept (dspKeep, oldest out). */
+const DSP_SR = 32000, DSP_MAX = 72, dspBufs = new Map();
+function dspKeep(ctx, key, make) {
+  let b = dspBufs.get(key);
+  if (b) { dspBufs.delete(key); dspBufs.set(key, b); return b; }
+  const d = make();
+  b = ctx.createBuffer(1, d.length, DSP_SR);
+  b.getChannelData(0).set(d);
+  dspBufs.set(key, b);
+  if (dspBufs.size > DSP_MAX) dspBufs.delete(dspBufs.keys().next().value);
+  return b;
+}
+/* Adds x, band-passed at f, to out. */
+function dspBand(x, out, f, q, g, from = 0, len = x.length) {
+  const w = 2 * Math.PI * f / DSP_SR, al = Math.sin(w) / (2 * q), a0 = 1 + al, b0 = al / a0, a1 = -2 * Math.cos(w) / a0, a2 = (1 - al) / a0;
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < len && from + i < out.length; i++) {
+    const v = x[i] || 0, y = b0 * (v - x2) - a1 * y1 - a2 * y2;
+    x2 = x1; x1 = v; y2 = y1; y1 = y;
+    out[from + i] += y * g;
+  }
+}
+function dspLevel(d, pk) {
+  let m = 0;
+  for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > m) m = a; }
+  if (m > 0) for (let i = 0; i < d.length; i++) d[i] *= pk / m;
+  const fd = Math.min(d.length, 480);
+  for (let i = 0; i < fd; i++) d[d.length - 1 - i] *= i / fd;
+  return d;
+}
+const GT_TONES = {
+  wood: { name: 'Acoustic', face: '\u{1FAB5}', ring: 4.2, dull: 0.36, pick: 0.14, soft: 0.35, body: [[104, 6, 0.5], [208, 7, 0.42], [395, 6, 0.24]] },
+  rock: { name: 'Rock', face: '\u{1F918}', ring: 7, dull: 0.22, pick: 0.09, soft: 0.2, body: [] },
+  uke: { name: 'Ukulele', face: '\u{1F334}', ring: 1.5, dull: 0.5, pick: 0.24, soft: 0.62, body: [[270, 5, 0.5], [520, 6, 0.3]] }
+};
+function gtString(f, tone, mute) {
+  const T = GT_TONES[tone], ring = (mute ? 0.22 : T.ring) * Math.min(1.25, Math.pow(196 / f, 0.35)), secs = mute ? 0.5 : Math.min(3.4, ring * 0.9);
+  const n = Math.round(secs * DSP_SR), out = new Float32Array(n), dull = mute ? 0.5 : T.dull;
+  /* The loop's length is the note; the averaging below is `dull` samples of
+     it, and the part under one sample goes to an all-pass, or high notes
+     would be out of tune. */
+  const D = DSP_SR / f - dull, N = Math.floor(D - 0.2), fr = D - N, c = (1 - fr) / (1 + fr), g = Math.pow(10, -3 / (f * ring));
+  const ex = new Float32Array(N);
+  let lp = 0, mean = 0;
+  for (let i = 0; i < N; i++) { lp += (1 - T.soft) * (Math.random() * 2 - 1 - lp); ex[i] = lp; mean += lp / N; }
+  const pk = Math.max(1, Math.round(N * T.pick)), line = new Float32Array(N);
+  for (let i = 0; i < N; i++) line[i] = ex[i] - mean - 0.85 * (ex[(i - pk + N) % N] - mean);
+  let p = 0, prev = 0, ax = 0, ay = 0;
+  for (let i = 0; i < n; i++) {
+    const v = line[p];
+    out[i] = v;
+    const av = ((1 - dull) * v + dull * prev) * g;
+    prev = v;
+    const y = c * (av - ay) + ax;
+    ax = av; ay = y;
+    line[p] = y;
+    if (++p === N) p = 0;
+  }
+  if (T.body.length) { const dry = out.slice(); T.body.forEach(b => dspBand(dry, out, b[0], b[1], b[2] * 2.2)); }
+  return dspLevel(out, 0.9);
+}
+/* The rock amp: all strings go into one driven stage together, as they do in
+   a real one (that is where a power chord's growl comes from). */
+var gtAmps = null;
+function gtAmp(ctx, fromLoop) {
+  if (!gtAmps || gtAmps.ctx !== ctx) gtAmps = { ctx };
+  const k = fromLoop ? 'loop' : 'live';
+  if (!gtAmps[k]) {
+    const inp = ctx.createGain(), hp = ctx.createBiquadFilter(), ws = musShaper(ctx, 7), cab = ctx.createBiquadFilter(), mid = ctx.createBiquadFilter(), out = ctx.createGain();
+    hp.type = 'highpass'; hp.frequency.value = 95;
+    mid.type = 'peaking'; mid.frequency.value = 750; mid.gain.value = 4; mid.Q.value = 0.8;
+    cab.type = 'lowpass'; cab.frequency.value = 3600; cab.Q.value = 0.9;
+    inp.gain.value = 0.9; out.gain.value = 0.26;
+    inp.connect(hp); hp.connect(ws); ws.connect(mid); mid.connect(cab); cab.connect(out); out.connect(musOut(ctx, fromLoop));
+    gtAmps[k] = inp;
+  }
+  return gtAmps[k];
+}
+/* One string: plucking it again stops what it was sounding, as only one note
+   fits on a string. `by` keeps the players apart (this phone, each friend,
+   each part of the loop). */
+const gtRing = new Map();
+function gtChoke(key, t) {
+  const v = gtRing.get(key);
+  if (!v) return;
+  gtRing.delete(key);
+  try { v.g.gain.setTargetAtTime(0, t, 0.012); v.src.stop(t + 0.09); } catch (e) {}
+}
+function gtPluck(ctx, f, n, t, vel, opt) {
+  const tone = GT_TONES[opt.tone] ? opt.tone : 'wood', mute = !!opt.mute, fromLoop = !!opt.at;
+  if (tone === 'uke') while (f < 250) f *= 2;
+  /* Three of each, so the same note twice is not a copy. */
+  const take = Math.floor(Math.random() * 3), buf = dspKeep(ctx, 'g' + tone + (mute ? 'm' : '') + take + '|' + Math.round(f * 10), () => gtString(f, tone, mute));
+  const src = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), key = (opt.by || 'me') + '|' + n;
+  src.buffer = buf;
+  /* Soft is round, hard is bright. */
+  lp.type = 'lowpass'; lp.Q.value = 0.3; lp.frequency.value = 1300 + 5200 * Math.min(1.4, vel) * Math.min(1, vel);
+  g.gain.value = (tone === 'rock' ? 0.42 : 0.4) * vel * (0.94 + Math.random() * 0.12);
+  src.connect(lp); lp.connect(g); g.connect(tone === 'rock' ? gtAmp(ctx, fromLoop) : musOut(ctx, fromLoop));
+  gtChoke(key, t);
+  src.start(t);
+  const v = { src, g };
+  gtRing.set(key, v);
+  src.onended = () => { if (gtRing.get(key) === v) gtRing.delete(key); try { g.disconnect(); } catch (e) {} };
+  return {
+    /* A plucked string rings on when the finger leaves it. */
+    release() { if (mute) gtChoke(key, ctx.currentTime); },
+    bend(s) { try { src.playbackRate.setTargetAtTime(Math.pow(2, Math.max(-3, Math.min(3, s)) / 12), ctx.currentTime, 0.015); } catch (e) {} }
+  };
+}
+/* The six body beats, low to high: stomp, chest thump, knee pat, a crowd,
+   a clap, a snap. */
+function bodyBeat(n) {
+  const R = DSP_SR, secs = [0.62, 0.42, 0.34, 1.0, 0.5, 0.36][n], out = new Float32Array(Math.round(secs * R)), rnd = (a, b) => a + Math.random() * (b - a);
+  const burst = (at, ms, rise) => { const m = Math.round((ms * 6 + 2) * R / 1000), x = new Float32Array(m), a = Math.max(1, (rise || 0.4) * R / 1000); for (let i = 0; i < m; i++) x[i] = (Math.random() * 2 - 1) * Math.min(1, i / a) * Math.exp(-i / (ms * R / 1000)); return [x, Math.round(at * R)]; };
+  const hit = (at, ms, bands, rise) => { const [x, o] = burst(at, ms, rise); bands.forEach(b => dspBand(x, out, b[0], b[1], b[2], o, x.length)); };
+  const drop = (at, f0, f1, ms, g) => { let ph = 0; const m = Math.round(ms * 6 * R / 1000), o = Math.round(at * R); for (let i = 0; i < m && o + i < out.length; i++) { const k = i / (ms * R / 1000); ph += 2 * Math.PI * (f1 + (f0 - f1) * Math.exp(-k * 2.2)) / R; out[o + i] += Math.sin(ph) * Math.min(1, i / 48) * Math.exp(-k) * g; } };
+  /* Two cupped hands: a crack, the air between them, and fingers that land a
+     moment after the palms. */
+  const hands = (at, g, f) => {
+    hit(at, 1.3, [[f * 2.3, 1.1, 1.5 * g]], 0.15);
+    hit(at + rnd(0.0008, 0.002), 5.5, [[f, 2.2, 3.4 * g], [f * 1.55, 2.6, 1.5 * g], [f * 0.5, 1.6, 0.9 * g]]);
+    hit(at + rnd(0.006, 0.011), 6, [[f * 1.15, 1.6, 1.5 * g]]);
+  };
+  const room = (g, ms, bright) => {
+    const dry = out.slice(), wet = new Float32Array(out.length), K = 90;
+    for (let k = 0; k < K; k++) { const d = Math.round(rnd(0.007, ms * 3.2 / 1000) * R), a = g * Math.exp(-d / (ms * R / 1000)) * (Math.random() < 0.5 ? -1 : 1); for (let i = d; i < out.length; i++) wet[i] += dry[i - d] * a; }
+    let lp = 0;
+    for (let i = 0; i < out.length; i++) { lp += bright * (wet[i] - lp); out[i] += lp; }
+  };
+  if (n === 0) { drop(0, rnd(105, 118), 44, 85, 1); hit(0, 9, [[rnd(210, 250), 1.4, 2.4], [rnd(560, 680), 2, 1.1]]); hit(0.004, 2, [[1800, 1, 0.5]]); hit(0.02, 26, [[330, 3, 0.7]]); room(0.05, 55, 0.25); }
+  else if (n === 1) { drop(0, rnd(150, 170), 74, 42, 1); hit(0, 6, [[rnd(320, 380), 1.2, 2.2], [900, 1.3, 0.7]]); room(0.035, 30, 0.2); }
+  else if (n === 2) { const f = rnd(640, 760); hit(0, 7, [[f, 1.3, 2.6], [f * 2.1, 1.4, 1.1], [f * 0.42, 1.4, 1.4]]); drop(0, 230, 140, 14, 0.4); hit(0.005, 14, [[3200, 0.7, 0.3]]); room(0.05, 28, 0.4); }
+  else if (n === 3) { for (let i = 0; i < 16; i++) hands(Math.abs(rnd(-0.03, 0.075) + rnd(-0.03, 0.075)), rnd(0.25, 0.6), rnd(780, 1500)); for (let i = 0; i < 5; i++) hands(rnd(0.14, 0.34), rnd(0.08, 0.2), rnd(850, 1500)); room(0.09, 120, 0.55); }
+  else if (n === 4) { hands(0, 1, rnd(960, 1180)); room(0.085, 62, 0.6); }
+  else { const f = rnd(1750, 2100); hit(0, 0.7, [[f * 2, 0.8, 1.3]], 0.1); hit(0.0007, 3.6, [[f, 5, 5], [f * 1.7, 5, 1.8]]); hit(0.004, 5, [[620, 2.2, 0.9]]); room(0.09, 48, 0.75); }
+  return dspLevel(out, 0.92);
+}
+function bodyBeatPlay(ctx, n, t, out) {
+  const buf = dspKeep(ctx, 'b' + n + '|' + Math.floor(Math.random() * 5), () => bodyBeat(n)), src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = buf;
+  src.playbackRate.value = 0.96 + Math.random() * 0.08;
+  g.gain.value = [1.25, 1.1, 0.85, 0.85, 0.95, 0.75][n];
+  src.connect(g); g.connect(out);
+  src.start(t);
+}
 /* Held notes (Wi-Fi 0.95, 5G 0.42): piano, guitar and trumpet sound for as
    long as they are held, the way the real ones do (a piano string rings on
    while its key is down and stops when it is let go; a trumpet holds its
@@ -10217,7 +10421,7 @@ function playInstrument(kind, n, who, me, semi, opt) {
   const k = PING_KINDS.find(x => x.id === kind);
   if (!k || k.id === 'ping') return null;
   n = Math.max(0, Math.min(5, n | 0));
-  if (me && loopRec && !(opt && opt.at)) loopRecEv({ k: 'i', kind, n, s: semi, v: opt && opt.vel, pm: opt && opt.mute ? 1 : 0 });
+  if (me && loopRec && !(opt && opt.at)) loopRecEv({ k: 'i', kind, n, s: semi, v: opt && opt.vel, pm: opt && opt.mute ? 1 : 0, g: opt && opt.tone });
   if (who !== undefined && typeof stageNote === 'function') stageNote(kind, n, who, me);
   if (speakerOff || phoneBusy) return null;
   const ctx = audio();
@@ -10227,7 +10431,7 @@ function playInstrument(kind, n, who, me, semi, opt) {
   const t = Math.max(ctx.currentTime, (opt && opt.at) || 0) + 0.005;
   const out = ctx.createGain();
   out.gain.value = 0.6 * (opt && opt.vel ? opt.vel : 1);
-  out.connect(ctx.destination);
+  out.connect(musOut(ctx, !!(opt && opt.at)));
   /* semi: an exact pitch (a song's note), in semitones from the base. */
   const step = typeof semi === 'number' && isFinite(semi) ? Math.max(-24, Math.min(36, semi)) : PENTA[n];
   const f = k.base ? k.base * Math.pow(2, step / 12) : 0;
@@ -10245,20 +10449,13 @@ function playInstrument(kind, n, who, me, semi, opt) {
     src.connect(flt); flt.connect(g); g.connect(out);
     src.start(at); src.stop(at + decay + 0.05);
   };
+  if (kind === 'guitar') { out.disconnect(); return gtPluck(ctx, f, n, t, opt && opt.vel ? opt.vel : 1, Object.assign({ by: me ? 'me' : 'them' }, opt)); }
+  if (kind === 'clap') bodyBeatPlay(ctx, n, t, out);
   if (hold) return heldNote(ctx, kind, f, t, out, opt);
   if (kind === 'piano') {
     tone('triangle', f, 0.5, 1.4); tone('sine', f * 2, 0.18, 0.8); tone('sine', f * 3, 0.06, 0.4);
   } else if (kind === 'marimba') {
     tone('sine', f, 0.6, 0.5); tone('sine', f * 4, 0.12, 0.08);
-  } else if (kind === 'guitar') {
-    const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
-    o.type = 'sawtooth'; o.frequency.value = f;
-    lp.type = 'lowpass'; lp.Q.value = 2;
-    const pm = !!(opt && opt.mute);
-    lp.frequency.setValueAtTime(f * (pm ? 4 : 8), t); lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + (pm ? 0.08 : 0.6));
-    instEnv(g, t, 0.003, pm ? 0.5 : 0.4, pm ? 0.16 : 1.0);
-    o.connect(lp); lp.connect(g); g.connect(out);
-    o.start(t); o.stop(t + 1.1);
   } else if (kind === 'trumpet') {
     const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
     o.type = 'sawtooth'; o.frequency.value = f;
@@ -10280,27 +10477,6 @@ function playInstrument(kind, n, who, me, semi, opt) {
       o.connect(g); g.connect(out);
       o.start(t); o.stop(t + 0.4);
     }
-  } else if (kind === 'clap') {
-    /* Body beat (owner: clap more creative): six different sounds made
-       with the body, low to high: stomp, chest thump, knee pat, a crowd
-       clapping, a clap, a finger snap. Older phones play six claps. */
-    const drop = (f0, f1, len, peak) => {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len * 0.7);
-      instEnv(g, t, 0.003, peak, len);
-      o.connect(g); g.connect(out);
-      o.start(t); o.stop(t + len + 0.05);
-    };
-    const clap1 = (at, fr, pk) => {
-      [0, 0.011, 0.022].forEach(d => hiss('bandpass', fr, pk, 0.028, at + d, 1.2));
-      hiss('bandpass', fr, pk * 0.6, 0.14, at + 0.034, 1.2);
-    };
-    if (n === 0) { drop(95, 38, 0.42, 1); hiss('lowpass', 260, 0.7, 0.14); hiss('bandpass', 1400, 0.12, 0.03, t + 0.004, 2); }
-    else if (n === 1) { drop(140, 62, 0.22, 0.85); hiss('lowpass', 520, 0.45, 0.06); }
-    else if (n === 2) { hiss('bandpass', 750, 0.9, 0.07, t, 0.9); drop(230, 150, 0.09, 0.35); }
-    else if (n === 3) { for (let i = 0; i < 9; i++) clap1(t + Math.random() * 0.16, 900 + Math.random() * 800, 0.2); hiss('bandpass', 1300, 0.1, 0.35, t + 0.05, 0.8); }
-    else if (n === 4) clap1(t, 1180, 0.5);
-    else { hiss('highpass', 3000, 0.9, 0.03, t, 0.7); hiss('bandpass', 1900, 0.55, 0.06, t + 0.002, 5); }
   } else if (kind === 'cowbell') {
     const r = Math.pow(2, (PENTA[n] - 4) / 12);
     const bp = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -10317,9 +10493,9 @@ function playInstrument(kind, n, who, me, semi, opt) {
   return null;
 }
 /* A note that lasts until release(): a piano string ringing down slowly
-   with the key held, a guitar string ringing, a trumpet holding its note
+   with the key held, a trumpet holding its note
    with a little vibrato. Released, it stops as the real one would (the
-   piano's damper, a hand on the string, the player's breath), but never
+   piano's damper, the player's breath), but never
    before it has sounded a moment, so a quick tap still sounds full. */
 function heldNote(ctx, kind, f, t, out, opt) {
   const gs = [], os = [];
@@ -10333,14 +10509,6 @@ function heldNote(ctx, kind, f, t, out, opt) {
       o.connect(g); g.connect(out);
     });
     minDur = 0.45; fade = 0.18;
-  } else if (kind === 'guitar') {
-    const o = osc('sawtooth', f), lp = ctx.createBiquadFilter(), g = amp();
-    lp.type = 'lowpass'; lp.Q.value = 2;
-    const pm = !!(opt && opt.mute);
-    lp.frequency.setValueAtTime(f * (pm ? 4 : 8), t); lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + (pm ? 0.08 : 1.2));
-    instEnv(g, t, 0.003, pm ? 0.5 : 0.4, pm ? 0.16 : 4);
-    o.connect(lp); lp.connect(g); g.connect(out);
-    minDur = pm ? 0.05 : 0.5; fade = 0.1;
   } else {
     const o = osc('sawtooth', f), lp = ctx.createBiquadFilter(), g = amp();
     lp.type = 'lowpass';
@@ -10406,7 +10574,6 @@ const FUN_SOUNDS = [
 const MUS_PAD_ICONS = ['🎵', '🎤', '🔊', '🎶', '🎧', '📢', '🎙️', '💿'];
 const MUS_PAD_COLORS = ['#3ddcc4', '#f2a93b', '#b68cff', '#ff5fa2', '#6aa8ff', '#9be15d', '#ff8a4c', '#ffd166'];
 const MUS_INST_COLORS = { piano: '#f2a93b', guitar: '#ff8a4c', marimba: '#9be15d', trumpet: '#ffd166', drums: '#ff6b6b', clap: '#ff5fa2', cowbell: '#6aa8ff' };
-const LOOP_BPMS = [72, 84, 96, 112, 128];
 const LOOP_MAX = 4, LOOP_EV_MAX = 128, LOOP_ASK_MS = 5 * 60 * 1000, LOOP_SAVED_MAX = 30, MUS_PADS = 8, MUS_RATE = 22050, MUS_MAX_S = 10, MUS_CHUNK = 16000;
 const MUS_TYPES = new Set(['fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react', 'reactto']);
 const LOOP_MIX_GAP = 4000, LOOP_SND_MAX = 64 * MUS_CHUNK, METRO_ASK_SAVER_MS = 2 * 60 * 1000, METRO_AWAY_MS = 2 * 60 * 1000;
@@ -10455,9 +10622,7 @@ var loopT0 = 0, loopSf = 0, loopRec = null, loopClk = null, loopTimer = 0, loopS
    looping?" card while it is up; loopSaved: the loops kept on this phone. */
 var loopAt = 0, loopAsk = null, loopSaved = [], loopDelArm = '', loopSavedV = '';
 var loopPick = [], loopMixAt = 0, musKeptSeen = new Set();
-/* Start simple (owner, 3 December): an empty loop card shows only the
-   essentials; ⋯ (loopMore) or a loop brings back the rest. */
-var loopMore = false, loopWasSimple = true, loopRevealSaid = false, musRates = new Map(), keptLive = new Map(), reactAt = 0;
+var musRates = new Map(), keptLive = new Map(), reactAt = 0;
 /* Safeguards for resources: sounds from the others (12 MB at most), saved
    loops (25 MB at most). */
 const MUS_THEIRS_MAX = 12 * 1024 * 1024, LOOP_SAVED_BYTES = 25 * 1024 * 1024;
@@ -10470,6 +10635,37 @@ const musSnd = new Map(), musParts = new Map(), musAsked = new Map(), musSent = 
 var musPads = [], musMic = null, musNoiseBuf = null, musDbP = null, mineSlot = -1, mineRec = null, mineTakes = 0;
 
 /* ---------- sound ---------- */
+/* Everything musical goes out through one level (musOut), and what the loop
+   plays by itself through a second one before it. That is what lets a
+   recording be clean (owner, 26 December: "recording loop while other beats
+   are running makes weird results"): the phone's own speaker reached its
+   microphone, so a sung part came back with the whole beat inside it. While
+   the microphone records, the music and the call are silent (musHush); while
+   notes record, the loop is only softer. */
+var musBuses = null, musQuiet = false, musPhones = false;
+function musOut(ctx, fromLoop) {
+  if (!musBuses || musBuses.ctx !== ctx) {
+    const all = ctx.createGain(), loop = ctx.createGain();
+    all.gain.value = musQuiet ? 0 : 1;
+    loop.connect(all); all.connect(ctx.destination);
+    musBuses = { ctx, all, loop };
+  }
+  return fromLoop ? musBuses.loop : musBuses.all;
+}
+function musHush(on) {
+  on = !!on;
+  if (on === musQuiet) return;
+  musQuiet = on;
+  if (actx) { musOut(actx); musBuses.all.gain.setTargetAtTime(on ? 0 : 1, actx.currentTime, 0.012); }
+  setIncomingMuted(musQuiet || phoneBusy);
+  if (!musQuiet && !phoneBusy) syncDuck();
+}
+function musDuck(on) {
+  if (actx) { musOut(actx); musBuses.loop.gain.setTargetAtTime(on ? 0.6 : 1, actx.currentTime, 0.05); }
+}
+/* How late this phone's sound is heard (Bluetooth: a lot). Someone playing
+   along plays to what they hear, so a take is moved back by this much. */
+function musLat() { const c = actx; return c ? Math.min(0.5, c.outputLatency || c.baseLatency || 0.02) : 0; }
 function musAudio() {
   if (speakerOff || phoneBusy) return null;
   const ctx = audio();
@@ -10489,14 +10685,14 @@ function loopClick(t, acc) {
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.frequency.value = acc ? 1900 : 1300;
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, (acc ? 0.3 : 0.16) * metroGain()), t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-  o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.06);
+  o.connect(g); g.connect(musOut(ctx)); o.start(t); o.stop(t + 0.06);
 }
 /* The fun sounds, made here from oscillators and noise. */
 function funPlay(id, at) {
   const ctx = musAudio();
   if (!ctx) return;
   const t = Math.max(ctx.currentTime, at || 0) + 0.004;
-  const out = ctx.createGain(); out.gain.value = 0.7; out.connect(ctx.destination);
+  const out = ctx.createGain(); out.gain.value = 0.7; out.connect(musOut(ctx, !!at));
   const osc = (type, f, a, end) => { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, a); o.start(a); o.stop(end); return o; };
   const gn = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
   const flt = (type, f, q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q) b.Q.value = q; return b; };
@@ -10655,12 +10851,12 @@ function musPlaySnd(h, at) {
   if (!buf) { musWant(h); return; }
   const src = ctx.createBufferSource(), g = ctx.createGain();
   src.buffer = buf; g.gain.value = 0.9;
-  src.connect(g); g.connect(ctx.destination);
+  src.connect(g); g.connect(musOut(ctx, !!at));
   src.start(Math.max(ctx.currentTime, at || 0) + 0.004);
   src.onended = () => { try { g.disconnect(); } catch (e) {} };
 }
-function musSound(s, at) {
-  if (s.k === 'i') playInstrument(s.kind, s.n, undefined, false, s.s, { at, vel: s.v || 1, mute: !!s.pm });
+function musSound(s, at, by) {
+  if (s.k === 'i') playInstrument(s.kind, s.n, undefined, false, s.s, { at, vel: s.v || 1, mute: !!s.pm, tone: s.g, by });
   else if (s.k === 'f') funPlay(s.id, at);
   else if (s.k === 'm') musPlaySnd(s.h, at);
 }
@@ -10671,6 +10867,7 @@ function musCleanSrc(s) {
     if (typeof s.s === 'number' && isFinite(s.s)) o.s = Math.max(-24, Math.min(36, s.s));
     if (typeof s.v === 'number' && isFinite(s.v) && s.v !== 1) o.v = Math.round(Math.max(0.25, Math.min(1.5, s.v)) * 100) / 100;
     if (s.pm) o.pm = 1;
+    if (s.kind === 'guitar' && (s.g === 'rock' || s.g === 'uke')) o.g = s.g;
     return o;
   }
   if (s.k === 'f' && FUN_SOUNDS.some(f => f.id === s.id)) return { k: 'f', id: s.id };
@@ -10785,13 +10982,13 @@ function musMsg(m, cid) {
   } else if (m.t === 'loop') loopIn(m);
 }
 function musCallEnd() {
+  musPhones = false;
   loopStop(true);
   loopS = { v: 0, by: '', bpm: loopS.bpm, bars: loopS.bars, run: false, layers: [] };
   loopAt = 0;
   musParts.clear(); musAsked.clear(); musSent.clear(); musRates.clear();
   [...musSnd.keys()].forEach(k => { if (!musSnd.get(k).own) musSnd.delete(k); });
   musGc();
-  loopMore = false;
   loopPaint();
 }
 
@@ -10833,14 +11030,15 @@ function loopTick() {
       const k0 = Math.max(0, Math.floor((from - loopT0) / L)), k1 = Math.floor((until - loopT0) / L);
       for (let k = k0; k <= k1; k++) {
         const base = loopT0 + k * L;
-        if (loopS.run) for (const l of loopS.layers) {
-          const ln = loopLn(l), reps = 1;
-          for (let q = 0; q < reps; q++) {
-            const lb = base + q * ln * B;
-            if (l.vh) { if (lb >= from && lb < until) musPlaySnd(l.vh, lb); continue; }
-            for (const e of l.ev) { const tt = lb + e.b * B; if (tt >= from && tt < until) musSound(e.s, tt); }
-          }
-        }
+        const play = l => {
+          if (l.z) return;
+          if (l.vh) { if (base >= from && base < until) { musPlaySnd(l.vh, base); loopBop(l.id, base); } return; }
+          for (const e of l.ev) { const tt = base + e.b * B; if (tt >= from && tt < until) { musSound(e.s, tt, l.id); loopBop(l.id, tt); } }
+        };
+        if (loopS.run) loopS.layers.forEach(play);
+        /* The take's own next round starts before it is filed (it is kept
+           open for the phone's delay): its first notes were lost once. */
+        if (loopRec && !loopRec.voice && base >= loopRec.end - 1e-6) play(loopRec.layer);
       }
       if (loopClk || metroOn) {
         const j0 = Math.ceil((from - loopT0) / B - 1e-6), j1 = Math.floor((until - loopT0) / B - 1e-6);
@@ -10853,7 +11051,8 @@ function loopTick() {
       }
       loopSf = until;
     }
-    if (loopRec && now >= loopRec.end) { loopFinishRec(); return; }
+    if (loopRec && loopRec.quiet) musHush(now >= loopRec.start - 0.1 && now < loopRec.end - 0.005);
+    if (loopRec && now >= loopRec.end + loopRec.lat + (loopRec.voice ? 0.06 : 0)) { loopFinishRec(); return; }
   }
   loopAskCheck();
   metroAskCheck();
@@ -10866,19 +11065,19 @@ function loopAskCheck() {
   if (!loopS.run || loopRec || loopAsk || !loopAt) return;
   const idle = Date.now() - loopAt;
   if (idle < LOOP_ASK_MS || (loopS.by !== musMe && idle < LOOP_ASK_MS + 90000)) return;
-  const p = timedCard('Still looping?', 'The loop has played ' + Math.round(idle / 60000) + ' minutes. It stops unless you keep it.',
+  const p = timedCard('Still playing?', 'The tune has played ' + Math.round(idle / 60000) + ' minutes. It stops unless you keep it.',
     [{ label: '🔁 Keep going', value: 'keep', primary: true }, { label: '⏹ Stop', value: 'stop' }], 12000, 'stop', true);
   loopAsk = timedNow;
   p.then(v => {
     loopAsk = null;
     if (v === 'later' || !loopS.run) return;
-    if (v === 'keep') { loopSend(); loopSay('🔁 Looping on'); return; }
+    if (v === 'keep') { loopSend(); loopSay('🔁 On we go!'); return; }
     loopS.run = false;
     loopSend();
     const bell = metroOn;
     if (bell) metroStop();
     loopTimerSet();
-    loopSay(bell ? '⏹ The loop and the bell stopped. ▶ plays it again.' : '⏹ The loop stopped. ▶ plays it again.');
+    loopSay('Paused. ▶ brings it back');
   });
 }
 /* Someone changed the loop, or it ended: the question is moot. */
@@ -10895,19 +11094,46 @@ function loopFrame() {
   const ctx = audio();
   const m = loopMode();
   if (box.dataset.mode !== m) loopPaint();
-  const ph = box.querySelector('.lp-ph'), cnt = $('loopCount');
-  if (ctx && (loopS.run || loopRec || metroOn)) {
-    const L = loopBeats() * loopB(), pos = (ctx.currentTime - loopT0) / L;
-    if (ph) { ph.hidden = pos < 0; ph.style.setProperty('--p', (pos - Math.floor(pos)).toFixed(4)); }
-    if (cnt) {
-      const c = loopRec && ctx.currentTime < loopRec.start ? Math.ceil((loopRec.start - ctx.currentTime) / loopB() - 1e-6) : 0;
-      cnt.hidden = !c;
-      if (c && cnt.textContent !== String(c)) cnt.textContent = String(c);
-    }
-  } else {
-    if (ph) ph.hidden = true;
-    if (cnt) cnt.hidden = true;
+  const cnt = $('loopCount'), beads = box.querySelector('.lp-beads'), on = !!(ctx && (loopS.run || loopRec || metroOn));
+  /* What is heard now, not what the phone has already sent out. */
+  const now = ctx ? ctx.currentTime - musLat() : 0, B = loopB(), beat = on ? Math.floor((now - loopT0) / B + 1e-6) : -1;
+  const at = beat < 0 ? -1 : beat % loopBeats();
+  if (beads.dataset.at !== String(at)) {
+    beads.dataset.at = String(at);
+    [...beads.children].forEach((b, i) => { b.classList.toggle('now', i === at); b.classList.toggle('past', m === 'rec' && i <= at); });
   }
+  if (loopRec) box.style.setProperty('--rec', (Math.max(0, Math.min(1, (now - loopRec.start) / (loopRec.end - loopRec.start))) * 100).toFixed(1) + '%');
+  if (cnt) {
+    /* 4 3 2 1; then, while the music is quiet for a singer, the beat itself. */
+    const left = loopRec ? Math.ceil((loopRec.start - now) / B - 1e-6) : 0, soft = !!(loopRec && loopRec.quiet && left <= 0);
+    const c = loopRec && left > 0 && left <= 4 ? String(left) : soft ? String(((beat % 4) + 4) % 4 + 1) : '';
+    cnt.hidden = !c;
+    cnt.classList.toggle('soft', soft);
+    if (c && cnt.textContent !== c) {
+      cnt.textContent = c;
+      if (!musCalm() && cnt.animate) cnt.animate([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 180, easing: 'ease-out' });
+    }
+  }
+}
+function musCalm() { return saverOn || matchMedia('(prefers-reduced-motion: reduce)').matches; }
+function loopBud(id) { return [...document.querySelectorAll('#loopCard .lp-bud')].find(e => e.dataset.id === id); }
+/* Each of the band hops when its own sound plays. */
+const loopBopAt = new Map();
+function loopBop(id, tt) {
+  const box = $('loopCard');
+  if (!actx || document.hidden || !box || !box.offsetParent || musCalm()) return;
+  if (Math.abs(tt - (loopBopAt.get(id) || -9)) < 0.11) return;
+  if (loopBopAt.size > 40) loopBopAt.clear();
+  loopBopAt.set(id, tt);
+  setTimeout(() => {
+    const e = loopBud(id), f = e && e.firstChild;
+    if (f && f.animate) f.animate([{ transform: 'none' }, { transform: 'translateY(-5px) scale(1.1, 1.06)', offset: 0.35 }, { transform: 'scale(1.05, .94)', offset: 0.75 }, { transform: 'none' }], { duration: 210, easing: 'ease-out' });
+  }, Math.max(0, (tt - actx.currentTime + musLat()) * 1000));
+}
+/* A new one drops in. */
+function loopJoin(id, wait) {
+  const e = loopBud(id);
+  if (e && e.animate && !musCalm()) e.animate([{ transform: 'translateY(-26px) scale(.5)', opacity: 0 }, { transform: 'translateY(0) scale(1.12)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: wait || 0, easing: 'cubic-bezier(.3,1.3,.5,1)', fill: 'backwards' });
 }
 function loopSay(t) {
   loopSaid = t;
@@ -10918,7 +11144,7 @@ function loopSay(t) {
 function loopStartRec(voice) {
   const ctx = audio();
   if (!ctx) return false;
-  if (loopS.layers.length >= LOOP_MAX) { loopSay('4 layers is the most. Remove one with ✕ first.'); return false; }
+  if (loopS.layers.length >= LOOP_MAX) { loopSay('The band is full: hold one to take it off'); return false; }
   const B = loopB(), L = loopBeats() * B, now = ctx.currentTime;
   let start, fresh = false;
   loopAt = Date.now();
@@ -10927,7 +11153,8 @@ function loopStartRec(voice) {
     loopT0 = now + 0.15 + 4 * B; loopSf = now; start = loopT0; fresh = true;
     if (loopS.layers.length) { loopS.run = true; loopSend(); }
   } else { const k = Math.floor((now - loopT0) / L) + 1; start = loopT0 + k * L; }
-  loopRec = { layer: { id: musMe + (++loopSeq), n: loopBeats(), ev: [] }, start, end: start + L, voice, fresh };
+  loopRec = { layer: { id: musMe + (++loopSeq), n: loopBeats(), ev: [] }, start, end: start + L, voice, fresh, quiet: voice && !musPhones, lat: musLat() };
+  if (!voice) musDuck(true);
   loopClk = { from: start - 4 * B, to: start + L };
   loopBeatsOpen = false;
   loopTimerSet();
@@ -10938,6 +11165,7 @@ function loopCancelRec(why) {
   if (!loopRec) return;
   if (loopRec.voice) musCapStop();
   loopRec = null; loopClk = null;
+  musHush(false); musDuck(false);
   loopTimerSet();
   if (why) loopSay(why); else loopPaint();
 }
@@ -10945,13 +11173,14 @@ function loopFinishRec() {
   const r = loopRec;
   if (!r) return;
   loopRec = null; loopClk = null;
+  musHush(false); musDuck(false);
   const ctx = audio();
   if (r.voice) {
     musCapStop();
     const d = r.data;
     let pk = 0;
     if (d) for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > pk) pk = a; }
-    if (!d || pk < 0.01) { loopTimerSet(); loopSay('🎤 Nothing heard. Tap 🎤 and sing again.'); return; }
+    if (!d || pk < 0.01) { loopTimerSet(); loopSay('🎤 I heard nothing. Try once more?'); return; }
     const g = Math.min(4, 0.7 / pk), fd = Math.round(0.006 * r.sr);
     for (let i = 0; i < d.length; i++) { let v = d[i] * g; if (i < fd) v *= i / fd; if (i > d.length - fd) v *= (d.length - i) / fd; d[i] = v; }
     const enc = musEncode(d, r.sr);
@@ -10963,10 +11192,10 @@ function loopFinishRec() {
     const buf = musBufOf(enc.h);
     if (buf && now < r.end + L - 0.05) {
       const src = ctx.createBufferSource(), gg = ctx.createGain();
-      src.buffer = buf; gg.gain.value = 0.9; src.connect(gg); gg.connect(ctx.destination);
+      src.buffer = buf; gg.gain.value = 0.9; src.connect(gg); gg.connect(musOut(ctx, true));
       src.start(Math.max(now, r.end) + 0.005, Math.max(0, now - r.end));
     }
-  } else if (!r.layer.ev.length) { loopTimerSet(); loopSay('Nothing played, so no layer. Tap ● to try again.'); return; }
+  } else if (!r.layer.ev.length) { loopTimerSet(); loopSay('Nothing played yet. Try once more?'); return; }
   loopS.layers = loopS.layers.concat([r.layer]).slice(-LOOP_MAX);
   if (!loopS.run) {
     /* The first take: the loop runs from its start. */
@@ -10974,7 +11203,8 @@ function loopFinishRec() {
   }
   loopSend();
   loopTimerSet();
-  loopSay(r.voice ? '🎤 Your voice is looping' + (anyLinkOpen() ? ' for everyone.' : '.') : '🔁 Layer ' + loopS.layers.length + ' is looping' + (anyLinkOpen() ? ' for everyone.' : '.'));
+  loopSay(r.voice ? '🎤 Your voice joined the band!' : loopLook(r.layer).icon + ' joined the band!');
+  loopJoin(r.layer.id);
 }
 /* Something played on this phone while a take records (notes, fun sounds,
    pads): it lands on the beat (snapped to a quarter beat). */
@@ -10983,11 +11213,17 @@ function loopRecEv(s) {
   if (!r || r.voice || !ctx) return;
   const src = musCleanSrc(s);
   if (!src) return;
-  const B = loopB(), n = loopLn(r.layer);
-  let b = (ctx.currentTime - r.start) / B;
+  const B = loopB(), n = loopLn(r.layer), now = ctx.currentTime, last = r.strum;
+  let b = (now - r.lat - r.start) / B;
   if (b < -0.35 || b >= n) return;
   if (b < 0) b = 0;
-  if (loopSnap) b = Math.round(b * 4) / 4;
+  /* The strings of one strum keep their little gaps: tidied one by one they
+     all landed together, and a strum became a block. */
+  if (src.kind === 'guitar' && last && now - last.at < 0.14 && !last.n.has(src.n)) { b = last.b + (now - last.at) / B; last.n.add(src.n); }
+  else {
+    if (loopSnap) b = Math.round(b * 4) / 4;
+    r.strum = src.kind === 'guitar' ? { at: now, b, n: new Set([src.n]) } : null;
+  }
   if (b >= n) b -= n;
   if (r.layer.ev.length >= LOOP_EV_MAX) return;
   r.layer.ev.push({ b: Math.round(b * 1000) / 1000, s: src });
@@ -10996,15 +11232,15 @@ function loopRecEv(s) {
 function loopRecTap() {
   buzz(8);
   if (loopRec) {
-    if (loopMode() === 'rec' && !loopRec.voice) loopFinishRec(); else loopCancelRec('Take cancelled');
+    if (loopMode() === 'rec' && !loopRec.voice) loopFinishRec(); else loopCancelRec('Never mind!');
     return;
   }
-  if (loopStartRec(false)) loopSay(loopS.run ? 'Play along from the top of the next round' : 'Count of 4, then play ' + loopS.bars + ' bars');
+  loopStartRec(false);
 }
 async function loopMicTap() {
   buzz(8);
-  if (loopRec) { loopCancelRec('Take cancelled'); return; }
-  if (loopS.layers.length >= LOOP_MAX) { loopSay('4 layers is the most. Remove one with ✕ first.'); return; }
+  if (loopRec) { loopCancelRec('Never mind!'); return; }
+  if (loopS.layers.length >= LOOP_MAX) { loopSay('The band is full: hold one to take it off'); return; }
   const ok = await musCapStart();
   if (!ok) { loopSay('🎤 The microphone would not open.'); return; }
   if (!loopStartRec(true)) { musCapStop(); return; }
@@ -11013,13 +11249,13 @@ async function loopMicTap() {
   r.data = new Float32Array(n);
   /* Where a sample sits in the loop: when it was heard, less the phone's
      own delay (the singer hears the loop late, and the microphone is late). */
-  const lat = (ctx.outputLatency || ctx.baseLatency || 0.02) + 0.02;
+  const lat = r.lat + 0.02;
   musMic.fn = (d, pt) => {
     if (loopRec !== r) return;
     const off = Math.round((pt - d.length / sr - lat - r.start) * sr);
     for (let i = 0; i < d.length; i++) { const j = off + i; if (j >= 0 && j < n) r.data[j] = d[i]; }
   };
-  loopSay(loopS.run ? 'Sing from the top of the next round' : 'Count of 4, then sing ' + loopS.bars + ' bars');
+  loopPaint();
 }
 function loopPlayTap() {
   buzz(8);
@@ -11033,22 +11269,25 @@ function loopPlayTap() {
   loopTimerSet();
   loopPaint();
 }
-function loopBpmTap() {
-  buzz(8);
-  if (loopRec) { loopSay('Wait for the take to finish'); return; }
-  loopBpmSet(LOOP_BPMS.find(b => b > loopS.bpm) || LOOP_BPMS[0], true);
-}
-/* 2 or 4 bars. Going to 4 keeps everything in step (2-bar layers play
-   twice); back to 2 only when no layer is 4 bars long. */
-function loopBarsTap() {
-  buzz(8);
-  if (loopRec) { loopSay('Wait for the take to finish'); return; }
-  if (loopS.bars === 4) {
-    if (loopS.layers.some(l => loopLn(l) === 16)) { loopSay('A layer is 4 bars long: ✕ it first'); return; }
-    loopS.bars = 2;
-  } else loopS.bars = 4;
+/* Short or long: 2 or 4 bars. Short sounds stay in the first half of a long
+   tune; back to short only when nothing in it is long. */
+function loopBarsSet(n) {
+  if (n === loopS.bars) return;
+  if (loopRec) { loopSay('Finish recording first'); return; }
+  if (n === 2 && loopS.layers.some(l => loopLn(l) === 16)) { loopSay('One of them is long: take it off first'); return; }
+  loopS.bars = n;
   loopSend();
   loopPaint();
+}
+/* One of the band rests, or plays again (owner, 26 December: playful, less
+   technical). Shared, like every change; older phones keep playing it. */
+function loopNap(id) {
+  const l = loopS.layers.find(x => x.id === id);
+  if (!l) return;
+  buzz(8);
+  if (l.z) delete l.z; else l.z = 1;
+  loopSend();
+  loopSay(loopLook(l).icon + (l.z ? ' is having a rest' : ' is back!'));
 }
 function loopPreset(id) {
   const P = LOOP_BEATS.find(x => x.id === id), ctx = audio();
@@ -11061,11 +11300,12 @@ function loopPreset(id) {
   loopBeatsOpen = false;
   loopSend();
   loopTimerSet();
-  loopSay(P.face + ' ' + P.name + ' is looping' + (anyLinkOpen() ? ' for everyone. Sing along!' : '. Sing along!'));
+  loopSay(P.face + ' ' + P.name + '! Now add your own');
+  loopS.layers.forEach((l, i) => loopJoin(l.id, i * 90));
 }
 function loopRemove(id) {
   buzz(8);
-  if (loopRec && loopRec.layer.id === id) { loopCancelRec('Take cancelled'); return; }
+  if (loopRec && loopRec.layer.id === id) { loopCancelRec('Never mind!'); return; }
   loopS.layers = loopS.layers.filter(l => l.id !== id);
   if (!loopS.layers.length) loopS.run = false;
   loopSend();
@@ -11082,7 +11322,7 @@ function loopStop(silent) {
 /* ---------- the loop on every phone ---------- */
 function loopMsg() {
   const ctx = actx;
-  const o = { t: 'loop', v: loopS.v, by: loopS.by, bpm: loopS.bpm, bars: loopS.bars, bar: metroBar(), run: !!loopS.run, L: loopS.layers.map(l => Object.assign(l.vh ? { id: l.id, vh: l.vh } : { id: l.id, ev: l.ev }, l.n === 16 ? { n: 16 } : {})) };
+  const o = { t: 'loop', v: loopS.v, by: loopS.by, bpm: loopS.bpm, bars: loopS.bars, bar: metroBar(), run: !!loopS.run, L: loopS.layers.map(l => Object.assign(l.vh ? { id: l.id, vh: l.vh } : { id: l.id, ev: l.ev }, l.n === 16 ? { n: 16 } : {}, l.z ? { z: 1 } : {})) };
   if (loopS.run && ctx) o.ph = Math.round((ctx.currentTime - loopT0) / loopB() * 1000) / 1000;
   return o;
 }
@@ -11105,13 +11345,13 @@ function loopClean(L) {
   (Array.isArray(L) ? L.slice(0, LOOP_MAX) : []).forEach(l => {
     if (!l || typeof l !== 'object') return;
     const id = String(l.id || '').slice(0, 24) || 'r' + (++loopSeq), n = l.n === 16 ? 16 : 8;
-    if (/^[0-9a-f]{16}$/.test(String(l.vh))) { layers.push({ id, n, vh: l.vh, ev: [] }); return; }
+    if (/^[0-9a-f]{16}$/.test(String(l.vh))) { layers.push(Object.assign({ id, n, vh: l.vh, ev: [] }, l.z ? { z: 1 } : {})); return; }
     const ev = [];
     (Array.isArray(l.ev) ? l.ev.slice(0, LOOP_EV_MAX) : []).forEach(e => {
       const b = Number(e && e.b), s = musCleanSrc(e && e.s);
       if (s && isFinite(b) && b >= 0 && b < n) ev.push({ b, s });
     });
-    if (ev.length) layers.push({ id, n, ev });
+    if (ev.length) layers.push(Object.assign({ id, n, ev }, l.z ? { z: 1 } : {}));
   });
   return layers;
 }
@@ -11122,7 +11362,7 @@ function loopIn(m) {
   const bpm = Math.max(40, Math.min(200, m.bpm | 0 || 96));
   const bars = m.bars === 4 || layers.some(l => l.n === 16) ? 4 : 2;
   const ctx = audio();
-  if (loopRec && (bpm !== loopS.bpm || bars !== loopS.bars || !m.run || layers.length >= LOOP_MAX)) loopCancelRec('The loop changed on another phone');
+  if (loopRec && (bpm !== loopS.bpm || bars !== loopS.bars || !m.run || layers.length >= LOOP_MAX)) loopCancelRec('Someone changed the tune. Try again!');
   loopAskClose();
   loopAt = Date.now();
   const wasRun = loopS.run, wasBpm = loopS.bpm;
@@ -11164,30 +11404,30 @@ function loopSaveTap() {
   const sig = loopS.v + '|' + loopS.by;
   const was = loopSavedV.split('#');
   if (was[0] === sig && loopSaved.some(x => x.id === was[1])) { loopSay('💾 Already saved as ' + loopSaved.find(x => x.id === was[1]).name); return; }
-  if (loopSaved.length >= LOOP_SAVED_MAX) { loopSay(LOOP_SAVED_MAX + ' saved loops is the most: ✕ an old one'); return; }
+  if (loopSaved.length >= LOOP_SAVED_MAX) { loopSay('Your shelf is full: ✕ an old one'); return; }
   const snd = {};
   const keep = h => { const e = musSnd.get(h); if (e && e.b64 && !snd[h]) snd[h] = { b64: e.b64, r: e.r || MUS_RATE }; };
   loopS.layers.forEach(l => { if (l.vh) keep(l.vh); (l.ev || []).forEach(e => { if (e.s.k === 'm') keep(e.s.h); }); });
   const bytesOf = x => Object.keys(x.snd || {}).reduce((s, k) => s + (x.snd[k] && x.snd[k].b64 ? x.snd[k].b64.length : 0), 0);
-  if (loopSaved.reduce((s, x) => s + bytesOf(x), 0) + bytesOf({ snd }) > LOOP_SAVED_BYTES) { loopSay('Saved loops are full: ✕ an old one'); return; }
+  if (loopSaved.reduce((s, x) => s + bytesOf(x), 0) + bytesOf({ snd }) > LOOP_SAVED_BYTES) { loopSay('Your shelf is full: ✕ an old one'); return; }
   let num = 1;
-  loopSaved.forEach(x => { const k = /^Loop (\d+)$/.exec(x.name || ''); if (k) num = Math.max(num, Number(k[1]) + 1); });
+  loopSaved.forEach(x => { const k = /^(?:Loop|Tune) (\d+)$/.exec(x.name || ''); if (k) num = Math.max(num, Number(k[1]) + 1); });
   const rec = {
-    id: 'l' + Date.now().toString(36), name: 'Loop ' + num, at: Date.now(), bpm: loopS.bpm, bars: loopS.bars,
-    layers: loopS.layers.map(l => l.vh ? { n: loopLn(l), vh: l.vh } : { n: loopLn(l), ev: l.ev.map(e => ({ b: e.b, s: Object.assign({}, e.s) })) }),
+    id: 'l' + Date.now().toString(36), name: 'Tune ' + num, at: Date.now(), bpm: loopS.bpm, bars: loopS.bars,
+    layers: loopS.layers.map(l => Object.assign(l.vh ? { n: loopLn(l), vh: l.vh } : { n: loopLn(l), ev: l.ev.map(e => ({ b: e.b, s: Object.assign({}, e.s) })) }, l.z ? { z: 1 } : {})),
     snd
   };
   loopSaved.unshift(rec);
   loopSavedV = sig + '#' + rec.id;
   musDb().then(db => { db.transaction('loops', 'readwrite').objectStore('loops').put(rec, rec.id); }).catch(() => {});
-  loopSay('💾 Saved as ' + rec.name + ': it comes back in any call');
+  loopSay('💾 Saved as ' + rec.name);
 }
 function loopLoad(id) {
   const x = loopSaved.find(s => s.id === id), ctx = audio();
   if (!x || !ctx) return;
   buzz(8);
   const layers = loopClean(x.layers);
-  if (!layers.length) { loopSay('That loop is empty'); return; }
+  if (!layers.length) { loopSay('That one is empty'); return; }
   if (loopRec) loopCancelRec();
   Object.keys(x.snd || {}).forEach(h => {
     const s = x.snd[h];
@@ -11204,7 +11444,8 @@ function loopLoad(id) {
   loopSavedV = loopS.v + '|' + loopS.by + '#' + x.id;
   Object.keys(x.snd || {}).forEach(musPush);
   loopTimerSet();
-  loopSay('💾 ' + x.name + ' is looping' + (anyLinkOpen() ? ' for everyone.' : '.'));
+  loopSay('💾 ' + x.name + ' is back!');
+  loopS.layers.forEach((l, i) => loopJoin(l.id, i * 90));
 }
 /* Two taps: the first asks, the second deletes. */
 function loopDelTap(id) {
@@ -11238,19 +11479,19 @@ function loopListPaint(bl) {
     const sv = musEl('button', 'lp-bt lp-save');
     sv.type = 'button';
     const i = musEl('i', '', '💾'); i.setAttribute('aria-hidden', 'true');
-    sv.append(i, musEl('b', '', 'Save loop'));
+    sv.append(i, musEl('b', '', 'Keep this tune'));
     sv.setAttribute('aria-label', 'Save this loop on this phone');
     sv.onclick = loopSaveTap;
     bl.append(sv);
   }
-  if (loopSaved.length) bl.append(musEl('div', 'lp-bl-h', 'YOUR LOOPS'));
+  if (loopSaved.length) bl.append(musEl('div', 'lp-bl-h', 'YOUR TUNES'));
   loopSaved.forEach(x => {
     const row = musEl('div', 'lp-sv');
     const b = musEl('button', 'lp-bt');
     b.type = 'button';
     const ics = (x.layers || []).slice(0, 4).map(l => l.vh ? '🎤' : loopLook({ ev: (l.ev || []).filter(e => musCleanSrc(e.s)) }).icon).join('');
     const i = musEl('i', '', ics || '🔁'); i.setAttribute('aria-hidden', 'true');
-    b.append(i, musEl('b', '', x.name || 'Loop'), musEl('small', '', (x.bpm | 0) + (x.bars === 4 ? ' · 4 BARS' : '')));
+    b.append(i, musEl('b', '', x.name || 'Loop'), musEl('small', '', loopSpeedWord(x.bpm | 0)));
     b.setAttribute('aria-label', 'Play ' + (x.name || 'Loop') + ' for everyone');
     b.onclick = () => loopLoad(x.id);
     const del = musEl('button', 'lp-svx' + (loopDelArm === x.id ? ' arm' : ''), loopDelArm === x.id ? 'Delete?' : '✕');
@@ -11265,7 +11506,7 @@ function loopListPaint(bl) {
     const b = musEl('button', 'lp-bt lp-pre');
     b.type = 'button';
     const i = musEl('i', '', P.face); i.setAttribute('aria-hidden', 'true');
-    b.append(i, musEl('b', '', P.name), musEl('small', '', String(P.bpm)));
+    b.append(i, musEl('b', '', P.name), musEl('small', '', loopSpeedWord(P.bpm)));
     b.onclick = () => loopPreset(P.id);
     bl.append(b);
   });
@@ -11429,114 +11670,170 @@ function musTabSet(t) {
 function loopPaint() {
   const box = $('loopCard');
   if (!box) return;
-  const m = loopMode(), all = loopAll(), n = loopS.layers.length;
+  const m = loopMode(), n = loopS.layers.length, voice = !!(loopRec && loopRec.voice), recOn = m === 'rec';
   box.dataset.mode = m;
-  /* Start simple: with no loop, no take and no bell, only the essentials show
-     (●, 🎤, Beats and ⋯). A loop, a take, the bell or ⋯ bring back the rest,
-     with a short fade and, once, a line on where they went. */
-  const simple = !n && !loopRec && !metroOn && !loopMore;
-  box.classList.toggle('lp-simple', simple);
-  if (loopWasSimple && !simple) {
-    const ch = box.querySelector('.lp-chips');
-    ch.classList.remove('reveal'); void ch.offsetWidth; ch.classList.add('reveal');
-    setTimeout(() => ch.classList.remove('reveal'), 700);
-    if (n && !loopRec && !loopRevealSaid && prefGet(LOOP_TOUR_KEY, '') !== 'done') {
-      /* A few seconds on, once whatever the loop just said has gone. */
-      loopRevealSaid = true;
-      setTimeout(() => { if (!loopSaid && !loopRec && !$('loopCard').classList.contains('lp-simple')) loopSay('Speed, length, 🔔 and Snap are here now · ? shows them'); }, 3900);
-    }
-  }
-  loopWasSimple = simple;
-  box.classList.toggle('recb', m === 'rec' || m === 'count' || m === 'armed');
-  const voice = !!(loopRec && loopRec.voice);
-  const T = {
-    empty: ['LOOP', 'Tap ● and play ' + loopS.bars + ' bars, or 🥁 Beats'],
-    paused: ['LOOP · PAUSED', n + (n === 1 ? ' layer' : ' layers') + ' · ▶ plays'],
-    play: ['LOOPING · ' + n + '/' + LOOP_MAX, n >= LOOP_MAX ? 'Full: ✕ one, or tap to mix' : '● adds a layer · 🎤 sings one'],
-    count: ['GET READY', (voice ? 'Count of 4, then sing ' : 'Count of 4, then play ') + loopS.bars + ' bars'],
-    armed: ['NEXT ROUND', 'Starts at the top of the loop'],
-    rec: ['● RECORDING', voice ? 'Sing now · ✕ cancels' : 'Play now · ● again ends it']
+  box.classList.toggle('recb', recOn || m === 'count' || m === 'armed');
+  const say = {
+    empty: 'Let\u{2019}s make a tune!',
+    paused: 'Paused. \u{25B6} brings it back',
+    play: n >= LOOP_MAX ? 'What a band! Tap one to rest it' : 'Tap one to rest it, or add another',
+    count: voice ? 'Get ready to sing\u{2026}' : 'Get ready to play\u{2026}',
+    armed: 'Wait for it\u{2026}',
+    rec: voice ? (loopRec.quiet ? '\u{1F92B} Music\u{2019}s quiet. Sing now!' : 'Sing now!') : 'Play now!'
   }[m];
-  box.querySelector('.lp-txt b').textContent = T[0];
-  box.querySelector('.lp-txt b').classList.toggle('rec', m === 'rec');
-  box.querySelector('.lp-txt small').textContent = loopSaid || T[1];
+  const tx = box.querySelector('.lp-say b'), line = loopRec ? say : loopSaid || say;
+  if (tx.textContent !== line) tx.textContent = line;
+  const label = (b, ic, word, aria) => { b.firstChild.textContent = ic; b.lastChild.textContent = word; b.setAttribute('aria-label', aria); };
   const rb = box.querySelector('.lp-rec');
-  rb.classList.toggle('armed', m === 'count' || m === 'armed');
-  rb.classList.toggle('recing', m === 'rec' && !voice);
-  rb.textContent = loopRec && !voice ? (m === 'rec' ? '■' : '✕') : '●';
-  rb.setAttribute('aria-label', loopRec && !voice ? (m === 'rec' ? 'End the take' : 'Cancel the take') : 'Record a layer: play ' + loopS.bars + ' bars');
+  rb.classList.toggle('armed', !voice && (m === 'count' || m === 'armed'));
+  rb.classList.toggle('recing', recOn && !voice);
+  if (loopRec && !voice) label(rb, recOn ? '\u{25A0}' : '\u{2715}', recOn ? 'Done' : 'Stop', recOn ? 'Done recording' : 'Never mind, do not record');
+  else label(rb, '\u{25CF}', 'Record', 'Record what you play');
+  rb.disabled = voice;
   const mb = box.querySelector('.lp-mic');
   mb.classList.toggle('on', voice);
-  mb.textContent = voice ? '✕' : '🎤';
-  mb.setAttribute('aria-label', voice ? 'Cancel singing' : 'Sing a layer: ' + loopS.bars + ' bars of your voice');
+  label(mb, voice ? '\u{2715}' : '\u{1F3A4}', voice ? 'Stop' : 'Sing', voice ? 'Stop singing' : 'Record your voice');
+  mb.disabled = !!loopRec && !voice;
   const pb = box.querySelector('.lp-play');
-  pb.disabled = !n;
-  pb.textContent = loopS.run ? '⏸' : '▶';
-  pb.setAttribute('aria-label', loopS.run ? 'Pause the loop' : 'Play the loop');
-  box.querySelector('.lp-bpm').textContent = loopS.bpm + ' BPM';
-  const br = box.querySelector('.lp-bars');
-  if (br) { br.firstChild.textContent = String(loopS.bars); br.classList.toggle('four', loopS.bars === 4); }
-  const sn = box.querySelector('.lp-snap');
-  sn.textContent = loopSnap ? 'Snap ¼' : 'Free';
-  sn.classList.toggle('on', loopSnap);
-  sn.setAttribute('aria-pressed', String(loopSnap));
+  pb.hidden = !n;
+  pb.disabled = !!loopRec;
+  label(pb, loopS.run ? '\u{23F8}' : '\u{25B6}', loopS.run ? 'Pause' : 'Play', loopS.run ? 'Pause the tune' : 'Play the tune');
   const bt = box.querySelector('.lp-beats');
-  const btx = simple ? '🥁 Beats & saved loops ▾' : '🥁 Beats ▾';
-  if (bt.textContent !== btx) bt.textContent = btx;
   bt.classList.toggle('on', loopBeatsOpen);
   bt.setAttribute('aria-expanded', String(loopBeatsOpen));
+  bt.disabled = !!loopRec;
   const bl = box.querySelector('.lp-beatlist');
   bl.hidden = !loopBeatsOpen;
   if (loopBeatsOpen) {
     loopListPaint(bl);
-    /* Just under the chips (so 🥁 Beats closes it again), ending inside
-       the Music area (nothing there scrolls); the list scrolls inside. */
-    const chips = box.querySelector('.lp-chips'), pane = box.closest('.st-pane');
-    bl.style.top = (chips.offsetTop + chips.offsetHeight + 6) + 'px';
+    /* Just under the buttons (so 🥁 closes it again), ending inside the
+       Music area (nothing there scrolls); the list scrolls inside. */
+    const btns = box.querySelector('.lp-btns'), pane = box.closest('.st-pane');
+    bl.style.top = (btns.offsetTop + btns.offsetHeight + 6) + 'px';
     const lim = (pane ? pane.getBoundingClientRect().bottom : innerHeight) - bl.getBoundingClientRect().top - 4;
     bl.style.maxHeight = Math.max(120, Math.round(lim)) + 'px';
   }
-  const lanes = box.querySelector('.lp-lanes');
-  lanes.dataset.bars = String(loopS.bars);
-  lanes.style.setProperty('--bs', (metroBar() / loopBeats() * 100) + '%');
-  [...lanes.querySelectorAll('.lp-lane')].forEach(e => e.remove());
-  const ph = lanes.querySelector('.lp-ph');
-  if (!(loopS.run || loopRec || metroOn)) ph.hidden = true;
-  if (!all.length) {
-    const ln = musEl('div', 'lp-lane');
-    ln.append(musEl('span', 'lp-lic', '·'));
-    const tr = musEl('div', 'lp-tr');
-    tr.append(musEl('span', 'lp-empty', loopS.bars + ' BARS · ' + loopBeats() + ' BEATS'));
-    ln.append(tr, musEl('span', 'lp-lx'));
-    lanes.insertBefore(ln, ph);
+  /* One light a beat, a bigger one where the count starts again. */
+  const beads = box.querySelector('.lp-beads'), sig = loopBeats() + '/' + metroBar();
+  if (beads.dataset.sig !== sig) {
+    beads.dataset.sig = sig; beads.dataset.at = '';
+    beads.textContent = '';
+    for (let i = 0; i < loopBeats(); i++) beads.append(musEl('i', i % metroBar() ? '' : 'one'));
   }
-  all.forEach(l => {
-    const lk = loopLook(l), recl = !!(loopRec && loopRec.layer === l);
-    const ln = musEl('div', 'lp-lane' + (recl ? ' recl' : ''));
-    ln.append(musEl('span', 'lp-lic', recl && !l.ev.length ? (voice ? '🎤' : '●') : lk.icon));
-    const tr = musEl('div', 'lp-tr');
-    if (l.vh || (recl && voice)) { const w = musEl('span', 'lp-wave'); w.style.color = lk.c; tr.append(w); }
-    /* A 2-bar layer in a 4-bar loop shows its second time fainter. */
-    const LB = loopBeats(), lnb = loopLn(l), reps = 1;
-    for (let q = 0; q < reps; q++) (l.ev || []).forEach(e => { const d = musEl('span', 'lp-dot' + (q ? ' rep' : '')); d.style.left = ((q * lnb + e.b) / LB * 100).toFixed(2) + '%'; d.style.background = loopSrcLook(e.s).c; tr.append(d); });
-    const x = musEl('button', 'lp-lx', '✕');
-    x.type = 'button';
-    x.setAttribute('aria-label', recl ? 'Cancel the take' : 'Remove this layer');
-    x.onclick = () => loopRemove(l.id);
-    ln.append(tr, x);
-    if (!recl) {
-      ln.classList.add('tap');
-      if (loopPick.includes(l.id)) ln.classList.add('picked');
-      ln.setAttribute('role', 'button');
-      ln.tabIndex = 0;
-      ln.setAttribute('aria-label', 'Layer: tap to join or mix it with another');
-      ln.onclick = e => { if (!(e.target.closest && e.target.closest('.lp-lx'))) loopMixOpen(l.id); };
-      ln.onkeydown = e => { if (e.key === 'Enter' && e.target === ln) loopMixOpen(l.id); };
-    }
-    lanes.insertBefore(ln, ph);
-  });
+  loopBand(box.querySelector('.lp-band'));
   if (holdPanel && holdPanel.classList.contains('lp-mixcard')) loopMixPaint(holdPanel);
+  if (holdPanel && holdPanel.classList.contains('lp-morecard')) loopMorePaint(holdPanel);
+  /* On a short phone the card slides up over the buttons instead of being cut off. */
+  if (holdPanel && holdPanel.classList.contains('lp-panel')) {
+    const w = holdPanel, pane = box.closest('.st-pane'), over = w.getBoundingClientRect().bottom - (pane ? pane.getBoundingClientRect().bottom : innerHeight) + 2;
+    if (over > 0) w.style.top = Math.round(w.offsetTop - over) + 'px';
+  }
   loopFrame();
+}
+/* The band: four places. Kept from one paint to the next, so a hop, or a
+   finger holding one, is never cut short by a redraw. */
+function loopBand(row) {
+  const all = loopAll(), have = new Map([...row.querySelectorAll('.lp-bud')].map(e => [e.dataset.id, e]));
+  row.querySelectorAll('.lp-spot').forEach(e => e.remove());
+  all.forEach(l => {
+    const recl = !!(loopRec && loopRec.layer === l), lk = loopLook(l);
+    let e = have.get(l.id);
+    have.delete(l.id);
+    if (!e) {
+      e = musEl('button', 'lp-bud');
+      e.type = 'button';
+      e.dataset.id = l.id;
+      e.append(musEl('i'), musEl('small', '', '\u{1F4A4}'));
+      e.lastChild.setAttribute('aria-hidden', 'true');
+      loopBudBind(e, l.id);
+    }
+    const ic = recl ? (loopRec.voice ? '\u{1F3A4}' : l.ev.length ? lk.icon : '\u{1F3B5}') : lk.icon;
+    if (e.firstChild.textContent !== ic) e.firstChild.textContent = ic;
+    e.style.setProperty('--c', recl && !l.ev.length ? '#ff5f7a' : lk.c);
+    e.classList.toggle('recl', recl);
+    e.classList.toggle('nap', !!l.z);
+    e.classList.toggle('sung', !!l.vh);
+    e.classList.toggle('picked', !!(holdPanel && holdPanel.classList.contains('lp-mixcard')) && loopPick.includes(l.id));
+    e.setAttribute('aria-pressed', String(!l.z));
+    e.setAttribute('aria-label', recl ? 'Recording. Tap to stop' : 'Sound ' + (loopS.layers.indexOf(l) + 1) + (l.z ? ', resting. Tap to wake it' : ', playing. Tap to rest it') + ', hold for more');
+    row.append(e);
+  });
+  have.forEach(e => e.remove());
+  for (let i = all.length; i < LOOP_MAX; i++) row.append(musEl('span', 'lp-spot'));
+}
+function loopBudBind(e, id) {
+  let t = 0, held = false;
+  const tap = () => {
+    if (loopRec && loopRec.layer.id === id) { buzz(8); loopCancelRec('Never mind!'); return; }
+    if (holdPanel && holdPanel.classList.contains('lp-mixcard')) { loopMixOpen(id); return; }
+    loopNap(id);
+  };
+  e.addEventListener('pointerdown', () => { held = false; clearTimeout(t); t = setTimeout(() => { held = true; buzz(12); loopBudOpen(id); }, 420); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => e.addEventListener(ev, () => clearTimeout(t)));
+  e.addEventListener('contextmenu', ev => { ev.preventDefault(); if (!held) { clearTimeout(t); held = true; loopBudOpen(id); } });
+  e.addEventListener('click', () => { if (held) { held = false; return; } tap(); });
+}
+/* A small card under the buttons, closed by a tap elsewhere or Back. */
+function loopPanel(cls, label) {
+  const card = $('loopCard'), btns = card && card.querySelector('.lp-btns');
+  if (!card) return null;
+  holdPickClose();
+  loopBeatsOpen = false;
+  const w = musEl('div', 'lp-panel ' + cls);
+  w.setAttribute('role', 'dialog');
+  w.setAttribute('aria-label', label);
+  w.style.top = (btns.offsetTop + btns.offsetHeight + 6) + 'px';
+  card.append(w);
+  holdPanel = w;
+  return w;
+}
+/* Held one of the band: rest, team up, take off. */
+function loopBudOpen(id) {
+  const l = loopS.layers.find(x => x.id === id);
+  if (!l || loopRec) return;
+  const w = loopPanel('lp-budcard', 'This sound'), lk = loopLook(l);
+  if (!w) return;
+  const add = (ic, word, fn, cls) => { const b = musEl('button', 'lp-act' + (cls ? ' ' + cls : '')); b.type = 'button'; const i = musEl('i', '', ic); i.setAttribute('aria-hidden', 'true'); b.append(i, musEl('b', '', word)); b.onclick = () => { holdPickClose(); fn(); }; w.append(b); };
+  w.append(musEl('span', 'lp-face', lk.icon));
+  add(l.z ? '\u{23F0}' : '\u{1F4A4}', l.z ? 'Wake up' : 'Rest', () => loopNap(id));
+  add('\u{1F91D}', 'Team up', () => loopMixOpen(id));
+  add('\u{1F44B}', 'Take off', () => loopRemove(id), 'bye');
+  loopPaint();
+}
+/* Speed in words: nobody needs to know what a BPM is. */
+function loopSpeedWord(b) { return b < 80 ? 'Chill' : b < 100 ? 'Easy' : b < 118 ? 'Groovy' : b < 140 ? 'Dance' : 'Wild'; }
+/* 🎛️: how the tune goes, in plain words. The old metronome card (beats in a
+   count, loudness) is behind Tick-tock's own button. */
+function loopMoreOpen() {
+  if (holdPanel && holdPanel.classList.contains('lp-morecard')) { holdPickClose(); return; }
+  const w = loopPanel('lp-morecard', 'How the tune goes');
+  if (!w) return;
+  metroTaps = [];
+  const to = v => Math.round(50 + v * 1.3), from = b => Math.max(0, Math.min(100, Math.round((b - 50) / 1.3)));
+  const sp = musEl('div', 'lp-speed'), a = musEl('span', '', '\u{1F422}'), z = musEl('span', '', '\u{1F407}');
+  a.setAttribute('aria-hidden', 'true'); z.setAttribute('aria-hidden', 'true');
+  const sl = smoothSlider('', from(loopS.bpm), 100, v => { loopBpmSet(to(v), false); }, () => { if (!loopRec) loopSend(); }, v => loopSpeedWord(to(v)));
+  sl.querySelector('input').setAttribute('aria-label', 'Speed');
+  sp.append(a, sl, z);
+  const row = (...bs) => { const d = musEl('div', 'lp-mrow'); d.append(...bs); w.append(d); };
+  const btn = (k, ic, word, fn) => { const b = musEl('button', 'lp-act'); b.type = 'button'; b.dataset.k = k; const i = musEl('i', '', ic); i.setAttribute('aria-hidden', 'true'); b.append(i, musEl('b', '', word)); b.onclick = () => { fn(); loopPaint(); }; return b; };
+  w.append(sp);
+  row(btn('tap', '\u{1F44F}', 'Tap the speed', metroTap), btn('short', '\u{1F401}', 'Short', () => { buzz(6); loopBarsSet(2); }), btn('long', '\u{1F40D}', 'Long', () => { buzz(6); loopBarsSet(4); }));
+  row(btn('tidy', '\u{2728}', 'Tidy timing', () => { buzz(6); loopSnap = !loopSnap; }), btn('tick', '\u{1F514}', 'Tick-tock', metroToggle), btn('tickset', '\u{2699}\u{FE0F}', '', metroOpen));
+  row(btn('phones', '\u{1F3A7}', 'I\u{2019}m wearing headphones', () => { buzz(6); musPhones = !musPhones; }));
+  w.querySelector('[data-k="tickset"]').setAttribute('aria-label', 'Tick-tock: loudness and count');
+  w.append(musEl('small', 'lp-note', 'With headphones on, the music keeps playing while you sing.'));
+  loopPaint();
+}
+function loopMorePaint(w) {
+  const on = { short: loopS.bars !== 4, long: loopS.bars === 4, tidy: loopSnap, tick: metroOn, phones: musPhones };
+  Object.keys(on).forEach(k => { const b = w.querySelector('[data-k="' + k + '"]'); b.classList.toggle('on', on[k]); b.setAttribute('aria-pressed', String(on[k])); });
+  w.querySelector('[data-k="tap"] b').textContent = metroTaps.length ? loopSpeedWord(loopS.bpm) + '! Again' : 'Tap the speed';
+  const inp = w.querySelector('.lp-speed input');
+  if (document.activeElement !== inp || metroTaps.length) {
+    const v = Math.max(0, Math.min(100, Math.round((loopS.bpm - 50) / 1.3)));
+    if (Number(inp.value) !== v) { inp.value = String(v); inp.style.setProperty('--pct', v + '%'); w.querySelector('.lp-speed i').textContent = loopSpeedWord(loopS.bpm); }
+  }
 }
 /* ---------- joining and mixing layers (owner, 3 December) ----------
    Tap a layer: a card lists every layer; pick a second one (on the card or
@@ -11548,16 +11845,16 @@ function loopPaint() {
    take. It asks first, as it can't be undone, unless "Don't show this
    again" was ticked (girgir-loop-mixok). The new layer travels like any. */
 function loopMixWhy(a, b, join) {
-  if (!a || !b) return 'Pick a second layer';
-  if (!!a.vh !== !!b.vh) return 'A sung layer goes only with a sung layer';
-  if (join && (loopLn(a) !== 8 || loopLn(b) !== 8)) return 'Join takes two 2-bar layers';
+  if (!a || !b) return 'Pick one more';
+  if (!!a.vh !== !!b.vh) return 'Singing only goes with singing';
+  if (join && (loopLn(a) !== 8 || loopLn(b) !== 8)) return 'One is already long';
   if (a.vh) {
     const n = join ? 16 : Math.max(loopLn(a), loopLn(b));
-    if (!musSnd.has(a.vh) || !musSnd.has(b.vh)) return 'A sung layer has not arrived yet';
+    if (!musSnd.has(a.vh) || !musSnd.has(b.vh)) return 'That singing has not arrived yet';
     if (Math.ceil(n * loopB() * MUS_RATE / 3) * 4 > LOOP_SND_MAX) return 'Too long to send at this speed';
     return '';
   }
-  return loopMixEv(a, b, join).length > LOOP_EV_MAX ? 'Too many notes for one layer' : '';
+  return loopMixEv(a, b, join).length > LOOP_EV_MAX ? 'Too many notes for one' : '';
 }
 /* The notes of the joined or mixed layer (a 2-bar layer stays in bars 1-2 of a
    4-bar one); the same sound at the same moment once. */
@@ -11599,7 +11896,7 @@ function loopMixBuild(a, b, join) {
     for (let q = from; q < to; q += ln) { const s0 = Math.round(q * B * MUS_RATE); for (let i = 0; i < d.length && s0 + i < len; i++) out[s0 + i] += d[i]; }
     return true;
   };
-  if (!(join ? put(a, 0, 8) && put(b, 8, 16) : put(a, 0, loopLn(a)) && put(b, 0, loopLn(b)))) return { why: 'A sung layer has not arrived yet' };
+  if (!(join ? put(a, 0, 8) && put(b, 8, 16) : put(a, 0, loopLn(a)) && put(b, 0, loopLn(b)))) return { why: 'That singing has not arrived yet' };
   let pk = 0;
   for (let i = 0; i < len; i++) { const v = Math.abs(out[i]); if (v > pk) pk = v; }
   if (pk > 0.85) { const g = 0.85 / pk; for (let i = 0; i < len; i++) out[i] *= g; }
@@ -11609,7 +11906,7 @@ function loopMixBuild(a, b, join) {
   return { layer: { id, n, vh: enc.h, ev: [] } };
 }
 function loopMixDo(a, b, join) {
-  if (loopRec) { loopSay('Wait for the take to finish'); return; }
+  if (loopRec) { loopSay('Finish recording first'); return; }
   if (!a || !b || !loopS.layers.includes(a) || !loopS.layers.includes(b)) { holdPickClose(); loopPaint(); return; }
   if (Date.now() - loopMixAt < LOOP_MIX_GAP) { loopSay('One at a time: try again in a moment'); return; }
   const r = loopMixBuild(a, b, join);
@@ -11626,7 +11923,8 @@ function loopMixDo(a, b, join) {
   holdPickClose();
   loopSend();
   loopTimerSet();
-  loopSay(join ? '⛓ Joined into one 4-bar part' + (grew ? ': the loop is 4 bars now' : '') : '🔀 Mixed into one layer: a place is free');
+  loopSay(join ? '➡️ One long part now!' : '🤝 They teamed up: a place is free');
+  loopJoin(r.layer.id);
   if (typeof glog === 'function') glog('music', (join ? 'joined' : 'mixed') + ' two layers');
 }
 function loopMixOpen(id) {
@@ -11641,8 +11939,8 @@ function loopMixOpen(id) {
     loopPaint();
     return;
   }
-  if (loopRec) { loopSay('Wait for the take to finish'); return; }
-  if (loopS.layers.length < 2) { loopSay('Add a second layer: two can be joined or mixed'); return; }
+  if (loopRec) { loopSay('Finish recording first'); return; }
+  if (loopS.layers.length < 2) { loopSay('Add one more first: it takes two'); return; }
   const card = $('loopCard');
   if (!card) return;
   holdPickClose();
@@ -11651,7 +11949,7 @@ function loopMixOpen(id) {
   loopPick = [id];
   const w = musEl('div', 'lp-mixcard');
   w.setAttribute('role', 'dialog');
-  w.setAttribute('aria-label', 'Join or mix two layers');
+  w.setAttribute('aria-label', 'Team up two sounds');
   w.addEventListener('change', e => { if (e.target.type === 'checkbox') w.dataset.chk = e.target.checked ? '1' : ''; });
   w.addEventListener('click', e => {
     const t = e.target.closest && e.target.closest('button');
@@ -11675,7 +11973,7 @@ function loopMixOpen(id) {
     loopPaint();
   });
   /* A tap elsewhere closes it (the hold panels' rule); the lanes pick. */
-  w.keepFor = '.lp-lane.tap';
+  w.keepFor = '.lp-bud';
   card.append(w);
   holdPanel = w;
   loopPaint();
@@ -11689,19 +11987,19 @@ function loopMixPaint(w) {
   w.textContent = '';
   if (ask) {
     const j = ask === 'join', ia = loopLook(a).icon, ib = loopLook(b).icon;
-    w.append(musEl('b', 'mx-q', j ? '⛓ Join ' + ia + ' then ' + ib + '?' : '🔀 Mix ' + ia + ' and ' + ib + ' into one layer?'));
-    w.append(musEl('small', 'mx-t', (j ? 'One 4-bar part' : 'One layer') + ' for everyone in the call. This can’t be undone.'));
+    w.append(musEl('b', 'mx-q', j ? ia + ' then ' + ib + ', as one?' : ia + ' and ' + ib + ' together, as one?'));
+    w.append(musEl('small', 'mx-t', 'For everyone in the call. This can’t be undone.'));
     const lb = musEl('label', 'mx-chk'), cb = document.createElement('input');
     cb.type = 'checkbox';
     cb.checked = w.dataset.chk === '1';
     lb.append(cb, document.createTextNode('Don’t show this again'));
-    const go = musEl('div', 'mx-go'), c = musEl('button', 'mx-b', 'Cancel'), d = musEl('button', 'mx-b primary', j ? '⛓ Join' : '🔀 Mix');
+    const go = musEl('div', 'mx-go'), c = musEl('button', 'mx-b', 'Cancel'), d = musEl('button', 'mx-b primary', '🤝 Team up');
     c.type = d.type = 'button';
     c.dataset.a = 'cancel'; d.dataset.a = 'do';
     go.append(c, d);
     w.append(lb, go);
   } else {
-    w.append(musEl('div', 'mx-h', b ? 'JOIN OR MIX THESE TWO' : 'PICK A SECOND LAYER'));
+    w.append(musEl('div', 'mx-h', b ? 'TEAM UP THESE TWO' : 'WHO WITH?'));
     loopS.layers.forEach(l => {
       const k = loopPick.indexOf(l.id), lk = loopLook(l), ln = loopLn(l);
       const r = musEl('button', 'mx-l' + (k >= 0 ? ' on' : ''));
@@ -11715,19 +12013,19 @@ function loopMixPaint(w) {
       (l.ev || []).forEach(e => { const d = musEl('span', 'lp-dot'); d.style.left = (e.b / ln * 100).toFixed(2) + '%'; d.style.background = loopSrcLook(e.s).c; tr.append(d); });
       const ic = musEl('i', '', lk.icon);
       ic.setAttribute('aria-hidden', 'true');
-      r.append(musEl('b', 'mx-n', k >= 0 ? String(k + 1) : ''), ic, tr, musEl('small', '', (ln / 4) + ' BARS'));
+      r.append(musEl('b', 'mx-n', k >= 0 ? String(k + 1) : ''), ic, tr, musEl('small', '', ln === 16 ? 'LONG' : 'SHORT'));
       w.append(r);
     });
     const wj = loopMixWhy(a, b, true), wm = loopMixWhy(a, b, false);
-    const go = musEl('div', 'mx-go'), bj = musEl('button', 'mx-b', '⛓ Join 1 → 2'), bm = musEl('button', 'mx-b', '🔀 Mix into one');
+    const go = musEl('div', 'mx-go'), bj = musEl('button', 'mx-b', '➡️ One, then the other'), bm = musEl('button', 'mx-b', '🤝 Both at once');
     bj.type = bm.type = 'button';
     bj.dataset.a = 'join'; bm.dataset.a = 'mix';
     bj.disabled = !!wj; bm.disabled = !!wm;
     go.append(bj, bm);
-    w.append(musEl('small', 'mx-t', !b ? '⛓ Join: one, then the other (4 bars) · 🔀 Mix: both at once, one layer' : wj || wm || '⛓ Join: 1 plays, then 2 · 🔀 Mix: both at once'), go);
+    w.append(musEl('small', 'mx-t', !b ? 'Two become one, and a place is free' : (wj && wm) ? wj : 'Two become one, and a place is free'), go);
   }
-  /* Just under the chips, like the Beats list, ending inside the Music area. */
-  const card = $('loopCard'), ch = card && card.querySelector('.lp-chips'), pane = card && card.closest('.st-pane');
+  /* Just under the buttons, like the Beats list, ending inside the Music area. */
+  const card = $('loopCard'), ch = card && card.querySelector('.lp-btns'), pane = card && card.closest('.st-pane');
   if (ch) w.style.top = (ch.offsetTop + ch.offsetHeight + 6) + 'px';
   const lim = (pane ? pane.getBoundingClientRect().bottom : innerHeight) - w.getBoundingClientRect().top - 4;
   w.style.maxHeight = Math.max(120, Math.round(lim)) + 'px';
@@ -11854,25 +12152,21 @@ function loopTourList() {
   const card = $('loopCard');
   if (!card) return [];
   return [
-    ['.lp-rec', '● Record a layer', 'Tap it, wait for the count of 4, then play ' + loopS.bars + ' bars on the instrument below. It repeats for everyone in the call.'],
-    ['.lp-mic', '🎤 Sing a layer', 'The same with your voice: sing for ' + loopS.bars + ' bars.'],
-    ['.lp-play', '▶ Play or pause', 'Starts or stops the loop on every phone.'],
-    ['.lp-lanes', 'Layers', 'One line per layer, up to 4. ✕ removes one. Tap a line to join two layers, or mix them into one.'],
-    ['.lp-more', '⋯ More', 'Speed, length, a 🔔 metronome and Snap. They also appear once a loop plays.'],
-    ['.lp-bpm', 'Speed', 'Tap for the next speed, or drag sideways for any speed. Hold it for the metronome.'],
-    ['.lp-bars', 'Length', 'The loop starts again every 2 or 4 bars. Tap to switch.'],
-    ['.lp-metro-btn', '🔔 Metronome', 'A click on every beat to play along with, on your phone only. Hold it for loudness and beats per bar.'],
-    ['.lp-snap', 'Snap', 'Snap ¼ puts what you play neatly on the beat. Free keeps it exactly as you played it.'],
-    ['.lp-beats', '🥁 Beats', 'Ready beats to start from, your saved loops, and songs.']
+    ['.lp-beats', '\u{1F941} Beats', 'Start here: pick a beat and it plays for everyone. Your saved tunes and songs are here too.'],
+    ['.lp-rec', '\u{25CF} Record', 'Tap it, wait for 4 3 2 1, then play something below. It joins the band.'],
+    ['.lp-mic', '\u{1F3A4} Sing', 'The same with your voice. The music goes quiet so only you are recorded: follow the numbers.'],
+    ['.lp-band', 'Your band', 'Up to 4 sounds. Tap one to rest it, tap again to wake it. Hold it to take it off, or team up two.'],
+    ['.lp-play', '\u{25B6} Play or pause', 'Starts or stops the tune on every phone.'],
+    ['.lp-more', '\u{1F39B}\u{FE0F} More', 'Slower or faster, short or long, and a tick-tock to keep time.']
   ].map(([sel, title, text]) => ({ el: card.querySelector(sel), title, text }))
-    .concat([{ el: document.querySelector('.mus-tabs'), title: 'Play · Fun · Mine', text: 'Instruments, fun sounds and your own sounds: anything you play here can go into a layer.' }])
+    .concat([{ el: document.querySelector('.mus-tabs'), title: 'Play · Fun · Mine', text: 'Instruments, funny noises and your own sounds. Anything here can join the band.' }])
     .filter(s => s.el && !s.el.hidden && s.el.offsetParent !== null);
 }
 function loopTour() {
   holdPickClose();
   if (loopBeatsOpen) { loopBeatsOpen = false; loopPaint(); }
   prefSet(LOOP_TOUR_KEY, 'seen');
-  startTour(loopTourList(), LOOP_TOUR_KEY, 'Tour of the loop');
+  startTour(loopTourList(), LOOP_TOUR_KEY, 'How to make a tune');
 }
 /* Offered when Music opens, but never over another notice (the "connected"
    one, a call card): it waits and tries again, up to three times. */
@@ -11885,7 +12179,7 @@ function loopTourOffer(retry) {
     return;
   }
   prefSet(LOOP_TOUR_KEY, 'offered');
-  timedCard('New to the loop?', 'A short tour shows what each button does.',
+  timedCard('Make a tune together?', 'A short tour shows how.',
     [{ label: '👀 Show me', value: 'yes', primary: true }, { label: 'Not now', value: 'no' }], 9000, 'no', true)
     .then(v => { if (v === 'yes') loopTour(); });
 }
@@ -11966,6 +12260,7 @@ async function mineRecDown(e) {
   const ctx = audio();
   const chunks = [];
   mineRec = { chunks, at: ctx.currentTime, sr: ctx.sampleRate, secs: 0, lvl: 0 };
+  musHush(true);
   musMic.fn = d => chunks.push(new Float32Array(d));
   mineRec.tick = setInterval(() => {
     if (!mineRec || !musMic) return;
@@ -11988,6 +12283,7 @@ function mineRecStop() {
   mineRec = null;
   clearInterval(r.tick);
   musCapStop();
+  musHush(false);
   let n = 0;
   r.chunks.forEach(c => { n += c.length; });
   mineSheetPaint();
@@ -12068,37 +12364,28 @@ function musInit() {
   const card = musEl('div', 'lp-card');
   card.id = 'loopCard';
   card.innerHTML =
-    '<div class="lp-row"><button type="button" class="lp-rec">●</button>' +
-    '<div class="lp-txt"><b>LOOP</b><small></small></div>' +
-    '<button type="button" class="lp-mic">🎤</button><button type="button" class="lp-play">▶</button></div>' +
-    '<div class="lp-lanes"><i class="lp-ph" hidden></i></div>' +
-    '<div class="lp-chips"><button type="button" class="lp-chip lp-bpm" aria-label="Tempo: tap to change">96 BPM</button>' +
-    '<button type="button" class="lp-chip lp-bars" aria-label="Loop length: 2 or 4 bars"><b>2</b><small>BARS</small></button>' +
-    '<button type="button" class="lp-chip lp-metro-btn" aria-pressed="false" aria-label="Metronome: tap to click all the time, hold for its settings">\u{1F514}</button>' +
-    '<button type="button" class="lp-chip lp-snap">Snap ¼</button>' +
-    '<button type="button" class="lp-chip lp-beats grow" aria-label="Ready beats, your saved loops and songs">🥁 Beats ▾</button>' +
-    '<button type="button" class="lp-chip lp-more" aria-label="More: speed, length, metronome and snap">⋯</button></div>' +
+    '<div class="lp-say"><b aria-live="polite"></b><button type="button" class="lp-help" aria-label="How to make a tune: a short tour">?</button></div>' +
+    '<div class="lp-band" role="group" aria-label="The band"></div>' +
+    '<div class="lp-beads" aria-hidden="true"></div>' +
+    '<div class="lp-btns"><button type="button" class="lp-b lp-beats"><i>\u{1F941}</i><b>Beats</b></button>' +
+    '<button type="button" class="lp-b lp-rec"><i></i><b></b></button>' +
+    '<button type="button" class="lp-b lp-mic"><i></i><b></b></button>' +
+    '<button type="button" class="lp-b lp-play" hidden><i></i><b></b></button>' +
+    '<button type="button" class="lp-b lp-more" aria-label="Speed, length and more"><i>\u{1F39B}\u{FE0F}</i><b>More</b></button></div>' +
     '<div class="lp-beatlist" hidden></div>';
   card.querySelector('.lp-rec').onclick = loopRecTap;
   card.querySelector('.lp-mic').onclick = loopMicTap;
   card.querySelector('.lp-play').onclick = loopPlayTap;
-  const lt = card.querySelector('.lp-txt');
-  lt.setAttribute('role', 'button');
-  lt.tabIndex = 0;
-  lt.setAttribute('aria-label', 'How the loop works: a short tour');
-  lt.onclick = () => { buzz(6); loopTour(); };
-  lt.onkeydown = e => { if (e.key === 'Enter') loopTour(); };
-  metroBind(card);
-  card.querySelector('.lp-bars').onclick = loopBarsTap;
-  card.querySelector('.lp-snap').onclick = () => { buzz(6); loopSnap = !loopSnap; loopPaint(); };
-  card.querySelector('.lp-beats').onclick = () => { buzz(6); loopBeatsOpen = !loopBeatsOpen; loopPaint(); };
-  card.querySelector('.lp-more').onclick = () => { buzz(6); loopMore = true; loopPaint(); };
+  card.querySelector('.lp-help').onclick = () => { buzz(6); loopTour(); };
+  card.querySelector('.lp-beats').onclick = () => { buzz(6); holdPickClose(); loopBeatsOpen = !loopBeatsOpen; loopPaint(); };
+  const mr = card.querySelector('.lp-more');
+  mr.onclick = () => { buzz(6); loopMoreOpen(); };
   top.append(tabs, card);
   pane.insertBefore(top, insts);
   const cnt = musEl('div', 'lp-count');
   cnt.id = 'loopCount';
   cnt.hidden = true;
-  cnt.setAttribute('aria-live', 'polite');
+  cnt.setAttribute('aria-hidden', 'true');
   pane.append(cnt);
   /* Fun: 16 sounds, a tap plays it for everyone. */
   const fun = musEl('div', 'mus-fun mus-keep');
@@ -12190,14 +12477,11 @@ document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail
 
 /* ----- The metronome (owner, 3 December: "can the metronome be
    controlled?") -----
-   On the Loop card. The BPM chip: tap = the next usual speed up, drag left
-   or right = any speed 40-200 (a buzz every 5), hold = the metronome card.
-   🔔 (`.lp-metro-btn`): tap = clicking all the time (while the loop plays,
-   records, or on its own when nothing plays), tap again = back to the old
-   way (the count-in and, if chosen, while recording); hold = the card.
-   The card: SPEED − / + and 🥁 Tap (tap tempo), BEATS per bar 2 3 4 6 (the
-   loud click), LOUDNESS, Click while recording. The speed is the loop's,
-   shared with everyone, and so are the beats per bar; the clicks are this phone's only. The count of 4
+   Behind 🎛️ on the loop card (owner, 26 December: less technical): the speed
+   slider, 👏 Tap the speed and 🔔 Tick-tock (clicking all the time); its ⚙️
+   opens this card: SPEED, BEATS per bar 2 3 4 6 (the loud click), LOUDNESS,
+   Click while recording. The speed is the loop's, shared with everyone, and
+   so are the beats per bar; the clicks are this phone's only. The count of 4
    before a take always clicks. Kept in `girgir-metro` {vol, bar, rec};
    the 🔔 itself is not kept (it stops when the call ends). */
 var metro = null, metroOn = false, metroTaps = [], metroAt = 0, metroAsk = null, metroAway = 0, metroAwaySaid = false;
@@ -12242,7 +12526,7 @@ function metroToggle() {
 function loopBpmSet(nb, send) {
   nb = Math.max(40, Math.min(200, Math.round(nb)));
   if (nb === loopS.bpm) return true;
-  if (loopRec) { loopSay('Wait for the take to finish'); return false; }
+  if (loopRec) { loopSay('Finish recording first'); return false; }
   const ctx = audio();
   if (ctx && (loopS.run || metroOn)) {
     const now = ctx.currentTime, beats = (now - loopT0) / loopB();
@@ -12267,7 +12551,6 @@ function metroTap() {
   loopBpmSet(60000 / (gaps.reduce((a, b) => a + b, 0) / gaps.length), true);
 }
 function metroPaint() {
-  document.querySelectorAll('.lp-metro-btn').forEach(b => { b.classList.toggle('on', metroOn); b.setAttribute('aria-pressed', String(metroOn)); });
   const c = document.querySelector('.lp-metrocard');
   if (!c) return;
   const m = metroGet();
@@ -12314,53 +12597,19 @@ function metroOpen() {
     metroPaint();
   });
   card.append(w);
-  /* Just under the chips, like the Beats list, so the BPM and 🔔 chips stay free. */
-  const ch = card.querySelector('.lp-chips');
+  const ch = card.querySelector('.lp-btns');
   if (ch) w.style.top = (ch.offsetTop + ch.offsetHeight + 6) + 'px';
   holdPanel = w;
   metroPaint();
   setTimeout(() => {
     const off = e => {
       if (holdPanel !== w) { document.removeEventListener('pointerdown', off, true); return; }
-      if (w.contains(e.target) || (e.target.closest && e.target.closest('.lp-bpm, .lp-metro-btn'))) return;
+      if (w.contains(e.target)) return;
       document.removeEventListener('pointerdown', off, true);
       holdPickClose();
     };
     document.addEventListener('pointerdown', off, true);
   }, 0);
-}
-function metroBind(card) {
-  const bpm = card.querySelector('.lp-bpm'), bell = card.querySelector('.lp-metro-btn');
-  if (bpm) {
-    bpm.onclick = e => { if (e.detail === 0) loopBpmTap(); };
-    bpm.setAttribute('aria-label', 'Tempo: tap for the next speed, drag sideways for any speed, hold for the metronome');
-    padTouch(bpm, {
-      down(p) { p.b0 = loopS.bpm; p.last = loopS.bpm; p.drag = false; },
-      move(p) {
-        if (!p.drag && Math.abs(p.dx) < 10) return;
-        p.drag = true;
-        const nb = Math.max(40, Math.min(200, Math.round(p.b0 + p.dx / 4)));
-        if (nb === p.last) return;
-        if (Math.floor(nb / 5) !== Math.floor(p.last / 5)) buzz(4);
-        p.last = nb;
-        loopBpmSet(nb, false);
-      },
-      long(p) { if (!p.drag) { p.opened = true; buzz(10); metroOpen(); } },
-      up(p, sw, cancelled) {
-        if (p.drag) { loopSend(); return; }
-        if (p.opened || cancelled) return;
-        loopBpmTap();
-      }
-    });
-  }
-  if (bell) {
-    bell.onclick = e => { if (e.detail === 0) metroToggle(); };
-    padTouch(bell, {
-      long(p) { p.opened = true; buzz(10); metroOpen(); },
-      up(p, sw, cancelled) { if (!p.opened && !cancelled && p.moved < 14) metroToggle(); }
-    });
-  }
-  metroPaint();
 }
 document.addEventListener('girgir:channel', ev => {
   if (!(ev.detail && ev.detail.up) && metroOn) metroStop();
@@ -12385,7 +12634,7 @@ function metroAskCheck() {
   const idle = now - metroAt;
   if (idle < (saverOn ? METRO_ASK_SAVER_MS : LOOP_ASK_MS)) return;
   const mins = Math.max(1, Math.round(idle / 60000));
-  const p = timedCard('Still ticking?', 'The bell has clicked ' + mins + (mins === 1 ? ' minute' : ' minutes') + '. It stops unless you keep it.',
+  const p = timedCard('Still ticking?', 'Tick-tock has played ' + mins + (mins === 1 ? ' minute' : ' minutes') + '. It stops unless you keep it.',
     [{ label: '🔔 Keep going', value: 'keep', primary: true }, { label: '⏹ Stop', value: 'stop' }], 12000, 'stop', true);
   metroAsk = timedNow;
   p.then(v => {
@@ -12393,7 +12642,7 @@ function metroAskCheck() {
     if (v === 'later' || !metroOn) return;
     if (v === 'keep') { metroAt = Date.now(); return; }
     metroStop();
-    loopSay('🔔 The bell stopped. Tap 🔔 to start it again.');
+    loopSay('🔔 Tick-tock stopped');
   });
 }
 function metroAskClose() { const a = metroAsk; metroAsk = null; if (a && timedNow === a) a.done('later'); }
@@ -12409,7 +12658,7 @@ function metroStop() {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !metroAwaySaid) return;
   metroAwaySaid = false;
-  loopSay('🔔 The bell stopped while GirGir was away. Tap 🔔 to start it again.');
+  loopSay('🔔 Tick-tock stopped while you were away');
 });
 
 /* ----- The pad: strike, hold, let go (Wi-Fi 0.95, 5G 0.42) ----- */
@@ -12458,11 +12707,13 @@ function padStrike(pid, n, x, y, vel) {
     const semi = instSemi(kind, n);
     const pm = kind === 'guitar' && guitarTuneGet().mute;
     if (semi !== null) {
-      h.handle = playInstrument(kind, n, 'You', true, semi, { hold: true, mute: pm, vel });
+      const gt = kind === 'guitar' ? guitarTuneGet().tone : '';
+      h.handle = playInstrument(kind, n, 'You', true, semi, { hold: true, mute: pm, vel, tone: gt });
       const m = { t: 'note', k: kind, n, id: h.id, hold: 1 };
       if (semi !== undefined) m.s = semi;
       if (v2 !== 1) m.v = v2;
       if (pm) m.pm = 1;
+      if (gt && gt !== 'wood') m.g = gt;
       if (linked) sendAll(m);
     }
   } else {
@@ -12525,7 +12776,7 @@ function noteIn(m, who) {
   const semi = typeof m.s === 'number' ? m.s : undefined;
   const hold = !!m.hold && typeof m.id === 'string' && !!INST_SUSTAIN[kind];
   const vel = Math.max(0.25, Math.min(1.5, Number(m.v) || 1));
-  const hd = playInstrument(kind, Number(m.n) || 0, who, false, semi, { hold, mute: !!m.pm, vel });
+  const hd = playInstrument(kind, Number(m.n) || 0, who, false, semi, { hold, mute: !!m.pm, vel, tone: m.g, by: 'f' + who });
   if (!hold || !hd) return;
   const id = m.id.slice(0, 24);
   const old = heldIn.get(id);
@@ -12587,8 +12838,10 @@ if ($('voiceSheet')) $('voiceSheet').addEventListener('click', e => { if (e.targ
 var holdPanel = null;
 function holdPickClose() {
   if (!holdPanel) return false;
+  const mix = holdPanel.classList.contains('lp-mixcard');
   holdPanel.remove();
   holdPanel = null;
+  if (mix) loopPaint();
   return true;
 }
 /* Hold hints (Wi-Fi 0.99, 5G 0.46): a button that does more when held has a
