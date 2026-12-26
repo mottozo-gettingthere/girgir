@@ -49,7 +49,8 @@ const CF_TURN = 'https://rtc.live.cloudflare.com/v1/turn/keys/';
 const ROOM_ID = /^[0-9a-f]{32}$/;
 const ROOM_TTL_MS = 24 * 3600 * 1000;
 /* Group and friend rooms keep their notes 3 days (owner, 3 December): a
-   text waits that long for a phone that is off. */
+   text waits that long for a phone that is off. Each note goes by its own
+   age, from when it was last sent: people coming and going do not keep it. */
 const HOUSE_TTL_MS = 3 * 24 * 3600 * 1000;
 const NOTE_MAX = 16384;
 const SOCKETS_MAX = 6;
@@ -275,15 +276,29 @@ export class Room extends DurableObject {
     }
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server, ['m:' + id]);
+    const now = Date.now();
     const notes = await this.ctx.storage.list({ prefix: 'h:' });
-    for (const [k, body] of notes) {
+    for (const [k, v] of notes) {
+      let note = v;
+      if (typeof v === 'string') {
+        /* Kept before notes had an age: it counts from now. */
+        note = { body: v, at: now };
+        await this.ctx.storage.put(k, note);
+      }
+      if (note.at + HOUSE_TTL_MS <= now) continue;
       const [, to, from] = k.split(':');
       if (from !== id && (to === '*' || to === id)) {
-        try { server.send(JSON.stringify({ from, body })); } catch (e) { /* gone */ }
+        try { server.send(JSON.stringify({ from, body: note.body })); } catch (e) { /* gone */ }
       }
     }
-    await this.ctx.storage.setAlarm(Date.now() + HOUSE_TTL_MS);
+    if (notes.size) await this.houseAlarm();
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /* The alarm stands at or before the oldest note's end, so one that is
+     already set is left alone: it sets the next one itself. */
+  async houseAlarm() {
+    if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Date.now() + HOUSE_TTL_MS);
   }
 
   async houseMessage(ws, from, message) {
@@ -297,7 +312,7 @@ export class Room extends DurableObject {
       const count = (await this.ctx.storage.list({ prefix: 'h:', limit: HOUSE_NOTES_MAX + 1 })).size;
       if (count >= HOUSE_NOTES_MAX) return;
     }
-    await this.ctx.storage.put(key, m.body);
+    await this.ctx.storage.put(key, { body: m.body, at: Date.now() });
     const out = JSON.stringify({ from, body: m.body });
     const targets = m.to === '*'
       ? this.ctx.getWebSockets().filter(s => s !== ws && String(this.ctx.getTags(s)[0] || '').startsWith('m:'))
@@ -305,7 +320,7 @@ export class Room extends DurableObject {
     for (const peer of targets) {
       try { peer.send(out); } catch (e) { /* gone */ }
     }
-    await this.ctx.storage.setAlarm(Date.now() + HOUSE_TTL_MS);
+    await this.houseAlarm();
   }
 
   async webSocketMessage(ws, message) {
@@ -329,9 +344,21 @@ export class Room extends DurableObject {
     try { ws.close(1011, 'error'); } catch (e) { /* already closed */ }
   }
 
-  /* A day after the last note, the room forgets everything. */
+  /* A pairing room forgets everything a day after its last visit. A group or
+     friend room drops the notes that are 3 days old and comes back for the
+     next one. A note without an age here is from before ages were kept, in a
+     room nobody has opened since: its time is up. */
   async alarm() {
-    await this.ctx.storage.deleteAll();
+    const now = Date.now();
+    const old = [];
+    let next = Infinity;
+    for (const [k, v] of await this.ctx.storage.list({ prefix: 'h:' })) {
+      const end = typeof v === 'string' ? 0 : v.at + HOUSE_TTL_MS;
+      if (end <= now) old.push(k); else next = Math.min(next, end);
+    }
+    if (next === Infinity) { await this.ctx.storage.deleteAll(); return; }
+    if (old.length) await this.ctx.storage.delete(old);
+    await this.ctx.storage.setAlarm(next);
   }
 }
 
