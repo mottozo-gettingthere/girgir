@@ -141,7 +141,7 @@ Rules between them:
   Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
   run the name-clash check (Lessons), merge into main with `--no-ff`, push,
   then check `/releases/latest` and the live `version.json` files. Next
-  version: 1.12 / 0.59. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
+  version: 1.13 / 0.60. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
   gets the lower build number and beta phones move on to the release.
   The local working branch can lack a merge commit made on GitHub: fetch,
   then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
@@ -1277,8 +1277,12 @@ Rules between them:
   a call, a saved signature falls back to Glow, the choice kept by the No
   internet page, no overflow at 412 and 360. Not yet: a ring on a real phone
   (a beta), the caller hearing a ringback, more tones.
-- **Version now 1.11 / 0.58** (`APP_VERSION` 111 / 58, `version.json`,
-  caches `girgir-v111` / `girgir5g-v58`): 1.11 = the engraved call bar and
+- **Version now 1.12 / 0.59** (`APP_VERSION` 112 / 59, `version.json`,
+  caches `girgir-v112` / `girgir5g-v59`): 1.12 = two call fixes only, no new
+  screens: a weak link no longer cuts the microphone for the rest of the call,
+  and a relink offer always carries addresses (one-off invite calls recover
+  after a network change; friend and group calls only get quicker with the
+  beta's call code). 1.11 = the engraved call bar and
   the dial as one instrument, Settings in six tabs, Vibration Off silencing
   every buzz (looks and a setting; unseen on a phone: masks, `color-mix` and
   conic gradients in the Android WebView). 1.10 = a 2-bar layer plays once
