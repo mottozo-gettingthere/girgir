@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 58;
+const APP_VERSION = 59;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -2111,7 +2111,11 @@ function setVoice(id) {
      cut, the check heard silence and dropped the voices (Wi-Fi 0.81-0.88). */
   if (micTap) micGainNode.connect(micTap);
   micHead = head;
-  if (hub) hubWire();
+  /* The disconnect above also cut the way into the calls. With no effect the
+     head is the same node as before, so hubWire took it for still linked: any
+     rewiring (a weak link pausing the effects) silenced this phone for the
+     rest of the call (0.89 / 0.35 to 24 December). */
+  if (hub) { hub.headLinked = null; hubWire(); }
 }
 
 function cycleVoice() {
@@ -4762,13 +4766,19 @@ async function capBitrate(bps) {
   } catch (e) { /* not supported here */ }
 }
 
+/* On a restart the state still reads 'complete' from the last time for a
+   moment, while the new description has no address in it yet. Taking that for
+   done sent an empty offer, and relinking never worked (24 December). */
+function addressesIn(p) {
+  return p.iceGatheringState === 'complete' && /a=candidate:/.test((p.localDescription || {}).sdp || '');
+}
 function gatheringDone(timeout = GATHER_MS) {
   /* Held here: Cancel can drop the connection while this waits. */
   const conn = pc;
-  if (!conn || conn.iceGatheringState === 'complete') return Promise.resolve();
+  if (!conn || addressesIn(conn)) return Promise.resolve();
   return new Promise(resolve => {
     const done = () => { clearTimeout(t); conn.removeEventListener('icegatheringstatechange', check); resolve(); };
-    const check = () => { if (conn.iceGatheringState === 'complete') done(); };
+    const check = () => { if (addressesIn(conn)) done(); };
     const t = setTimeout(done, timeout);
     conn.addEventListener('icegatheringstatechange', check);
   });
@@ -6450,10 +6460,10 @@ function syncExtrasOutput() {
 /* ----- links to the extra phones ----- */
 
 function gathered(p, timeout = GATHER_MS) {
-  if (p.iceGatheringState === 'complete') return Promise.resolve();
+  if (addressesIn(p)) return Promise.resolve();
   return new Promise(resolve => {
     const finish = () => { clearTimeout(t); p.removeEventListener('icegatheringstatechange', check); resolve(); };
-    const check = () => { if (p.iceGatheringState === 'complete') finish(); };
+    const check = () => { if (addressesIn(p)) finish(); };
     const t = setTimeout(finish, timeout);
     p.addEventListener('icegatheringstatechange', check);
   });
