@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 112;
+const APP_VERSION = 113;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -29,7 +29,7 @@ const LAST_KEY = 'girgir-last';
 /* Also kept: choices the person made that both modes share (ping sound,
    vibration, the floating talk button) and the app's update notes. They
    hold no call data. Without them every launch in this mode forgot them. */
-const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-full-call', 'girgir-call-ear', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
+const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-full-call', 'girgir-bar-reel', 'girgir-call-ear', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
   'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-guitar-tune', 'girgir-touch-strength', 'girgir-feel-keys', 'girgir-metro', 'girgir-ringtone', 'girgir-loop-mixok', 'girgir-loop-tour', 'girgir-trivia', 'girgir-trivia-seen'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
@@ -2332,8 +2332,10 @@ function setClean(on) {
 }
 function cleanInfo() {
   if (!cleanScreen) return;
-  const who = $('stageWho') ? $('stageWho').textContent : '';
-  if ($('cdWho')) $('cdWho').textContent = /talking|live/i.test(who) ? who : linkedTold ? 'Quiet' : 'Waiting for someone to join';
+  /* Straight from who talks: the voice picture stands still off the Call
+     screen, so its own words may be old. */
+  const t = live ? { who: 'You' } : stageTalker();
+  if ($('cdWho')) $('cdWho').textContent = t ? t.who + (live ? ' \u{B7} live' : ' \u{B7} talking') : linkedTold ? 'Quiet' : 'Waiting for someone to join';
   if ($('cdLink')) $('cdLink').textContent = $('vLink') ? $('vLink').textContent.replace(/\u2014/, '') : '';
 }
 function paintClean() {
@@ -2343,63 +2345,83 @@ function paintClean() {
   const on = free ? !openMuted && live : live;
   talk.classList.toggle('live', on);
   talk.classList.toggle('free', free);
-  $('cdTalkText').textContent = free ? (on ? 'LIVE' : 'MUTED') : (live ? 'LIVE' : 'TALK');
-  talk.setAttribute('aria-label', free ? (on ? 'Hands-free, live. Tap to go back to push to talk' : 'Hands-free, muted. Tap for push to talk')
-    : 'Talk: hold to talk, tap for hands-free');
-  if ($('cdHint')) $('cdHint').textContent = free ? 'HANDS-FREE · TAP TALK FOR PUSH-TO-TALK' : 'HOLD TALK TO TALK · TAP FOR HANDS-FREE';
+  $('cdTalkText').textContent = free ? (on ? 'Live' : 'Muted') : (live ? 'Live' : 'Talk');
+  cleanInfo();
+  talk.setAttribute('aria-label', (free ? (on ? 'Hands-free, live. Tap to go back to push to talk' : 'Hands-free, muted. Tap for push to talk')
+    : 'Talk: hold to talk, tap for hands-free') + '. Swipe, or the arrow keys, for call, text or Morse');
+  if ($('cdHint')) $('cdHint').textContent = free ? 'Hands-free. Tap Talk to stop, swipe it for Text' : 'Hold Talk to speak, swipe it for Text and Morse';
 }
-/* The call bar (owner, 2 December): End far left, Share, the centre button,
-   Settings, TALK far right (mirrored for left-handed people). TALK: hold to
-   talk (after 180 ms), a short tap switches hands-free on or off. Settings:
-   a tap opens Settings, a hold the "Plays through" strip. The centre button
-   opens every tool for now (its modes come next). */
+/* The call bar (owner, 27 December): End, Share, the middle button, Settings,
+   Talk (mirrored for left-handed people). Every key keeps one job on every
+   screen; only the middle one changes. TALK: hold to talk (after 180 ms), a
+   short tap switches hands-free on or off, a swipe goes round Call, Text and
+   Morse. Settings: a tap opens Settings, a hold its quick tabs. */
 const LEFTY_KEY = 'girgir-lefty';
-function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); if (typeof notchKeys === 'function') notchKeys(); }
-/* Share and Settings hug the centre button with a smooth round cut where it
-   sits (owner, 2 December), so the centre leads and the two keys stay
-   whole-looking. The cut is a CSS mask centred on the centre button. */
-function notchKeys() {
-  const w = document.querySelector('#cdBar .cd-navwrap');
-  if (!w || !w.offsetWidth) return;
-  const R = w.offsetWidth / 2 + 1, ncx = w.offsetLeft + w.offsetWidth / 2, ncy = w.offsetTop + w.offsetHeight / 2;
-  ['cdShare', 'cdSet'].forEach(id => {
-    const b = $(id);
-    if (!b || !b.offsetWidth) return;
-    const bx = ncx - b.offsetLeft, by = ncy - b.offsetTop;
-    b.style.setProperty('--bx', bx + 'px');
-    b.style.setProperty('--by', by + 'px');
-    b.style.setProperty('--br', R + 'px');
-    b.style.setProperty('--ix', (bx > b.offsetWidth / 2 ? -4 : 4) + 'px');
-  });
-}
-if (window.ResizeObserver && $('cdBar')) new ResizeObserver(() => notchKeys()).observe($('cdBar'));
+function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); }
 paintLefty();
 (function bindClean() {
   if (!$('cleanDeck')) return;
   const talk = $('cdTalk');
-  let holdT = 0, holding = false, downAt = 0;
+  /* Talk always talks: hold it, or tap it for hands-free. A swipe on it goes
+     round Call, Text and Morse (owner, 27 December). */
+  const pop = document.createElement('div');
+  pop.id = 'cdSwipe';
+  pop.setAttribute('aria-hidden', 'true');
+  $('cdBar').append(pop);
+  let holdT = 0, holding = false, t0 = null;
+  const face = talk.querySelector('.cd-tface');
+  const swipeEnd = () => { pop.classList.remove('up'); if (face) face.style.transform = ''; };
+  const talkStep = d => { barTalkFrom = true; setCleanMode(barTalkAim(-46 * d), 'swipe'); barTalkFrom = false; };
   talk.addEventListener('contextmenu', e => e.preventDefault());
   talk.addEventListener('pointerdown', e => {
+    if (t0 || e.button > 0) return;
     e.preventDefault();
     try { talk.setPointerCapture(e.pointerId); } catch (err) {}
-    downAt = Date.now(); holding = false;
+    t0 = { id: e.pointerId, at: Date.now(), x: e.clientX, swipe: false, to: '' };
+    holding = false;
     clearTimeout(holdT);
     if (mode === 'open') return;
     holdT = setTimeout(() => { holding = true; talkDown(); if (feelKeys()) buzz(22); }, 180);
   });
-  const up = type => {
+  const drag = e => {
+    if (!t0 || e.pointerId !== t0.id || holding) return;
+    const dx = e.clientX - t0.x;
+    if (!t0.swipe) {
+      if (Math.abs(dx) < 10) return;
+      t0.swipe = true;
+      clearTimeout(holdT);
+      barPaintTalk();
+      pop.classList.add('up');
+    }
+    if (face) face.style.transform = 'translateX(' + Math.max(-14, Math.min(14, dx * 0.4)) + 'px)';
+    const to = barTalkAim(dx);
+    if (to !== t0.to) { t0.to = to; barPaintTalk(to); buzz(6); }
+  };
+  talk.addEventListener('pointermove', drag);
+  const up = e => {
+    if (!t0 || (e.pointerId !== undefined && e.pointerId !== t0.id)) return;
     clearTimeout(holdT);
-    if (!downAt) return;
-    const quick = Date.now() - downAt < 180 && !holding;
-    downAt = 0;
-    if (holding) { holding = false; talkRelease(type); if (feelKeys()) buzz([8, 60, 8]); return; }
-    if (quick && type === 'pointerup') {
+    /* A busy phone can skip the moves: where the finger lifted still tells a
+       swipe from a tap, so a swipe never switches the microphone on. */
+    if (e.type === 'pointerup') drag(e);
+    const q = t0;
+    t0 = null;
+    if (holding) { holding = false; talkRelease(e.type); if (feelKeys()) buzz([8, 60, 8]); return; }
+    if (q.swipe) {
+      swipeEnd();
+      if (e.type === 'pointerup' && q.to && (q.to !== cleanMode || !cleanScreen)) { barTalkFrom = true; setCleanMode(q.to, 'swipe'); barTalkFrom = false; }
+      barPaintTalk();
+      return;
+    }
+    if (Date.now() - q.at < 180 && e.type === 'pointerup') {
       buzz(12);
       setMode(mode === 'open' ? 'hold' : 'open');
     }
     paintClean();
   };
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => talk.addEventListener(type, () => up(type)));
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => talk.addEventListener(type, up));
+  talk.addEventListener('click', e => { if (e.detail === 0) { setMode(mode === 'open' ? 'hold' : 'open'); paintClean(); } });
+  talk.addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); talkStep(d); } });
   $('cdEnd').onclick = () => ui.hangup.click();
   fusenBind($('cdShare'), 'share', () => { const b = $('btnAdd'); if (b) b.click(); });
   /* Hold Settings: the fusen tabs (output, mic and sound FX, volume, tones, alerts; owner). */
@@ -2427,14 +2449,14 @@ paintLefty();
   });
 })();
 
-/* ----- The centre button's modes (owner, 2 December; step 3) -----
+/* ----- The call screen's modes -----
    Each mode shows one of Pulse's panes on the calm screen, in its own
-   colour: Call (the voice picture), Text, Games, Music, Effects, Interpreter
-   (soon); Morse opens the Morse screen. Hold the centre: an arc of modes,
-   Call in the middle and biggest, the less used further out; slide and let
-   go, or tap one. Swipe the centre left or right: the next mode; down: Call;
-   up: the arc. A tap toggles the arc. "Follow what I do" (Settings, on by
-   default) lets messages, games and notes move the screen by themselves. */
+   colour: Call (the voice picture), Text, Games, Music; Morse opens the
+   Morse screen, keyed on its own key. The middle button has Call, Games and
+   Music (arcOpen); a swipe on Talk has Call, Text and Morse. On the middle
+   button a swipe left or right is the next one, down is the effects (in
+   Call) or back to Call. "Follow what I do" (Settings, on by default) lets
+   messages, games and notes move the screen by themselves. */
 var CMODES = [
   /* The interpreter is out until it comes back through Jisr (owner, 27 December). Its pane stays hidden:
      { id: 'interp', tab: 'interp', c: '#9be15d', label: 'INTERP', name: 'Interpreter', rank: 3 } */
@@ -2445,22 +2467,27 @@ var CMODES = [
   { id: 'morse', tab: 'morse', c: '#f2a93b', label: 'MORSE', name: 'Morse', rank: 3 }
 ];
 var cleanMode = 'call';
-var MODE_ICONS = { interp: '\u{1F310}', chat: '\u{1F4AC}', call: '\u{1F4DE}', games: '\u{1F3AE}', music: '\u{1F3B5}', morse: '\u{1F4E1}' };
 function followOn() { return prefGet('girgir-follow', '1') === '1'; }
 function cmodeOfTab(tab) { const m = CMODES.find(x => x.tab === tab); return m ? m.id : null; }
 function paintMode() {
   const m = CMODES.find(x => x.id === cleanMode) || CMODES.find(x => x.id === 'call');
   const nav = $('cdNav');
   if (!nav) return;
-  nav.style.setProperty('--mc', m.c);
-  const lbl = nav.querySelector('.cd-navlbl');
+  const bar = $('cdBar'), lbl = nav.querySelector('.cd-navlbl'), ic = nav.querySelector('.cd-ic');
   const tools = !cleanScreen && !ui.views.live.classList.contains('morse-on');
   const fx = !tools && fxOpen && m.id === 'call';
-  if (lbl) lbl.textContent = tools ? 'TOOLS' : fx ? 'FX' : m.label;
-  nav.classList.toggle('fx', fx);
-  nav.classList.toggle('tools', tools);
-  nav.setAttribute('aria-label', 'Mode: ' + m.name + '. Hold or tap for every mode; swipe left or right for the next');
-  document.querySelectorAll('.cd-marks i').forEach((i, k) => i.classList.toggle('on', CMODES[k] && CMODES[k].id === m.id));
+  const face = tools ? 'tools' : fx ? 'fx' : m.id;
+  bar.style.setProperty('--mc', fx ? 'var(--orange)' : m.c);
+  bar.dataset.look = barReel() ? 'reel' : 'cards';
+  if (BAR_TALK.includes(m.id)) barTalkLast = m.id;
+  if (lbl) lbl.textContent = tools ? 'Tools' : fx ? 'Effects' : m.name;
+  if (ic && ic.dataset.id !== face) {
+    ic.innerHTML = barSvg(face);
+    if (ic.dataset.id) barAnim(ic.parentNode, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 240, { easing: 'cubic-bezier(.3, 1.45, .5, 1)' });
+    ic.dataset.id = face;
+  }
+  nav.setAttribute('aria-label', (tools ? 'All the tools' : 'Screen: ' + m.name) + '. Opens Call, Games and Music');
+  barPaintTalk();
   ui.views.live.dataset.cmode = m.id;
 }
 function setCleanMode(id, why) {
@@ -2475,7 +2502,7 @@ function setCleanMode(id, why) {
     if (typeof openCallKeyer === 'function' && ui.callKeyer && ui.callKeyer.hidden) openCallKeyer(true, true);
     cleanMode = 'morse';
     paintMode();
-    if (why !== 'auto') buzz(14);
+    if (why !== 'auto') { buzz(14); modeEnter('morse'); }
     glog('mode', 'morse' + (why ? ' (' + why + ')' : ''));
     return;
   }
@@ -2484,7 +2511,7 @@ function setCleanMode(id, why) {
   stg.pinnedAt = Date.now();
   stageShow(m.tab);
   paintMode();
-  if (why !== 'auto') buzz(14);
+  if (why !== 'auto') { buzz(14); modeEnter(id); }
   glog('mode', id + (why ? ' (' + why + ')' : ''));
 }
 var fxOpen = false, fxForce = false;
@@ -2539,192 +2566,185 @@ function arcClose() {
   if (holdPanel === a) holdPanel = null;
   return true;
 }
-/* ----- Half rings (owner, 2 December: dial B, "Half ring") -----
-   Slices hug a button: hold it, nudge the thumb towards a slice and let go
-   (picked by direction, like a game pad's stick, so the thumb travels
-   about 25 px), or tap a slice. Used by the centre button (the modes,
-   without the one you are on) and by Settings (output, volume, alerts,
-   tones). o: {el, items [{id, label, c, ic}], from, to (degrees, -90 is
-   up), hub {label, c}, top {label, fn}, pick(id)}. */
-function ringOpen(o) {
+/* ----- The middle button's picker (owner, 27 December) -----
+   Two looks, one choice in Settings: a hand of cards (the bar in the mode's
+   own colour) or a reel (a dark bar with a thin light line). Hold and slide,
+   then let go; or tap, then tap one. Text and Morse are not here: they are a
+   swipe on Talk. */
+var BAR_CENTRE = ['call', 'games', 'music'], BAR_TALK = ['call', 'chat', 'morse'];
+var barTalkLast = 'call';
+var BAR_ICONS = {
+  call: '<path d="M6 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3C10 21 3 14 3 7c0-2 1-4 3-4z"/>',
+  chat: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
+  games: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 13.5h.01"/>',
+  music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  morse: '<path d="M3 9h7M15 9h6M3 15h.01M8 15h6M20 15h.01"/>',
+  fx: '<path d="M4 12h2l2-6 4 13 3-9 2 2h3"/>',
+  tools: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'
+};
+function barSvg(id) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + BAR_ICONS[id] + '</svg>'; }
+function barReel() { return prefGet('girgir-bar-reel', '0') === '1'; }
+/* Movement only for someone who has not asked for less, and not while the
+   battery saver is on. */
+function barMoves() { return !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.body.classList.contains('saver'); }
+function barAnim(el, frames, ms, more) {
+  if (!el || !el.animate || !barMoves()) return null;
+  return el.animate(frames, Object.assign({ duration: ms, easing: 'cubic-bezier(.22, 1, .36, 1)' }, more || {}));
+}
+function arcOpen(touch) {
   arcClose();
   holdPickClose();
-  if (!o.el) return null;
-  const r = o.el.getBoundingClientRect();
-  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  const k = Math.max(0.86, Math.min(1, innerWidth / 412));
-  /* The slices hug what you see: the dial's collar when there is one,
-     otherwise the button itself. */
-  const rimEl = o.rimEl && o.rimEl.getBoundingClientRect ? o.rimEl.getBoundingClientRect() : r;
-  const r0 = Math.max(r.width, rimEl.width) / 2 + 6, r1 = r0 + Math.round(58 * k);
-  const n = o.items.length, step = n > 1 ? (o.to - o.from) / (n - 1) : 0;
-  const half = n > 1 ? Math.min(22, step / 2 - 1.5) : 26;
-  const W = innerWidth, H = innerHeight, f = v => v.toFixed(1);
-  const P = (rr, d) => [cx + Math.cos(d * Math.PI / 180) * rr, cy + Math.sin(d * Math.PI / 180) * rr];
-  /* A ring slice with round corners (owner: smooth outlines). */
-  const sector = (a0, a1, q0, q1) => {
-    const c = Math.min(7, (q1 - q0) / 4), R = 180 / Math.PI;
-    const o = c / q1 * R, i = c / q0 * R, M = (p, q) => f(p) + ' ' + f(q);
-    const [ax, ay] = P(q1, a0 + o), [bx, by] = P(q1, a1 - o), [kx, ky] = P(q1, a1), [cx2, cy2] = P(q1 - c, a1);
-    const [dx, dy] = P(q0 + c, a1), [lx, ly] = P(q0, a1), [ex, ey] = P(q0, a1 - i), [gx, gy] = P(q0, a0 + i);
-    const [mx, my] = P(q0, a0), [hx, hy] = P(q0 + c, a0), [jx, jy] = P(q1 - c, a0), [nx, ny] = P(q1, a0);
-    return 'M' + M(ax, ay) + 'A' + q1 + ' ' + q1 + ' 0 0 1 ' + M(bx, by) + 'Q' + M(kx, ky) + ' ' + M(cx2, cy2) +
-      'L' + M(dx, dy) + 'Q' + M(lx, ly) + ' ' + M(ex, ey) + 'A' + q0 + ' ' + q0 + ' 0 0 0 ' + M(gx, gy) +
-      'Q' + M(mx, my) + ' ' + M(hx, hy) + 'L' + M(jx, jy) + 'Q' + M(nx, ny) + ' ' + M(ax, ay) + 'Z';
-  };
-  /* The word rides the outside of the rim, where there is room (owner:
-     words squeezed inside the slices looked wrong). */
-  const rim = (a0, a1, q) => { const [x0, y0] = P(q, a0), [x1, y1] = P(q, a1); return 'M' + f(x0) + ' ' + f(y0) + 'A' + q + ' ' + q + ' 0 0 1 ' + f(x1) + ' ' + f(y1); };
-  const uid = 'rg' + Date.now().toString(36);
+  const nav = $('cdNav'), r = nav.getBoundingClientRect(), bar = $('cdBar').getBoundingClientRect();
+  if (!r.width) return null;
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, reel = barReel(), tools = !cleanScreen;
+  const list = BAR_CENTRE.map(id => CMODES.find(m => m.id === id)), n = list.length;
   const wrap = document.createElement('div');
-  wrap.className = 'mode-arc ring';
+  wrap.className = 'mode-arc bar-pick ' + (reel ? 'reel' : 'cards');
   wrap.setAttribute('role', 'listbox');
-  wrap.setAttribute('aria-label', o.label || 'Choices');
-  wrap.dataset.cx = cx; wrap.dataset.cy = cy;
-  wrap.dataset.at = Date.now();
-  wrap._sl = o.items.map((it, i) => ({ id: it.id, deg: o.from + i * step }));
-  wrap._half = half;
-  wrap._pick = o.pick;
-  const NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('class', 'ma-svg');
-  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-  svg.setAttribute('width', W); svg.setAttribute('height', H);
-  o.items.forEach((it, i) => {
-    const d = o.from + i * step;
-    const g = document.createElementNS(NS, 'g');
-    g.setAttribute('class', 'ma-sl');
-    g.dataset.id = it.id;
-    g.setAttribute('role', 'option');
-    g.setAttribute('aria-label', it.name || it.label);
-    g.style.cssText = '--c:' + it.c + ';transform-origin:' + f(cx) + 'px ' + f(cy) + 'px;animation-delay:' + (i * 22) + 'ms';
-    const p = document.createElementNS(NS, 'path');
-    p.setAttribute('d', sector(d - half, d + half, r0, r1));
-    p.dataset.d0 = sector(d - half, d + half, r0, r1);
-    p.dataset.d1 = sector(d - half - 1, d + half + 1, r0, r1 + 5);
-    g.append(p);
-    const [lx, ly] = P((r0 + r1) / 2, d);
-    const ic = document.createElementNS(NS, 'text');
-    ic.setAttribute('x', f(lx)); ic.setAttribute('y', f(ly + 6));
-    ic.setAttribute('class', 'ma-ic');
-    ic.textContent = it.ic || '\u25CF';
-    g.append(ic);
-    const rp = document.createElementNS(NS, 'path');
-    rp.setAttribute('id', uid + i);
-    rp.setAttribute('class', 'ma-rim');
-    rp.setAttribute('d', rim(d - 40, d + 40, r1 + 9));
-    rp.setAttribute('fill', 'none');
-    rp.setAttribute('stroke', 'none');
-    g.append(rp);
-    const t = document.createElementNS(NS, 'text');
-    t.setAttribute('class', 'ma-word');
-    const tp = document.createElementNS(NS, 'textPath');
-    tp.setAttribute('href', '#' + uid + i);
-    tp.setAttribute('startOffset', '50%');
-    tp.textContent = it.label;
-    t.append(tp);
-    g.append(t);
-    g.addEventListener('click', ev => { ev.stopPropagation(); dialPick(it.id); });
-    svg.append(g);
+  wrap.setAttribute('aria-label', 'Screens');
+  wrap.style.setProperty('--bt', bar.top + 'px');
+  const R = Math.min(172 * Math.min(1, innerWidth / 400), Math.max(96, cy - 44));
+  let off = Math.max(0, BAR_CENTRE.indexOf(cleanMode)), hot = -1;
+  const place = i => {
+    if (!reel) {
+      const a = (-26 + 52 / (n - 1) * i) * Math.PI / 180;
+      return { x: cx + Math.sin(a) * R, y: cy + 18 - Math.cos(a) * R, r: a * 180 / Math.PI * 0.75, k: 1 };
+    }
+    const t = (i - off) * 0.56, k = Math.max(0, Math.cos(t));
+    return { x: cx + Math.sin(t) * (Math.min(bar.width, 412) / 2 - 24), y: Math.max(48, cy - 122) + (1 - Math.cos(t)) * 36, r: 0, k: 0.45 + 0.6 * k };
+  };
+  const at = p => 'translate(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px) rotate(' + p.r.toFixed(1) + 'deg) scale(' + p.k.toFixed(2) + ')';
+  const els = list.map((m, i) => {
+    const b = document.createElement('button');
+    b.className = 'bp-it' + (!tools && m.id === cleanMode ? ' now' : '');
+    b.dataset.id = m.id;
+    b.setAttribute('role', 'option');
+    b.setAttribute('aria-label', m.name);
+    b.setAttribute('aria-selected', String(!tools && m.id === cleanMode));
+    b.style.setProperty('--c', m.c);
+    b.innerHTML = '<span class="bp-in">' + barSvg(m.id) + '<b></b></span>';
+    b.querySelector('b').textContent = m.name;
+    b.style.transform = at(place(i));
+    b.addEventListener('focus', () => { if (reel) turn(i); setHot(i); });
+    b.addEventListener('click', e => { if (e.detail === 0) hide(i); });
+    wrap.append(b);
+    return b;
   });
-  wrap.append(svg);
-  const hub = document.createElement('div');
-  hub.className = 'ma-hub';
-  hub.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;width:' + r.width + 'px;height:' + r.height + 'px;--c:' + o.hub.c;
-  hub.innerHTML = '<span></span><i></i>';
-  hub.querySelector('span').textContent = o.hub.label;
-  wrap.append(hub);
-  if (o.top) {
-    const all = document.createElement('button');
-    all.className = 'ma-all';
-    all.textContent = o.top.label;
-    all.style.cssText = 'left:' + cx + 'px;top:' + Math.max(24, cy - r1 - 56) + 'px';
-    all.onclick = ev => { ev.stopPropagation(); arcClose(); o.top.fn(); };
-    wrap.append(all);
-  }
-  /* A finger's tap ends with a click on whatever is under it, which is now
-     this backdrop: ignore that one, or a tap would open and close at once. */
-  wrap.addEventListener('click', ev => { if (ev.target === wrap && Date.now() - Number(wrap.dataset.at) > 450 && Date.now() - Number(wrap.dataset.up || 0) > 400) arcClose(); });
+  /* The spring in: out of the button, one after another. */
+  const inn = els.map((b, i) => barAnim(b, [{ transform: 'translate(' + cx + 'px,' + cy + 'px) scale(.2)', opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: at(place(i)), opacity: 1 }],
+    300, { delay: Math.abs(i - (n - 1) / 2) * 22, fill: 'backwards', easing: 'cubic-bezier(.3, 1.45, .5, 1)' }));
+  const setHot = i => {
+    if (i === hot) return;
+    hot = i;
+    els.forEach((b, j) => b.classList.toggle('hot', j === i));
+    if (i >= 0) buzz(6);
+  };
+  const turn = v => {
+    inn.forEach(a => a && a.cancel());
+    off = Math.max(0, Math.min(n - 1, v));
+    els.forEach((b, i) => { b.style.transform = at(place(i)); });
+    return Math.round(off);
+  };
+  /* Close with a little life; the sheet stays for that moment so the lifting
+     finger's click cannot land on what is underneath. */
+  const hide = (i = -1) => {
+    if (!wrap.classList.contains('mode-arc')) return;
+    wrap.classList.remove('mode-arc');
+    wrap.classList.add('out');
+    if (holdPanel === wrap) holdPanel = null;
+    els.forEach((b, j) => {
+      const from = getComputedStyle(b).transform;
+      barAnim(b, j === i ? [{ transform: from }, { transform: 'translate(' + cx + 'px,' + cy + 'px) scale(.4)', opacity: 0.2 }] : [{ transform: from, opacity: 1 }, { transform: from, opacity: 0 }], j === i ? 200 : 120, { fill: 'forwards' });
+    });
+    setTimeout(() => wrap.remove(), 220);
+    nav.setAttribute('aria-expanded', 'false');
+    if (i >= 0) setCleanMode(list[i].id, 'picked');
+  };
+  const cardAt = (x, y) => { const e = document.elementFromPoint(x, y), b = e && e.closest ? e.closest('.bp-it') : null; return els.indexOf(b); };
+  /* One finger drives it, whether it held the button or landed here. */
+  let g = null;
+  wrap._down = (x, y, held) => { g = { x, y, off, held, moved: false }; if (!held && !reel) setHot(cardAt(x, y)); };
+  wrap._move = (x, y) => {
+    if (!g) return;
+    if (Math.hypot(x - g.x, y - g.y) > 9) g.moved = true;
+    if (!g.moved) return;
+    if (reel) { setHot(turn(g.off - (x - g.x) / 52)); return; }
+    let b = -1;
+    if (y < cy - 52) { b = 0; els.forEach((e, i) => { if (Math.abs(place(i).x - x) < Math.abs(place(b).x - x)) b = i; }); }
+    setHot(b);
+  };
+  wrap._up = (x, y) => {
+    const q = g;
+    g = null;
+    if (!q) return;
+    if (q.held && !q.moved) return; /* held and let go: it stays for a tap */
+    if (q.moved) { if (hot >= 0 || !q.held) hide(hot); return; }
+    hide(cardAt(x, y));
+  };
+  wrap.addEventListener('pointerdown', e => {
+    if (e.target.closest('.bp-all') || e.button > 0) return;
+    e.preventDefault();
+    try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
+    wrap._down(e.clientX, e.clientY, false);
+  });
+  wrap.addEventListener('pointermove', e => wrap._move(e.clientX, e.clientY));
+  wrap.addEventListener('pointerup', e => { if (g && !g.held) wrap._up(e.clientX, e.clientY); });
+  wrap.addEventListener('pointercancel', () => { if (g && !g.held) g = null; });
+  wrap.addEventListener('contextmenu', e => e.preventDefault());
+  wrap.addEventListener('keydown', e => { if (e.key === 'Escape') { hide(); nav.focus(); } });
+  const all = document.createElement('button');
+  all.className = 'bp-all';
+  all.innerHTML = barSvg(tools ? 'call' : 'tools') + '<span></span>';
+  all.querySelector('span').textContent = tools ? 'Call screen' : 'All tools';
+  all.onclick = () => {
+    hide();
+    if (cleanScreen) setClean(false);
+    else { setClean(true); setCleanMode(cleanMode === 'morse' ? 'morse' : 'call', 'picked'); }
+  };
+  /* Above the cards, or beside them where the screen is short. */
+  const top = (reel ? place(Math.round(off)).y - 48 : cy + 18 - R - 92) - 34;
+  if (top > 34) all.style.cssText = 'left:' + cx + 'px;top:' + top + 'px';
+  else all.style.cssText = 'left:' + Math.max(74, cx - R - 96) + 'px;top:' + Math.max(40, cy - R + 20) + 'px';
+  wrap.append(all);
   document.body.append(wrap);
   holdPanel = wrap;
-  buzz(18);
+  nav.setAttribute('aria-expanded', 'true');
+  if (reel) setHot(Math.round(off));
+  wrap.tabIndex = -1;
+  (touch ? wrap : els[Math.max(0, BAR_CENTRE.indexOf(cleanMode))]).focus({ preventScroll: true });
+  buzz(10);
   return wrap;
 }
 /* The finger that held a button open lifts with a click on the dimmed
    backdrop under it; mark the moment so that click does not close it. */
 function markUp() { const w = document.querySelector('.mode-arc'); if (w) w.dataset.up = Date.now(); }
-function dialPick(id) {
-  const w = document.querySelector('.mode-arc');
-  const fn = w && w._pick;
-  arcClose();
-  if (fn) fn(id);
+/* The new screen opens out of the key that called it. */
+function modeEnter(id) {
+  const el = id === 'morse' ? ui.callKeyer : document.querySelector('#stage .st-pane:not([hidden])');
+  const key = $(BAR_CENTRE.includes(id) && id !== 'call' ? 'cdNav' : barTalkFrom ? 'cdTalk' : 'cdNav');
+  if (!el || !key) return;
+  if (barReel()) { barAnim(el, [{ transform: 'translateY(22px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260); return; }
+  const a = el.getBoundingClientRect(), k = key.getBoundingClientRect();
+  const p = (k.left + k.width / 2 - a.left).toFixed(0) + 'px ' + (k.top + k.height / 2 - a.top).toFixed(0) + 'px';
+  barAnim(el, [{ clipPath: 'circle(24px at ' + p + ')' }, { clipPath: 'circle(' + Math.round(Math.hypot(a.width, a.height) + 160) + 'px at ' + p + ')' }], 380);
 }
-/* Light up the slice a held finger points at; returns its id. */
-function ringHot(e, prev) {
-  const id = arcAim(e.clientX, e.clientY);
-  document.querySelectorAll('.ma-sl').forEach(g => {
-    const on = !!id && g.dataset.id === id;
-    g.classList.toggle('hot', on);
-    const p = g.querySelector('path');
-    if (p) p.setAttribute('d', on ? p.dataset.d1 : p.dataset.d0);
-  });
-  if (id !== prev && id) buzz(6);
-  return id;
+var barTalkFrom = false;
+function barPaintTalk(aim) {
+  const now = aim || cleanMode;
+  const pop = $('cdSwipe');
+  if (pop && !pop.firstChild) pop.innerHTML = BAR_TALK.map(id => { const m = CMODES.find(x => x.id === id); return '<span data-id="' + id + '" style="--c:' + m.c + '">' + barSvg(id) + '<b>' + m.name + '</b></span>'; }).join('');
+  document.querySelectorAll('#cdTalk .cd-pips i').forEach((e, i) => e.classList.toggle('on', cleanScreen && BAR_TALK[i] === cleanMode));
+  document.querySelectorAll('#cdSwipe span').forEach(e => e.classList.toggle('on', e.dataset.id === now));
 }
-/* Hold a button for its ring (open()), slide and let go to pick; a tap
-   does tap(). */
-function ringHold(btn, o) {
-  if (!btn) return;
-  let down = false, held = false, t = 0, hot = null;
-  btn.style.touchAction = 'none';
-  btn.addEventListener('contextmenu', e => e.preventDefault());
-  btn.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    try { btn.setPointerCapture(e.pointerId); } catch (err) {}
-    down = true; held = false; hot = null;
-    clearTimeout(t);
-    t = setTimeout(() => { held = true; o.open(); }, 330);
-  });
-  btn.addEventListener('pointermove', e => { if (down && held) hot = ringHot(e, hot); });
-  btn.addEventListener('pointerup', () => {
-    if (!down) return;
-    down = false;
-    clearTimeout(t);
-    if (held) { markUp(); if (hot) dialPick(hot); return; }
-    if (!arcClose()) o.tap();
-  });
-  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
-  btn.addEventListener('click', e => { if (e.detail === 0) o.tap(); });
-}
-function arcOpen() {
-  const nav = $('cdNav');
-  const cm = CMODES.find(x => x.id === cleanMode) || CMODES.find(x => x.id === 'call');
-  const tools = !cleanScreen;
-  /* Never the mode you are on (owner); Call stays while the effects are open. */
-  const items = CMODES.filter(m => tools || m.id !== cm.id || (fxOpen && m.id === 'call'))
-    .map(m => ({ id: m.id, label: m.label, name: m.name, c: m.c, ic: MODE_ICONS[m.id] }));
-  return ringOpen({
-    el: nav, rimEl: nav.closest('.cd-navwrap'), items, label: 'Modes',
-    from: items.length > 5 ? -165 : -162, to: items.length > 5 ? -15 : -18,
-    hub: { label: tools ? 'TOOLS' : fxOpen && cm.id === 'call' ? 'FX' : cm.label, c: cm.c },
-    top: { label: tools ? 'CALL SCREEN' : 'ALL TOOLS', fn: () => { if (cleanScreen) setClean(false); else { setClean(true); setCleanMode(cleanMode === 'morse' ? 'morse' : 'call', 'picked'); } } },
-    pick: id => setCleanMode(id, 'picked')
-  });
-}
-/* Which slice a held finger points at: the one under it, or by its
-   direction from the button once it has moved 22 px off its centre. */
-function arcAim(x, y) {
-  const w = document.querySelector('.mode-arc');
-  if (!w || !w._sl) return null;
-  const el = document.elementFromPoint(x, y);
-  const g = el && el.closest ? el.closest('.ma-sl') : null;
-  if (g) return g.dataset.id;
-  const dx = x - Number(w.dataset.cx), dy = y - Number(w.dataset.cy);
-  if (Math.hypot(dx, dy) < 22) return null;
-  const deg = Math.atan2(dy, dx) * 180 / Math.PI;
-  let best = null, bd = w._half + 8;
-  w._sl.forEach(s => { let d = Math.abs(((deg - s.deg) % 360 + 540) % 360 - 180); if (d < bd) { bd = d; best = s.id; } });
-  return best;
+/* Which screen a swipe on Talk has reached: one for each 46 px, round and
+   round. From Games or Music the first step goes back to the last of the
+   three. */
+function barTalkAim(dx) {
+  const n = Math.sign(-dx) * Math.min(3, Math.floor((Math.abs(dx) + 26) / 46));
+  let i = cleanScreen ? BAR_TALK.indexOf(cleanMode) : -1, k = n;
+  if (!n) return '';
+  if (i < 0) { i = BAR_TALK.indexOf(barTalkLast); k = n - Math.sign(n); }
+  return BAR_TALK[(i + k + 6) % 3];
 }
 /* ----- Settings as fusen (owner, 2 December: "A fusen is nice") -----
    Hold Settings: coloured index tabs slide out from the screen's edge, low
@@ -2993,42 +3013,39 @@ function fusenBind(btn, which, tap) {
 (function bindModes() {
   const nav = $('cdNav');
   if (!nav) return;
-  let sx = 0, sy = 0, down = false, held = false, t = 0, hot = null;
-  const hit = e => { hot = ringHot(e, hot); };
+  let sx = 0, sy = 0, id = null, held = false, t = 0, w = null;
+  const open = () => { held = true; w = arcOpen(true); if (w) w._down(sx, sy, true); };
   nav.addEventListener('contextmenu', e => e.preventDefault());
   nav.addEventListener('pointerdown', e => {
+    if (id !== null || e.button > 0) return;
     e.preventDefault();
     try { nav.setPointerCapture(e.pointerId); } catch (err) {}
-    down = true; held = false; hot = null; sx = e.clientX; sy = e.clientY;
+    id = e.pointerId; held = false; w = null; sx = e.clientX; sy = e.clientY;
     clearTimeout(t);
-    t = setTimeout(() => { held = true; arcOpen(); }, 330);
+    t = setTimeout(open, 190);
   });
   nav.addEventListener('pointermove', e => {
-    if (!down) return;
-    if (held) { hit(e); return; }
-    if (Math.hypot(e.clientX - sx, e.clientY - sy) > 24) clearTimeout(t);
-  });
-  const up = e => {
-    if (!down) return;
-    down = false;
-    clearTimeout(t);
-    if (held) {
-      markUp();
-      if (hot) dialPick(hot);
-      return; /* let go on nothing: the arc stays for a tap */
-    }
+    if (e.pointerId !== id) return;
+    if (held) { if (w) w._move(e.clientX, e.clientY); return; }
     const dx = e.clientX - sx, dy = e.clientY - sy;
-    if (Math.hypot(dx, dy) < 24) { if (!arcClose()) arcOpen(); return; }
+    if (dy < -16 && -dy > Math.abs(dx)) { clearTimeout(t); open(); }
+    else if (Math.hypot(dx, dy) > 16) clearTimeout(t);
+  });
+  nav.addEventListener('pointerup', e => {
+    if (e.pointerId !== id) return;
+    id = null;
+    clearTimeout(t);
+    if (held) { if (w) w._up(e.clientX, e.clientY); return; }
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.hypot(dx, dy) < 24) { arcOpen(true); return; }
     if (Math.abs(dx) > Math.abs(dy)) {
-      const i = CMODES.findIndex(m => m.id === cleanMode);
-      let j = i + (dx > 0 ? 1 : -1);
-      if (CMODES[j] && CMODES[j].id === 'morse') j += dx > 0 ? 1 : -1;
-      if (CMODES[j]) setCleanMode(CMODES[j].id, 'swipe');
+      const i = BAR_CENTRE.indexOf(cleanMode), n = BAR_CENTRE.length;
+      setCleanMode(BAR_CENTRE[i < 0 ? 0 : (i + (dx < 0 ? 1 : -1) + n) % n], 'swipe');
     } else if (dy > 0) { if (cleanMode === 'call' && cleanScreen) fxToggle(); else setCleanMode('call', 'swipe'); }
-    else arcOpen();
-  };
-  nav.addEventListener('pointerup', up);
-  nav.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
+    else arcOpen(true);
+  });
+  nav.addEventListener('pointercancel', () => { id = null; clearTimeout(t); });
+  nav.addEventListener('click', e => { if (e.detail === 0) arcOpen(); });
   /* Music pad extras (owner: off by default, a switch each). */
   [['togPadShake', 'girgir-pad-shake', 'pad-shake'], ['togPadWords', 'girgir-pad-words', 'pad-bigwords'],
    ['togTouchStrength', 'girgir-touch-strength', 'touch-strength', '1'], ['togFeelKeys', 'girgir-feel-keys', 'feel-keys']].forEach(([id, key, cls, def = '0']) => {
@@ -3036,6 +3053,14 @@ function fusenBind(btn, which, tap) {
     paint();
     if (b) b.onclick = () => { prefSet(key, prefGet(key, def) === '1' ? '0' : '1'); paint(); };
   });
+  if ($('togBarReel')) {
+    $('togBarReel').setAttribute('aria-pressed', String(barReel()));
+    $('togBarReel').onclick = () => {
+      prefSet('girgir-bar-reel', barReel() ? '0' : '1');
+      $('togBarReel').setAttribute('aria-pressed', String(barReel()));
+      paintMode();
+    };
+  }
   if ($('togFollow')) {
     $('togFollow').setAttribute('aria-pressed', String(followOn()));
     $('togFollow').onclick = () => {
@@ -3045,10 +3070,6 @@ function fusenBind(btn, which, tap) {
     };
   }
   document.addEventListener('girgir:channel', ev => { if (ev.detail && ev.detail.up) { cleanMode = 'call'; fxOpen = false; paintMode(); } else arcClose(); });
-  document.querySelectorAll('.cd-marks').forEach(box => {
-    box.style.setProperty('--st', (152 / (CMODES.length - 1)) + 'deg');
-    box.innerHTML = CMODES.map((m, k) => '<i style="--m:' + k + ';--c:' + m.c + '"></i>').join('');
-  });
   /* Effects live under Call (owner): a swipe down on the call picture opens
      them, a swipe up closes them. */
   const st = $('stage');
@@ -3163,7 +3184,8 @@ var chatQuery = '';
   if ($('cdDone')) $('cdDone').onclick = () => { const i = $('chatIn'); if (i) i.blur(); };
   const pad = $('musicPad');
   if (pad) {
-    for (let n = 5; n >= 0; n--) {
+    /* Six zones, high to low, and a seventh (the crash) only the drums show. */
+    for (const n of [5, 4, 3, 2, 1, 0, 6]) {
       const z = document.createElement('i');
       z.dataset.n = String(n);
       pad.append(z);
@@ -3179,11 +3201,14 @@ var chatQuery = '';
       const pid = 'm' + e.pointerId;
       z.classList.add('down');
       z.classList.remove('hit'); void z.offsetWidth; z.classList.add('hit');
-      padStrike(pid, Number(z.dataset.n), undefined, undefined, e.vel);
+      const zn = Number(z.dataset.n);
+      padStrike(pid, pingKind === 'drums' ? DRUM_ZONES[zn][0] : zn, undefined, undefined, e.vel, padArtOf(z, pingKind, e.clientX, e.clientY));
+      if (padHolds.get(pid)) padHolds.get(pid).mz = z;
+      if (pingKind === 'trumpet') tpPaint(z);
       if (pingKind === 'clap' && z.dataset.n === '0') { pad.classList.remove('quake'); void pad.offsetWidth; pad.classList.add('quake'); }
       const r = pad.getBoundingClientRect();
       const s = document.createElement('span');
-      s.className = 'mp-spark k-' + pingKind;
+      s.className = pingKind === 'marimba' ? 'mp-mallet' : 'mp-spark k-' + pingKind;
       s.style.left = (e.clientX - r.left) + 'px';
       s.style.top = (e.clientY - r.top) + 'px';
       pad.append(s);
@@ -3195,6 +3220,8 @@ var chatQuery = '';
        up or down bends it (the real moves). */
     padTouch(pad, {
       down(p) {
+        const over = document.elementFromPoint(p.x, p.y);
+        if (over && over.closest('.tp-mute')) { tpMuteSet(!tpMute); return; }
         const z = zoneAt(p.x, p.y);
         if (!z) return;
         if (pingKind === 'ping') { setPingKind('piano'); musicInsts(); }
@@ -3219,9 +3246,12 @@ var chatQuery = '';
         if (!p.z) return;
         p.z.classList.remove('down');
         padRelease('m' + p.id);
+        tpPaint();
       }
     });
   }
+  /* A small phone, or a loop above it, leaves little height: one row then. */
+  if (pad && window.ResizeObserver) new ResizeObserver(() => { const h = pad.clientHeight; if (h) pad.classList.toggle('short', h < 130); }).observe(pad);
   setTimeout(musicInsts, 0); /* PING_KINDS is defined further down */
 })();
 /* Piano tuning (owner, 3 December: tuning options so each instrument plays
@@ -3259,7 +3289,7 @@ function pianoPaint() {
   const say = $('pianoTuneSay');
   if (say) say.textContent = NOTE_NAMES[p.key] + ' ' + PIANO_SCALES[p.scale].name + (p.oct ? (p.oct > 0 ? ' +1' : ' \u22121') : '');
   document.querySelectorAll('#musicPad > i').forEach(z => {
-    const s = instSemi(pingKind, Number(z.dataset.n));
+    const s = instSemi(padKind(), Number(z.dataset.n));
     z.dataset.note = s === null ? '\u00d7' : s === undefined ? '' : NOTE_NAMES[((s + (pingKind === 'guitar' ? 4 : 0)) % 12 + 12) % 12];
     z.classList.toggle('dead', s === null);
   });
@@ -3529,23 +3559,158 @@ function guitarTuneOpen() {
   }, 0);
 }
 if ($('guitarTuneBtn')) $('guitarTuneBtn').onclick = guitarTuneOpen;
+/* ----- Pads drawn as the real thing (owner, 27 December) -----
+   Drums: a seven-piece kit (hold the hi-hat and it opens; the edge of the
+   snare is a rim click). Trumpet: its three valves move with real
+   fingerings, six pearl keys under it, and a mute. Marimba: wooden bars over
+   tubes that light up, a mallet where you tap. Claps: two hands that meet,
+   and a crowd that joins in while you keep going. The finer sound of a hit
+   travels as the note's `s`, which older phones ignore: they hear the
+   nearest plain drum or clap. */
+/* A drum by its zone on the pad: [the plain note, the finer sound]. */
+const DRUM_ZONES = { 6: [4, 10], 5: [5, 5], 4: [5, 11], 3: [3, 3], 2: [2, 8], 1: [1, 1], 0: [0, 9] };
+const TP_FINGERS = [[1, 3], [3], [2], [1], [1, 2], []];
+var tpMute = false, padArtKind = '';
+function padKind() { return pingKind === 'ping' ? 'piano' : pingKind; }
+function drumSvg(n) {
+  const cym = (y, c) => '<g class="' + c + '"><ellipse cx="50" cy="' + y + '" rx="48" ry="15" fill="url(#pdGold)" stroke="#7a5a17"/><path d="M50 ' + y + 'L14 ' + (y - 9) + 'L32 ' + (y - 13) + 'ZM50 ' + y + 'L86 ' + (y + 9) + 'L68 ' + (y + 13) + 'Z" fill="#fff6cf" opacity=".5"/>' +
+    [40, 32, 24].map(r => '<ellipse cx="50" cy="' + y + '" rx="' + r + '" ry="' + r * 0.31 + '" fill="none" stroke="#6b4c10" stroke-opacity=".4"/>').join('') + '<ellipse cx="50" cy="' + (y - 3) + '" rx="11" ry="5" fill="url(#pdBell)"/><circle cx="50" cy="' + (y - 7) + '" r="2.4" fill="#dfe4e8"/></g>';
+  const pole = '<path d="M50 22V60" stroke="#868e96" stroke-width="2.6"/>';
+  if (n === 6 || n === 4) return '<svg viewBox="0 0 100 60">' + pole + cym(22, 'cy') + '</svg>';
+  if (n === 5) return '<svg viewBox="0 0 100 60">' + pole + cym(31, 'lo') + cym(23, 'cy') + '</svg>';
+  if (n === 1) return '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="url(#pdShell)"/><circle cx="50" cy="50" r="42.5" fill="#d8dde2"/><g class="skin"><circle cx="50" cy="50" r="40" fill="url(#pdKick)"/><circle cx="50" cy="50" r="31" fill="none" stroke="#3ddfc6" stroke-width="1.6"/><text x="50" y="55" text-anchor="middle" font-size="15" font-weight="800" font-family="system-ui, sans-serif" fill="#f4f7f8">GirGir</text></g>' +
+    [22, 67, 113, 158, 202, 247, 293, 338].map(a => '<rect x="47.5" y="1" width="5" height="10" rx="2" fill="#eef1f3" stroke="#6b737a" stroke-width=".6" transform="rotate(' + a + ' 50 50)"/>').join('') + '</svg>';
+  return '<svg viewBox="0 0 100 84"><path d="M4 26V58A46 22 0 0 0 96 58V26Z" fill="url(#' + (n === 3 ? 'pdSteel' : 'pdShell') + ')"/><path d="M4 57A46 22 0 0 0 96 57" fill="none" stroke="#e6eaed" stroke-width="4"/>' +
+    [[18, 44], [50, 50], [82, 44]].map(p => '<rect x="' + (p[0] - 2.5) + '" y="' + p[1] + '" width="5" height="17" rx="2" fill="#f4f6f7" stroke="#59616a" stroke-width=".7"/>').join('') +
+    '<ellipse cx="50" cy="26" rx="47.5" ry="23" fill="url(#pdSteel)" stroke="#59616a" stroke-width=".8"/><g class="skin"><ellipse cx="50" cy="25" rx="42" ry="19" fill="url(#pdHead)"/><ellipse cx="50" cy="25" rx="17" ry="7.5" fill="#cfcac0" opacity=".35"/></g></svg>';
+}
+const PAD_DEFS = '<svg width="0" height="0" class="pd-defs"><defs>' +
+  '<linearGradient id="pdGold" x1="0" x2="1" y1="0" y2=".4"><stop stop-color="#a8791f"/><stop offset=".35" stop-color="#f7dd86"/><stop offset=".6" stop-color="#d1a03a"/><stop offset="1" stop-color="#8a6118"/></linearGradient>' +
+  '<radialGradient id="pdBell" cx=".4" cy=".3"><stop stop-color="#fff5cd"/><stop offset="1" stop-color="#a87c25"/></radialGradient>' +
+  '<linearGradient id="pdShell"><stop stop-color="#43217a"/><stop offset=".3" stop-color="#b68cff"/><stop offset=".55" stop-color="#7a4bd0"/><stop offset="1" stop-color="#2c1456"/></linearGradient>' +
+  '<linearGradient id="pdSteel"><stop stop-color="#777f87"/><stop offset=".3" stop-color="#f6f8f9"/><stop offset=".6" stop-color="#b4bbc2"/><stop offset="1" stop-color="#656d75"/></linearGradient>' +
+  '<radialGradient id="pdHead" cx=".42" cy=".3"><stop stop-color="#ffffff"/><stop offset=".7" stop-color="#efece4"/><stop offset="1" stop-color="#cbc6ba"/></radialGradient>' +
+  '<radialGradient id="pdKick" cx=".4" cy=".3"><stop stop-color="#343b45"/><stop offset="1" stop-color="#0c0f13"/></radialGradient>' +
+  '<linearGradient id="pdBrass" x2="0" y2="1"><stop stop-color="#fff2bd"/><stop offset=".35" stop-color="#eebf4c"/><stop offset="1" stop-color="#8d5f14"/></linearGradient>' +
+  '<linearGradient id="pdTube"><stop stop-color="#8d5f14"/><stop offset=".35" stop-color="#fff0b8"/><stop offset=".6" stop-color="#e3ae3c"/><stop offset="1" stop-color="#7a4f0e"/></linearGradient></defs></svg>';
+function trumpetSvg() {
+  const tube = d => '<path d="' + d + '" fill="none" stroke="#80540f" stroke-width="10"/><path d="' + d + '" fill="none" stroke="#e5b041" stroke-width="8"/><path d="' + d + '" fill="none" stroke="#fff0b5" stroke-width="2.2" transform="translate(0 -1.8)"/>';
+  return '<svg class="tp-art" viewBox="0 0 360 112">' + tube('M24 62H262A12 12 0 0 1 262 88H206') + '<path d="M3 51L12 57H32V67H12L3 73Z" fill="url(#pdSteel)" stroke="#59616a"/>' +
+    tube('M146 88H92A20 20 0 0 1 92 46H214') + '<path d="M204 41C262 41 292 34 318 8V88C292 60 262 51 204 51Z" fill="url(#pdBrass)" stroke="#80540f"/>' +
+    '<g class="tp-puff">' + [0, 1, 2].map(i => '<path d="M' + (332 + i * 9) + ' ' + (32 - i * 7) + 'Q' + (342 + i * 10) + ' 48 ' + (332 + i * 9) + ' ' + (64 + i * 7) + '" fill="none" stroke="#3ddfc6" stroke-width="3.4" stroke-linecap="round"/>').join('') + '</g>' +
+    '<ellipse class="tp-bell" cx="319" cy="48" rx="8" ry="41" fill="#5b3b09" stroke="#fbe19a" stroke-width="3"/><g class="tp-cup"><path d="M306 30L330 20V76L306 66Z" fill="#d8334a"/><ellipse cx="330" cy="48" rx="6" ry="28" fill="#ff6b7c"/></g>' +
+    [0, 1, 2].map(i => { const x = 146 + i * 23; return '<g class="tp-v" data-v="' + (i + 1) + '"><rect x="' + (x + 7) + '" y="16" width="5" height="28" fill="#dfe4e8"/><ellipse cx="' + (x + 9.5) + '" cy="15" rx="10" ry="5.5" fill="#f7f3e8" stroke="#b9862a" stroke-width="2"/></g><rect x="' + x + '" y="37" width="19" height="62" rx="4" fill="url(#pdTube)" stroke="#80540f"/><path d="M' + x + ' 46h19M' + x + ' 90h19" stroke="#80540f" stroke-width="2"/><rect x="' + (x + 4) + '" y="99" width="11" height="6" rx="2" fill="#c08c2a"/>'; }).join('') + '</svg>';
+}
+/* What each zone holds, drawn when an instrument is chosen. */
+function padArt(kind) {
+  const pad = $('musicPad');
+  if (!pad || padArtKind === kind) return;
+  padArtKind = kind;
+  pad.querySelectorAll('.pd-x').forEach(e => e.remove());
+  const zones = [...pad.querySelectorAll(':scope > i')];
+  zones.forEach(z => { z.innerHTML = ''; z.classList.remove('down', 'hit', 'open'); });
+  const each = f => zones.forEach(z => { z.innerHTML = f(Number(z.dataset.n)); });
+  const extra = html => { const d = document.createElement('div'); d.className = 'pd-x'; d.innerHTML = html; pad.append(d); return d; };
+  if (kind === 'drums') { extra(PAD_DEFS); each(drumSvg); }
+  else if (kind === 'marimba') each(() => '<b class="mb-tube"></b><b class="mb-bar"></b>');
+  else if (kind === 'trumpet') {
+    extra(PAD_DEFS + trumpetSvg());
+    each(n => '<b class="tk">' + [1, 2, 3].map(v => '<u' + ((TP_FINGERS[n] || []).includes(v) ? ' class="on"' : '') + '></u>').join('') + '</b>');
+    const m = document.createElement('button');
+    m.type = 'button';
+    m.className = 'pd-x tp-mute';
+    m.textContent = 'Mute';
+    m.setAttribute('aria-pressed', String(tpMute));
+    m.addEventListener('click', e => { if (e.detail === 0) tpMuteSet(!tpMute); });
+    pad.append(m);
+  } else if (kind === 'clap') {
+    const H = '\u270B';
+    const T = [['\u{1F45F}', ''], ['\u{1F455}', '\u270A'], ['\u{1F9B5}', H], ['\u{1F64C}', '\u{1F64C}'], [H, H], ['\u{1FAF0}', '\u2728']];
+    each(n => T[n] ? '<b class="a">' + T[n][0] + '</b><b class="b">' + T[n][1] + '</b>' : '');
+    extra('<svg class="cr" viewBox="0 0 450 36" preserveAspectRatio="xMidYMax meet">' + Array.from({ length: 15 }, (x, i) => '<g transform="translate(' + i * 30 + ' 0)"><g><path class="arm" d="M7 26L3 8M23 26L27 8"/><circle cx="15" cy="15" r="6.5"/><path d="M3 36C3 25 8 23 15 23S27 25 27 36Z"/></g></g>').join('') + '</svg>');
+  }
+  if (kind === 'drums' || kind === 'clap') setTimeout(() => padWarm(kind), 60);
+  tpPaint();
+  clapPaint();
+}
+function tpMuteSet(on) {
+  tpMute = !!on;
+  const b = document.querySelector('.tp-mute');
+  if (b) b.setAttribute('aria-pressed', String(tpMute));
+  touchBuzz(0.5);
+  tpPaint();
+}
+/* The valves for the newest key held, the bell while any is. */
+function tpPaint(z) {
+  const pad = $('musicPad'), art = pad && pad.querySelector('.tp-art');
+  if (!art) return;
+  const on = z && z.classList.contains('down') ? z : pad.querySelector('i.down');
+  const f = on ? TP_FINGERS[Number(on.dataset.n)] || [] : [];
+  art.querySelectorAll('.tp-v').forEach(v => v.classList.toggle('in', f.includes(Number(v.dataset.v))));
+  art.classList.toggle('blow', !!on);
+  art.classList.toggle('muted', tpMute);
+}
+/* The crowd: every hit warms it up, a pause lets it cool. It joins in on the
+   next hits (level 1-3), and a full house roars, at most every 9 s. */
+var clapHype = 0, clapAt = 0, clapRoarAt = 0, clapT = 0;
+function clapNow() { return Math.max(0, clapHype - Math.max(0, Date.now() - clapAt - 500) / 4500); }
+function clapPaint() {
+  const h = clapNow();
+  document.querySelectorAll('#musicPad .cr > g').forEach((g, i) => g.classList.toggle('in', h * 7.6 > Math.abs(i - 7)));
+  clearTimeout(clapT);
+  if (h > 0) clapT = setTimeout(clapPaint, 300);
+}
+function clapHit() {
+  clapHype = Math.min(1, clapNow() + 0.085);
+  clapAt = Date.now();
+  clapPaint();
+  const cr = document.querySelector('#musicPad .cr');
+  if (cr) { cr.classList.remove('hop'); void cr.getBoundingClientRect(); cr.classList.add('hop'); }
+  if (clapHype >= 1 && Date.now() - clapRoarAt > 9000) { clapRoarAt = Date.now(); setTimeout(clapRoar, 120); }
+  return clapHype < 0.3 ? 0 : clapHype < 0.6 ? 1 : clapHype < 0.92 ? 2 : 3;
+}
+function clapRoar() {
+  playInstrument('clap', 3, 'You', true, 4, { vel: 0.9 });
+  if (anyLinkOpen()) sendAll({ t: 'note', k: 'clap', n: 3, s: 4, v: 0.9 });
+  const pad = $('musicPad');
+  if (!pad || !barMoves()) return;
+  for (let i = 0; i < 22; i++) {
+    const s = document.createElement('span');
+    s.className = 'pd-conf';
+    s.style.cssText = 'left:' + (4 + Math.random() * 92) + '%;background:' + ['#3ddfc6', '#ffd25a', '#ff9ad5', '#b68cff', '#8fe6ff'][i % 5] + ';--dx:' + Math.round(Math.random() * 60 - 30) + 'px;animation-delay:' + Math.round(Math.random() * 260) + 'ms';
+    pad.append(s);
+    setTimeout(() => s.remove(), 1700);
+  }
+}
+/* Which finer sound a hit makes (undefined: the plain one). */
+function padArtOf(z, kind, x, y) {
+  if (kind === 'clap') return clapHit();
+  if (kind !== 'drums') return undefined;
+  const n = Number(z.dataset.n);
+  if (n === 3) {
+    const sk = z.querySelector('.skin'), r = sk && sk.getBoundingClientRect();
+    if (r && r.width && y < r.bottom + 4 && Math.hypot((x - r.left - r.width / 2) / (r.width / 2), (y - r.top - r.height / 2) / (r.height / 2)) > 0.8) return 6;
+  }
+  return DRUM_ZONES[n][1];
+}
 function musicInsts() {
   const box = $('musicInsts'), pad = $('musicPad');
   if (!box) return;
-  if (pingKind !== 'piano' && pianoPedal) pedalSet(false);
+  if (padKind() !== 'piano' && pianoPedal) pedalSet(false);
   pianoPaint();
   box.innerHTML = '';
   PING_KINDS.filter(k => k.id !== 'ping').forEach(k => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'mi-chip' + (k.id === pingKind ? ' on' : '');
+    b.className = 'mi-chip' + (k.id === padKind() ? ' on' : '');
     b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', String(k.id === pingKind));
+    b.setAttribute('aria-checked', String(k.id === padKind()));
     b.textContent = (k.face || '') + ' ' + (k.name || k.id);
     b.onclick = () => { setPingKind(k.id); musicInsts(); };
     box.append(b);
   });
-  if (pad) pad.dataset.kind = pingKind;
+  /* Nothing chosen yet: the piano, not blank bars. */
+  if (pad) { pad.dataset.kind = padKind(); padArt(padKind()); }
   if (pingKind !== 'guitar') guitarJam(false);
 }
 
@@ -4451,7 +4616,8 @@ function tourList() {
     ['#talkBtn', 'Hold to talk', 'Hold the big button while you speak, and let go when you are done. They hear a short beep when you finish.'],
     ['#modeDial', 'PTT or hands-free', 'Tap the dial to turn it. PTT: talk while you hold the big button. Hands-free: always on (tap to mute), best with earphones.'],
     ['#pingBtn', 'Ping 🔔', 'Tap to get their attention. Hold for an urgent ping (a ring fills round it). Hold 5 seconds, or tap 10 times, for the alarm. ♫ turns it into an instrument.'],
-    ['#barMain', 'The middle button', 'A Morse key: tap for a dot, hold for a dash; the words show in the box above. Swipe it up for the Morse screen, where it is your talk button. Swipe up again to come back.'],
+    ['#cdTalk', 'Talk', 'Hold it to speak. Tap it for hands-free. Swipe it sideways for Call, Text or Morse.'],
+    ['#cdNav', 'The middle button', 'Hold it, slide to Call, Games or Music, and let go.'],
     ['#btnSound', 'Sound', 'Turn your microphone or the speaker off, set the levels, earpiece or loudspeaker.'],
     ['#btnAdd', 'Share', 'Bring someone into this call, or send a photo, video or your location.'],
     ['#btnRelink', 'Relink', relinkText],
@@ -7456,7 +7622,8 @@ const CALL_HELP = [
   ['\u{1F3B9}', 'Ping instruments', 'The round button beside the talk button turns Ping into piano, drums and more, live on every phone. Tap it for the list, or hold and slide to pick. Tap higher for higher notes; hold a note and piano, guitar and trumpet keep sounding, drums, marimba, claps and cowbell roll.'],
   ['\u{1F3B6}', 'Songs together', 'In the instrument list: Play a song together. Each phone plays its own notes, or everyone sings along.'],
   ['\u23FA', 'REC', 'Above the dial: a voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
-  ['\u2022\u2013', 'The middle button', 'A Morse key: tap = dot, hold = dash. Swipe it up for the Morse screen, where it talks.'],
+  ['\u{1F0CF}', 'The middle button', 'Hold it, slide to Call, Games or Music, and let go. All tools is there too.'],
+  ['\u{1F449}', 'Swipe Talk', 'Sideways: Call, Text or Morse. Morse has its own key; Talk always talks.'],
   ['\u{1F44F}', 'Reactions', 'Hold someone\u2019s circle to send them a \u2764\uFE0F, \u2B50, \u{1F44F}, \u{1F64C} or \u{1F44D}. Hold the group\u2019s name at the top to send one to everyone. Works in every mode.'],
   ['\u21BB', 'Replay', 'The \u21BB on someone\u2019s circle plays their last message again (a red dot while it is new); on your own circle, yours, voice and all.'],
   ['\u{1F50A}', 'Sound', 'Microphone and speaker on or off, levels, tests, and where it plays.'],
@@ -10994,13 +11161,28 @@ function gtPluck(ctx, f, n, t, vel, opt) {
     bend(s) { try { src.playbackRate.setTargetAtTime(Math.pow(2, Math.max(-3, Math.min(3, s)) / 12), ctx.currentTime, 0.015); } catch (e) {} }
   };
 }
-/* The six body beats, low to high: stomp, chest thump, knee pat, a crowd,
-   a clap, a snap. */
-function bodyBeat(n) {
-  const R = DSP_SR, secs = [0.62, 0.42, 0.34, 1.0, 0.5, 0.36][n], out = new Float32Array(Math.round(secs * R)), rnd = (a, b) => a + Math.random() * (b - a);
+/* Building blocks for a sound worked out in `out`: a burst of noise through
+   bands, a falling thud, a small room. */
+function dspTools(out) {
+  const R = DSP_SR, rnd = (a, b) => a + Math.random() * (b - a);
   const burst = (at, ms, rise) => { const m = Math.round((ms * 6 + 2) * R / 1000), x = new Float32Array(m), a = Math.max(1, (rise || 0.4) * R / 1000); for (let i = 0; i < m; i++) x[i] = (Math.random() * 2 - 1) * Math.min(1, i / a) * Math.exp(-i / (ms * R / 1000)); return [x, Math.round(at * R)]; };
   const hit = (at, ms, bands, rise) => { const [x, o] = burst(at, ms, rise); bands.forEach(b => dspBand(x, out, b[0], b[1], b[2], o, x.length)); };
   const drop = (at, f0, f1, ms, g) => { let ph = 0; const m = Math.round(ms * 6 * R / 1000), o = Math.round(at * R); for (let i = 0; i < m && o + i < out.length; i++) { const k = i / (ms * R / 1000); ph += 2 * Math.PI * (f1 + (f0 - f1) * Math.exp(-k * 2.2)) / R; out[o + i] += Math.sin(ph) * Math.min(1, i / 48) * Math.exp(-k) * g; } };
+  const room = (g, ms, bright) => {
+    const dry = out.slice(), wet = new Float32Array(out.length), K = 90;
+    for (let k = 0; k < K; k++) { const d = Math.round(rnd(0.007, ms * 3.2 / 1000) * R), a = g * Math.exp(-d / (ms * R / 1000)) * (Math.random() < 0.5 ? -1 : 1); for (let i = d; i < out.length; i++) wet[i] += dry[i - d] * a; }
+    let lp = 0;
+    for (let i = 0; i < out.length; i++) { lp += bright * (wet[i] - lp); out[i] += lp; }
+  };
+  return { rnd, hit, drop, room };
+}
+/* The six body beats, low to high: stomp, chest thump, knee pat, a crowd,
+   a clap, a snap. */
+/* `crowd`: 0 alone, 1-3 more and more people doing it with you, 4 (on the
+   crowd) a full house cheering. */
+function bodyBeat(n, crowd) {
+  const L = crowd || 0, cheer = n === 3 && L === 4, secs = cheer ? 2.3 : [0.62, 0.42, 0.34, 1.0, 0.5, 0.36][n] + L * 0.07, out = new Float32Array(Math.round(secs * DSP_SR));
+  const { rnd, hit, drop, room } = dspTools(out);
   /* Two cupped hands: a crack, the air between them, and fingers that land a
      moment after the palms. */
   const hands = (at, g, f) => {
@@ -11008,27 +11190,89 @@ function bodyBeat(n) {
     hit(at + rnd(0.0008, 0.002), 5.5, [[f, 2.2, 3.4 * g], [f * 1.55, 2.6, 1.5 * g], [f * 0.5, 1.6, 0.9 * g]]);
     hit(at + rnd(0.006, 0.011), 6, [[f * 1.15, 1.6, 1.5 * g]]);
   };
-  const room = (g, ms, bright) => {
-    const dry = out.slice(), wet = new Float32Array(out.length), K = 90;
-    for (let k = 0; k < K; k++) { const d = Math.round(rnd(0.007, ms * 3.2 / 1000) * R), a = g * Math.exp(-d / (ms * R / 1000)) * (Math.random() < 0.5 ? -1 : 1); for (let i = d; i < out.length; i++) wet[i] += dry[i - d] * a; }
-    let lp = 0;
-    for (let i = 0; i < out.length; i++) { lp += bright * (wet[i] - lp); out[i] += lp; }
-  };
-  if (n === 0) { drop(0, rnd(105, 118), 44, 85, 1); hit(0, 9, [[rnd(210, 250), 1.4, 2.4], [rnd(560, 680), 2, 1.1]]); hit(0.004, 2, [[1800, 1, 0.5]]); hit(0.02, 26, [[330, 3, 0.7]]); room(0.05, 55, 0.25); }
-  else if (n === 1) { drop(0, rnd(150, 170), 74, 42, 1); hit(0, 6, [[rnd(320, 380), 1.2, 2.2], [900, 1.3, 0.7]]); room(0.035, 30, 0.2); }
-  else if (n === 2) { const f = rnd(640, 760); hit(0, 7, [[f, 1.3, 2.6], [f * 2.1, 1.4, 1.1], [f * 0.42, 1.4, 1.4]]); drop(0, 230, 140, 14, 0.4); hit(0.005, 14, [[3200, 0.7, 0.3]]); room(0.05, 28, 0.4); }
-  else if (n === 3) { for (let i = 0; i < 16; i++) hands(Math.abs(rnd(-0.03, 0.075) + rnd(-0.03, 0.075)), rnd(0.25, 0.6), rnd(780, 1500)); for (let i = 0; i < 5; i++) hands(rnd(0.14, 0.34), rnd(0.08, 0.2), rnd(850, 1500)); room(0.09, 120, 0.55); }
-  else if (n === 4) { hands(0, 1, rnd(960, 1180)); room(0.085, 62, 0.6); }
-  else { const f = rnd(1750, 2100); hit(0, 0.7, [[f * 2, 0.8, 1.3]], 0.1); hit(0.0007, 3.6, [[f, 5, 5], [f * 1.7, 5, 1.8]]); hit(0.004, 5, [[620, 2.2, 0.9]]); room(0.09, 48, 0.75); }
+  const one = [
+    (at, g) => { drop(at, rnd(105, 118), 44, 85, g); hit(at, 9, [[rnd(210, 250), 1.4, 2.4 * g], [rnd(560, 680), 2, 1.1 * g]]); hit(at + 0.004, 2, [[1800, 1, 0.5 * g]]); hit(at + 0.02, 26, [[330, 3, 0.7 * g]]); },
+    (at, g) => { drop(at, rnd(150, 170), 74, 42, g); hit(at, 6, [[rnd(320, 380), 1.2, 2.2 * g], [900, 1.3, 0.7 * g]]); },
+    (at, g) => { const f = rnd(640, 760); hit(at, 7, [[f, 1.3, 2.6 * g], [f * 2.1, 1.4, 1.1 * g], [f * 0.42, 1.4, 1.4 * g]]); drop(at, 230, 140, 14, 0.4 * g); hit(at + 0.005, 14, [[3200, 0.7, 0.3 * g]]); },
+    (at, g) => hands(at, g, rnd(780, 1500)),
+    (at, g) => hands(at, g, rnd(960, 1180)),
+    (at, g) => { const f = rnd(1750, 2100); hit(at, 0.7, [[f * 2, 0.8, 1.3 * g]], 0.1); hit(at + 0.0007, 3.6, [[f, 5, 5 * g], [f * 1.7, 5, 1.8 * g]]); hit(at + 0.004, 5, [[620, 2.2, 0.9 * g]]); }
+  ][n];
+  if (n === 3) {
+    for (let i = 0; i < 16 + L * 5; i++) one(Math.abs(rnd(-0.03, 0.075) + rnd(-0.03, 0.075)), rnd(0.25, 0.6));
+    for (let i = 0; i < (cheer ? 70 : 5 + L * 3); i++) one(rnd(0.14, cheer ? 1.7 : 0.34 + L * 0.06), rnd(0.08, 0.2));
+  } else {
+    one(0, 1);
+    /* The others land close to you, never exactly with you. */
+    for (let i = 0; i < [0, 3, 7, 12][Math.min(3, L)]; i++) one(Math.abs(rnd(-0.014, 0.03) + rnd(-0.008, 0.014)), rnd(0.35, 0.8));
+  }
+  if (cheer) {
+    /* Voices: a "whoo!" each, rising, through the shape of an open mouth. */
+    const x = new Float32Array(out.length);
+    for (let v = 0; v < 9; v++) {
+      const f0 = rnd(190, 430), up = rnd(1.25, 1.7), at = rnd(0, 0.35), len = rnd(0.7, 1.4), o = Math.round(at * DSP_SR), m = Math.round(len * DSP_SR);
+      let ph = Math.random();
+      for (let i = 0; i < m && o + i < x.length; i++) { const k = i / m; ph += f0 * (1 + (up - 1) * Math.sin(Math.min(1, k * 1.4) * Math.PI / 2)) * (1 + 0.012 * Math.sin(i * 0.0011 + v)) / DSP_SR; ph -= Math.floor(ph); x[o + i] += (ph * 2 - 1 + (Math.random() - 0.5) * 0.5) * Math.sin(Math.PI * Math.sqrt(k)) * 0.3; }
+    }
+    [[620, 4, 1.6], [1050, 5, 1.1], [2500, 5, 0.35]].forEach(b => dspBand(x, out, b[0], b[1], b[2]));
+  }
+  const R0 = [[0.05, 55, 0.25], [0.035, 30, 0.2], [0.05, 28, 0.4], [0.09, 120, 0.55], [0.085, 62, 0.6], [0.09, 48, 0.75]][n];
+  room(R0[0], R0[1] + L * 8, R0[2]);
   return dspLevel(out, 0.92);
 }
-function bodyBeatPlay(ctx, n, t, out) {
-  const buf = dspKeep(ctx, 'b' + n + '|' + Math.floor(Math.random() * 5), () => bodyBeat(n)), src = ctx.createBufferSource(), g = ctx.createGain();
+function bodyBeatPlay(ctx, n, t, out, crowd) {
+  const L = Math.max(0, Math.min(n === 3 ? 4 : 3, crowd | 0));
+  const buf = dspKeep(ctx, 'b' + n + L + '|' + Math.floor(Math.random() * (L === 4 ? 1 : L ? 2 : 4)), () => bodyBeat(n, L)), src = ctx.createBufferSource(), g = ctx.createGain();
   src.buffer = buf;
   src.playbackRate.value = 0.96 + Math.random() * 0.08;
-  g.gain.value = [1.25, 1.1, 0.85, 0.85, 0.95, 0.75][n];
+  g.gain.value = [1.25, 1.1, 0.85, 0.85, 0.95, 0.75][n] * (1 + Math.min(3, L) * 0.14);
   src.connect(g); g.connect(out);
   src.start(t);
+}
+/* The kit's finer sounds: 6 rim click, 7 open hi-hat, 8 tom, 9 floor tom,
+   10 crash, 11 ride. Metal is a few dozen notes that do not agree with each
+   other, the high ones dying first. */
+function drumPiece(p) {
+  const R = DSP_SR, secs = { 6: 0.16, 7: 0.75, 8: 0.5, 9: 0.8, 10: 2.2, 11: 1.6 }[p], out = new Float32Array(Math.round(secs * R)), T = dspTools(out), rnd = T.rnd;
+  const metal = (count, lo, hi, ms, g) => {
+    for (let k = 0; k < count; k++) {
+      const f = lo * Math.pow(hi / lo, Math.random()), w = 2 * Math.PI * f / R, c = 2 * Math.cos(w), d = Math.exp(-1 / (ms * Math.pow(lo / f, 0.45) * rnd(0.6, 1.3) * R / 1000)), a = g * rnd(0.4, 1) / Math.sqrt(count);
+      let y1 = Math.sin(rnd(0, 6)) * a, y2 = Math.sin(rnd(0, 6)) * a;
+      for (let i = 0; i < out.length; i++) { const y = c * d * y1 - d * d * y2; y2 = y1; y1 = y; out[i] += y; }
+    }
+  };
+  if (p === 6) { T.hit(0, 1.6, [[1750, 4, 4], [2700, 5, 2]], 0.1); T.hit(0, 5, [[820, 3, 1.4]]); }
+  else if (p === 7) { metal(26, 3500, 12500, 330, 1); T.hit(0, 95, [[9000, 0.7, 1.5]], 0.2); }
+  else if (p === 8) { T.drop(0, rnd(225, 240), 138, 62, 1); T.hit(0, 4, [[1500, 1, 0.8], [420, 1.3, 1]]); T.room(0.03, 40, 0.3); }
+  else if (p === 9) { T.drop(0, rnd(140, 150), 78, 105, 1); T.hit(0, 5, [[900, 1, 0.8], [240, 1.3, 1.1]]); T.room(0.03, 55, 0.25); }
+  else if (p === 10) { metal(34, 420, 12000, 680, 1); T.hit(0, 230, [[6500, 0.5, 1.9], [2600, 0.8, 0.8]], 1.5); }
+  else { metal(14, 520, 7000, 480, 0.5); T.hit(0, 2, [[4200, 2.5, 5], [2900, 4, 3]], 0.1); T.hit(0, 60, [[8000, 0.8, 0.35]]); }
+  return dspLevel(out, 0.9);
+}
+/* An open hi-hat stops when its two halves meet again. */
+const hatOpen = new Map();
+function hatShut(by, t) {
+  const g = hatOpen.get(by);
+  if (!g) return;
+  hatOpen.delete(by);
+  try { g.gain.setTargetAtTime(0, t, 0.012); } catch (e) {}
+}
+function drumPlay(ctx, p, t, out, by) {
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = dspKeep(ctx, 'd' + p + Math.floor(Math.random() * 2), () => drumPiece(p));
+  src.playbackRate.value = 0.985 + Math.random() * 0.03;
+  g.gain.value = { 6: 0.6, 7: 0.4, 8: 0.95, 9: 1.05, 10: 0.55, 11: 0.42 }[p];
+  src.connect(g); g.connect(out);
+  if (p === 7) { hatShut(by, t); hatOpen.set(by, g); }
+  src.start(t);
+}
+/* Worked out ahead, one at a time, so the first hit is not late. */
+function padWarm(kind) {
+  const ctx = typeof audio === 'function' && !speakerOff ? audio() : null;
+  if (!ctx) return;
+  const todo = kind === 'drums' ? [6, 7, 8, 9, 10, 11].map(p => ['d' + p + '0', () => drumPiece(p)]) : [0, 1, 2, 3, 4, 5].map(n => ['b' + n + '0|0', () => bodyBeat(n, 0)]);
+  const next = () => { const x = todo.shift(); if (!x || padKind() !== kind) return; dspKeep(ctx, x[0], x[1]); setTimeout(next, 30); };
+  next();
 }
 /* Held notes (Wi-Fi 0.95, 5G 0.42): piano, guitar and trumpet sound for as
    long as they are held, the way the real ones do (a piano string rings on
@@ -11071,7 +11315,7 @@ function playInstrument(kind, n, who, me, semi, opt) {
     src.start(at); src.stop(at + decay + 0.05);
   };
   if (kind === 'guitar') { out.disconnect(); return gtPluck(ctx, f, n, t, opt && opt.vel ? opt.vel : 1, Object.assign({ by: me ? 'me' : 'them' }, opt)); }
-  if (kind === 'clap') bodyBeatPlay(ctx, n, t, out);
+  if (kind === 'clap') bodyBeatPlay(ctx, n, t, out, semi);
   if (hold) return heldNote(ctx, kind, f, t, out, opt);
   if (kind === 'piano') {
     tone('triangle', f, 0.5, 1.4); tone('sine', f * 2, 0.18, 0.8); tone('sine', f * 3, 0.06, 0.4);
@@ -11086,10 +11330,12 @@ function playInstrument(kind, n, who, me, semi, opt) {
     g.gain.exponentialRampToValueAtTime(0.35, t + 0.04);
     g.gain.setValueAtTime(0.35, t + 0.25);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
-    o.connect(lp); lp.connect(g); g.connect(out);
+    o.connect(lp); lp.connect(g); g.connect(opt && opt.mute ? tpWah(ctx, t, out) : out);
     o.start(t); o.stop(t + 0.5);
   } else if (kind === 'drums') {
-    if (n >= 4) hiss('highpass', 7000, 0.35, 0.05);
+    const by = (opt && opt.by) || (me ? 'me' : 'them' + (who || ''));
+    if (semi >= 6 && semi <= 11) drumPlay(ctx, Math.round(semi), t, out, by);
+    else if (n >= 4) { hatShut(by, t); hiss('highpass', 7000, 0.35, 0.05); }
     else if (n >= 2) { hiss('highpass', 1200, 0.5, 0.18); tone('triangle', 190, 0.3, 0.1); }
     else {
       const o = ctx.createOscillator(), g = ctx.createGain();
@@ -11110,7 +11356,7 @@ function playInstrument(kind, n, who, me, semi, opt) {
     });
     bp.connect(g); g.connect(out);
   }
-  setTimeout(() => { try { out.disconnect(); } catch (e) {} }, 2500 + Math.max(0, (t - ctx.currentTime) * 1000));
+  setTimeout(() => { try { out.disconnect(); } catch (e) {} }, 2700 + Math.max(0, (t - ctx.currentTime) * 1000));
   return null;
 }
 /* A note that lasts until release(): a piano string ringing down slowly
@@ -11118,6 +11364,15 @@ function playInstrument(kind, n, who, me, semi, opt) {
    with a little vibrato. Released, it stops as the real one would (the
    piano's damper, the player's breath), but never
    before it has sounded a moment, so a quick tap still sounds full. */
+/* A plunger mute: the note goes "wah", and again while it is held. */
+function tpWah(ctx, t, out) {
+  const bp = ctx.createBiquadFilter(), g = ctx.createGain(), q = bp.frequency;
+  bp.type = 'bandpass'; bp.Q.value = 2.2; g.gain.value = 2.1;
+  q.setValueAtTime(480, t);
+  for (let i = 0; i < 16; i++) { q.exponentialRampToValueAtTime(1900, t + i * 0.5 + 0.2); q.exponentialRampToValueAtTime(520, t + i * 0.5 + 0.5); }
+  bp.connect(g); g.connect(out);
+  return bp;
+}
 function heldNote(ctx, kind, f, t, out, opt) {
   const gs = [], os = [];
   const osc = (type, freq) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq; os.push(o); return o; };
@@ -11142,7 +11397,7 @@ function heldNote(ctx, kind, f, t, out, opt) {
     lfo.noBend = true;
     depth.gain.setValueAtTime(0, t); depth.gain.linearRampToValueAtTime(f * 0.008, t + 0.6);
     lfo.connect(depth); depth.connect(o.frequency);
-    o.connect(lp); lp.connect(g); g.connect(out);
+    o.connect(lp); lp.connect(g); g.connect(opt && opt.mute ? tpWah(ctx, t, out) : out);
     minDur = 0.25; fade = 0.08;
   }
   os.forEach(o => { o.start(t); o.stop(t + INST_HOLD_MAX + 0.5); });
@@ -13284,7 +13539,8 @@ document.addEventListener('visibilitychange', () => {
 
 /* ----- The pad: strike, hold, let go (Wi-Fi 0.95, 5G 0.42) ----- */
 /* How fast a held pad repeats, in ms (0: it does not). */
-function instRollMs(kind, n) {
+function instRollMs(kind, n, art) {
+  if (kind === 'drums' && art >= 5) return { 6: 90, 8: 85, 9: 100, 11: 190 }[art] || 0;
   if (kind === 'marimba') return 85;
   if (kind === 'cowbell') return 130;
   if (kind === 'clap') return n === 0 ? 380 : n === 5 ? 200 : n === 3 ? 150 : 260;
@@ -13316,7 +13572,7 @@ function padHit(h, x, y) {
   }
 }
 const padHolds = new Map();
-function padStrike(pid, n, x, y, vel) {
+function padStrike(pid, n, x, y, vel, art) {
   const kind = pingKind;
   vel = Math.max(0.25, Math.min(1.5, Number(vel) || 1));
   const v2 = Math.round(vel * 100) / 100;
@@ -13326,7 +13582,7 @@ function padStrike(pid, n, x, y, vel) {
   if (INST_SUSTAIN[kind]) {
     h.id = Math.random().toString(36).slice(2, 10);
     const semi = instSemi(kind, n);
-    const pm = kind === 'guitar' && guitarTuneGet().mute;
+    const pm = kind === 'guitar' ? guitarTuneGet().mute : kind === 'trumpet' && tpMute;
     if (semi !== null) {
       const gt = kind === 'guitar' ? guitarTuneGet().tone : '';
       h.handle = playInstrument(kind, n, 'You', true, semi, { hold: true, mute: pm, vel, tone: gt });
@@ -13338,33 +13594,50 @@ function padStrike(pid, n, x, y, vel) {
       if (linked) sendAll(m);
     }
   } else {
-    playInstrument(kind, n, 'You', true, undefined, { vel });
-    if (linked) sendAll(v2 !== 1 ? { t: 'note', k: kind, n, v: v2 } : { t: 'note', k: kind, n });
+    h.one = (nn, a, v, who) => {
+      playInstrument(kind, nn, who, true, a, { vel: v });
+      if (!anyLinkOpen()) return;
+      const m = { t: 'note', k: kind, n: nn };
+      if (a !== undefined) m.s = a;
+      if (v !== 1) m.v = Math.round(v * 100) / 100;
+      sendAll(m);
+    };
+    h.one(n, art, v2, 'You');
   }
   noteGlow('', kind, true);
   pingRipple('note');
   if (h.zone) h.zone.classList.add('held');
   padHit(h, x, y);
-  const every = instRollMs(kind, n);
+  /* The hi-hat opens while it is held, and shuts when let go. */
+  if (kind === 'drums' && art === 5) h.roll = setTimeout(() => { h.open = true; h.one(4, 7, 0.9 * vel); padHat(true); }, 260);
+  const every = instRollMs(kind, n, art);
   if (every) {
     /* Held past a quick tap: a roll, softer strokes so it stays even. */
     h.roll = setTimeout(() => {
       let i = 0;
       h.roll = setInterval(() => {
         if (++i * every > INST_HOLD_MAX * 1000) { padRelease(pid); return; }
-        playInstrument(kind, n, undefined, true, undefined, { vel: (0.7 + (i % 2) * 0.15) * vel });
-        if (anyLinkOpen()) sendAll({ t: 'note', k: kind, n });
+        h.one(n, art, (0.7 + (i % 2) * 0.15) * vel);
+        padAgain(h);
         padHit(h);
       }, every);
     }, 280);
   }
   padHolds.set(pid, h);
 }
+function padHat(open) { const z = document.querySelector('#musicPad > i[data-n="5"]'); if (z) z.classList.toggle('open', open); }
+/* A roll shows on the Music pad too. */
+function padAgain(h) {
+  const z = h.mz;
+  if (!z || !z.isConnected) return;
+  z.classList.remove('hit'); void z.offsetWidth; z.classList.add('hit');
+}
 function padRelease(pid) {
   const h = padHolds.get(pid);
   if (!h) return;
   padHolds.delete(pid);
   clearTimeout(h.roll); clearInterval(h.roll);
+  if (h.open) { h.one(5, 5, 0.45); padHat(false); }
   if (h.handle && h.kind === 'piano' && pianoPedal) {
     pedalNotes.push(h);
     while (pedalNotes.length > 16) noteEnd(pedalNotes.shift());
@@ -13764,9 +14037,9 @@ var SET_TAB = 'you';
 var SET_TABS = {
   you: ['nameBox', 'nameNote', 'btnYourCircle', 'togShowCall'],
   sound: ['ringPref', 'tonePref', 'vibePref', 'prefNote', 'togHalf', 'togRoger'],
-  alerts: ['pttHead', 'togBubble', 'pttKeyRow', 'linksRow', 'togBeta'],
+  alerts: ['pttHead', 'togBubble', 'pttKeyRow', 'linksRow'],
   data: ['togData', 'togRange', 'togSaver', 'togAwake', 'togReplay', 'togBg'],
-  tools: ['togEar', 'togCarKeys', 'togFollow', 'togLefty', 'togFullCall',
+  tools: ['togEar', 'togCarKeys', 'togFollow', 'togBarReel', 'togLefty', 'togFullCall',
     'togPadShake', 'togPadWords', 'togTouchStrength', 'togFeelKeys'],
   more: ['togNativeVoice', 'togDmAway', 'btnDmExport', 'btnMove']
 };

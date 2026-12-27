@@ -130,6 +130,14 @@ Rules between them:
 
 ## Now (3 December 2026): read this first
 
+- **One version for everyone (owner, 27 December: "just make one possible
+  version to be installed, and we all test it together"; still in
+  development).** No betas and no separate stable version: a release goes to
+  main, the website and every phone get the same build. The Beta switch in
+  Settings and the beta steps in `android.yml` are gone, and a push to
+  `ccr-32eee641-m96r46` no longer builds anything. Older notes below about
+  betas are history. Still push only when the owner says so.
+
 - **Released: 1.07 / 0.54, build 117** (`android-1.07-5g0.54-117`, main
   763add8, 3 December 2026); the website is on No internet 1.07 / Internet
   0.54. **Most of 1.07 had never run on a phone** — it carried the whole of
@@ -143,7 +151,7 @@ Rules between them:
   Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
   run the name-clash check (Lessons), merge into main with `--no-ff`, push,
   then check `/releases/latest` and the live `version.json` files. Next
-  version: 1.13 / 0.60. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
+  version: 1.14 / 0.61. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
   gets the lower build number and beta phones move on to the release.
   The local working branch can lack a merge commit made on GitHub: fetch,
   then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
@@ -476,6 +484,30 @@ Rules between them:
     = the headset button, `svc wifi disable`; the emulator with `-read-only
     -no-window -gpu host`. The pop-up is not in `uiautomator dump`: tap by
     position. Wait for a quiet Mac or the timings mean nothing.
+- **The new call bar (owner, 27 December; both pages; not released).** Replaces
+  the engraved dial, half ring and mode marks: older notes about `ringOpen`,
+  `dialPick`, `arcAim`, `MODE_ICONS`, `notchKeys` and `.cd-marks` are out of
+  date. From the playground `prototypes/bar/`.
+  - Keys: End, Share, middle, Settings, Talk. **Every key keeps one job on every
+    screen; only the middle one changes** (owner). Middle (`BAR_CENTRE`): Call,
+    Games, Music: hold and slide, or tap then tap (`arcOpen`, `.bar-pick`, a
+    `holdPanel`); "All tools" is above the cards. Swipe left or right = next,
+    down = effects in Call.
+  - **Talk** (`BAR_TALK`): hold = talk, tap = hands-free, a swipe before 180 ms =
+    Call, Text, Morse (`barTalkAim`, 46 px a step, `#cdSwipe`). Once talking, a
+    slide never switches. Morse is keyed on its own key, never on Talk.
+  - Two looks: bold colour + hand of cards (default), or Settings, Tools, "Call
+    bar as a reel" (`#togBarReel`, `girgir-bar-reel`): dark bar, light line, reel.
+    `--mc` on `#cdBar` is the mode's colour. All its CSS is one block at the end
+    of `styles.css` / `cell.css`.
+  - Movement (`barAnim`, `modeEnter`) is skipped with reduced motion, the
+    battery saver, and automatic screen changes.
+  - Tested in Chrome with two linked phones and touch: every gesture, both
+    looks, left-handed, typing, 411, 360, 320, landscape, foldable. The Morse
+    screen scrolls 12 px at 320 x 568. In iPhone Safari (simulator): the look,
+    hold and slide, and the Talk swipe. A slow phone can skip the finger's
+    moves, so the lift itself decides swipe or tap. Not in the Android
+    emulator, the apps, or on a real phone.
 - **Quick huddle (owner, 5 December; a TEST, Internet page only, not
   released; tested in Chrome, not on a phone).** A plain-JS take on Bencho's
   Huddle block (bencho.dev, MIT free block; React + framer-motion there, so
@@ -1446,8 +1478,11 @@ Rules between them:
   a call, a saved signature falls back to Glow, the choice kept by the No
   internet page, no overflow at 412 and 360. Not yet: a ring on a real phone
   (a beta), the caller hearing a ringback, more tones.
-- **Version now 1.12 / 0.59** (`APP_VERSION` 112 / 59, `version.json`,
-  caches `girgir-v112` / `girgir5g-v59`): 1.12 = two call fixes only, no new
+- **Version now 1.13 / 0.60** (`APP_VERSION` 113 / 60, `version.json`,
+  caches `girgir-v113` / `girgir5g-v60`): 1.13 = everything that was only in
+  the betas (calls that ring, contacts, phone screens, call quality, music
+  and trivia, the pill bar), the new call bar and the drawn pads.
+  1.12 = two call fixes only, no new
   screens: a weak link no longer cuts the microphone for the rest of the call,
   and a relink offer always carries addresses (one-off invite calls recover
   after a network change; friend and group calls only get quicker with the
@@ -3218,3 +3253,29 @@ How the recent sessions tested (Wi-Fi 0.89 to 0.93):
     sweeps, `prepare()` before a tick, and the real Android constants with
     their pre-34 fallbacks (a page can only ask for a duration, so those
     need a small native plugin).
+  - **Pads drawn as the real thing (owner, 27 December; not released).**
+    Drums, trumpet, marimba and claps on the calm Music screen; guitar,
+    piano and cowbell unchanged. `padArt(kind)` (called from `musicInsts`)
+    draws into the six zones, plus a seventh, `data-n="6"`, only the drums
+    use; all sizes come from the pad (cq units). Under 130 px tall the pad
+    gets `.short`: drums and claps become one row.
+    - **Finer sounds travel as the note's `s`** (older phones ignore it and
+      play the plain `n`; loops already keep it). Drums (`DRUM_ZONES`,
+      `drumPiece`): 6 rim click (edge of the snare), 7 open hi-hat (hold it
+      260 ms; `hatShut` closes it), 8 tom, 9 floor tom, 10 crash, 11 ride.
+      Under 6 = the old kit, so ready beats sound as before. Claps
+      (`bodyBeat(n, crowd)`): 0 alone, 1-3 more people, 4 (on n 3) a
+      cheering full house.
+    - **Claps:** `clapHit` warms the crowd up (`clapHype`), a pause cools it;
+      the crowd drawn at the front joins in and so does the sound. Full:
+      `clapRoar` (cheer and confetti), at most every 9 s.
+    - **Trumpet:** valves move with real fingerings (`TP_FINGERS`); the Mute
+      button (`tpMute`, sent as `pm`) puts `tpWah` on the note.
+    - Music opens on the piano (`padKind()`): before the first touch it
+      showed blank white bars, `pingKind` still being 'ping'.
+    - Class names are `.mb-bar` / `.mb-tube` because `.bar` is the header.
+    - Tested in Chrome: two linked phones, every piece; the last release's
+      code plays the new notes with no error; no overflow at 411 x 800,
+      360 x 690, 320 x 568 and 800 x 390, with and without a loop. Levels
+      measured, not listened to. The look also checked in the Mac's WebKit
+      (the iPhone simulator would not start). Not on a real phone.

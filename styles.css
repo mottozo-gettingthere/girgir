@@ -639,7 +639,6 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
   padding: 8px 10px; font-family: var(--mono); font-size: var(--fs-12);
 }
 
-
 /* ---------------- settings sheet ---------------- */
 
 /* A panel over the channel rather than another screen, so the talk button is
@@ -725,7 +724,6 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 /* Dismiss, for the one case nothing can detect: iOS reopened in a browser
    tab after the app is already on the home screen. */
 .install .icon-btn { flex: none; width: 28px; height: 28px; font-size: var(--fs-14); }
-
 
 /* Name field, same row shape as the sliders beside it. */
 .vol input[type="text"] {
@@ -3281,33 +3279,17 @@ body:has(#viewLive.clean:not([hidden])) .callbar, body:has(#viewLive.clean:not([
 .cd-info { display: flex; justify-content: space-between; gap: 10px; padding: 0 6px; font: 500 var(--fs-11)/1.2 var(--mono, ui-monospace, monospace); letter-spacing: .12em; text-transform: uppercase; color: #8fb0ad; }
 .cd-info #cdWho { color: var(--mint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cd-seam { height: 2px; background: linear-gradient(90deg, var(--mint), var(--amber)); opacity: .6; }
-.cd-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.cd-mode { height: 34px; border-radius: 10px; border: 1px solid #1f3a3a; background: linear-gradient(180deg, #3ddcc40d, #3ddcc405); color: #6f8f8c; font: 700 var(--fs-11)/1 var(--mono, ui-monospace, monospace); letter-spacing: .16em; cursor: pointer; transition: color .2s, box-shadow .2s, border-color .2s; }
-.cd-mode[aria-pressed="true"] { border-color: #3ddcc4aa; background: repeating-linear-gradient(180deg, #3ddcc42e 0 1px, #3ddcc414 1px 3px); box-shadow: 0 0 14px #3ddcc455, inset 0 0 12px #3ddcc433; color: #b8fff4; text-shadow: 0 0 6px var(--mint); }
-.cd-ptt { height: clamp(56px, 9.5vh, 80px); border-radius: 16px; border: 2px solid #ffb020aa; background: linear-gradient(180deg, #1b2427, var(--bg)); color: #ffcf70; font: 700 var(--fs-14)/1 var(--mono, ui-monospace, monospace); letter-spacing: .18em; display: flex; align-items: center; justify-content: center; gap: 10px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; box-shadow: 0 6px 18px #000a, inset 0 1px 0 #ffffff14; animation: cdDrop .22s ease-out; }
-.cd-ptt[hidden] { display: none; }
-.cd-ptt i { width: 8px; height: 8px; border-radius: 50%; background: #5a4a2a; }
-.cd-ptt.live { border-color: var(--amber); color: #fff3d6; background: radial-gradient(ellipse at 50% 50%, #ffb02055, #ffb02014 70%); box-shadow: 0 0 26px #ffb02088, inset 0 0 18px #ffb02055; }
-.cd-ptt.live i { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+
 @keyframes cdDrop { from { transform: translateY(-10px); opacity: 0; } }
-.cd-keys { display: flex; justify-content: center; gap: clamp(32px, 13vw, 56px); }
-.cd-key { width: 54px; height: 54px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--fg, var(--fg)); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
-.cd-key svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.cd-key .slash { display: none; }
-.cd-key[aria-pressed="true"] { border-color: var(--bad); background: #e2574c22; color: #ff8a7e; }
-.cd-key[aria-pressed="true"] .slash { display: inline; }
-.cd-key.end { border: 0; background: #c8372d; color: var(--white); }
-.cd-up { align-self: center; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 4px 18px 0; border: 0; background: transparent; color: #8fb0ad; font: 500 var(--fs-11)/1 var(--mono, ui-monospace, monospace); letter-spacing: .16em; cursor: pointer; touch-action: none; }
-.cd-up svg { width: 20px; height: 11px; fill: none; stroke: #5fe0cf; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; animation: cdBob 2.4s ease-in-out infinite; }
-body.saver .cd-up svg { animation: none; }
+
 @keyframes cdBob { 50% { transform: translateY(-3px); } }
-@media (max-height: 640px) { .clean-deck { gap: 7px; } .cd-key { width: 48px; height: 48px; } .cd-mode { height: 30px; } }
+@media (max-height: 640px) { .clean-deck { gap: 7px; } }
 @media (orientation: landscape) and (max-height: 560px) {
   #viewLive.clean.view.live:not([hidden]) { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); padding-bottom: 8px; column-gap: 18px; }
   #viewLive.clean .people-box { grid-column: 1; grid-row: 1; }
   #viewLive.clean .stage { grid-column: 1; grid-row: 2; }
   #viewLive.clean .clean-deck { grid-column: 2; grid-row: 1 / -1; align-self: center; gap: 8px; padding-top: 0; }
-  #viewLive.clean .cd-ptt { height: 58px; }
+  
 }
 @media (orientation: portrait) and (min-width: 600px) {
   #viewLive.clean.view.live:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 24px; }
@@ -3452,76 +3434,19 @@ body.saver #viewLive .band-bg i, body.saver #viewLive .band-bg b { animation: no
 /* ---- The call bar (owner, 2 December; step 2 of the new call screen) ----
    End far left · Share · the centre button · Settings · TALK far right,
    mirrored by Settings → Left-handed (body.lefty). */
-#cleanDeck .cd-modes, #cleanDeck .cd-ptt, #cleanDeck .cd-keys, #cleanDeck .cd-up { display: none; }
-.cd-bar {
-  display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 10px 12px; --frame-r: 30px; --frame-inset: 13px; border-radius: var(--frame-r);
-  background: linear-gradient(180deg, var(--deep), var(--bg)); border: 1px solid #1b2427;
-}
-body.lefty .cd-bar { flex-direction: row-reverse; }
-.cb2 {
-  width: 46px; height: 46px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--deep); color: #c9d6d4;
-  display: grid; place-items: center; padding: 0; cursor: pointer;
-}
-.cb2 svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.cb2.end { width: 58px; height: 58px; border: 0; background: #d64040; color: var(--white); box-shadow: 0 6px 18px rgba(214, 64, 64, 0.35); }
-.cb2.end svg { width: 26px; height: 26px; fill: var(--white); stroke: none; }
-.cd-navwrap { position: relative; width: 92px; height: 92px; flex: none; }
-.cd-marks i {
-  position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 4px; background: var(--c); opacity: 0.55;
-  transform: rotate(calc(-76deg + var(--m) * 25.3deg)) translateY(-44px);
-}
-.cd-marks i.on { width: 14px; margin-left: -7px; opacity: 1; }
-.cd-nav {
-  position: absolute; inset: 9px; border-radius: 50%; cursor: pointer; padding: 0; touch-action: none;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
-  border: 2px solid var(--mint); background: radial-gradient(circle at 40% 30%, #1b2a2d, var(--bg) 70%);
-  box-shadow: 0 0 22px rgba(61, 220, 196, 0.33), inset 0 0 14px rgba(61, 220, 196, 0.13);
-}
-.cd-nav:active { transform: scale(0.95); }
-.cd-core { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--mint), #3ddcc466); }
-.cd-navlbl { font: 700 var(--fs-9)/1 var(--mono); letter-spacing: 0.12em; color: #c9d6d4; }
-.cd-talk {
-  width: 74px; height: 74px; flex: none; border-radius: max(calc(var(--frame-r, 30px) - var(--frame-inset, 13px)), var(--r-inner-min)); border: 0; cursor: pointer; padding: 0; touch-action: none;
-  user-select: none; -webkit-user-select: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  color: #1a1206; background: linear-gradient(160deg, var(--tx), #c9851f); box-shadow: 0 6px 20px rgba(242, 169, 59, 0.3);
-  transition: box-shadow .15s, background .15s;
-}
-.cd-talk svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
-.cd-talk span { font: 700 var(--fs-10)/1 var(--mono); letter-spacing: 0.1em; }
-.cd-talk.live { background: radial-gradient(circle at 40% 30%, #ffd08a, var(--tx)); box-shadow: 0 0 0 4px var(--bg, #05080a), 0 0 0 6px var(--tx), 0 6px 26px rgba(242, 169, 59, 0.7); }
-.cd-talk.free:not(.live) { background: #1b2427; color: #8fb0ad; box-shadow: inset 0 0 0 2px #3a4a4e; }
+
 .cd-hint { margin: 2px 0 0; text-align: center; font: 500 var(--fs-10)/1.2 var(--mono); letter-spacing: 0.1em; color: #5d7471; }
-@media (max-width: 360px) { .cd-bar { padding: 8px; gap: 4px; --frame-inset: 9px; } .cb2 { width: 42px; height: 42px; } .cb2.end { width: 52px; height: 52px; } .cd-navwrap { width: 82px; height: 82px; } .cd-talk { width: 66px; height: 66px; } }
+
 @media (max-height: 640px) { .cd-hint { display: none; } }
-@media (max-width: 340px) { .cd-bar { padding: 6px; gap: 2px; --frame-inset: 7px; } .cb2 { width: 38px; height: 38px; } .cb2.end { width: 48px; height: 48px; } .cd-navwrap { width: 74px; height: 74px; } .cd-marks i { transform: rotate(calc(-76deg + var(--m) * 25.3deg)) translateY(-35px); } .cd-nav { inset: 8px; } .cd-talk { width: 58px; height: 58px; } }
 
 /* ---- The centre button's modes (step 3) ---- */
 #viewLive.clean .st-pane { display: none !important; }
 #viewLive.clean .st-pane:not([hidden]) { display: flex !important; flex-direction: column; flex: 1 1 0; height: auto !important; min-height: 0; overflow: auto; }
 #viewLive.clean .st-pane[data-pane="voice"]:not([hidden]) { display: block !important; }
-.cd-nav { --mc: var(--mint); border-color: var(--mc); box-shadow: 0 0 22px color-mix(in srgb, var(--mc) 33%, transparent), inset 0 0 14px color-mix(in srgb, var(--mc) 13%, transparent); transition: border-color .25s, box-shadow .25s; }
-.cd-core { background: radial-gradient(circle at 35% 30%, var(--mc, var(--mint)), color-mix(in srgb, var(--mc, var(--mint)) 40%, transparent)); transition: background .25s, border-radius .25s; }
-#viewLive:not([data-cmode="call"]) .cd-core { border-radius: 8px; }
+
 .mode-arc { position: fixed; inset: 0; z-index: 60; background: radial-gradient(70% 45% at 50% 92%, rgba(61, 220, 196, .10), rgba(3, 5, 7, .45) 70%); animation: maIn .16s ease-out; }
 @keyframes maIn { from { opacity: 0; } }
-.ma-it {
-  position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 5px;
-  background: none; border: 0; padding: 0; cursor: pointer; color: #9db3b0; transition: transform .12s;
-}
-.ma-it i {
-  width: var(--s); height: var(--s); border-radius: 16px;
-  background: radial-gradient(circle at 35% 30%, var(--c), color-mix(in srgb, var(--c) 35%, transparent) 72%);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--c) 40%, transparent);
-}
-.ma-it[data-id="call"] i { border-radius: 50%; }
-.ma-it span { font: 700 var(--fs-10)/1 var(--mono); letter-spacing: 0.08em; white-space: nowrap; }
-.ma-it.cur i { box-shadow: 0 0 0 3px var(--bg, #05080a), 0 0 0 5px var(--c), 0 0 14px var(--c); }
-.ma-it.hot, .ma-it:focus-visible { transform: translate(-50%, -50%) scale(1.15); color: var(--c); }
-.ma-it.hot i { box-shadow: 0 0 26px var(--c); }
-.ma-all {
-  position: absolute; transform: translate(-50%, -50%); height: 30px; padding: 0 14px; border-radius: 16px; cursor: pointer;
-  background: var(--deep); border: 1px solid var(--line); color: #9db3b0; font: 700 var(--fs-10)/1 var(--mono); letter-spacing: 0.12em;
-}
+
 .fx-pane { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 6px 2px; }
 .fx-chip { height: 56px; border-radius: 14px; border: 1px solid #3a2416; background: #120f09; color: #f0c9ad; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
 .fx-chip i { font-style: normal; font-size: var(--fs-20); }
@@ -3555,17 +3480,9 @@ body.lefty .cd-bar { flex-direction: row-reverse; }
 .chat-head.searching .chat-filter { display: none !important; }
 #viewLive.clean .chat-head { padding: 2px 0 6px; }
 /* The slim strip above the keyboard while typing on the calm screen. */
-.cd-done { display: none; }
-body.typing #viewLive.clean .cd-info, body.typing #viewLive.clean .cd-seam, body.typing #viewLive.clean .cd-hint,
-body.typing #viewLive.clean .cd-navwrap, body.typing #viewLive.clean #cdShare, body.typing #viewLive.clean #cdSet { display: none !important; }
-body.typing #viewLive.clean .cd-bar { padding: 6px 8px; gap: 8px; border-radius: 24px; }
-body.typing #viewLive.clean .cb2.end { width: auto; height: 40px; padding: 0 16px; border-radius: 20px; }
-body.typing #viewLive.clean .cd-talk { width: auto; height: 40px; padding: 0 16px; border-radius: 20px; flex-direction: row; gap: 6px; }
-body.typing #viewLive.clean .cd-talk svg { width: 18px; height: 18px; }
-body.typing #viewLive.clean .cd-done {
-  display: block; flex: 1 1 auto; height: 40px; border-radius: 20px; cursor: pointer;
-  background: var(--deep); border: 1px solid var(--line); color: #9db3b0; font: 600 var(--fs-13)/1 var(--sans);
-}
+
+body.typing #viewLive.clean .cd-info, body.typing #viewLive.clean .cd-seam, body.typing #viewLive.clean .cd-hint{ display: none !important; }
+
 body.typing #viewLive.clean .clean-deck { padding-top: 4px; gap: 0; }
 /* Music: instruments and a six-note pad, only on the calm screen. */
 .music-insts, .music-pad { display: none; }
@@ -3596,22 +3513,6 @@ body.typing #viewLive.clean .clean-deck { padding-top: 4px; gap: 0; }
 #viewLive.clean .gm-buzz.done { filter: saturate(.4); }
 body:has(#viewLive.clean:not([hidden])) .toast { top: calc(env(safe-area-inset-top, 0px) + 122px); bottom: auto; }
 
-/* The mode arc as words over a sleek colour bar (owner, 2 December), not
-   squares. The bar's length follows the mode's rank; the button keeps a
-   finger-sized hit area. */
-.ma-it { gap: 7px; padding: 12px 10px; min-width: 64px; }
-.ma-it span { order: 0; font: 700 calc(var(--s) * 0.2 + 1px)/1 var(--mono); letter-spacing: 0.1em; color: #dbe8e6; }
-.ma-it i, .ma-it[data-id="call"] i {
-  order: 1; width: calc(var(--s) * 0.95); height: 4px; border-radius: 4px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, transparent), var(--c) 50%, color-mix(in srgb, var(--c) 30%, transparent));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--c) 55%, transparent);
-  transition: width .12s, height .12s;
-}
-.ma-it.cur span { color: var(--c); }
-.ma-it.cur i { height: 5px; box-shadow: 0 0 0 1px var(--c), 0 0 14px var(--c); }
-.ma-it.hot span, .ma-it:focus-visible span { color: var(--c); }
-.ma-it.hot i { width: calc(var(--s) * 1.2); height: 6px; box-shadow: 0 0 22px var(--c); }
-
 /* Morse keeps the call bar (owner, 2 December): the key first, the bar at
    the bottom as on every other mode, without its info lines. */
 #viewLive.clean.morse-on #callKeyer { order: 50; }
@@ -3634,63 +3535,20 @@ body:has(#viewLive.clean:not([hidden])) .toast { top: calc(env(safe-area-inset-t
 #viewLive:not(.clean) { padding-bottom: 124px !important; }
 @media (max-width: 360px) { #viewLive:not(.clean) { padding-bottom: 112px !important; } }
 
-/* The centre button: the mode's word over a slim colour bar, no square. */
-.cd-nav { gap: 8px; }
-.cd-navlbl { order: 0; font-size: var(--fs-10); }
-.cd-nav .cd-core, #viewLive:not([data-cmode="call"]) .cd-core {
-  order: 1; width: 30px; height: 4px; border-radius: 4px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--mc, var(--mint)) 25%, transparent), var(--mc, var(--mint)) 50%, color-mix(in srgb, var(--mc, var(--mint)) 25%, transparent));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--mc, var(--mint)) 70%, transparent);
-}
-.cd-nav.tools .cd-core { width: 18px; opacity: .6; }
-
 /* The open arc: the marks grow into lines, the word above each line's end. */
-.ma-ray { position: absolute; width: 0; height: 0; pointer-events: none; }
-.ma-ray i {
-  position: absolute; left: -1.5px; bottom: var(--r0); width: 3px; height: var(--L); border-radius: 2px; transform-origin: 50% 100%;
-  background: linear-gradient(to top, color-mix(in srgb, var(--c) 30%, transparent), var(--c));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--c) 55%, transparent);
-  animation: rayIn .24s cubic-bezier(.2, .8, .2, 1) var(--d) backwards; transition: width .12s, left .12s, box-shadow .12s;
-}
-.ma-ray.cur i { width: 4px; left: -2px; }
-.ma-ray.hot i { width: 6px; left: -3px; box-shadow: 0 0 24px var(--c); }
-@keyframes rayIn { from { transform: scaleY(0); opacity: .3; } }
-.ma-it { padding: 10px 8px; min-width: 0; gap: 0; animation: labIn .2s ease-out var(--d) backwards; }
-.ma-it i { display: none; }
-.ma-it span { font: 700 var(--fs-11)/1 var(--mono); letter-spacing: 0.12em; color: #dbe8e6; text-shadow: 0 1px 6px var(--black); }
-.ma-it[data-id="call"] span { font-size: var(--fs-13); }
-.ma-it.cur span, .ma-it.hot span, .ma-it:focus-visible span { color: var(--c); }
-.ma-it.hot, .ma-it:focus-visible { transform: translate(-50%, -50%) scale(1.18); }
-@keyframes labIn { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .ma-ray i, .ma-it { animation: none; } }
+
 .mode-arc { background: radial-gradient(80% 50% at 50% 95%, rgba(10, 18, 20, .86), rgba(3, 5, 7, .9) 75%); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
-.ma-hub { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-  border: 2px solid var(--c); background: radial-gradient(circle at 40% 30%, #1b2a2d, var(--bg) 70%); box-shadow: 0 0 26px color-mix(in srgb, var(--c) 45%, transparent); }
-.ma-hub span { font: 700 var(--fs-10)/1 var(--mono); letter-spacing: 0.12em; color: #c9d6d4; }
-.ma-hub i { width: 30px; height: 4px; border-radius: 4px; background: var(--c); box-shadow: 0 0 10px var(--c); }
 
 /* Effects live under Call (owner, 2 December): swipe down on the centre
    button or the call picture; the centre says FX in the effects' colour. */
-.cd-nav.fx { --mc: var(--orange) !important; border-color: var(--orange); }
-.cd-nav.fx .cd-core { background: var(--orange); box-shadow: 0 0 10px var(--orange); }
+
 .fx-note { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: #1a1206; border: 1px solid #4a2e18; color: #f0c9ad; font: 500 var(--fs-12)/1.3 var(--sans); }
 .fx-note span { flex: 1 1 auto; }
 .fx-note button { flex: none; height: 30px; padding: 0 12px; border-radius: 16px; border: 0; background: var(--orange); color: #1f0d03; font: 700 var(--fs-11)/1 var(--mono); letter-spacing: .06em; cursor: pointer; }
-.cd-marks i { transform: rotate(calc(-76deg + var(--m) * var(--st, 25.3deg))) translateY(-44px); }
-@media (max-width: 340px) { .cd-marks i { transform: rotate(calc(-76deg + var(--m) * var(--st, 25.3deg))) translateY(-35px); } }
 
 /* Each line turns flat under its word: the word sits on a short bar whose
    middle the line meets (owner). */
-.mode-arc .ma-it { transform: translate(-50%, -100%); transform-origin: 50% 100%; padding: 10px 6px 0; display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
-.mode-arc .ma-it span { order: 0; text-align: center; padding: 0 4px; }
-.mode-arc .ma-it i, .mode-arc .ma-it[data-id="call"] i {
-  display: block; order: 1; width: auto; height: 3px; border-radius: 2px; margin: 0 -2px -1.5px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, transparent), var(--c) 50%, color-mix(in srgb, var(--c) 30%, transparent));
-  box-shadow: 0 0 8px color-mix(in srgb, var(--c) 60%, transparent);
-}
-.mode-arc .ma-it.cur i { height: 4px; box-shadow: 0 0 12px var(--c); }
-.mode-arc .ma-it.hot i { height: 5px; box-shadow: 0 0 20px var(--c); }
-.mode-arc .ma-it.hot, .mode-arc .ma-it:focus-visible { transform: translate(-50%, -100%) scale(1.15); }
+
 #viewLive.clean[data-cmode="call"] .stage, #viewLive.clean[data-cmode="call"] .stage * { touch-action: none; }
 
 /* ---- Half rings (owner, 2 December: dial B) ----
@@ -3699,42 +3557,7 @@ body:has(#viewLive.clean:not([hidden])) .toast { top: calc(env(safe-area-inset-t
    phone's text cursor and magnifier came up on held buttons). */
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, select, [contenteditable="true"], .st-msg, .st-msg * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
-.mode-arc.ring .ma-svg { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
-.ma-sl { pointer-events: visiblePainted; cursor: pointer; transform-box: view-box; animation: slIn .22s cubic-bezier(.2, .9, .3, 1.25) backwards; }
-.ma-sl path { fill: var(--c); fill-opacity: .13; stroke: var(--c); stroke-width: 1.6; stroke-linejoin: round; transition: fill-opacity .12s; }
-.ma-sl text { font: 700 var(--fs-11)/1 var(--mono); letter-spacing: .1em; fill: #dbe8e6; text-anchor: middle; pointer-events: none; }
-.ma-sl .ma-ic { font: var(--fs-16)/1 system-ui, sans-serif; letter-spacing: 0; }
-.ma-sl.hot path { fill-opacity: .45; stroke-width: 3; filter: drop-shadow(0 0 10px var(--c)); }
-.ma-sl.hot text { fill: var(--white); }
-@keyframes slIn { from { opacity: 0; transform: scale(.55); } }
-@media (prefers-reduced-motion: reduce) { .ma-sl { animation: none; } }
 
-/* Share and Settings hug the centre button, cut round where it sits. */
-.cd-bar { justify-content: flex-start; }
-#cdEnd { margin-right: auto; }
-#cdTalk { margin-left: auto; }
-body.lefty #cdEnd { margin-right: 0; margin-left: auto; }
-body.lefty #cdTalk { margin-left: 0; margin-right: auto; }
-.cd-bar .cd-navwrap { margin: 0 -10px; z-index: 1; }
-#cdShare, #cdSet {
-  --bx: -200px; --by: 27px; --br: 0px; width: 54px; height: 54px; border: 0;
-  background: radial-gradient(circle at var(--bx) var(--by), transparent var(--br), #2c4448 calc(var(--br) + .6px), #2c4448 calc(var(--br) + 1.6px), transparent calc(var(--br) + 2.2px)), var(--deep);
-  box-shadow: inset 0 0 0 1px var(--line);
-  -webkit-mask: radial-gradient(circle at var(--bx) var(--by), transparent var(--br), var(--black) calc(var(--br) + .6px));
-  mask: radial-gradient(circle at var(--bx) var(--by), transparent var(--br), var(--black) calc(var(--br) + .6px));
-}
-#cdShare svg, #cdSet svg { transform: translateX(var(--ix, 0)); }
-@media (max-width: 360px) { #cdShare, #cdSet { width: 48px; height: 48px; } }
-@media (max-width: 340px) { #cdShare, #cdSet { width: 42px; height: 42px; } }
-
-/* Ring slices: round corners, an icon inside, the word curved outside. */
-.ma-svg { shape-rendering: geometricPrecision; }
-.ma-sl path { stroke-width: 1.4; }
-.ma-sl .ma-ic { font: var(--fs-18)/1 system-ui, sans-serif; text-anchor: middle; fill: var(--white); }
-.ma-sl .ma-word { font: 700 var(--fs-10)/1 var(--mono); letter-spacing: .14em; fill: var(--c); text-anchor: middle; paint-order: stroke; stroke: #05080a; stroke-width: 3px; }
-.ma-sl.hot .ma-word { fill: var(--white); font-size: var(--fs-12); }
-.ma-sl.hot .ma-ic { font-size: var(--fs-22); }
-.ma-sl path.ma-rim { fill: none; stroke: none; }
 /* Slim timed cards on phones: the words get the full width, the buttons go
    underneath (a long "Save Bob as a friend?" was squeezed to one word a line). */
 @media (max-width: 440px) {
@@ -4316,101 +4139,6 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
    area and gesture is exactly as it was, so nothing about using the bar
    changes. Prototype: https://claude.ai/artifact/UP8DPXN6hTAV764yVwDcXw */
 
-/* The seats' radius. It drives both the groove and the seats themselves,
-   so they shrink with the dial instead of drifting onto the Share and
-   brightness keys on a narrow phone. */
-.cd-navwrap { --seatR: 44px; }
-@media (max-width: 360px) { .cd-navwrap { --seatR: 39px; } }
-@media (max-width: 340px) { .cd-navwrap { --seatR: 35px; } }
-.cd-marks i, .cd-marks i.on {
-  transform: rotate(calc(-76deg + var(--m) * var(--st, 25.3deg))) translateY(calc(-1 * var(--seatR)));
-}
-
-/* The groove: a shallow channel cut across the top arc, dark floor with a
-   lit lower lip, drawn only where the seats are (-76deg to +76deg). */
-.cd-navwrap::before {
-  content: ''; position: absolute; left: 50%; top: 50%; pointer-events: none;
-  width: calc(var(--seatR) * 2 + 26px); height: calc(var(--seatR) * 2 + 26px);
-  margin-left: calc(-1 * (var(--seatR) + 13px)); margin-top: calc(-1 * (var(--seatR) + 13px));
-  border-radius: 50%;
-  background:
-    radial-gradient(circle,
-      transparent calc(var(--seatR) - 9px),
-      rgba(0, 0, 0, 0.5) calc(var(--seatR) - 8px),
-      rgba(0, 0, 0, 0.5) calc(var(--seatR) + 8px),
-      transparent calc(var(--seatR) + 9px)),
-    radial-gradient(circle,
-      transparent calc(var(--seatR) + 8px),
-      rgba(255, 255, 255, 0.07) calc(var(--seatR) + 9px),
-      transparent calc(var(--seatR) + 10.5px));
-  -webkit-mask: conic-gradient(from 0deg, var(--black) 0deg 80deg, transparent 88deg 272deg, var(--black) 280deg 360deg);
-  mask: conic-gradient(from 0deg, var(--black) 0deg 80deg, transparent 88deg 272deg, var(--black) 280deg 360deg);
-}
-
-/* Each mode is a gem in its own cavity: a drilled hole with the light
-   caught on its lower lip, the colour sitting down inside it. */
-.cd-marks i, .cd-marks i.on {
-  width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; opacity: 1;
-  background:
-    radial-gradient(circle at 50% 58%, var(--c) 0 2.1px, color-mix(in srgb, var(--c) 42%, #05080a) 2.6px, transparent 3.1px),
-    radial-gradient(circle at 50% 28%, var(--deep), #05080a 72%);
-  box-shadow:
-    inset 0 1.4px 2.4px rgba(0, 0, 0, 0.95),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
-    0 0 0 0.5px rgba(0, 0, 0, 0.65);
-}
-/* The mode you are on: the gem lit, with a glow spilling out of its hole. */
-.cd-marks i.on {
-  background:
-    radial-gradient(circle at 50% 54%, var(--white) 0 0.9px, var(--c) 1.3px 2.8px, color-mix(in srgb, var(--c) 38%, #05080a) 3.3px, transparent 3.9px),
-    radial-gradient(circle at 50% 28%, var(--deep), #05080a 72%);
-  box-shadow:
-    inset 0 1.4px 2.4px rgba(0, 0, 0, 0.95),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
-    0 0 8px color-mix(in srgb, var(--c) 65%, transparent);
-}
-
-/* The knob: a raised cap in a machined ring, lit from the top. */
-.cd-nav {
-  background: radial-gradient(circle at 50% 26%, #1b2a2d, var(--deep) 60%, var(--bg) 100%);
-  box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.85),
-    inset 0 2px 3px rgba(255, 255, 255, 0.07),
-    inset 0 -4px 8px rgba(0, 0, 0, 0.8),
-    0 5px 14px rgba(0, 0, 0, 0.55),
-    0 0 20px color-mix(in srgb, var(--mc, var(--mint)) 28%, transparent),
-    inset 0 0 14px color-mix(in srgb, var(--mc, var(--mint)) 11%, transparent);
-}
-/* Knurling round the rim (out of flow, so the label and bar are untouched). */
-.cd-nav::before {
-  content: ''; position: absolute; inset: 3px; border-radius: 50%; pointer-events: none;
-  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.085) 0deg 1.1deg, transparent 1.1deg 3deg);
-  -webkit-mask: radial-gradient(circle, transparent 0 63%, var(--black) 67%, var(--black) 92%, transparent 97%);
-  mask: radial-gradient(circle, transparent 0 63%, var(--black) 67%, var(--black) 92%, transparent 97%);
-}
-/* The engraved ring the word sits inside. */
-.cd-nav::after {
-  content: ''; position: absolute; inset: 12px; border-radius: 50%; pointer-events: none;
-  box-shadow:
-    inset 0 1.4px 2px rgba(0, 0, 0, 0.9),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-    0 1px 0 rgba(255, 255, 255, 0.04);
-}
-.cd-navlbl { text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9), 0 -0.5px 0 rgba(255, 255, 255, 0.06); }
-
-/* Share and Settings: carved panels, cut away where the knob sits. The
-   lit edge of that cut is the machined rim, so no outer shadow (the mask
-   would clip it). */
-#cdShare, #cdSet {
-  background:
-    radial-gradient(circle at var(--bx) var(--by), transparent var(--br), rgba(255, 255, 255, 0.11) calc(var(--br) + 0.6px), rgba(255, 255, 255, 0.11) calc(var(--br) + 1.5px), transparent calc(var(--br) + 2.3px)),
-    linear-gradient(180deg, #1b2427 0%, var(--panel) 46%, var(--bg) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.075),
-    inset 0 -2px 5px rgba(0, 0, 0, 0.75),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.5);
-}
-
 /* ---- Settings in tabs (owner, 4 December) ----
    Six sections with a pill that slides to the one you are on. The rows
    themselves are untouched: a row carries data-tab and the card shows one
@@ -4454,130 +4182,6 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 @media (max-width: 360px) { .set-tab b { font-size: var(--fs-9); letter-spacing: 0; } .set-tab span { font-size: var(--fs-14); } }
 @media (max-width: 320px) { .set-tab b { display: none; } .set-tab { padding: 9px 2px; } }
 
-/* ---- The dial as one instrument (owner, 4 December) ----
-   The owner asked for the prototype's own shape, not only its finish
-   (https://claude.ai/artifact/UP8DPXN6hTAV764yVwDcXw, "Mode dial B2"):
-   a collar with a groove cut across its top, the modes as gems in drilled
-   holes along it, the one you are on a lit lens, and the knob sunk in the
-   middle. The owner chose to shrink the knob rather than make the bar
-   taller, so the bar's height, the other keys and every gesture are
-   unchanged; only the knob's own target gets smaller.
-   Sizes follow the prototype's proportions from one number, --dia (the
-   collar, which is the wrap the bar already lays out): knob = collar /
-   1.57, seats at 0.64 of the knob's radius, as the board draws them.
-   The gems are the one place that does NOT scale: at true scale they
-   would be 4 px and disappear, so they stay about twice that. */
-.cd-navwrap {
-  --dia: 92px;
-  --knob: calc(var(--dia) / 1.57);
-  --seatR: calc(var(--knob) * 0.64);
-  --gem: calc(var(--dia) * 0.087);
-  --groove: calc(var(--dia) * 0.055);
-  border-radius: 50%;
-  background:
-    repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.018) 0 1px, rgba(255, 255, 255, 0) 1px 3px),
-    radial-gradient(circle at 50% 30%, #1b2427 0%, var(--panel) 65%, #151515 100%);
-  box-shadow:
-    0 1.5px 0 #05080a, 0 3px 6px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
-}
-/* The collar's turned edge: lit at the top, dark at the bottom. */
-.cd-navwrap::after {
-  content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; z-index: 0;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.02) 48%, rgba(0, 0, 0, 0.42) 100%);
-  -webkit-mask: radial-gradient(circle, transparent calc(50% - 1.5px), var(--black) calc(50% - 1px));
-  mask: radial-gradient(circle, transparent calc(50% - 1.5px), var(--black) calc(50% - 1px));
-}
-@media (max-width: 360px) { .cd-navwrap { --dia: 82px; } }
-@media (max-width: 340px) { .cd-navwrap { --dia: 74px; } }
-
-/* The groove: a channel cut across the top arc, with a dark wall, a floor
-   and a lit lower lip, drawn only where the seats are. */
-.cd-navwrap::before {
-  width: calc(var(--seatR) * 2 + var(--groove) * 4); height: calc(var(--seatR) * 2 + var(--groove) * 4);
-  margin-left: calc(-1 * (var(--seatR) + var(--groove) * 2)); margin-top: calc(-1 * (var(--seatR) + var(--groove) * 2));
-  z-index: 1;
-  background:
-    radial-gradient(circle,
-      transparent calc(var(--seatR) - var(--groove) - 1px),
-      rgba(0, 0, 0, 0.92) calc(var(--seatR) - var(--groove)),
-      rgba(0, 0, 0, 0.92) calc(var(--seatR) + var(--groove)),
-      transparent calc(var(--seatR) + var(--groove) + 1px)),
-    radial-gradient(circle,
-      transparent calc(var(--seatR) + var(--groove)),
-      rgba(255, 255, 255, 0.085) calc(var(--seatR) + var(--groove) + 0.6px),
-      transparent calc(var(--seatR) + var(--groove) + 1.8px));
-}
-
-/* Each mode is a gem down inside a drilled hole. The marks span was never
-   positioned, so it could not sit above the groove: give it a box. */
-.cd-marks { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-.cd-marks i, .cd-marks i.on {
-  width: var(--gem); height: var(--gem);
-  margin: calc(var(--gem) / -2) 0 0 calc(var(--gem) / -2);
-  border-radius: 50%; opacity: 1;
-  background:
-    radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--c) 72%, var(--white)) 0 18%, var(--c) 42%, color-mix(in srgb, var(--c) 45%, #05080a) 100%);
-  box-shadow:
-    inset 0 -0.8px 1px rgba(0, 0, 0, 0.45),
-    inset 0 0.6px 0 rgba(255, 255, 255, 0.3),
-    0 0 0 1.2px var(--black), 0 1px 1px rgba(0, 0, 0, 0.85);
-}
-/* The mode you are on is a lens lying along the groove, lit from within,
-   with a pool of its colour spilling under it. */
-.cd-marks i.on {
-  width: calc(var(--gem) * 0.8); height: calc(var(--gem) * 1.7);
-  margin: calc(var(--gem) * -0.85) 0 0 calc(var(--gem) * -0.4);
-  border-radius: 999px;
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.32) 0%, rgba(0, 0, 0, 0) 34%,
-      color-mix(in srgb, var(--c) 70%, var(--white)) 62%, color-mix(in srgb, var(--c) 30%, var(--white)) 80%, rgba(255, 255, 255, 0.14) 100%),
-    linear-gradient(var(--c), var(--c));
-  box-shadow:
-    0 0 0 1.2px var(--black),
-    0 0 10px color-mix(in srgb, var(--c) 75%, transparent),
-    0 0 22px color-mix(in srgb, var(--c) 42%, transparent);
-}
-
-/* The knob, sunk in the collar: smaller than before, so the collar and its
-   groove fit inside the bar's own height. */
-.cd-nav {
-  inset: calc((var(--dia) - var(--knob)) / 2); z-index: 3;
-  border-color: transparent; gap: calc(var(--knob) * 0.1);
-  background:
-    repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.02) 0 1px, rgba(255, 255, 255, 0) 1px 3px),
-    radial-gradient(circle at 50% 30%, #2c2c34 0%, #1a1d20 60%, var(--panel) 100%);
-  box-shadow:
-    0 2px 0 #05080a, 0 5px 9px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.5);
-}
-/* Fine ridges round the knob's rim only, as the board draws them. */
-.cd-nav::before {
-  inset: 0;
-  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.09) 0deg 0.9deg, rgba(0, 0, 0, 0.32) 0.9deg 2.25deg);
-  -webkit-mask: radial-gradient(circle, transparent 0 84%, var(--black) 86%);
-  mask: radial-gradient(circle, transparent 0 84%, var(--black) 86%);
-}
-/* The halo: the mode's colour as a thin lit ring inside the ridges. */
-.cd-nav::after {
-  inset: calc(var(--knob) * 0.075); border-radius: 50%;
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--mc, var(--mint)) 85%, transparent),
-    0 0 7px color-mix(in srgb, var(--mc, var(--mint)) 55%, transparent),
-    inset 0 0 9px color-mix(in srgb, var(--mc, var(--mint)) 18%, transparent);
-}
-.cd-navlbl { font-size: calc(var(--knob) * 0.165); letter-spacing: 0.14em; padding-left: 0.14em; color: #e8e8e8; }
-/* The word's underline sits in a cut slot, as on the board. */
-.cd-nav .cd-core, #viewLive:not([data-cmode="call"]) .cd-core {
-  width: calc(var(--knob) * 0.56); height: calc(var(--knob) * 0.075);
-  border-radius: 999px; box-sizing: border-box;
-  border: 1px solid #05080a;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--mc, var(--mint)) 85%, var(--white)) 0%, var(--mc, var(--mint)) 100%);
-  box-shadow:
-    0 0 7px color-mix(in srgb, var(--mc, var(--mint)) 70%, transparent),
-    inset 0 1px 1px rgba(0, 0, 0, 0.6);
-}
-
 /* Touch targets for the Loop and instrument chips: 44px tall, same look. */
 .mi-chip { position: relative; }
 .mi-chip::after { content: ''; position: absolute; inset: -6px 0; }
@@ -4586,7 +4190,7 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
    call or on the start screen is under 11px, names and keys are 12px, and the
    small header and list buttons get a full-size target. */
 #viewLive .pp-name, #viewLive.morse-on .pp-name { font-family: var(--sans); font-size: var(--fs-12); letter-spacing: 0; }
-.cd-talk span { font-size: var(--fs-12); letter-spacing: 0.04em; }
+
 .cd-hint { font-size: var(--fs-11); letter-spacing: 0.03em; color: var(--muted); }
 .fr-name { font: var(--fs-12)/1.2 var(--sans); }
 .fr-move .fr-name { max-width: 74px; }
@@ -4602,7 +4206,7 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 #viewSetup .backup .backup-btn { font-size: var(--fs-15); letter-spacing: 0; }
 summary { min-height: 44px; align-content: center; }
 @media (max-width: 360px) { .set-tab b { font-size: var(--fs-10); } }
-@media (max-width: 340px) { #viewSetup .tools .tool span { font-size: var(--fs-11); } .cd-talk span { font-size: var(--fs-11); } }
+@media (max-width: 340px) { #viewSetup .tools .tool span { font-size: var(--fs-11); } }
 /* People first: one install prompt at a time, and no beginner's line once
    there are friends or groups to tap (the lists were down to a 56px sliver in
    iPhone Safari with the install notice up). */
@@ -4933,3 +4537,259 @@ summary { min-height: 44px; align-content: center; }
   .gm .gm-time { animation: none !important; opacity: .3; }
   .gm .gm-card { animation: none !important; }
 }
+
+/* ---- The call bar (owner, 27 December; replaces the engraved dial) ----
+   End, Share, the middle button, Settings, Talk: each key keeps its one job
+   on every screen, only the middle one changes. Two looks: "cards" is the
+   bar in the mode's own colour with dark keys; "reel" is a dark bar with a
+   thin light line. --mc is the mode's colour (paintMode). */
+.clean-deck { position: relative; z-index: 5; }
+.cd-bar {
+  --mc: var(--mint); --frame-r: 30px; --frame-inset: 12px;
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  padding: 11px var(--frame-inset); border-radius: var(--frame-r); color: var(--bg); background: var(--mc); transition: background .3s;
+}
+body.lefty .cd-bar { flex-direction: row-reverse; }
+.cb2, .cd-nav, .cd-talk { border: 0; padding: 0; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; transition: transform .12s, background .3s, color .3s, box-shadow .3s; }
+.cb2:active, .cd-nav:active, .cd-talk:active { transform: scale(.94); }
+.cb2:focus-visible, .cd-nav:focus-visible, .cd-talk:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
+.cd-bar svg, .bar-pick svg { display: block; width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cb2 { width: 48px; height: 48px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--bg); background: rgba(10, 14, 16, .15); }
+.cb2.end { width: 58px; height: 58px; color: #ff6b62; background: var(--bg); }
+.cb2.end svg { width: 28px; height: 28px; fill: currentColor; stroke: none; }
+.cd-navwrap { flex: none; }
+.cd-nav { width: 80px; height: 80px; border-radius: 50%; display: grid; place-items: center; color: var(--mc); background: var(--bg); }
+.cd-face, .cd-tface { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
+.cd-tface { transition: transform .16s; }
+.cd-nav svg { width: 26px; height: 26px; }
+.cd-navlbl, .cd-talk span { font: 650 var(--fs-13)/1 var(--sans); letter-spacing: 0; }
+.cd-talk {
+  position: relative; width: 74px; height: 80px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+  border-radius: max(calc(var(--frame-r) - var(--frame-inset)), var(--r-inner-min)); color: var(--fg); background: var(--bg); user-select: none; -webkit-user-select: none;
+}
+.cd-talk.free { box-shadow: 0 0 0 3px var(--mc), 0 0 0 5px var(--bg); }
+.cd-talk.live { color: var(--bg); background: var(--white); }
+.cd-talk::before { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--white); opacity: 0; pointer-events: none; }
+.cd-talk.live::before { animation: cdWave 1.2s ease-out infinite; }
+@keyframes cdWave { 0% { opacity: .9; transform: none; } 100% { opacity: 0; transform: scale(1.4); } }
+.cd-talk .cd-pips { display: flex; gap: 4px; }
+.cd-pips i { width: 5px; height: 5px; border-radius: 5px; background: currentColor; opacity: .4; transition: width .2s, opacity .2s; }
+.cd-pips i.on { width: 14px; opacity: 1; }
+.cd-hint { margin: 0; text-align: center; font: 500 var(--fs-13)/1.2 var(--sans); color: var(--muted); }
+.cd-done { display: none; }
+
+/* The light line. */
+.cd-bar[data-look="reel"] { background: var(--bg); box-shadow: inset 0 0 0 1px var(--line), inset 0 2px 0 -.5px var(--mc); }
+.cd-bar[data-look="reel"] .cb2 { color: var(--fg); background: none; }
+.cd-bar[data-look="reel"] .cb2.end { color: #ff6b62; box-shadow: inset 0 0 0 2px #d64040; }
+.cd-bar[data-look="reel"] .cd-nav { box-shadow: inset 0 0 0 2px var(--mc); }
+.cd-bar[data-look="reel"] .cd-talk { color: var(--amber); box-shadow: inset 0 0 0 2px var(--amber); }
+.cd-bar[data-look="reel"] .cd-talk.free { box-shadow: inset 0 0 0 2px var(--amber), 0 0 0 3px var(--bg), 0 0 0 5px var(--mint); }
+.cd-bar[data-look="reel"] .cd-talk.live { color: #1a1206; background: var(--amber); }
+.cd-bar[data-look="reel"] .cd-talk::before { border-color: var(--amber); }
+
+/* Where a swipe on Talk goes. */
+#cdSwipe {
+  position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 3; display: flex; gap: 4px; padding: 6px; border-radius: 24px;
+  background: var(--panel-2); box-shadow: 0 0 0 1px var(--line), 0 10px 24px rgba(0, 0, 0, .6); pointer-events: none;
+  opacity: 0; transform: translateY(12px) scale(.92); transform-origin: 88% 100%; visibility: hidden; transition: opacity .14s, transform .18s, visibility 0s .18s;
+}
+#cdSwipe.up { opacity: 1; transform: none; visibility: visible; transition: opacity .14s, transform .18s; }
+body.lefty #cdSwipe { right: auto; left: 0; transform-origin: 12% 100%; }
+#cdSwipe span { width: 66px; height: 60px; border-radius: 18px; display: grid; place-content: center; justify-items: center; gap: 6px; color: var(--c); }
+#cdSwipe b { font: 650 var(--fs-13)/1 var(--sans); }
+#cdSwipe .on { color: var(--bg); background: var(--c); }
+
+/* The middle button's cards and reel (arcOpen). The bar itself stays lit. */
+.mode-arc.bar-pick, .bar-pick.out {
+  position: fixed; inset: 0; z-index: 60; touch-action: none; overflow: hidden; -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: linear-gradient(rgba(4, 8, 10, .78) calc(var(--bt) - 30px), rgba(4, 8, 10, 0) calc(var(--bt) + 6px));
+}
+.mode-arc.bar-pick { outline: none; }
+.bar-pick.out { background: none; }
+.bar-pick.out .bp-all { display: none; }
+.bp-it { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; border: 0; background: none; outline: none; }
+.bp-in { position: absolute; display: flex; flex-direction: column; align-items: center; cursor: pointer; transition: transform .16s cubic-bezier(.2, .8, .2, 1), background .16s, color .16s; }
+.bp-in b { font: 650 var(--fs-14)/1 var(--sans); }
+.bar-pick .bp-in svg { width: 28px; height: 28px; }
+.bar-pick.cards .bp-in {
+  width: 74px; height: 102px; left: -37px; top: -51px; padding-top: 17px; box-sizing: border-box; gap: 11px; border-radius: 16px;
+  color: var(--bg); background: var(--c); box-shadow: 0 0 0 1px rgba(10, 14, 16, .4), -3px 6px 14px rgba(0, 0, 0, .5);
+}
+.bp-it.now .bp-in::after { content: ""; position: absolute; bottom: 9px; width: 16px; height: 3px; border-radius: 3px; background: currentColor; }
+.bp-it.hot { z-index: 9; }
+.bar-pick.cards .hot .bp-in { transform: translateY(-30px) scale(1.14); }
+.bar-pick.reel .bp-in { width: 82px; height: 82px; left: -41px; top: -41px; justify-content: center; gap: 6px; border-radius: 24px; color: var(--c); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); }
+.bar-pick.reel .hot .bp-in { color: var(--bg); background: var(--c); }
+.bar-pick.reel .now .bp-in::after { display: none; }
+.bp-it:focus-visible .bp-in { outline: 3px solid var(--white); outline-offset: 2px; }
+.bp-all {
+  position: absolute; transform: translate(-50%, -50%); height: 44px; padding: 0 18px; border: 0; border-radius: 22px; cursor: pointer; white-space: nowrap;
+  display: flex; align-items: center; gap: 8px; color: var(--fg); background: var(--panel-2); box-shadow: 0 0 0 1px var(--line); font: 600 var(--fs-15)/1 var(--sans);
+}
+.bar-pick .bp-all svg { width: 18px; height: 18px; }
+
+@media (orientation: portrait) and (min-width: 600px) { #viewLive.clean.view.live:not([hidden]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 379px), (max-height: 700px), (orientation: portrait) and (min-width: 600px) and (max-width: 900px) {
+  .cd-bar { --frame-inset: 9px; padding-block: 8px; }
+  .cb2 { width: 44px; height: 44px; } .cb2.end { width: 52px; height: 52px; }
+  .cd-nav { width: 72px; height: 72px; } .cd-talk { width: 66px; height: 72px; gap: 6px; }
+}
+@media (max-width: 340px) { .cd-bar { --frame-inset: 7px; gap: 2px; } .cd-nav { width: 68px; height: 68px; } .cd-talk { width: 62px; height: 68px; } }
+@media (max-height: 640px) { .cd-hint { display: none; } }
+
+/* Typing: a slim strip above the keyboard, End, Done and Talk. */
+body.typing #viewLive.clean .cd-navwrap, body.typing #viewLive.clean #cdShare, body.typing #viewLive.clean #cdSet, body.typing #viewLive.clean .cd-pips, body.typing #viewLive.clean .phone-back { display: none; }
+body.typing #viewLive.clean .cd-bar { --frame-r: 26px; --frame-inset: 6px; padding-block: 6px; gap: 6px; }
+body.typing #viewLive.clean .cb2.end { width: 60px; height: 44px; border-radius: 20px; }
+body.typing #viewLive.clean .cd-talk { width: auto; height: 44px; padding: 0 16px; }
+body.typing #viewLive.clean .cd-tface { flex-direction: row; }
+body.typing #viewLive.clean .cd-done { display: block; flex: 1 1 auto; height: 44px; border: 0; border-radius: 20px; cursor: pointer; color: var(--fg); background: var(--bg); font: 650 var(--fs-15)/1 var(--sans); }
+body.saver .cd-talk.live::before { animation: none; }
+@media (prefers-reduced-motion: reduce) { .cd-bar, .cd-bar *, #cdSwipe, .bp-in { transition: none; } .cd-talk.live::before { animation: none; } }
+
+/* ---- Pads drawn as the real thing (owner, 27 December) ----
+   Drums, trumpet, marimba and claps: the drawing is in padArt (app.js), sized
+   from the pad itself (cq units), so it fits every phone. */
+#viewLive.clean .music-pad:not([data-kind="drums"]) i[data-n="6"] { display: none; }
+.music-pad .pd-x { pointer-events: none; } .music-pad .pd-defs { position: absolute; }
+#viewLive.clean .music-pad:is([data-kind="drums"], [data-kind="trumpet"], [data-kind="marimba"], [data-kind="clap"]) { container-type: size; }
+.music-pad i > * { pointer-events: none; }
+
+/* Drums: the whole kit is laid out in one unit (--u), so it scales as one. */
+#viewLive.clean .music-pad[data-kind="drums"] {
+  display: block; padding: 0; border-color: #4b3a72;
+  background: radial-gradient(ellipse 34% 90% at 24% -10%, rgba(182, 140, 255, .3), transparent), radial-gradient(ellipse 34% 90% at 78% -10%, rgba(61, 223, 198, .22), transparent), radial-gradient(ellipse 60% 26% at 50% 96%, #4a2f28, transparent), linear-gradient(#14101f 72%, #2a1b19 72%, #160e10);
+}
+#viewLive.clean .music-pad[data-kind="drums"] i {
+  --u: min(1cqw, 1.9cqh); --x: 0; --y: 0; --w: 20;
+  position: absolute; display: block; left: calc(50% + var(--x) * var(--u)); top: calc(50% + var(--y) * var(--u)); width: calc(var(--w) * var(--u)); height: auto; max-width: none; aspect-ratio: auto;
+  transform: translate(-50%, -50%); border-radius: 0; background: none; box-shadow: none; filter: none; animation: none;
+}
+.music-pad[data-kind="drums"] i::after { content: none !important; }
+.music-pad[data-kind="drums"] svg { display: block; width: 100%; height: auto; overflow: visible; }
+.music-pad[data-kind="drums"] i > svg { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .55)); }
+#viewLive.clean .music-pad[data-kind="drums"] i[data-n="6"] { --x: -23; --y: -13; --w: 29; }
+#viewLive.clean .music-pad[data-kind="drums"] i[data-n="4"] { --x: 29; --y: -12; --w: 33; }
+#viewLive.clean .music-pad[data-kind="drums"] i[data-n="5"] { --x: -39; --y: 4; --w: 21; z-index: 1; }
+#viewLive.clean .music-pad[data-kind="drums"] i[data-n="1"] { --x: 1; --y: 11; --w: 29; }
+#viewLive.clean .music-pad[data-kind="drums"] i[data-n="2"] { --x: 1; --y: -13; --w: 23; z-index: 2; }
+#viewLive.clean .music-pad[data-kind="drums"] i[data-n="3"] { --x: -23; --y: 12; --w: 25; z-index: 2; }
+#viewLive.clean .music-pad[data-kind="drums"] i[data-n="0"] { --x: 27; --y: 12; --w: 29; z-index: 2; }
+.music-pad .skin, .music-pad .cy { transform-box: fill-box; transform-origin: 50% 50%; }
+.music-pad[data-kind="drums"] i.hit .skin { animation: pdSkin .28s ease-out; }
+.music-pad[data-kind="drums"] i.hit .cy { animation: pdSwing .9s ease-out; }
+.music-pad[data-kind="drums"] i .cy { transition: transform .08s; }
+.music-pad[data-kind="drums"] i.open .cy { animation: none; transform: translateY(-9px) rotate(-7deg); }
+.music-pad[data-kind="drums"] i[data-n="1"].hit > svg { animation: pdKick .26s ease-out; }
+@keyframes pdSkin { 25% { transform: scale(.93, .86); filter: brightness(1.3); } 55% { transform: scale(1.03); } }
+@keyframes pdSwing { 12% { transform: rotate(-13deg) translateY(2px); } 32% { transform: rotate(10deg); } 52% { transform: rotate(-6deg); } 74% { transform: rotate(3deg); } }
+@keyframes pdKick { 25% { transform: scale(1.07); } 60% { transform: scale(.98); } }
+
+/* Trumpet: the horn on top, a pearl key per note under it, with its fingering. */
+#viewLive.clean .music-pad[data-kind="trumpet"] {
+  display: flex; flex-direction: row-reverse; gap: 6px; padding: 8px; border-color: #7a5a24;
+  background: radial-gradient(ellipse at 60% 20%, #4a1626, #1a0911 72%);
+}
+.music-pad[data-kind="trumpet"] .pd-x:not(.tp-mute) { position: absolute; inset: 6px 8px 38%; }
+.tp-art { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 5px 5px rgba(0, 0, 0, .5)); }
+.music-pad[data-kind="trumpet"] i { flex: 1 1 0; margin: 0; background: none; box-shadow: none; border-radius: 12px; display: flex; align-items: flex-end; z-index: 1; }
+.music-pad[data-kind="trumpet"] i::after { content: none; }
+.music-pad[data-kind="trumpet"] i.down { filter: none; transform: none; }
+.tk {
+  width: 100%; height: 34cqh; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 12px; transition: transform .07s, box-shadow .07s;
+  background: radial-gradient(ellipse at 40% 10%, var(--white), #f1eadb 55%, #cbbfa6); box-shadow: 0 4px 0 #a8792a, 0 7px 8px rgba(0, 0, 0, .5);
+}
+.tk u { width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; border: 2px solid #6a4a12; text-decoration: none; }
+.tk u.on { background: #6a4a12; }
+.music-pad i.down .tk { transform: translateY(4px); box-shadow: 0 0 0 #a8792a, 0 0 16px var(--amber); }
+.tp-v { transition: transform .06s; } .tp-v.in { transform: translateY(13px); }
+.tp-puff { opacity: 0; } .tp-cup { opacity: 0; transform: translateX(26px); transition: opacity .16s, transform .16s; }
+.tp-art.muted .tp-cup { opacity: 1; transform: none; }
+.tp-art.blow .tp-puff { opacity: 1; animation: pdPuff .5s ease-out infinite; }
+.tp-art.blow .tp-bell { fill: #ffcf5a; }
+@keyframes pdPuff { 0% { opacity: 0; transform: translateX(-10px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateX(8px); } }
+.music-pad .tp-mute {
+  position: absolute; left: 8px; top: 8px; z-index: 2; pointer-events: auto; height: 34px; padding: 0 13px; border: 1px solid #a8792a; border-radius: 12px; cursor: pointer;
+  color: #ffe2a0; background: rgba(20, 8, 12, .8); font: 650 var(--fs-13)/1 var(--sans);
+}
+.music-pad .tp-mute[aria-pressed="true"] { color: var(--white); background: #d8334a; border-color: #ff6b7c; }
+@container (max-height: 88px) { .music-pad .pd-x .tp-art { display: none; } .music-pad .tk { height: 100cqh; } .music-pad .tp-mute { display: none; } }
+
+/* Marimba: rosewood bars over brass tubes, lowest and longest on the left. */
+#viewLive.clean .music-pad[data-kind="marimba"] { align-items: stretch; gap: 5px; padding: 8px 10px; border-color: #6e4126; background: linear-gradient(transparent 14%, #55341d 14% 17%, transparent 17% 47%, #55341d 47% 50%, transparent 50%), radial-gradient(ellipse at 50% 0%, #3a2312, #120a06 75%); }
+.music-pad[data-kind="marimba"] i, #viewLive.clean .music-pad[data-kind="marimba"] i[data-n] { height: auto; background: none; box-shadow: none; border-radius: 8px; filter: none; }
+.music-pad[data-kind="marimba"] i::before, .music-pad[data-kind="marimba"] i::after { content: none; }
+.music-pad[data-kind="marimba"] i.hit { animation: none; }
+.music-pad[data-kind="marimba"] i { --bh: 74%; --th: 98%; --wd: 0deg; }
+.music-pad[data-kind="marimba"] i[data-n="1"] { --bh: 71%; --th: 93%; --wd: 5deg; } .music-pad[data-kind="marimba"] i[data-n="2"] { --bh: 68%; --th: 88%; --wd: -5deg; }
+.music-pad[data-kind="marimba"] i[data-n="3"] { --bh: 65%; --th: 84%; --wd: 3deg; } .music-pad[data-kind="marimba"] i[data-n="4"] { --bh: 62%; --th: 80%; --wd: -8deg; } .music-pad[data-kind="marimba"] i[data-n="5"] { --bh: 59%; --th: 76%; --wd: 7deg; }
+.mb-bar, .mb-tube { position: absolute; top: 0; box-sizing: border-box; }
+.mb-tube { left: 17%; right: 17%; height: var(--th); border-radius: 4px 4px 12px 12px; background: linear-gradient(90deg, #5d3f0d, #f2d27c 32%, #b4842b 60%, #4d330a); }
+.mb-tube::after { content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: 0; background: linear-gradient(transparent 55%, #ffe58a 85%, var(--white)); box-shadow: 0 0 18px #ffcf5a; }
+.mb-bar {
+  left: 0; right: 0; height: var(--bh); border-radius: 7px; filter: hue-rotate(var(--wd));
+  background: radial-gradient(circle at 50% 17%, #1c0d05 0 3px, #d9b98f 3px 4.5px, transparent 5px), radial-gradient(circle at 50% 83%, #1c0d05 0 3px, #d9b98f 3px 4.5px, transparent 5px),
+    linear-gradient(90deg, rgba(0, 0, 0, .35), transparent 14%, rgba(255, 226, 180, .32) 34%, transparent 58%, rgba(0, 0, 0, .4)),
+    repeating-linear-gradient(91deg, rgba(50, 16, 2, .34) 0 1px, transparent 1px 5px, rgba(50, 16, 2, .2) 5px 7px, transparent 7px 12px), linear-gradient(#b4592c, #8c3d1a 55%, #a34d23);
+  box-shadow: inset 0 2px 0 rgba(255, 214, 160, .55), inset 0 -4px 0 rgba(40, 12, 0, .5), 0 6px 8px rgba(0, 0, 0, .6);
+}
+.music-pad i.hit .mb-bar { animation: pdBar .42s ease-out; } .music-pad i.hit .mb-tube::after { animation: pdTube .7s ease-out; }
+@keyframes pdBar { 14% { transform: translateY(5px) rotate(.8deg); } 32% { transform: translateY(-2px) rotate(-.7deg); } 54% { transform: translateY(1.5px) rotate(.4deg); } }
+@keyframes pdTube { 20% { opacity: 1; } 100% { opacity: 0; } }
+.mp-mallet { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; z-index: 3; pointer-events: none; transform-origin: 60px 70px; animation: pdMallet .34s ease-out forwards; border-radius: 50%; background: repeating-linear-gradient(35deg, rgba(120, 10, 40, .35) 0 2px, transparent 2px 5px), radial-gradient(circle at 36% 30%, #ff9ab0, #d8334a 60%, #8d1630); box-shadow: 0 4px 6px rgba(0, 0, 0, .5); }
+.mp-mallet::before { content: ""; position: absolute; left: 20px; top: 24px; width: 110px; height: 6px; border-radius: 3px; transform: rotate(48deg); transform-origin: 0 50%; background: linear-gradient(#f4dcb2, #b98c50); z-index: -1; }
+@keyframes pdMallet { 0% { transform: rotate(12deg); } 18% { transform: none; } 60% { transform: rotate(16deg); opacity: 1; } 100% { transform: rotate(22deg); opacity: 0; } }
+
+/* Claps: a stage. Hands that meet, and the crowd in front that joins in. */
+#viewLive.clean .music-pad[data-kind="clap"] {
+  gap: 7px; padding: 8px 8px 34px; border-color: #6a3d80;
+  background: conic-gradient(from 157deg at 20% -30%, transparent, rgba(255, 210, 90, .2) 14deg, transparent 30deg), conic-gradient(from 172deg at 80% -30%, transparent, rgba(61, 223, 198, .2) 16deg, transparent 32deg), linear-gradient(#2b1440, #100818);
+}
+.music-pad[data-kind="clap"] i {
+  display: block; border-radius: 14px; overflow: visible; background: radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--g) 62%, transparent), color-mix(in srgb, var(--g) 16%, #160b22) 74%);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--g) 65%, transparent), 0 4px 8px rgba(0, 0, 0, .45);
+}
+.music-pad[data-kind="clap"] i::after { content: none; }
+.music-pad[data-kind="clap"] i::before { top: -5px; }
+.music-pad[data-kind="clap"] i.hit::before { animation-name: pdWord; }
+@keyframes pdWord { 0% { opacity: 0; transform: translate(-50%, 14px) scale(.4) rotate(-12deg); } 30% { opacity: 1; transform: translate(-50%, 0) scale(1.1) rotate(-6deg); } 70% { opacity: 1; transform: translate(-50%, 0) rotate(-4deg); } 100% { opacity: 0; transform: translate(-50%, -4px) scale(.9); } }
+.music-pad[data-kind="clap"] i > b { position: absolute; left: 50%; top: 50%; --s: clamp(20px, min(11cqw, 27cqh), 54px); width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); font: 400 var(--s)/1 var(--sans); text-align: center; transform: var(--at, none); transition: none; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .4)); }
+/* The two hands of a clap, open, then together. */
+.music-pad i[data-n="4"] > .a { --at: translateX(-62%) rotate(24deg); --hit: translateX(-14%) rotate(9deg); }
+.music-pad i[data-n="4"] > .b { --at: translateX(62%) rotate(-24deg) scaleX(-1); --hit: translateX(14%) rotate(-9deg) scaleX(-1); }
+.music-pad i[data-n="5"] > .a { --at: none; --hit: rotate(-24deg) scale(1.16); }
+.music-pad i[data-n="5"] > .b { --at: translate(38%, -36%) scale(0); --hit: translate(44%, -44%) scale(.75); }
+.music-pad i[data-n="3"] > .a { --at: translateX(-42%) rotate(-7deg); --hit: translate(-42%, -24%) rotate(6deg); }
+.music-pad i[data-n="3"] > .b { --at: translate(42%, 6%) rotate(7deg); --hit: translate(42%, -30%) rotate(-6deg); }
+.music-pad i[data-n="2"] > .a { --at: translate(-22%, 8%); --hit: translate(-22%, 13%) scale(1.05, .95); }
+.music-pad i[data-n="2"] > .b { --at: translate(62%, -34%) rotate(-28deg) scale(.86); --hit: translate(2%, -6%) rotate(-82deg) scale(.86); }
+.music-pad i[data-n="1"] > .a { --at: translateX(-14%) scale(1.12); --hit: translateX(-20%) scale(1.02, 1.12); }
+.music-pad i[data-n="1"] > .b { --at: translate(64%, 6%) rotate(-20deg) scale(.78); --hit: translate(6%, 0) rotate(-34deg) scale(.86); }
+.music-pad i[data-n="0"] > .a { --at: translateY(-16%) rotate(-14deg); --hit: translateY(18%) scale(1.2, .86); }
+.music-pad[data-kind="clap"] i.hit > b { animation: pdMeet .3s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes pdMeet { 0% { transform: var(--at); } 22%, 40% { transform: var(--hit); } 100% { transform: var(--at); } }
+.music-pad[data-kind="clap"] .pd-x { position: absolute; left: 0; right: 0; bottom: 0; height: 30px; }
+.cr { display: block; width: 100%; height: 100%; }
+.cr > g { color: #4a2f63; fill: currentColor; stroke: currentColor; transition: color .25s; }
+.cr path, .cr circle { stroke: none; }
+.cr .arm { fill: none; stroke: currentColor; stroke-width: 4.4; stroke-linecap: round; transform: translateY(18px); transition: transform .2s cubic-bezier(.3, 1.5, .5, 1); }
+.cr > g.in { color: var(--mint); } .cr > g.in:nth-child(3n) { color: #ff9ad5; } .cr > g.in:nth-child(3n + 1) { color: var(--sun); }
+.cr > g.in .arm { transform: none; }
+.cr.hop > g.in > g { animation: pdHop .26s ease-out; }
+@keyframes pdHop { 40% { transform: translateY(-5px); } }
+.pd-conf { position: absolute; top: -10px; z-index: 5; width: 8px; height: 12px; border-radius: 2px; pointer-events: none; animation: pdConf 1.3s cubic-bezier(.3, .2, .7, 1) both; }
+@keyframes pdConf { 0% { transform: none; opacity: 1; } 80% { opacity: 1; } 100% { transform: translate(var(--dx), 220px) rotate(560deg); opacity: 0; } }
+/* A short pad: one row, everything big enough for a thumb. */
+#viewLive.clean .music-pad.short[data-kind="drums"] i { --u: min(1cqw, 6.4cqh); }
+#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="5"] { --x: -42; --y: 1; --w: 13; }
+#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="6"] { --x: -28.5; --y: 1; --w: 14; }
+#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="3"] { --x: -14; --y: 0; --w: 13.5; }
+#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="1"] { --x: 0; --y: 0; --w: 12; }
+#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="2"] { --x: 14; --y: 0; --w: 13; }
+#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="0"] { --x: 28; --y: 0; --w: 14; }
+#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="4"] { --x: 42; --y: 1; --w: 14.5; }
+#viewLive.clean .music-pad.short[data-kind="clap"] { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 5px; padding: 6px; }
+.music-pad.short[data-kind="clap"] i > b { --s: clamp(16px, min(6.4cqw, 46cqh), 40px); }
+.music-pad.short[data-kind="clap"] .pd-x { display: none; }
+@media (prefers-reduced-motion: reduce) { .music-pad i.hit *, .music-pad .tp-puff, .mp-mallet, .cr * { animation: none !important; } .mp-mallet { opacity: 0; } }
