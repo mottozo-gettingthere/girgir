@@ -53,4 +53,8 @@ they whistle.
 22 Settings, turned sideways.
 
 When something fails: Sound → 📋 Copy log on **both**, the number above, and a
-screen recording. Results go in this file, dated, with the version.
+screen recording.
+
+## Results
+
+None yet. Add a line each time: date, version, number, ✅ or ❌, what was heard.

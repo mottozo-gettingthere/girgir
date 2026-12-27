@@ -66,7 +66,7 @@ GitHub deploys the Worker for you; nothing needs installing on a computer.
    `https://girgir-turn.<your-subdomain>.workers.dev`.
 
 6. **Point the app at it.** Set `RELAY_ENDPOINT` near the top of
-   `cell/app.js` to that address, then push. (Or tell Claude the address.)
+   `src/app/01-start.js` to that address, `npm run build`, then push. (Or tell Claude the address.)
 
 From then on, every change to this folder on `main` deploys by itself, and the
 run turns red if it could not. To renew the token, make a new one (step 2),
@@ -104,7 +104,7 @@ stand-in works only there, not on a Mac.
 
 `npx wrangler dev --var EXTRA_ORIGINS:http://localhost:8777` runs it locally,
 meeting point included, for a copy of the app served at
-`http://localhost:8777` (`python3 -m http.server 8777`). Point the page at it
+`http://localhost:8777` (`PORT=8777 npm run serve`). Point the page at it
 with `window.GIRGIR_ENDPOINT = 'http://localhost:8787'` before `app.js` loads.
 
 ## Revoking
