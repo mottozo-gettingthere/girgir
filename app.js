@@ -31,7 +31,7 @@ const LAST_KEY = 'girgir-last';
    hold no call data. Without them every launch in this mode forgot them. */
 const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-full-call', 'girgir-bar-reel', 'girgir-call-ear', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
-  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-guitar-tune', 'girgir-touch-strength', 'girgir-feel-keys', 'girgir-metro', 'girgir-ringtone', 'girgir-loop-mixok', 'girgir-loop-tour', 'girgir-trivia', 'girgir-trivia-seen'];
+  'girgir-game', 'girgir-tables', 'girgir-words-seen', 'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-guitar-tune', 'girgir-touch-strength', 'girgir-feel-keys', 'girgir-metro', 'girgir-ringtone', 'girgir-loop-mixok', 'girgir-loop-tour', 'girgir-trivia', 'girgir-trivia-seen'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
    this storage. Its keys start with this and are left alone. */
@@ -2350,22 +2350,26 @@ function paintClean() {
   $('cdTalkText').textContent = free ? (on ? 'Live' : 'Muted') : (live ? 'Live' : 'Talk');
   cleanInfo();
   talk.setAttribute('aria-label', (free ? (on ? 'Hands-free, live. Tap to go back to push to talk' : 'Hands-free, muted. Tap for push to talk')
-    : 'Talk: hold to talk, tap for hands-free') + '. Swipe, or the arrow keys, for call, text or Morse');
-  if ($('cdHint')) $('cdHint').textContent = free ? 'Hands-free. Tap Talk to stop, swipe it for Text' : 'Hold Talk to speak, swipe it for Text and Morse';
+    : 'Talk: hold to talk, tap for hands-free') + '. Flick sideways, or the arrow keys, for call, text or Morse');
+  if ($('cdHint')) $('cdHint').textContent = (free ? 'Tap Talk to end hands-free' : 'Hold Talk to speak') + ({ call: ' \u{B7} flick \u{2190} for Text', chat: ' \u{B7} flick \u{2190} Morse, \u{2192} Call', morse: ' \u{B7} flick \u{2192} for Text' }[cleanMode] || '');
 }
 /* The call bar (owner, 27 December): End, Share, the middle button, Settings,
    Talk (mirrored for left-handed people). Every key keeps one job on every
    screen; only the middle one changes. TALK: hold to talk (after 180 ms), a
-   short tap switches hands-free on or off, a swipe goes round Call, Text and
-   Morse. Settings: a tap opens Settings, a hold its quick tabs. */
+   short tap switches hands-free on or off, a quick flick sideways goes one step
+   along Call, Text, Morse. */
 const LEFTY_KEY = 'girgir-lefty';
 function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); }
 paintLefty();
 (function bindClean() {
   if (!$('cleanDeck')) return;
   const talk = $('cdTalk');
-  /* Talk always talks: hold it, or tap it for hands-free. A swipe on it goes
-     round Call, Text and Morse (owner, 27 December). */
+  /* Talk always talks: hold it, or tap it for hands-free. A quick flick
+     sideways goes one screen along: Call, Text, Morse. One flick is one step
+     however far the finger goes, and the ends stop (owner, 28 December: the
+     long slide was confusing). The microphone is never touched by it: any
+     movement at all, up or down too, stops the press from being a hold or a
+     tap, so half a flick cannot make a muted person live. */
   const pop = document.createElement('div');
   pop.id = 'cdSwipe';
   pop.setAttribute('aria-hidden', 'true');
@@ -2373,13 +2377,13 @@ paintLefty();
   let holdT = 0, holding = false, t0 = null;
   const face = talk.querySelector('.cd-tface');
   const swipeEnd = () => { pop.classList.remove('up'); if (face) face.style.transform = ''; };
-  const talkStep = d => { barTalkFrom = true; setCleanMode(barTalkAim(-46 * d), 'swipe'); barTalkFrom = false; };
+  const talkStep = d => { barTalkFrom = true; const to = barTalkNext(d); if (to) setCleanMode(to, 'swipe'); barTalkFrom = false; };
   talk.addEventListener('contextmenu', e => e.preventDefault());
   talk.addEventListener('pointerdown', e => {
     if (t0 || e.button > 0) return;
     e.preventDefault();
     try { talk.setPointerCapture(e.pointerId); } catch (err) {}
-    t0 = { id: e.pointerId, at: Date.now(), x: e.clientX, swipe: false, to: '' };
+    t0 = { id: e.pointerId, at: Date.now(), x: e.clientX, y: e.clientY, off: false, swipe: false, to: '' };
     holding = false;
     clearTimeout(holdT);
     if (mode === 'open') return;
@@ -2387,17 +2391,19 @@ paintLefty();
   });
   const drag = e => {
     if (!t0 || e.pointerId !== t0.id || holding) return;
-    const dx = e.clientX - t0.x;
+    const dx = e.clientX - t0.x, dy = e.clientY - t0.y;
+    if (!t0.off && Math.hypot(dx, dy) > 7) { t0.off = true; clearTimeout(holdT); }
+    if (!t0.off || (!t0.swipe && Math.abs(dy) > Math.abs(dx))) return;
     if (!t0.swipe) {
-      if (Math.abs(dx) < 10) return;
+      if (Math.abs(dx) < 12) return;
       t0.swipe = true;
-      clearTimeout(holdT);
       barPaintTalk();
       pop.classList.add('up');
     }
-    if (face) face.style.transform = 'translateX(' + Math.max(-14, Math.min(14, dx * 0.4)) + 'px)';
-    const to = barTalkAim(dx);
-    if (to !== t0.to) { t0.to = to; barPaintTalk(to); buzz(6); }
+    if (face) face.style.transform = 'translateX(' + Math.max(-12, Math.min(12, dx * 0.4)) + 'px)';
+    /* Slid back to where it started: nothing changes. */
+    const to = Math.abs(dx) < 12 ? '' : barTalkNext(dx < 0 ? 1 : -1);
+    if (to !== t0.to) { t0.to = to; barPaintTalk(to); if (to) buzz(6); }
   };
   talk.addEventListener('pointermove', drag);
   const up = e => {
@@ -2415,7 +2421,7 @@ paintLefty();
       barPaintTalk();
       return;
     }
-    if (Date.now() - q.at < 180 && e.type === 'pointerup') {
+    if (!q.off && Date.now() - q.at < 180 && e.type === 'pointerup') {
       buzz(12);
       setMode(mode === 'open' ? 'hold' : 'open');
     }
@@ -2490,6 +2496,7 @@ function paintMode() {
   nav.setAttribute('aria-label', (tools ? 'All the tools' : 'Screen: ' + m.name) + '. Opens Call, Games and Music');
   barPaintTalk();
   ui.views.live.dataset.cmode = m.id;
+  if (cleanScreen) paintClean();
 }
 function setCleanMode(id, why) {
   const m = CMODES.find(x => x.id === id);
@@ -2737,15 +2744,11 @@ function barPaintTalk(aim) {
   document.querySelectorAll('#cdTalk .cd-pips i').forEach((e, i) => e.classList.toggle('on', cleanScreen && BAR_TALK[i] === cleanMode));
   document.querySelectorAll('#cdSwipe span').forEach(e => e.classList.toggle('on', e.dataset.id === now));
 }
-/* Which screen a swipe on Talk has reached: one for each 46 px, round and
-   round. From Games or Music the first step goes back to the last of the
-   three. */
-function barTalkAim(dx) {
-  const n = Math.sign(-dx) * Math.min(3, Math.floor((Math.abs(dx) + 26) / 46));
-  let i = cleanScreen ? BAR_TALK.indexOf(cleanMode) : -1, k = n;
-  if (!n) return '';
-  if (i < 0) { i = BAR_TALK.indexOf(barTalkLast); k = n - Math.sign(n); }
-  return BAR_TALK[(i + k + 6) % 3];
+/* The screen one step along from here, or '' at either end. From Games or
+   Music any flick goes back to the last of the three. */
+function barTalkNext(d) {
+  const i = cleanScreen ? BAR_TALK.indexOf(cleanMode) : -1;
+  return i < 0 ? barTalkLast : BAR_TALK[i + d] || '';
 }
 /* ----- Share and Settings: one picker each (owner, 27 December) -----
    Press the key and a card of big tiles opens right above it. Lift and tap a
@@ -5421,7 +5424,7 @@ function hangUp() {
    A phone that is a member of one hub can be a hub for others; the links
    form a tree, so nothing loops. */
 const GROUP_MAX = 5;
-const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'gset', 'ghi', 'gro', 'gpick', 'gtile', 'gpz', 'gover', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof', 'fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react']);
+const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'gset', 'ghi', 'gro', 'gpick', 'gtile', 'gpz', 'gover', 'tg', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof', 'fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react']);
 
 function cleanList(v) {
   return clipText(cleanText(v), 40, 160).trim();
@@ -8621,7 +8624,7 @@ const STAGE_TITLES = { voice: 'Voices', morse: 'Morse', chat: 'Chat', clips: 'Cl
    in), gpick / gtile (the board), gq / gans / gres (a question; phones on
    1.12 and older understand these three), gpz (paused), gover, gend. All
    relayed in a Wi-Fi hub. */
-const GAME_TYPES = new Set(['gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'gset', 'ghi', 'gro', 'gpick', 'gtile', 'gpz', 'gover']);
+const GAME_TYPES = new Set(['gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'gset', 'ghi', 'gro', 'gpick', 'gtile', 'gpz', 'gover', 'tg']);
 const GM_LOBBY_MS = 4300, GM_INTRO_MS = 1500, GM_SHOWN_MS = 3000, GM_RANK_MS = 3600, GM_PICK_MS = 15000, GM_SECS = 15;
 const GM_MODES = {
   race: { icon: '\u{1F3C1}', name: 'Race', tip: 'Fast and right wins', c: '#ff5fa2' },
@@ -8671,6 +8674,53 @@ function gameLoad() {
     document.head.append(s);
   });
   return gameLib;
+}
+/* ----- Table games (owner, 28 December): What's my word?, Ludo, Carioca -----
+   All of it is in vendor/tablegames.js, loaded like the questions; this is
+   what it borrows from GirGir. `game.kind` is 'tg' while a table is open. */
+var tableLib = null, tables = null;
+function tableLoad() {
+  if (tables) return Promise.resolve(tables);
+  if (tableLib) return tableLib;
+  tableLib = new Promise((ok, no) => {
+    const qr = document.querySelector('script[src*="vendor/qrcode.js"]'), s = document.createElement('script');
+    s.src = (qr ? qr.getAttribute('src').split('?')[0] : 'vendor/qrcode.js').replace('qrcode.js', 'tablegames.js');
+    s.onload = () => {
+      if (!window.GirGirTables) return no(new Error('empty'));
+      if (!tables) tables = window.GirGirTables.create({
+        id: gameId, me: gameMe, send: gameSend, clean: x => cleanName(cleanText(x)), box: () => $('gameBox'),
+        sound: gameSound, feel: gameFeel, toast, show: gameShow, redraw: gameRender, confetti: gameConfetti,
+        state: o => {
+          if (!o) { if (game && game.kind === 'tg') game = null; gameRender(); return; }
+          if (!game || game.kind !== 'tg') { gameClear(); game = { kind: 'tg', host: false, hostName: '', phase: 'lobby', P: new Map(), step: 0 }; }
+          if (o.host !== undefined) game.host = o.host;
+          if (o.name) game.hostName = o.name;
+          if (o.ph) game.phase = o.ph;
+        },
+        pref: (k, d) => { try { return JSON.parse(prefGet(k, '')) || d; } catch (e) { return d; } },
+        set: (k, v) => prefSet(k, JSON.stringify(v))
+      });
+      ok(tables);
+    };
+    s.onerror = () => { tableLib = null; s.remove(); no(new Error('not loaded')); };
+    document.head.append(s);
+  });
+  return tableLib;
+}
+/* The row that picks the game, on top of every setup page. */
+const TABLE_PICK = [['trivia', '\u{1F9E0}', 'Trivia', '#ff5fa2'], ['word', '\u{1F92B}', 'My word', '#b68cff'], ['ludo', '\u{1F3B2}', 'Ludo', '#ff6b6b'], ['carioca', '\u{1F0CF}', 'Carioca', '#4fd08a']];
+function tablePick(box) {
+  let at = prefGet('girgir-game', 'trivia');
+  if (!TABLE_PICK.some(x => x[0] === at)) at = 'trivia';
+  const row = gmk('div', 'tg-pick');
+  TABLE_PICK.forEach(([id, ic, name, c]) => {
+    const b = gmBtn('', '', () => { prefSet('girgir-game', id); gameFeel(8); gameSound('go'); gameRender(); });
+    b.style.setProperty('--c', c); b.setAttribute('aria-pressed', String(id === at));
+    b.append(gmk('i', '', ic), gmk('span', '', name));
+    row.append(b);
+  });
+  box.append(row);
+  return at;
 }
 function gamePrefs() {
   let o = {};
@@ -8918,6 +8968,7 @@ function gameFinish() {
   gameTakeOver(m);
 }
 function gameEnd(send) {
+  if (game && game.kind === 'tg') return tables.leave();
   gameClear();
   if (send && game && game.host) gameSend({ t: 'gend', s: game.s });
   else if (game && !game.host && game.s) gameLeft = game.s;
@@ -9071,6 +9122,17 @@ function gameMsg(m) {
   const name = x => cleanName(String(x || '')).slice(0, 24) || 'Someone';
   const num = (v, a, b, d) => { const x = Number(v); return Number.isFinite(x) ? Math.max(a, Math.min(b, x | 0)) : d; };
   const mine = game && game.kind === 'trivia' && game.s === s;
+  if (m.t === 'tg') {
+    /* In another game: it is not interrupted. */
+    if (game && game.kind !== 'tg' && game.phase !== 'over' && !(game.kind === 'buzz' && game.phase === 'won')) return;
+    if (tables) return tables.msg(m);
+    if (m.k === 'st') tableLoad().then(t => t.msg(m)).catch(() => {});
+    return;
+  }
+  if (game && game.kind === 'tg') {
+    if (tables.busy() || !['gset', 'gbuzz', 'gq'].includes(m.t)) return;
+    tables.stop(); game = null;
+  }
   if (m.t === 'gbuzz') {
     gameClear();
     game = { kind: 'buzz', id, host: false, hostName: name(m.host), phase: 'open', mine: false, win: '' };
@@ -9191,6 +9253,9 @@ function gamePaintWho() {
   if (x2) { x2.disabled = !game.dbl || game.pick >= 0; x2.classList.toggle('on', game.x2); x2.setAttribute('aria-pressed', String(game.x2)); }
 }
 function gameSetup(box) {
+  if (!tables) tableLoad().then(() => { if (!game) gameRender(); }).catch(() => {});
+  const at = tables ? tablePick(box) : 'trivia';
+  if (at !== 'trivia') return tables.setup(box, at);
   const p = gamePrefs(), lib = window.GirGirTrivia;
   if (!lib) gameLoad().then(() => { if (!game) gameRender(); }).catch(() => {});
   const modes = gmk('div', 'gm-modes');
@@ -9250,6 +9315,7 @@ function gameTop(box) {
 function gameRender() {
   const box = $('gameBox');
   if (!box) return;
+  if (game && game.kind === 'tg') return tables.draw();
   box.textContent = '';
   box.dataset.ph = game ? game.kind === 'buzz' ? 'buzz' : game.phase : 'setup';
   box.style.setProperty('--gc', game && game.kind === 'trivia' ? GM_MODES[game.mode].c : '#ff5fa2');
@@ -9460,7 +9526,7 @@ function gameRenderOver(box) {
   f.append(row);
   box.append(pod, f);
 }
-document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) { gameClear(); game = null; gameLeft = ''; gameScores = {}; gameRender(); } });
+document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) { gameClear(); if (tables) tables.stop(); game = null; gameLeft = ''; gameScores = {}; gameRender(); } });
 setTimeout(gameRender, 0);
 stg.chat = [];
 stg.recs = [];

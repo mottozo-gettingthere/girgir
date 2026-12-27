@@ -513,7 +513,7 @@ Rules between them:
     `holdPanel`); "All tools" is above the cards. Swipe left or right = next,
     down = effects in Call.
   - **Talk** (`BAR_TALK`): hold = talk, tap = hands-free, a swipe before 180 ms =
-    Call, Text, Morse (`barTalkAim`, 46 px a step, `#cdSwipe`). Once talking, a
+    Call, Text, Morse (now `barTalkNext`, one step a flick, `#cdSwipe`). Once talking, a
     slide never switches. Morse is keyed on its own key, never on Talk.
   - Two looks: bold colour + hand of cards (default), or Settings, Tools, "Call
     bar as a reel" (`#togBarReel`, `girgir-bar-reel`): dark bar, light line, reel.
@@ -591,6 +591,28 @@ Rules between them:
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.
+- **Table games and a calmer Talk (owner, 28 December; branch `one-picker`,
+  not released; tested in Chrome only).**
+  - **Talk:** a flick sideways = one step along Call, Text, Morse, however far
+    the finger goes; the ends stop (`barTalkNext`). Any movement cancels both
+    the hold and the tap, so a flick never opens, mutes or unmutes the
+    microphone; once talking, sliding does nothing.
+  - **What's my word?** (2-8), **Ludo** (2-4) and **Carioca** (2-4), all in
+    `vendor/tablegames.js` (both pages, loaded with Games); `app.js` only
+    lends it sounds, the box and the link (`tableLoad`, `tablePick`). One
+    message, `tg` (in `GAME_TYPES` and `RELAY_TYPES`), `k`: `st` (the whole
+    state, host to all after every move and every 5 s), `join`, `act`, `hi`,
+    `bye`, `end`. The host decides everything. A quiet phone (21 s) is played
+    by the computer; guests see "went quiet" after 17 s without the host.
+    Hands and the secret word travel in `h` to every phone and are only not
+    SHOWN to the others: fine among family, not cheat-proof.
+  - **Carioca as built** (house rules differ; the owner may correct): 108
+    cards, 12 each; rounds 2 trios · trio + run · 2 runs · 3 trios · 2 trios +
+    run · trio + 2 runs · 3 runs ("quick" = the first three); one joker at
+    most per group when laying down; the ace low or high, never round the
+    corner; add to groups from your next turn; ace 15, joker 25, J Q K 10. No
+    stealing out of turn. `rules` is exported for tests.
+  - Keys: `girgir-game`, `girgir-tables`, `girgir-words-seen` (kept by `/`).
 - **Test builds:** the Mac's GitHub token cannot change workflow files
   (`workflow` scope missing: a push touching `.github/workflows/` is refused),
   so the build only runs on main (a release) or by hand: Actions → "Android
