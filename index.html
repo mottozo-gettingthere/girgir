@@ -34,7 +34,7 @@
 <main id="main">
 
   <!-- ============ SETUP ============ -->
-  <section class="view" id="viewSetup">
+  <section class="view has-people" id="viewSetup">
     <!-- Updates and reminders slide up at the bottom of the screen. -->
     <div class="notices">
       <div class="install" id="updateBar" hidden>
@@ -59,14 +59,14 @@
         <a class="msw on" aria-current="page" href="index.html"><span class="msw-ic" aria-hidden="true">&#128225;</span><b>No internet</b><small>Wi-Fi or hotspot, nearby</small></a>
         <a class="msw" href="cell/index.html"><span class="msw-ic" aria-hidden="true">&#127760;</span><b>Internet</b><small>Over 4G, 5G or Wi-Fi</small></a>
       </nav>
-      <!-- Your groups (made in Internet mode) link up here over the Wi-Fi or
-           a hotspot, with no internet and no codes (Android app). -->
-      <div class="groups start-lists" id="houseCardW" hidden>
-        <div class="groups-head" id="groupsHeadW"><b>Your groups</b><small>no internet needed</small></div>
-        <div class="groups-list" id="groupsListW"></div>
-        <div class="groups-head" id="friendsHeadW" hidden><b>Your friends</b><small>no internet needed</small></div>
-        <div class="friends-row" id="friendsRowW"></div>
+      <div class="hm-head">
+        <h2 id="homeTitle">Calls</h2>
+        <button class="hm-b" id="btnMorePlus" aria-label="More: how to, Morse, test phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><circle cx="16.8" cy="16.8" r="3.3"/></svg><span>How to and more</span></button>
       </div>
+      <p class="hm-tip" id="homeTip"><span aria-hidden="true">&#128246;</span>Be on the same Wi-Fi or hotspot</p>
+      <!-- Create and Join, then friends and groups made in Internet mode: they
+           link here over the Wi-Fi or a hotspot, no codes (Android app). -->
+      <div class="start-lists" id="startLists"><div class="people" id="people"><div class="pl-list" id="plList"></div></div></div>
       <h1 class="headline">Open a channel</h1>
       <p class="prose">Phones on the same Wi-Fi or hotspot. One creates a channel, the other joins.</p>
       <div class="btn-row">
@@ -74,7 +74,15 @@
         <button class="btn" id="btnJoin">Join channel</button>
       </div>
 
-      <nav class="tools" aria-label="More">
+      <nav class="hm-bar" id="homeBar" aria-label="Main pages">
+        <i class="hm-on" aria-hidden="true"></i>
+        <button class="hm-k" id="btnCalls" data-home="calls" aria-label="Calls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5h3l1.6 4.4-2.1 1.4a10.5 10.5 0 0 0 5.6 5.6l1.4-2.1 4.4 1.6v3a2 2 0 0 1-2.2 2A15.6 15.6 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg><span>Calls</span></button>
+        <button class="hm-k" id="btnHomeMsgs" data-home="msgs" aria-label="Messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10.5H11l-4.5 3.5V16H4z"/></svg><span>Messages</span></button>
+        <button class="hm-k" id="btnHomeGroups" data-home="groups" aria-label="Groups"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19a6 6 0 0 1 12 0M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14a6 6 0 0 1 3.5 5"/></svg><span>Groups</span></button>
+        <button class="hm-k" id="btnStartSettings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg><span>Settings</span></button>
+      </nav>
+      <!-- In More; these keep their code. -->
+      <div hidden>
         <button class="tool" id="btnGuide">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h5.5A3.5 3.5 0 0 1 12 8.5V20a2.5 2.5 0 0 0-2.5-2.5H3z"/><path d="M21 5h-5.5A3.5 3.5 0 0 0 12 8.5V20a2.5 2.5 0 0 1 2.5-2.5H21z"/></svg>
           <span>How to</span>
@@ -87,11 +95,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5h4l2.5-6 4.5 12 3-8 1.5 2h3.5"/></svg>
           <span>Test phone</span>
         </a>
-        <button class="tool" id="btnStartSettings" aria-label="Settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg>
-          <span>Settings</span>
-        </button>
-      </nav>
+      </div>
 
 
       <p class="ver-foot"><span id="verFoot"></span><button class="ver-check" id="verCheck" aria-label="Check for updates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4.5V11h-6.5"/></svg></button><span class="ver-note" id="verNote" role="status" hidden></span><button class="ver-up" id="verUp" hidden></button></p>

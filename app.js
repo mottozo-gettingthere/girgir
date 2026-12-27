@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 114;
+const APP_VERSION = 115;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -279,7 +279,9 @@ function goBack() {
   const askOpen = document.querySelector('.ask-sheet');
   if (askOpen) { askOpen.remove(); return true; }
   if (ui.morseSheet && !ui.morseSheet.hidden) { ui.btnMorseClose.click(); return true; }
+  if ($('moreSheet') && !$('moreSheet').hidden) { $('moreSheet').hidden = true; return true; }
   const v = Object.keys(ui.views).find(k => !ui.views[k].hidden) || 'setup';
+  if (v === 'setup' && homeTab !== 'calls') { homeSet('calls'); return true; }
   if (v === 'help') { show(helpReturn); return true; }
   if (v === 'drill') { closeDrill(); return true; }
   if (v === 'code') { ui.cancel1.click(); return true; }
@@ -14332,72 +14334,135 @@ updateTalk();
 setPill('idle', 'IDLE');
 initBattery();
 
-/* A household made in Internet mode links up over the Wi-Fi too, with no
-   internet (in the Android app): its card here leads to it. */
-/* Every saved group, each linking up over this Wi-Fi or hotspot with no
-   internet (Android app): no codes to swap. */
-try {
-  let groups = JSON.parse(localStorage.getItem('girgir5g-groups') || '[]');
-  if (!Array.isArray(groups)) groups = [];
-  const hh = JSON.parse(localStorage.getItem('girgir5g-house') || 'null');
-  if (hh && hh.key && !groups.some(g => g.key === hh.key)) groups.unshift(hh);
-  groups = groups.filter(g => g && g.key && g.me);
-  const card = $('houseCardW'), list = $('groupsListW');
-  if (groups.length && card && list && window.girgirLan) {
-    list.innerHTML = '';
-    /* Friends (private links of two) as circles, like the Internet
-       screen (0.99 / 0.46). */
-    const fRow = $('friendsRowW');
-    if (fRow) fRow.innerHTML = '';
-    const friends = groups.filter(g => g.kind === 'friend').sort((a, b) => (b.usedAt || 0) - (a.usedAt || 0));
-    groups = groups.filter(g => g.kind !== 'friend');
-    if ($('friendsHeadW')) $('friendsHeadW').hidden = !friends.length;
-    if ($('groupsHeadW')) $('groupsHeadW').hidden = !groups.length;
-    friends.forEach(g => {
-      if (!fRow) return;
-      const others = Object.keys(g.members || {}).filter(id => id !== g.me && !(g.removed || []).includes(id));
-      const name = others.map(id => g.members[id] && g.members[id].name).find(Boolean) || g.peer || g.name || 'Friend';
-      const a = document.createElement('a');
-      a.className = 'fr-c';
-      a.href = 'cell/index.html?house=1&via=wifi&g=' + encodeURIComponent(g.me);
-      a.setAttribute('aria-label', 'Talk with ' + name + ' over this Wi-Fi');
-      const face = document.createElement('span');
-      face.className = 'fr-face';
-      face.textContent = g.icon || String(name).trim().charAt(0).toUpperCase() || '?';
-      face.style.setProperty('--c', g.color || RING_COLORS[[...g.key].reduce((s, c) => s + c.charCodeAt(0), 0) % RING_COLORS.length]);
-      const lab = document.createElement('span');
-      lab.className = 'fr-name';
-      lab.textContent = name;
-      a.append(face, lab);
-      fRow.append(a);
-    });
-    groups.forEach(g => {
-      const row = document.createElement('div');
-      row.className = 'grp' + (hh && hh.key === g.key ? ' current' : '');
-      const ic = document.createElement('span');
-      ic.className = 'grp-ic';
-      ic.textContent = g.icon || String(g.name || 'G').trim().charAt(0).toUpperCase();
-      if (g.icon) ic.classList.add('emoji');
-      if (g.color) { ic.classList.add('tinted'); ic.style.setProperty('--gc', g.color); }
-      const txt = document.createElement('span');
-      txt.className = 'grp-txt';
-      const b = document.createElement('b');
-      b.textContent = g.name || 'Group';
-      const sm = document.createElement('small');
-      const n = Object.keys(g.members || {}).filter(id => id !== g.me && !(g.removed || []).includes(id)).length;
-      sm.textContent = (g.kind === 'friend' ? '\u{1F91D} Friend' : n ? (n + 1) + ' people' : 'Just you so far') + ' \u00b7 Wi-Fi, no internet';
-      txt.append(b, sm);
-      const go = document.createElement('a');
-      go.className = 'btn primary small';
-      go.href = 'cell/index.html?house=1&via=wifi&g=' + encodeURIComponent(g.me);
-      go.textContent = 'Link up';
-      row.append(ic, txt, go);
-      list.append(row);
-    });
-    listFold(list, 3);
-    card.hidden = false;
+/* ----- The start page, like the Internet one (owner, 27 December) -----
+   The same pill bar: Calls (Create, Join, friends), Messages, Groups, Settings.
+   Friends and groups saved on this phone link up here over the Wi-Fi or a
+   hotspot with no codes, in the Android app; texts live on the Internet page. */
+var homeTab = 'calls';
+var HOME_TITLE = { calls: 'Calls', msgs: 'Messages', groups: 'Groups' };
+function homeSaved() {
+  try {
+    let l = JSON.parse(localStorage.getItem('girgir5g-groups') || '[]');
+    if (!Array.isArray(l)) l = [];
+    const hh = JSON.parse(localStorage.getItem('girgir5g-house') || 'null');
+    if (hh && hh.key && !l.some(g => g.key === hh.key)) l.unshift(hh);
+    return l.filter(g => g && g.key && g.me).sort((x, y) => (y.usedAt || 0) - (x.usedAt || 0));
+  } catch (e) { return []; }
+}
+function homePaint() {
+  const bar = $('homeBar');
+  if (!bar) return;
+  const set = ui.sheet && !ui.sheet.hidden, keys = [...bar.querySelectorAll('.hm-k')];
+  const at = keys.findIndex(b => set ? b.id === 'btnStartSettings' : b.dataset.home === homeTab);
+  bar.style.setProperty('--at', at);
+  keys.forEach((b, i) => { b.classList.toggle('on', i === at); if (i === at) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  $('homeTitle').textContent = HOME_TITLE[homeTab];
+  $('homeTip').hidden = homeTab === 'msgs';
+  homeLift();
+}
+/* Where notices sit: just above the bar, wherever this screen puts it. */
+function homeLift() {
+  const r = $('homeBar') && $('homeBar').getBoundingClientRect();
+  if (r && r.height) $('viewSetup').style.setProperty('--hm-top', Math.round(innerHeight - r.top + 10) + 'px');
+}
+function homeSet(t) {
+  if (!HOME_TITLE[t]) return;
+  if (t !== homeTab) $('startLists').scrollTop = 0;
+  homeTab = t;
+  homeRender();
+}
+function homeEmpty(ic, title, sub, label, href) {
+  const w = document.createElement('div');
+  w.className = 'hm-empty';
+  w.innerHTML = '<span aria-hidden="true"></span><b></b><small></small><a class="btn primary"></a>';
+  w.children[0].textContent = ic; w.children[1].textContent = title; w.children[2].textContent = sub;
+  w.children[3].textContent = label; w.children[3].href = href;
+  return w;
+}
+function homeTile(ic, c, title, sub, fn) {
+  const el = document.createElement('div');
+  el.className = 'pl big hm-start';
+  el.style.setProperty('--pc', c);
+  el.innerHTML = '<button class="pl-who"><span class="pl-face" aria-hidden="true"></span><span class="pl-txt"><b></b><small></small></span></button>';
+  el.querySelector('.pl-face').textContent = ic;
+  el.querySelector('b').textContent = title;
+  el.querySelector('small').textContent = sub;
+  el.firstChild.onclick = () => { buzz(8); fn(); };
+  return el;
+}
+/* A saved friend or group: a tap anywhere links up over this Wi-Fi. */
+function homeCard(g, big) {
+  const fr = g.kind === 'friend';
+  const others = Object.keys(g.members || {}).filter(id => id !== g.me && !(g.removed || []).includes(id));
+  const name = fr ? others.map(id => g.members[id] && g.members[id].name).find(Boolean) || g.peer || g.name || 'Friend' : g.name || 'Group';
+  const sub = fr ? 'Over this Wi-Fi' : others.length ? (others.length + 1) + ' people' : 'Just you so far';
+  const el = document.createElement('div');
+  el.className = 'pl' + (big ? ' big' : '') + (fr ? '' : ' is-group');
+  el.style.setProperty('--pc', g.color || RING_COLORS[[...g.key].reduce((s, c) => s + c.charCodeAt(0), 0) % RING_COLORS.length]);
+  el.innerHTML = '<a class="pl-who"><span class="pl-face"></span><span class="pl-txt"><b></b><small></small></span></a><a class="pl-call" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M6.6 3.5h3l1.6 4.4-2.1 1.4a10.5 10.5 0 0 0 5.6 5.6l1.4-2.1 4.4 1.6v3a2 2 0 0 1-2.2 2A15.6 15.6 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg></a>';
+  el.querySelector('.pl-face').textContent = g.icon || [...String(name).trim()][0].toUpperCase();
+  el.querySelector('b').textContent = name;
+  el.querySelector('small').textContent = sub;
+  el.firstChild.setAttribute('aria-label', (fr ? 'Call ' : 'Join ') + name + ' over this Wi-Fi');
+  el.querySelectorAll('a').forEach(a => { a.href = 'cell/index.html?house=1&via=wifi&g=' + encodeURIComponent(g.me); });
+  return el;
+}
+function homeRender() {
+  const list = $('plList');
+  if (!list) return;
+  homePaint();
+  const lan = !!window.girgirLan, saved = homeSaved();
+  list.innerHTML = '';
+  if (homeTab === 'msgs') {
+    list.append(homeEmpty('\u{1F4AC}', 'Messages', 'Your texts with friends are on the Internet page.', 'Open messages', 'cell/index.html?home=msgs'));
+    return;
   }
-} catch (e) { /* no groups */ }
+  const mine = lan ? saved.filter(g => (g.kind === 'friend') === (homeTab === 'calls')) : [];
+  if (homeTab === 'calls') {
+    list.append(homeTile('\u{1F4E1}', '#5fd6c3', 'Create', 'Start a channel', () => ui.btnCreate.click()),
+      homeTile('\u{1F4F7}', '#8fb4ef', 'Join', 'Scan their code', () => ui.btnJoin.click()));
+  } else if (!mine.length) {
+    list.append(lan
+      ? homeEmpty('\u{1F3E0}', 'No groups yet', 'Make one on the Internet page. After that it links here too.', 'Make a group', 'cell/index.html?home=groups')
+      : homeEmpty('\u{1F3E0}', 'Groups', 'Without internet, groups link up only in the Android app.', 'Open Internet groups', 'cell/index.html?home=groups'));
+  }
+  mine.forEach((g, i) => list.append(homeCard(g, i < 4 && mine.length > 1)));
+}
+/* How to, Morse and the phone test. */
+function moreOpen() {
+  let w = $('moreSheet');
+  if (!w) {
+    w = document.createElement('div');
+    w.className = 'sheet pl-sheet';
+    w.id = 'moreSheet';
+    w.hidden = true;
+    w.innerHTML = '<div class="sheet-card" role="dialog" aria-modal="true" aria-label="More"><div class="sheet-head"><h2>More</h2><button class="icon-btn" aria-label="Close">&times;</button></div><div class="pl-tiles"></div></div>';
+    const close = () => { w.hidden = true; };
+    w.onclick = e => { if (e.target === w) close(); };
+    w.querySelector('.icon-btn').onclick = close;
+    [['\u{1F4D6}', 'How to', 'Pictures and help', () => ui.btnGuide.click()],
+      ['\u{1F4DF}', 'Morse', 'Learn and practise', () => ui.btnDrill.click()],
+      ['\u{1FA7A}', 'Test phone', 'Sound, camera, link', () => $('linkDiag').click()]
+    ].forEach(([ic, t, s, fn]) => {
+      const b = document.createElement('button');
+      b.innerHTML = '<span aria-hidden="true">' + ic + '</span><b>' + t + '</b><small>' + s + '</small>';
+      b.onclick = () => { close(); fn(); };
+      w.querySelector('.pl-tiles').append(b);
+    });
+    document.body.append(w);
+  }
+  w.hidden = false;
+}
+if ($('homeBar')) {
+  $('btnMorePlus').onclick = moreOpen;
+  $('homeBar').addEventListener('click', e => {
+    const b = e.target.closest('[data-home]');
+    if (b) { buzz(8); homeSet(b.dataset.home); }
+  });
+  if (ui.sheet) new MutationObserver(homePaint).observe(ui.sheet, { attributes: true, attributeFilter: ['hidden'] });
+  if (window.ResizeObserver) { const o = new ResizeObserver(homeLift); o.observe($('homeBar')); o.observe($('viewSetup')); }
+  homeRender();
+}
 
 /* Sent here by Girgir 5G: to switch because mobile data dropped
    (?from=5g), or to install this app as its offline mode (?install=5g). */

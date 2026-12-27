@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 61;
+const APP_VERSION = 62;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -19201,6 +19201,25 @@ function homeEmpty(ic, title, sub, label, fn) {
   w.children[3].textContent = label; w.children[3].onclick = fn;
   return w;
 }
+/* Calls with no friends yet: the ways to start, as tiles where friends go. */
+function homeStart() {
+  return [
+    ['\u{1F91D}', '#5fd6c3', 'Add a friend', 'Call them any time', friendInvite],
+    ['\u{1F517}', '#f2c88c', 'One call', 'Send a link', () => ui.btnCreate.click()],
+    ['\u{1F4F7}', '#8fb4ef', 'Join', 'I have an invite', () => ui.btnJoin.click()],
+    ['\u{1F3E0}', '#c08fd8', 'Make a group', 'Talk together', () => openHouseSheet()]
+  ].map(([ic, c, title, sub, fn]) => {
+    const el = document.createElement('div');
+    el.className = 'pl big hm-start';
+    el.style.setProperty('--pc', c);
+    el.innerHTML = '<button class="pl-who"><span class="pl-face" aria-hidden="true"></span><span class="pl-txt"><b></b><small></small></span></button>';
+    el.querySelector('.pl-face').textContent = ic;
+    el.querySelector('b').textContent = title;
+    el.querySelector('small').textContent = sub;
+    el.firstChild.onclick = () => { buzz(8); fn(); };
+    return el;
+  });
+}
 /* Messages: who, the last text and when; a tap opens the thread. */
 function homeMsgs() {
   const o = dmAll();
@@ -19213,11 +19232,9 @@ function peopleRender() {
   const box = $('people');
   if (!box) return;
   const all = groupsLoad().sort((a, b) => (b.usedAt || 0) - (a.usedAt || 0));
-  const none = !all.length && homeTab === 'calls';
-  $('viewSetup').classList.toggle('has-people', !none);
+  $('viewSetup').classList.add('has-people');
   homePaint();
-  box.hidden = none;
-  if (none) { box.innerHTML = ''; peopleSig = ''; return; }
+  box.hidden = false;
   const q = peopleFind.trim().toLowerCase();
   const page = homeTab === 'msgs' ? homeMsgs().map(x => x.g) : all.filter(g => (g.kind === 'friend') === (homeTab === 'calls'));
   const data = page.map(g => ({ key: g.key, fr: g.kind === 'friend', name: ringName(g), icon: g.icon || '', c: personColor(g.key, g), l: personLine(g), on: lineOn(g.key) || lineInCall(g.key) > 0 }))
@@ -19286,9 +19303,10 @@ function peopleRender() {
   });
   if (q && !data.length) list.append(mk('p', 'pl-none', 'Nobody called \u201C' + peopleFind.trim() + '\u201D'));
   if (q) return;
-  if (!data.length) list.append(homeTab === 'groups'
+  if (!data.length && homeTab === 'calls') list.append(...homeStart());
+  else if (!data.length) list.append(homeTab === 'groups'
     ? homeEmpty('\u{1F46A}', 'No groups yet', 'Family, work, a team: everyone in one call.', 'Make a group', () => openHouseSheet())
-    : homeEmpty(homeTab === 'msgs' ? '\u{1F4AC}' : '\u{1F91D}', homeTab === 'msgs' ? 'No messages yet' : 'No friends yet', 'Add a friend to call and text them any time.', 'Add a friend', friendInvite));
+    : homeEmpty('\u{1F4AC}', 'No messages yet', 'Add a friend to call and text them any time.', 'Add a friend', friendInvite));
   else if (homeTab === 'groups') {
     const b = mk('button', 'hm-new', '+ New group');
     b.onclick = () => openHouseSheet();
@@ -19962,6 +19980,12 @@ takeFromUrl(location.href);
   if (forced && gid) {
     const g = groupsLoad().find(x => x.me === gid);
     if (g) { g.pausedAt = 0; houseSave(g); updateHouseUi(); }
+  }
+  /* From the No internet screen's Messages or Groups: that page, no call. */
+  const home = q.get('home');
+  if (home) {
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    if ($('homeBar') && !ui.views.setup.hidden) { homeSet(home); return; }
   }
   const h = houseLoad();
   if (!h || channelUp || pc || ui.views.setup.hidden) return;

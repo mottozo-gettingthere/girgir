@@ -4085,6 +4085,7 @@ body:has(#phone:not([hidden])) .toast { top: calc(env(safe-area-inset-top, 0px) 
 .hm-b svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .hm-b span { display: none; }
 /* Nobody saved yet: Invite and Join lead, so the head is only a way to help. */
+.hm-start .pl-who { width: 100%; }
 #viewSetup:not(.has-people) .hm-head { justify-content: center; }
 #viewSetup:not(.has-people) .hm-head h2, #viewSetup:not(.has-people) .hm-b.add { display: none; }
 #viewSetup:not(.has-people) .hm-b { width: auto; padding: 0 18px; border-radius: 999px; display: flex; align-items: center; gap: 8px; }
@@ -4392,4 +4393,12 @@ body.saver .cd-talk.live::before { animation: none; }
   .phone[data-st="talk"] .ph-face, .phone[data-st="out"] .ph-face { --fz: 68px; }
   .phone[data-st="talk"] .ph-faces, .phone[data-st="out"] .ph-faces { margin-bottom: 10px; }
   .phone[data-st="talk"] .ph-name, .phone[data-st="out"] .ph-name { font-size: var(--fs-24, 24px); }
+}
+
+/* A phone on its side: low cards in one row, so names stay in view. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .pl.big { height: 68px; align-items: center; }
+  .pl.big .pl-who { flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; padding: 8px 4px 8px 12px; }
+  .pl.big .pl-txt { flex: 1; width: auto; }
+  .pl.big .pl-call { position: static; margin-right: 10px; }
 }
