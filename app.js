@@ -257,6 +257,7 @@ window.girgirLeaveAsk = (keepLinked, quit) => {
 };
 
 function goBack() {
+  if (endSlideClose()) return true;
   if (timedClose()) return true;
   if (musBack()) return true;
   if (holdPickClose()) return true;
@@ -2347,90 +2348,77 @@ function paintClean() {
   const on = free ? !openMuted && live : live;
   talk.classList.toggle('live', on);
   talk.classList.toggle('free', free);
-  $('cdTalkText').textContent = free ? (on ? 'Live' : 'Muted') : (live ? 'Live' : 'Talk');
+  /* The key says what a finger does next, so nothing has to explain it. */
+  const muted = free && !on, say = muted ? 'Tap to unmute' : free ? 'Tap to stop' : live ? 'Talking' : 'Hold to talk';
+  if ($('cdTalkText').textContent !== say) $('cdTalkText').textContent = say;
+  talk.classList.toggle('muted', muted);
   cleanInfo();
-  talk.setAttribute('aria-label', (free ? (on ? 'Hands-free, live. Tap to go back to push to talk' : 'Hands-free, muted. Tap for push to talk')
-    : 'Talk: hold to talk, tap for hands-free') + '. Flick sideways, or the arrow keys, for call, text or Morse');
-  if ($('cdHint')) $('cdHint').textContent = (free ? 'Tap Talk to end hands-free' : 'Hold Talk to speak') + ({ call: ' \u{B7} flick \u{2190} for Text', chat: ' \u{B7} flick \u{2190} Morse, \u{2192} Call', morse: ' \u{B7} flick \u{2192} for Text' }[cleanMode] || '');
+  talk.setAttribute('aria-label', muted ? 'Microphone off. Tap to unmute' : free ? 'Your microphone is on. Tap to stop' : 'Talk: hold to talk, or tap to keep the microphone on');
+  paintEnd();
 }
-/* The call bar (owner, 27 December): End, Share, the middle button, Settings,
-   Talk (mirrored for left-handed people). Every key keeps one job on every
-   screen; only the middle one changes. TALK: hold to talk (after 180 ms), a
-   short tap switches hands-free on or off, a quick flick sideways goes one step
-   along Call, Text, Morse. */
+/* The call bar (owner, 27 and 28 December): the phone key, Share, the middle
+   button, Settings, Talk (mirrored for left-handed people). Every key has one
+   job on every screen: Talk talks, the middle button changes the screen, the
+   phone key goes back to the call (or hangs up, slid). */
 const LEFTY_KEY = 'girgir-lefty';
 function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); }
 paintLefty();
 (function bindClean() {
   if (!$('cleanDeck')) return;
   const talk = $('cdTalk');
-  /* Talk always talks: hold it, or tap it for hands-free. A quick flick
-     sideways goes one screen along: Call, Text, Morse. One flick is one step
-     however far the finger goes, and the ends stop (owner, 28 December: the
-     long slide was confusing). The microphone is never touched by it: any
-     movement at all, up or down too, stops the press from being a hold or a
-     tap, so half a flick cannot make a muted person live. */
-  const pop = document.createElement('div');
-  pop.id = 'cdSwipe';
-  pop.setAttribute('aria-hidden', 'true');
-  $('cdBar').append(pop);
-  let holdT = 0, holding = false, t0 = null;
-  const face = talk.querySelector('.cd-tface');
-  const swipeEnd = () => { pop.classList.remove('up'); if (face) face.style.transform = ''; };
-  const talkStep = d => { barTalkFrom = true; const to = barTalkNext(d); if (to) setCleanMode(to, 'swipe'); barTalkFrom = false; };
+  /* Talk only talks (owner, 28 December: hold, tap and swipe on one key was
+     confusing, and so was the line under the bar that explained it). The key
+     says what to do next: "Hold to talk"; held, "Talking"; a quick tap keeps
+     the microphone on, and it says "Tap to stop". A muted hands-free call says
+     "Tap to unmute", and holding talks for as long as it is held. */
+  let holdT = 0, holding = '', t0 = null, talkAt = 0;
+  const tapTalk = () => {
+    buzz(12);
+    if (mode === 'open' && openMuted) talkRelease('pointerup');
+    else setMode(mode === 'open' ? 'hold' : 'open');
+    paintClean();
+  };
   talk.addEventListener('contextmenu', e => e.preventDefault());
   talk.addEventListener('pointerdown', e => {
     if (t0 || e.button > 0) return;
     e.preventDefault();
     try { talk.setPointerCapture(e.pointerId); } catch (err) {}
-    t0 = { id: e.pointerId, at: Date.now(), x: e.clientX, y: e.clientY, off: false, swipe: false, to: '' };
-    holding = false;
+    const me = t0 = { id: e.pointerId, x: e.clientX, y: e.clientY, far: false };
+    talkAt = Date.now();
+    holding = '';
     clearTimeout(holdT);
-    if (mode === 'open') return;
-    holdT = setTimeout(() => { holding = true; talkDown(); if (feelKeys()) buzz(22); }, 180);
+    if (mode === 'open' && !openMuted) return;
+    holdT = setTimeout(() => {
+      if (t0 !== me || me.far) return;
+      holding = mode === 'open' ? 'open' : 'hold';
+      if (holding === 'open') talkRelease('pointerup'); else talkDown();
+      if (feelKeys()) buzz(22);
+      paintClean();
+    }, 180);
   });
-  const drag = e => {
-    if (!t0 || e.pointerId !== t0.id || holding) return;
-    const dx = e.clientX - t0.x, dy = e.clientY - t0.y;
-    if (!t0.off && Math.hypot(dx, dy) > 7) { t0.off = true; clearTimeout(holdT); }
-    if (!t0.off || (!t0.swipe && Math.abs(dy) > Math.abs(dx))) return;
-    if (!t0.swipe) {
-      if (Math.abs(dx) < 12) return;
-      t0.swipe = true;
-      barPaintTalk();
-      pop.classList.add('up');
-    }
-    if (face) face.style.transform = 'translateX(' + Math.max(-12, Math.min(12, dx * 0.4)) + 'px)';
-    /* Slid back to where it started: nothing changes. */
-    const to = Math.abs(dx) < 12 ? '' : barTalkNext(dx < 0 ? 1 : -1);
-    if (to !== t0.to) { t0.to = to; barPaintTalk(to); if (to) buzz(6); }
-  };
-  talk.addEventListener('pointermove', drag);
+  /* A finger that only brushes past, on its way somewhere else, is not a tap:
+     it must never switch a microphone on. */
+  const drift = e => { if (t0 && e.pointerId === t0.id && !holding && Math.hypot(e.clientX - t0.x, e.clientY - t0.y) > 24) t0.far = true; };
+  talk.addEventListener('pointermove', drift);
   const up = e => {
     if (!t0 || (e.pointerId !== undefined && e.pointerId !== t0.id)) return;
     clearTimeout(holdT);
-    /* A busy phone can skip the moves: where the finger lifted still tells a
-       swipe from a tap, so a swipe never switches the microphone on. */
-    if (e.type === 'pointerup') drag(e);
-    const q = t0;
+    if (e.type === 'pointerup') drift(e);
+    const q = t0, was = holding;
     t0 = null;
-    if (holding) { holding = false; talkRelease(e.type); if (feelKeys()) buzz([8, 60, 8]); return; }
-    if (q.swipe) {
-      swipeEnd();
-      if (e.type === 'pointerup' && q.to && (q.to !== cleanMode || !cleanScreen)) { barTalkFrom = true; setCleanMode(q.to, 'swipe'); barTalkFrom = false; }
-      barPaintTalk();
+    holding = '';
+    talkAt = Date.now();
+    if (was) {
+      if (was === 'open') { if (mode === 'open' && !openMuted) talkRelease('pointerup'); } else talkRelease(e.type);
+      if (feelKeys()) buzz([8, 60, 8]);
+      paintClean();
       return;
     }
-    if (!q.off && Date.now() - q.at < 180 && e.type === 'pointerup') {
-      buzz(12);
-      setMode(mode === 'open' ? 'hold' : 'open');
-    }
-    paintClean();
+    if (!q.far && e.type === 'pointerup') tapTalk();
   };
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => talk.addEventListener(type, up));
-  talk.addEventListener('click', e => { if (e.detail === 0) { setMode(mode === 'open' ? 'hold' : 'open'); paintClean(); } });
-  talk.addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); talkStep(d); } });
-  $('cdEnd').onclick = () => ui.hangup.click();
+  /* A keyboard or a screen reader: no finger came with it. */
+  talk.addEventListener('click', () => { if (Date.now() - talkAt > 700) tapTalk(); });
   pickBind($('cdShare'), 'share');
   pickBind($('cdSet'), 'set');
   /* A swipe up on the bar (not on its keys): every tool. The centre button's
@@ -2456,13 +2444,222 @@ paintLefty();
   });
 })();
 
+/* ----- End: back to the call, or hang up -----
+   One key, two jobs that cannot be mixed up (owner, 28 December; it replaces
+   the "Back to call" pill, which took the room of the screens). Off the call
+   screen a tap goes back to the call and nothing more. Hanging up is always a
+   slide: hold the key (or start sliding), everything behind goes out of focus
+   and the bar becomes a track; take the red phone to the far end and let go.
+   Let go sooner, or slide back, and the call goes on. On the call screen
+   itself, where there is nothing to go back to, a tap opens the same track. */
+var endUI = null;   // {el, dir, trav, x0, p, at, t, ready, held}
+var endLast = 0;    // when a finger last touched or left either key
+const END_HOLD_MS = 320, END_AT = 0.88;
+function endHome() {
+  if (typeof phone !== 'undefined' && phone && phone.min) return 'phone';
+  const morse = ui.views.live.classList.contains('morse-on');
+  if (morse || (cleanScreen && (cleanMode !== 'call' || fxOpen))) return 'call';
+  return !cleanScreen && !fullCallPref() ? 'call' : '';
+}
+function endBack() {
+  const to = endHome();
+  if (!to) return false;
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const morse = ui.views.live.classList.contains('morse-on');
+  if (to === 'call' && morse && !cleanScreen && fullCallPref()) openCallKeyer(false, true);
+  else if (to === 'call' || morse) setCleanMode('call', 'back');
+  if (to === 'phone') phoneMin(false);
+  paintEnd();
+  return true;
+}
+function paintEnd() {
+  const b = $('cdEnd');
+  if (!b) return;
+  const back = !!endHome(), face = back ? 'back' : 'end';
+  if (b.dataset.face !== face) {
+    b.dataset.face = face;
+    b.classList.toggle('back', back);
+    b.innerHTML = back
+      ? '<span class="ce-in"><svg viewBox="0 0 32 24" aria-hidden="true"><path class="ce-ch" d="M8 6l-6 6 6 6"/><path d="M15 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3-7 0-14-7-14-14 0-2 1-4 3-4z"/></svg><small></small></span>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg>';
+    b.setAttribute('aria-label', back ? 'Back to the call. To hang up, hold it and slide across' : 'Hang up. Opens a slider to confirm');
+  }
+  if (!back) return;
+  const t = typeof phone !== 'undefined' && phone && phone.on && phone.since ? phoneClock(Date.now() - phone.since) : 'Call', s = b.querySelector('small');
+  if (s.textContent !== t) s.textContent = t;
+}
+function endSlideClose() {
+  const u = endUI;
+  if (!u) return false;
+  endUI = null;
+  clearTimeout(u.t);
+  u.el.classList.add('out');
+  setTimeout(() => u.el.remove(), 180);
+  return true;
+}
+/* Left alone, it goes away and the call goes on. */
+function endRest(ms) {
+  const u = endUI;
+  if (!u) return;
+  u.held = false;
+  u.el.classList.remove('held');
+  endAt(u.x0);
+  clearTimeout(u.t);
+  u.t = setTimeout(() => { if (endUI === u) endSlideClose(); }, ms);
+}
+function endAt(x) {
+  const u = endUI;
+  if (!u) return;
+  u.p = Math.max(0, Math.min(1, (x - u.x0) * u.dir / u.trav));
+  u.el.style.setProperty('--p', u.p.toFixed(3));
+  u.el.style.setProperty('--tx', (u.p * u.trav * u.dir).toFixed(1) + 'px');
+  const ready = u.p >= END_AT;
+  if (ready !== u.ready) {
+    u.ready = ready;
+    u.el.classList.toggle('ready', ready);
+    buzz(ready ? [16, 40, 16] : 8);
+  }
+  const say = ready ? 'Let go to hang up' : 'Slide to hang up', h = u.el.querySelector('.eu-t');
+  if (h.textContent !== say) h.textContent = say;
+  const sub = ready ? 'Slide back to stay in the call' : 'Let go to stay in the call', p = u.el.querySelector('.eu-s');
+  if (p.textContent !== sub) p.textContent = sub;
+}
+function endNow() {
+  endSlideClose();
+  if (!channelUp && !(typeof ringOut !== 'undefined' && ringOut)) return;
+  buzz([20, 60, 30]);
+  glog('call', 'hung up with the slider');
+  ui.hangup.click();
+}
+/* Not at the end: the call goes on. A press that never moved leaves the track
+   up for a moment, so it can be tried again; so does a flick across that was
+   over before it could be read. */
+function endDrop(ok) {
+  const u = endUI;
+  if (!u) return;
+  if (ok && u.ready && Date.now() - u.at > 250) { endNow(); return; }
+  if (ok && !u.ready && u.p > 0.05) { endSlideClose(); return; }
+  endRest(5000);
+}
+function endSlide(x, held) {
+  if (endUI) endSlideClose();
+  if (typeof holdPickClose === 'function') holdPickClose();
+  const b = $('cdEnd'), k = b.getBoundingClientRect(), bar = $('cdBar').getBoundingClientRect();
+  /* The way across: right, or left for left-handed people. */
+  const dir = k.left + k.width / 2 < bar.left + bar.width / 2 ? 1 : -1;
+  const d = Math.max(54, Math.min(k.width, k.height)), pad = 8, h = d + pad * 2, w = Math.min(bar.width, 460);
+  const left = dir > 0 ? bar.left : bar.right - w, top = Math.min(bar.top + bar.height / 2 - h / 2, innerHeight - h - 8);
+  const el = document.createElement('div');
+  el.className = 'end-ui' + (dir < 0 ? ' rev' : '') + (held ? ' held' : '');
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', 'Hang up?');
+  el.style.cssText = '--p:0;--tx:0px;--d:' + d + 'px;--pad:' + pad + 'px;--l:' + left + 'px;--t:' + top + 'px;--w:' + w + 'px;--h:' + h + 'px';
+  const down = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg>';
+  el.innerHTML = '<div class="eu-say"><b class="eu-t" role="status">Slide to hang up</b><span class="eu-s">Let go to stay in the call</span>' +
+    '<button type="button" class="eu-stay">Stay in the call</button></div>' +
+    '<div class="eu-track"><i class="eu-fill"></i><span class="eu-goal" aria-hidden="true">' + down + '</span><span class="eu-go" aria-hidden="true"><i></i><i></i><i></i></span>' +
+    '<button type="button" class="eu-thumb" aria-label="Hang up">' + down + '</button></div>';
+  document.body.append(el);
+  endUI = { el, dir, trav: w - d - pad * 2, x0: x, p: 0, at: Date.now(), t: 0, ready: false, held: !!held };
+  const thumb = el.querySelector('.eu-thumb');
+  let id = null;
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('pointerdown', e => {
+    const u = endUI;
+    if (!u || u.el !== el || u.held || id != null || e.button > 0) return;
+    if (e.target.closest('.eu-stay')) return;
+    endLast = Date.now();
+    e.preventDefault();
+    if (!e.target.closest('.eu-thumb')) { if (!e.target.closest('.eu-track')) id = -1; return; }
+    try { thumb.setPointerCapture(e.pointerId); } catch (err) {}
+    id = e.pointerId;
+    clearTimeout(u.t);
+    u.x0 = e.clientX;
+    u.at = Date.now();
+    u.held = true;
+    el.classList.add('held');
+    buzz(8);
+  });
+  el.addEventListener('pointermove', e => { if (id === e.pointerId && endUI && endUI.el === el) endAt(e.clientX); });
+  ['pointerup', 'pointercancel'].forEach(t => el.addEventListener(t, e => {
+    /* A tap beside the track: stay. Only one that began there, so the finger
+       that opened it cannot close it. */
+    if (id === -1) { id = null; if (t === 'pointerup') endSlideClose(); return; }
+    if (id !== e.pointerId) return;
+    id = null;
+    endLast = Date.now();
+    if (!endUI || endUI.el !== el) return;
+    if (t === 'pointerup') endAt(e.clientX);
+    endDrop(t === 'pointerup');
+  }));
+  /* A keyboard or a screen reader presses it: this is the second step already.
+     A finger that lifts also clicks what is under it by then: never that. */
+  thumb.onclick = () => { if (Date.now() - endLast > 700 && endUI && endUI.el === el && !endUI.held) endNow(); };
+  el.querySelector('.eu-stay').onclick = () => { buzz(8); endSlideClose(); };
+  el.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.stopPropagation(); endSlideClose(); $('cdEnd').focus(); }
+    if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === thumb ? el.querySelector('.eu-stay') : thumb).focus(); }
+  });
+  buzz(18);
+  if (!held) endRest(6000);
+}
+(function bindEnd() {
+  const b = $('cdEnd');
+  if (!b) return;
+  let q = null;
+  const tap = keys => {
+    buzz(10);
+    if (endBack()) return;
+    const r = b.getBoundingClientRect();
+    endSlide(r.left + r.width / 2, false);
+    if (keys && endUI) { clearTimeout(endUI.t); endUI.el.querySelector('.eu-thumb').focus(); }
+  };
+  const off = () => { if (q) clearTimeout(q.t); b.classList.remove('charge'); };
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.addEventListener('pointerdown', e => {
+    if (q || e.button > 0) return;
+    e.preventDefault();
+    endLast = Date.now();
+    try { b.setPointerCapture(e.pointerId); } catch (err) {}
+    const me = q = { id: e.pointerId, x: e.clientX, y: e.clientY, off: false, t: 0 };
+    b.classList.add('charge');
+    me.t = setTimeout(() => { if (q === me && !me.off) { b.classList.remove('charge'); endSlide(me.x, true); } }, END_HOLD_MS);
+  });
+  const move = e => {
+    if (!q || e.pointerId !== q.id) return;
+    if (endUI && endUI.held) { endAt(e.clientX); return; }
+    if (q.off || endUI) return;
+    const dx = e.clientX - q.x, dy = e.clientY - q.y;
+    if (Math.hypot(dx, dy) < 14) return;
+    off();
+    /* Sliding at once, without the hold, starts it too. Any other way: nothing. */
+    if (Math.abs(dx) > Math.abs(dy) && (dx > 0) !== document.body.classList.contains('lefty')) { endSlide(q.x, true); endAt(e.clientX); }
+    else q.off = true;
+  };
+  b.addEventListener('pointermove', move);
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, e => {
+    if (!q || e.pointerId !== q.id) return;
+    if (t === 'pointerup') move(e);
+    off();
+    const was = q;
+    q = null;
+    endLast = Date.now();
+    if (endUI && endUI.held) { endDrop(t === 'pointerup'); return; }
+    if (!was.off && t === 'pointerup') tap(false);
+  }));
+  /* A keyboard or a screen reader: no finger came with it. */
+  b.addEventListener('click', () => { if (Date.now() - endLast > 700) tap(true); });
+  document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) endSlideClose(); });
+  paintEnd();
+})();
+
 /* ----- The call screen's modes -----
    Each mode shows one of Pulse's panes on the calm screen, in its own
    colour: Call (the voice picture), Text, Games, Music; Morse opens the
-   Morse screen, keyed on its own key. The middle button has Call, Games and
-   Music (arcOpen); a swipe on Talk has Call, Text and Morse. On the middle
-   button a swipe left or right is the next one, down is the effects (in
-   Call) or back to Call. "Follow what I do" (Settings, on by default) lets
+   Morse screen, keyed on its own key. The middle button has them all
+   (arcOpen); on it a swipe left or right is the next one, down is the effects
+   (in Call) or back to Call. "Follow what I do" (Settings, on by default) lets
    messages, games and notes move the screen by themselves. */
 var CMODES = [
   /* The interpreter is out until it comes back through Jisr (owner, 27 December). Its pane stays hidden:
@@ -2486,16 +2683,15 @@ function paintMode() {
   const face = tools ? 'tools' : fx ? 'fx' : m.id;
   bar.style.setProperty('--mc', fx ? 'var(--orange)' : m.c);
   bar.dataset.look = barReel() ? 'reel' : 'cards';
-  if (BAR_TALK.includes(m.id)) barTalkLast = m.id;
   if (lbl) lbl.textContent = tools ? 'Tools' : fx ? 'Effects' : m.name;
   if (ic && ic.dataset.id !== face) {
     ic.innerHTML = barSvg(face);
     if (ic.dataset.id) barAnim(ic.parentNode, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 240, { easing: 'cubic-bezier(.3, 1.45, .5, 1)' });
     ic.dataset.id = face;
   }
-  nav.setAttribute('aria-label', (tools ? 'All the tools' : 'Screen: ' + m.name) + '. Opens Call, Games and Music');
-  barPaintTalk();
+  nav.setAttribute('aria-label', (tools ? 'All the tools' : 'Screen: ' + m.name) + '. Opens Text, Games, Call, Music and Morse');
   ui.views.live.dataset.cmode = m.id;
+  paintEnd();
   if (cleanScreen) paintClean();
 }
 function setCleanMode(id, why) {
@@ -2577,10 +2773,8 @@ function arcClose() {
 /* ----- The middle button's picker (owner, 27 December) -----
    Two looks, one choice in Settings: a hand of cards (the bar in the mode's
    own colour) or a reel (a dark bar with a thin light line). Hold and slide,
-   then let go; or tap, then tap one. Text and Morse are not here: they are a
-   swipe on Talk. */
-var BAR_CENTRE = ['call', 'games', 'music'], BAR_TALK = ['call', 'chat', 'morse'];
-var barTalkLast = 'call';
+   then let go; or tap, then tap one. Every screen is here, Call in the middle. */
+var BAR_CENTRE = ['chat', 'games', 'call', 'music', 'morse'];
 var BAR_ICONS = {
   call: '<path d="M6 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3C10 21 3 14 3 7c0-2 1-4 3-4z"/>',
   chat: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
@@ -2611,15 +2805,18 @@ function arcOpen(touch) {
   wrap.setAttribute('role', 'listbox');
   wrap.setAttribute('aria-label', 'Screens');
   wrap.style.setProperty('--bt', bar.top + 'px');
-  const R = Math.min(172 * Math.min(1, innerWidth / 400), Math.max(96, cy - 44));
+  /* A flat hand that fits between the edges, however narrow the phone. */
+  const step = Math.min(reel ? 0 : 74, (Math.min(innerWidth, 480) - 112) / (n - 1)), half = step * (n - 1) / 2 + 50;
+  const hx = Math.max(half + 2, Math.min(innerWidth - half - 2, cx)), hy = Math.max(92, cy - 132);
+  if (!reel) wrap.style.setProperty('--cw', Math.min(72, step + 10) + 'px');
   let off = Math.max(0, BAR_CENTRE.indexOf(cleanMode)), hot = -1;
   const place = i => {
     if (!reel) {
-      const a = (-26 + 52 / (n - 1) * i) * Math.PI / 180;
-      return { x: cx + Math.sin(a) * R, y: cy + 18 - Math.cos(a) * R, r: a * 180 / Math.PI * 0.75, k: 1 };
+      const d = i - (n - 1) / 2;
+      return { x: hx + d * step, y: hy + d * d * 5, r: d * 6, k: 1, o: 1 };
     }
     const t = (i - off) * 0.56, k = Math.max(0, Math.cos(t));
-    return { x: cx + Math.sin(t) * (Math.min(bar.width, 412) / 2 - 24), y: Math.max(48, cy - 122) + (1 - Math.cos(t)) * 36, r: 0, k: 0.45 + 0.6 * k };
+    return { x: cx + Math.sin(t) * (Math.min(bar.width, 412) / 2 - 24), y: Math.max(48, cy - 122) + (1 - Math.cos(t)) * 36, r: 0, k: 0.45 + 0.6 * k, o: k < 0.1 ? 0 : 1 };
   };
   const at = p => 'translate(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px) rotate(' + p.r.toFixed(1) + 'deg) scale(' + p.k.toFixed(2) + ')';
   const els = list.map((m, i) => {
@@ -2633,6 +2830,7 @@ function arcOpen(touch) {
     b.innerHTML = '<span class="bp-in">' + barSvg(m.id) + '<b></b></span>';
     b.querySelector('b').textContent = m.name;
     b.style.transform = at(place(i));
+    b.style.visibility = place(i).o ? '' : 'hidden';
     b.addEventListener('focus', () => { if (reel) turn(i); setHot(i); });
     b.addEventListener('click', e => { if (e.detail === 0) hide(i); });
     wrap.append(b);
@@ -2650,7 +2848,7 @@ function arcOpen(touch) {
   const turn = v => {
     inn.forEach(a => a && a.cancel());
     off = Math.max(0, Math.min(n - 1, v));
-    els.forEach((b, i) => { b.style.transform = at(place(i)); });
+    els.forEach((b, i) => { b.style.transform = at(place(i)); b.style.visibility = place(i).o ? '' : 'hidden'; });
     return Math.round(off);
   };
   /* Close with a little life; the sheet stays for that moment so the lifting
@@ -2710,9 +2908,9 @@ function arcOpen(touch) {
     else { setClean(true); setCleanMode(cleanMode === 'morse' ? 'morse' : 'call', 'picked'); }
   };
   /* Above the cards, or beside them where the screen is short. */
-  const top = (reel ? place(Math.round(off)).y - 48 : cy + 18 - R - 92) - 34;
+  const top = (reel ? place(Math.round(off)).y - 48 : hy - 88) - 34;
   if (top > 34) all.style.cssText = 'left:' + cx + 'px;top:' + top + 'px';
-  else all.style.cssText = 'left:' + Math.max(74, cx - R - 96) + 'px;top:' + Math.max(40, cy - R + 20) + 'px';
+  else all.style.cssText = 'left:' + Math.max(74, (reel ? cx - 190 : hx - half) - 76) + 'px;top:' + Math.max(40, hy) + 'px';
   wrap.append(all);
   document.body.append(wrap);
   holdPanel = wrap;
@@ -2729,26 +2927,12 @@ function markUp() { const w = document.querySelector('.mode-arc'); if (w) w.data
 /* The new screen opens out of the key that called it. */
 function modeEnter(id) {
   const el = id === 'morse' ? ui.callKeyer : document.querySelector('#stage .st-pane:not([hidden])');
-  const key = $(BAR_CENTRE.includes(id) && id !== 'call' ? 'cdNav' : barTalkFrom ? 'cdTalk' : 'cdNav');
+  const key = $('cdNav');
   if (!el || !key) return;
   if (barReel()) { barAnim(el, [{ transform: 'translateY(22px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260); return; }
   const a = el.getBoundingClientRect(), k = key.getBoundingClientRect();
   const p = (k.left + k.width / 2 - a.left).toFixed(0) + 'px ' + (k.top + k.height / 2 - a.top).toFixed(0) + 'px';
   barAnim(el, [{ clipPath: 'circle(24px at ' + p + ')' }, { clipPath: 'circle(' + Math.round(Math.hypot(a.width, a.height) + 160) + 'px at ' + p + ')' }], 380);
-}
-var barTalkFrom = false;
-function barPaintTalk(aim) {
-  const now = aim || cleanMode;
-  const pop = $('cdSwipe');
-  if (pop && !pop.firstChild) pop.innerHTML = BAR_TALK.map(id => { const m = CMODES.find(x => x.id === id); return '<span data-id="' + id + '" style="--c:' + m.c + '">' + barSvg(id) + '<b>' + m.name + '</b></span>'; }).join('');
-  document.querySelectorAll('#cdTalk .cd-pips i').forEach((e, i) => e.classList.toggle('on', cleanScreen && BAR_TALK[i] === cleanMode));
-  document.querySelectorAll('#cdSwipe span').forEach(e => e.classList.toggle('on', e.dataset.id === now));
-}
-/* The screen one step along from here, or '' at either end. From Games or
-   Music any flick goes back to the last of the three. */
-function barTalkNext(d) {
-  const i = cleanScreen ? BAR_TALK.indexOf(cleanMode) : -1;
-  return i < 0 ? barTalkLast : BAR_TALK[i + d] || '';
 }
 /* ----- Share and Settings: one picker each (owner, 27 December) -----
    Press the key and a card of big tiles opens right above it. Lift and tap a
@@ -4641,13 +4825,13 @@ function tourList() {
     ['#talkBtn', 'Hold to talk', 'Hold the big button while you speak, and let go when you are done. They hear a short beep when you finish.'],
     ['#modeDial', 'PTT or hands-free', 'Tap the dial to turn it. PTT: talk while you hold the big button. Hands-free: always on (tap to mute), best with earphones.'],
     ['#pingBtn', 'Ping 🔔', 'Tap to get their attention. Hold for an urgent ping (a ring fills round it). Hold 5 seconds, or tap 10 times, for the alarm. ♫ turns it into an instrument.'],
-    ['#cdTalk', 'Talk', 'Hold it to speak. Tap it for hands-free. Swipe it sideways for Call, Text or Morse.'],
-    ['#cdNav', 'The middle button', 'Hold it, slide to Call, Games or Music, and let go.'],
+    ['#cdTalk', 'Talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
+    ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Games, Call, Music or Morse.'],
     ['#btnSound', 'Sound', 'Turn your microphone or the speaker off, set the levels, earpiece or loudspeaker.'],
     ['#btnAdd', 'Share', 'Bring someone into this call, or send a photo, video or your location.'],
     ['#btnRelink', 'Relink', relinkText],
     ['#btnBarSettings', 'Settings', 'Your name, the ping sound, vibration and the floating talk button.'],
-    ['#btnHangup', 'End', 'Leaves the call. That is the tour: How to can show it again.']
+    ['#cdEnd', 'The phone key', 'A tap goes back to the call. To hang up, hold it and slide across to the red ring. That is the tour: How to can show it again.']
   ].map(([sel, title, text]) => ({ el: document.querySelector(sel), title, text }))
    .filter(s => s.el && !s.el.hidden && s.el.offsetParent !== null);
 }
@@ -5619,6 +5803,28 @@ function callFit() {
 if (window.ResizeObserver && ui.views && ui.views.live) {
   let fitRaf = 0;
   new ResizeObserver(() => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(callFit); }).observe(ui.views.live);
+}
+/* The Morse screen stands still like the others (owner, 28 December): the key
+   and its letters are sized to the room there is, so nothing is left to
+   scroll. Where the key has a column of its own the styles already fit it. */
+function morseFit() {
+  const v = ui.views && ui.views.live, k = ui.callKeyer;
+  if (!v || !k || v.hidden || k.hidden || !v.classList.contains('clean')) return;
+  k.style.zoom = '';
+  v.scrollTop = 0;
+  if (getComputedStyle(v).display === 'grid') return;
+  const base = parseFloat(getComputedStyle(k).zoom) || 1;
+  let z = 1;
+  for (let i = 0; i < 3; i++) {
+    const over = v.scrollHeight - v.clientHeight, h = k.getBoundingClientRect().height;
+    if (over <= 0 || !h) break;
+    z = Math.max(0.55, z * (h - over - 1) / h);
+    k.style.zoom = String(Math.floor(base * z * 100) / 100);
+  }
+}
+if (window.ResizeObserver && ui.views && ui.views.live) {
+  let morseRaf = 0;
+  new ResizeObserver(() => { cancelAnimationFrame(morseRaf); morseRaf = requestAnimationFrame(morseFit); }).observe(ui.views.live);
 }
 /* A list of saved things shows its first few (the one in use first) and
    "+N more" to open the rest (0.99 / 0.46). */
@@ -7575,7 +7781,8 @@ function openCallKeyer(on, switching) {
   updateCallPhrase();
   if (on) {
     audio();
-    ui.callPhrase.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    if (!cleanScreen) ui.callPhrase.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    requestAnimationFrame(morseFit);
   }
 }
 
@@ -7647,14 +7854,14 @@ const CALL_HELP = [
   ['\u{1F3B9}', 'Ping instruments', 'The round button beside the talk button turns Ping into piano, drums and more, live on every phone. Tap it for the list, or hold and slide to pick. Tap higher for higher notes; hold a note and piano, guitar and trumpet keep sounding, drums, marimba, claps and cowbell roll.'],
   ['\u{1F3B6}', 'Songs together', 'In the instrument list: Play a song together. Each phone plays its own notes, or everyone sings along.'],
   ['\u23FA', 'REC', 'Above the dial: a voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
-  ['\u{1F0CF}', 'The middle button', 'Hold it, slide to Call, Games or Music, and let go. All tools is there too.'],
-  ['\u{1F449}', 'Swipe Talk', 'Sideways: Call, Text or Morse. Morse has its own key; Talk always talks.'],
+  ['\u{1F0CF}', 'The middle button', 'Tap it and pick a screen: Text, Games, Call, Music or Morse.'],
+  ['\u{1F399}\uFE0F', 'Hold to talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
   ['\u{1F44F}', 'Reactions', 'Hold someone\u2019s circle to send them a \u2764\uFE0F, \u2B50, \u{1F44F}, \u{1F64C} or \u{1F44D}. Hold the group\u2019s name at the top to send one to everyone. Works in every mode.'],
   ['\u21BB', 'Replay', 'The \u21BB on someone\u2019s circle plays their last message again (a red dot while it is new); on your own circle, yours, voice and all.'],
   ['\u{1F50A}', 'Sound', 'Microphone and speaker on or off, levels, tests, and where it plays.'],
   ['\u{1F504}', 'Relink', 'Top right: a QR code or link that brings someone back.'],
   ['\u{1F465}', 'Share', 'Invite someone, or send a photo, video or your location.'],
-  ['\u{1F4DE}', 'End', 'Leave the call.']
+  ['\u{1F4DE}', 'The phone key', 'Tap: back to the call. Hang up: hold it, slide across, let go.']
 ];
 let callHelpEl = null;
 function openCallHelp(on) {

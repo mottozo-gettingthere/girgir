@@ -420,7 +420,7 @@ Rules between them:
     stops a link-up cancelled in its first moments.
   - **Phone screens** (`phoneSet(out|in|talk|end)`, `phonePaint`, `#phone`,
     z-index 38, under cards and sheets): More = the old call screen with the
-    dial and tools (`phoneMin`), "Back to call" returns. Settings → Start
+    dial and tools (`phoneMin`), the bar's phone key returns. Settings → Start
     calls with all the tools skips it for calls that were not rung.
   - **Contacts** (`peopleRender`, `personCard`, `#people`) replace the circles,
     group rows and inbox; Add (`addOpen`) and More (`moreOpen`: How to, Morse,
@@ -508,13 +508,12 @@ Rules between them:
   `dialPick`, `arcAim`, `MODE_ICONS`, `notchKeys` and `.cd-marks` are out of
   date. From the playground `prototypes/bar/`.
   - Keys: End, Share, middle, Settings, Talk. **Every key keeps one job on every
-    screen; only the middle one changes** (owner). Middle (`BAR_CENTRE`): Call,
-    Games, Music: hold and slide, or tap then tap (`arcOpen`, `.bar-pick`, a
+    screen; only the middle one changes** (owner). Middle (`BAR_CENTRE`): Text,
+    Games, Call, Music, Morse: hold and slide, or tap then tap (`arcOpen`, `.bar-pick`, a
     `holdPanel`); "All tools" is above the cards. Swipe left or right = next,
     down = effects in Call.
-  - **Talk** (`BAR_TALK`): hold = talk, tap = hands-free, a swipe before 180 ms =
-    Call, Text, Morse (now `barTalkNext`, one step a flick, `#cdSwipe`). Once talking, a
-    slide never switches. Morse is keyed on its own key, never on Talk.
+  - **Talk** only talks, and the phone key goes back or hangs up: see "One job a
+    key" below. Morse is keyed on its own key, never on Talk.
   - Two looks: bold colour + hand of cards (default), or Settings, Tools, "Call
     bar as a reel" (`#togBarReel`, `girgir-bar-reel`): dark bar, light line, reel.
     `--mc` on `#cdBar` is the mode's colour. All its CSS is one block at the end
@@ -591,12 +590,37 @@ Rules between them:
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.
+- **One job a key (owner, 28 December, from a recording on the S23; both pages;
+  not released).** The owner found Talk (hold + tap + flick) confusing, wanted
+  no line of text explaining it, wanted "Back to call" off the screens, and the
+  Morse page to stop sliding.
+  - **Phone key** (`#cdEnd`, section "End: back to the call, or hang up"): off
+    the call screen a tap goes back (`endBack`; mint, with the call's time;
+    `endHome` says where to). Hanging up is always a slide: hold 320 ms, or
+    slide at once, and the bar becomes a track over a blurred screen
+    (`endSlide`, `.end-ui`); let go at the far end = End, sooner or slid back =
+    the call goes on; a flick over in under 250 ms never hangs up. At the call
+    already (no phone screen), a tap opens the same track. Mirrored left-handed.
+    The `#phoneBack` pill is gone. The phone screen's own red End is one tap.
+    Trap met: a finger that lifts also *clicks* what is under it by then (the
+    red phone): `endLast` ignores clicks within 700 ms of a touch.
+  - **Talk** only talks and says what to do on itself: "Hold to talk",
+    "Talking", tapped "Tap to stop" (hands-free), muted "Tap to unmute" (a hold
+    talks for as long as it is held, then mutes again). A finger brushing past
+    over 24 px is not a tap. No flick, no pips, no `#cdHint` line: **no
+    instruction text under the bar** (owner).
+  - **Every screen is on the middle button**, Call in the middle; the cards
+    narrow to fit (`--cw`).
+  - **No call screen scrolls** (`#viewLive.clean` hides overflow); `morseFit`
+    shrinks the key if it does not fit. The tuning cards scroll inside.
+  - Tested in Chrome on both pages, eight sizes and with the phone's larger text
+    (touch, keyboard, left-handed), a real two-phone call (heard only when held
+    or on; half a slide keeps it; a full one ends it on both), iPhone Safari in
+    the simulator. Not on a real phone. On a wide foldable (720 x 860) the bar
+    sits 1 px higher on Morse.
 - **Table games and a calmer Talk (owner, 28 December; released in 1.16 /
   0.63).**
-  - **Talk:** a flick sideways = one step along Call, Text, Morse, however far
-    the finger goes; the ends stop (`barTalkNext`). Any movement cancels both
-    the hold and the tap, so a flick never opens, mutes or unmutes the
-    microphone; once talking, sliding does nothing.
+  - Talk's flick (1.16) is gone: see "One job a key".
   - **What's my word?** (2-8), **Ludo** (2-4) and **Carioca** (2-4), all in
     `vendor/tablegames.js` (both pages, loaded with Games); `app.js` only
     lends it sounds, the box and the link (`tableLoad`, `tablePick`). One
