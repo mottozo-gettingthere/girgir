@@ -150,6 +150,27 @@ public class CallLink {
         if (l != null && l.incoming && !l.on && (id == null || id.equals(l.id))) l.finish(cause);
     }
 
+    /** During a rung call Android's calling system owns the sound's way out
+        too: the Speaker key and Raise to ear tell it, or it may put its own
+        choice back. */
+    @SuppressWarnings("deprecation")
+    static void route(String kind) {
+        CallLinkService.Line l = CallLinkService.line;
+        if (l == null || !l.on) return;
+        int to = "speaker".equals(kind) ? android.telecom.CallAudioState.ROUTE_SPEAKER
+            : "earpiece".equals(kind) ? android.telecom.CallAudioState.ROUTE_EARPIECE
+            : "bluetooth".equals(kind) ? android.telecom.CallAudioState.ROUTE_BLUETOOTH
+            : "wired".equals(kind) || "usb".equals(kind) ? android.telecom.CallAudioState.ROUTE_WIRED_HEADSET : 0;
+        try { if (to != 0) l.setAudioRoute(to); } catch (Exception ignored) { }
+    }
+
+    /** The phone is in ringing mode because of GirGir's own call: it rings, or
+        was answered moments ago (Android takes a while to leave that mode). */
+    static boolean ownRing() {
+        CallLinkService.Line l = CallLinkService.line;
+        return l != null && l.incoming && (!l.on || android.os.SystemClock.elapsedRealtime() - l.onAt < 6000);
+    }
+
     /** After a phone call that held GirGir: back on. */
     static void resume() {
         CallLinkService.Line l = CallLinkService.line;

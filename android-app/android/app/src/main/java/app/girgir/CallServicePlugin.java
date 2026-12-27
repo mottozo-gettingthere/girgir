@@ -52,6 +52,9 @@ public class CallServicePlugin extends Plugin {
         boolean busy = m == AudioManager.MODE_RINGTONE || m == AudioManager.MODE_IN_CALL
             || (Build.VERSION.SDK_INT >= 30 && m == AudioManager.MODE_CALL_SCREENING)
             || (Build.VERSION.SDK_INT >= 33 && m == AudioManager.MODE_CALL_REDIRECT);
+        /* GirGir's own ring is not a phone call: taking it for one paused every
+           answered call for a moment and showed "Back on GirGir". */
+        if (m == AudioManager.MODE_RINGTONE && CallLink.ownRing()) busy = false;
         if (busy == phoneBusy) return;
         phoneBusy = busy;
         /* A phone call that put a rung GirGir call on hold is over. */

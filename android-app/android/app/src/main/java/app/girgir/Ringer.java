@@ -173,11 +173,14 @@ public class Ringer {
             .setSound(toneUri(c, tone), AudioManager.STREAM_RING)   // before Android 8 (no channels)
             .setVibrate(toneFeel(tone))
             .setStyle(NotificationCompat.CallStyle.forIncomingCall(caller, decline, answer));
+        /* Always with the full-screen intent: Android refuses a call
+           notification without one, and that crashed GirGir when the volume
+           key silenced a ring. */
+        b.setFullScreenIntent(fullPi, true);
         if (silent) b.setSilent(true).setOnlyAlertOnce(true);
-        else b.setFullScreenIntent(fullPi, true);
         Notification n = b.build();
         if (!silent) n.flags |= Notification.FLAG_INSISTENT;
-        try { nm.notify(RING_NOTE, n); } catch (SecurityException e) { return false; /* notifications not allowed */ }
+        try { nm.notify(RING_NOTE, n); } catch (SecurityException | IllegalArgumentException e) { return false; /* notifications not allowed */ }
         return true;
     }
 
@@ -263,6 +266,15 @@ public class Ringer {
             .setContentIntent(pi)
             .setAutoCancel(true);
         try { nm.notify(MISSED_NOTE, b.build()); } catch (SecurityException e) { /* not allowed */ }
+    }
+
+    /** Answered (Accept on the pop-up opens GirGir directly, so nothing else
+        stops the ring), or GirGir itself took the call or ended it. */
+    static void taken(Context c, String id) {
+        String cur = prefs(c).getString("ring_id", null);
+        if (cur == null || (id != null && !id.equals(cur))) return;
+        stop(c);
+        CallLink.answered(c);
     }
 
     static void answer(Context c, String tag, String id, String at) {

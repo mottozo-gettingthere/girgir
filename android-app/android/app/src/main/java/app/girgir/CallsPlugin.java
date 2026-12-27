@@ -56,6 +56,8 @@ public class CallsPlugin extends Plugin {
 
     @PluginMethod
     public void active(PluginCall call) {
+        /* Answered in GirGir itself while the pop-up still rang. */
+        Ringer.taken(getContext(), null);
         CallLink.active(getContext());
         call.resolve();
     }

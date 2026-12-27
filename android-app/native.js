@@ -466,10 +466,7 @@
       '<div class="ptt-key" id="linksRow"><span class="sw-text"><b>\u{1F517} Open invites in GirGir</b>' +
       '<span>Invite links open straight in the app, not the browser. Android: Add link, tick it, Add.</span>' +
       '<i id="linksNote"></i></span>' +
-      '<button class="btn small" id="btnLinks">Set</button></div>' +
-      '<button class="sw" id="togBeta" aria-pressed="false"><span class="sw-text">' +
-      '<b>\u{1F9EA} Beta updates</b><span>Get new GirGir builds before everyone else, to try them early. They may have bugs. Off: only stable updates.</span>' +
-      '<i id="betaNote"></i></span><span class="sw-knob" aria-hidden="true"></span></button>';
+      '<button class="btn small" id="btnLinks">Set</button></div>';
     const anchor = card.querySelector('#togBg');
     if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling); else card.appendChild(box);
     const tog = box.querySelector('#togBubble'), bubbleNote = box.querySelector('#bubbleNote');
@@ -552,19 +549,6 @@
       document.addEventListener('visibilitychange', () => { if (!document.hidden) paintLinks(); });
       paintLinks();
     }
-    const bt = box.querySelector('#togBeta'), btNote = box.querySelector('#betaNote');
-    if (bt) {
-      const paintBeta = () => { bt.setAttribute('aria-pressed', String(betaOn())); btNote.textContent = betaOn() ? 'On: beta builds are offered too' : ''; };
-      paintBeta();
-      bt.onclick = () => {
-        store.set(BETA_KEY, betaOn() ? '0' : '1');
-        paintBeta();
-        /* Look now, not in 30 minutes. */
-        store.drop(CHECKED_KEY);
-        if (!betaOn()) { const r = readyUpdate(); if (r && r.beta) { store.drop(READY_KEY); hideBar(); } }
-        checkUpdate();
-      };
-    }
     const nv = box.querySelector('#togNativeVoice'), nvNote = box.querySelector('#nativeVoiceNote');
     const V = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Voice;
     if (nv && V && V.available) {
@@ -587,7 +571,7 @@
   syncBubble();
   if (android) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pttSettings);
-    else setTimeout(pttSettings, 0); /* after the whole file: the Beta switch uses the updater below */
+    else setTimeout(pttSettings, 0); /* after the whole file */
   }
 
   /* The wake-up to ring (Firebase, through the Worker). This phone's
@@ -686,12 +670,7 @@
      which asks to confirm (and the first time, to allow Girgir to install
      its updates). Android keeps the name and settings. */
   const LATEST = 'https://api.github.com/repos/mottozo-gettingthere/girgir/releases/latest';
-  /* Beta updates (Settings, off by default): also builds of the working
-     branch, published as GitHub pre-releases (which /releases/latest skips,
-     so phones without Beta never see them). The newest build wins; build
-     numbers keep rising, so the next stable release updates a beta too. */
-  const RELEASES = 'https://api.github.com/repos/mottozo-gettingthere/girgir/releases?per_page=15';
-  const BETA_KEY = 'girgir-beta';
+  /* One version for everyone (owner, 27 December): no separate betas. */
   const CHECK_EVERY_MS = 30 * 60 * 1000;
   const RECHECK_BEFORE_INSTALL_MS = 10 * 60 * 1000;
   const CHECKED_KEY = 'girgir-update-checked';
@@ -746,7 +725,7 @@
     let later = false;
     try { later = sessionStorage.getItem(LATER_KEY) === '1'; } catch (e) {}
     if (!r || up || later) { hideBar(); return; }
-    showBar('Update to ' + (r.beta ? 'beta ' : '') + 'build ' + (r.code > 100 ? r.code - 100 : r.name || 'new'), installUpdate);
+    showBar('Update to build ' + (r.code > 100 ? r.code - 100 : r.name || 'new'), installUpdate);
   }
 
   async function installUpdate() {
@@ -808,23 +787,9 @@
     note(lastCheckOk ? '\u2713 Latest' : 'Could not check', !lastCheckOk);
   });
 
-  const betaOn = () => store.get(BETA_KEY) === '1';
   async function pickRelease() {
-    const head = { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' };
-    if (!betaOn()) {
-      const res = await fetch(LATEST, head);
-      return res.ok ? res.json() : null;
-    }
-    const res = await fetch(RELEASES, head);
-    if (!res.ok) return null;
-    let best = null, bestN = -1;
-    for (const x of await res.json()) {
-      if (!x || x.draft) continue;
-      const m = /^android-(.+)-(\d+)$/.exec(String(x.tag_name || ''));
-      if (!m || !(x.assets || []).some(a => a && a.name === 'Girgir.apk')) continue;
-      if (Number(m[2]) > bestN) { best = x; bestN = Number(m[2]); }
-    }
-    return best;
+    const res = await fetch(LATEST, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+    return res.ok ? res.json() : null;
   }
 
   async function checkUpdate() {
@@ -848,7 +813,7 @@
       const ready = readyUpdate();
       if (!ready || ready.code < code) {
         const got = await call('Updater', 'download', { url: String(asset.browser_download_url) });
-        store.set(READY_KEY, JSON.stringify({ code: Number(got.versionCode) || code, name: m[1], beta: !!rel.prerelease }));
+        store.set(READY_KEY, JSON.stringify({ code: Number(got.versionCode) || code, name: m[1] }));
       }
       lastCheckOk = true;
     } catch (e) {

@@ -72,7 +72,9 @@ the Mac; they note a finding in their PR for a Mac session to file.
     chips already do). Circles and pills that are meant to be round stay
     round. Radii elsewhere sit on a 2px grid, font sizes on the `--fs-9`
     to `--fs-30` scale, accents on the colour tokens (`--mint`, `--violet`,
-    `--amber`, `--orange`, `--rose`, `--sky`, `--sun`, `--deep`).
+    `--amber`, `--orange`, `--rose`, `--sky`, `--sun`, `--deep`, `--white`, `--black`, plus the surface and text tokens `--bg`, `--panel`,
+    `--panel-2`, `--line`, `--fg`, `--muted`, `--dim`). New colours that are
+    within a few RGB steps of one of these use the token, not a new hex.)
 - Testing is with family for now; monetizing comes later (Play Store,
   TestFlight, a private repository). Keep the app ID `app.girgir` unless
   they decide otherwise before the Play Store.
@@ -128,6 +130,14 @@ Rules between them:
 
 ## Now (3 December 2026): read this first
 
+- **One version for everyone (owner, 27 December: "just make one possible
+  version to be installed, and we all test it together"; still in
+  development).** No betas and no separate stable version: a release goes to
+  main, the website and every phone get the same build. The Beta switch in
+  Settings and the beta steps in `android.yml` are gone, and a push to
+  `ccr-32eee641-m96r46` no longer builds anything. Older notes below about
+  betas are history. Still push only when the owner says so.
+
 - **Released: 1.07 / 0.54, build 117** (`android-1.07-5g0.54-117`, main
   763add8, 3 December 2026); the website is on No internet 1.07 / Internet
   0.54. **Most of 1.07 had never run on a phone** — it carried the whole of
@@ -141,7 +151,7 @@ Rules between them:
   Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
   run the name-clash check (Lessons), merge into main with `--no-ff`, push,
   then check `/releases/latest` and the live `version.json` files. Next
-  version: 1.13 / 0.60. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
+  version: 1.14 / 0.61. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
   gets the lower build number and beta phones move on to the release.
   The local working branch can lack a merge commit made on GitHub: fetch,
   then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
@@ -350,6 +360,154 @@ Rules between them:
     To check on phones: the wake-up's notification ("Message from Bob")
     and tapping it, the keyboard with the thread, sweeping with many
     friends.
+- **Usability pass (24 December; branch `ui/anti-slop-cleanup`, not
+  released).** Checked in Chrome (two linked phones, 411 / 360 / 320), iPhone
+  Safari and Android Chrome in the simulators, not in the apps.
+  - A new group's card sends the invite itself (`groupReadyAsk`, 30 s, goes
+    when someone links); alone in a call the status says "Waiting for someone
+    to join" (`cleanInfo`, `linkedTold`).
+  - The start screen puts people first: with a notice up, the Offline strip
+    and the version line hide (unless an update waits), and the install
+    notice is one row; the beginner's line hides once there are friends or
+    groups. In a browser the lists had been squeezed to 0-56 px.
+  - Text: `--dim` and `--muted` are lighter for contrast; names, TALK and the
+    start tools are 12 px, Settings tabs 11; header buttons 40 px.
+  - The Android tools on the Mac are in
+    `/opt/homebrew/share/android-commandlinetools` (emulator `Phone`), no
+    longer `~/Library/Android/sdk`. Test each build on a new localhost port:
+    the service worker keeps serving the old files on the same one.
+- **Calls that ring, contacts, phone screens (owner, 24 December: "direct
+  calls are not working ... contacts list ... normal call screens ...
+  communication first, everything else is spices"; Internet page; not
+  released; tested in Chrome with the real Worker run locally, the apps and
+  iPhone not yet).**
+  - **Why calls failed:** a ring address (`wk`) was learnt only from a live
+    `here` in the friend link, and End's `bye` replaced the stored one, so two
+    phones never open together never learnt it: `callFriend` then just waited.
+    Also the caller stayed in push-to-talk (silent), gave up at 30 s while a
+    closed app was still opening, and hanging up left the other phone waiting.
+  - **The line** (`lineSync`, `lineOpen`, `lineSend`, `lineNote`, `lineLearn`):
+    on screen, a socket per friend / group used last (14) in its room, under
+    its own id (`lineBox`, never the member id: that would replace the call's
+    socket). Every note carries the card (name, `mid`, `wk`, `ft`, `dm`,
+    `miss`), and the room keeps the last. It also rings phones with GirGir
+    open that have no Firebase (website, iPhone), answers `ringing` /
+    `answer` / `no` / `gone`, and shows who is on GirGir. In the app it closes
+    off screen (Firebase rings). `ringSeen` (`girgir5g-rings`) makes a ring
+    told twice count once. No Worker change needed.
+  - `takeWake(g, m)` handles rings from both ways. Rung calls are hands-free
+    on both sides (`callGoFree`, restored after), end for both on End
+    (`phoneRung`), and a late answer gets 20 s more (`RING_LATE_MS`). `hostRun`
+    stops a link-up cancelled in its first moments.
+  - **Phone screens** (`phoneSet(out|in|talk|end)`, `phonePaint`, `#phone`,
+    z-index 38, under cards and sheets): More = the old call screen with the
+    dial and tools (`phoneMin`), "Back to call" returns. Settings → Start
+    calls with all the tools skips it for calls that were not rung.
+  - **Contacts** (`peopleRender`, `personCard`, `#people`) replace the circles,
+    group rows and inbox; Add (`addOpen`) and More (`moreOpen`: How to, Morse,
+    new phone, offline install) are in the bottom keys. A friend invite no
+    longer leaves you waiting in a call; accepting it rings the inviter.
+  - Clashes met: the CSS classes `.talk` and `.grp` are taken.
+- **Call quality, items 1-4 (owner, 24 December: "start on 1 to 4"; Internet
+  page and the Android app; not released; tested in Chrome only).**
+  - **Relinking never worked after a network change:** `gatheringDone` /
+    `gathered` read 'complete' left over from the first link-up and sent an
+    offer with no addresses. `addressesIn(p)` also wants a candidate in the
+    description (both pages). `netSeen` (from `showNet`) / `online` →
+    `netMoved` → `houseMoved` (fresh room socket) → `houseReroute` (ICE
+    restart on the same call, notes `move` / `reoffer` / `reanswer` with
+    `gen`). With no word of a change (iPhone), a broken link checks its
+    socket (`houseProbe`). Measured: about 1 s, before: silent for 40 s+.
+  - **Quality** (`linkSample` every 4 s per link, `linkQ`): "Weak signal" on
+    the call screen (`sigNote`), "on your side" / "on Bob's side" when a
+    phone's own trip to the Worker is slow (`sigProbe`, message `sig`);
+    nobody is named on the same Wi-Fi. A line a minute and one at the end in
+    the log (`quality:`).
+  - **Weak data:** a phone losing the other's sound asks for it twice (Opus
+    RED first in its own description, `askTwice`; friends and groups, not
+    one-off invites); a slow link sends 16 kbps (`linkSend`). Setting
+    `encodings[].codec` to RED does nothing in Chrome; only the codec order
+    in the description does.
+  - **Start calls at the ear** (Settings → Sound, `#togCallEar`,
+    `girgir-call-ear`, off by default until the owner's echo test; Android):
+    `AudioRoute.callRoute` is for this call only, the Speaker key uses it
+    too and no longer changes the choice in Sound; `callEar` tells
+    `CallLinkService`. Held to the ear the screen now also goes dark when
+    the earpiece was already chosen.
+  - **"They can't hear me" on a weak link:** `setVoice` with no effect cut the
+    microphone from friend and group calls for the rest of the call (`hubWire`
+    thought it was still linked), and `fxCheck` calls it by itself on a weak
+    link, low battery or a busy phone. It now clears `hub.headLinked` (both
+    pages).
+  - Testing a lossy or cut link without phones: rewrite the candidates in
+    `setRemoteDescription` to a small UDP forwarder that drops, delays or
+    dies; kill the WebSockets too.
+- **Trivia, a full game (owner, 27 December: "full scale", never a repeated
+  question, fun from start to winner; both pages; not released; tested in
+  Chrome with 2-3 phones, not on real ones).** The Games section is the same
+  byte for byte in both `app.js`; its CSS is the last block of both stylesheets.
+  - `vendor/trivia.js` (`window.GirGirTrivia`, loaded when Games opens): 3,138
+    written questions in 10 topics and 3 levels, plus makers that never run
+    out. After any change to it run `node android-app/scripts/check-trivia.mjs`.
+  - **Never repeat:** `girgir-trivia-seen` {b, e} keeps a 4-character key of
+    every question a phone was shown; each phone sends its keys to the host at
+    the start (`ghi`), who skips what anyone has seen. Editing a question's
+    text changes its key, so it counts as new.
+  - Modes (`GM_MODES`): Race, Board (turns, own pick counts double), Hearts.
+    The old buzzer is a small button. The host's phone runs the show with
+    timers (`gameT`): lobby, card, question, reveal, ranking, podium; three
+    unanswered questions pause it. `game.took` allows one tile a turn: without
+    it two quick taps took two and froze the board.
+  - Messages are listed above `GAME_TYPES`. `gq` / `gans` / `gres` keep their
+    1.12 fields, so older phones can still play a Race.
+  - Sounds: `gameSound` (made in code, the switch is in the game's setup);
+    felt through `buzz`, so Vibration Off silences it.
+- **Ringing tested in the real app (25 December; Android emulator, a wake-up
+  imitated by a debug-only receiver; not released).** Works closed, locked and
+  unlocked: ring screen, Accept, Decline, caller gives up, nobody answers,
+  headset button to answer and hang up, and leaving Wi-Fi in a call (2-3 s).
+  Bugs found and fixed:
+  - **Accept on the pop-up kept ringing** for the rest of the 30 s: it opens
+    MainActivity directly. `Ringer.taken` (from `MainActivity.stopRing`,
+    before the page loads, and `CallsPlugin.active`) stops it.
+  - **The volume key crashed GirGir while it rang:** Android refuses a
+    CallStyle notification without a full-screen intent. Always set it.
+  - **GirGir's own ring was taken for a phone call** (MODE_RINGTONE), which
+    paused each answered call and showed "Back on GirGir": `CallLink.ownRing`.
+  - Answering just after the caller gave up says "Ann hung up"
+    (`ringHungUp`, `ringGone`, `answeredRing`), not an empty call.
+  - `CallLink.route`: the Speaker key and Raise to ear also tell Android's
+    calling system. **Not testable in the emulator** (it has no earpiece).
+  - To repeat: `src/debug/` with a receiver that calls
+    `WakeService.onMessageReceived` (never commit it), `am broadcast
+    --include-stopped-packages`, `am force-stop` to close, `input keyevent 79`
+    = the headset button, `svc wifi disable`; the emulator with `-read-only
+    -no-window -gpu host`. The pop-up is not in `uiautomator dump`: tap by
+    position. Wait for a quiet Mac or the timings mean nothing.
+- **The new call bar (owner, 27 December; both pages; not released).** Replaces
+  the engraved dial, half ring and mode marks: older notes about `ringOpen`,
+  `dialPick`, `arcAim`, `MODE_ICONS`, `notchKeys` and `.cd-marks` are out of
+  date. From the playground `prototypes/bar/`.
+  - Keys: End, Share, middle, Settings, Talk. **Every key keeps one job on every
+    screen; only the middle one changes** (owner). Middle (`BAR_CENTRE`): Call,
+    Games, Music: hold and slide, or tap then tap (`arcOpen`, `.bar-pick`, a
+    `holdPanel`); "All tools" is above the cards. Swipe left or right = next,
+    down = effects in Call.
+  - **Talk** (`BAR_TALK`): hold = talk, tap = hands-free, a swipe before 180 ms =
+    Call, Text, Morse (`barTalkAim`, 46 px a step, `#cdSwipe`). Once talking, a
+    slide never switches. Morse is keyed on its own key, never on Talk.
+  - Two looks: bold colour + hand of cards (default), or Settings, Tools, "Call
+    bar as a reel" (`#togBarReel`, `girgir-bar-reel`): dark bar, light line, reel.
+    `--mc` on `#cdBar` is the mode's colour. All its CSS is one block at the end
+    of `styles.css` / `cell.css`.
+  - Movement (`barAnim`, `modeEnter`) is skipped with reduced motion, the
+    battery saver, and automatic screen changes.
+  - Tested in Chrome with two linked phones and touch: every gesture, both
+    looks, left-handed, typing, 411, 360, 320, landscape, foldable. The Morse
+    screen scrolls 12 px at 320 x 568. In iPhone Safari (simulator): the look,
+    hold and slide, and the Talk swipe. A slow phone can skip the finger's
+    moves, so the lift itself decides swipe or tap. Not in the Android
+    emulator, the apps, or on a real phone.
 - **Quick huddle (owner, 5 December; a TEST, Internet page only, not
   released; tested in Chrome, not on a phone).** A plain-JS take on Bencho's
   Huddle block (bencho.dev, MIT free block; React + framer-motion there, so
@@ -368,6 +526,49 @@ Rules between them:
   only. Standalone demo with a fake talking rhythm: `prototypes/huddle/`.
   Next if kept: where on the call screen circles could pop in and out the
   same way (`renderGroup` clears the row; keep rects by id, then FLIP).
+- **Music made playful, clean takes, a plucked guitar (owner, 26 December;
+  both pages; branch `music-playful`, not released; tested in Chrome, not on
+  a phone). Where older Music notes below differ (lanes, BPM / BARS / Snap /
+  bell chips, `loopMore`, `loopBpmTap`, `loopBarsTap`, `metroBind`), this wins.**
+  - **Takes:** all music goes through `musOut(ctx, fromLoop)` (never
+    `ctx.destination`). A sung take, and recording your own sound in Mine,
+    silences the music and the call (`musHush`; `syncDuck` respects
+    `musQuiet`) and shows the beat as a big 1 2 3 4; "I'm wearing headphones"
+    (`musPhones`, until the call ends) keeps it playing. Before, the beat
+    from the speaker was recorded with the voice. A played take stores taps,
+    so the loop is only softer (`musDuck`); taps are moved back by the
+    phone's sound delay (`musLat`), and a strum keeps its spread.
+  - **Page:** `#loopCard` = a line of speech, `.lp-band` (up to four
+    `.lp-bud` that hop when their sound plays; tap = rest / wake, `l.z`,
+    shared, older phones keep playing it; hold = Rest / Team up / Take off),
+    `.lp-beads` (a light a beat) and Beats · Record · Sing · Play · More.
+    More (`loopMoreOpen`): speed 🐢-🐇 in words (`loopSpeedWord`), Tap the
+    speed, Short / Long (2 / 4 bars), Tidy timing (snap), Tick-tock (its ⚙️
+    is the old metronome card), headphones.
+  - **Guitar:** `gtPluck` / `gtString` (Karplus-Strong, cached by `dspKeep`),
+    `GT_TONES` wood / rock / uke, sent as `g` in `note` and loop notes
+    (missing = wood). The chord's fingers show on the neck; hold a chord =
+    keeps strumming in time (`guitarJam`).
+  - **Claps:** `bodyBeat` (several hands, a small room, five takes each).
+  - **Test trap:** Chrome's fake microphone beeps by itself, so a "silent
+    singer" test needs `--use-file-for-fake-audio-capture=<silent.wav>`, and
+    a run where the beat should leak in to prove the test can hear it.
+- **The main page's pill bar (owner, 27 December; Internet page; not released;
+  tested in Chrome only).** `#homeBar` (`.hm-*`): Calls · Messages · Groups ·
+  Settings, in place of the tools row. One list, three pages (`homeTab`,
+  `homeSet`, `homePaint`, all drawn by `peopleRender`): Calls = friends, then
+  Recent (`callsRow`, shared with the Calls sheet, "See all"); Messages = a
+  row a friend, newest first, opening `dmOpen`; Groups = cards and + New
+  group. Settings opens its sheet and the pill rests on it. Add and More are
+  round keys beside the page's title. Badges: red missed calls (cleared by
+  tapping Calls), blue new texts. Back goes to Calls first. The No internet
+  page keeps its own row. Notices sit above the bar (`homeLift`, `--hm-top`), so
+  it never moves under a thumb.
+- **The call bar's next look: `prototypes/bar/`** (playground, not built):
+  the owner likes Bold colour + Hand of cards and Light line + Reel. Rules
+  from the owner: bottom keys never change job except the middle one; Talk
+  always talks (a swipe on it moves between Call, Text and Morse); Morse is
+  keyed on its own key. The interpreter is out of `CMODES`, waiting for Jisr.
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.
@@ -1277,8 +1478,11 @@ Rules between them:
   a call, a saved signature falls back to Glow, the choice kept by the No
   internet page, no overflow at 412 and 360. Not yet: a ring on a real phone
   (a beta), the caller hearing a ringback, more tones.
-- **Version now 1.12 / 0.59** (`APP_VERSION` 112 / 59, `version.json`,
-  caches `girgir-v112` / `girgir5g-v59`): 1.12 = two call fixes only, no new
+- **Version now 1.13 / 0.60** (`APP_VERSION` 113 / 60, `version.json`,
+  caches `girgir-v113` / `girgir5g-v60`): 1.13 = everything that was only in
+  the betas (calls that ring, contacts, phone screens, call quality, music
+  and trivia, the pill bar), the new call bar and the drawn pads.
+  1.12 = two call fixes only, no new
   screens: a weak link no longer cuts the microphone for the rest of the call,
   and a relink offer always carries addresses (one-off invite calls recover
   after a network change; friend and group calls only get quicker with the
@@ -3049,3 +3253,29 @@ How the recent sessions tested (Wi-Fi 0.89 to 0.93):
     sweeps, `prepare()` before a tick, and the real Android constants with
     their pre-34 fallbacks (a page can only ask for a duration, so those
     need a small native plugin).
+  - **Pads drawn as the real thing (owner, 27 December; not released).**
+    Drums, trumpet, marimba and claps on the calm Music screen; guitar,
+    piano and cowbell unchanged. `padArt(kind)` (called from `musicInsts`)
+    draws into the six zones, plus a seventh, `data-n="6"`, only the drums
+    use; all sizes come from the pad (cq units). Under 130 px tall the pad
+    gets `.short`: drums and claps become one row.
+    - **Finer sounds travel as the note's `s`** (older phones ignore it and
+      play the plain `n`; loops already keep it). Drums (`DRUM_ZONES`,
+      `drumPiece`): 6 rim click (edge of the snare), 7 open hi-hat (hold it
+      260 ms; `hatShut` closes it), 8 tom, 9 floor tom, 10 crash, 11 ride.
+      Under 6 = the old kit, so ready beats sound as before. Claps
+      (`bodyBeat(n, crowd)`): 0 alone, 1-3 more people, 4 (on n 3) a
+      cheering full house.
+    - **Claps:** `clapHit` warms the crowd up (`clapHype`), a pause cools it;
+      the crowd drawn at the front joins in and so does the sound. Full:
+      `clapRoar` (cheer and confetti), at most every 9 s.
+    - **Trumpet:** valves move with real fingerings (`TP_FINGERS`); the Mute
+      button (`tpMute`, sent as `pm`) puts `tpWah` on the note.
+    - Music opens on the piano (`padKind()`): before the first touch it
+      showed blank white bars, `pingKind` still being 'ping'.
+    - Class names are `.mb-bar` / `.mb-tube` because `.bar` is the header.
+    - Tested in Chrome: two linked phones, every piece; the last release's
+      code plays the new notes with no error; no overflow at 411 x 800,
+      360 x 690, 320 x 568 and 800 x 390, with and without a loop. Levels
+      measured, not listened to. The look also checked in the Mac's WebKit
+      (the iPhone simulator would not start). Not on a real phone.

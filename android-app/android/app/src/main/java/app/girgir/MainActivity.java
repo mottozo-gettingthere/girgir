@@ -6,6 +6,7 @@ import android.content.pm.PackageInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.Window;
 import android.webkit.WebView;
 import java.io.File;
@@ -31,6 +32,12 @@ public class MainActivity extends BridgeActivity {
         else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
     }
 
+    /* Accept on the pop-up opens GirGir straight away: the ring stops now,
+       not when the page has loaded. */
+    private void stopRing(Intent i) {
+        if (i != null && "1".equals(i.getStringExtra("push_answer"))) Ringer.taken(this, i.getStringExtra("push_id"));
+    }
+
     private void takeOverLock(Intent i) {
         if (i != null && i.getBooleanExtra("over_lock", false) && CallLinkService.line != null) {
             setOverLock(true);
@@ -40,6 +47,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onNewIntent(Intent intent) {
+        stopRing(intent);
         super.onNewIntent(intent);
         takeOverLock(intent);
     }
@@ -52,6 +60,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        if (savedInstanceState == null) stopRing(getIntent());
         registerPlugin(CallServicePlugin.class);
         registerPlugin(UpdaterPlugin.class);
         registerPlugin(PttPlugin.class);
@@ -102,6 +111,15 @@ public class MainActivity extends BridgeActivity {
         File[] kids = f.listFiles();
         if (kids != null) for (File k : kids) deleteTree(k);
         try { f.delete(); } catch (Exception ignored) { }
+    }
+
+    /** Raise to ear must not mistake a finger on the screen for an ear. */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        int a = ev.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) AudioRoutePlugin.touch(true);
+        else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) AudioRoutePlugin.touch(false);
+        return super.dispatchTouchEvent(ev);
     }
 
     /** The talk button the person picked, while Girgir is on screen. */

@@ -92,6 +92,7 @@ public class CallLinkService extends ConnectionService {
         final String tag, id, at, name;
         volatile boolean on = false, held = false, done = false;
         boolean confirmed = false, routed = false;
+        volatile long onAt = 0;
         private final Handler h = new Handler(Looper.getMainLooper());
 
         Line(Context c, boolean incoming, boolean page, String tag, String id, String at, String name) {
@@ -126,6 +127,7 @@ public class CallLinkService extends ConnectionService {
             if (confirm) confirmed = true;
             if (on) return;
             on = true;
+            onAt = android.os.SystemClock.elapsedRealtime();
             h.removeCallbacksAndMessages(null);
             setActive();
             routeOnce();
@@ -159,7 +161,8 @@ public class CallLinkService extends ConnectionService {
             routed = true;
             int headset = CallAudioState.ROUTE_BLUETOOTH | CallAudioState.ROUTE_WIRED_HEADSET;
             if ((s.getRoute() & headset) != 0) return;
-            String chosen = ctx.getSharedPreferences("girgir_audio", Context.MODE_PRIVATE).getString("route", "auto");
+            android.content.SharedPreferences sound = ctx.getSharedPreferences("girgir_audio", Context.MODE_PRIVATE);
+            String chosen = sound.getBoolean("call_ear", false) ? "earpiece" : sound.getString("route", "auto");
             try {
                 if ("earpiece".equals(chosen)) setAudioRoute(CallAudioState.ROUTE_EARPIECE);
                 else if ("auto".equals(chosen) || "speaker".equals(chosen)) setAudioRoute(CallAudioState.ROUTE_SPEAKER);

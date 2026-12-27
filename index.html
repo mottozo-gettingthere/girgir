@@ -57,7 +57,7 @@
     <div class="stack">
       <nav class="mswitch" aria-label="How to talk">
         <a class="msw on" aria-current="page" href="index.html"><span class="msw-ic" aria-hidden="true">&#128225;</span><b>No internet</b><small>Wi-Fi or hotspot, nearby</small></a>
-        <a class="msw" href="cell/index.html"><span class="msw-ic" aria-hidden="true">&#127760;</span><b>Internet</b><small>4G, 5G or Wi-Fi, anywhere</small></a>
+        <a class="msw" href="cell/index.html"><span class="msw-ic" aria-hidden="true">&#127760;</span><b>Internet</b><small>Over 4G, 5G or Wi-Fi</small></a>
       </nav>
       <!-- Your groups (made in Internet mode) link up here over the Wi-Fi or
            a hotspot, with no internet and no codes (Android app). -->
@@ -481,14 +481,13 @@
         <button class="cb2 end" id="cdEnd" aria-label="End the call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg></button>
         <button class="cb2" id="cdShare" aria-label="Share. Hold: invite, photo, video, place, voice note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
         <div class="cd-navwrap">
-          <span class="cd-marks" aria-hidden="true"><i style="--m:0;--c:#9be15d"></i><i style="--m:1;--c:#ff8a4c"></i><i style="--m:2;--c:#6aa8ff"></i><i class="on" style="--m:3;--c:#3ddcc4"></i><i style="--m:4;--c:#ff5fa2"></i><i style="--m:5;--c:#b68cff"></i><i style="--m:6;--c:#f2a93b"></i></span>
-          <button class="cd-nav" id="cdNav" aria-label="All tools: Pulse, Ping, games (or swipe up)"><span class="cd-core"></span><span class="cd-navlbl">CALL</span></button>
+          <button class="cd-nav" id="cdNav" aria-label="Opens Call, Games and Music" aria-haspopup="listbox" aria-expanded="false"><span class="cd-face"><span class="cd-ic"></span><span class="cd-navlbl">Call</span></span></button>
         </div>
-        <button class="cb2" id="cdSet" aria-label="Settings. Hold: output, mic and sound effects, volume, tones, alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg></button>
+        <button class="cb2" id="cdSet" aria-label="Settings. Hold: output, mic and sound effects, volume, tones, alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
         <button class="cd-done" id="cdDone" type="button">Done</button>
-        <button class="cd-talk" id="cdTalk" aria-label="Talk: hold to talk, tap for hands-free"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span id="cdTalkText">TALK</span></button>
+        <button class="cd-talk" id="cdTalk" aria-label="Talk: hold to talk, tap for hands-free"><span class="cd-tface"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span id="cdTalkText">Talk</span></span><span class="cd-pips" aria-hidden="true"><i></i><i></i><i></i></span></button>
       </div>
-      <p class="cd-hint" id="cdHint">HOLD TALK TO TALK · TAP FOR HANDS-FREE</p>
+      <p class="cd-hint" id="cdHint">Hold Talk to speak, swipe it for Text and Morse</p>
     </div>
     <div id="callKeyer" hidden></div>
 
@@ -697,7 +696,7 @@
              autocomplete="off" autocapitalize="words" spellcheck="false"
              aria-label="Your name, shown on the other phone">
     </div>
-    <p class="note" id="nameNote">Shown on their phone instead of THEM. Optional.</p>
+    <p class="note" id="nameNote">The name others see on your circle.</p>
     <button class="btn your-circle" id="btnYourCircle">&#128512; Your circle: mood, battery, network</button>
 
     <div class="switches">
@@ -715,11 +714,11 @@
       </div>
       <p class="note pref-note" id="prefNote">Tap one to try it. Calls, pings and alarms sound and buzz like this on this phone.</p>
       <button class="sw" id="togHalf" aria-pressed="true">
-        <span class="sw-text"><b>Half duplex</b><span>Mutes them while you talk. Off: you hear everyone even while you talk.</span><i>So your own voice never echoes back. PTT only.</i></span>
+        <span class="sw-text"><b>Mute others while I talk</b><span>Stops your voice echoing back from their speaker.</span><i>Works when you hold to talk. Off: you hear everyone all the time.</i></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togRoger" aria-pressed="true">
-        <span class="sw-text"><b>Roger beep</b><span>A short chirp on their phone when you let go.</span><i>So they know you're done and it's their turn.</i></span>
+        <span class="sw-text"><b>Beep when I finish</b><span>A short chirp on their phone when you let go.</span><i>So they know you're done and it's their turn.</i></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togBg" aria-pressed="true">
@@ -732,6 +731,10 @@
       </button>
       <button class="sw" id="togFollow" aria-pressed="true">
         <span class="sw-text"><b>&#129517; Follow what I do</b><span>In a call, the screen moves to what is happening: a message opens Text, a game opens Games. Off: it stays where you put it.</span></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togBarReel" aria-pressed="false">
+        <span class="sw-text"><b>&#127902;&#65039; Call bar as a reel</b><span>Off: bold colour and a hand of cards. On: a dark bar with a thin light line, and a reel.</span></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togLefty" aria-pressed="false">
@@ -771,7 +774,7 @@
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togAwake" aria-pressed="true">
-        <span class="sw-text"><b>Keep screen on</b><span>Stops the screen sleeping while linked.</span><i>Turn off to pocket an Android, best in Open. An iPhone has to stay on.</i></span>
+        <span class="sw-text"><b>Keep screen on</b><span>Stops the screen sleeping while linked.</span><i>Android: turn off to carry it in a pocket, best in Hands-free. iPhone: keep it on.</i></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togRange" aria-pressed="false">
