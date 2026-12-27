@@ -151,7 +151,7 @@ Rules between them:
   Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
   run the name-clash check (Lessons), merge into main with `--no-ff`, push,
   then check `/releases/latest` and the live `version.json` files. Next
-  version: 1.16 / 0.63. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
+  version: 1.17 / 0.64. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
   gets the lower build number and beta phones move on to the release.
   The local working branch can lack a merge commit made on GitHub: fetch,
   then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
@@ -361,7 +361,7 @@ Rules between them:
     and tapping it, the keyboard with the thread, sweeping with many
     friends.
 - **Share and Settings: one picker; the bar never moves; real claps (owner,
-  27 December; branch `one-picker`, not released; both pages).**
+  27 December; released in 1.16 / 0.63; both pages).**
   - `pickBind` / `pickOpen(which)` / `pickPage` / `pickBody` replace the
     fusen tabs and the Share key's sheet (older notes here about "fusen",
     `FUSEN`, `fusenOpen`, a tap that differs from a hold are out of date).
@@ -591,8 +591,8 @@ Rules between them:
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.
-- **Table games and a calmer Talk (owner, 28 December; branch `one-picker`,
-  not released; tested in Chrome only).**
+- **Table games and a calmer Talk (owner, 28 December; released in 1.16 /
+  0.63).**
   - **Talk:** a flick sideways = one step along Call, Text, Morse, however far
     the finger goes; the ends stop (`barTalkNext`). Any movement cancels both
     the hold and the tap, so a flick never opens, mutes or unmutes the
@@ -1519,8 +1519,10 @@ Rules between them:
   a call, a saved signature falls back to Glow, the choice kept by the No
   internet page, no overflow at 412 and 360. Not yet: a ring on a real phone
   (a beta), the caller hearing a ringback, more tones.
-- **Version now 1.15 / 0.62** (`APP_VERSION` 115 / 62, `version.json`,
-  caches `girgir-v115` / `girgir5g-v62`): 1.15 = both start pages in one look
+- **Version now 1.16 / 0.63** (`APP_VERSION` 116 / 63, `version.json`,
+  caches `girgir-v116` / `girgir5g-v63`): 1.16 = the table games, one picker
+  each for Share and Settings, the call bar that never moves, new claps, the
+  one-step flick on Talk. 1.15 = both start pages in one look
   (below). 1.14 = the quality check below
   (answering in 1 s, End right after linking, the iPad layout). 1.13 = everything that was only in
   the betas (calls that ring, contacts, phone screens, call quality, music

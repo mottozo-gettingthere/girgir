@@ -4495,6 +4495,7 @@ summary { min-height: 44px; align-content: center; }
 @keyframes gmBar { from { width: var(--w0); } }
 @keyframes gmSheen { to { background-position: 300% 0; } }
 @keyframes gmFall { from { transform: none; opacity: 1; } 80% { opacity: 1; } to { transform: translate(var(--dx), 100cqh) rotate(var(--rz)); opacity: 0; } }
+@container games (max-height: 430px) { .gm[data-ph="setup"] > .gm-hint { display: none; } }
 @container games (max-height: 372px) {
   .gm-mode { padding: 6px 4px; } .gm-mode i { font-size: 20px; } .gm-mode small { display: none; }
   .gm-topic { min-height: 40px; padding: 2px 0; } .gm-topic i { font-size: 16px; }
@@ -4502,6 +4503,8 @@ summary { min-height: 44px; align-content: center; }
 }
 @container games (max-height: 300px) {
   .gm-topics { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; } .gm-topic small { display: none; } .gm-topic { min-height: 36px; border-radius: 10px; }
+  /* The row of games above took a line: the three ways to play lie flat. */
+  #viewLive .gm[data-ph="setup"] { gap: 5px; } .gm-mode { flex-direction: row; justify-content: center; gap: 6px; padding: 2px 4px; min-height: 36px; }
   .gm-play small, .gm[data-ph="over"] .gm-awards, .gm[data-ph="over"] .gm-reacts { display: none; }
   .gm-play { min-height: 44px; }
   #viewLive .gm-q { font-size: var(--fs-16); } #viewLive .gm-q.long { font-size: var(--fs-14); }

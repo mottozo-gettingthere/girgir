@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 115;
+const APP_VERSION = 116;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -8688,7 +8688,7 @@ function tableLoad() {
     s.onload = () => {
       if (!window.GirGirTables) return no(new Error('empty'));
       if (!tables) tables = window.GirGirTables.create({
-        id: gameId, me: gameMe, send: gameSend, clean: x => cleanName(cleanText(x)), box: () => $('gameBox'),
+        id: gameId, me: gameMe, send: gameSend, clean: x => clipText(cleanText(x), 24, 96).trim(), box: () => $('gameBox'),
         sound: gameSound, feel: gameFeel, toast, show: gameShow, redraw: gameRender, confetti: gameConfetti,
         state: o => {
           if (!o) { if (game && game.kind === 'tg') game = null; gameRender(); return; }

@@ -452,7 +452,7 @@ button.tg-who { cursor: pointer; min-height: 52px; border-radius: 26px; padding-
       if (a.a === 'pick' && S.st === 'pick') {
         const own = ctx.clean(String(a.w || '')).slice(0, 24).trim(), o = secret.o[a.i | 0] || secret.o[0];
         secret.w = own || o[0]; S.kind = own ? '\u270F\uFE0F My own word' : o[1];
-        S.st = 'talk'; S.mask = mask(secret.w, 0); endAt = Date.now() + W_MS;
+        S.st = 'talk'; S.rtl = /[\u0590-\u08FF]/.test(secret.w); S.mask = mask(secret.w, 0); endAt = Date.now() + W_MS;
         push({ e: 'talk' });
         const step = k => later(k < 2 ? W_MS * 0.35 : W_MS * 0.3, () => { if (k === 2) return wordShow(-1); S.mask = mask(secret.w, k + 1); push({ e: 'hint' }); step(k + 1); });
         step(0);
@@ -829,7 +829,7 @@ button.tg-who { cursor: pointer; min-height: 52px; border-radius: 26px; padding-
           S.seats.forEach((s, i) => { if (i === me) return; const b = el('button', 'tg-who', null, () => { ctx.feel(20); act({ a: 'got', s: i }); }); b.style.setProperty('--pc', colour(i)); b.append(face(i), document.createTextNode(s.n)); row.append(b); });
           m.append(row, el('button', 'tg-b', 'Nobody, skip', () => act({ a: 'skip' })));
         } else {
-          const k = el('div', 'tg-mask'); [...S.mask].forEach(c => k.append(el('b', c === ' ' ? 'sp' : '', c === '_' || c === ' ' ? '' : c)));
+          const k = el('div', 'tg-mask'); k.dir = S.rtl ? 'rtl' : 'ltr'; [...S.mask].forEach(c => k.append(el('b', c === ' ' ? 'sp' : '', c === '_' || c === ' ' ? '' : c)));
           m.append(el('p', 'tg-say', S.kind), k, el('div', 'tg-big', 'Say your guess!'), el('p', 'tg-say', nm(S.turn) + ' is describing it'));
         }
         r.append(m, timeBar(W_MS));
