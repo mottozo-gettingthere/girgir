@@ -201,6 +201,8 @@ so iPhone checks are done on the Mac (simulator or the iPad).
     (`carryTake` adds, never replaces). A reply code (`E1A`) still lands in Safari.
     That card must never block the self-update (`quietNow` skips `.ios-card`
     unless just copied).
+    The steps name where Share is on that iOS (`appleAdd`); a family iPhone 16
+    Pro has iOS 18.7 (Share at the bottom), not iOS 26 or later.
   - **The website updates itself** (both pages: `autoUpLook`, `autoUpdate`,
     `freshWorker`): at start and on coming back (every 10 minutes at most), only
     when nothing is going on (`quietNow`), one reload, never a loop.
@@ -209,8 +211,8 @@ so iPhone checks are done on the Mac (simulator or the iPad).
   - **Ringing a closed website app** (web push; iPhone Home Screen, also Chrome):
     `webPushStart` fills `window.girgirPush` with `web: true`; the address is
     `wp:<a|f|m>:...` in the same `wk` field; `cell/sw.js` shows the note. It is
-    offered only once the Worker answers `GET /wakekey`. **Owed: a Worker deploy
-    (cloud session, owner's OK), together with PR #34.** The signing key is made
+    offered only once the Worker answers `GET /wakekey`. **The Worker is deployed
+    with this and PR #34 (28 December, checked live).** The signing key is made
     and kept by the Durable Object named "vapid". Delivery was seen in Chrome
     through Google; never yet on a real iPhone (the simulator cannot receive it).
   - **Add a friend shows a QR code** (`friendInviteCard`, `#friendQrSheet`) with

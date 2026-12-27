@@ -23,7 +23,8 @@ export function serve({ app = false, port = 0 } = {}) {
       let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
       if (path.endsWith('/')) path += 'index.html';
       const file = normalize(join(base, path));
-      if (!file.startsWith(base + sep) || file.includes(sep + '.')) throw new Error('outside');
+      // Hidden files are refused, but the folder itself may sit in one (a Mac session's .claude/worktrees).
+      if (!file.startsWith(base + sep) || file.slice(base.length).includes(sep + '.')) throw new Error('outside');
       const body = await readFile(file);
       res.writeHead(200, { 'Content-Type': (TYPES[extname(file)] || 'application/octet-stream') + '; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(body);

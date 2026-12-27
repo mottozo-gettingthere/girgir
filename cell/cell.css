@@ -4532,6 +4532,7 @@ body.typing #viewLive.clean .cd-talk #cdTalkText { width: auto; white-space: now
 .ios-card .help-foot { display: block; }
 .ios-card .oa-get { width: 100%; border: 0; background: none; cursor: pointer; }
 .ios-add { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--mint); color: var(--deep); }
+.ios-add.ios-share { background: #0a84ff; color: var(--white); border-radius: 12px; }
 .ios-add svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* The app on an iPhone's Home Screen: iOS counts the page's height without
