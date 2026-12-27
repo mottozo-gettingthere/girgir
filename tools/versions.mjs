@@ -20,6 +20,13 @@ export const PLACES = {
   ]
 };
 
+/* app.js and cell/app.js are made from src/: the number is changed there. */
+export const SOURCE = {
+  file: 'src/app/01-start.js',
+  wifi: /^(\/\/#wifi\nconst APP_VERSION = )(\d+)(;)/m,
+  cell: /^(\/\/#cell\nconst APP_VERSION = )(\d+)(;)/m
+};
+
 export function versions(page) {
   return PLACES[page].map(([file, re]) => {
     const m = re.exec(read(file));

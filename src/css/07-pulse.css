@@ -1,0 +1,298 @@
+/* ---------- The stage (Wi-Fi 0.86, 5G 0.32) ---------- */
+.stage {
+  display: flex; flex-direction: column; gap: 6px; flex: none;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--deep); padding: 6px;
+}
+.stage-tabs { display: flex; align-items: center; gap: 4px; }
+.st-tab {
+  position: relative; width: 40px; height: 32px; border-radius: 10px; padding: 0; cursor: pointer;
+  display: grid; place-items: center; background: transparent; color: var(--dim); border: 1px solid transparent;
+}
+.st-tab svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.st-tab svg .solid { fill: currentColor; stroke: none; }
+.st-tab[aria-selected="true"] { color: var(--rx); background: var(--panel-2); border-color: rgba(79, 182, 163, 0.4); }
+.st-dot { position: absolute; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--tx); }
+.st-share {
+  margin-left: auto; height: 32px; padding: 0 12px 0 10px; border-radius: 999px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(79, 182, 163, 0.12); color: var(--rx); border: 1px solid rgba(79, 182, 163, 0.5);
+  font: 600 var(--fs-13)/1 var(--sans);
+}
+.st-share svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.st-pane { position: relative; height: 112px; }
+.st-pane canvas { display: block; width: 100%; height: 100%; }
+.st-who {
+  position: absolute; left: 8px; top: 4px; font: 600 var(--fs-11)/1.2 var(--mono); letter-spacing: 0.06em;
+  color: var(--dim); pointer-events: none;
+}
+/* The Morse box fills its pane (its own border is the stage's). */
+.st-pane[data-pane="morse"] .kx-phrase-wrap { height: 100%; }
+.st-pane[data-pane="morse"] .kx-phrase { height: 100%; max-height: none !important; border: 0; background: transparent; }
+#viewLive:not(.morse-on) .kx-phrase-wrap { margin-top: 0; }
+/* Music: dots on six lines, a bar under them. */
+.st-pane[data-pane="music"] canvas { height: calc(100% - 30px); }
+.st-music-bar { display: flex; align-items: center; gap: 8px; height: 30px; font: var(--fs-12)/1.2 var(--sans); color: var(--muted); }
+.st-music-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-mini {
+  height: 26px; padding: 0 10px; border-radius: 999px; cursor: pointer; flex: none;
+  background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); font: 600 var(--fs-12)/1 var(--sans);
+}
+/* Clips and shared things: a row each. */
+.st-clips { height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.st-clip {
+  display: grid; grid-template-columns: 28px auto minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  min-height: 44px; padding: 6px 10px; border-radius: 10px; cursor: pointer; text-decoration: none;
+  background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); font-family: var(--sans);
+}
+.st-clip.shared { grid-template-columns: 28px minmax(0, 1fr) auto; }
+.st-clip b { font-size: var(--fs-14); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-clip small { font-size: var(--fs-12); color: var(--muted); white-space: nowrap; }
+.st-clip.shared small { color: var(--rx); }
+.st-clip-ic { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(79, 182, 163, 0.15); color: var(--rx); font-size: var(--fs-12); }
+.st-clip.me .st-clip-ic { background: rgba(240, 168, 48, 0.15); color: var(--tx); }
+.st-clip.shared .st-clip-ic { background: none; font-size: var(--fs-20); }
+.st-wave { display: flex; align-items: center; gap: 2px; height: 28px; min-width: 0; overflow: hidden; }
+.st-wave i { flex: 1 1 0; min-width: 2px; border-radius: 2px; background: rgba(79, 182, 163, 0.35); }
+.st-clip.me .st-wave i { background: rgba(240, 168, 48, 0.35); }
+.st-wave i.on { background: var(--rx); }
+.st-clip.me .st-wave i.on { background: var(--tx); }
+.st-empty { margin: auto; padding: 0 12px; text-align: center; font: var(--fs-13)/1.4 var(--sans); color: var(--muted); }
+/* Share card: the planned ones are shown, greyed, with "soon". */
+.share-chips .chip.soon { opacity: 0.45; cursor: default; }
+.share-chips .chip small { font-size: var(--fs-10); text-transform: uppercase; letter-spacing: 0.08em; color: var(--tx); }
+
+/* On the Morse screen the stage is just the message box, filling the room. */
+#viewLive.morse-on .stage { flex: 1 1 0; min-height: 58px; padding: 0; border: 0; background: none; }
+#viewLive.morse-on .stage-tabs { display: none; }
+#viewLive.morse-on .st-pane[data-pane="morse"] { flex: 1 1 0; height: auto; min-height: 0; }
+#viewLive.morse-on .st-pane[data-pane="morse"] .kx-phrase { border: 1px solid var(--line); background: var(--panel-2); }
+
+/* ---------- Pulse 2: title, chat, sharing, recording, circles, songs (Wi-Fi 0.87, 5G 0.33) ---------- */
+
+/* The stage is called Pulse; what it shows sits on its top edge. */
+.stage { position: relative; margin-top: 6px; }
+.stage-title {
+  position: absolute; top: -8px; left: 14px; padding: 0 6px; z-index: 1;
+  background: var(--bg); color: var(--tx); pointer-events: none;
+  font: 700 var(--fs-10)/16px var(--mono); letter-spacing: 0.16em;
+}
+#viewLive.morse-on .stage-title { display: none; }
+
+/* Chat: messages above, a box to write in below. */
+.st-pane[data-pane="chat"] { display: flex; flex-direction: column; gap: 6px; }
+.st-pane[data-pane="chat"][hidden] { display: none; }
+.st-chat { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 2px; }
+.st-msg {
+  align-self: flex-start; max-width: 86%; padding: 6px 10px; border-radius: 12px 12px 12px 4px;
+  background: rgba(79, 182, 163, 0.14); border: 1px solid rgba(79, 182, 163, 0.35);
+  font: var(--fs-14)/1.35 var(--sans); color: var(--fg); overflow-wrap: anywhere;
+  display: flex; flex-direction: column; gap: 1px;
+}
+.st-msg b { font-size: var(--fs-11); color: var(--rx); }
+.st-msg.me { align-self: flex-end; border-radius: 12px 12px 4px 12px; background: rgba(240, 168, 48, 0.14); border-color: rgba(240, 168, 48, 0.4); }
+.st-say { display: flex; gap: 6px; flex: none; }
+.st-say input {
+  flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: 999px;
+  background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); font: var(--fs-15) var(--sans);
+}
+.st-send { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--rx); color: #06201b; font-size: var(--fs-16); cursor: pointer; flex: none; }
+.st-clip.file { position: relative; grid-template-columns: 28px minmax(0, 1fr) auto auto auto; overflow: hidden; }
+.st-clip.file small { color: var(--muted); }
+.st-prog { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--rx); transition: width .2s linear; }
+.st-clip.rec { grid-template-columns: 28px minmax(0, 1fr) auto auto auto; }
+.st-clip.rec.live { grid-template-columns: 28px minmax(0, 1fr) auto; border-color: rgba(226, 87, 76, 0.6); }
+.rec-dot::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--bad); animation: rec-blink 1s ease-in-out infinite; }
+@keyframes rec-blink { 50% { opacity: 0.25; } }
+
+/* ⏺ above Ping, opposite the ? */
+.ping-wrap .rec-q { left: -14px; top: -14px; right: auto; bottom: auto; border-color: rgba(226, 87, 76, 0.6); }
+.rec-q i { width: 11px; height: 11px; border-radius: 50%; background: var(--bad); }
+.rec-q.on { background: var(--bad); }
+.rec-q.on i { background: var(--white); border-radius: 2px; animation: rec-blink 1s ease-in-out infinite; }
+
+/* Ping grows while pressed; a ping wiggles it like a nudge. */
+#pingBtn { transition: transform .12s ease; }
+#pingBtn.pressed { transform: scale(1.22); }
+#pingBtn.nudge { animation: nudge .6s ease; }
+@keyframes nudge {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(-14deg) scale(1.1); } 30% { transform: rotate(12deg) scale(1.1); }
+  45% { transform: rotate(-9deg); } 60% { transform: rotate(6deg); } 75% { transform: rotate(-3deg); }
+}
+
+/* Circles: a mood, the talk mode, battery and network; a nudge on a ping. */
+.pp { position: relative; }
+.pp-mood {
+  position: absolute; z-index: 3; top: -6px; left: calc(50% - var(--sz) / 2 - 8px);
+  font-size: max(15px, calc(var(--sz) * 0.32)); line-height: 1; pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+.pp-mode {
+  position: absolute; z-index: 3; top: calc(var(--sz) - 16px); left: calc(50% + var(--sz) / 2 - 12px);
+  width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--panel-2); border: 1px solid var(--line); font-size: var(--fs-11); line-height: 1; pointer-events: none;
+}
+.pp-stat { font: 600 var(--fs-10)/1.2 var(--mono); color: var(--muted); white-space: nowrap; margin-top: -10px; }
+.pp-stat.low { color: var(--bad); }
+.group-row[data-size="m"] .pp-stat, .group-row[data-size="s"] .pp-stat,
+.group-row[data-size="s"] .pp-mode, #viewLive.morse-on .pp-stat, #viewLive.morse-on .pp-mode { display: none; }
+.group-row.as-list .pp-mood { position: static; order: -1; font-size: var(--fs-18); filter: none; }
+.group-row.as-list .pp-mode { position: static; width: 22px; height: 22px; }
+.group-row.as-list .pp-stat { margin: 0; }
+.pp.mine { cursor: pointer; }
+.pp.nudged .pp-face { animation: nudge .6s ease; }
+.pp-bell { position: absolute; z-index: 4; top: -10px; left: 50%; font-size: var(--fs-18); animation: bell-up .9s ease-out forwards; pointer-events: none; }
+@keyframes bell-up { from { transform: translate(-50%, 0) scale(0.6); opacity: 0; } 20% { opacity: 1; transform: translate(-50%, -6px) scale(1.1); } to { transform: translate(-50%, -26px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #pingBtn.nudge, .pp.nudged .pp-face { animation: none; } }
+
+/* Your circle card: moods to pick. */
+.mood-chips { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.mood-chips .chip { min-width: 0; padding: 8px 0; font-size: var(--fs-22); line-height: 1; }
+.your-circle { width: 100%; flex: none; margin: 2px 0 6px; font-family: var(--sans); }
+/* Five ping sounds: 3 + 2 filling the width, not four and a stray fifth. */
+#toneChips { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#toneChips .chip { grid-column: span 2; min-width: 0; }
+#toneChips .chip:nth-last-child(-n+2):nth-child(n+4) { grid-column: span 3; }
+
+/* Songs and the little question cards. */
+.songs { display: flex; flex-direction: column; gap: 6px; }
+.st-clip.song { grid-template-columns: 28px minmax(0, 1fr) auto auto auto auto; cursor: default; }
+.ask-sheet { z-index: 60; }
+.ask-title { margin: 0; font: 700 var(--fs-18)/1.3 var(--sans); color: var(--fg); }
+.ask-in { height: 44px; padding: 0 14px; border-radius: 12px; background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); font: var(--fs-16) var(--sans); }
+.share-chips .chip small { font-size: var(--fs-10); }
+.st-pane[data-pane="chat"] { height: 136px; }
+/*#cell*/
+/* ---- Join screen: "Paste link" with its field beside it, nothing else to
+   read. Tapping the field brings up the phone's own Paste; a pasted link
+   joins straight away. Scan a QR is easy to see, not dim grey. ---- */
+#viewScan .prose:empty { display: none; }
+.paste-row { display: flex; align-items: center; gap: 12px; }
+.paste-row[hidden] { display: none; }
+.paste-row > span { flex: none; font-family: var(--sans); font-size: var(--fs-18); font-weight: 700; color: var(--fg); }
+#pasteBox .paste-row .paste-area {
+  flex: 1; min-width: 0; min-height: 56px; margin: 0; padding: 0 14px; resize: none;
+  text-align: left; font-size: var(--fs-17); color: var(--fg);
+  background: var(--panel-2); border: 1.5px solid var(--rx); border-radius: 12px;
+}
+#pasteBox .paste-row .paste-area::placeholder { text-align: left; color: var(--muted); }
+#pasteBox #btnScanQR { color: var(--fg); border-style: solid; border-color: var(--muted); font-weight: 600; }
+/*#both*/
+
+/* ---------- Voice and instrument on circles (Wi-Fi 0.88, 5G 0.34) ---------- */
+/* What someone picked sits at their circle's bottom left: their voice and
+   their Ping instrument. The voice glows while they talk; a note flashes
+   the circle in the instrument's colour and makes its badge jump. */
+.pp-fx {
+  position: absolute; z-index: 3; top: calc(var(--sz) - 16px); right: calc(50% + var(--sz) / 2 - 14px);
+  display: flex; gap: 1px; padding: 1px 3px; border-radius: 999px;
+  background: var(--panel-2); border: 1px solid var(--line); pointer-events: none;
+}
+.pp-fx span { font-size: var(--fs-12); line-height: 18px; display: inline-block; transition: transform .15s ease; }
+.pp.talking .pp-fx { border-color: var(--c); box-shadow: 0 0 10px var(--c); }
+.pp.talking .pp-fx .fx-v { animation: fx-pulse .7s ease-in-out infinite; }
+@keyframes fx-pulse { 50% { transform: scale(1.35); } }
+.pp.noted .pp-face { box-shadow: 0 0 0 3px var(--bg), 0 0 0 7px var(--nc), 0 0 22px 6px var(--nc); }
+.pp.noted .pp-fx { border-color: var(--nc); box-shadow: 0 0 12px var(--nc); }
+.pp.noted .pp-fx .fx-i { animation: fx-jump .4s ease; }
+@keyframes fx-jump { 40% { transform: translateY(-6px) scale(1.3); } }
+.group-row[data-size="s"] .pp-fx, #viewLive.morse-on .pp-fx { display: none; }
+.group-row.as-list .pp-fx { position: static; }
+@media (prefers-reduced-motion: reduce) { .pp.talking .pp-fx .fx-v, .pp.noted .pp-fx .fx-i { animation: none; } }
+.st-clip.rec { grid-template-columns: 28px minmax(0, 1fr) auto auto auto auto; }
+
+/* ---------- ? in the header, sound health on circles (Wi-Fi 0.89, 5G 0.35) ---------- */
+/* The ? lives at the top right on every screen, a little bigger; the small
+   ones on Ping and the Morse key are gone. */
+#btnHelpCall, .kx-keywrap .kx-q { display: none; }
+.bar #btnHelp {
+  width: 36px; height: 36px; font: 700 var(--fs-17)/1 var(--sans);
+  color: var(--rx); border: 1.5px solid rgba(79, 182, 163, 0.6);
+  background: radial-gradient(circle at 50% 35%, #1f2e35, var(--panel));
+}
+/* Trouble on a circle: microphone off, not opening, or speaker off. */
+.pp-warn {
+  display: inline-flex; gap: 2px; padding: 0 5px; margin-top: -8px; border-radius: 999px;
+  background: rgba(226, 87, 76, 0.16); border: 1px solid rgba(226, 87, 76, 0.6);
+  font-size: var(--fs-11); line-height: 17px;
+}
+.pp-warn .mic-off { position: relative; }
+.pp-warn .mic-off::after {
+  content: ''; position: absolute; left: -1px; right: -1px; top: 50%; height: 2px;
+  background: var(--bad); transform: rotate(-40deg);
+}
+.group-row[data-size="s"] .pp-warn span:not(:first-child) { display: none; }
+/* Your own circle: a small pencil until you pick a mood (tap to edit). */
+.pp-edit {
+  position: absolute; z-index: 3; top: -4px; left: calc(50% + var(--sz) / 2 - 14px);
+  width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--panel-2); border: 1px solid rgba(79, 182, 163, 0.6); color: var(--rx);
+  font-size: var(--fs-11); pointer-events: none;
+}
+.group-row[data-size="s"] .pp-edit, #viewLive.morse-on .pp-edit { display: none; }
+/* Sound: how it is doing, and a way to rebuild it. */
+.snd-health {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px;
+  background: var(--panel-2); border: 1px solid var(--line);
+}
+.snd-health span { flex: 1; min-width: 0; font: var(--fs-12)/1.35 var(--sans); color: var(--muted); }
+.snd-health span.warn { color: var(--tx); }
+
+/*#wifi*/
+/* ---------- Your groups on the No internet screen (Wi-Fi 0.90) ---------- */
+/*#cell*/
+/* ---------- Saved groups on the start screen (5G 0.35) ---------- */
+/*#both*/
+.groups { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+/*#wifi*/
+.groups-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 2px; }
+/*#cell*/
+.groups-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; }
+/*#both*/
+.groups-head b { font: 700 var(--fs-13)/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tx); }
+/*#wifi*/
+.groups-head small { font: var(--fs-13)/1 var(--sans); color: var(--rx); }
+/*#cell*/
+.groups-head .link { font: 600 var(--fs-15)/1 var(--sans); color: var(--rx); background: none; border: 0; cursor: pointer; padding: 6px 2px; }
+/*#both*/
+.groups-list { display: flex; flex-direction: column; gap: 8px; }
+.grp {
+/*#wifi*/
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 10px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); text-align: left;
+/*#cell*/
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 32px; align-items: center; gap: 10px;
+  padding: 10px 8px 10px 10px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); text-align: left;
+/*#both*/
+}
+/*#cell*/
+.grp.current { border-color: rgba(79, 182, 163, 0.6); }
+/*#both*/
+.grp-ic {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+/*#wifi*/
+  background: var(--panel-2); color: var(--rx); border: 1.5px solid rgba(79, 182, 163, 0.5); font: 700 var(--fs-18)/1 var(--sans);
+/*#cell*/
+  background: var(--panel-2); color: var(--rx); border: 1.5px solid rgba(79, 182, 163, 0.5);
+  font: 700 var(--fs-18)/1 var(--sans);
+/*#both*/
+}
+.grp-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.grp-txt b { font: 600 var(--fs-17)/1.2 var(--sans); color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grp-txt small { font: var(--fs-13)/1.2 var(--sans); color: var(--muted); }
+/*#wifi*/
+.grp .btn.small { min-height: 40px; padding: 0 14px; text-decoration: none; display: inline-flex; align-items: center; }
+/*#cell*/
+.grp .btn.small { min-height: 40px; padding: 0 14px; }
+.grp-more { width: 32px; height: 40px; border: 0; background: none; color: var(--muted); font-size: var(--fs-22); cursor: pointer; }
+/* Each group's switch: 🌐 over the internet, 📡 only over the Wi-Fi / hotspot. */
+.grp { grid-template-columns: 44px minmax(0, 1fr) 40px auto 28px; gap: 8px; }
+.grp-via {
+  width: 40px; height: 40px; border-radius: 12px; cursor: pointer; font-size: var(--fs-18); line-height: 1; padding: 0;
+  background: var(--panel-2); border: 1px solid rgba(79, 182, 163, 0.5);
+}
+.grp-via.wifi { border-color: rgba(240, 168, 48, 0.6); background: rgba(240, 168, 48, 0.1); }
+.grp-more { width: 28px; }
+.brand .g5[data-kind="local"] { background: var(--rx); }
+/*#both*/
+

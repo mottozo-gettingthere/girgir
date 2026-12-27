@@ -1,0 +1,717 @@
+//#cell
+/* ---------- The line: how a call finds a friend (24 December) ----------
+   Every saved friend and group has a room on the meeting point. While GirGir
+   is on screen this phone keeps a quiet connection to the rooms of the ones
+   used last ("the line"), under a box of its own (lineBox), so it never
+   replaces the call's own connection. Every note on it carries this phone's
+   card (name, ring address, member id). The room keeps the last one, so the
+   other phone learns the ring address even when the two are never open at
+   the same moment. Before, addresses were learnt only while both sat in the
+   same call, and calls quietly turned into waiting alone. The line also
+   rings a phone that has GirGir open where Firebase cannot (the website, the
+   iPhone), says "ringing" and "answered" back, and shows who is on GirGir.
+   Notes: {t: 'line', k, id, at, mid, name, ft, wk, dm, miss}, k = hi | card |
+   off | ring | ringing | answer | no | gone | ping. */
+var LINES_MAX = 14, LINE_ON_MS = 5 * 60000, LINE_CALL_MS = 10 * 60000;
+var RINGS_KEY = OWN_PREFIX + 'rings';
+var lines = {}, lineSyncT = 0;
+async function lineBox(key, member) {
+  return Array.from((await sha256('girgir-line|' + key + '|' + member)).slice(0, 6), b => b.toString(16).padStart(2, '0')).join('');
+}
+/* A ring told twice (Firebase and the line), or again later, counts once. */
+function ringSeen(id, mark) {
+  let l = [];
+  try { l = JSON.parse(localStorage.getItem(RINGS_KEY) || '[]'); } catch (e) {}
+  if (!Array.isArray(l)) l = [];
+  const had = l.includes(id);
+  if (mark && !had) try { localStorage.setItem(RINGS_KEY, JSON.stringify([id].concat(l).slice(0, 60))); } catch (e) {}
+  return had;
+}
+function lineSync() {
+  clearTimeout(lineSyncT);
+  lineSyncT = setTimeout(() => {
+    if (!HOUSE_URL) return;
+    /* In the app, off screen, Firebase does the ringing: no connections. */
+    const away = document.hidden && !!window.GIRGIR_NATIVE;
+    const want = new Set();
+    if (onAppleWeb()) return;
+    groupsLoad().filter(g => g.via !== 'wifi').sort((a, b) => (b.usedAt || 0) - (a.usedAt || 0))
+      .forEach((g, i) => { if ((!away && i < LINES_MAX) || (lines[g.key] && lines[g.key].hold > Date.now())) want.add(g.key); });
+    Object.keys(lines).forEach(k => { if (!want.has(k)) lineClose(lines[k]); });
+    want.forEach(k => lineOpen(k));
+  }, 250);
+}
+function lineOpen(key) {
+  if (lines[key]) return lines[key];
+  const g = ringByKey(key);
+  if (!g || !HOUSE_URL) return null;
+  const l = lines[key] = { key, ws: null, open: false, openAt: 0, closed: false, tries: 0, q: [], hold: 0, on: 0, calls: {}, ping: 0, t: 0 };
+  Promise.all([dmKeys(key), lineBox(key, g.me)]).then(([keys, box]) => {
+    l.keys = keys;
+    l.box = box;
+    if (!l.closed) lineConnect(l);
+  });
+  return l;
+}
+function lineConnect(l) {
+  clearTimeout(l.t);
+  if (l.closed) return;
+  const again = () => { l.t = setTimeout(() => lineConnect(l), HOUSE_RETRY_MS[Math.min(l.tries++, HOUSE_RETRY_MS.length - 1)]); };
+  let ws;
+  try { ws = new WebSocket(HOUSE_URL + l.keys.room + '?id=' + l.box); } catch (e) { again(); return; }
+  l.ws = ws;
+  ws.onopen = () => {
+    if (l.ws !== ws) return;
+    l.open = true;
+    l.openAt = Date.now();
+    l.tries = 0;
+    const q = l.q;
+    l.q = [];
+    if (!q.length) lineSend(l.key, 'hi');
+    q.forEach(a => linePut(l, a[0], a[1]));
+    clearInterval(l.ping);
+    l.heard = Date.now();
+    l.ping = setInterval(() => lineProbe(l), 45000);
+  };
+  ws.onmessage = ev => {
+    if (l.ws !== ws) return;
+    l.heard = Date.now();
+    if (typeof ev.data === 'string' && ev.data !== 'pong') lineNote(l, ev.data);
+  };
+  ws.onclose = () => {
+    if (l.ws !== ws) return;
+    l.open = false;
+    clearInterval(l.ping);
+    if (!l.closed) again();
+  };
+  ws.onerror = () => {};
+}
+/* Is the other end still there? iOS cuts the connections of a page that was
+   off screen without telling it: they look open and carry nothing, so calls
+   were missed until GirGir was closed and opened again. No answer in 2.5 s =
+   connect again; the room then hands over what came meanwhile. */
+function lineProbe(l) {
+  const ws = l.ws, asked = Date.now();
+  if (l.closed || !ws || !l.keys) return;
+  if (ws.readyState > 1) { l.tries = 0; lineConnect(l); return; }
+  if (ws.readyState !== 1) return;
+  try { ws.send('ping'); } catch (e) {}
+  setTimeout(() => {
+    if (l.closed || l.ws !== ws || l.heard >= asked) return;
+    glog('line', 'no answer, connecting again');
+    l.open = false;
+    clearInterval(l.ping);
+    ws.onclose = ws.onmessage = null;
+    try { ws.close(); } catch (e) {}
+    l.tries = 0;
+    lineConnect(l);
+  }, 2500);
+}
+function lineBack() { if (!document.hidden) Object.values(lines).forEach(lineProbe); }
+window.addEventListener('pageshow', ev => { if (ev.persisted) lineBack(); });
+function lineClose(l) {
+  if (lines[l.key] === l) delete lines[l.key];
+  l.closed = true;
+  clearTimeout(l.t);
+  clearInterval(l.ping);
+  if (!l.ws) return;
+  const bye = l.open && ringByKey(l.key) ? linePut(l, lineCard(ringByKey(l.key), 'off'), '*') : Promise.resolve();
+  bye.finally(() => { try { l.ws.close(); } catch (e) {} });
+}
+async function linePut(l, note, to) {
+  const body = await seal(l.keys, note);
+  try { l.ws.send(JSON.stringify({ to: to || '*', body })); } catch (e) { /* closing */ }
+}
+function lineCard(g, k, id) {
+  /* Their phone was off or closed for the last call: tell it who called. */
+  const last = callsLoad().find(e => e.key === g.key);
+  const miss = last && last.dir === 'out' && last.rid && (last.res === 'noanswer' || last.res === 'cancelled') ? { id: last.rid, at: last.at } : null;
+  return { t: 'line', k, id: id || '', at: Date.now(), mid: g.me, name: myName || '', ft: friendTag(), wk: wakeAddr(), dm: dmAway() ? 1 : 0, miss };
+}
+function lineSend(key, k, id, to) {
+  const g = ringByKey(key), l = g && lineOpen(key);
+  if (!l) return;
+  if (id) { l.hold = Date.now() + 60000; setTimeout(lineSync, 61000); }
+  const note = lineCard(g, k, id);
+  if (l.open) linePut(l, note, to); else l.q.push([note, to]);
+}
+/* Keep what the other phone said about itself. */
+function lineLearn(key, mid, n) {
+  const cur = houseLoad(), mine = cur && cur.key === key ? cur : null;
+  const list = groupsLoad(), g = mine || list.find(x => x.key === key);
+  if (!g) return;
+  const was = JSON.stringify([g.members, g.wakes, g.peer, g.peerTag, g.dm]);
+  const name = cleanName(n.name), m = g.members[mid];
+  const isNew = !m;
+  if (!m || (name && m.name !== name)) g.members[mid] = { name: name || (m && m.name) || '', seen: Number(n.at) || Date.now() };
+  if (wakeOk(n.wk)) { g.wakes = g.wakes && typeof g.wakes === 'object' ? g.wakes : {}; g.wakes[mid] = String(n.wk); }
+  if (g.kind === 'friend') {
+    if (name) g.name = g.peer = name;
+    if (/^[a-z0-9]{12}$/.test(String(n.ft || ''))) g.peerTag = String(n.ft);
+    if ('dm' in n) g.dm = n.dm ? 1 : 0;
+  }
+  if (JSON.stringify([g.members, g.wakes, g.peer, g.peerTag, g.dm]) === was) return;
+  if (mine) houseSave(mine); else groupsKeep(list);
+  glog('line', 'learnt ' + (wakeOk(n.wk) ? 'ring address' : 'card'));
+  if (isNew && g.kind === 'friend') friendInviteDone(key);
+  if (isNew && g.kind === 'friend') toast('\u{1F91D} ' + (name || 'Your friend') + ' is in your contacts', 3000);
+}
+async function lineNote(l, raw) {
+  let env;
+  try { env = JSON.parse(raw); } catch (e) { return; }
+  if (!env || typeof env.from !== 'string' || typeof env.body !== 'string') return;
+  const n = await unseal(l.keys, env.body);
+  const g = ringByKey(l.key);
+  if (!n || !g || l.closed || env.from === g.me) return;
+  const age = Math.max(0, Date.now() - (Number(n.at) || 0));
+  const ok = id => /^[a-z0-9]{8,16}$/.test(id) && id !== g.me && !g.removed.includes(id);
+  /* The call's own notes, heard from outside: who is in it now. */
+  if (n.t === 'here') { if (ok(env.from)) { lineLearn(l.key, env.from, n); if (age < HOUSE_FRESH_MS) l.calls[env.from] = Date.now(); peopleRender(); } return; }
+  if (n.t === 'bye') { delete l.calls[env.from]; peopleRender(); return; }
+  const mid = String(n.mid || '');
+  if (n.t !== 'line' || !ok(mid)) return;
+  lineLearn(l.key, mid, n);
+  if (age < 20000) l.on = n.k === 'off' ? 0 : Date.now();
+  if (n.k === 'hi' && age < 20000) lineSend(l.key, 'card', '', env.from);
+  const id = String(n.id || '').slice(0, 24);
+  /* A note that comes while connected is new, whatever their clock says. */
+  const at = l.openAt && Date.now() - l.openAt > 3000 ? Date.now() : Date.now() - age;
+  if (id && n.k === 'ring') takeWake(g, { k: 'ring', id, at, line: 1 });
+  else if (id && n.k === 'gone') takeWake(g, { k: 'cancel', id, at, by: 'caller' });
+  else if (id && n.k === 'no') takeWake(g, { k: 'cancel', id, at, by: 'callee' });
+  else if (id && n.k === 'ping' && age < 60000) takeWake(g, { k: 'ping', id, at });
+  else if (ringOut && ringOut.id === id && ringOut.key === g.key) {
+    if (n.k === 'ringing') ringOut.heard = true;
+    if (n.k === 'answer') { ringOut.heard = ringOut.picked = true; if (window.girgirCalls) window.girgirCalls.active(); }
+    phonePaint();
+  }
+  if (n.miss && typeof n.miss.id === 'string' && !(ringIn && ringIn.id === n.miss.id)) ringMissed(g, n.miss.id.slice(0, 24), Number(n.miss.at));
+  peopleRender();
+}
+function lineOn(key) { const l = lines[key]; return !!(l && l.on && Date.now() - l.on < LINE_ON_MS); }
+function lineInCall(key) {
+  const l = lines[key];
+  return l ? Object.keys(l.calls).filter(id => Date.now() - l.calls[id] < LINE_CALL_MS).length : 0;
+}
+setInterval(() => { if (!document.hidden) { Object.keys(lines).forEach(k => { if (lines[k].open) lineSend(k, 'card'); }); peopleRender(); } }, 4 * 60000);
+document.addEventListener('visibilitychange', () => { lineSync(); lineBack(); peopleRender(); });
+window.addEventListener('online', () => Object.values(lines).forEach(l => { if (!l.open && l.keys) { l.tries = 0; lineConnect(l); } }));
+window.addEventListener('girgir:pushtoken', () => Object.keys(lines).forEach(k => lineSend(k, 'card')));
+setTimeout(lineSync, 1200);
+
+/* ---------- Calling a friend or a group ----------
+   Call: ring them every way there is (Firebase through the Worker, k ring,
+   and the line), link up and wait for them. Both sides talk hands-free, like
+   any phone call. Once they are linked the call is on; Cancel, or nobody for
+   RING_OUT_MS, tells their phone to stop. Someone who picked up late is given
+   time to open GirGir (RING_LATE_MS). Hanging up ends it for both. */
+const RING_MS = 30000, RING_OUT_MS = 34000, RING_LATE_MS = 20000;
+let ringOut = null;   // {key, id, name, at, heard, picked, sent, timer, poll}
+let ringIn = null;    // {key, id, name, stop, timer}
+var phoneRung = '';   // the key of a call that was rung (in or out), while it is up
+function wakeTargets(g) {
+  const w = g && g.wakes && typeof g.wakes === 'object' ? g.wakes : {};
+  return Object.keys(w).filter(id => id !== g.me && wakeOk(w[id])).map(id => ({ id, to: w[id] }));
+}
+async function wakeSend(g, k, id, b) {
+  const tos = wakeTargets(g);
+  if (!tos.length || !RELAY_ENDPOINT) return 0;
+  const t = await wakeTag(g.key);
+  let ok = 0;
+  await Promise.all(tos.map(async x => {
+    try {
+      const r = await fetch(RELAY_ENDPOINT.replace(/\/+$/, '') + '/ring', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({ to: x.to, k, t, id }, b ? { b } : {}))
+      });
+      if (r.ok) ok++;
+      else {
+        glog('wake', k + ' refused ' + r.status);
+        if (r.status === 410) {
+          /* That phone no longer has GirGir (or its data was cleared). */
+          const list = groupsLoad(), cur = houseLoad();
+          const f = list.find(y => y.key === g.key);
+          if (cur && cur.key === g.key && cur.wakes) { delete cur.wakes[x.id]; houseSave(cur); }
+          else if (f && f.wakes) { delete f.wakes[x.id]; groupsKeep(list); }
+        }
+      }
+    } catch (e) { glog('wake', k + ' failed'); }
+  }));
+  glog('wake', k + ' ' + ok + '/' + tos.length);
+  return ok;
+}
+function friendByKey(key) { return friendsLoad().find(g => g.key === key) || null; }
+function ringByKey(key) { return groupsLoad().find(g => g.key === key) || null; }
+function ringName(g) { return g.kind === 'friend' ? friendName(g) : (g.name || 'your group'); }
+let answerFree = false, callFree = false, answerPrev = null;
+/* A rung call is hands-free on both phones, and the saved way of talking
+   comes back after it. */
+function callGoFree() {
+  callFree = false;
+  if (prefGet('girgir-call-ear', '0') === '1') callRoute('earpiece');
+  if (mode !== 'open') { answerPrev = mode; setMode('open'); }
+}
+function answerCall(key, id) {
+  answerFree = callFree = true;
+  answeredRing = id || '';
+  if (id) { ringSeen(id, true); lineSend(key, 'answer', id); }
+  groupUse(key);
+  callDir = 'in';
+  phoneRung = key;
+  phoneSet('talk', key);
+  if (channelUp && house && houseLoad().key === key) { answerFree = false; callGoFree(); if (window.girgirCalls) window.girgirCalls.active(); }
+}
+document.addEventListener('girgir:channel', ev => {
+  const up = !!(ev.detail && ev.detail.up);
+  /* A rung call in Android's calling system (Bluetooth and car buttons):
+     on once the page links up after answering; over when the call ends,
+     but not when an old call ends to make way for the answered one. */
+  if (window.girgirCalls) {
+    if (up && answerFree) window.girgirCalls.active();
+    else if (!up && !answerFree && !ringIn) window.girgirCalls.end('');
+  }
+  if (up) {
+    answerFree = false;
+    if (callFree) callGoFree();
+  } else {
+    phoneRung = '';
+    callRoute('');
+    if (answerPrev) {
+      mode = answerPrev;
+      answerPrev = null;
+      save();
+      updateDial();
+    }
+  }
+});
+async function friendByWakeTag(tag) {
+  for (const g of groupsLoad()) if (await wakeTag(g.key) === tag) return g;
+  return null;
+}
+function friendLinked(key) {
+  const h = houseLoad();
+  return !!(h && h.key === key && house && joinedExtras().length);
+}
+function ringOutEnd(why) {
+  const r = ringOut;
+  if (!r) return;
+  ringOut = null;
+  clearTimeout(r.timer);
+  clearInterval(r.poll);
+  phoneTone(false);
+  /* Bluetooth and the car follow (CallLink). */
+  if (window.girgirCalls) {
+    if (why === 'answered') window.girgirCalls.active();
+    else window.girgirCalls.end(why === 'declined' ? 'declined' : why === 'no answer' ? 'missed' : 'cancelled');
+  }
+  glog('call', 'out ' + why + (r.heard ? ' (rang)' : r.sent ? ' (sent)' : ' (not reached)'));
+  /* Call history: a ring that did not become a call. */
+  if (why !== 'answered' && why !== 'replaced' && !friendLinked(r.key)) {
+    callDir = null;
+    callRing(ringByKey(r.key) || { key: r.key, kind: 'friend', name: r.name }, 'out', why === 'declined' ? 'busy' : why === 'no answer' ? 'noanswer' : 'cancelled', r.id);
+  }
+  if (why !== 'answered' && why !== 'declined' && ringByKey(r.key)) {
+    wakeSend(ringByKey(r.key), 'cancel', r.id);
+    lineSend(r.key, 'gone', r.id);
+  }
+}
+/* Ringing someone while a call is up (owner, 3 December). A phone holds one
+   link at a time, so "hold" is not a real hold: it drops this link and keeps
+   where to go back to, one tap away in Share → FRIENDS. */
+async function callSwitch(key) {
+  const g = ringByKey(key);
+  if (!g) return;
+  const name = ringName(g);
+  if (friendLinked(key)) { show('live'); return; }
+  const cur = houseLoad();
+  if (!(channelUp || house || pc)) { callFriend(key); return; }
+  /* Only a saved group or friend can be linked again; a one-off invite cannot. */
+  const curName = cur ? ringName(cur) : '';
+  const canHold = !!(cur && cur.key && cur.key !== key && ringByKey(cur.key));
+  const btns = [];
+  if (canHold) btns.push({ label: '\u{23F8}\u{FE0F} Hold ' + curName, value: 'hold', primary: true });
+  btns.push({ label: '\u{1F4DE} End and call', value: 'drop', primary: !canHold });
+  btns.push({ label: 'Stay here', value: 'no' });
+  const v = await timedCard('Call ' + name + '?',
+    canHold
+      ? 'You are in ' + curName + '. One call at a time: holding drops that link and brings it back on one tap.'
+      : 'This call ends when ' + name + ' is rung.',
+    btns, 12000, 'no', true);
+  if (v !== 'hold' && v !== 'drop') return;
+  heldCall = v === 'hold' ? { key: cur.key, name: curName } : null;
+  glog('call', (v === 'hold' ? 'held ' + curName + ', ' : '') + 'calling ' + name);
+  callFriend(key);
+}
+async function callFriend(key) {
+  const g = ringByKey(key);
+  if (!g) return;
+  const name = ringName(g);
+  if (friendLinked(key)) { show('live'); phoneMin(false); return; }
+  /* They are ringing this phone right now: that is the answer. */
+  if (ringIn && ringIn.key === key) { ringInDone('yes'); return; }
+  if (navigator.onLine === false && !window.girgirLan) {
+    pop('No internet', 'Connect to call ' + name + '.', 'info');
+    return;
+  }
+  audio();
+  if (ringOut) ringOutEnd('replaced');
+  callsSeenFor(key);
+  const id = Math.random().toString(36).slice(2, 12);
+  callFree = true;
+  groupUse(key);
+  callDir = 'out';
+  phoneRung = key;
+  if (channelUp && house) callGoFree();
+  const r = ringOut = { key, id, name, at: Date.now(), heard: false, picked: false, sent: 0 };
+  phoneSet('out', key);
+  phoneTone(true);
+  lineSend(key, 'ring', id);
+  r.poll = setInterval(() => { if (ringOut === r) { if (friendLinked(key)) ringOutEnd('answered'); phonePaint(); } }, 500);
+  const late = more => {
+    if (ringOut !== r) return;
+    /* Picked up, or already in the room: linking takes a moment. */
+    if (more && (r.picked || (house && Object.keys(house.seen).length))) { r.timer = setTimeout(late, RING_LATE_MS); return; }
+    noAnswer(r);
+  };
+  r.timer = setTimeout(() => late(true), RING_OUT_MS);
+  if (window.girgirCalls) window.girgirCalls.outgoing(await wakeTag(g.key), id, name);
+  const sent = await wakeSend(ringByKey(key) || g, 'ring', id);
+  r.sent = sent;
+  if (ringOut === r) phonePaint();
+}
+function noAnswer(r) {
+  ringOutEnd('no answer');
+  if (friendLinked(r.key)) return;
+  phoneSet('end', r.key, r.heard || r.sent ? 'No answer' : 'Couldn\u2019t ring their phone',
+    r.heard || r.sent ? '' : 'They will see your call when they open GirGir.');
+  hangUp();
+}
+async function pingFriend(key) {
+  const g = ringByKey(key);
+  if (!g) return;
+  const name = ringName(g);
+  const id = Math.random().toString(36).slice(2, 12);
+  const on = lineOn(key);
+  if (!wakeTargets(g).length && !on) { toast(name + ' isn\u2019t on GirGir right now', 3000); return; }
+  if (on) lineSend(key, 'ping', id);
+  const n = await wakeSend(g, 'ping', id);
+  toast(n || on ? '\u{1F514} Pinged ' + name : 'Could not reach ' + name, 2200);
+  if (n || on) buzz(12);
+}
+/* A ring this phone never picked up: once in the history. */
+function ringMissed(g, id, at) {
+  if (ringSeen(id, true)) return;
+  if (Date.now() - (Number(at) || 0) > 3 * 86400000) return;
+  callRing(g, 'in', 'missed', id, at);
+  toast('Missed call from ' + ringName(g), 4000);
+}
+function ringInDone(v) {
+  const me = ringIn;
+  if (!me) return;
+  ringIn = null;
+  clearTimeout(me.timer);
+  me.stop();
+  const g = ringByKey(me.key), by = me.byKey ? ' (button)' : '';
+  if (v === 'yes' && g) { glog('call', 'in answered' + by); answerCall(me.key, me.id); return; }
+  /* Back to the call that was up, if any. */
+  if (channelUp) phoneSet('talk', me.back || ''); else phoneClose();
+  if (v === 'no') {
+    glog('call', 'in declined' + by);
+    if (window.girgirCalls) window.girgirCalls.end('declined');
+    if (g && g.kind === 'friend') { wakeSend(g, 'cancel', me.id); lineSend(me.key, 'no', me.id); }
+    if (g) callRing(g, 'in', 'declined', me.id);
+    return;
+  }
+  if (window.girgirCalls) window.girgirCalls.end('missed');
+  if (g && !friendLinked(me.key)) { callRing(g, 'in', 'missed', me.id, me.at); toast('Missed call from ' + me.name, 4000); }
+}
+/* A ring, cancel or ping for this phone, from Firebase (girgir:push, native.js)
+   or the line. opened: Android's notification or ring screen was answered. */
+/* The caller gave up just as this phone answered: say so and close, not an
+   empty call to wait in. */
+const ringGone = new Set();   // rings the caller has taken back
+var answeredRing = '';        // the ring this phone answered last
+function ringHungUp(g) {
+  glog('call', 'they had hung up');
+  if (window.girgirCalls) window.girgirCalls.end('missed');
+  phoneSet('end', g.key, ringName(g) + ' hung up');
+  if (channelUp || house) hangUp();
+}
+async function takeWake(g, m) {
+  const name = ringName(g), id = String(m.id || '');
+  /* A home-screen shortcut (hold GirGir's icon): call them. */
+  if (m.k === 'dial') { glog('call', 'shortcut'); callFriend(g.key); return; }
+  const at = Number(m.at) || Date.now(), age = Date.now() - at;
+  if (m.k === 'cancel') {
+    if (m.by === 'caller') ringGone.add(id);
+    if (ringIn && ringIn.id === id) { ringInDone('gone'); return; }
+    if (m.by === 'caller' && id && answeredRing === id && phoneRung === g.key && !friendLinked(g.key)) { ringHungUp(g); return; }
+    /* They declined this phone's call. */
+    if (ringOut && ringOut.id === id && ringOut.key === g.key && g.kind === 'friend' && m.by !== 'caller') {
+      ringOutEnd('declined');
+      if (!friendLinked(g.key)) { phoneSet('end', g.key, name + ' can\u2019t talk now'); hangUp(); }
+      return;
+    }
+    if (m.by === 'caller' && !friendLinked(g.key)) ringMissed(g, id, at);
+    return;
+  }
+  if (m.k === 'ping') {
+    if (id && ringSeen(id, true)) return;
+    playPing(1);
+    if (!m.opened) toast('\u{1F514} ' + name + ' pinged you', 3000);
+    return;
+  }
+  if (m.k !== 'ring') return;
+  if (m.opened && age <= RING_MS + RING_LATE_MS) {
+    glog('call', 'in answered (ring screen)');
+    if (ringIn) { const o = ringIn; ringIn = null; clearTimeout(o.timer); o.stop(); }
+    if (friendLinked(g.key)) return;
+    if (ringGone.has(id)) ringHungUp(g);
+    else answerCall(g.key, id);
+    return;
+  }
+  if (age > RING_MS) { ringMissed(g, id, at); return; }
+  if (ringSeen(id, true) || friendLinked(g.key)) return;
+  /* Both rang each other at once: that is a call. */
+  if (ringOut && ringOut.key === g.key) { lineSend(g.key, 'answer', id); return; }
+  if (ringIn) { callRing(g, 'in', 'missed', id, at); return; }
+  const cur = channelUp && houseLoad();
+  const me = ringIn = { key: g.key, id, name, at, back: phone && phone.st === 'talk' ? phone.key : cur && house ? cur.key : '',
+    /* The chosen ringtone, repeating; just once if a call is already up. */
+    stop: ringStart(ringTone, channelUp ? { once: true, gain: 0.6 } : null) };
+  me.timer = setTimeout(() => { if (ringIn === me) ringInDone('gone'); }, Math.max(3000, RING_MS - age));
+  lineSend(g.key, 'ringing', id);
+  phoneSet('in', g.key);
+  /* A headset, the car or a watch can answer it too. */
+  if (window.girgirCalls) window.girgirCalls.incoming(await wakeTag(g.key), id, name);
+}
+window.addEventListener('girgir:push', async ev => {
+  const m = ev.detail || {};
+  const g = await friendByWakeTag(String(m.t || ''));
+  if (g) takeWake(g, m);
+});
+/* Answer or Decline from a Bluetooth headset, the car or a watch while it
+   rings on screen (native.js, girgir:callkey). */
+window.addEventListener('girgir:callkey', ev => {
+  const d = ev.detail || {};
+  if (!ringIn || (d.id && d.id !== ringIn.id)) return;
+  ringIn.byKey = true;
+  ringInDone(d.k === 'answer' ? 'yes' : 'no');
+});
+/* End while still ringing out counts as Cancel. */
+document.addEventListener('girgir:channel', ev => {
+  if (ev.detail && !ev.detail.up && ringOut) ringOutEnd('ended');
+});
+
+/* ---------- The phone screens: calling, incoming, in a call, ended ----------
+   One full screen (#phone) over the call screen, in the person's colour, with
+   the keys any phone has. Everything else (Morse, music, games, effects, the
+   talk bar) is the call screen underneath, one key away (More) and back again
+   (a tap on the bar's phone key, the Call mode, Android's Back). Group and invite calls use
+   it too. Cards, the text thread and Share open above it. */
+var phone = null;   // {st: out|in|talk|end, key, min, since, line, note, t}
+var phoneToneT = 0, phoneTickT = 0;
+const PH_IC = {
+  mute: '<path d="M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0z"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="slash" d="M4 4l16 16"/>',
+  spk: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
+  text: '<path d="M4 5.5h16v10.5H11l-4.5 3.5V16H4z"/>',
+  ptt: '<rect x="7" y="7" width="10" height="14" rx="2.5"/><path d="M9.5 7V3M10 11h4M10 14h4"/>',
+  share: '<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
+  more: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><circle cx="16.8" cy="16.8" r="3.3"/>',
+  call: '<path class="solid" d="M6.6 3.5h3l1.6 4.4-2.1 1.4a10.5 10.5 0 0 0 5.6 5.6l1.4-2.1 4.4 1.6v3a2 2 0 0 1-2.2 2A15.6 15.6 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/>',
+  end: '<path class="solid" d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', edit: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>', bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/>'
+};
+function phIcon(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + PH_IC[k] + '</svg>'; }
+function personColor(key, g) { return (g && g.color) || RING_COLORS[[...(key || 'x')].reduce((s, c) => s + c.charCodeAt(0), 0) % RING_COLORS.length]; }
+function personInitial(name) { return (graphemes(String(name).trim())[0] || '?').toUpperCase(); }
+function phoneEl() {
+  let w = $('phone');
+  if (w) return w;
+  w = document.createElement('div');
+  w.className = 'phone';
+  w.id = 'phone';
+  w.hidden = true;
+  w.setAttribute('role', 'dialog');
+  const key = (id, ic, label) => '<button class="ph-key" id="' + id + '"><i>' + phIcon(ic) + '</i><span>' + label + '</span></button>';
+  w.innerHTML = '<div class="ph-mid"><div class="ph-faces" aria-hidden="true"></div><h2 class="ph-name"></h2>' +
+    '<p class="ph-state" role="status"></p><p class="ph-note"></p></div>' +
+    '<button class="ph-ptt" id="phPtt" hidden>Hold to talk</button>' +
+    '<div class="ph-keys">' + key('phMute', 'mute', 'Mute') + key('phSpk', 'spk', 'Speaker') + key('phText', 'text', 'Text') +
+    key('phMode', 'ptt', 'Walkie') + key('phShare', 'share', 'Share') + key('phMore', 'more', 'More') + '</div>' +
+    '<div class="ph-main">' + key('phNo', 'end', 'Decline') + key('phYes', 'call', 'Accept') +
+    key('phClose', 'x', 'Close') + key('phLeave', 'text', 'Leave a text') + key('phAgain', 'call', 'Call again') + key('phEnd', 'end', 'End') + '</div>';
+  document.body.append(w);
+  const on = (id, fn) => { $(id).onclick = () => { buzz(10); fn(); }; };
+  on('phEnd', () => { if (ringOut) ringOutEnd('cancelled'); hangUp(); if (phone && phone.st === 'out') phoneClose(); });
+  on('phNo', () => ringInDone('no'));
+  on('phYes', () => { audio(); ringInDone('yes'); });
+  on('phClose', phoneClose);
+  on('phAgain', () => { const k = phone && phone.key; phoneClose(); if (k) callFriend(k); });
+  on('phLeave', () => { const k = phone && phone.key; phoneClose(); if (k) dmOpen(k); });
+  on('phMute', () => { if (mode === 'open') talkRelease('pointerup'); phonePaint(); });
+  on('phSpk', () => {
+    const chips = [...document.querySelectorAll('#outChips .chip')];
+    if (!chips.length) { $('btnSpkOff').click(); phonePaint(); return; }
+    /* A headset or Bluetooth is there too: let them choose. */
+    if (chips.length > 3) { $('btnSound').click(); return; }
+    callRoute(routeLoud() ? 'earpiece' : 'speaker');
+    setTimeout(phonePaint, 250);
+  });
+  on('phText', () => { const g = phone && ringByKey(phone.key); if (g && g.kind === 'friend') dmOpen(g.key); else { phoneMin(true); setCleanMode('chat', 'picked'); } });
+  on('phMode', () => { setMode(mode === 'open' ? 'hold' : 'open'); phonePaint(); });
+  on('phShare', () => openShare(true));
+  on('phMore', () => phoneMin(true));
+  const ptt = $('phPtt');
+  ptt.addEventListener('pointerdown', e => { e.preventDefault(); try { ptt.setPointerCapture(e.pointerId); } catch (x) {} talkDown(); phonePaint(); });
+  ['pointerup', 'pointercancel'].forEach(t => ptt.addEventListener(t, () => { talkRelease(t); phonePaint(); }));
+  ptt.addEventListener('contextmenu', e => e.preventDefault());
+  return w;
+}
+function phoneSet(st, key, line, note) {
+  const old = phone;
+  phoneEl();
+  if (old) clearTimeout(old.t);
+  phone = { st, key: key || '', line: line || '', note: note || '', min: false, pn: (old && old.key === (key || '') && old.pn) || '', since: st === 'talk' && old && old.st === 'talk' && old.key === (key || '') ? old.since : 0, was: false, sig: '' };
+  if (st === 'end') { const me = phone; me.t = setTimeout(() => { if (phone === me) phoneClose(); }, 15000); }
+  clearInterval(phoneTickT);
+  phoneTickT = setInterval(phonePaint, 400);
+  phonePaint();
+}
+function phoneClose() {
+  if (phone) clearTimeout(phone.t);
+  phone = null;
+  clearInterval(phoneTickT);
+  phoneTone(false);
+  if ($('phone')) $('phone').hidden = true;
+  paintEnd();
+}
+function phoneMin(on) {
+  if (!phone || (phone.st !== 'talk' && phone.st !== 'out')) return false;
+  phone.min = !!on;
+  if (on && !cleanScreen && !fullCallPref()) setClean(true);
+  phonePaint();
+  return true;
+}
+function phoneClock(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), p = n => String(n).padStart(2, '0');
+  return (h ? h + ':' + p(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + p(s % 60);
+}
+function phonePaint() {
+  if (!phone) return;
+  const w = phoneEl(), p = phone, g = p.key ? ringByKey(p.key) : null, fr = !g || g.kind === 'friend';
+  /* A link that just broke says so at once, not when it is given up. */
+  const linked = !!((primaryUp() && pc.connectionState === 'connected') || joinedExtras().some(x => x.pc.connectionState === 'connected'));
+  /* An invite call has no saved name: keep the one heard, the end screen needs it. */
+  if (peerName) p.pn = peerName;
+  const name = g ? ringName(g) : (peerName || p.pn || 'Your call');
+  if (p.st === 'talk' && linked && !p.since) p.since = Date.now();
+  if (p.st === 'talk' && linked) p.was = true;
+  /* Faces: the person, or everyone linked in a group. */
+  const xs = joinedExtras();
+  const who = fr || !xs.length ? [{ n: name, i: (g && g.icon) || '', c: personColor(p.key || name, g), talk: linked && !!(remoteLive || remoteTalkers().any) }]
+    : xs.slice(0, 6).map(x => ({ n: x.name || 'Friend', i: '', c: personColor(x.member || x.name || 'x'), talk: !!x.live }));
+  const faces = w.querySelector('.ph-faces'), sig = JSON.stringify(who.map(x => [x.n, x.i, x.c]));
+  if (p.sig !== sig) {
+    p.sig = sig;
+    faces.innerHTML = '';
+    faces.dataset.n = String(who.length);
+    who.forEach(x => {
+      const f = document.createElement('span');
+      f.className = 'ph-face';
+      f.style.setProperty('--c', x.c);
+      const b = document.createElement('b');
+      b.textContent = x.i || personInitial(x.n);
+      f.append(b);
+      if (who.length > 1) { const s = document.createElement('small'); s.textContent = x.n; f.append(s); }
+      faces.append(f);
+    });
+  }
+  [...faces.children].forEach((f, i) => f.classList.toggle('speaking', !!(who[i] && who[i].talk)));
+  w.style.setProperty('--pc', personColor(p.key || name, g));
+  w.dataset.st = p.st;
+  w.setAttribute('aria-label', name);
+  w.querySelector('.ph-name').textContent = name;
+  let line = p.line, note = p.note;
+  if (p.st === 'in') { line = fr ? 'is calling you' : 'Group call'; note = channelUp ? 'Accepting ends the call you are in' : ''; }
+  if (p.st === 'out') {
+    const r = ringOut;
+    line = !r ? 'Connecting\u2026' : r.picked ? 'Connecting\u2026' : r.heard ? 'Ringing\u2026' : 'Calling\u2026';
+    if (r && !r.heard && !r.sent && Date.now() - r.at > 5000) note = fr ? 'Their GirGir is closed. They will see your call when they open it.' : 'Nobody has GirGir open yet.';
+  }
+  if (p.st === 'talk') {
+    line = linked ? phoneClock(Date.now() - p.since) : p.was ? 'Reconnecting\u2026' : phoneRung ? 'Connecting\u2026' : fr && g ? 'Waiting for ' + name : 'Waiting for someone to join';
+    if (linked && fr && g && profiles && Object.values(profiles).some(x => x && x.mu)) note = name + ' is muted';
+    if (linked && sigNote()) note = sigNote();
+    else if (!fr && xs.length > 6) note = '+' + (xs.length - 6) + ' more';
+  }
+  const set = (q, v) => { const e = w.querySelector(q); if (e.textContent !== v) e.textContent = v; };
+  /* The clock is not read out every second. */
+  w.querySelector('.ph-state').setAttribute('aria-live', p.st === 'talk' && linked ? 'off' : 'polite');
+  set('.ph-state', line);
+  set('.ph-note', note);
+  const st = p.st, free = mode === 'open';
+  const vis = { phNo: st === 'in', phYes: st === 'in', phClose: st === 'end', phLeave: st === 'end' && !!g && fr, phAgain: st === 'end' && !!g, phEnd: st === 'talk' || st === 'out' };
+  Object.keys(vis).forEach(id => { $(id).hidden = !vis[id]; });
+  w.querySelector('.ph-keys').hidden = st === 'in' || st === 'end';
+  $('phPtt').hidden = st !== 'talk' || free;
+  $('phPtt').classList.toggle('live', live);
+  $('phPtt').textContent = live ? 'Talking\u2026 let go to listen' : 'Hold to talk';
+  const muted = free && openMuted;
+  const press = (id, on, label) => { const b = $(id); b.setAttribute('aria-pressed', String(on)); if (label && b.lastChild.textContent !== label) b.lastChild.textContent = label; };
+  press('phMute', muted, muted ? 'Unmute' : 'Mute');
+  $('phMute').disabled = !free;
+  const chips = [...document.querySelectorAll('#outChips .chip')];
+  press('phSpk', chips.length ? routeLoud() : !speakerOff, chips.length > 3 ? 'Sound' : 'Speaker');
+  press('phMode', !free);
+  const un = g && fr ? dmUnread(g.key) : 0;
+  $('phText').dataset.n = un ? (un > 9 ? '9+' : String(un)) : '';
+  w.hidden = p.min;
+  /* The way back from the tools is the call bar's first key. */
+  p.on = linked;
+  paintEnd();
+}
+/* The caller hears it ring: a soft double tone every four seconds. */
+function phoneTone(on) {
+  clearInterval(phoneToneT);
+  phoneToneT = 0;
+  if (!on) return;
+  const beep = () => {
+    const ctx = audio();
+    if (!ctx || !ringOut || ringOut.picked) return;
+    const t = ctx.currentTime + 0.05, g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.05, t + 0.05);
+    g.gain.setValueAtTime(0.05, t + 1);
+    g.gain.linearRampToValueAtTime(0, t + 1.1);
+    g.connect(ctx.destination);
+    [425, 480].forEach(f => { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(g); o.start(t); o.stop(t + 1.15); });
+  };
+  beep();
+  phoneToneT = setInterval(beep, 4000);
+}
+document.addEventListener('girgir:channel', ev => {
+  const up = !!(ev.detail && ev.detail.up);
+  if (up) {
+    /* A group, or a quiet link-up. A one-off invite comes in once linked. */
+    if (house && !phone && !fullCallPref()) phoneSet('talk', (houseLoad() || {}).key);
+    return;
+  }
+  if (!phone || phone.st === 'in' || phone.st === 'end') return;
+  if (phone.st === 'talk' && phone.since) {
+    const s = 'Call ended \u00b7 ' + phoneClock(Date.now() - phone.since);
+    phoneSet('end', phone.key, s);
+    const me = phone;
+    clearTimeout(me.t);
+    me.t = setTimeout(() => { if (phone === me) phoneClose(); }, 2500);
+  } else phoneClose();
+});
+document.addEventListener('girgir:linked', ev => {
+  if (!(ev.detail && ev.detail.on)) return;
+  if (ringOut && friendLinked(ringOut.key)) ringOutEnd('answered');
+  if (phone && phone.st === 'out') { const m = phone.min; phoneSet('talk', phone.key); phone.min = m; }
+  else if (!phone && !house && !fullCallPref()) phoneSet('talk', '');
+  phonePaint();
+});
+document.addEventListener('girgir:hearing', () => phonePaint());
+

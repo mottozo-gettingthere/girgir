@@ -842,8 +842,8 @@ as usual. The code is still based on version 12. Twenty-two things have been add
 
 `diag.html` is deliberately *not* reverted. It is a separate page, not part of
 the app, and it is the only instrument that can tell a broken scanner from a
-broken network - which is still unsettled. `/v12/` also stays, as an untouched
-copy that registers no service worker at all, for ruling out caching.
+broken network - which is still unsettled. (`/v12/`, an untouched old copy, was
+kept beside it until 28 December 2026; see FINDINGS.md.)
 
 What is on record about which phones worked: at version 20, on the home Wi-Fi,
 "android 2" connected to a laptop and another phone without problem, while
@@ -1670,26 +1670,6 @@ screenshot: *short form dropped: 192.168.68.103:57768 192.168.68.103:9 became
 check was quietly refusing every short code there was, and the codes went back
 to 824 characters with nothing visibly wrong. A diagnostic readout earns its
 keep in one line like that.
-
-## Version 12, kept alongside for comparison
-
-`/v12/` is the build from before any of the pairing diagnostics went in, served
-from the same site. It registers no service worker, so it cannot install itself
-or take over the main app, and its version reads 12 so it never nags for an
-update.
-
-It is there because the readouts kept answering the wrong question. They
-established what was *not* at fault - the network, the codes, the camera, the
-rebuilding, the roles - without ever establishing what was, and a build known
-to have worked settles in one test what six rounds of instruments could not:
-whether this is a regression in the app or something that changed around it.
-
-Pairing on v12 needs the camera or its own paste box; it predates pairing by
-link, so a `#code` on the end of the URL does nothing there.
-
-**v12 failed when tried on real phones**, with no record of which handsets or
-what the failure looked like. That does not clear the app. It does rule out the
-changes after 12 as the only cause, if the same phones were used.
 
 ## Testing a phone on its own
 

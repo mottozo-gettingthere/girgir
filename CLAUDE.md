@@ -124,10 +124,13 @@ Rules between them:
 
 - **Released: 1.17 / 0.64** (No internet / Internet), 28 December 2026. One
   version for everyone: no betas; the website and every phone get the same.
-- **Main tests: the owner's connected iPad together with their main Android
-  phone** (owner, 28 December). The iPad is plugged into the Mac, so a Mac
-  session runs these. A cloud session tests in Chrome and says plainly what
-  still needs the two devices.
+- **One source for both pages: `src/`.** Never edit `app.js`, `styles.css`,
+  `index.html` or their `cell/` twins: change `src/`, then `npm run build`,
+  and commit both (`npm run check` refuses anything else).
+- **Main tests: the owner's iPad (USB-C to the Mac, the app from Xcode) with
+  their main Android phone**, by `docs/device-test.md`; the sound of calls
+  comes first (owner, 28 December). A Mac session runs these. A cloud session
+  tests in Chrome and says plainly what still needs the two devices.
 - **Before working on a feature, read its notes** (`docs/notes/`, below).
   Search them all with `grep -rn "name" docs/notes/`.
 
@@ -138,15 +141,16 @@ Playwright, which cloud sessions have).
 
 | Command | What it does |
 |---|---|
-| `npm run check` | Before every push, a few seconds: scripts parse, no name clash, versions agree, offline files exist, trivia, this file is short. GitHub runs it on every PR. |
-| `npm run phones` | Two pretend phones link and talk, and the call screen fits three sizes. About 20 s. Its `phones()` is the start for any test of your own. |
+| `npm run build` | Makes both pages from `src/`. `serve` and `phones` do it first by themselves. |
+| `npm run check` | Before every push, a few seconds: the pages match `src/`, scripts parse, no name clash, versions agree, offline files exist, trivia, this file is short. GitHub runs it on every PR. |
+| `npm run phones` | On both pages, two pretend phones link, hear each other, fit three sizes and end. About 25 s; GitHub runs it on every PR. Its `phones()` is the start for any test of your own. |
 | `npm run serve` | The site on this computer (`-- app`: as packed into the app). |
 | `npm run bump` | The next version, in all six places. |
 | `npm run live` | After a merge: is the live website and server what this checkout says? In a cloud session put `NODE_USE_ENV_PROXY=1` before it. |
 
 ### A change, start to finish
 
-1. Branch from `main`. Change both pages where the code is shared (Lessons).
+1. Branch from `main`. Change `src/`, then `npm run build`.
 2. `npm run check` and `npm run phones`; look at screenshots of new screens.
 3. Push, open a draft PR. GitHub checks it and builds a test APK.
 4. A release also needs `npm run bump`, a line in `docs/notes/releases.md`
@@ -162,15 +166,16 @@ Playwright, which cloud sessions have).
 
 | Place | What |
 |---|---|
-| `/` | No internet mode (Wi-Fi): `app.js`, `index.html`, `styles.css`, `sw.js`. |
-| `/cell/` | Internet mode ("Girgir 5G"), a separate web app on the same origin, with its own `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared. |
+| `src/` | The one source of both pages: `app/`, `css/`, `index.html`. |
+| `/` | No internet mode (Wi-Fi): `app.js`, `index.html`, `styles.css` (made from `src/`), `sw.js`. |
+| `/cell/` | Internet mode ("Girgir 5G"), made the same way; a separate web app on the same origin, with its own `girgir5g-` storage keys and caches; the name (`girgir-name`) is shared. |
 | `vendor/` | Shared by both: trivia, table games, QR, fonts. |
 | `android-app/` | The Android and iPhone/iPad app (Capacitor) with both modes. `native.js` loads first on both pages; plugins in `android/app/src/main/java/app/girgir`. |
 | `turn-worker/` | The Worker, live at `https://girgir-turn.mottozo.workers.dev`: relay details (POST `/`), rooms (`/room/`, `/house/`), wake-ups (`/ring`, `/wakekey`). |
 | `tools/` | The commands above. |
 | `.github/workflows/` | `checks.yml` (every PR), `android.yml` (app and release), `worker.yml` (the Worker; it fails loudly if the token is missing or has ended). |
 | `ARCHITECTURE.md` | How it all fits together, with pictures. |
-| `README.md`, `FINDINGS.md`, `v12/`, `prototypes/` | Version history, the 2026 pairing investigation, the old version, playgrounds. |
+| `README.md`, `FINDINGS.md`, `prototypes/` | Version history, the 2026 pairing investigation (and what version 12 taught), playgrounds. |
 
 The notes, one file a topic:
 
@@ -231,12 +236,15 @@ in a note was true on its date; the current release has everything in `main`.
   itself, so `\u2019` becomes a curly apostrophe in the file and an Edit
   looking for `\u2026` will not match. Write `\u{2019}` in new code
   (same meaning in JavaScript) or build the backslash with `chr(92)` in Python.
-- **Both `app.js` files share most code byte for byte.** Patch them with the
-  same exact-string replacements and check each count is 1 in both; the
-  Wi-Fi page (`index.html`, `styles.css`) gets the same markup and CSS.
-  `cell.css` loads after `styles.css`, so blocks appended to both work.
+- **Shared by default:** in `src/` a line goes to both pages. For one page
+  only, put `//#wifi` or `//#cell` on a line of its own before it and
+  `//#both` after it (`/*#wifi*/` in CSS, `<!--#wifi-->` in HTML). Prefer
+  shared code with a small difference over two copies. Files `31` and
+  `32`-`40` in `src/app` belong to one page. Everything is still one closure a
+  page, joined in the order of the file names. Notes that name `app.js` or
+  `cell/app.js` mean the code now in `src/app` (`grep -rn "name" src/`).
 - **Storage:** a new `localStorage` key used by both modes or by
-  `native.js` goes in `SHARED_KEEP_KEYS` (`app.js`), or the Wi-Fi page
+  `native.js` goes in `SHARED_KEEP_KEYS` (`src/app/01-start.js`), or the Wi-Fi page
   wipes it.
 - **Width:** anything in the header that cannot shrink sets the page's
   width (0.91 fix). Measure `document.documentElement.scrollWidth` against
@@ -293,6 +301,7 @@ in a note was true on its date; the current release has everything in `main`.
   (and `-D` to undo) cuts the voice path but not the meeting point.
 - Set `myBattery = { lvl: 90, chg: true }` in long tests: a low battery on the
   computer switches the battery saver on and pauses voice effects.
+- `pairByCode()` in the same file links two No internet pages with codes.
 - Rooms through this container's proxy: Node and curl cannot open WebSockets,
   Chromium can.
 - The app shim: a mock `window.Capacitor` (`isNativePlatform`,

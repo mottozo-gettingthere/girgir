@@ -1,0 +1,145 @@
+/* ---- The engraved call bar (owner, 4 December) ----
+   The dial prototype's machined look, put on the parts that already exist:
+   the mode marks become gems sunk in drilled cavities along a shallow
+   groove, the centre button a knurled knob with an engraved ring, and
+   Share and Settings carved panels. Looks only — every size, angle, hit
+   area and gesture is exactly as it was, so nothing about using the bar
+   changes. Prototype: https://claude.ai/artifact/UP8DPXN6hTAV764yVwDcXw */
+
+/* ---- Settings in tabs (owner, 4 December) ----
+   Six sections with a pill that slides to the one you are on. The rows
+   themselves are untouched: a row carries data-tab and the card shows one
+   tab at a time, so every switch keeps its id and what it does. A row with
+   no section named for it lands in More, so nothing can go missing. */
+.set-tabs {
+  position: sticky; top: 0; z-index: 3; display: grid;
+  grid-template-columns: repeat(var(--n, 6), 1fr);
+  gap: 2px; padding: 4px; margin: 0 0 12px; border-radius: 14px;
+  background: var(--deep); box-shadow: inset 0 0 0 1px #1b2a2d, inset 0 2px 5px rgba(0, 0, 0, 0.6);
+}
+.set-tabs .set-pill {
+  position: absolute; top: 4px; bottom: 4px; left: 4px; z-index: 0; pointer-events: none;
+  width: calc((100% - 8px - (var(--n, 6) - 1) * 2px) / var(--n, 6));
+  transform: translateX(calc(var(--pill, 0) * (100% + 2px)));
+  border-radius: 12px; background: #1b2a2d;
+  box-shadow: inset 0 0 0 1px #2a3a41, 0 2px 6px rgba(0, 0, 0, 0.5);
+  transition: transform .22s cubic-bezier(.3, .9, .3, 1);
+}
+.set-tab {
+  position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  min-width: 0; padding: 7px 2px; border: 0; background: transparent; cursor: pointer;
+  color: #6f8a87; border-radius: 12px; transition: color .18s;
+}
+.set-tab span { font-size: var(--fs-15); line-height: 1; filter: grayscale(1) opacity(0.65); transition: filter .18s; }
+.set-tab b { font: 700 var(--fs-9)/1 var(--mono); letter-spacing: 0.06em; }
+.set-tab.on { color: var(--fg); }
+.set-tab.on span { filter: none; }
+.set-tab:focus-visible { outline: 2px solid var(--mint); outline-offset: -2px; }
+/* One section at a time: hide what is not in the tab you are on, so every
+   row keeps the look it already had. A box tagged with several tabs stays
+   while any of its rows belong here. */
+.sheet-card[data-stab="you"] [data-tab]:not([data-tab~="you"]),
+.sheet-card[data-stab="sound"] [data-tab]:not([data-tab~="sound"]),
+.sheet-card[data-stab="alerts"] [data-tab]:not([data-tab~="alerts"]),
+.sheet-card[data-stab="data"] [data-tab]:not([data-tab~="data"]),
+.sheet-card[data-stab="tools"] [data-tab]:not([data-tab~="tools"]),
+.sheet-card[data-stab="more"] [data-tab]:not([data-tab~="more"]) { display: none !important; }
+/* A tab with nothing in it (the app's rows are not on the website). */
+.set-tab[hidden] { display: none; }
+@media (max-width: 360px) { .set-tab b { font-size: var(--fs-9); letter-spacing: 0; } .set-tab span { font-size: var(--fs-14); } }
+@media (max-width: 320px) { .set-tab b { display: none; } .set-tab { padding: 9px 2px; } }
+
+/*#cell*/
+/* ── Quick huddle (a test, off unless ?huddle=1; plain-JS take on Bencho's Huddle block) ── */
+#huddleBox { width: 100%; max-width: 340px; margin: 0 auto 10px; }
+#viewSetup #huddleBox { order: 5; }          /* with the groups, under the two big buttons */
+.hdl {
+  --frame-r: 18px; --frame-inset: 6px;              /* keys take the frame's radius minus its gap */
+  box-sizing: border-box; padding: 10px var(--frame-inset) var(--frame-inset);
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--frame-r);
+  color: var(--fg); font-family: var(--sans); -webkit-user-select: none; user-select: none;
+}
+.hdl-head { padding: 0 8px 8px; }
+.hdl-title { font-size: var(--fs-14); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.hdl-room {
+  position: relative; display: flex; justify-content: center; gap: 12px;
+  padding: 0 8px 10px; min-height: 78px;
+}
+.hdl-person { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 56px; will-change: transform; }
+.hdl-orb {
+  display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
+  color: var(--deep); font-size: var(--fs-20); font-weight: 700;
+}
+.hdl-orb b { font-weight: 700; }
+.hdl-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-12); color: var(--muted); }
+.hdl-person[data-muted] .hdl-orb { opacity: .5; }
+.hdl-keys { display: flex; gap: var(--frame-inset); }
+.hdl-go {
+  flex: 1 1 auto; min-height: 48px; padding: 0 16px; border: 0;
+  border-radius: max(calc(var(--frame-r) - var(--frame-inset)), var(--r-inner-min));
+  background: var(--mint); color: var(--deep); font: 700 var(--fs-16) var(--sans);
+  cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s ease;
+}
+.hdl-go:active { transform: scale(.97); }
+.hdl-go[data-in] { background: var(--rose); color: var(--deep); }
+.hdl-mute { flex: 0 0 48px; width: 48px; padding: 0; background: var(--panel-2); color: var(--fg); }
+.hdl-mute[data-muted] { background: var(--amber); color: var(--deep); }
+.hdl-go > span { display: inline-grid; place-items: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .hdl-go > span { animation: hdlSwap .22s ease-out; }
+}
+@keyframes hdlSwap { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.hdl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/*#both*/
+/* Touch targets for the Loop and instrument chips: 44px tall, same look. */
+.mi-chip { position: relative; }
+.mi-chip::after { content: ''; position: absolute; inset: -6px 0; }
+
+/*#cell*/
+/* Under 340px the two big start buttons would otherwise touch their edges. */
+@media (max-width: 340px) {
+  #viewSetup #btnCreate, #viewSetup #btnJoin { font-size: var(--fs-14); letter-spacing: 0; padding-inline: 6px; }
+}
+
+/* Hear myself: the note under the chips */
+.fz-note.hear-meter { margin-top: 8px; }
+
+/*#both*/
+/* Readable at arm's length (24 December): nothing a person has to read in a
+   call or on the start screen is under 11px, names and keys are 12px, and the
+   small header and list buttons get a full-size target. */
+#viewLive .pp-name, #viewLive.morse-on .pp-name { font-family: var(--sans); font-size: var(--fs-12); letter-spacing: 0; }
+
+.fr-name { font: var(--fs-12)/1.2 var(--sans); }
+.fr-move .fr-name { max-width: 74px; }
+.set-tab b { font-size: var(--fs-11); letter-spacing: 0; }
+#viewSetup .tools .tool span { font-size: var(--fs-12); letter-spacing: 0; }
+.vol > .k, .sheet-card .k { font-size: var(--fs-11); letter-spacing: 0.08em; }
+.bar .icon-btn { width: 40px; height: 40px; font-size: var(--fs-18); }
+.bar .icon-btn::after { inset: -4px -2px; }
+.bar .pill[data-state="idle"] { display: none; }
+.groups-head .link { min-height: 44px; margin-block: -9px; }
+.grp-more { position: relative; }
+.grp-more::after { content: ''; position: absolute; inset: -2px -10px -2px -6px; }
+#viewSetup .backup .backup-btn { font-size: var(--fs-15); letter-spacing: 0; }
+summary { min-height: 44px; align-content: center; }
+@media (max-width: 360px) { .set-tab b { font-size: var(--fs-10); } }
+@media (max-width: 340px) { #viewSetup .tools .tool span { font-size: var(--fs-11); } }
+/* People first: one install prompt at a time, and no beginner's line once
+   there are friends or groups to tap (the lists were down to a 56px sliver in
+   iPhone Safari with the install notice up). */
+#viewSetup:has(.notices .install:not([hidden])) .backup { display: none; }
+#viewSetup:has(.start-lists .grp, .start-lists .fr-c:not(.fr-add)) .stack > .prose { display: none; }
+@media (max-height: 640px) { #viewSetup:has(.start-lists .grp, .start-lists .fr-c:not(.fr-add)) .backup { display: none; } }
+@media (max-width: 340px) { .bar .pill { font-size: var(--fs-10); letter-spacing: 0; padding-inline: 8px; } }
+#viewSetup:has(.notices .install:not([hidden])) .ver-foot:has(#verUp[hidden]) { display: none; }
+/* The install notice stays one row: text, button, close (Android Chrome wrapped
+   the × under the text, doubling its height). */
+#viewSetup .notices .install { flex-wrap: nowrap; }
+#viewSetup .notices .install .install-text { flex: 1 1 0; min-width: 0; }
+#viewSetup .notices .install .btn { flex: 0 0 auto; width: auto; padding-inline: 14px; font-size: var(--fs-15); letter-spacing: 0; }
+#viewSetup:has(#installBar:not([hidden]) #btnInstall:not([hidden])) { padding-bottom: 122px; }
+@media (max-height: 700px) { #viewSetup:has(.notices .install:not([hidden])) .stack > .prose { display: none; } }
+
+/*#cell*/

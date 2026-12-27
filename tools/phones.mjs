@@ -14,7 +14,7 @@ function chromium() {
     try { return createRequire(import.meta.url)(name).chromium; } catch (e) {}
     try { return createRequire('/')(name).chromium; } catch (e) {}
   }
-  console.error('Playwright is missing. On a Mac: npm install --no-save playwright@1.49.1 && npx playwright install chromium');
+  console.error('Playwright is missing. On a Mac: npm install --no-save playwright@1.63.0 && npx playwright install chromium');
   process.exit(2);
 }
 
@@ -51,43 +51,65 @@ export async function phones({ width = 412, height = 800, page: path = '/cell/in
     for (const p of [ann, bob]) await p.in(`houseSave(newHouseRecord(${JSON.stringify(key)}, ${JSON.stringify(name)})); updateHouseUi(); houseStart(); 0`);
     for (const p of [ann, bob]) await p.waitForFunction(() => window.__t('joinedExtras().length') > 0, null, { timeout: 40000 });
   };
-  return { ann, bob, link, errors, url: site.url, close: async () => { await browser.close(); site.close(); } };
+  /* The No internet page pairs with two codes, as the cameras would read them. */
+  const pairByCode = async () => {
+    await ann.in('createChannel()');
+    const offer = await ann.in('standbyCode');
+    await bob.in(`ensureMic().then(() => takeOffer(${JSON.stringify(offer)}))`);
+    await ann.in(`takeAnswer(${JSON.stringify(await bob.in('ui.codeText.value'))})`);
+    for (const p of [ann, bob]) await p.waitForFunction(() => window.__t("!!pc && pc.connectionState === 'connected' && channelUp"), null, { timeout: 30000 });
+  };
+  return { ann, bob, link, pairByCode, errors, url: site.url, close: async () => { await browser.close(); site.close(); } };
 }
 
 /* Sound that reached this phone so far. */
-export const heard = page => page.in(`Promise.all([...extras.values()].filter(x => x.pc).map(x => x.pc.getStats()))
+export const heard = page => page.in(`Promise.all([pc, ...extras.map(x => x.pc)].filter(Boolean).map(p => p.getStats()))
   .then(all => all.flatMap(s => [...s.values()]).filter(r => r.type === 'inbound-rtp' && r.kind === 'audio')
   .reduce((n, r) => n + (r.totalAudioEnergy || 0), 0))`);
 export const sideways = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
-async function smoke() {
-  let bad = 0;
-  const say = (good, t) => { if (!good) bad++; console.log((good ? '  ok   ' : '  FAIL ') + t); };
-  const wait = ms => new Promise(r => setTimeout(r, ms));
-  const t = await phones();
+let bad = 0;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* One page: link, be heard only while talking (both ways), fit, end. */
+async function smoke(name, path, connect) {
+  const lines = [], say = (good, t) => { if (!good) bad++; lines.push((good ? '  ok   ' : '  FAIL ') + t); };
+  let t;
   try {
+    t = await phones({ page: path });
     say(await sideways(t.ann) <= 0, 'the start screen fits');
     const t0 = Date.now();
-    await t.link();
+    await connect(t);
     say(true, `Ann and Bob link (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
     await wait(1500);
-    const quiet0 = await heard(t.bob); await wait(1500);
-    const quiet = await heard(t.bob) - quiet0;
-    await t.ann.in('talkDown(); 0'); await wait(3000);
-    const loud = await heard(t.bob) - quiet0 - quiet;
-    await t.ann.in('talkRelease(); 0');
-    say(loud > 1e-4 && loud > quiet * 5, `Bob hears Ann talk, and nothing before (${loud.toExponential(1)} / ${quiet.toExponential(1)})`);
+    for (const [who, from, to] of [['Bob hears Ann', t.ann, t.bob], ['Ann hears Bob', t.bob, t.ann]]) {
+      const a = await heard(to); await wait(1500);
+      const b = await heard(to);
+      await from.in('talkDown(); 0'); await wait(3000);
+      const c = await heard(to);
+      await from.in('talkRelease(); 0'); await wait(1500);
+      const quiet = b - a, loud = c - b;
+      say(loud > 1e-4 && loud > quiet * 5, `${who} talk, and nothing before (${loud.toExponential(1)} / ${quiet.toExponential(1)})`);
+    }
     for (const [w, h] of [[412, 800], [360, 690], [320, 568]]) {
       await t.ann.setViewportSize({ width: w, height: h }); await wait(400);
       const over = await sideways(t.ann);
       say(over <= 0, `the call screen fits ${w} x ${h}` + (over > 0 ? ` (${over} px too wide)` : ''));
     }
-    await t.ann.in('hangUp(); 0'); await wait(1500);
+    await t.ann.in('hangUp(); 0'); await wait(2500);
     say(await t.ann.in('!channelUp'), 'the call ends');
   } catch (e) { say(false, e.message.split('\n')[0]); }
-  say(!t.errors.length, 'no errors in the pages' + (t.errors.length ? ': ' + t.errors.slice(0, 3).join(' | ') : ''));
-  await t.close();
+  if (t) {
+    say(!t.errors.length, 'no errors in the page' + (t.errors.length ? ': ' + t.errors.slice(0, 3).join(' | ') : ''));
+    await t.close();
+  }
+  console.log(name + '\n' + lines.join('\n'));
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await Promise.all([
+    smoke('Internet page, a group', '/cell/index.html', t => t.link()),
+    smoke('No internet page, two codes', '/index.html', t => t.pairByCode())
+  ]);
   console.log(bad ? `\n${bad} to fix` : '\nAll good');
   process.exit(bad ? 1 : 0);
 }
-if (import.meta.url === pathToFileURL(process.argv[1]).href) await smoke();

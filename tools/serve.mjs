@@ -5,12 +5,14 @@ import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { extname, join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { build } from './build.mjs';
 import { root } from './versions.mjs';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff2': 'font/woff2' };
 
 export function serve({ app = false, port = 0 } = {}) {
+  build();
   if (app) {
     const r = spawnSync(process.execPath, ['android-app/scripts/build-www.mjs'], { cwd: root, stdio: 'inherit' });
     if (r.status) throw new Error('the app pages could not be packed');
@@ -33,7 +35,7 @@ export function serve({ app = false, port = 0 } = {}) {
   });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const s = await serve({ app: process.argv[2] === 'app', port: +process.env.PORT || 8790 });
   console.log(`No internet  ${s.url}/index.html\nInternet     ${s.url}/cell/index.html\nCtrl+C stops it.`);
 }

@@ -1,0 +1,1077 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<!--#wifi-->
+<title>Girgir</title>
+<!--#cell-->
+<title>Girgir 5G</title>
+<!--#both-->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a0e10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!--#wifi-->
+<meta name="apple-mobile-web-app-title" content="Girgir">
+<!--#cell-->
+<meta name="apple-mobile-web-app-title" content="Girgir 5G">
+<!--#both-->
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+<!--#cell-->
+<link rel="stylesheet" href="cell.css">
+<!--#both-->
+</head>
+<body>
+
+<header class="bar">
+  <button class="icon-btn back-btn" id="btnBack" aria-label="Back" hidden>&#8249;</button>
+  <div class="brand">
+    <span class="dot" id="brandDot"></span>
+<!--#wifi-->
+    <span>GIRGIR</span>
+<!--#cell-->
+    <span>GIRGIR <b class="g5" hidden></b></span>
+<!--#both-->
+  </div>
+  <div class="bar-right">
+    <span class="bars" id="bars" data-q="0" aria-label="Link quality"><i></i><i></i><i></i><i></i></span>
+    <span class="pill" id="statePill" data-state="idle">IDLE</span>
+    <button class="icon-btn relink-btn" id="btnRelink" aria-label="Relink" title="Relink" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20.5V16h-4.5"/></svg></button>
+    <button class="icon-btn" id="btnSettings" aria-label="Settings">&#9881;</button>
+    <button class="icon-btn" id="btnHelp" aria-label="Setup guide">?</button>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ============ SETUP ============ -->
+  <section class="view has-people" id="viewSetup">
+    <!-- Updates and reminders slide up at the bottom of the screen. -->
+    <div class="notices">
+      <div class="install" id="updateBar" hidden>
+        <p class="install-text" id="updateText"></p>
+        <button class="btn small" id="btnUpdate">Update</button>
+      </div>
+
+      <div class="install" id="resumeBar" hidden>
+        <p class="install-text" id="resumeText"></p>
+        <button class="btn small" id="btnResume">Return to channel</button>
+        <button class="icon-btn" id="btnResumeHide" aria-label="Dismiss">&times;</button>
+      </div>
+
+      <div class="install" id="installBar" hidden>
+        <p class="install-text" id="installText"></p>
+        <button class="btn small" id="btnInstall" hidden>Install</button>
+        <button class="icon-btn" id="btnInstallHide" aria-label="Already installed">&times;</button>
+      </div>
+    </div>
+    <div class="stack">
+      <nav class="mswitch" aria-label="How to talk">
+<!--#wifi-->
+        <a class="msw on" aria-current="page" href="index.html"><span class="msw-ic" aria-hidden="true">&#128225;</span><b>No internet</b><small>Wi-Fi or hotspot, nearby</small></a>
+        <a class="msw" href="cell/index.html"><span class="msw-ic" aria-hidden="true">&#127760;</span><b>Internet</b><small>Over 4G, 5G or Wi-Fi</small></a>
+<!--#cell-->
+        <a class="msw" href="../index.html"><span class="msw-ic" aria-hidden="true">&#128225;</span><b>No internet</b><small>Wi-Fi or hotspot, nearby</small></a>
+        <a class="msw on" aria-current="page" href="index.html"><span class="msw-ic" aria-hidden="true">&#127760;</span><b>Internet</b><small>Over 4G, 5G or Wi-Fi</small></a>
+<!--#both-->
+      </nav>
+<!--#cell-->
+      <!-- Quick huddle (a test, off unless ?huddle=1): the group used last, one tap to link up. -->
+      <div id="huddleBox" hidden></div>
+      <!-- The last 1-on-1 call, to rejoin on the same link for a day. -->
+      <div class="groups lastcall-box" id="lastCallBox" hidden></div>
+<!--#both-->
+      <div class="hm-head">
+        <h2 id="homeTitle">Calls</h2>
+<!--#wifi-->
+        <button class="hm-b" id="btnMorePlus" aria-label="More: how to, Morse, test phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><circle cx="16.8" cy="16.8" r="3.3"/></svg><span>How to and more</span></button>
+<!--#cell-->
+        <button class="hm-b add" id="btnAddPeople" aria-label="Add people"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 20a6.5 6.5 0 0 1 11-4.7M18 13v7M14.5 16.5h7"/></svg></button>
+        <button class="hm-b" id="btnMorePlus" aria-label="More: how to, Morse, new phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><circle cx="16.8" cy="16.8" r="3.3"/></svg><span>How to and more</span></button>
+<!--#both-->
+      </div>
+<!--#wifi-->
+      <p class="hm-tip" id="homeTip"><span aria-hidden="true">&#128246;</span>Be on the same Wi-Fi or hotspot</p>
+      <!-- Create and Join, then friends and groups made in Internet mode: they
+           link here over the Wi-Fi or a hotspot, no codes (Android app). -->
+      <div class="start-lists" id="startLists"><div class="people" id="people"><div class="pl-list" id="plList"></div></div></div>
+      <h1 class="headline">Open a channel</h1>
+      <p class="prose">Phones on the same Wi-Fi or hotspot. One creates a channel, the other joins.</p>
+<!--#cell-->
+      <div class="start-lists" id="startLists">
+      <!-- Contacts: friends and groups (peopleRender). -->
+      <div class="people" id="people" hidden></div>
+      </div>
+      <!-- The group in use (kept for the code; the list above shows it). -->
+      <div class="house-card" id="houseCard" hidden>
+        <svg class="house-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg>
+        <span class="house-txt"><b id="houseName">Home</b><small id="houseSub"></small></span>
+        <button class="btn primary small" id="btnHouseOpen">Link up</button>
+      </div>
+      <h1 class="headline">Talk from anywhere</h1>
+      <p class="prose">Send an invite by WhatsApp or any chat. Talk over 4G, 5G or any internet.</p>
+<!--#both-->
+      <div class="btn-row">
+<!--#wifi-->
+        <button class="btn primary" id="btnCreate">Create channel</button>
+        <button class="btn" id="btnJoin">Join channel</button>
+<!--#cell-->
+        <button class="btn primary" id="btnCreate">Invite someone</button>
+        <button class="btn" id="btnJoin">Join</button>
+<!--#both-->
+      </div>
+<!--#cell-->
+      <button class="btn ghost house-new" id="btnHouseNew" hidden><svg class="house-ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg><span>Make a group: people who stay linked</span></button>
+      <button class="link house-leave" id="btnHouseLeave" hidden>Leave group</button>
+<!--#both-->
+
+<!--#cell-->
+      <div class="backup" hidden>
+        <svg class="backup-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5a12 12 0 0 1 17 0"/><path d="M6.5 12.8a7.5 7.5 0 0 1 11 0"/><path d="M9.6 16a3 3 0 0 1 4.8 0"/><circle cx="12" cy="19" r="1.2" class="solid"/></svg>
+        <span class="backup-text"><b class="backup-title">Offline mode</b><span class="backup-sub"></span></span>
+        <button class="btn small backup-btn">Install</button>
+        <button class="icon-btn backup-close" aria-label="Girgir is installed" title="It is installed" hidden>&times;</button>
+      </div>
+
+      <!-- The pill bar (owner, 27 December): Calls, Messages and Groups are
+           pages of the list above (homeSet); Settings opens its sheet. -->
+<!--#both-->
+      <nav class="hm-bar" id="homeBar" aria-label="Main pages">
+        <i class="hm-on" aria-hidden="true"></i>
+        <button class="hm-k" id="btnCalls" data-home="calls" aria-label="Calls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5h3l1.6 4.4-2.1 1.4a10.5 10.5 0 0 0 5.6 5.6l1.4-2.1 4.4 1.6v3a2 2 0 0 1-2.2 2A15.6 15.6 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg><span>Calls</span></button>
+        <button class="hm-k" id="btnHomeMsgs" data-home="msgs" aria-label="Messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10.5H11l-4.5 3.5V16H4z"/></svg><span>Messages</span></button>
+        <button class="hm-k" id="btnHomeGroups" data-home="groups" aria-label="Groups"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19a6 6 0 0 1 12 0M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14a6 6 0 0 1 3.5 5"/></svg><span>Groups</span></button>
+        <button class="hm-k" id="btnStartSettings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg><span>Settings</span></button>
+      </nav>
+<!--#wifi-->
+      <!-- In More; these keep their code. -->
+<!--#cell-->
+      <!-- How to and Morse are in More; these keep their code. -->
+<!--#both-->
+      <div hidden>
+        <button class="tool" id="btnGuide">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h5.5A3.5 3.5 0 0 1 12 8.5V20a2.5 2.5 0 0 0-2.5-2.5H3z"/><path d="M21 5h-5.5A3.5 3.5 0 0 0 12 8.5V20a2.5 2.5 0 0 1 2.5-2.5H21z"/></svg>
+          <span>How to</span>
+        </button>
+        <button class="tool" id="btnDrill">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="2.4" class="solid"/><rect x="10.5" y="10" width="10.5" height="4" rx="2" class="solid"/></svg>
+          <span>Morse</span>
+        </button>
+<!--#wifi-->
+        <a class="tool" id="linkDiag" href="diag.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5h4l2.5-6 4.5 12 3-8 1.5 2h3.5"/></svg>
+          <span>Test phone</span>
+        </a>
+<!--#both-->
+      </div>
+
+
+      <p class="ver-foot"><span id="verFoot"></span><button class="ver-check" id="verCheck" aria-label="Check for updates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4.5V11h-6.5"/></svg></button><span class="ver-note" id="verNote" role="status" hidden></span><button class="ver-up" id="verUp" hidden></button></p>
+    </div>
+  </section>
+
+  <!-- ============ MORSE PRACTICE ============ -->
+  <section class="view" id="viewDrill" hidden>
+    <div class="stack">
+      <p class="step">PRACTICE &middot; NO ONE ELSE NEEDED</p>
+
+      <div class="toggles three" role="group" aria-label="Practice mode">
+        <button class="tog" id="btnDrillSend" aria-pressed="true">Send it</button>
+        <button class="tog" id="btnDrillHear" aria-pressed="false">Hear it</button>
+        <button class="tog" id="btnDrillLive" aria-pressed="false">Live</button>
+      </div>
+      <div class="toggles" id="drillTogs">
+        <button class="tog" id="btnDrillDigits" aria-pressed="false">+ numbers</button>
+        <button class="tog" id="btnDrillMarks" aria-pressed="false">+ punctuation</button>
+      </div>
+
+      <div class="kx-phrase" id="freePhrase" aria-live="polite" hidden></div>
+      <div id="freeKeyer" hidden></div>
+
+      <div class="drill-card drill-only">
+        <span class="drill-prompt" id="drillPrompt">&mdash;</span>
+        <span class="drill-sub" id="drillSub">key this one</span>
+      </div>
+
+      <div class="morse" id="drillPanel">
+        <div class="morse-head">
+          <span class="morse-syms" id="drillSyms"></span>
+          <button class="tog tiny" id="btnDrillSkip">Skip</button>
+        </div>
+        <p class="morse-cands" id="drillCands"></p>
+      </div>
+
+      <div class="drill-choices" id="drillChoices" hidden></div>
+      <button class="tog" id="btnDrillReplay" hidden>Play it again</button>
+
+      <button class="talk" id="drillKey">
+        <span class="talk-label">KEY &middot; TAP = DOT &middot; HOLD = DASH</span>
+      </button>
+
+      <p class="drill-feedback drill-only" id="drillFeedback"></p>
+      <p class="note drill-only" id="drillScore">streak 0 &middot; best 0</p>
+      <div class="btn-row">
+        <button class="btn" id="btnDrillChart">Full chart</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ GUIDE ============ -->
+  <section class="view" id="viewHelp" hidden>
+    <div class="stack">
+<!--#wifi-->
+      <h1 class="headline">How to connect</h1>
+<!--#cell-->
+      <h1 class="headline">How it works</h1>
+<!--#both-->
+      <details class="trouble">
+        <summary>Trouble connecting?</summary>
+        <ul class="icon-list">
+<!--#wifi-->
+          <li><span class="ic">&#129302;</span><span><b>Stuck on &ldquo;Linking up&rdquo;, Android:</b> Settings &rarr; Apps &rarr; Girgir (or your browser) &rarr; Permissions &rarr; <b>Nearby devices</b> &rarr; Allow.</span></li>
+          <li><span class="ic">&#127822;</span><span><b>Stuck, iPhone or iPad:</b> Settings &rarr; Privacy &amp; Security &rarr; <b>Local Network</b> &rarr; on.</span></li>
+          <li><span class="ic">&#128246;</span><span><b>Not the same network?</b> One Wi-Fi, or one phone&rsquo;s hotspot (2.4&nbsp;GHz).</span></li>
+          <li><span class="ic">&#128247;</span><span><b>Camera blurry?</b> Tap <b>Switch camera</b>. Hold 20&ndash;30&nbsp;cm apart.</span></li>
+          <li><span class="ic">&#9000;&#65039;</span><span><b>Camera won&rsquo;t read?</b> Use the <b>Camera not working?</b> box.</span></li>
+          <li><span class="ic">&#127760;</span><span><b>Far apart?</b> Tap <b>Internet</b> at the top.</span></li>
+          <li><span class="ic">&#129658;</span><span><b>Still stuck?</b> <a href="diag.html">Test this phone</a>.</span></li>
+<!--#cell-->
+          <li><span class="ic">&#9200;</span><span><b>Old invite?</b> Tap <b>Cancel</b> and send a fresh one.</span></li>
+          <li><span class="ic">&#128203;</span><span><b>Reply opened in another tab?</b> Tap <b>Copy reply</b> there, then <b>Paste reply</b> here.</span></li>
+          <li><span class="ic">&#128225;</span><span><b>No internet?</b> Tap <b>No internet</b> at the top, on one Wi-Fi or hotspot.</span></li>
+<!--#both-->
+        </ul>
+      </details>
+
+<!--#wifi-->
+      <ol class="guide">
+        <li>
+          <svg viewBox="0 0 240 120" class="ill anim" aria-hidden="true">
+            <rect x="28" y="20" width="50" height="88" rx="9" class="ph"/><rect x="34" y="29" width="38" height="64" rx="3" class="scr"/><circle cx="53" cy="101" r="2.4" class="btn-dot"/><rect x="162" y="20" width="50" height="88" rx="9" class="ph"/><rect x="168" y="29" width="38" height="64" rx="3" class="scr"/><circle cx="187" cy="101" r="2.4" class="btn-dot"/>
+            <g class="wifi" fill="none" stroke-linecap="round" stroke-width="3.2">
+              <path d="M112.9 54.9 A10 10 0 0 1 127.1 54.9" class="arc a1"/>
+              <path d="M107.3 49.3 A18 18 0 0 1 132.7 49.3" class="arc a2"/>
+              <path d="M101.6 43.6 A26 26 0 0 1 138.4 43.6" class="arc a3"/>
+              <circle cx="120" cy="62" r="3.4" class="arc-dot"/>
+            </g>
+            <path d="M44 62 l6 6 11 -12" class="tick t1"/>
+            <path d="M178 62 l6 6 11 -12" class="tick t2"/>
+          </svg>
+          <h2>&#128246; 1 &middot; Same Wi-Fi</h2>
+          <p>One Wi-Fi, or one phone&rsquo;s hotspot. No internet needed.</p>
+        </li>
+        <li>
+          <svg viewBox="0 0 240 120" class="ill anim" aria-hidden="true">
+            <rect x="95" y="12" width="50" height="96" rx="9" class="ph"/><rect x="101" y="21" width="38" height="72" rx="3" class="scr"/><circle cx="120" cy="101" r="2.4" class="btn-dot"/>
+            <g class="qr-in"><rect x="106" y="26" width="28" height="28" rx="2" fill="#fff"/><rect x="108.0" y="28.0" width="6.9" height="6.9" fill="#0a0e10"/><rect x="125.1" y="28.0" width="6.9" height="6.9" fill="#0a0e10"/><rect x="108.0" y="45.1" width="6.9" height="6.9" fill="#0a0e10"/><rect x="118.3" y="38.3" width="3.4" height="3.4" fill="#0a0e10"/><rect x="121.7" y="41.7" width="3.4" height="3.4" fill="#0a0e10"/><rect x="118.3" y="45.1" width="3.4" height="3.4" fill="#0a0e10"/><rect x="125.1" y="38.3" width="3.4" height="3.4" fill="#0a0e10"/><rect x="125.1" y="45.1" width="3.4" height="3.4" fill="#0a0e10"/><rect x="114.9" y="41.7" width="3.4" height="3.4" fill="#0a0e10"/></g>
+            <rect x="105" y="74" width="30" height="10" rx="5" class="cta"/>
+            <circle cx="120" cy="79" r="9" class="tap"/>
+          </svg>
+          <h2>&#10133; 2 &middot; Create</h2>
+          <p>One phone taps <b>Create channel</b>.</p>
+        </li>
+        <li>
+          <svg viewBox="0 0 240 120" class="ill anim" aria-hidden="true">
+            <rect x="28" y="16" width="50" height="88" rx="9" class="ph"/><rect x="34" y="25" width="38" height="64" rx="3" class="scr"/><circle cx="53" cy="97" r="2.4" class="btn-dot"/><rect x="162" y="16" width="50" height="88" rx="9" class="ph"/><rect x="168" y="25" width="38" height="64" rx="3" class="scr"/><circle cx="187" cy="97" r="2.4" class="btn-dot"/>
+            <g class="first"><rect x="38" y="34" width="30" height="30" rx="2" fill="#fff"/><rect x="40.0" y="36.0" width="7.4" height="7.4" fill="#0a0e10"/><rect x="58.6" y="36.0" width="7.4" height="7.4" fill="#0a0e10"/><rect x="40.0" y="54.6" width="7.4" height="7.4" fill="#0a0e10"/><rect x="51.1" y="47.1" width="3.7" height="3.7" fill="#0a0e10"/><rect x="54.9" y="50.9" width="3.7" height="3.7" fill="#0a0e10"/><rect x="51.1" y="54.6" width="3.7" height="3.7" fill="#0a0e10"/><rect x="58.6" y="47.1" width="3.7" height="3.7" fill="#0a0e10"/><rect x="58.6" y="54.6" width="3.7" height="3.7" fill="#0a0e10"/><rect x="47.4" y="50.9" width="3.7" height="3.7" fill="#0a0e10"/></g>
+            <g class="second"><rect x="172" y="34" width="30" height="30" rx="2" fill="#fff"/><rect x="174.0" y="36.0" width="7.4" height="7.4" fill="#0a0e10"/><rect x="192.6" y="36.0" width="7.4" height="7.4" fill="#0a0e10"/><rect x="174.0" y="54.6" width="7.4" height="7.4" fill="#0a0e10"/><rect x="185.1" y="47.1" width="3.7" height="3.7" fill="#0a0e10"/><rect x="188.9" y="50.9" width="3.7" height="3.7" fill="#0a0e10"/><rect x="185.1" y="54.6" width="3.7" height="3.7" fill="#0a0e10"/><rect x="192.6" y="47.1" width="3.7" height="3.7" fill="#0a0e10"/><rect x="192.6" y="54.6" width="3.7" height="3.7" fill="#0a0e10"/><rect x="181.4" y="50.9" width="3.7" height="3.7" fill="#0a0e10"/></g>
+            <g class="first"><path d="M92 60 H146" class="ray"/><path d="M139 53 l8 7 -8 7" class="ray"/>
+              <rect x="168" y="27" width="38" height="2.5" rx="1" class="sweep"/></g>
+            <g class="second"><path d="M148 60 H94" class="ray"/><path d="M101 53 l-8 7 8 7" class="ray"/>
+              <rect x="34" y="27" width="38" height="2.5" rx="1" class="sweep"/></g>
+          </svg>
+          <h2>&#128247; 3 &middot; Scan both ways</h2>
+          <p>The other taps <b>Join channel</b> and scans. Then point the phones at each other.</p>
+        </li>
+        <li>
+          <svg viewBox="0 0 240 120" class="ill anim" aria-hidden="true">
+            <rect x="28" y="16" width="50" height="88" rx="9" class="ph"/><rect x="34" y="25" width="38" height="64" rx="3" class="scr"/><circle cx="53" cy="97" r="2.4" class="btn-dot"/><rect x="162" y="16" width="50" height="88" rx="9" class="ph"/><rect x="168" y="25" width="38" height="64" rx="3" class="scr"/><circle cx="187" cy="97" r="2.4" class="btn-dot"/>
+            <circle cx="53" cy="52" r="10" class="talk-you"/>
+            <circle cx="187" cy="52" r="10" class="talk-them"/>
+            <g fill="none" stroke-linecap="round" stroke-width="3">
+              <path d="M93.7 54.3 A8 8 0 0 1 93.7 65.7" class="out w1"/>
+              <path d="M97.9 50.1 A14 14 0 0 1 97.9 69.9" class="out w2"/>
+              <path d="M102.1 45.9 A20 20 0 0 1 102.1 74.1" class="out w3"/>
+              <path d="M146.3 54.3 A8 8 0 0 0 146.3 65.7" class="in w1"/>
+              <path d="M142.1 50.1 A14 14 0 0 0 142.1 69.9" class="in w2"/>
+              <path d="M137.9 45.9 A20 20 0 0 0 137.9 74.1" class="in w3"/>
+            </g>
+          </svg>
+          <h2>&#128483;&#65039; 4 &middot; Talk</h2>
+          <p>Linked. Earphones work best.</p>
+        </li>
+<!--#cell-->
+      <ol class="steps">
+        <li><span class="big">&#128246;</span><span><b>Both online</b><small>4G, 5G or any Wi-Fi with internet. Anywhere.</small></span></li>
+        <li><span class="big">&#128228;</span><span><b>Send an invite</b><small><b>Invite someone</b>, then send it by WhatsApp or anything.</small></span></li>
+        <li><span class="big">&#128070;</span><span><b>They tap Join</b><small>Linked. Nothing to send back.</small></span></li>
+        <li><span class="big">&#128483;&#65039;</span><span><b>Talk</b><small>Lost signal? The call comes back by itself.</small></span></li>
+<!--#both-->
+      </ol>
+      <button class="btn tour-again" id="btnTourAgain">&#10024; Show me around the call screen</button>
+<!--#wifi-->
+      <div class="tip-card"><span class="ic">&#127760;</span><span><b>Far apart?</b> Tap <b>Internet</b> at the top and send an invite by WhatsApp.</span></div>
+<!--#cell-->
+      <div class="tip-card"><span class="ic">&#128225;</span><span><b>No internet?</b> Tap <b>No internet</b> at the top. Phones on one Wi-Fi or hotspot talk directly.</span></div>
+<!--#both-->
+
+      <details class="more web-only">
+        <summary>&#128242; Put it on your home screen</summary>
+        <ul class="icon-list">
+          <li><span class="ic">&#129302;</span><span><b>Android</b> browser menu &rarr; <b>Install</b>.</span></li>
+          <li><span class="ic">&#127822;</span><span><b>iPhone, iPad</b> Safari &rarr; <b>Share</b> &rarr; <b>Add to Home Screen</b>.</span></li>
+<!--#wifi-->
+          <li><span class="ic">&#128225;</span><span>Open it once from the home screen while online. Then it needs no internet.</span></li>
+<!--#cell-->
+          <li><span class="ic">&#128225;</span><span>Do the same for <b>No internet</b> mode, while you are online.</span></li>
+<!--#both-->
+        </ul>
+      </details>
+      <details class="more">
+        <summary>&#127908; Talk modes</summary>
+        <ul class="icon-list">
+          <li><span class="ic">&#9995;</span><span><b>PTT</b> talk while you hold. Best on a speaker.</span></li>
+          <li><span class="ic">&#127911;</span><span><b>Hands-free</b> mic always on; tap to mute. Best with earphones.</span></li>
+          <li><span class="ic">&#127899;&#65039;</span><span>Turn the dial beside the talk button to switch.</span></li>
+        </ul>
+      </details>
+      <details class="more">
+        <summary>&#128101; More than two phones</summary>
+        <ul class="icon-list">
+<!--#wifi-->
+          <li><span class="ic">&#10133;</span><span><b>Share &rsaquo; Invite</b> on a linked phone shows a new code. The new phone taps <b>Join channel</b> and scans it.</span></li>
+<!--#cell-->
+          <li><span class="ic">&#10133;</span><span><b>Share &rsaquo; Invite</b> on a linked phone makes a new invite. They open it and tap <b>Join</b>.</span></li>
+<!--#both-->
+          <li><span class="ic">&#129517;</span><span>Your phone becomes the <b>hub</b> and passes everyone's voice on. Stay in the call.</span></li>
+          <li><span class="ic">&#128106;</span><span>Up to five more people.</span></li>
+          <li><span class="ic">&#10006;&#65039;</span><span>Tap <b>&times;</b> on a circle to take someone off.</span></li>
+        </ul>
+      </details>
+      <details class="more">
+        <summary>&#128202; What the numbers mean</summary>
+        <ul class="icon-list">
+          <li><span class="ic">&#128246;</span><span><b>Bars</b> how good the link is. Four is clean.</span></li>
+          <li><span class="ic">&#9201;&#65039;</span><span><b>LINK</b> delay, and how much sound is lost.</span></li>
+          <li><span class="ic">&#128267;</span><span><b>BATT / THEIRS</b> each phone's battery.</span></li>
+          <li><span class="ic">&#127911;</span><span><b>INPUT</b> which microphone is on: earbud, wired or built-in.</span></li>
+<!--#wifi-->
+          <li><span class="ic">&#127760;</span><span><b>NET</b> your shared network. Amber means different networks: no sound.</span></li>
+<!--#cell-->
+          <li><span class="ic">&#127760;</span><span><b>NET</b> direct, same Wi-Fi, or through a relay. Always encrypted.</span></li>
+<!--#both-->
+          <li><span class="ic">&#128266;</span><span><b>OUT</b> where their voice plays.</span></li>
+          <li><span class="ic">&#127898;&#65039;</span><span><b>Meters</b> you in amber, them in teal.</span></li>
+        </ul>
+      </details>
+<!--#wifi-->
+      <div class="tip-card"><span class="ic">&#128274;</span><span>Calls are never recorded online. Your name, friends, call list and texts are kept on this phone.</span></div>
+<!--#cell-->
+      <div class="tip-card"><span class="ic">&#128274;</span><span>Calls are never recorded online. Your name, friends, call list and texts are kept on this phone. A text on its way waits online, locked, until your friend gets it.</span></div>
+<!--#both-->
+      <div class="storage">
+        <span>Version <b id="verNow">—</b><span id="verLatest"></span></span>
+        <span>Using <b id="storeUsed">—</b></span>
+        <button class="btn small" id="btnClear">Clear cache</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SHOW CODE ============ -->
+  <section class="view" id="viewCode" hidden>
+    <div class="stack">
+      <p class="step" id="codeStep">STEP 1 OF 2</p>
+<!--#wifi-->
+      <p class="prose" id="codeHint">Let the other phone scan this.</p>
+      <div class="qr-wrap"><canvas id="qrCanvas"></canvas></div>
+
+      <div class="watching" id="watching" hidden>
+        <div class="watch-cam"><video id="codeCam" playsinline muted></video></div>
+        <div class="watch-body">
+          <p class="watch-text">Camera is already on. When their code appears, just
+             turn this phone towards it &mdash; nothing to press.</p>
+          <button class="link cam-switch-link" id="btnCamSwitch2" hidden>Blurry? Switch camera</button>
+        </div>
+      </div>
+<!--#cell-->
+      <p class="prose" id="codeHint">Send this invite to the other phone.</p>
+<!--#both-->
+
+      <div class="btn-row">
+<!--#wifi-->
+        <button class="btn primary" id="btnNext">Now scan their code</button>
+<!--#cell-->
+        <button class="btn primary" id="btnShare">Send invite</button>
+<!--#both-->
+      </div>
+<!--#wifi-->
+      <details class="fallback">
+        <summary>Camera not working? Use text</summary>
+        <textarea id="codeText" readonly rows="3" spellcheck="false"></textarea>
+        <button class="btn small" id="btnCopy">Copy code</button>
+<!--#cell-->
+      <div class="btn-row" id="replyRow">
+        <button class="btn" id="btnPasteReply">Paste reply</button>
+      </div>
+      <p class="note" id="codeAge"></p>
+
+      <details class="fallback" id="qrBox">
+        <summary>Other ways to send it</summary>
+        <div class="btn-row">
+          <button class="btn small" id="btnCopy">Copy link</button>
+          <button class="btn small" id="btnNext">Scan their QR</button>
+        </div>
+        <p class="note">Together? Let them scan this.</p>
+        <div class="qr-wrap"><canvas id="qrCanvas"></canvas></div>
+        <div class="watching" id="watching" hidden>
+          <div class="watch-cam"><video id="codeCam" playsinline muted></video></div>
+          <div class="watch-body"><button class="link cam-switch-link" id="btnCamSwitch2" hidden>Blurry? Switch camera</button></div>
+        </div>
+        <textarea id="codeText" readonly rows="2" spellcheck="false" hidden></textarea>
+<!--#both-->
+      </details>
+      <button class="link" id="btnCancel1">Cancel</button>
+    </div>
+  </section>
+
+  <!-- ============ SCAN ============ -->
+  <section class="view" id="viewScan" hidden>
+    <div class="stack">
+<!--#wifi-->
+      <p class="step" id="scanStep">SCAN</p>
+      <p class="prose" id="scanHint">Point at the other phone's code.</p>
+      <div class="cam-wrap">
+<!--#cell-->
+      <p class="step" id="scanStep">JOIN</p>
+      <p class="prose" id="scanHint">Open the invite link they sent you, or paste it here.</p>
+      <div id="pasteBox">
+        <ol class="steps-card" id="joinSteps">
+          <li>In WhatsApp (or wherever it came), <b>copy</b> the link they sent you.</li>
+          <li>Tap <b>Paste invite</b>. You link up by yourself.</li>
+        </ol>
+        <div class="btn-row">
+          <button class="btn primary" id="btnPasteClip">Paste invite</button>
+        </div>
+        <label class="paste-row" id="pasteRow"><span>Paste link</span>
+          <input type="url" class="paste-area" id="pasteText" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tap here, then Paste"></label>
+        <div class="btn-row">
+          <button class="btn" id="btnPaste">Use this</button>
+          <button class="btn ghost" id="btnScanQR">Scan a QR</button>
+        </div>
+        <button class="btn ghost" id="btnOpenApp" hidden>Open in the Girgir app</button>
+      </div>
+      <div class="backup" hidden>
+        <svg class="backup-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5a12 12 0 0 1 17 0"/><path d="M6.5 12.8a7.5 7.5 0 0 1 11 0"/><path d="M9.6 16a3 3 0 0 1 4.8 0"/><circle cx="12" cy="19" r="1.2" class="solid"/></svg>
+        <span class="backup-text"><b class="backup-title">Offline mode</b><span class="backup-sub"></span></span>
+        <button class="btn small backup-btn">Install</button>
+      </div>
+      <div class="cam-wrap" hidden>
+<!--#both-->
+        <video id="cam" playsinline muted></video>
+        <div class="reticle"></div>
+        <button class="cam-switch" id="btnCamSwitch" hidden>Switch camera</button>
+      </div>
+<!--#wifi-->
+      <details class="fallback">
+        <summary>Camera not working? Paste the code</summary>
+        <textarea id="pasteText" rows="3" spellcheck="false" placeholder="Paste the code from the other phone"></textarea>
+        <button class="btn small" id="btnPaste">Use this code</button>
+      </details>
+<!--#both-->
+      <button class="link" id="btnCancel2">Cancel</button>
+    </div>
+  </section>
+
+<!--#cell-->
+  <!-- ============ REPLY LANDING ============ -->
+  <section class="view" id="viewLanding" hidden>
+    <div class="stack">
+      <p class="step" id="landStep">REPLY</p>
+      <h1 class="headline" id="landHead">This is their reply</h1>
+      <p class="prose" id="landText">Copy it, go back to Girgir 5G and tap <b>Paste reply</b>.</p>
+      <div class="btn-row">
+        <button class="btn primary" id="btnLandCopy">Copy reply</button>
+      </div>
+      <button class="link" id="btnLandHome">Start over here instead</button>
+    </div>
+  </section>
+
+<!--#both-->
+  <!-- ============ LIVE ============ -->
+  <section class="view live" id="viewLive" hidden>
+
+    <div class="readout">
+      <div class="status" id="statusText">QUIET</div>
+      <div class="live-banner" id="liveBanner" hidden>MIC LIVE</div>
+      <div class="replay-row"><button class="replay-chip" id="btnReplay" hidden></button><button class="replay-chip mine" id="btnReplayMe" hidden></button></div>
+    </div>
+
+    <div class="meters">
+      <div class="meter">
+        <span class="meter-label" id="labelYou">YOU</span>
+        <div class="track"><div class="fill tx" id="meterYou"></div></div>
+      </div>
+      <div class="meter">
+        <span class="meter-label" id="labelThem">THEM</span>
+        <div class="track"><div class="fill rx" id="meterThem"></div></div>
+      </div>
+    </div>
+
+    <div class="strip">
+      <div class="cell"><span class="k">BATT</span><span class="v" id="vBattYou">—</span></div>
+      <div class="cell"><span class="k">THEIRS</span><span class="v" id="vBattThem">—</span></div>
+    </div>
+
+    <div class="people-box">
+      <div class="band-bg" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+      <button class="chan-tab" id="chanTab" type="button" aria-label="Channel card"><span class="ct-dot"></span><span class="ct-name" id="chanName">CHANNEL</span><span class="ct-sub" id="chanSub"></span></button>
+      <div class="group-row" id="groupRow" aria-label="Phones in this channel" hidden></div>
+      <button class="people-view" id="btnPeopleView" aria-pressed="false" aria-label="Show people as a list" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.4" class="solid"/><circle cx="4.5" cy="12" r="1.4" class="solid"/><circle cx="4.5" cy="18" r="1.4" class="solid"/></svg></button>
+    </div>
+
+    <div class="install" id="dropBar" hidden>
+      <p class="install-text" id="dropText"></p>
+<!--#wifi-->
+      <button class="btn small" id="btnDropPair">Stand by now</button>
+<!--#cell-->
+      <a class="btn small primary" id="linkDropWifi" href="../?from=5g" target="_blank" rel="noopener">Switch to offline mode</a>
+      <button class="btn small" id="btnDropPair">Send new invite</button>
+<!--#both-->
+    </div>
+
+    <!-- The link and the microphone in one quiet line. -->
+    <div class="netrow linkline" aria-label="Link">
+      <button class="mic-chip" id="micChip" data-state="free" aria-label="Microphone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><b>Free</b></button>
+      <button class="load-light" id="loadLight" data-l="0" aria-label="Phone load"><i></i><i></i><i></i><b>Easy</b></button>
+      <span class="ll" title="Round trip and loss"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg><span class="v" id="vLink">&mdash;</span></span>
+      <span class="ll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg><span class="v" id="vNet">&mdash;</span></span>
+      <span class="ll" title="Microphone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span class="v" id="vInput">&mdash;</span></span>
+    </div>
+
+    <div class="modes" role="group" aria-label="Talk mode">
+      <button class="mode" data-mode="open">OPEN</button>
+      <button class="mode" data-mode="latch">LATCH</button>
+      <button class="mode" data-mode="hold">HOLD</button>
+    </div>
+
+    <div class="console">
+      <div class="side left">
+        <!-- Record a voice note: a recorder's REC key, its light blinks while recording. -->
+        <button class="rec-deck" id="btnRec" aria-label="Record a voice note" aria-pressed="false"><span class="rd-led" aria-hidden="true"></span><i class="rd-key" aria-hidden="true"></i><b>REC</b></button>
+        <!-- Talk mode: a dial that turns PTT / Hands-free. -->
+        <button class="dial" id="modeDial" data-mode="hold" aria-label="Talk mode: PTT. Tap to change">
+          <span class="dial-ticks" aria-hidden="true"><i data-m="hold">PTT</i><i data-m="open">FREE</i></span>
+          <span class="dial-knob" aria-hidden="true"><span class="dial-notch"></span></span>
+          <span class="dial-name" id="modeDialName">PTT</span>
+        </button>
+        <div class="voice-wrap">
+          <button class="ping voice" id="voiceBtn" aria-pressed="false">
+            <span class="face" id="voiceFace">&#128528;</span>
+            <small id="voiceName">straight</small>
+          </button>
+          <button class="corner-q normal-q" id="btnNormal" aria-label="Back to the normal voice and ping" hidden>&#8634;</button>
+        </div>
+      </div>
+      <button class="talk" id="talkBtn">
+        <span class="talk-label" id="talkLabel">HOLD TO TALK</span>
+      </button>
+      <div class="side right">
+        <div class="ping-wrap">
+          <button class="ping" id="pingBtn">
+            <span class="ping-ic" id="pingIc" aria-hidden="true">&#128276;</span>
+            <span id="pingName">PING</span>
+            <small id="pingSub">hold = !</small>
+          </button>
+          <button class="corner-q" id="btnHelpCall" aria-label="How to">?</button>
+        </div>
+        <!-- Record a voice note, and what Ping plays (tap: the list; hold and slide: pick). -->
+        <div class="ping-tools">
+          <button class="corner-q kind-q" id="btnPingKinds" aria-label="Ping instruments: tap for the list, hold and slide to pick">&#9835;</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Always at the bottom of the call screen. The middle button is the
+         Morse key on the voice screen and the talk button on the Morse
+         screen; swiping it up switches between the two. -->
+    <nav class="callbar" aria-label="Call">
+      <button class="cb danger" id="btnHangup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.3 2.6-3.4-1.6v-2.4a9 9 0 0 0-6.6 0v2.4l-3.4 1.6z" class="solid"/></svg><span>End</span></button>
+      <button class="cb" id="btnAdd" aria-label="Share: invite someone, a photo, a video, your location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.9l7.6-4.2M8.2 13.1l7.6 4.2"/></svg><span>Share</span></button>
+      <div class="cb-main">
+        <button class="barmain" id="barMain" aria-label="Morse key: tap for a dot, hold for a dash. Swipe up for the Morse screen"><span class="bm-up" aria-hidden="true"></span><span class="bm-face" id="barMainFace"></span></button>
+      </div>
+      <button class="cb" id="btnSound" aria-label="Microphone and speaker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" class="solid"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" class="waves"/><path d="M15 9l6 6M21 9l-6 6" class="cross"/></svg><span>Sound</span></button>
+      <button class="cb" id="btnBarSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Settings</span></button>
+    </nav>
+
+    <!-- What the middle button is keying, on the voice screen. -->
+    <div class="bar-mini" id="barMini" hidden></div>
+
+    <!-- The stage: one panel under the buttons that shows what is going on -
+         voices as they talk, Morse messages, replays and shared things, the
+         notes of Ping instruments - and Share. -->
+    <section class="stage" id="stage" aria-label="Pulse: what is happening">
+      <span class="stage-title" id="stageTitle" aria-hidden="true">PULSE</span>
+      <div class="stage-tabs" role="tablist">
+        <button class="st-tab" data-tab="voice" role="tab" aria-label="Voices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 7v10M21 12h0"/></svg></button>
+        <button class="st-tab" data-tab="morse" role="tab" aria-label="Morse messages"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.3" class="solid"/><rect x="11" y="10" width="10" height="4" rx="2" class="solid"/></svg></button>
+        <button class="st-tab" data-tab="chat" role="tab" aria-label="Chat and shared"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><i class="st-dot" id="chatDot" hidden></i></button>
+        <button class="st-tab" data-tab="clips" role="tab" aria-label="Replays and recordings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4.5V9h4.5"/><path d="M10.5 9.5v5l4-2.5z" class="solid"/></svg><i class="st-dot" id="clipsDot" hidden></i></button>
+        <button class="st-tab" data-tab="music" role="tab" aria-label="Ping music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5" class="solid"/><circle cx="17.5" cy="16" r="2.5" class="solid"/></svg></button>
+        <button class="st-tab" data-tab="games" role="tab" aria-label="Games"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.4" class="solid"/><circle cx="15.5" cy="15.5" r="1.4" class="solid"/><circle cx="12" cy="12" r="1.4" class="solid"/></svg></button>
+        <button class="st-size" id="btnCleanBack" aria-label="Back to the clean call screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button class="st-size" id="btnPulseSize" aria-pressed="false" aria-label="Make Pulse bigger"></button>
+      </div>
+      <div class="st-pane" data-pane="voice"><canvas id="stageVoice" aria-hidden="true"></canvas><span class="st-who" id="stageWho">Voices show here as people talk</span></div>
+      <div class="st-pane" data-pane="morse"><div class="kx-phrase" id="callPhrase" aria-live="polite" hidden></div></div>
+      <div class="st-pane" data-pane="chat">
+        <div class="chat-head" id="chatHead">
+          <button type="button" class="chat-find" id="chatFind" aria-label="Search the chat" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></button>
+          <input type="search" class="chat-q" id="chatQ" placeholder="Search the chat" aria-label="Search the chat" autocomplete="off" hidden>
+          <div class="chat-filter" id="chatFilter" role="group" aria-label="Show" hidden></div>
+        </div>
+        <div class="st-chat" id="stageChat"></div>
+        <form class="st-say" id="chatForm" autocomplete="off"><input type="text" id="chatIn" maxlength="500" dir="auto" placeholder="Write to everyone" aria-label="Write a message to everyone"><button type="submit" class="st-send" aria-label="Send">&#10148;</button></form>
+      </div>
+      <div class="st-pane" data-pane="clips"><div class="st-clips" id="stageClips"></div></div>
+      <div class="st-pane" data-pane="games"><div class="gm" id="gameBox"></div></div>
+      <div class="st-pane" data-pane="fx" hidden><div class="fx-pane" id="fxPane"></div></div>
+      <div class="st-pane" data-pane="interp" hidden><div class="interp-pane">
+        <div class="ip-langs"><span>Heard</span><b>&rarr;</b><span>Shown</span></div>
+        <p class="ip-soon"><b>Live interpreter</b> is coming soon: what someone says, shown and read aloud in your language, worked out on this phone.</p>
+      </div></div>
+      <div class="st-pane" data-pane="music">
+        <canvas id="stageMusic" aria-hidden="true"></canvas>
+        <div class="music-insts" id="musicInsts" role="radiogroup" aria-label="Instrument"></div>
+        <div class="music-pad" id="musicPad" aria-label="Play notes: higher is higher"></div>
+        <div class="mp-gtrow" id="guitarRow">
+          <button type="button" class="mp-tune-btn gt" id="guitarTuneBtn" aria-haspopup="true">&#127898;&#65039; <span id="guitarTuneSay">Standard</span></button>
+          <div class="gt-chords" id="guitarChords" role="radiogroup" aria-label="Chord: tap to strum"></div>
+        </div>
+        <div class="mp-pianorow" id="pianoRow">
+          <button type="button" class="mp-tune-btn" id="pianoTuneBtn" aria-haspopup="true">&#127898;&#65039; <span id="pianoTuneSay">C Easy</span></button>
+          <button type="button" class="mp-pedal" id="pianoPedal" aria-pressed="false" aria-label="Sustain pedal: hold, or tap to lock"><b>PEDAL</b><span id="pianoPedalSay">hold &middot; tap to lock</span></button>
+        </div>
+        <!-- A group song while it plays: the tune coming (yours in amber) and the words. -->
+        <div class="song-lane" id="songLane" hidden>
+          <div class="song-top"><b id="songName"></b><span id="songPart"></span><button class="st-mini" id="btnSongStop" aria-label="Stop the song">&#9632;</button></div>
+          <canvas id="songCanvas" aria-hidden="true"></canvas>
+          <div class="song-lyrics" id="songLyrics" aria-live="off"></div>
+        </div>
+        <div class="st-music-bar"><span id="musicCount">Tap Ping on an instrument (&#9835;) and the notes land here</span><button class="st-mini" id="btnMusicPlay" hidden aria-label="Play back">&#9654;</button><button class="st-mini" id="btnMusicSave" hidden aria-label="Save as a song">&#128190; Save</button><button class="st-mini" id="btnSongs" aria-label="Your songs">&#128214;</button><button class="st-mini" id="btnMusicClear" hidden aria-label="Clear">&#10005;</button></div>
+      </div>
+    </section>
+    <!-- The clean call screen (1.00 / 0.47): the voice picture above, this
+         under it. Swipe up (or tap the arrow) for all of Girgir's tools. -->
+    <div class="clean-deck" id="cleanDeck" hidden>
+      <div class="cd-info"><span id="cdWho">Quiet</span><span id="cdLink"></span></div>
+      <div class="cd-seam" aria-hidden="true"></div>
+      <div class="cd-bar" id="cdBar">
+        <button class="cb2 end" id="cdEnd" aria-label="End the call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg></button>
+        <button class="cb2" id="cdShare" aria-label="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+        <div class="cd-navwrap">
+          <button class="cd-nav" id="cdNav" aria-label="Opens Text, Games, Call, Music and Morse" aria-haspopup="listbox" aria-expanded="false"><span class="cd-face"><span class="cd-ic"></span><span class="cd-navlbl">Call</span></span></button>
+        </div>
+        <button class="cb2" id="cdSet" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+        <button class="cd-done" id="cdDone" type="button">Done</button>
+        <button class="cd-talk" id="cdTalk" aria-label="Talk: hold to talk, or tap to keep the microphone on"><span class="cd-tface"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="slash" d="M4 4l16 16"/></svg><span id="cdTalkText">Hold to talk</span></span></button>
+      </div>
+    </div>
+    <div id="callKeyer" hidden></div>
+
+  </section>
+
+</main>
+
+<div class="sheet" id="morseSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Morse chart">
+    <div class="sheet-head">
+      <h2>Morse chart</h2>
+      <button class="icon-btn" id="btnMorseClose" aria-label="Close chart">&times;</button>
+    </div>
+    <div class="mc-controls">
+      <div class="mc-row" role="group" aria-label="Sort">
+        <span class="mc-k">SORT</span>
+        <button class="mc-btn mc-sort" data-sort="az" aria-pressed="true">A&ndash;Z</button>
+        <button class="mc-btn mc-sort" data-sort="za" aria-pressed="false">Z&ndash;A</button>
+        <button class="mc-btn mc-sort" data-sort="easy" aria-pressed="false">Easy first</button>
+      </div>
+      <div class="mc-row" role="group" aria-label="Show">
+        <span class="mc-k">SHOW</span>
+        <button class="mc-btn mc-filter" data-group="Letters" aria-pressed="true">ABC</button>
+        <button class="mc-btn mc-filter g-numbers" data-group="Numbers" aria-pressed="true">123</button>
+        <button class="mc-btn mc-filter g-punctuation" data-group="Punctuation" aria-pressed="true">?!&amp;</button>
+      </div>
+    </div>
+    <p class="note mc-hint">Tap to hear it &middot; dot: quick tap &middot; dash: hold</p>
+    <div id="morseChart"></div>
+  </div>
+</div>
+
+<!--#cell-->
+<div class="sheet" id="relinkSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Relink">
+    <div class="sheet-head">
+      <h2>Relink</h2>
+      <button class="icon-btn" id="btnRelinkClose" aria-label="Close">&times;</button>
+    </div>
+    <p class="prose" id="relinkText"></p>
+    <div class="qr-wrap relink-qr"><canvas id="relinkQR"></canvas></div>
+    <div class="btn-row">
+      <button class="btn primary" id="btnRelinkSend">Send link</button>
+      <button class="btn" id="btnRelinkNow">Reconnect now</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="houseSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Group">
+    <div class="sheet-head">
+      <h2 id="houseSheetTitle">New group</h2>
+      <button class="icon-btn" id="btnHouseSheetClose" aria-label="Close">&times;</button>
+    </div>
+    <p class="prose" id="houseSheetText"></p>
+    <input type="text" id="houseNameIn" class="house-name-in" maxlength="32" dir="auto" autocomplete="off"
+           autocapitalize="words" spellcheck="false" placeholder="Its name: Family, Work, Us…" aria-label="Group name">
+    <button class="btn primary" id="btnHouseGo">Make it</button>
+  </div>
+</div>
+
+<!-- A saved group: its name (everyone in it gets a new one), and a picture
+     and colour kept on this phone. Opened with ⋯ or its picture. -->
+<div class="sheet" id="groupSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Group">
+    <div class="sheet-head">
+      <h2>Group</h2>
+      <button class="icon-btn" id="btnGroupSheetClose" aria-label="Close">&times;</button>
+    </div>
+    <div class="grp-invite" id="grpInvite">
+      <div class="qr-wrap grp-qr"><canvas id="grpQR" aria-label="Scan to join the group"></canvas></div>
+      <div class="grp-inv-btns">
+        <button class="btn primary" id="btnGrpCall" hidden>&#128222; Call</button>
+        <button class="btn primary" id="btnGrpSend">&#128228; Send invite</button>
+        <button class="btn" id="btnGrpCopy">&#128203; Copy link</button>
+        <button class="btn" id="btnGrpRelink" hidden>&#128260; Relink now</button>
+      </div>
+    </div>
+    <div class="grp-edit-top">
+      <span class="grp-ic big" id="grpPrevIc" aria-hidden="true"></span>
+      <input type="text" id="grpNameIn" class="house-name-in" maxlength="32" dir="auto" autocomplete="off"
+             autocapitalize="words" spellcheck="false" placeholder="Its name" aria-label="Group name">
+    </div>
+    <span class="snd-label grp-about">About this group</span>
+    <textarea id="grpDescIn" class="grp-desc-in" rows="2" maxlength="200" dir="auto" spellcheck="true" placeholder="A note for everyone: who it is for, when you talk&hellip;" aria-label="About this group"></textarea>
+    <span class="snd-label">Picture</span>
+    <div class="grp-icons" id="grpIcons" role="radiogroup" aria-label="Picture"></div>
+    <span class="snd-label">Colour</span>
+    <div class="grp-colors" id="grpColors" role="radiogroup" aria-label="Colour"></div>
+    <span class="snd-label">Texture</span>
+    <div class="grp-tex" id="grpTex" role="radiogroup" aria-label="Texture"></div>
+    <p class="snd-hint grp-about">The name and the note reach everyone in the group. The picture, colour and texture are just for this phone.</p>
+    <button class="sw" id="grpViaTog" aria-pressed="false"><span class="sw-text"><b>&#128225; Wi-Fi only</b><span>Links over the same Wi-Fi or hotspot, never the internet (Android app).</span></span><span class="sw-knob" aria-hidden="true"></span></button>
+    <button class="btn primary" id="btnGroupSave">Save</button>
+    <button class="btn grp-leave" id="btnGroupLeave">Leave this group</button>
+  </div>
+</div>
+
+<!--#both-->
+<!-- Sounds: tap the voice button (or the &#9835; on Ping), pick a voice and what Ping plays. -->
+<div class="sheet" id="voiceSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Ping instruments">
+    <div class="sheet-head">
+      <h2>Ping plays</h2>
+      <button class="icon-btn" id="btnVoiceClose" aria-label="Close">&times;</button>
+    </div>
+    <div class="chips voice-chips" id="pingChips" role="radiogroup" aria-label="Ping button"></div>
+    <button class="btn song-open" id="btnSongsFromPing">&#127926; Play a song together</button>
+    <p class="snd-hint">An instrument plays live on every phone: tap higher on Ping for a higher note. Tip: hold &#9835; and slide to pick one.</p>
+  </div>
+</div>
+
+<!-- Your circle: a mood and what others may see. -->
+<div class="sheet" id="profileSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Your circle">
+    <div class="sheet-head">
+      <h2>Your circle</h2>
+      <button class="icon-btn" id="btnProfileClose" aria-label="Close">&times;</button>
+    </div>
+    <span class="snd-label">Mood</span>
+    <div class="chips mood-chips" id="moodChips" role="radiogroup" aria-label="Mood"></div>
+    <span class="snd-label">Status</span>
+    <input class="status-in" id="statusIn" maxlength="80" placeholder="Now: &ldquo;driving, back at 6&rdquo;" autocomplete="off" enterkeyhint="done" aria-label="Your status: what you are up to now">
+    <p class="snd-hint" id="statusLeft">Clears by itself after 3 hours.</p>
+    <span class="snd-label">Bio</span>
+    <input class="status-in" id="bioIn" maxlength="120" placeholder="About you: &ldquo;Mum, nurse, loves hiking&rdquo;" autocomplete="off" enterkeyhint="done" aria-label="Your bio: stays until you change it">
+    <p class="snd-hint">Stays until you change it. Others see both when they double-tap your circle.</p>
+    <span class="snd-label">Others see</span>
+    <button class="sw" id="togShowBatt" aria-pressed="false"><span class="sw-text"><b>&#128267; My battery</b><span>Under your circle on their phones.</span></span><span class="sw-knob" aria-hidden="true"></span></button>
+    <button class="sw" id="togFriendable" aria-pressed="true" hidden><span class="sw-text"><b>&#129309; Friend requests</b><span>People in a call can ask to be your friend.</span></span><span class="sw-knob" aria-hidden="true"></span></button>
+    <button class="sw" id="togShowNet" aria-pressed="false"><span class="sw-text"><b>&#128246; My network</b><span>Wi-Fi, 5G, 4G&hellip; under your circle.</span></span><span class="sw-knob" aria-hidden="true"></span></button>
+    <p class="snd-hint">Your talk mode (&#9995; PTT or &#127911; Hands-free) always shows on your circle.</p>
+  </div>
+</div>
+
+<!-- Songs: Ping music saved on this phone. -->
+<div class="sheet" id="songsSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Songs">
+    <div class="sheet-head">
+      <h2>Songs</h2>
+      <button class="icon-btn" id="btnSongsClose" aria-label="Close">&times;</button>
+    </div>
+    <div class="songs-head"><span class="snd-label">&#127926; Play together</span><button class="link" id="btnSongAdd">+ Add a song</button></div>
+    <div class="songs" id="groupSongsList"></div>
+    <span class="snd-label">&#128190; Your Ping tunes</span>
+    <div class="songs" id="songsList"></div>
+  </div>
+</div>
+
+<!-- Add a song: an AI chat writes the notes and words from Girgir's prompt. -->
+<div class="sheet" id="songAddSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Add a song">
+    <div class="sheet-head">
+      <h2>Add a song</h2>
+      <button class="icon-btn" id="btnSongAddClose" aria-label="Close">&times;</button>
+    </div>
+    <ul class="icon-list song-steps">
+      <li><span>&#9999;&#65039;</span><span>Type the song&#8217;s name</span></li>
+      <li><span>&#10024;</span><span><b>Ask Claude</b> (or copy the prompt into any AI chat)</span></li>
+      <li><span>&#128203;</span><span>Copy its answer, paste it below, Save</span></li>
+    </ul>
+    <input type="text" id="songAddName" class="house-name-in" maxlength="60" dir="auto" autocomplete="off" placeholder="Song name" aria-label="Song name">
+    <div class="song-ai">
+      <button class="btn primary" id="btnSongAskAi">&#10024; Ask Claude</button>
+      <button class="btn" id="btnSongCopy">Copy prompt</button>
+    </div>
+    <textarea id="songAddText" class="song-text" rows="5" spellcheck="false" placeholder="Paste the answer here (title:, bpm:, then notes like C4-1:Twin-)" aria-label="The song's notes"></textarea>
+    <p class="snd-hint" id="songAddNote" aria-live="polite"></p>
+    <button class="btn primary" id="btnSongSave">Save</button>
+  </div>
+</div>
+
+<!-- Share: what can be sent to everyone in the call. -->
+<div class="sheet" id="shareSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Share">
+    <div class="sheet-head">
+      <h2>Share</h2>
+      <button class="icon-btn" id="btnShareClose" aria-label="Close">&times;</button>
+    </div>
+    <button class="btn primary share-invite" id="shareInvite"><span class="si-ic" aria-hidden="true">&#128101;</span><b id="shareInviteText">Invite someone</b></button>
+    <div class="chips voice-chips share-chips">
+      <button class="chip" id="sharePhoto"><span class="chip-ic">&#128444;&#65039;</span><b>Photo</b></button>
+      <button class="chip" id="shareVideo"><span class="chip-ic">&#127916;</span><b>Video</b></button>
+      <button class="chip" id="shareLoc"><span class="chip-ic">&#128205;</span><b>Location</b></button>
+      <button class="chip" id="shareVoice"><span class="chip-ic">&#127897;&#65039;</span><b>Voice note</b></button>
+      <button class="chip soon" disabled><span class="chip-ic">&#128225;</span><b>Live location</b><small>soon</small></button>
+      <button class="chip soon" disabled><span class="chip-ic">&#128100;</span><b>Contact</b><small>soon</small></button>
+    </div>
+    <input type="file" id="mediaPick" accept="image/*,video/*" multiple hidden>
+    <p class="snd-hint">Goes to everyone in the call. Photos and videos are saved straight to their phone and open in its own apps; a location opens in Maps. On mobile data you are asked first.</p>
+  </div>
+</div>
+
+<!-- Sound: the microphone and the speaker, from the call bar. -->
+<div class="sheet" id="soundSheet" hidden>
+  <div class="sheet-card snd-card" role="dialog" aria-modal="true" aria-label="Sound">
+    <div class="sheet-head">
+      <h2>Sound</h2>
+      <button class="icon-btn" id="btnSoundClose" aria-label="Close">&times;</button>
+    </div>
+
+    <div class="snd-line">
+      <button class="snd-ico" id="btnMicOff" aria-pressed="false" aria-label="Microphone on. Tap to turn it off">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path d="M4 4l16 16" class="slash"/></svg>
+      </button>
+      <div class="snd-main">
+        <div class="snd-top"><b>Microphone</b><span class="snd-state" id="micOffText">On</span><span class="v" id="micVal">100</span></div>
+        <div class="snd-track">
+          <span class="snd-meter" id="micMeter" aria-hidden="true"></span>
+          <input type="range" class="slick" id="micLvl" min="0" max="200" value="100" aria-label="Microphone level">
+        </div>
+      </div>
+      <button class="snd-test" id="btnMicTest" aria-label="Test the microphone: say something, then hear it back">Test</button>
+    </div>
+    <p class="snd-hint" id="micTestText">How loud you are sent. Test: speak for 3 seconds, then hear yourself (with your voice effect).</p>
+    <p class="snd-hint warn" id="engineNote" hidden></p>
+    <button class="sw" id="togClean" aria-pressed="false">
+      <span class="sw-text"><b>&#127788;&#65039; Wind and noise cleaner</b><span>Clearer voice outdoors or in the car: takes out wind rumble and hiss.</span></span>
+      <span class="sw-knob" aria-hidden="true"></span>
+    </button>
+    <div class="snd-health"><span id="soundHealth">&mdash;</span><button class="st-mini" id="btnFixSound">&#128295; Fix sound</button></div>
+    <div class="snd-log"><button class="st-mini" id="btnLogCopy">&#128203; Copy log</button><button class="st-mini" id="btnLogShare">&#128228; Share log</button></div>
+
+    <div class="snd-line">
+      <button class="snd-ico" id="btnSpkOff" aria-pressed="false" aria-label="Speaker on. Tap to turn it off">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path d="M4 4l16 16" class="slash"/></svg>
+      </button>
+      <div class="snd-main">
+        <div class="snd-top"><b>Speaker</b><span class="snd-state" id="spkOffText">On</span><span class="v" id="volVal">100</span></div>
+        <div class="snd-track" id="volRow">
+          <input type="range" class="slick" id="vol" min="0" max="100" value="100" aria-label="Incoming volume">
+        </div>
+        <p class="snd-hint tight" id="volNote" hidden>Use the phone's volume buttons for how loud.</p>
+      </div>
+      <button class="snd-test" id="btnSpkTest" aria-label="Test the speaker: play a short sound">Test</button>
+    </div>
+
+    <div class="snd-out">
+      <span class="snd-label">Plays through</span>
+      <div class="chips out-chips" id="outChips" role="radiogroup" aria-label="Where sound comes out" hidden></div>
+      <div class="vol" id="outRow">
+      <span class="k">OUT</span>
+      <select id="outSel" aria-label="Audio output" hidden></select>
+      <span class="routes" id="routeRow" hidden role="group" aria-label="Where sound comes out">
+        <button class="tog" id="btnEarpiece" aria-pressed="true">Earpiece</button>
+        <button class="tog" id="btnSpeaker" aria-pressed="false">Speaker</button>
+      </span>
+      <span class="outnote" id="outNote">—</span>
+    </div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="sheet-head">
+      <h2>Settings</h2>
+      <button class="icon-btn" id="btnSheetClose" aria-label="Close settings">&times;</button>
+    </div>
+    <div class="set-tabs" id="setTabs" role="tablist" aria-label="Settings sections">
+      <button class="set-tab on" data-stab="you" role="tab" aria-selected="true"><span aria-hidden="true">👤</span><b>You</b></button>
+      <button class="set-tab" data-stab="sound" role="tab" aria-selected="false"><span aria-hidden="true">🔊</span><b>Sound</b></button>
+      <button class="set-tab" data-stab="alerts" role="tab" aria-selected="false"><span aria-hidden="true">🔔</span><b>Alerts</b></button>
+      <button class="set-tab" data-stab="data" role="tab" aria-selected="false"><span aria-hidden="true">📶</span><b>Data</b></button>
+      <button class="set-tab" data-stab="tools" role="tab" aria-selected="false"><span aria-hidden="true">🧰</span><b>Tools</b></button>
+      <button class="set-tab" data-stab="more" role="tab" aria-selected="false"><span aria-hidden="true">⋯</span><b>More</b></button>
+      <span class="set-pill" aria-hidden="true"></span>
+    </div>
+
+    <div class="vol" id="nameBox">
+      <span class="k">NAME</span>
+      <input type="text" id="nameIn" maxlength="64" dir="auto" placeholder="optional"
+             autocomplete="off" autocapitalize="words" spellcheck="false"
+             aria-label="Your name, shown on the other phone">
+    </div>
+    <p class="note" id="nameNote">The name others see on your circle.</p>
+    <button class="btn your-circle" id="btnYourCircle">&#128512; Your circle: mood, battery, network</button>
+
+    <div class="switches">
+      <div class="pref" id="ringPref">
+        <span class="k">RINGTONE</span>
+        <div class="chips" id="ringChips" role="radiogroup" aria-label="Ringtone for GirGir calls"></div>
+      </div>
+      <div class="pref" id="tonePref">
+        <span class="k">PING SOUND</span>
+        <div class="chips" id="toneChips" role="radiogroup" aria-label="Ping sound"></div>
+      </div>
+      <div class="pref" id="vibePref">
+        <span class="k">VIBRATION</span>
+        <div class="chips" id="vibeChips" role="radiogroup" aria-label="Vibration strength"></div>
+      </div>
+      <p class="note pref-note" id="prefNote">Tap one to try it. Calls, pings and alarms sound and buzz like this on this phone.</p>
+      <button class="sw" id="togHalf" aria-pressed="true">
+        <span class="sw-text"><b>Mute others while I talk</b><span>Stops your voice echoing back from their speaker.</span><i>Works when you hold to talk. Off: you hear everyone all the time.</i></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togRoger" aria-pressed="true">
+        <span class="sw-text"><b>Beep when I finish</b><span>A short chirp on their phone when you let go.</span><i>So they know you're done and it's their turn.</i></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togBg" aria-pressed="true">
+        <span class="sw-text"><b>Stay linked in the background</b><span>Keeps the link up while you use other apps.</span><i>Holds the microphone (nothing is sent unless you talk), so Android does not put Girgir to sleep. Other apps cannot record until you tap End. An iPhone still pauses it.</i></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togReplay" aria-pressed="true">
+        <span class="sw-text"><b>Replay the last message</b><span>The &#8635; on someone&rsquo;s circle plays again what they just said.</span><i>Kept on this phone only, until the next message replaces it.</i></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togFollow" aria-pressed="true">
+        <span class="sw-text"><b>&#129517; Follow what I do</b><span>In a call, the screen moves to what is happening: a message opens Text, a game opens Games. Off: it stays where you put it.</span></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togBarReel" aria-pressed="false">
+        <span class="sw-text"><b>&#127902;&#65039; Call bar as a reel</b><span>Off: bold colour and a hand of cards. On: a dark bar with a thin light line, and a reel.</span></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togLefty" aria-pressed="false">
+        <span class="sw-text"><b>&#9995; Left-handed</b><span>In a call, Talk sits on the left and End on the right.</span></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togPadShake" aria-pressed="false">
+        <span class="sw-text"><b>&#129462; Stomp shakes the pad</b><span>In Music, a STOMP on the Clap pad shakes the whole pad.</span></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togPadWords" aria-pressed="false">
+        <span class="sw-text"><b>&#128165; Big pop words</b><span>In Music, the Clap pad&rsquo;s words (SNAP!, STOMP!) pop out bigger and fly higher.</span></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togTouchStrength" aria-pressed="true">
+        <span class="sw-text"><b>&#128170; Touch strength</b><span>Press harder to play louder. Off: every note the same.</span></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togFeelKeys" aria-pressed="false">
+        <span class="sw-text"><b>&#128243; Feel TALK and the Morse key</b><span>A buzz when talking starts and stops; the Morse key buzzes while held.</span></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+<!--#cell-->
+      <button class="sw" id="togCallEar" aria-pressed="false" hidden>
+        <span class="sw-text"><b>&#128222; Start calls at the ear</b><span>Quieter, with no echo. Off: calls start out loud. Speaker switches any time.</span></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+<!--#both-->
+      <button class="sw" id="togFullCall" aria-pressed="false">
+        <span class="sw-text"><b>&#128377;&#65039; Start calls with all the tools</b><span>Off: calls open on the calm screen (circles, voice picture and the bar); swipe up for everything.</span></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togData" aria-pressed="false">
+        <span class="sw-text"><b>&#128246; Data saver</b><span>Your voice uses about half the mobile data, a little less clear.</span></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togShowCall" aria-pressed="false">
+        <span class="sw-text"><b>&#128222; Show when I&rsquo;m on a phone call</b><span>The others see a &#128222; on your circle while a phone call holds Girgir.</span></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togSaver" aria-pressed="true">
+        <span class="sw-text"><b>&#129707; Battery saver</b><span>After 10 minutes in a call, or on a low battery, the moving pictures stop. Sound stays.</span></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togAwake" aria-pressed="true">
+        <span class="sw-text"><b>Keep screen on</b><span>Stops the screen sleeping while linked.</span><i>Android: turn off to carry it in a pocket, best in Hands-free. iPhone: keep it on.</i></span>
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+      <button class="sw" id="togRange" aria-pressed="false">
+<!--#wifi-->
+        <span class="sw-text"><b>Long range</b><span>Sends half the voice data.</span><i>For weak or far links, like a long-range Wi-Fi box. Sounds a bit flatter. Switches both phones; off again at End.</i></span>
+<!--#cell-->
+        <span class="sw-text"><b>Long range</b><span>The thinnest voice, for a very weak signal.</span><i>About a third of the usual data. Sounds flatter. Switches both phones; off again at End.</i></span>
+<!--#both-->
+        <span class="sw-knob" aria-hidden="true"></span>
+      </button>
+    </div>
+<!--#cell-->
+
+<!--#both-->
+  </div>
+</div>
+
+<div class="flash" id="flash" hidden></div>
+<div class="toast" id="toast" hidden></div>
+<div class="pop" id="pop" role="alert" hidden>
+  <div class="pop-card">
+    <b class="pop-title" id="popTitle"></b>
+    <p class="pop-text" id="popText"></p>
+    <button class="btn primary" id="btnPopOk">OK</button>
+  </div>
+</div>
+<audio id="remoteAudio" autoplay playsinline></audio>
+
+<!--#wifi-->
+<script src="vendor/qrcode.js"></script>
+<!--#cell-->
+<script src="../vendor/qrcode.js"></script>
+<!--#both-->
+<script src="app.js"></script>
+</body>
+</html>

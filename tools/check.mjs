@@ -3,6 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { stale } from './build.mjs';
 import { read, root, show, versions } from './versions.mjs';
 
 let bad = 0;
@@ -10,9 +11,16 @@ const ok = t => console.log('  ok   ' + t);
 const fail = t => { bad++; console.log('  FAIL ' + t); };
 const node = (...a) => spawnSync(process.execPath, a, { cwd: root, encoding: 'utf8' });
 
+// 0. The pages are what src/ makes. Editing app.js itself would be lost.
+try {
+  const old = stale();
+  if (old.length) fail('not what src/ makes: ' + old.join(', ') + '\n       Change src/, then npm run build. If you edited one of these by hand, move that edit into src/ first.');
+  else ok('both pages match src/');
+} catch (e) { fail('src/: ' + e.message); }
+
 // 1. Every script parses.
 const files = spawnSync('git', ['ls-files', '-co', '--exclude-standard', '*.js', '*.mjs'], { cwd: root, encoding: 'utf8' })
-  .stdout.split('\n').filter(f => f && !f.startsWith('v12/') && existsSync(join(root, f)));
+  .stdout.split('\n').filter(f => f && !f.startsWith('src/') && existsSync(join(root, f)));
 if (!files.length) fail('no scripts found (is this a git checkout?)');
 const broken = files.filter(f => {
   // The Worker is a module in a .js file: parse it as one.

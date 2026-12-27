@@ -1,0 +1,365 @@
+/* ---- Modes, going back, and pictures instead of paragraphs ---- */
+
+/* Back, top left, on every screen but the start and the call. */
+.back-btn {
+  flex: none; width: 40px; height: 40px; margin-right: 10px;
+  font-size: var(--fs-30); line-height: 1; padding-bottom: 4px;
+  color: var(--fg); border-color: var(--line);
+}
+.back-btn[hidden] { display: none; }
+
+/* No internet / Internet: two big buttons at the top of both start
+   screens; the one in use is lit. */
+.mswitch {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  padding: 5px; border-radius: 18px;
+  background: var(--panel); border: 1px solid var(--line);
+}
+.msw {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 12px 6px 10px; border-radius: 14px; text-decoration: none;
+  color: var(--muted); border: 1.5px solid transparent; text-align: center;
+}
+.msw-ic { font-size: var(--fs-26); line-height: 1.1; filter: grayscale(0.6); opacity: 0.8; }
+.msw b { font-family: var(--sans); font-size: var(--fs-17); font-weight: 700; }
+.msw small { font-family: var(--sans); font-size: var(--fs-13); line-height: 1.3; color: var(--dim); }
+.msw.on {
+  background: rgba(79, 182, 163, 0.14); border-color: var(--rx); color: var(--fg);
+  box-shadow: 0 0 0 4px rgba(79, 182, 163, 0.08);
+}
+.msw.on .msw-ic { filter: none; opacity: 1; }
+.msw.on small { color: var(--muted); }
+.msw:not(.on):active { background: var(--panel-2); }
+
+/* How-to steps as picture cards. */
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; counter-reset: st; }
+.steps li {
+  counter-increment: st; position: relative;
+  display: flex; align-items: center; gap: 14px; text-align: left;
+  padding: 14px 16px; border-radius: 16px;
+  background: var(--panel); border: 1px solid var(--line);
+}
+.steps li::after {
+  content: counter(st); position: absolute; top: 8px; right: 12px;
+  font: 700 var(--fs-12)/1 var(--mono); color: var(--dim);
+}
+.steps .big { font-size: 38px; line-height: 1; flex: none; width: 48px; text-align: center; }
+.steps li > span:last-child { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.steps b { font-family: var(--sans); font-size: var(--fs-18); color: var(--fg); }
+.steps small { font-family: var(--sans); font-size: var(--fs-16); line-height: 1.4; color: var(--muted); }
+.steps small b { font-size: inherit; }
+
+/* One line with a picture in front. */
+.icon-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.icon-list li { display: flex; gap: 12px; align-items: flex-start; font-family: var(--sans); font-size: var(--fs-16); line-height: 1.45; color: var(--muted); }
+.icon-list .ic { flex: none; width: 28px; font-size: var(--fs-22); line-height: 1.1; text-align: center; }
+.icon-list b { color: var(--fg); }
+.icon-list a { color: var(--rx); }
+.more summary, .trouble summary { font-family: var(--sans); font-size: var(--fs-16); color: var(--fg); padding: 6px 0; }
+.trouble .icon-list { margin-top: 14px; }
+
+.tip-card {
+  display: flex; gap: 12px; align-items: center; text-align: left;
+  padding: 14px 16px; border-radius: 14px;
+  background: rgba(240, 168, 48, 0.07); border: 1px solid rgba(240, 168, 48, 0.4);
+  font-family: var(--sans); font-size: var(--fs-16); line-height: 1.45; color: var(--fg);
+}
+.tip-card .ic { font-size: var(--fs-26); flex: none; }
+#viewHelp .headline { text-align: center; }
+
+/* Inside the app there is nothing to put on the home screen. */
+.native .web-only { display: none; }
+.bar .brand { margin-right: auto; }
+/* In the Android app the call service keeps the link up; holding the
+   microphone for it is never needed there, so the switch is hidden. */
+.native #togBg { display: none; }
+
+/* Settings, "Talk without opening Girgir" (Android app). */
+.ptt-box { margin-top: 6px; }
+.ptt-box .sub { margin: 18px 0 4px; }
+.ptt-key {
+  display: flex; align-items: center; gap: 14px;
+  padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--fg);
+}
+.ptt-key .btn.small { flex: none; }
+.ptt-allow { margin-top: 10px; width: 100%; }
+
+/* Settings: Ping sound and Vibration, as tappable chips. */
+.pref { padding: 12px 0 4px; }
+.pref[hidden] { display: none; }
+.pref .k { display: block; margin-bottom: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  min-width: 72px; padding: 8px 10px; border-radius: 12px; cursor: pointer;
+  background: var(--panel-2); color: var(--muted); border: 1.5px solid var(--line);
+  font-family: var(--sans);
+}
+.chip b { font-size: var(--fs-15); color: var(--fg); font-weight: 600; }
+.chip small { font-size: var(--fs-12); color: var(--dim); }
+.chip-ic { font-size: var(--fs-20); line-height: 1.1; }
+.chip[aria-checked="true"] { border-color: var(--rx); background: rgba(79, 182, 163, 0.14); }
+.chip[aria-checked="true"] small { color: var(--muted); }
+.pref-note { margin: 4px 0 6px; }
+
+/* ---- The call screen's bar: always at the bottom (Relink, Morse,
+   + Person, Settings, End). ---- */
+.callbar {
+  position: fixed; z-index: 30; left: 0; right: 0; bottom: 0;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px;
+  padding: 8px max(10px, env(safe-area-inset-left, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-right, 0px));
+  background: rgba(13, 20, 23, 0.96); border-top: 1px solid var(--line);
+  backdrop-filter: blur(8px);
+}
+.cb {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-width: 0; min-height: 56px; padding: 6px 2px; border-radius: 12px;
+  background: transparent; border: 0; color: var(--muted); cursor: pointer;
+  font-family: var(--sans); font-size: var(--fs-13); font-weight: 600;
+}
+.cb svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cb svg .solid { fill: currentColor; stroke: none; }
+.cb span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.cb:active { background: var(--panel-2); }
+.cb[aria-pressed="true"] { color: var(--rx); background: rgba(79, 182, 163, 0.12); }
+.cb.danger { color: var(--bad); }
+.cb[hidden] { display: none; }
+/* Room under the call screen so nothing hides behind the bar. */
+.view.live { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+
+/* ---- Morse chart: every character on one screen. ---- */
+#morseSheet { padding: 10px; }
+#morseSheet .sheet-card {
+  max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px);
+  gap: 8px; padding: 14px 14px 12px; overflow-y: auto;
+}
+.mc-controls { display: flex; flex-direction: column; gap: 6px; }
+.mc-row { display: flex; align-items: center; gap: 6px; }
+.mc-k { width: 40px; flex: none; font-family: var(--mono); font-size: var(--fs-10); letter-spacing: 0.14em; color: var(--dim); }
+.mc-btn {
+  flex: 1 1 0; min-width: 0; min-height: 34px; padding: 4px 6px; border-radius: 10px; cursor: pointer;
+  background: var(--panel-2); color: var(--muted); border: 1.5px solid var(--line);
+  font-family: var(--sans); font-size: var(--fs-14); font-weight: 600;
+}
+.mc-btn[aria-pressed="true"] { color: var(--fg); border-color: var(--rx); background: rgba(79, 182, 163, 0.14); }
+.mc-hint { text-align: center; font-size: var(--fs-13); }
+.morse-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.mg {
+  flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  padding: 0 1px; text-align: center; border-radius: 8px;
+  height: clamp(36px, calc((100dvh - 290px) / 11), 54px);
+}
+.mg b { font-size: var(--fs-17); line-height: 1.1; min-width: 0; }
+.mg span { font-size: var(--fs-11); letter-spacing: 1px; line-height: 1.2; max-width: 100%; overflow: hidden; }
+.mg-rule { grid-column: 1 / -1; height: 1px; margin: 3px 4px; background: rgba(232, 240, 242, 0.08); }
+
+/*#cell*/
+/* ---- Household ---- */
+.house-card {
+  display: flex; align-items: center; gap: 12px; text-align: left;
+  padding: 14px 14px 14px 16px; border-radius: 16px;
+  background: rgba(79, 182, 163, 0.1); border: 1.5px solid var(--rx);
+}
+.house-card[hidden] { display: none; }
+.house-ic { width: 30px; height: 30px; flex: none; fill: none; stroke: var(--rx); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.house-ic.sm { width: 20px; height: 20px; }
+.house-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-family: var(--sans); }
+.house-txt b { font-size: var(--fs-18); color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.house-txt small { font-size: var(--fs-14); color: var(--muted); line-height: 1.35; }
+.house-card .btn.small { flex: none; min-height: 48px; font-size: var(--fs-16); }
+.house-new { display: flex; align-items: center; justify-content: center; gap: 8px; font-family: var(--sans) !important; font-size: var(--fs-15) !important; }
+.house-new[hidden], .house-leave[hidden] { display: none; }
+.house-leave { align-self: center; font-size: var(--fs-14); }
+.house-name-in {
+  width: 100%; box-sizing: border-box; padding: 14px; border-radius: 12px;
+  background: var(--panel-2); color: var(--fg); border: 1.5px solid var(--line);
+  font-family: var(--sans); font-size: var(--fs-18);
+}
+.house-name-in:focus { outline: none; border-color: var(--rx); }
+.house-name-in[hidden] { display: none; }
+/* Someone in the household who is not linked right now. */
+.pp.away { opacity: 0.38; }
+.pp.away .pp-ring { display: none; }
+
+/*#both*/
+/* Morse chart, as the owner wants it: a screen of its own, every letter on
+   the first screen at a good size with no box to scroll inside; numbers and
+   symbols, when shown, follow below and the screen scrolls to them. */
+#morseSheet { padding: 0; align-items: stretch; }
+#morseSheet .sheet-card {
+  width: 100%; max-width: none; height: 100%; max-height: none; box-sizing: border-box;
+  border: 0; border-radius: 0; overflow-y: auto;
+  padding: 12px max(12px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+}
+.mg { height: clamp(40px, calc((100vh - 240px) / 5 - 5px), 50px); height: clamp(40px, calc((100dvh - 240px) / 5 - 5px), 50px); }
+.mg b { font-size: var(--fs-17); }
+.mg span { font-size: var(--fs-11); }
+.morse-grid { gap: 4px; }
+@media (min-width: 640px) { #morseSheet .sheet-card > * { width: 100%; max-width: 560px; margin-left: auto; margin-right: auto; } }
+
+/* The keyer's guide (Morse mode): compact, so all 26 letters show at once in
+   its fixed-height box (7 to a row, letter over its dots and dashes) and the
+   key and the other controls stay in view. Numbers and symbols, when turned
+   on, scroll inside it. */
+.kx-guide {
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 4px;
+  height: 152px;
+}
+.kx-chip {
+  display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center;
+  column-gap: 1px; row-gap: 0;
+  height: 34px; padding: 1px 2px; text-align: center; border-radius: 6px; overflow: hidden;
+}
+.kx-chip b { grid-column: 1 / -1; justify-self: center; font-size: var(--fs-14); line-height: 1.1; min-width: 0; }
+.kx-chip .done, .kx-chip .left { font-size: var(--fs-10); letter-spacing: 1px; line-height: 1.1; }
+.kx-chip .left { margin-left: 0; }
+.kx-chip.now .left { font-size: var(--fs-9); letter-spacing: 0.04em; }
+
+/* ---- The Morse message box: neat, grows to about five lines, then
+   scrolls; each line has room under its letters for their dots and
+   dashes, so nothing spills out of the box. ---- */
+.kx-phrase {
+  max-height: 176px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+  line-height: 2.2; padding: 6px 12px 12px; box-sizing: border-box;
+  scrollbar-width: thin;
+}
+.kx-phrase .empty { display: block; padding: 6px 0; line-height: 1.5; font-size: var(--fs-13); }
+/* "The message box is full." with Clear, under the box. */
+.kx-full {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 6px; padding: 8px 10px 8px 12px; border-radius: 10px;
+  background: rgba(240, 168, 48, 0.08); border: 1px solid rgba(240, 168, 48, 0.45);
+  font-family: var(--sans); font-size: var(--fs-14); color: var(--fg);
+}
+.kx-full[hidden] { display: none; }
+.kx-full .btn.small { flex: none; min-height: 36px; padding: 6px 14px; }
+/* A word hidden for guessing by ear: a box in its colour, letters and
+   their dots and dashes out of sight until it is tapped again. */
+.kx-w.kx-masked {
+  border-radius: 6px; background: color-mix(in srgb, var(--ink) 20%, transparent);
+  outline: 1px dashed color-mix(in srgb, var(--ink) 60%, transparent); outline-offset: -1px;
+}
+.kx-w.kx-masked .tx-ch { color: transparent !important; text-shadow: none !important; }
+.kx-w.kx-masked [data-sy]::after, .kx-w.kx-masked.tx-live::after { display: none; }
+
+/*#cell*/
+/* "Open in the Girgir app" on an invite opened in Chrome on Android. */
+.open-app {
+  position: fixed; z-index: 45; left: 12px; right: 12px;
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  display: flex; align-items: center; gap: 10px; max-width: 460px; margin: 0 auto;
+  padding: 10px; border-radius: 14px;
+  background: var(--panel-2); border: 1.5px solid var(--rx);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.open-app .btn { flex: 1; min-height: 48px; font-size: var(--fs-16); text-decoration: none; text-align: center; }
+
+/*#both*/
+/* The call bar without Relink (it is at the top right in a call):
+   Morse, + Person, End, Settings. */
+.callbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.relink-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.relink-btn[hidden], #btnSettings[hidden] { display: none; }
+/*#cell*/
+.relink-qr { max-width: 280px; margin: 0 auto; }
+#relinkSheet .prose { text-align: center; }
+#relinkQR { width: 100%; max-width: 256px; height: auto; display: block; image-rendering: pixelated; }
+/*#both*/
+
+/* Cancel: a proper button, amber, easy to see and to hit (it was faint
+   underlined text). */
+#btnCancel1, #btnCancel2 {
+  align-self: stretch; width: 100%; min-height: 56px; margin-top: 6px;
+  padding: 14px 16px; border: 0; border-radius: 12px; cursor: pointer;
+  background: var(--tx); color: #1f1600; text-decoration: none;
+  font-family: var(--mono); font-size: var(--fs-17); font-weight: 700; letter-spacing: 0.06em;
+  box-shadow: 0 6px 18px rgba(240, 168, 48, 0.18);
+}
+#btnCancel1:active, #btnCancel2:active { transform: translateY(1px); filter: brightness(0.94); }
+
+/* Keep the brand on one line next to the back arrow and the pill. */
+.bar .brand { white-space: nowrap; flex: 0 1 auto; min-width: 0; }
+.bar .brand > span:last-child { white-space: nowrap; }
+
+/* ---- The tour of the call screen ---- */
+.tour { position: fixed; inset: 0; z-index: 70; }
+.tour-hole {
+  position: fixed; border-radius: 16px; border: 2px solid var(--rx);
+  box-shadow: 0 0 0 200vmax rgba(4, 7, 8, 0.74), 0 0 18px rgba(79, 182, 163, 0.5);
+  transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease;
+  pointer-events: none;
+}
+.tour-card {
+  position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  max-width: 460px; margin: 0 auto; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 16px 16px 14px; border-radius: 18px;
+  background: var(--panel-2); border: 2px solid var(--rx);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55); font-family: var(--sans);
+}
+.tour.card-top .tour-card { bottom: auto; top: calc(70px + env(safe-area-inset-top, 0px)); }
+.tour-x { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; }
+.tour-bar { height: 6px; margin-right: 44px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.tour-bar i { display: block; height: 100%; width: 0; background: var(--rx); border-radius: 999px; transition: width .25s ease; }
+.tour-n { font-family: var(--mono); font-size: var(--fs-11); letter-spacing: 0.12em; color: var(--dim); }
+.tour-title { font-size: var(--fs-20); font-weight: 700; color: var(--fg); }
+.tour-text { margin: 0; font-size: var(--fs-17); line-height: 1.45; color: var(--fg); }
+.tour-btns { display: flex; gap: 10px; margin-top: 4px; }
+.tour-btns .btn { flex: 1; min-height: 50px; font-size: var(--fs-16); }
+.tour-btns .btn[hidden] { display: none; }
+.tour-ask .pop-title::before { content: '\2713'; }
+.tour-again { width: 100%; font-family: var(--sans) !important; font-size: var(--fs-16) !important; }
+@media (prefers-reduced-motion: reduce) { .tour-hole, .tour-bar i { transition: none; } }
+
+/*#wifi*/
+/* The household card (made in Internet mode) on the No internet screen. */
+.house-card {
+  display: flex; align-items: center; gap: 12px; text-align: left;
+  padding: 14px 14px 14px 16px; border-radius: 16px;
+  background: rgba(79, 182, 163, 0.1); border: 1.5px solid var(--rx);
+/*#cell*/
+/* ---- iPad and other wide screens held sideways: the start screen in two
+   columns (where to talk and the household on the left, invite and join on
+   the right), and the household card as a slim row, so nothing is a giant
+   block in a narrow strip down the middle. Phones are unchanged. ---- */
+@media (orientation: landscape) and (min-width: 900px) and (min-height: 560px) {
+  #viewSetup .stack {
+    display: grid; max-width: 960px; min-height: 100%;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "mode    head"
+      "mode    prose"
+      "house   btns"
+      "hx      tools"
+      "backup  tools"
+      "trouble tools"
+      "foot    foot";
+    column-gap: 48px; row-gap: 14px; align-content: center; align-items: start;
+  }
+  #viewSetup .stack > :first-child { margin-top: 0; }
+  #viewSetup .mswitch { grid-area: mode; }
+  #viewSetup .house-card { grid-area: house; padding: 8px 10px 8px 14px; border-radius: 14px; border-width: 1px; }
+  #viewSetup .house-card .house-ic { width: 24px; height: 24px; }
+  #viewSetup .house-card .house-txt b { font-size: var(--fs-17); }
+  #viewSetup .house-card .house-txt small { font-size: var(--fs-13); }
+  #viewSetup .house-card .btn.small { min-height: 40px; padding: 0 16px; font-size: var(--fs-15); }
+  #viewSetup .house-new, #viewSetup .house-leave { grid-area: hx; }
+  #viewSetup .backup { grid-area: backup; }
+  #viewSetup .trouble { grid-area: trouble; }
+  #viewSetup .headline { grid-area: head; margin: 0; }
+  #viewSetup .house-card, #viewSetup .house-new { align-self: center; }
+  #viewSetup .prose { grid-area: prose; margin: 0; }
+  #viewSetup .btn-row { grid-area: btns; }
+  #viewSetup .tools { grid-area: tools; }
+  #viewSetup .ver-foot { grid-area: foot; }
+/*#both*/
+}
+/*#wifi*/
+.house-card[hidden] { display: none; }
+.house-ic { width: 30px; height: 30px; flex: none; fill: none; stroke: var(--rx); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.house-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-family: var(--sans); }
+.house-txt b { font-size: var(--fs-18); color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.house-txt small { font-size: var(--fs-14); color: var(--muted); line-height: 1.35; }
+.house-card .btn.small { flex: none; min-height: 48px; font-size: var(--fs-16); text-decoration: none; display: flex; align-items: center; }
+/*#both*/
+

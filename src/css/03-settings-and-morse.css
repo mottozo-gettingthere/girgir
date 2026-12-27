@@ -1,0 +1,478 @@
+/* ---------------- settings sheet ---------------- */
+
+/* A panel over the channel rather than another screen, so the talk button is
+   one tap away again and nothing is lost by opening it mid-call. */
+.sheet {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(4, 7, 9, 0.72);
+  padding: 16px;
+}
+
+.sheet-card {
+  width: 100%; max-width: 440px;
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 14px; padding: 18px;
+  display: flex; flex-direction: column; gap: 12px;
+  max-height: 86vh; overflow-y: auto;
+  box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.55);
+}
+/* A button straight inside a sheet is a button, not a filler: .btn carries
+   flex: 1 1 140px for rows, which stretched it ~140px tall in this column. */
+.sheet-card > .btn { flex: none; }
+
+.sheet-head { display: flex; align-items: center; justify-content: space-between; }
+
+.sheet-head h2 {
+  margin: 0; font-family: var(--mono); font-size: var(--fs-12);
+  letter-spacing: 0.16em; text-transform: uppercase; color: var(--tx);
+}
+
+.sheet .note { margin: 0; }
+
+/* Settings switches: name, what it does, then why, in falling weight. */
+.switches { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.sw {
+  display: flex; align-items: center; gap: 14px; width: 100%;
+  padding: 12px 0; text-align: left; cursor: pointer;
+  background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--fg);
+}
+.sw-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-family: var(--sans); }
+.sw-text b {
+  font-family: var(--mono); font-size: var(--fs-12); font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg);
+}
+.sw-text span { font-size: var(--fs-14); line-height: 1.35; color: var(--fg); opacity: 0.86; }
+.sw-text i { font-style: normal; font-size: var(--fs-12); line-height: 1.4; color: var(--muted); }
+.sw-knob {
+  flex: none; position: relative; width: 40px; height: 24px; border-radius: 12px;
+  background: var(--panel-2); border: 1px solid var(--line);
+  transition: background .15s ease, border-color .15s ease;
+}
+.sw-knob::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+  border-radius: 50%; background: var(--dim); transition: transform .15s ease, background .15s ease;
+}
+.sw[aria-pressed="true"] .sw-knob { background: rgba(79,182,163,0.18); border-color: rgba(79,182,163,0.5); }
+.sw[aria-pressed="true"] .sw-knob::after { transform: translateX(16px); background: var(--rx); }
+.sw:focus-visible { outline: 2px solid var(--rx); outline-offset: 2px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { .sw-knob, .sw-knob::after { transition: none; } }
+
+@media (min-width: 560px) {
+  .sheet { align-items: center; }
+}
+
+/* ---------------- install prompt ---------------- */
+
+/* Android can install in one tap from here; iOS gets the share-sheet route
+   spelled out, because it offers no install API at all. */
+.install {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: var(--panel-2); border: 1px solid var(--line);
+  border-left: 3px solid var(--tx);
+  border-radius: 10px; padding: 12px 14px;
+}
+
+.install-text {
+  flex: 1 1 200px; min-width: 0; margin: 0;
+  font-size: var(--fs-13); line-height: 1.5; color: var(--muted);
+}
+
+.install-text b { color: var(--fg); font-weight: 600; }
+
+/* Dismiss, for the one case nothing can detect: iOS reopened in a browser
+   tab after the app is already on the home screen. */
+.install .icon-btn { flex: none; width: 28px; height: 28px; font-size: var(--fs-14); }
+
+/*#cell*/
+
+/*#both*/
+/* Name field, same row shape as the sliders beside it. */
+.vol input[type="text"] {
+  flex: 1; min-width: 0;
+  font-family: var(--mono); font-size: var(--fs-13);
+  background: var(--bg); color: var(--fg);
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 9px 10px;
+}
+
+.vol input[type="text"]::placeholder { color: var(--dim); }
+.vol input[type="text"]:focus { outline: none; border-color: var(--rx); }
+
+/* ---------------- first-run install block ---------------- */
+
+/* Installing is a precondition rather than one of the four steps, so it sits
+   above them and spells out both platforms - whoever opens the link is on
+   one of the two and should not have to guess which half applies. */
+.firstrun {
+  background: var(--panel); border: 1px solid var(--line);
+  border-left: 3px solid var(--tx);
+  border-radius: 10px; padding: 16px; margin-bottom: 22px;
+}
+
+.firstrun h2 {
+  margin: 0 0 8px; font-family: var(--mono); font-size: var(--fs-13);
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--tx);
+}
+
+.firstrun h3 {
+  margin: 0 0 4px; font-family: var(--mono); font-size: var(--fs-11);
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--rx);
+}
+
+.firstrun p { margin: 0 0 10px; font-size: var(--fs-14); line-height: 1.55; color: var(--muted); }
+.firstrun b { color: var(--fg); font-weight: 600; }
+.firstrun .two { display: grid; gap: 14px; margin: 14px 0 4px; }
+.firstrun .tip { margin: 10px 0 0; font-size: var(--fs-13); color: var(--dim); }
+
+@media (min-width: 520px) {
+  .firstrun .two { grid-template-columns: 1fr 1fr; gap: 20px; }
+}
+
+/* Earpiece / speaker pair, sized to sit in the OUT row beside its label. */
+.routes { display: flex; gap: 6px; flex: 1; min-width: 0; }
+.routes .tog { padding: 7px 6px; font-size: var(--fs-10); }
+
+/* ---------------- voice disguiser ---------------- */
+
+.voice { color: var(--tx); gap: 1px; }
+.voice .face { font-size: var(--fs-26); line-height: 1; }
+.voice small { font-size: var(--fs-9); letter-spacing: 0.08em; color: var(--dim); }
+.voice.on { border-color: var(--tx); background: var(--panel-2); }
+.voice.on small { color: var(--tx); }
+
+/* Five seconds is a long press, so the button shows it is counting. */
+.ping.arming { animation: arming 5s linear forwards; }
+
+@keyframes arming {
+  0%   { box-shadow: inset 0 0 0 0 rgba(226, 87, 76, 0); }
+  100% { box-shadow: inset 0 0 0 42px rgba(226, 87, 76, 0.45); }
+}
+
+.flash.alarm { animation: alarmflash 0.26s steps(1) 6; }
+
+@keyframes alarmflash {
+  0%, 49%  { background: rgba(226, 87, 76, 0.5); }
+  50%, 100% { background: rgba(226, 87, 76, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ping.arming { animation: none; border-color: var(--bad); }
+  .flash.alarm { animation: none; background: rgba(226, 87, 76, 0.4); }
+}
+
+/* Version readout beside the cache size. */
+.storage #verLatest { color: var(--muted); }
+.storage #verLatest.stale { color: var(--tx); }
+
+/* Version readout beside the cache size. */
+.storage #verLatest { color: var(--muted); }
+.storage #verLatest.stale { color: var(--tx); }
+
+/* ---------------- scanning while showing a code ---------------- */
+
+/* The creator shows its code and watches for the reply at the same time, so
+   there is no step between the two scans - just turn the phone around. */
+.watching {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--panel); border: 1px solid var(--line);
+  border-left: 3px solid var(--rx);
+  border-radius: 10px; padding: 10px 12px;
+}
+
+.watch-cam {
+  flex: none; width: 64px; height: 64px; border-radius: 8px;
+  overflow: hidden; background: var(--black); border: 1px solid var(--line);
+  position: relative;
+}
+
+.watch-cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.watch-cam::after {
+  content: ''; position: absolute; inset: 0;
+  box-shadow: inset 0 0 0 2px rgba(79, 182, 163, 0.55);
+  border-radius: 8px; animation: watchpulse 1.8s ease-in-out infinite;
+}
+
+@keyframes watchpulse { 50% { box-shadow: inset 0 0 0 2px rgba(79, 182, 163, 0.15); } }
+
+.watch-text { margin: 0; font-size: var(--fs-12); line-height: 1.5; color: var(--muted); }
+.watch-body { min-width: 0; }
+.cam-switch-link { margin-top: 6px; padding: 4px 0; font-size: var(--fs-12); }
+
+@media (prefers-reduced-motion: reduce) { .watch-cam::after { animation: none; } }
+
+/* ---------------- morse practice ---------------- */
+
+.morse {
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel-2); padding: 10px 12px;
+}
+.morse-head { display: flex; align-items: center; gap: 6px; }
+.morse-syms {
+  flex: 1 1 auto; min-width: 0;
+  font-size: var(--fs-20); letter-spacing: 5px; color: var(--tx); min-height: 24px;
+}
+.tog.tiny { flex: 0 0 auto; padding: 5px 9px; font-size: var(--fs-10); }
+.morse-cands {
+  margin: 9px 0 0; font-size: var(--fs-12); line-height: 1.7;
+  color: var(--muted); word-spacing: 4px; overflow-wrap: anywhere;
+}
+
+.drill-card {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: var(--panel-2); padding: 18px 12px;
+}
+.drill-prompt { font-size: 52px; line-height: 1; color: var(--tx); letter-spacing: 2px; }
+.drill-sub { font-size: var(--fs-11); letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; }
+
+.drill-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.drill-choices button {
+  font-family: var(--mono); font-size: var(--fs-22); padding: 14px 0;
+  border-radius: 10px; background: var(--panel); color: var(--fg);
+  border: 1px solid var(--line); cursor: pointer;
+}
+.drill-choices button:disabled { opacity: 0.45; }
+
+.drill-feedback { margin: 0; min-height: 20px; font-size: var(--fs-13); color: var(--muted); }
+.drill-feedback.good { color: var(--rx); }
+.drill-feedback.bad { color: var(--bad); }
+
+/* ---------------- morse chart ---------------- */
+
+.morse-how {
+  display: grid; grid-template-columns: 1.6em 1fr; gap: 4px 8px;
+  margin: 0; font-size: var(--fs-13); color: var(--muted);
+}
+.morse-how dt { color: var(--tx); font-family: var(--mono); font-size: var(--fs-18); line-height: 1; text-align: center; }
+.morse-how dd { margin: 0; }
+
+.mg-title {
+  margin: 6px 0 8px; font-family: var(--mono); font-size: var(--fs-11); font-weight: 600;
+  letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted);
+}
+.morse-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px;
+}
+.mg {
+  display: flex; align-items: baseline; gap: 10px; min-width: 0;
+  font-family: var(--mono); text-align: left; cursor: pointer;
+  background: var(--panel-2); color: var(--fg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+}
+.mg:active { transform: translateY(1px); }
+.mg b { font-size: var(--fs-15); min-width: 12px; }
+.mg span { color: var(--tx); font-size: var(--fs-15); letter-spacing: 2px; white-space: nowrap; }
+
+#viewDrill .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#viewDrill .toggles.three { grid-template-columns: 1fr 1fr 1fr; }
+#viewDrill .toggles .tog { width: 100%; }
+#drillKey { align-self: center; }
+
+/* Before anything is keyed the strip says so in words, rather than showing a
+   mark that could be read as a dash. */
+.morse-syms:empty::before {
+  content: 'tap the key'; font-size: var(--fs-13); letter-spacing: normal; color: var(--dim);
+}
+/* Room for two lines of hints, so the key does not jump down under the thumb
+   the moment the first one appears. */
+.morse-cands { min-height: 3.4em; }
+
+/* ---------------- live keyer ---------------- */
+
+.kx { display: flex; flex-direction: column; gap: 10px; }
+.kx-line {
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+  min-height: 30px; font-family: var(--mono); overflow-wrap: anywhere;
+}
+.kx-word { font-size: var(--fs-24); letter-spacing: 3px; color: var(--fg); }
+.kx-syms { font-size: var(--fs-22); letter-spacing: 5px; color: var(--tx); }
+.kx-line.empty::before {
+  content: 'tap the key to start'; font-size: var(--fs-13); color: var(--dim);
+}
+.kx-next { margin: 6px 0 8px; min-height: 1.5em; font-size: var(--fs-12); color: var(--muted); }
+.kx-next b { color: var(--fg); font-family: var(--mono); font-size: var(--fs-15); }
+/* A fixed height: the guide grows and shrinks with every symbol, and the key
+   below it must stay exactly where the thumb is. */
+.kx-guide {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 5px;
+  height: 150px; overflow-y: auto; align-content: start; overscroll-behavior: contain;
+}
+.kx-panel.no-guide .kx-guide { display: none; }
+.kx-chip {
+  display: flex; align-items: baseline; gap: 6px; min-width: 0;
+  font-family: var(--mono); text-align: left; cursor: pointer;
+  background: var(--panel); color: var(--fg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px;
+}
+.kx-chip b { font-size: var(--fs-15); min-width: 11px; }
+.kx-chip .done { color: var(--dim); font-size: var(--fs-13); letter-spacing: 2px; }
+.kx-chip .left { color: var(--tx); font-size: var(--fs-13); letter-spacing: 2px; margin-left: -4px; white-space: nowrap; }
+.kx-chip.now { border-color: var(--rx); }
+.kx-chip.now .left {
+  margin-left: 0; color: var(--rx); font-size: var(--fs-10); letter-spacing: 0.08em; text-transform: uppercase;
+}
+.kx-row { display: flex; gap: 6px; }
+.kx-row .tog { flex: 1 1 0; min-width: 0; }
+.kx-key { align-self: center; }
+.kx-actions { display: grid; grid-template-columns: 64px 1fr 76px; gap: 8px; }
+.kx-actions .btn { width: 100%; }
+.kx-back { font-size: var(--fs-20); padding: 6px; }
+.kx-how { border-top: 1px solid var(--line); padding-top: 10px; }
+.kx-how summary {
+  font-size: var(--fs-12); color: var(--muted); cursor: pointer;
+  list-style: none; display: flex; align-items: center; gap: 8px;
+}
+.kx-how summary::-webkit-details-marker { display: none; }
+.kx-how summary::before {
+  content: ''; width: 6px; height: 6px; flex: none;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+.kx-how[open] summary::before { transform: rotate(45deg); }
+.kx-how dl {
+  display: grid; grid-template-columns: max-content 1fr; gap: 12px 14px;
+  margin: 12px 0 2px; align-items: baseline;
+}
+.kx-how dt {
+  font-family: var(--mono); font-size: var(--fs-12); letter-spacing: 0.04em; color: var(--tx);
+  white-space: nowrap;
+}
+.kx-how dd { margin: 0; display: flex; flex-direction: column; gap: 2px; font-family: var(--sans); }
+.kx-how dd b { font-size: var(--fs-14); font-weight: 600; color: var(--fg); }
+.kx-how dd span { font-size: var(--fs-12); line-height: 1.45; color: var(--muted); }
+.kx-phrase {
+  min-height: 48px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--panel);
+  font-family: var(--mono); font-size: var(--fs-17); line-height: 1.7; overflow-wrap: anywhere;
+}
+.kx-phrase .empty { font-family: var(--sans); font-size: var(--fs-12); line-height: 1.5; color: var(--dim); }
+.kx-w {
+  font: inherit; letter-spacing: 1px; padding: 0 1px; margin: 0;
+  background: none; border: 0; cursor: pointer;
+}
+.kx-w.you { color: var(--tx); }
+.kx-w.them { color: var(--rx); }
+/* A sentence break: a small tag in the sender's colour, then a new line. */
+.kx-br {
+  font-family: var(--mono); font-size: var(--fs-10); letter-spacing: 0.08em;
+  padding: 1px 5px; margin: 0 2px; border-radius: 4px; cursor: pointer;
+  background: none; border: 1px dashed currentColor; vertical-align: 2px; opacity: 0.8;
+}
+.kx-br.you { color: var(--tx); }
+.kx-br.them { color: var(--rx); }
+.kx-row .kx-auto-tog { margin-left: 6px; }
+/* The send button fills while the long pause runs out. */
+.kx-actions .btn { position: relative; overflow: hidden; }
+.kx-actions .btn.kx-filling::after {
+  content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%;
+  background: currentColor; opacity: 0.55; transform-origin: left;
+  animation: kx-fill var(--gap, 1600ms) linear forwards;
+}
+@keyframes kx-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .kx-actions .btn.kx-filling::after { animation: none; transform: scaleX(1); opacity: 0.3; }
+}
+
+/* Group: a circle per phone, its initial on its own colour, and a ring that
+   grows with its voice. A dark gap keeps the ring apart from the face. */
+.group-row {
+  display: flex; flex-wrap: wrap; justify-content: center;
+  gap: 22px 10px; padding: 16px 0 6px;
+}
+.pp { position: relative; display: flex; flex-direction: column; align-items: center; gap: 15px; width: 76px; --lv: 0; --sz: 60px; }
+/* Two people get more room each. */
+.group-row.duo { gap: 22px 40px; }
+.group-row.duo .pp { --sz: 84px; width: 104px; }
+.pp-face, .pp-ring { width: var(--sz); height: var(--sz); border-radius: 50%; }
+.pp-face {
+  position: relative; z-index: 1; display: grid; place-items: center;
+  background: var(--c); color: var(--bg);
+  font-family: var(--sans); font-size: calc(var(--sz) * 0.42); font-weight: 700; line-height: 1;
+  opacity: 0.78; transition: opacity .2s ease;
+}
+.pp-ring {
+  position: absolute; top: 0; left: 50%; margin-left: calc(var(--sz) / -2);
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 calc(5px + var(--lv) * 6px) var(--c);
+  opacity: 0; transition: box-shadow 80ms linear, opacity .2s ease;
+}
+.pp.talking .pp-face { opacity: 1; }
+.pp.talking .pp-ring { opacity: calc(0.45 + var(--lv) * 0.55); }
+.pp-name {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--mono); font-size: var(--fs-11); letter-spacing: 0.04em; color: var(--muted);
+}
+.pp.me .pp-name, .pp.talking .pp-name { color: var(--fg); }
+.pp-x {
+  position: absolute; top: -6px; right: 2px; z-index: 2;
+  width: 24px; height: 24px; border-radius: 50%; padding: 0; cursor: pointer;
+  border: 1px solid var(--line); background: var(--panel-2); color: var(--muted);
+  font-size: var(--fs-14); line-height: 1;
+}
+@media (prefers-reduced-motion: reduce) { .pp-ring, .pp-face { transition: none; } }
+
+/* Live Morse playback. A letter is a blur while its tone plays, sharpening
+   symbol by symbol, and lands clear when the tone ends; the dots and dashes
+   it was made of show under it, then fade. --ink is the letter's colour,
+   kept apart because the letter itself goes transparent while it plays. */
+.kx-w.you, .kx-br.you { --ink: var(--tx); }
+.kx-w.them, .kx-br.them { --ink: var(--rx); }
+.kx-lt { --ink: var(--fg); }
+.kx-word { display: inline-flex; flex-wrap: wrap; }
+.kx-lt {
+  font: inherit; letter-spacing: inherit; color: var(--fg);
+  background: none; border: 0; padding: 0; margin: 0; cursor: pointer;
+}
+.tx-ch { display: inline-block; }
+.tx-ch, .kx-lt, .kx-br { position: relative; }
+.tx-queued { display: none; }
+.tx-hidden { display: none; }
+.tx-ghost { opacity: 0; }
+.tx-on {
+  color: transparent !important;
+  text-shadow: 0 0 calc((1 - var(--p, 0)) * 7px + 0.5px)
+    color-mix(in srgb, var(--ink) calc(35% + var(--p, 0) * 65%), transparent);
+}
+.tx-on.tx-key {
+  text-shadow: 0 0 calc((1 - var(--p, 0)) * 7px + 0.5px)
+      color-mix(in srgb, var(--ink) calc(35% + var(--p, 0) * 65%), transparent),
+    0 0 14px color-mix(in srgb, var(--ink) 55%, transparent);
+}
+.tx-done { animation: tx-land 380ms cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes tx-land {
+  from { transform: scale(1.22); text-shadow: 0 0 12px var(--ink); }
+  to { transform: none; text-shadow: 0 0 0 transparent; }
+}
+[data-sy]::after {
+  content: attr(data-sy); position: absolute; left: 50%; top: calc(100% - 7px);
+  transform: translateX(-50%); pointer-events: none; white-space: nowrap;
+  font-family: var(--mono); font-size: var(--fs-9); line-height: 1; letter-spacing: 1px;
+  color: var(--ink); opacity: 0.9; text-shadow: none;
+}
+.kx-line [data-sy]::after { top: calc(100% - 2px); font-size: var(--fs-10); }
+.tx-done[data-sy]::after { animation: tx-sy-out 1.7s ease-in forwards; }
+@keyframes tx-sy-out { 0%, 45% { opacity: 0.9; } 100% { opacity: 0; } }
+/* A word still arriving ends in a blinking cursor. */
+.kx-w.tx-live::after {
+  content: ''; display: inline-block; width: 0.5em; height: 2px; margin-left: 2px;
+  background: var(--ink); vertical-align: -1px; animation: tx-caret 0.9s steps(2) infinite;
+}
+@keyframes tx-caret { to { visibility: hidden; } }
+/* Play a whole sentence: a small round button at the start of its line. */
+.kx-play {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; margin: 0 6px 0 0; padding: 0; vertical-align: 1px;
+  border: 1px solid var(--line); border-radius: 50%; background: none; color: var(--muted);
+  cursor: pointer;
+}
+.kx-play::before {
+  content: ''; margin-left: 2px;
+  border-style: solid; border-width: 5px 0 5px 8px;
+  border-color: transparent transparent transparent currentColor;
+}
+.kx-play:active { color: var(--fg); border-color: var(--muted); }
+@media (prefers-reduced-motion: reduce) {
+  .tx-done { animation: none; }
+  .kx-w.tx-live::after { animation: none; }
+}
