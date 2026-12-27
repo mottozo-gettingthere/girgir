@@ -58,4 +58,11 @@ its own date: where two disagree, the newer date wins, and the code beats both.
     most per group when laying down; the ace low or high, never round the
     corner; add to groups from your next turn; ace 15, joker 25, J Q K 10. No
     stealing out of turn. `rules` is exported for tests.
+  - **Carioca says how a round is won (owner, 28 December: "both laid down,
+    nobody won").** Laying down is not winning: the table carries `.tg-goal`
+    ("Empty your hand to win the round" and what to do now), the title counts
+    "7 cards to go", and cards that fit a group glow (`.fits`). Too small a
+    table drops the lines, never the groups. Measured with two computers, round
+    1: about 13 more turns each after both are down; about 6 if new trios and
+    runs could be laid down then too (asked the owner; not built).
   - Keys: `girgir-game`, `girgir-tables`, `girgir-words-seen` (kept by `/`).
