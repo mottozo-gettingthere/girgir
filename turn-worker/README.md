@@ -45,10 +45,11 @@ GitHub deploys the Worker for you; nothing needs installing on a computer.
    Pages**. The **Account ID** is on the right. Copy it.
 
 2. **Make a deploy token.** Go to **My Profile → API Tokens → Create Token**,
-   pick the **Edit Cloudflare Workers** template, choose your account under
-   *Account Resources* (and *All zones* or your domain under *Zone
-   Resources*), then **Continue → Create Token**. Copy the token; it is shown
-   only once.
+   choose **Start from scratch**, your account only and no domains (zones),
+   and just two permissions: **Workers Scripts: Edit** and **Account Settings:
+   Read**. Not the *Edit Cloudflare Workers* template: it reaches your
+   domains. Set it to end in a year, create it and copy it; it is shown only
+   once.
 
 3. **Optional, the relay: make a TURN key.** Open **Realtime** (named *Calls*
    on some accounts), then **TURN Server**, then **Create**, and name it
@@ -67,7 +68,9 @@ GitHub deploys the Worker for you; nothing needs installing on a computer.
 6. **Point the app at it.** Set `RELAY_ENDPOINT` near the top of
    `cell/app.js` to that address, then push. (Or tell Claude the address.)
 
-From then on, every change to this folder on `main` deploys by itself.
+From then on, every change to this folder on `main` deploys by itself, and the
+run turns red if it could not. To renew the token, make a new one (step 2),
+replace the `CLOUDFLARE_API_TOKEN` secret, and run step 5 again.
 
 ### Optional extras
 
@@ -94,6 +97,8 @@ curl -X POST -H "Origin: https://mottozo-gettingthere.github.io" https://<worker
 
 On a computer with Node: `cd turn-worker && npx wrangler deploy`, then
 `npx wrangler secret put TURN_KEY_ID` and the same for `TURN_KEY_API_TOKEN`.
+A Claude cloud session deploys with `CLOUDFLARE_API_TOKEN=proxy-injected`; that
+stand-in works only there, not on a Mac.
 
 ## Testing from a computer
 

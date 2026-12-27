@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 64;
+const APP_VERSION = 65;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -6195,12 +6195,13 @@ async function switchCamera(videoEl) {
    the reply from the code screen while the joiner scans from the scan screen.
    Only one of those is ever on, so a single stream is enough. */
 async function startCamera(videoEl) {
+  const epoch = camEpoch;
   const detector = await nativeDetector();
   if (!detector) {
     try { await loadJsQR(); }
     catch (e) { toast('QR reader unavailable - paste the code instead', 5000); }
   }
-  const epoch = camEpoch;
+  if (epoch !== camEpoch) return { ok: false, detector: null, cancelled: true };
   let stream = null;
   try {
     stream = await navigator.mediaDevices.getUserMedia(camConstraints(camChoice));
@@ -6220,6 +6221,8 @@ async function startCamera(videoEl) {
   scanStream = stream;
   videoEl.srcObject = scanStream;
   await videoEl.play().catch(() => {});
+  /* Closed while the picture was starting: stopScanner freed the camera. */
+  if (epoch !== camEpoch) return { ok: false, detector: null, cancelled: true };
   keepFocusing(scanStream, videoEl);
   offerSwitch(videoEl);
   scanning = true;

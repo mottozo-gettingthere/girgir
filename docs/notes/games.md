@@ -1,0 +1,51 @@
+# Games
+
+Trivia and the table games.
+
+Notes moved word for word from `CLAUDE.md` on 27 December 2026. Each was true on
+its own date: where two disagree, the newer date wins, and the code beats both.
+
+## Trivia, a full game
+
+- **Trivia, a full game (owner, 27 December: "full scale", never a repeated
+  question, fun from start to winner; both pages; not released; tested in
+  Chrome with 2-3 phones, not on real ones).** The Games section is the same
+  byte for byte in both `app.js`; its CSS is the last block of both stylesheets.
+  - `vendor/trivia.js` (`window.GirGirTrivia`, loaded when Games opens): 3,138
+    written questions in 10 topics and 3 levels, plus makers that never run
+    out. After any change to it run `node android-app/scripts/check-trivia.mjs`.
+  - **Never repeat:** `girgir-trivia-seen` {b, e} keeps a 4-character key of
+    every question a phone was shown; each phone sends its keys to the host at
+    the start (`ghi`), who skips what anyone has seen. Editing a question's
+    text changes its key, so it counts as new.
+  - Modes (`GM_MODES`): Race, Board (turns, own pick counts double), Hearts.
+    The old buzzer is a small button. The host's phone runs the show with
+    timers (`gameT`): lobby, card, question, reveal, ranking, podium; three
+    unanswered questions pause it. `game.took` allows one tile a turn: without
+    it two quick taps took two and froze the board.
+  - Messages are listed above `GAME_TYPES`. `gq` / `gans` / `gres` keep their
+    1.12 fields, so older phones can still play a Race.
+  - Sounds: `gameSound` (made in code, the switch is in the game's setup);
+    felt through `buzz`, so Vibration Off silences it.
+
+## Table games and a calmer Talk
+
+- **Table games and a calmer Talk (owner, 28 December; released in 1.16 /
+  0.63).**
+  - Talk's flick (1.16) is gone: see "One job a key".
+  - **What's my word?** (2-8), **Ludo** (2-4) and **Carioca** (2-4), all in
+    `vendor/tablegames.js` (both pages, loaded with Games); `app.js` only
+    lends it sounds, the box and the link (`tableLoad`, `tablePick`). One
+    message, `tg` (in `GAME_TYPES` and `RELAY_TYPES`), `k`: `st` (the whole
+    state, host to all after every move and every 5 s), `join`, `act`, `hi`,
+    `bye`, `end`. The host decides everything. A quiet phone (21 s) is played
+    by the computer; guests see "went quiet" after 17 s without the host.
+    Hands and the secret word travel in `h` to every phone and are only not
+    SHOWN to the others: fine among family, not cheat-proof.
+  - **Carioca as built** (house rules differ; the owner may correct): 108
+    cards, 12 each; rounds 2 trios · trio + run · 2 runs · 3 trios · 2 trios +
+    run · trio + 2 runs · 3 runs ("quick" = the first three); one joker at
+    most per group when laying down; the ace low or high, never round the
+    corner; add to groups from your next turn; ace 15, joker 25, J Q K 10. No
+    stealing out of turn. `rules` is exported for tests.
+  - Keys: `girgir-game`, `girgir-tables`, `girgir-words-seen` (kept by `/`).

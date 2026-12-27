@@ -181,3 +181,23 @@ routes in the codes (38), Morse practice with a full chart (39), live keying
 with words and a shared phrase (40), and the local network permission request
 (41). Everything from 13 to 35 is out, and kept under the git tag
 `v35-diagnostics`.
+
+## Version 12: removed on 28 December 2026, and what it taught
+
+`/v12/` was the build from before any pairing diagnostics, kept on the site
+from 3 November to compare against. The owner agreed to remove it. Worth
+keeping:
+
+- **It failed on real phones too**, so the changes after 12 were not the only
+  cause. Which phones, and how, was not written down: always note both.
+- **The cause was one handset's Chrome that could not reach the local
+  network**, not the app (above). Test with a second phone before changing
+  code.
+- **Its pairing and its codes were byte for byte those of version 35.**
+- It registered no service worker, which ruled out old cached files. Today the
+  same check is a private window, or *Test this phone* (`diag.html`).
+- Today's app grew from version 12's code; `CODE_OF` still says so.
+- Its updater nagged and did not replace files: fixed in 13.
+
+To see it again: `git show 565bffd --stat`, or
+`git archive 565bffd v12 | tar x` for the files.

@@ -1,0 +1,273 @@
+/* ---- The channel band (owner, 2 December) ----
+   No top bar on the voice screen: the circles sit in a band carrying the
+   channel's name on its top edge, in the channel's own colours (--bc1,
+   --bc2) and texture (data-tex). Linked: slow, faint waves and a light
+   sweep, livelier while someone talks; not linked: grey, still, dashed. */
+body[data-view="live"]:has(#viewLive) > .bar { display: none; }
+body[data-view="live"]:has(#viewLive) { grid-template-rows: minmax(0, 1fr); }
+#viewLive .people-box { --bc1: var(--mint); --bc2: #2a8fd8; isolation: isolate; }
+#viewLive .people-box {
+  height: 94px; box-sizing: border-box; margin-top: 14px; padding: 14px 4px 2px; border-radius: 22px;
+  border: 1px solid color-mix(in srgb, var(--bc1) 34%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--bc1) 10%, transparent), inset 0 0 22px color-mix(in srgb, var(--bc1) 7%, transparent);
+  transition: box-shadow .5s, border-color .5s;
+}
+#viewLive.clean .people-box { background: none; border: 1px solid color-mix(in srgb, var(--bc1) 34%, transparent); border-radius: 22px; }
+#viewLive .band-bg { display: none; }
+#viewLive .band-bg {
+  display: block; position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; pointer-events: none;
+  background:
+    radial-gradient(90% 120% at 50% 115%, color-mix(in srgb, var(--bc1) 17%, transparent), transparent 70%),
+    linear-gradient(115deg, color-mix(in srgb, var(--bc1) 11%, transparent), color-mix(in srgb, var(--bc2) 8%, transparent) 60%, transparent),
+    var(--bg);
+}
+#viewLive .people-box[data-tex="grid"] .band-bg::before,
+#viewLive .people-box[data-tex="dots"] .band-bg::before,
+#viewLive .people-box[data-tex="lines"] .band-bg::before { content: ''; position: absolute; inset: 0; opacity: 0.5; }
+#viewLive .people-box[data-tex="grid"] .band-bg::before {
+  background: linear-gradient(color-mix(in srgb, var(--bc1) 16%, transparent) 1px, transparent 1px) 0 0 / 18px 18px,
+    linear-gradient(90deg, color-mix(in srgb, var(--bc1) 16%, transparent) 1px, transparent 1px) 0 0 / 18px 18px;
+}
+#viewLive .people-box[data-tex="dots"] .band-bg::before { background: radial-gradient(color-mix(in srgb, var(--bc1) 35%, transparent) 1.2px, transparent 1.6px) 0 0 / 14px 14px; }
+#viewLive .people-box[data-tex="lines"] .band-bg::before { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--bc1) 14%, transparent) 0 1px, transparent 1px 11px); }
+#viewLive .band-bg i {
+  position: absolute; left: 50%; top: 55%; width: 240px; height: 96px; margin: -48px 0 0 -120px; border-radius: 50%;
+  border: 1.5px solid var(--bc1); opacity: 0; animation: bandWaveSoft 7s ease-out infinite;
+}
+#viewLive .band-bg i:nth-child(2) { animation-delay: 2.3s; }
+#viewLive .band-bg i:nth-child(3) { animation-delay: 4.6s; }
+#viewLive .band-bg b {
+  position: absolute; top: 0; bottom: 0; left: -40%; width: 40%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bc1) 9%, transparent), transparent);
+  animation: bandSweep 6s linear infinite;
+}
+#viewLive .people-box:has(.pp.talking) .band-bg i { animation: bandWave 2.4s ease-out infinite; }
+#viewLive .people-box:has(.pp.talking) .band-bg i:nth-child(2) { animation-delay: .8s; }
+#viewLive .people-box:has(.pp.talking) .band-bg i:nth-child(3) { animation-delay: 1.6s; }
+#viewLive .people-box:has(.pp.talking) { box-shadow: 0 0 28px color-mix(in srgb, var(--bc1) 22%, transparent), inset 0 0 22px color-mix(in srgb, var(--bc1) 10%, transparent); }
+@keyframes bandWaveSoft { 0% { transform: scale(0.3); opacity: 0; } 25% { opacity: 0.18; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes bandWave { 0% { transform: scale(0.25); opacity: 0; } 15% { opacity: 0.5; } 100% { transform: scale(1.9); opacity: 0; } }
+@keyframes bandSweep { to { left: 120%; } }
+#viewLive .people-box.band-off { border-style: dashed; border-color: #2a3639; box-shadow: none; }
+#viewLive .people-box.band-off .band-bg { filter: saturate(0.15) brightness(0.8); }
+#viewLive .people-box.band-off .band-bg i, #viewLive .people-box.band-off .band-bg b { display: none; }
+#viewLive .people-box.band-off .group-row { opacity: 0.6; }
+body.saver #viewLive .band-bg i, body.saver #viewLive .band-bg b { animation: none; display: none; }
+@media (prefers-reduced-motion: reduce) { #viewLive .band-bg i, #viewLive .band-bg b { animation: none; display: none; } }
+#viewLive .chan-tab { display: none; }
+#viewLive .chan-tab {
+  position: absolute; z-index: 3; top: -12px; left: 16px; max-width: calc(100% - 32px); height: 24px; box-sizing: border-box;
+  display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 12px; cursor: pointer;
+  background: var(--bg, #05080a); border: 1px solid color-mix(in srgb, var(--bc1) 47%, transparent); color: var(--bc1);
+  font: 700 var(--fs-11)/1 var(--mono); letter-spacing: 0.14em; white-space: nowrap; overflow: hidden;
+}
+#viewLive .chan-tab .ct-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--bc1); box-shadow: 0 0 8px var(--bc1); animation: bandBeat 1.6s ease-in-out infinite; }
+#viewLive .chan-tab .ct-name { overflow: hidden; text-overflow: ellipsis; }
+#viewLive .chan-tab .ct-sub { opacity: 0.65; flex: none; }
+#viewLive .chan-tab .ct-sub:not(:empty)::before { content: '\00b7  '; }
+#viewLive .people-box.band-off .chan-tab { color: #7a8c8a; border-color: #2a3639; }
+#viewLive .people-box.band-off .chan-tab .ct-dot { background: #4a585b; box-shadow: none; animation: none; }
+@keyframes bandBeat { 50% { transform: scale(0.6); opacity: 0.5; } }
+/*#cell*/
+
+/* The group card's texture choice (the band behind the circles). */
+.grp-tex { display: flex; gap: 8px; }
+.grp-tx {
+  flex: 1 1 0; min-width: 0; height: 40px; border-radius: 12px; cursor: pointer; color: var(--fg);
+  font: 600 var(--fs-13)/1 var(--sans); background-color: var(--panel); border: 1px solid var(--line);
+}
+.grp-tx[aria-checked="true"] { border: 2px solid var(--rx); }
+.grp-tx.t-grid { background-image: linear-gradient(rgba(61, 220, 196, .14) 1px, transparent 1px), linear-gradient(90deg, rgba(61, 220, 196, .14) 1px, transparent 1px); background-size: 12px 12px; }
+.grp-tx.t-dots { background-image: radial-gradient(rgba(61, 220, 196, .35) 1.2px, transparent 1.6px); background-size: 10px 10px; }
+.grp-tx.t-lines { background-image: repeating-linear-gradient(135deg, rgba(61, 220, 196, .16) 0 1px, transparent 1px 9px); }
+.grp-inv-btns #btnGrpRelink[hidden] { display: none; }
+/*#both*/
+#viewLive.clean .people-box.band-off, #viewLive .people-box.band-off { border: 1px dashed #2a3639; box-shadow: none; }
+
+/* ---- The call bar (owner, 2 December; step 2 of the new call screen) ----
+   End far left · Share · the centre button · Settings · TALK far right,
+   mirrored by Settings → Left-handed (body.lefty). */
+
+
+
+/* ---- The centre button's modes (step 3) ---- */
+#viewLive.clean .st-pane { display: none !important; }
+#viewLive.clean .st-pane:not([hidden]) { display: flex !important; flex-direction: column; flex: 1 1 0; height: auto !important; min-height: 0; overflow: auto; }
+#viewLive.clean .st-pane[data-pane="voice"]:not([hidden]) { display: block !important; }
+
+.mode-arc { position: fixed; inset: 0; z-index: 60; background: radial-gradient(70% 45% at 50% 92%, rgba(61, 220, 196, .10), rgba(3, 5, 7, .45) 70%); animation: maIn .16s ease-out; }
+@keyframes maIn { from { opacity: 0; } }
+
+.fx-pane { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 6px 2px; }
+.fx-chip { height: 56px; border-radius: 14px; border: 1px solid #3a2416; background: #120f09; color: #f0c9ad; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
+.fx-chip i { font-style: normal; font-size: var(--fs-20); }
+.fx-chip b { font: 600 var(--fs-12)/1 var(--sans); text-transform: capitalize; }
+.fx-chip.on { background: var(--orange); color: #1f0d03; border-color: var(--orange); }
+.interp-pane { display: flex; flex-direction: column; gap: 14px; padding: 10px 4px; }
+.ip-langs { display: flex; align-items: center; gap: 10px; }
+.ip-langs span { flex: 1 1 0; height: 42px; border-radius: 12px; display: grid; place-items: center; background: #0f1810; border: 1px solid #2c4a2a; color: #c8f19f; font: 600 var(--fs-14)/1 var(--sans); }
+.ip-langs b { color: #9be15d; }
+.ip-soon { margin: 0; color: #a9c0bd; font: var(--fs-14)/1.45 var(--sans); }
+.ip-soon b { color: #c8f19f; }
+@media (prefers-reduced-motion: reduce) { .mode-arc { animation: none; } }
+#viewLive.clean .st-pane[data-pane="voice"][hidden] { display: none !important; }
+
+/* ---- Each mode's own screen (step 4) ---- */
+.chat-head { display: flex; align-items: center; gap: 6px; min-height: 0; }
+.chat-head .chat-filter { flex: 1 1 auto; min-width: 0; }
+.chat-find {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; padding: 0; cursor: pointer;
+  background: var(--deep); border: 1px solid var(--line); color: #9db3b0;
+}
+.chat-find svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.chat-find[aria-expanded="true"] { border-color: var(--sky); color: var(--sky); }
+.chat-q {
+  flex: 1 1 auto; min-width: 0; height: 34px; box-sizing: border-box; padding: 0 12px; border-radius: 18px;
+  background: var(--deep); border: 1px solid var(--sky); color: var(--fg); font: var(--fs-15)/1 var(--sans); outline: 0;
+  animation: cqOpen .18s ease-out;
+}
+.chat-q[hidden] { display: none; }
+@keyframes cqOpen { from { opacity: 0; transform: scaleX(0.4); transform-origin: left center; } }
+.chat-head.searching .chat-filter { display: none !important; }
+#viewLive.clean .chat-head { padding: 2px 0 6px; }
+/* The slim strip above the keyboard while typing on the calm screen. */
+
+body.typing #viewLive.clean .cd-info, body.typing #viewLive.clean .cd-seam{ display: none !important; }
+
+body.typing #viewLive.clean .clean-deck { padding-top: 4px; gap: 0; }
+/* Music: instruments and a six-note pad, only on the calm screen. */
+.music-insts, .music-pad { display: none; }
+#viewLive.clean .st-pane[data-pane="music"] { gap: 8px; }
+#viewLive.clean .st-pane[data-pane="music"] #stageMusic { height: 64px; flex: none; }
+#viewLive.clean .music-insts { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: none; }
+#viewLive.clean .music-insts::-webkit-scrollbar { display: none; }
+.mi-chip { flex: none; height: 32px; padding: 0 12px; border-radius: 16px; cursor: pointer; background: #120d1d; border: 1px solid #2d2445; color: #c8bbe6; font: 600 var(--fs-13)/1 var(--sans); white-space: nowrap; }
+.mi-chip.on { background: var(--violet); border-color: var(--violet); color: #140a24; }
+#viewLive.clean .music-pad {
+  display: grid; grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 6px; flex: 1 1 0; min-height: 150px; padding: 8px;
+  border-radius: 20px; background: #120d1d; border: 1px solid #2d2445; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.music-pad i { border-radius: 12px; background: linear-gradient(90deg, #f3eefe, #d9cff5); cursor: pointer; transition: transform .06s, filter .06s; }
+.music-pad i:nth-child(2) { opacity: .94; } .music-pad i:nth-child(3) { opacity: .88; } .music-pad i:nth-child(4) { opacity: .82; } .music-pad i:nth-child(5) { opacity: .76; } .music-pad i:nth-child(6) { opacity: .7; }
+.music-pad[data-kind="drums"] i, .music-pad[data-kind="clap"] i, .music-pad[data-kind="cowbell"] i { background: linear-gradient(90deg, #ffd9a8, var(--tx)); }
+.music-pad[data-kind="guitar"] i, .music-pad[data-kind="marimba"] i { background: linear-gradient(90deg, #f6d7b5, #c98a52); }
+.music-pad i.down { transform: scale(0.97); filter: brightness(1.25); }
+/* Effects: strength under the voices. */
+.fx-amt { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 8px 4px 0; color: #f0c9ad; font: 600 var(--fs-12)/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.fx-amt input { flex: 1 1 auto; accent-color: var(--orange); }
+/* Games: the action as one big square pad under the game screen. */
+#viewLive.clean .gm-buzz {
+  align-self: center; width: min(100%, 260px, 38vh); aspect-ratio: 1; border-radius: 28px; border: 0; cursor: pointer;
+  background: radial-gradient(circle at 40% 30%, #ff8fbf, #ff5fa2 55%, #b8326f); color: #1b0c0e; font: 800 var(--fs-28)/1 var(--mono); letter-spacing: .1em;
+  box-shadow: 0 10px 30px rgba(255, 95, 162, .35);
+}
+#viewLive.clean .gm-buzz.done { filter: saturate(.4); }
+body:has(#viewLive.clean:not([hidden])) .toast { top: calc(env(safe-area-inset-top, 0px) + 122px); bottom: auto; }
+
+/*#cell*/
+/* The last call's row on the start screen (owner, 2 December). */
+.grp.lastcall { border-style: dashed; }
+.grp-ic.lc-ic { display: grid; place-items: center; font: 700 var(--fs-18)/1 var(--sans); color: #1a1206; background: linear-gradient(135deg, var(--tx), var(--bad)); }
+#viewSetup .lastcall-box { order: 4; flex: none; }
+#viewSetup .lastcall-box[hidden] { display: none; }
+#viewSetup .lastcall-box .grp .btn { flex: none; white-space: nowrap; width: auto; min-width: 0; padding-inline: 14px; }
+#viewSetup .lastcall-box .grp-txt { min-width: 0; }
+#viewSetup:has(.lastcall-box:not([hidden])) .prose { display: none; }
+#viewSetup .headline { flex: none; }
+/* The intro line is a fixed two-line block and "Make a group" is a button, not
+   a filler: .btn's flex-basis made it swell to ~275px and squeeze the line. */
+#viewSetup .prose, #viewSetup .house-new { flex: none; }
+
+/*#both*/
+/* Morse keeps the call bar (owner, 2 December): the key first, the bar at
+   the bottom as on every other mode, without its info lines. */
+#viewLive.clean.morse-on #callKeyer { order: 50; }
+#viewLive.clean.morse-on .clean-deck { order: 51; padding-top: 4px; }
+#viewLive.clean.morse-on .cd-info, #viewLive.clean.morse-on .cd-seam { display: none !important; }
+#viewLive.clean.morse-on .stage { min-height: 58px; }
+@media (max-height: 760px) { #viewLive.clean.morse-on .clean-deck { zoom: .82; } }
+@media (max-height: 620px) { #viewLive.clean.morse-on #callKeyer { zoom: .8; } #viewLive.clean.morse-on .people-box { zoom: .8; } }
+
+/* The call bar on every screen (owner, 2 December): the same End · Share ·
+   centre · Settings · TALK bar on the call screen, in every mode and on
+   all the tools; the old bar is gone. On all the tools it is pinned to the
+   bottom (fixed, so it adds the safe area itself). */
+.callbar, .bar-mini { display: none !important; }
+#viewLive:not(.clean) .clean-deck {
+  position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto;
+  padding: 0 10px calc(8px + env(safe-area-inset-bottom, 0px)); gap: 0;
+}
+#viewLive:not(.clean) .cd-info, #viewLive:not(.clean) .cd-seam { display: none; }
+#viewLive:not(.clean) { padding-bottom: 124px !important; }
+@media (max-width: 360px) { #viewLive:not(.clean) { padding-bottom: 112px !important; } }
+
+/* The open arc: the marks grow into lines, the word above each line's end. */
+
+.mode-arc { background: radial-gradient(80% 50% at 50% 95%, rgba(10, 18, 20, .86), rgba(3, 5, 7, .9) 75%); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+
+/* Effects live under Call (owner, 2 December): swipe down on the centre
+   button or the call picture; the centre says FX in the effects' colour. */
+
+.fx-note { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: #1a1206; border: 1px solid #4a2e18; color: #f0c9ad; font: 500 var(--fs-12)/1.3 var(--sans); }
+.fx-note span { flex: 1 1 auto; }
+.fx-note button { flex: none; height: 30px; padding: 0 12px; border-radius: 16px; border: 0; background: var(--orange); color: #1f0d03; font: 700 var(--fs-11)/1 var(--mono); letter-spacing: .06em; cursor: pointer; }
+
+/* Each line turns flat under its word: the word sits on a short bar whose
+   middle the line meets (owner). */
+
+#viewLive.clean[data-cmode="call"] .stage, #viewLive.clean[data-cmode="call"] .stage * { touch-action: none; }
+
+/*#cell*/
+/* A friend's circle: 📞 when their phone can be rung, grey until they have
+   linked once from the app (owner, 2 December). A tap calls. */
+.fr-face { position: relative; }
+.fr-ring { position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  font-size: var(--fs-11); line-height: 1; background: #0f2a27; border: 2px solid var(--bg, #05080a); box-shadow: 0 0 0 1px var(--mint); }
+.fr-ring.off { filter: grayscale(1); opacity: .55; box-shadow: 0 0 0 1px #3a4a4e; background: var(--panel); }
+#btnGrpCall[hidden] { display: none; }
+
+/* The card of a friend: Call first; no group invite, QR or group note. */
+#groupSheet.is-friend .grp-qr, #groupSheet.is-friend #btnGrpSend, #groupSheet.is-friend #btnGrpCopy,
+#groupSheet.is-friend .grp-about, #groupSheet.is-friend #grpDescIn { display: none; }
+#groupSheet.is-friend .grp-invite { display: block; }
+
+/* An invite opened in a browser on Android: the card that hands it to the
+   GirGir app first (the invite waits until "Use the browser"). */
+.open-app-sheet .sheet-card { text-align: center; }
+.open-app-sheet .oa-ic { font-size: 44px; line-height: 1; margin: 4px 0 6px; }
+.open-app-sheet .help-foot { flex-direction: column; gap: 10px; }
+.open-app-sheet .help-foot .btn { width: 100%; min-height: 56px; font-size: var(--fs-17); text-decoration: none; display: flex; align-items: center; justify-content: center; }
+
+/*#both*/
+/* ---- Half rings (owner, 2 December: dial B) ----
+   Slices hugging the held button, the mode you are on left out; Settings
+   has its own ring. Nothing selects text on a long press any more (the
+   phone's text cursor and magnifier came up on held buttons). */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable="true"], .st-msg, .st-msg * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+
+/*#cell*/
+/* Share and Settings hug the centre button, cut round where it sits. */
+
+.open-app-sheet .oa-get { display: block; margin-top: 14px; padding: 10px; font: 600 var(--fs-15)/1.3 inherit; color: var(--mint); text-decoration: none; }
+
+/*#both*/
+/* Slim timed cards on phones: the words get the full width, the buttons go
+   underneath (a long "Save Bob as a friend?" was squeezed to one word a line). */
+@media (max-width: 440px) {
+  .timed-sheet.tc-slim .sheet-card { grid-template-columns: 1fr 1fr; row-gap: 8px; }
+  .timed-sheet.tc-slim .ask-title, .timed-sheet.tc-slim .snd-hint { grid-column: 1 / -1; }
+  .timed-sheet.tc-slim .help-foot .btn { grid-row: 3; }
+}
+
+/* ---- Controls inside the Share and Settings cards ---- */
+.fz-sub { margin: 12px 0 8px; font: 700 var(--fs-10)/1 var(--mono); letter-spacing: .14em; color: #8aa19e; }
+.fz-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.fz-chip { padding: 10px 11px; border-radius: 10px; border: 1.5px solid var(--c); background: var(--deep); color: var(--fg); font: 700 var(--fs-11)/1 var(--mono); letter-spacing: .04em; cursor: pointer; }
+.fz-chip.cur { background: var(--c); color: var(--bg); }
+.fz-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.fz-row span { width: 72px; flex: none; font: 700 var(--fs-10)/1 var(--mono); letter-spacing: .12em; color: #8aa19e; }
+.fz-row input { flex: 1; accent-color: var(--c); }
+.fz-row i { width: 30px; text-align: right; font: 700 var(--fs-11)/1 var(--mono); font-style: normal; color: var(--fg); }
+.fz-note { margin: 0 0 8px; font-size: var(--fs-12); color: var(--amber); }
+

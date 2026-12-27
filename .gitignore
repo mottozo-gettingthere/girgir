@@ -1,3 +1,5 @@
 go.html
 .DS_Store
 shots/
+node_modules/
+.last-build.json

@@ -1,0 +1,13 @@
+{
+  "name": "girgir",
+  "private": true,
+  "description": "Shortcuts for working on GirGir. No dependencies: the app itself needs no build.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "check": "node tools/check.mjs",
+    "phones": "node tools/phones.mjs",
+    "bump": "node tools/bump.mjs",
+    "live": "node tools/live.mjs",
+    "serve": "node tools/serve.mjs"
+  }
+}
