@@ -1,5 +1,10 @@
 # Later
 
+> **Old (autumn 2026), kept for the reasoning.** Both ideas below exist now:
+> groups of up to 8 phones, and finding each other on the same Wi-Fi in the
+> Android app. The current lists are *Still owed* in `CLAUDE.md` and
+> `docs/notes/plans.md`.
+
 Things worth doing, with enough detail to pick up cold. Nothing here is
 needed for the two-person case the app was built for.
 

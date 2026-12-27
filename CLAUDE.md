@@ -122,8 +122,8 @@ Rules between them:
 
 ## Start here
 
-- **Version in this checkout: 1.18 / 0.65** (No internet / Internet). One
-  version for everyone: no betas; the website and every phone get the same.
+- **Released: 1.18 / 0.65** (No internet / Internet), Android build 142,
+  28 December 2026: website, Android and Worker all checked live. One version for everyone: no betas; the website and every phone get the same.
 - **One source for both pages: `src/`.** Never edit `app.js`, `styles.css`,
   `index.html` or their `cell/` twins: change `src/`, then `npm run build`,
   and commit both (`npm run check` refuses anything else).
@@ -197,6 +197,19 @@ Notes are dated: the newer date wins, and the code beats both. "Not released"
 in a note was true on its date; the current release has everything in `main`.
 
 ## Still owed
+
+**Next, in this order (28 December):**
+
+1. **The Mac: is there unfinished work?** The owner does not know. List every
+   change that is not committed or not pushed, in every GirGir folder and
+   worktree, before touching any. GitHub's branches hold none.
+   Work begun before `src/` existed changed `app.js` and its twins directly:
+   move those edits into `src/` by hand, never merge the made files.
+2. **Rebuild the iPad app from `main`** and install it over USB-C (the iPad is
+   plugged in). GirGir is also on its Home Screen from Safari: a separate app
+   with its own friends, needed only for ringing while closed.
+3. **`docs/device-test.md`, part 1, the sound of calls.** Nobody has tested it
+   on this version yet. Bluetooth waits until a plain call sounds good.
 
 - On the real devices: a wake-up on an iPhone's Home Screen app with GirGir
   closed (the Worker side is live since 27 December); ringing between two

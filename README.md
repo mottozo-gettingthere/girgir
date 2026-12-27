@@ -905,7 +905,7 @@ STUN server (Google's and Cloudflare's). Some mobile networks will not let two
 phones reach each other directly; for those the voice goes through a
 Cloudflare TURN relay, still encrypted end to end. The app gets short-lived
 relay credentials from a small Cloudflare Worker (`turn-worker/`, with its
-own setup guide) set in `RELAY_ENDPOINT` at the top of `cell/app.js`. Empty
+own setup guide) set in `RELAY_ENDPOINT` at the top of `src/app/01-start.js`. Empty
 means direct links only; an unreachable relay is skipped without fuss. There
 is nothing to set on the phones. *NET* on the live screen says how the voice
 is going: *direct*, *same Wi-Fi* or *relay*. An invite should be answered
@@ -991,8 +991,8 @@ gh api -X POST repos/:owner/girgir/pages -f build_type=legacy -f 'source[branch]
 The site appears at `https://mottozo-gettingthere.github.io/girgir/` within a minute
 or two. Any later change needs a `git push` and a reload on both phones.
 
-To try it on your Mac first: `python3 -m http.server 8777` and open
-`http://localhost:8777`. Localhost counts as secure, so the microphone works.
+To try it on your Mac first: `npm run serve` and open
+`http://localhost:8790`. Localhost counts as secure, so the microphone works.
 A LAN address like `http://192.168.x.x:8777` does **not** — the browser blocks
 the microphone on plain HTTP, which is the whole reason for the HTTPS step.
 
@@ -1822,13 +1822,8 @@ install step fetches every file with `cache: 'reload'`, which goes past both
 caches. If an older build is ever stuck in that loop, **Clear cache** in the
 guide breaks it, and so does waiting ten minutes.
 
-Releasing means bumping the same number in three places, which must agree:
-
-| File | What to change |
-|---|---|
-| `app.js` | `const APP_VERSION = N` |
-| `version.json` | `{ "version": N }` |
-| `sw.js` | `const CACHE = 'girgir-vN'` |
+Releasing means a higher number in several places that must agree. `npm run
+bump` changes them all, on both pages; `npm run check` says if they differ.
 
 GitHub Pages caches for ten minutes, so allow for that before expecting a
 phone to notice.
@@ -1853,7 +1848,7 @@ and once cached it makes no network requests whatsoever.
 
 The cost is that your mode, toggles and volume reset to defaults each launch.
 If you would rather it remembered them, set `REMEMBER_SETTINGS = true` at the
-top of `app.js` — that is the only line involved.
+top of `src/app/01-start.js`, then `npm run build`.
 
 ## Earpiece or loudspeaker
 
@@ -1908,9 +1903,10 @@ QR at all.
 
 | File | Purpose |
 |---|---|
-| `index.html` | Markup for all four screens |
-| `app.js` | Signalling, WebRTC, talk modes, tones |
-| `styles.css` | Instrument-panel styling, dark only |
+| `src/` | The one source of both pages: change it here |
+| `index.html`, `app.js`, `styles.css` | The No internet page, made from `src/` |
+| `cell/` | The Internet page, made from `src/` too |
+| `tools/` | The commands: build, check, phones, bump, live, serve |
 | `sw.js` | Service worker; caches everything for offline use |
 | `manifest.webmanifest` | Makes it installable |
 | `diag.html` | Standalone capability check — open it on each phone |
@@ -1923,8 +1919,9 @@ that fails when there is no internet, which is exactly when you want this to wor
 
 ## Changing it
 
-Bump `CACHE` in `sw.js` whenever you change a file, or the phones keep serving
-the cached version. It is currently `girgir-v1`.
+Change `src/`, never the made pages, then `npm run build`, `npm run check` and
+`npm run phones`. For a release, `npm run bump` too, or the phones keep serving
+the cached version. `CLAUDE.md` has the whole routine.
 
 If you add a file that must work offline, add it to `ASSETS` in `sw.js` too —
 and check it returns 200, because one bad path makes `addAll` reject and the

@@ -209,8 +209,8 @@ so iPhone checks are done on the Mac (simulator or the iPad).
   - **Ringing a closed website app** (web push; iPhone Home Screen, also Chrome):
     `webPushStart` fills `window.girgirPush` with `web: true`; the address is
     `wp:<a|f|m>:...` in the same `wk` field; `cell/sw.js` shows the note. It is
-    offered only once the Worker answers `GET /wakekey`. **Owed: a Worker deploy
-    (cloud session, owner's OK), together with PR #34.** The signing key is made
+    offered only once the Worker answers `GET /wakekey`. *(Deployed 27
+    December 2026, with PR #34; `/wakekey` answers.)* The signing key is made
     and kept by the Durable Object named "vapid". Delivery was seen in Chrome
     through Google; never yet on a real iPhone (the simulator cannot receive it).
   - **Add a friend shows a QR code** (`friendInviteCard`, `#friendQrSheet`) with

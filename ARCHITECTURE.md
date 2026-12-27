@@ -88,6 +88,8 @@ flowchart TB
   V <--> P8
 ```
 
+- Both pages are **made from one source**, `src/` (`npm run build`): most of it
+  is shared, and a few marked lines belong to one page only.
 - The **same two pages** run on the website, in the Android app and in the
   iPhone app. The app adds the native plugins for what a web page cannot do.
 - **Stored on the phone only** (`localStorage`): your name, groups and friends

@@ -5,8 +5,10 @@ What went out and when.
 Notes moved word for word from `CLAUDE.md` on 27 December 2026. Each was true on
 its own date: where two disagree, the newer date wins, and the code beats both.
 
-## 1.18 / 0.65 (in PR #35, 28 December)
+## 1.18 / 0.65 (released 28 December, build 142, `android-1.18-5g0.65-142`; main 62ed68d)
 
+- The first release made from start to finish by GitHub: the website, the
+  signed APK and the Worker (its new live check passed).
 - The camera for scanning codes: closing the scanner, or the call linking,
   while the camera was still starting gave an error, or left the camera on
   behind the call. `startCamera` now checks `camEpoch` from its first line and
