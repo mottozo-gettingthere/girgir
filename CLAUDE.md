@@ -151,7 +151,7 @@ Rules between them:
   Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
   run the name-clash check (Lessons), merge into main with `--no-ff`, push,
   then check `/releases/latest` and the live `version.json` files. Next
-  version: 1.16 / 0.63. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
+  version: 1.17 / 0.64. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
   gets the lower build number and beta phones move on to the release.
   The local working branch can lack a merge commit made on GitHub: fetch,
   then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
@@ -360,6 +360,25 @@ Rules between them:
     To check on phones: the wake-up's notification ("Message from Bob")
     and tapping it, the keyboard with the thread, sweeping with many
     friends.
+- **Share and Settings: one picker; the bar never moves; real claps (owner,
+  27 December; released in 1.16 / 0.63; both pages).**
+  - `pickBind` / `pickOpen(which)` / `pickPage` / `pickBody` replace the
+    fusen tabs and the Share key's sheet (older notes here about "fusen",
+    `FUSEN`, `fusenOpen`, a tap that differs from a hold are out of date).
+    Pressing the key opens a card of tiles at once; lift and tap, or slide
+    onto a tile and let go. Tiles: `PICK_SHARE`, `PICK_SET` (`act` = does it
+    at once, else a page). Voice effects have their own tile, All settings
+    too. The dimming has a hole for the bar (`clip-path`), so Talk works with
+    the card open and closes it. `.big` when the bar is 440 px or wider.
+  - Morse used to hide the line under the bar and shrink the bar on phones,
+    so it dropped 26 px. Now the same place in every mode (1 px on
+    foldables). On its side, Morse's message box is above the bar (it was
+    behind the keys). Keep it so: measure `#cdBar` in all five modes.
+  - Claps: `clapOne` (four skin contacts, the air between the palms, the
+    fingers), `clapPerson`, `clapRoom` (eight delays), `clapCrowd` (each
+    person at their own pace; also the Applause fun sound). No recordings.
+  - Owner asked for more games: suggested Guess the sound, Copy the beat, Hot
+    potato, Who said it?; waiting for their pick.
 - **Usability pass (24 December; branch `ui/anti-slop-cleanup`, not
   released).** Checked in Chrome (two linked phones, 411 / 360 / 320), iPhone
   Safari and Android Chrome in the simulators, not in the apps.
@@ -494,7 +513,7 @@ Rules between them:
     `holdPanel`); "All tools" is above the cards. Swipe left or right = next,
     down = effects in Call.
   - **Talk** (`BAR_TALK`): hold = talk, tap = hands-free, a swipe before 180 ms =
-    Call, Text, Morse (`barTalkAim`, 46 px a step, `#cdSwipe`). Once talking, a
+    Call, Text, Morse (now `barTalkNext`, one step a flick, `#cdSwipe`). Once talking, a
     slide never switches. Morse is keyed on its own key, never on Talk.
   - Two looks: bold colour + hand of cards (default), or Settings, Tools, "Call
     bar as a reel" (`#togBarReel`, `girgir-bar-reel`): dark bar, light line, reel.
@@ -572,6 +591,28 @@ Rules between them:
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.
+- **Table games and a calmer Talk (owner, 28 December; released in 1.16 /
+  0.63).**
+  - **Talk:** a flick sideways = one step along Call, Text, Morse, however far
+    the finger goes; the ends stop (`barTalkNext`). Any movement cancels both
+    the hold and the tap, so a flick never opens, mutes or unmutes the
+    microphone; once talking, sliding does nothing.
+  - **What's my word?** (2-8), **Ludo** (2-4) and **Carioca** (2-4), all in
+    `vendor/tablegames.js` (both pages, loaded with Games); `app.js` only
+    lends it sounds, the box and the link (`tableLoad`, `tablePick`). One
+    message, `tg` (in `GAME_TYPES` and `RELAY_TYPES`), `k`: `st` (the whole
+    state, host to all after every move and every 5 s), `join`, `act`, `hi`,
+    `bye`, `end`. The host decides everything. A quiet phone (21 s) is played
+    by the computer; guests see "went quiet" after 17 s without the host.
+    Hands and the secret word travel in `h` to every phone and are only not
+    SHOWN to the others: fine among family, not cheat-proof.
+  - **Carioca as built** (house rules differ; the owner may correct): 108
+    cards, 12 each; rounds 2 trios · trio + run · 2 runs · 3 trios · 2 trios +
+    run · trio + 2 runs · 3 runs ("quick" = the first three); one joker at
+    most per group when laying down; the ace low or high, never round the
+    corner; add to groups from your next turn; ace 15, joker 25, J Q K 10. No
+    stealing out of turn. `rules` is exported for tests.
+  - Keys: `girgir-game`, `girgir-tables`, `girgir-words-seen` (kept by `/`).
 - **Test builds:** the Mac's GitHub token cannot change workflow files
   (`workflow` scope missing: a push touching `.github/workflows/` is refused),
   so the build only runs on main (a release) or by hand: Actions → "Android
@@ -1478,8 +1519,10 @@ Rules between them:
   a call, a saved signature falls back to Glow, the choice kept by the No
   internet page, no overflow at 412 and 360. Not yet: a ring on a real phone
   (a beta), the caller hearing a ringback, more tones.
-- **Version now 1.15 / 0.62** (`APP_VERSION` 115 / 62, `version.json`,
-  caches `girgir-v115` / `girgir5g-v62`): 1.15 = both start pages in one look
+- **Version now 1.16 / 0.63** (`APP_VERSION` 116 / 63, `version.json`,
+  caches `girgir-v116` / `girgir5g-v63`): 1.16 = the table games, one picker
+  each for Share and Settings, the call bar that never moves, new claps, the
+  one-step flick on Talk. 1.15 = both start pages in one look
   (below). 1.14 = the quality check below
   (answering in 1 s, End right after linking, the iPad layout). 1.13 = everything that was only in
   the betas (calls that ring, contacts, phone screens, call quality, music

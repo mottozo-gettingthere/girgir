@@ -2719,25 +2719,7 @@ input, textarea, select, [contenteditable="true"], .st-msg, .st-msg * { -webkit-
   .timed-sheet.tc-slim .help-foot .btn { grid-row: 3; }
 }
 
-/* ---- Settings as fusen (owner, 2 December): index tabs from the screen's
-   edge, low above the bar; the chosen tab's page opens just above the bar. */
-.mode-arc.fusen { background: rgba(3, 5, 7, .74); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
-.fz-tab { position: absolute; right: 0; height: 36px; width: 124px; border: 0; padding: 0 12px; border-radius: 10px 0 0 10px; display: flex; align-items: center; gap: 8px; font: 700 var(--fs-11)/1 var(--mono); letter-spacing: .12em; color: var(--bg); background: var(--c); opacity: .84; box-shadow: -4px 4px 12px #0008; animation: fzIn .2s ease-out backwards; transition: width .12s, opacity .12s; cursor: pointer; }
-.fz-tab::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 28px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .25)); pointer-events: none; }
-.fz-tab span { font-size: var(--fs-15); }
-.fz-tab.hot { width: 156px; opacity: 1; box-shadow: -6px 6px 18px #000a, 0 0 16px var(--c); }
-.fz-left .fz-tab { right: auto; left: 0; border-radius: 0 10px 10px 0; flex-direction: row-reverse; animation-name: fzInL; }
-.fz-left .fz-tab::after { right: auto; left: 0; transform: scaleX(-1); }
-@keyframes fzIn { from { transform: translateX(40px); opacity: 0; } }
-@keyframes fzInL { from { transform: translateX(-40px); opacity: 0; } }
-.fz-page { position: absolute; left: 12px; right: 0; overflow: auto; padding: 12px 14px 14px; border-radius: 14px 0 0 14px; border: 1.5px solid var(--c); border-right: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 20%, var(--deep)), var(--deep) 75%); box-shadow: 0 -8px 30px #000a; animation: fzIn .2s ease-out; }
-.fz-left .fz-page { left: 0; right: 12px; border-radius: 0 14px 14px 0; border-right: 1.5px solid var(--c); border-left: 0; animation-name: fzInL; }
-.fz-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.fz-head span { font-size: var(--fs-17); }
-.fz-head b { font: 700 var(--fs-12)/1 var(--mono); letter-spacing: .14em; color: var(--c); }
-.fz-sw { margin-left: auto; display: flex; gap: 4px; }
-.fz-sw button { width: 30px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: var(--c); opacity: .38; font-size: var(--fs-13); cursor: pointer; }
-.fz-sw button.on { opacity: 1; }
+/* ---- Controls inside the Share and Settings cards ---- */
 .fz-sub { margin: 12px 0 8px; font: 700 var(--fs-10)/1 var(--mono); letter-spacing: .14em; color: #8aa19e; }
 .fz-chips { display: flex; flex-wrap: wrap; gap: 7px; }
 .fz-chip { padding: 10px 11px; border-radius: 10px; border: 1.5px solid var(--c); background: var(--deep); color: var(--fg); font: 700 var(--fs-11)/1 var(--mono); letter-spacing: .04em; cursor: pointer; }
@@ -2747,7 +2729,6 @@ input, textarea, select, [contenteditable="true"], .st-msg, .st-msg * { -webkit-
 .fz-row input { flex: 1; accent-color: var(--c); }
 .fz-row i { width: 30px; text-align: right; font: 700 var(--fs-11)/1 var(--mono); font-style: normal; color: var(--fg); }
 .fz-note { margin: 0 0 8px; font-size: var(--fs-12); color: var(--amber); }
-@media (prefers-reduced-motion: reduce) { .fz-tab, .fz-page { animation: none; } }
 
 /* ----- Smooth sliders (owner, 2 December): volume, mic, effect strength ----- */
 .fx-amt { --c: var(--orange); }
@@ -4043,6 +4024,7 @@ body:has(#phone:not([hidden])) .toast { top: calc(env(safe-area-inset-top, 0px) 
 @keyframes gmBar { from { width: var(--w0); } }
 @keyframes gmSheen { to { background-position: 300% 0; } }
 @keyframes gmFall { from { transform: none; opacity: 1; } 80% { opacity: 1; } to { transform: translate(var(--dx), 100cqh) rotate(var(--rz)); opacity: 0; } }
+@container games (max-height: 430px) { .gm[data-ph="setup"] > .gm-hint { display: none; } }
 @container games (max-height: 372px) {
   .gm-mode { padding: 6px 4px; } .gm-mode i { font-size: 20px; } .gm-mode small { display: none; }
   .gm-topic { min-height: 40px; padding: 2px 0; } .gm-topic i { font-size: 16px; }
@@ -4050,6 +4032,8 @@ body:has(#phone:not([hidden])) .toast { top: calc(env(safe-area-inset-top, 0px) 
 }
 @container games (max-height: 300px) {
   .gm-topics { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; } .gm-topic small { display: none; } .gm-topic { min-height: 36px; border-radius: 10px; }
+  /* The row of games above took a line: the three ways to play lie flat. */
+  #viewLive .gm[data-ph="setup"] { gap: 5px; } .gm-mode { flex-direction: row; justify-content: center; gap: 6px; padding: 2px 4px; min-height: 36px; }
   .gm-play small, .gm[data-ph="over"] .gm-awards, .gm[data-ph="over"] .gm-reacts { display: none; }
   .gm-play { min-height: 44px; }
   #viewLive .gm-q { font-size: var(--fs-16); } #viewLive .gm-q.long { font-size: var(--fs-14); }
@@ -4401,4 +4385,85 @@ body.saver .cd-talk.live::before { animation: none; }
   .pl.big .pl-who { flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; padding: 8px 4px 8px 12px; }
   .pl.big .pl-txt { flex: 1; width: auto; }
   .pl.big .pl-call { position: static; margin-right: 10px; }
+}
+
+/* ---- Share and Settings: one picker each (27 December; pickOpen) ----
+   A card of big tiles above the key that opened it. --ic is a tile's circle,
+   --tx its word; an iPad gets larger ones. */
+.mode-arc.pick { --ic: clamp(46px, 14vw, 56px); --tx: var(--fs-13); --gap: 6px; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; animation: none; }
+.mode-arc.pick.big { --ic: 72px; --tx: var(--fs-16); --gap: 10px; }
+.pk-dim { position: absolute; inset: 0; background: rgba(4, 8, 10, .74); pointer-events: auto; animation: maIn .16s ease-out; }
+.pk-card {
+  position: absolute; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; pointer-events: auto; padding: 14px 10px 12px; border-radius: 26px;
+  color: var(--fg); background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 14px 40px rgba(0, 0, 0, .6); transform-origin: var(--px, 50%) 100%;
+}
+.pick.big .pk-card { padding: 20px 18px 18px; border-radius: 32px; }
+.pk-head { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 8px 10px; }
+.pk-head b { font: 700 var(--fs-18)/1.1 var(--sans); }
+.pick.big .pk-head b { font-size: var(--fs-22); }
+.pk-head span { font-size: var(--fs-22); line-height: 1; }
+.pk-back { width: 44px; height: 44px; margin: -8px 0 -8px -8px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--fg); background: var(--panel-2); }
+.pk-back svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.pk-grid { display: grid; gap: var(--gap); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pk-grid.n8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pk-grid.n5 .pk-tile:first-child { grid-column: span 2; }
+.pk-tile {
+  position: relative; min-width: 0; padding: 10px 2px; border: 0; border-radius: 18px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  color: var(--fg); background: none; -webkit-tap-highlight-color: transparent; transition: transform .14s, background .14s;
+}
+.pk-tile span { width: var(--ic); height: var(--ic); border-radius: 50%; display: grid; place-items: center; font-size: calc(var(--ic) * .46); line-height: 1; background: color-mix(in srgb, var(--c) 30%, var(--deep)); transition: background .14s; }
+.pk-tile b { max-width: 100%; font: 600 var(--tx)/1.15 var(--sans); text-align: center; }
+.pk-tile i { position: absolute; top: 6px; left: calc(50% + var(--ic) * .22); min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; font: 700 var(--fs-12)/20px var(--sans); text-align: center; color: var(--bg); background: var(--mint); }
+.pk-tile.hot, .pk-tile:active { background: var(--panel-2); transform: scale(1.06); }
+.pk-tile.hot span, .pk-tile:active span { background: var(--c); }
+.pk-tile:focus-visible, .pk-back:focus-visible { outline: 3px solid var(--white); outline-offset: -2px; }
+/* The page inside: the same controls everywhere, a thumb's size. */
+.pick .fz-sub { margin: 14px 8px 8px; font: 600 var(--fs-13)/1 var(--sans); letter-spacing: 0; color: var(--muted); }
+.pick .pk-head + div { padding: 0 6px 4px; }
+.pick .fz-chips { gap: 8px; margin-top: 8px; }
+.pick .fz-chip { min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--panel-2); font: 600 var(--fs-14)/1.1 var(--sans); letter-spacing: 0; }
+.pick .fz-chip.cur { background: var(--c); color: var(--bg); }
+.pick .fz-go { min-height: 52px; margin: 8px 0; padding: 0 16px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--c) 24%, var(--deep)); font-size: var(--fs-16); }
+.pick .fz-go:active { background: var(--c); }
+.pick .fz-hint, .pick .fz-note { margin: 2px 4px 8px; font-size: var(--fs-13); }
+.pick .fz-hint { color: var(--muted); }
+.pick .fz-row { min-height: 48px; margin: 6px 4px; }
+.pick .fz-row span { width: 76px; font: 600 var(--fs-14)/1.1 var(--sans); letter-spacing: 0; color: var(--fg); }
+.pick .fz-row i { width: 50px; font: 600 var(--fs-14)/1 var(--sans); }
+.pick.big .fz-chip { min-height: 52px; padding: 0 18px; font-size: var(--fs-16); }
+.pick.big .fz-go { min-height: 60px; font-size: var(--fs-18); }
+.pick.big .fz-row span { width: 100px; font-size: var(--fs-16); }
+.pick.big .fz-hint, .pick.big .fz-note, .pick.big .fz-sub { font-size: var(--fs-15); }
+/* The key whose card is open. */
+body:has(.pick[data-w="share"]) #cdShare, body:has(.pick[data-w="set"]) #cdSet { color: var(--mc); background: var(--bg); }
+@media (prefers-reduced-motion: reduce) { .pk-dim { animation: none; } .pk-tile, .pk-tile span { transition: none; } }
+
+/* ---- The bar never moves (27 December) ----
+   Morse keeps the bar's size and the line under it, so the keys are exactly
+   where they are on every other screen; the message box gives the room. */
+#viewLive.clean.morse-on .clean-deck { zoom: 1; }
+#viewLive.clean.morse-on .cd-hint { display: block !important; }
+@media (max-height: 640px) { #viewLive.clean.morse-on .cd-hint { display: none !important; } }
+/* Where the bar is centred beside the screen, the lines above it keep their
+   room too. */
+@media (orientation: landscape) and (max-height: 560px), (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) {
+  #viewLive.clean .clean-deck, #viewLive.clean.morse-on .clean-deck { padding-top: 0; }
+  #viewLive.clean.view.live:not([hidden]) { grid-template-rows: auto minmax(0, 1fr) auto; }
+  #viewLive.clean .meters { grid-column: 1; grid-row: 3; }
+  #viewLive.clean.morse-on .cd-info { display: flex !important; visibility: hidden; }
+  #viewLive.clean.morse-on .cd-seam { display: block !important; visibility: hidden; }
+}
+@media (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) {
+  #viewLive.clean .clean-deck { grid-row: 2 / -1; }
+  #viewLive.clean.morse-on #callKeyer { grid-column: 1; grid-row: 3; }
+}
+/* A phone on its side: the key under the circles, the message above the bar. */
+@media (orientation: landscape) and (max-height: 560px) {
+  #viewLive.clean.morse-on #callKeyer { grid-column: 1; grid-row: 2 / -1; align-self: center; }
+  #viewLive.clean.morse-on .stage { grid-column: 2; grid-row: 1 / -1; align-self: start; height: 92px; min-height: 0; }
+}
+/* An iPad: the side keys grow with the bar. */
+@media (min-width: 600px) and (max-aspect-ratio: 4/5), (orientation: landscape) and (min-width: 900px) and (min-height: 561px) {
+  .cb2 { width: 60px; height: 60px; } .cb2.end { width: 70px; height: 70px; }
+  .cd-bar .cb2 svg { width: 28px; height: 28px; } .cd-bar .cb2.end svg { width: 32px; height: 32px; }
 }
