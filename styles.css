@@ -5037,3 +5037,9 @@ body.typing #viewLive.clean .cd-talk #cdTalkText { width: auto; white-space: now
 @media (max-width: 340px) { .bar-pick.cards .bp-in b { font-size: var(--fs-13); } }
 /* A tuning card taller than the room scrolls inside itself. */
 .mp-tune { max-height: calc(100% - 58px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+
+/* The app on an iPhone's Home Screen: iOS counts the page's height without
+   the status bar it is drawn under, so it ended short of the screen. */
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) { html, body { height: 100vh; } }
+}

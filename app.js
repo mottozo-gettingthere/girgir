@@ -31,7 +31,7 @@ const LAST_KEY = 'girgir-last';
    hold no call data. Without them every launch in this mode forgot them. */
 const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-full-call', 'girgir-bar-reel', 'girgir-call-ear', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
-  'girgir-game', 'girgir-tables', 'girgir-words-seen', 'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-guitar-tune', 'girgir-touch-strength', 'girgir-feel-keys', 'girgir-metro', 'girgir-ringtone', 'girgir-loop-mixok', 'girgir-loop-tour', 'girgir-trivia', 'girgir-trivia-seen'];
+  'girgir-game', 'girgir-tables', 'girgir-words-seen', 'girgir-update-checked', 'girgir-update-auto', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-guitar-tune', 'girgir-touch-strength', 'girgir-feel-keys', 'girgir-metro', 'girgir-ringtone', 'girgir-loop-mixok', 'girgir-loop-tour', 'girgir-trivia', 'girgir-trivia-seen'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
    this storage. Its keys start with this and are left alone. */
@@ -4753,9 +4753,68 @@ async function applyUpdate() {
   ui.btnUpdate.disabled = true;
   ui.updateText.textContent = 'Updating\u2026';
   if ($('verUp')) { $('verUp').disabled = true; $('verUp').textContent = 'Updating\u2026'; }
-  await dropOwnCaches();
+  /* The new worker brings every file fresh with it. Dropping the old one is
+     the last resort: it also ends this phone's ring address. */
+  if (applyUpdate.again || !(await freshWorker())) await dropOwnCaches();
   location.reload();
 }
+/* Fetches the new version in the background and waits until it is in charge. */
+async function freshWorker() {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return false;
+    await reg.update();
+    const sw = reg.installing || reg.waiting;
+    if (!sw) return !!reg.active;
+    return await new Promise(res => {
+      const t = setTimeout(() => res(false), 25000);
+      const see = () => {
+        if (sw.state !== 'activated' && sw.state !== 'redundant') return;
+        clearTimeout(t);
+        res(sw.state === 'activated');
+      };
+      sw.addEventListener('statechange', see);
+      see();
+    });
+  } catch (e) { return false; }
+}
+/* The website updates by itself (27 December: the iPhone's Home Screen app
+   stays open for days and only looked when it was started). It looks again
+   each time it comes back on screen, at most every 10 minutes, and moves to
+   the new version only on a quiet start screen: no call, no card, no typing,
+   no finger in the last seconds. Otherwise the small Update button waits.
+   Each version is tried by itself once in 30 minutes, so it cannot loop. */
+var autoUpAt = 0, autoUpSeen = 0, autoUpTouch = 0, autoUpBusy = false;
+function quietNow() {
+  const a = document.activeElement;
+  return !document.hidden && !channelUp && !pc && !ui.views.setup.hidden && !timedNow && Date.now() - autoUpTouch > 2500 &&
+    !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !document.querySelector('.sheet:not([hidden]):not(.ios-card), .ios-card.copied, .phone:not([hidden])');
+}
+async function autoUpdate() {
+  if (window.GIRGIR_NATIVE || !autoUpSeen || autoUpSeen <= APP_VERSION || autoUpBusy || !navigator.onLine) return;
+  let last = {};
+  try { last = JSON.parse(localStorage.getItem('girgir-update-auto') || '{}') || {}; } catch (e) {}
+  applyUpdate.again = last.v === autoUpSeen;
+  if (applyUpdate.again && Date.now() - last.at < 30 * 60000) return;
+  if (!quietNow()) return;
+  autoUpBusy = true;
+  try { localStorage.setItem('girgir-update-auto', JSON.stringify({ v: autoUpSeen, at: Date.now() })); } catch (e) { autoUpBusy = false; return; }
+  const ok = await freshWorker();
+  autoUpBusy = false;
+  /* Something may have started meanwhile: the button does it later. */
+  if (ok && quietNow()) { glog('update', 'by itself to ' + verText(autoUpSeen)); location.reload(); }
+}
+async function autoUpLook(now) {
+  if (window.GIRGIR_NATIVE || document.hidden) return;
+  if (!now && Date.now() - autoUpAt < 10 * 60000) { autoUpdate(); return; }
+  autoUpAt = Date.now();
+  const latest = await checkVersion();
+  if (latest) autoUpSeen = latest;
+  setTimeout(autoUpdate, 600);
+}
+document.addEventListener('pointerdown', () => { autoUpTouch = Date.now(); }, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(autoUpLook, 1500); });
+document.addEventListener('girgir:channel', ev => { if (ev.detail && !ev.detail.up) setTimeout(autoUpLook, 6000); });
 
 function watchWorkerUpdates() {
   if (!navigator.serviceWorker) return;
@@ -14655,7 +14714,7 @@ document.querySelectorAll('.mode').forEach(b =>
 updateDial();
 setMicGain(micGain);
 updateVoiceBtn();
-checkVersion();
+autoUpLook(true);
 watchWorkerUpdates();
 loadName();
 initInstall();

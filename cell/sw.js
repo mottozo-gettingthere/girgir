@@ -68,3 +68,55 @@ self.addEventListener('fetch', ev => {
     }))
   );
 });
+
+/* ---------- A ring while the Home Screen app is closed (27 December) ----------
+   Web Push, sent by the Worker (POST /ring): {k, t, id, at, b}. The name comes
+   from the tag, on this phone only. iOS stops waking an app that stays quiet
+   three times, so every push shows something, even when GirGir is on screen
+   and rings by itself (then it is taken away at once). */
+const WAKE = 'girgir-wake';
+async function wakeStore(k, v) {
+  const c = await caches.open(WAKE);
+  if (v !== undefined) { await c.put('/__wake/' + k, new Response(JSON.stringify(v))); return v; }
+  const r = await c.match('/__wake/' + k);
+  return r ? r.json() : null;
+}
+async function pages() {
+  return (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(c => c.url.startsWith(self.registration.scope));
+}
+async function onWake(ev) {
+  let m = null;
+  try { m = ev.data.json(); } catch (e) { /* not ours */ }
+  const names = (await wakeStore('names')) || {};
+  const name = m && names[m.t];
+  const show = (title, body, o) => self.registration.showNotification(title, Object.assign({ body, icon: 'icon-192.png', badge: 'icon-192.png', data: m }, o));
+  const seen = (await pages()).find(c => c.visibilityState === 'visible');
+  if (!name || seen) {
+    if (name) seen.postMessage({ girgir: 'push', m });
+    await show('GirGir', '', { tag: 'quiet', silent: true });
+    (await self.registration.getNotifications({ tag: 'quiet' })).forEach(n => n.close());
+    return;
+  }
+  const late = Date.now() - Number(m.at) > 45000;
+  if (m.k === 'cancel' || (m.k === 'ring' && late)) {
+    const l = (await wakeStore('missed')) || [];
+    if (!l.some(x => x.id === m.id)) await wakeStore('missed', l.concat({ k: 'missed', t: m.t, id: m.id, at: Number(m.at) }).slice(-30));
+    m = Object.assign({}, m, { k: 'missed' });
+    await show('Missed call', name, { tag: 'ring-' + m.t, silent: true });
+  } else if (m.k === 'ring') await show(name + ' is calling', 'Tap to answer', { tag: 'ring-' + m.t, renotify: true, requireInteraction: true });
+  else if (m.k === 'ping') await show(name, '\u{1F514} Pinged you', { tag: 'ping-' + m.t, renotify: true });
+  else await show(name, 'New message', { tag: 'msg-' + m.t, renotify: true });
+  if (self.navigator.setAppBadge) await self.navigator.setAppBadge((await self.registration.getNotifications()).length).catch(() => {});
+}
+self.addEventListener('push', ev => ev.waitUntil(onWake(ev)));
+self.addEventListener('notificationclick', ev => {
+  ev.notification.close();
+  ev.waitUntil((async () => {
+    const m = ev.notification.data;
+    if (m && (m.k === 'ring' || m.k === 'msg')) await wakeStore('tap', m);
+    const c = (await pages())[0];
+    if (!c) { await self.clients.openWindow(self.registration.scope); return; }
+    await c.focus().catch(() => {});
+    c.postMessage({ girgir: 'tap' });
+  })());
+});

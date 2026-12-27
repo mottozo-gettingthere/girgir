@@ -590,6 +590,35 @@ Rules between them:
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.
+- **iPhone: the Home Screen app is the only GirGir (owner, 28 December: "invite
+  links open on Safari", "nothing happens to the Home Screen app"; Internet
+  page; not released).** iOS opens every link in Safari, never in the Home
+  Screen app, and the two share no storage, so Safari was taking the invites,
+  the friends and the calls. No web page can change that.
+  - **Safari is only a doorway** (`onAppleWeb`, `appleDoor`, `.ios-card`; owner:
+    no "Use Safari instead"): it opens no line, room or call. It copies the
+    invite, and once any friends it has from before (`carryText`, `GGCARRY1.`,
+    `girgir5g-carry`); in the app Add → I have an invite → Paste takes both
+    (`carryTake` adds, never replaces). A reply code (`E1A`) still lands in Safari.
+    That card must never block the self-update (`quietNow` skips `.ios-card`
+    unless just copied).
+  - **The website updates itself** (both pages: `autoUpLook`, `autoUpdate`,
+    `freshWorker`): at start and on coming back (every 10 minutes at most), only
+    when nothing is going on (`quietNow`), one reload, never a loop.
+  - **Missed calls after the phone slept:** `lineProbe` / `lineBack` test each
+    friend's line on return and replace a dead one, so a call under way rings.
+  - **Ringing a closed website app** (web push; iPhone Home Screen, also Chrome):
+    `webPushStart` fills `window.girgirPush` with `web: true`; the address is
+    `wp:<a|f|m>:...` in the same `wk` field; `cell/sw.js` shows the note. It is
+    offered only once the Worker answers `GET /wakekey`. **Owed: a Worker deploy
+    (cloud session, owner's OK), together with PR #34.** The signing key is made
+    and kept by the Durable Object named "vapid". Delivery was seen in Chrome
+    through Google; never yet on a real iPhone (the simulator cannot receive it).
+  - **Add a friend shows a QR code** (`friendInviteCard`, `#friendQrSheet`) with
+    Send invite, Copy link and Scan theirs; it used to go straight to sharing. It
+    closes itself when they open it; an unsent invite is used again.
+  - Home Screen app on iPhone: iOS leaves the status bar out of the page's
+    height; `height: 100vh` in standalone fills the screen (end of both CSS files).
 - **One job a key (owner, 28 December, from a recording on the S23; both pages;
   not released).** The owner found Talk (hold + tap + flick) confusing, wanted
   no line of text explaining it, wanted "Back to call" off the screens, and the

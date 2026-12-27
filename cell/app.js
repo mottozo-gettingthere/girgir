@@ -42,7 +42,7 @@ const NAME_KEY = 'girgir-name';
 const LAST_KEY = 'girgir5g-last';
 const WIFI_OK_KEY = 'girgir5g-wifi-ok';
 const WIFI_INSTALLED_KEY = 'girgir-installed';
-const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY, OWN_PREFIX + 'house', OWN_PREFIX + 'groups', OWN_PREFIX + 'lastcall', OWN_PREFIX + 'calls', OWN_PREFIX + 'dm', OWN_PREFIX + 'dmaway', OWN_PREFIX + 'dmasked', OWN_PREFIX + 'dmkeep', OWN_PREFIX + 'backupat', OWN_PREFIX + 'huddle', OWN_PREFIX + 'rings'];
+const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY, OWN_PREFIX + 'house', OWN_PREFIX + 'groups', OWN_PREFIX + 'lastcall', OWN_PREFIX + 'calls', OWN_PREFIX + 'dm', OWN_PREFIX + 'dmaway', OWN_PREFIX + 'dmasked', OWN_PREFIX + 'dmkeep', OWN_PREFIX + 'backupat', OWN_PREFIX + 'huddle', OWN_PREFIX + 'rings', OWN_PREFIX + 'autoup', OWN_PREFIX + 'carry', OWN_PREFIX + 'webpush'];
 
 /* The Worker: a small Cloudflare Worker (turn-worker/ in this repository)
    that hands out TURN relay credentials good for a few hours, and is the
@@ -290,7 +290,7 @@ function goBack() {
   if ($('dmSheet') && !$('dmSheet').hidden) { dmClose(); return true; }
   if ($('moveSheet') && !$('moveSheet').hidden) { moveClose(); return true; }
   if ($('callsSheet') && !$('callsSheet').hidden) { callsClose(); return true; }
-  for (const id of ['personPlSheet', 'addSheet', 'moreSheet']) if ($(id) && !$(id).hidden) { $(id).hidden = true; return true; }
+  for (const id of ['friendQrSheet', 'personPlSheet', 'addSheet', 'moreSheet']) if ($(id) && !$(id).hidden) { $(id).hidden = true; return true; }
   if (phone && phone.st === 'end') { phoneClose(); return true; }
   if (ui.sheet && !ui.sheet.hidden) { ui.sheet.hidden = true; return true; }
   if ($('soundSheet') && !$('soundSheet').hidden) { $('soundSheet').hidden = true; return true; }
@@ -758,7 +758,7 @@ function renderPingPrefs() {
   const rings = $('ringChips');
   if (rings) {
     const row = rings.closest('.pref');
-    if (row) row.hidden = !window.girgirPush;
+    if (row) row.hidden = !window.girgirPush || !!window.girgirPush.web;
     rings.innerHTML = '';
     Object.entries(RING_TONES).filter(([key]) => ringOk(key)).forEach(([key, t]) => {
       const b = document.createElement('button');
@@ -5069,9 +5069,68 @@ async function applyUpdate() {
   ui.btnUpdate.disabled = true;
   ui.updateText.textContent = 'Updating\u2026';
   if ($('verUp')) { $('verUp').disabled = true; $('verUp').textContent = 'Updating\u2026'; }
-  await dropOwnCaches();
+  /* The new worker brings every file fresh with it. Dropping the old one is
+     the last resort: it also ends this phone's ring address. */
+  if (applyUpdate.again || !(await freshWorker())) await dropOwnCaches();
   location.reload();
 }
+/* Fetches the new version in the background and waits until it is in charge. */
+async function freshWorker() {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return false;
+    await reg.update();
+    const sw = reg.installing || reg.waiting;
+    if (!sw) return !!reg.active;
+    return await new Promise(res => {
+      const t = setTimeout(() => res(false), 25000);
+      const see = () => {
+        if (sw.state !== 'activated' && sw.state !== 'redundant') return;
+        clearTimeout(t);
+        res(sw.state === 'activated');
+      };
+      sw.addEventListener('statechange', see);
+      see();
+    });
+  } catch (e) { return false; }
+}
+/* The website updates by itself (27 December: the iPhone's Home Screen app
+   stays open for days and only looked when it was started). It looks again
+   each time it comes back on screen, at most every 10 minutes, and moves to
+   the new version only on a quiet start screen: no call, no card, no typing,
+   no finger in the last seconds. Otherwise the small Update button waits.
+   Each version is tried by itself once in 30 minutes, so it cannot loop. */
+var autoUpAt = 0, autoUpSeen = 0, autoUpTouch = 0, autoUpBusy = false;
+function quietNow() {
+  const a = document.activeElement;
+  return !document.hidden && !channelUp && !pc && !ui.views.setup.hidden && !timedNow && Date.now() - autoUpTouch > 2500 &&
+    !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !document.querySelector('.sheet:not([hidden]):not(.ios-card), .ios-card.copied, .phone:not([hidden])') && !house && !ringIn && !ringOut;
+}
+async function autoUpdate() {
+  if (window.GIRGIR_NATIVE || !autoUpSeen || autoUpSeen <= APP_VERSION || autoUpBusy || !navigator.onLine) return;
+  let last = {};
+  try { last = JSON.parse(localStorage.getItem(OWN_PREFIX + 'autoup') || '{}') || {}; } catch (e) {}
+  applyUpdate.again = last.v === autoUpSeen;
+  if (applyUpdate.again && Date.now() - last.at < 30 * 60000) return;
+  if (!quietNow()) return;
+  autoUpBusy = true;
+  try { localStorage.setItem(OWN_PREFIX + 'autoup', JSON.stringify({ v: autoUpSeen, at: Date.now() })); } catch (e) { autoUpBusy = false; return; }
+  const ok = await freshWorker();
+  autoUpBusy = false;
+  /* Something may have started meanwhile: the button does it later. */
+  if (ok && quietNow()) { glog('update', 'by itself to ' + verText(autoUpSeen)); location.reload(); }
+}
+async function autoUpLook(now) {
+  if (window.GIRGIR_NATIVE || document.hidden) return;
+  if (!now && Date.now() - autoUpAt < 10 * 60000) { autoUpdate(); return; }
+  autoUpAt = Date.now();
+  const latest = await checkVersion();
+  if (latest) autoUpSeen = latest;
+  setTimeout(autoUpdate, 600);
+}
+document.addEventListener('pointerdown', () => { autoUpTouch = Date.now(); }, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(autoUpLook, 1500); });
+document.addEventListener('girgir:channel', ev => { if (ev.detail && !ev.detail.up) setTimeout(autoUpLook, 6000); });
 
 function watchWorkerUpdates() {
   if (!navigator.serviceWorker) return;
@@ -8739,7 +8798,8 @@ ui.btnCreate.onclick = () => createChannel().catch(oops('The invite could not be
 /* Join: in the app, an invite already copied from a chat is picked up
    straight away (reading the clipboard asks nothing there). */
 ui.btnJoin.onclick = async () => {
-  if (window.GIRGIR_NATIVE) {
+  /* An iPhone asks "Paste?" first; saying no opens the Join screen. */
+  if (window.GIRGIR_NATIVE || (looksLikeIOS() && isStandalone())) {
     try {
       const text = await navigator.clipboard.readText();
       if (houseInviteIn(text) && !handled.has(houseInviteIn(text))) {
@@ -15782,6 +15842,7 @@ async function pasteInto(handler, isReply) {
   try {
     if (navigator.clipboard && navigator.clipboard.readText) text = await navigator.clipboard.readText();
   } catch (e) { /* not allowed: ask instead */ }
+  if (!isReply && takeHouseInvite(text)) { stopScanner(); return; }
   let code = extractCode(text);
   if (!code) {
     if (!isReply && !ui.views.scan.hidden && !ui.pasteText.hidden) {
@@ -15960,10 +16021,112 @@ function openInAppOnAndroid(hash, stay) {
   return true;
 }
 
+/* An iPhone or iPad (27 and 28 December). iOS opens every link in Safari,
+   never in the app on the Home Screen, and the two share nothing: Safari used
+   to take the invite, had the friend, and got the calls. So in Safari this
+   page is only a doorway (owner: no "use Safari instead"): it hands over the
+   invite, and any friends it has from before, by copying them; Add \u2192 "I
+   have an invite" in the app picks both up. It never joins a room or a call. */
+const CARRY_RE = /GGCARRY1\.([A-Za-z0-9_-]{20,})\.(?![A-Za-z0-9_-])/;
+const CARRY_KEY = OWN_PREFIX + 'carry';
+function onAppleWeb() { return looksLikeIOS() && !window.GIRGIR_NATIVE && !isStandalone(); }
+function carryText() {
+  const o = { v: 1, name: myName || '', ftag: friendTag(), groups: groupsLoad(), calls: callsLoad(), dm: dmAll() };
+  let t = JSON.stringify(o);
+  if (t.length > 400000) { o.dm = {}; t = JSON.stringify(o); }
+  return 'GirGir friends, for GirGir on your Home Screen. Do not send this to anyone.\nGGCARRY1.' + b64u(new TextEncoder().encode(t)) + '.';
+}
+/* The Add key as it looks on the start screen. */
+const APPLE_KEY = () => ['<i class="ios-add">' + ($('btnAddPeople') ? $('btnAddPeople').querySelector('svg').outerHTML : '') + '</i>', 'Tap Add', 'I have an invite, then Paste'];
+const APPLE_ADD = [['\u{2B06}\uFE0F', 'Tap Share', 'In Safari\u2019s menu, beside the address'], ['\u{1F3E0}', 'Add to Home Screen', 'Under View More']];
+const APPLE_OPEN = ['\u{1F4F1}', 'Open GirGir', 'From your Home Screen'];
+function appleDoor(hash) {
+  const inv = /(E1O[DZP][A-Za-z0-9_-]{16,}|P1[A-Za-z0-9_-]{22}|H1[A-Za-z0-9_-]{22}|M1[A-Za-z0-9_-]{22})(~[^#&?\s/]*)?/.exec(String(hash || ''));
+  const had = groupsLoad().length > 0, again = prefGet(CARRY_KEY, '') === '1';
+  /* Friends go along with an invite until they have been carried once. */
+  const friends = had && !(inv && again), who = nameInLink(hash);
+  document.querySelectorAll('.ios-card').forEach(x => x.remove());
+  const w = document.createElement('div'), card = document.createElement('div');
+  w.className = 'sheet ask-sheet open-app-sheet ios-card';
+  card.className = 'sheet-card';
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.innerHTML = '<div class="oa-ic" aria-hidden="true">\u{1F4F2}</div><h2 class="ask-title"></h2>';
+  card.lastChild.textContent = inv && !inv[1].startsWith('M1') ? (who ? who + ' invited you' : 'You have a GirGir invite')
+    : inv ? 'Bring your friends over' : had ? 'Use GirGir on your Home Screen' : 'Put GirGir on your Home Screen';
+  if (inv || had) {
+    const what = inv ? (friends ? 'Copy the invite and friends' : 'Copy the invite') : again ? 'Copy my friends again' : 'Copy my friends';
+    let steps = moveSteps([['\u{1F4CB}', 'Tap Copy', 'The button below'], APPLE_OPEN, APPLE_KEY()]);
+    const copy = moveBtn(what, 'primary');
+    copy.id = 'btnCarry';
+    copy.onclick = async () => {
+      const text = [friends ? carryText() : '', inv ? location.origin + location.pathname + hash : ''].filter(Boolean).join('\n');
+      try { await navigator.clipboard.writeText(text); }
+      catch (e) { window.prompt('Copy this', text); }
+      if (friends) prefSet(CARRY_KEY, '1');
+      buzz(12);
+      w.classList.add('copied');
+      copy.textContent = '\u2713 Copied. Now open GirGir';
+      glog('move', 'copied for the Home Screen app');
+    };
+    const row = document.createElement('div');
+    row.className = 'help-foot';
+    row.append(copy);
+    const add = document.createElement('button');
+    add.className = 'oa-get';
+    add.textContent = 'Not on your Home Screen yet?';
+    add.onclick = () => { const all = moveSteps(APPLE_ADD.concat([APPLE_KEY()])); steps.replaceWith(all); steps = all; add.remove(); };
+    card.append(steps, row, add);
+  } else card.append(moveSteps(APPLE_ADD.concat([APPLE_OPEN])));
+  w.append(card);
+  ui.installBar.hidden = true;
+  document.body.append(w);
+}
+function inviteToHomeScreen(hash) {
+  if (!onAppleWeb() || isReplyCode(extractCode(hash) || '')) return false;
+  if (!houseInviteIn(hash) && !extractCode(hash)) return false;
+  appleDoor(hash);
+  return true;
+}
+
+/* Added to what this phone has: nothing here is replaced or lost. */
+function carryTake(text, quiet) {
+  const m = CARRY_RE.exec(String(text || ''));
+  if (!m) return false;
+  let o = null;
+  try { o = JSON.parse(new TextDecoder().decode(unb64u(m[1]))); } catch (e) {}
+  if (!o || !Array.isArray(o.groups)) { if (!quiet) pop('That did not work', 'Copy your friends again in Safari, then try once more.', 'err'); return true; }
+  const mine = groupsLoad(), had = mine.length;
+  for (const g of o.groups) {
+    if (g && /^[A-Za-z0-9_-]{22}$/.test(String(g.key)) && /^[a-z0-9]{8,16}$/.test(String(g.me)) && !mine.some(x => x.key === g.key)) mine.push(g);
+  }
+  if (!had && /^[a-z0-9]{12}$/.test(String(o.ftag))) prefSet(FRIEND_TAG_KEY, o.ftag);
+  if (!myName && o.name) setMyName(o.name);
+  if (o.dm && typeof o.dm === 'object') {
+    const dm = dmAll();
+    for (const k in o.dm) if (!dm[k] && mine.some(x => x.key === k)) dm[k] = o.dm[k];
+    dmSaveAll(dm);
+  }
+  if (Array.isArray(o.calls)) {
+    const l = callsLoad();
+    callsKeep(l.concat(o.calls.filter(e => e && e.key && !l.some(x => x.at === e.at && x.key === e.key))).sort((a, b) => b.at - a.at));
+  }
+  groupsKeep(mine);
+  if (ui.nameIn) ui.nameIn.value = myName;
+  show('setup');
+  updateHouseUi();
+  peopleRender();
+  const n = mine.length - had;
+  if (!quiet) pop('Welcome back' + (myName ? ', ' + myName : ''), n ? (n === 1 ? 'One contact is' : n + ' contacts are') + ' here now, and calls come here.' : 'Everything was already here.', 'ok');
+  glog('move', 'carried in from Safari: ' + n);
+  return true;
+}
+
 function takeFromUrl(href, stayed) {
   let hash = '';
   try { hash = new URL(href).hash; } catch (e) { return; }
   if (href === location.href && !stayed && openInAppOnAndroid(hash, () => takeFromUrl(href, true))) return;
+  if (href === location.href && !stayed && inviteToHomeScreen(hash)) return;
   if (houseInviteIn(hash)) {
     if (href === location.href) {
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
@@ -16323,6 +16486,88 @@ function wakeOk(t) { return typeof t === 'string' && t.length >= 20 && t.length 
 async function wakeTag(key) {
   return Array.from((await sha256('girgir-wake|' + key)).slice(0, 12), b => b.toString(16).padStart(2, '0')).join('');
 }
+/* ---------- Ringing the app on an iPhone's Home Screen (27 December) ----------
+   No Firebase there, but iOS 16.4 and later wake a web app added to the Home
+   Screen with Web Push. This gives the page the same window.girgirPush the
+   Android app has. The ring address is the push subscription as one word the
+   other phones and the Worker already accept: wp:<service>:<key>:<auth>:<id>
+   (a = Apple, f = Google, m = Mozilla; the Worker builds the real address
+   itself, so it can be sent nowhere else). cell/sw.js shows the
+   notification; the two share names, missed calls and the tapped
+   notification in the cache girgir-wake. Only when the Worker can do it
+   (GET /wakekey), and only for the installed web app. iOS plays one alert,
+   not a ringtone that goes on, and has no Answer key on the notification. */
+var WP_KEY = OWN_PREFIX + 'webpush', WP_HOSTS = { a: 'https://web.push.apple.com/', f: 'https://fcm.googleapis.com/fcm/send/', m: 'https://updates.push.services.mozilla.com/wpush/v2/' };
+async function wpStore(k, v) {
+  try {
+    const c = await caches.open('girgir-wake');
+    if (v !== undefined) { await c.put('/__wake/' + k, new Response(JSON.stringify(v))); return v; }
+    const r = await c.match('/__wake/' + k);
+    return r ? await r.json() : null;
+  } catch (e) { return null; }
+}
+function wpToken(sub) {
+  const j = sub.toJSON(), k = j.keys || {};
+  const s = Object.keys(WP_HOSTS).find(x => String(j.endpoint).startsWith(WP_HOSTS[x]));
+  const t = s ? 'wp:' + s + ':' + k.p256dh + ':' + k.auth + ':' + j.endpoint.slice(WP_HOSTS[s].length) : '';
+  return wakeOk(t) ? t : '';
+}
+async function webPushStart() {
+  if (window.GIRGIR_NATIVE || window.girgirPush || !isStandalone() || !RELAY_ENDPOINT || !('PushManager' in window) || !('Notification' in window) || !navigator.serviceWorker) return;
+  let had = {};
+  try { had = JSON.parse(prefGet(WP_KEY, '{}')) || {}; } catch (e) {}
+  let key = '';
+  try { key = String((await (await fetch(RELAY_ENDPOINT.replace(/\/+$/, '') + '/wakekey')).json()).key || ''); } catch (e) { /* offline, or not there yet */ }
+  key = key || String(had.key || '');
+  if (!/^[A-Za-z0-9_-]{87}$/.test(key)) return;
+  let token = had.key === key ? String(had.token || '') : '';
+  const subscribe = async () => {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && had.key !== key) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(key) });
+    const t = wpToken(sub);
+    glog('wake', t ? 'this app can ring' : 'no ring address');
+    if (!t) return;
+    had = { key, token: t };
+    prefSet(WP_KEY, JSON.stringify(had));
+    if (t !== token) { token = t; window.dispatchEvent(new CustomEvent('girgir:pushtoken')); }
+  };
+  const trySub = () => subscribe().catch(e => glog('wake', 'ringing not set up: ' + (e && e.message)));
+  const state = () => ({ default: 'prompt', granted: 'granted', denied: 'denied' }[Notification.permission] || 'denied');
+  window.girgirPush = {
+    web: true,
+    token: () => (state() === 'granted' ? token : ''),
+    state: async () => state(),
+    ask: async () => {
+      const r = await Notification.requestPermission();
+      if (r === 'granted') trySub();
+      return r === 'default' ? 'prompt' : r;
+    },
+    setFriends: list => { wpStore('names', Object.fromEntries(list.map(x => [x.tag, x.name]))); },
+    calls: async () => { const l = await wpStore('missed'); if (l && l.length) await wpStore('missed', []); return l || []; }
+  };
+  const look = async () => {
+    if (document.hidden) return;
+    /* What was tapped opens here; the rest has been seen by now. */
+    const tap = await wpStore('tap');
+    if (tap) { await wpStore('tap', null); window.dispatchEvent(new CustomEvent('girgir:push', { detail: Object.assign({}, tap, { opened: true }) })); }
+    try { (await (await navigator.serviceWorker.ready).getNotifications()).forEach(n => n.close()); } catch (e) {}
+    if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {});
+    callsFromApp();
+  };
+  navigator.serviceWorker.addEventListener('message', ev => {
+    const d = ev.data || {};
+    if (d.girgir === 'tap') look();
+    else if (d.girgir === 'push' && d.m) window.dispatchEvent(new CustomEvent('girgir:push', { detail: d.m }));
+  });
+  document.addEventListener('visibilitychange', look);
+  look();
+  if (state() === 'granted') trySub();
+  wakeSync();
+  ringStateCheck();
+}
+setTimeout(webPushStart, 300);
 var wakeSyncTimer = 0;
 const RING_ASK_KEY = OWN_PREFIX + 'ringask';
 function ringAskOnce(who) {
@@ -16331,9 +16576,9 @@ function ringAskOnce(who) {
   push.state().then(st => {
     if (st !== 'prompt') { prefSet(RING_ASK_KEY, st); return; }
     prefSet(RING_ASK_KEY, 'asked');
-    timedCard('Let ' + who + ' ring you?', 'When GirGir is closed, a call rings your phone like a normal call. Android asks next.',
+    timedCard('Let ' + who + ' ring you?', push.web ? 'When GirGir is closed, a call shows as a notification. Tap it to answer.' : 'When GirGir is closed, a call rings your phone like a normal call. Android asks next.',
       [{ label: 'Allow', value: 'yes', primary: true }, { label: 'Not now', value: 'no' }], 10000, 'no', true)
-      .then(v => { if (v === 'yes') push.ask().then(r => glog('call', 'ringing ' + r)); });
+      .then(v => { if (v === 'yes') push.ask().then(r => { glog('call', 'ringing ' + r); ringStateCheck(); }); });
   }, () => {});
 } /* var: groupsKeep may call wakeSync before this line runs */
 function wakeSync() {
@@ -16756,6 +17001,8 @@ function houseStop(sayBye) {
 /* A household invite in a link or a pasted message: its key, or ''. */
 function houseInviteIn(text) {
   let t = String(text || '');
+  const cr = CARRY_RE.exec(t);
+  if (cr) return 'carry' + cr[1].slice(-24);
   try { t = decodeURIComponent(t); } catch (e) { /* keep as is */ }
   const m = HOUSE_RE.exec(t);
   if (m) return m[0].slice(HOUSE_TAG.length);
@@ -16767,6 +17014,16 @@ function houseInviteIn(text) {
 function takeHouseInvite(text) {
   const key = houseInviteIn(text);
   if (!key) return false;
+  if (key.startsWith('carry')) {
+    if (channelUp || pc || house) toast('End this call first, then paste again', 5000);
+    else {
+      const rest = String(text).replace(CARRY_RE, ''), more = houseInviteIn(rest), code = extractCode(rest);
+      carryTake(text, !!(more || code));
+      if (more) takeHouseInvite(rest);
+      else if (code) joinChannel(code, nameInLink(rest));
+    }
+    return true;
+  }
   if (key.length === 24 && key.startsWith('M1')) {
     if (channelUp || pc) { toast('End this call first, then open the code again', 5000); return true; }
     show('setup');
@@ -16930,18 +17187,54 @@ async function friendInviteAsk(key, from) {
    (waiting for them), and its invite sent. */
 async function friendInvite() {
   if (channelUp || pc || house) { toast('End this call first', 2500); return; }
+  const open = friendsLoad().find(x => !x.sent && x.qr && !houseOthers(x).length);
+  if (open) { friendInviteCard(open.key); return; }
   const g = friendRecord(b64u(crypto.getRandomValues(new Uint8Array(16))), '', '');
   g.usedAt = Date.now();
+  g.qr = 1;
   friendSave(g);
   updateHouseUi();
-  friendInviteSend(g);
+  friendInviteCard(g.key);
+}
+/* The invite as a card (27 December: it went straight to the phone's share
+   menu, so two phones side by side had nothing to scan). An invite shown but
+   never sent is used again for the next friend, so none pile up. */
+function friendInviteCard(key) {
+  const g = ringByKey(key);
+  if (!g) return;
+  const card = plainSheet('friendQrSheet', 'Add a friend'), w = card.parentNode;
+  w.dataset.key = key;
+  card.innerHTML = '<div class="sheet-head"><h2>Add a friend</h2><button class="icon-btn" aria-label="Close">&times;</button></div>' +
+    '<div class="fq-qr"><canvas aria-label="Your invite as a QR code"></canvas></div>' +
+    '<p class="fq-hint"><b>Together?</b> They scan this with their camera.<br><b>Apart?</b> Send it.</p>' +
+    '<button class="btn primary" id="btnFqSend">Send invite</button>' +
+    '<div class="fq-row"><button class="btn" id="btnFqCopy">Copy link</button><button class="btn" id="btnFqScan">Scan theirs</button></div>';
+  card.querySelector('.icon-btn').onclick = () => { w.hidden = true; };
+  try { drawQR(houseLink(key) + '&f=1', card.querySelector('canvas')); } catch (e) { card.querySelector('.fq-qr').hidden = true; }
+  $('btnFqSend').onclick = () => friendInviteSend(g);
+  $('btnFqCopy').onclick = async () => {
+    friendInviteSent(key);
+    try { await navigator.clipboard.writeText(houseLink(key) + '&f=1'); $('btnFqCopy').textContent = '\u2713 Copied'; }
+    catch (e) { window.prompt('Copy this invite', houseLink(key) + '&f=1'); }
+  };
+  $('btnFqScan').onclick = () => { w.hidden = true; joinChannel().then(() => startScanCam(joinWith)).catch(oops('Could not open the camera')); };
+}
+function friendInviteSent(key) {
+  const list = groupsLoad(), g = list.find(x => x.key === key);
+  if (g && !g.sent) { g.sent = 1; groupsKeep(list); }
+}
+/* They opened it: the code has done its job. */
+function friendInviteDone(key) {
+  const w = $('friendQrSheet');
+  if (w && !w.hidden && w.dataset.key === key) { w.hidden = true; buzz(20); }
 }
 async function friendInviteSend(g) {
   const url = houseLink(g.key) + '&f=1';
   const text = 'GirGir: be my friend. Open it and we can call each other any time.';
   if (navigator.share) {
-    try { await navigator.share({ title: 'GirGir', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.share({ title: 'GirGir', text, url }); friendInviteSent(g.key); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
+  friendInviteSent(g.key);
   try { await navigator.clipboard.writeText(text + '\n' + url); pop('Link copied', 'Paste it into WhatsApp or any chat and send it.', 'ok'); }
   catch (e) { window.prompt('Copy this invite', url); }
 }
@@ -17024,6 +17317,7 @@ function lineSync() {
     /* In the app, off screen, Firebase does the ringing: no connections. */
     const away = document.hidden && !!window.GIRGIR_NATIVE;
     const want = new Set();
+    if (onAppleWeb()) return;
     groupsLoad().filter(g => g.via !== 'wifi').sort((a, b) => (b.usedAt || 0) - (a.usedAt || 0))
       .forEach((g, i) => { if ((!away && i < LINES_MAX) || (lines[g.key] && lines[g.key].hold > Date.now())) want.add(g.key); });
     Object.keys(lines).forEach(k => { if (!want.has(k)) lineClose(lines[k]); });
@@ -17059,9 +17353,14 @@ function lineConnect(l) {
     if (!q.length) lineSend(l.key, 'hi');
     q.forEach(a => linePut(l, a[0], a[1]));
     clearInterval(l.ping);
-    l.ping = setInterval(() => { try { ws.send('ping'); } catch (e) {} }, 45000);
+    l.heard = Date.now();
+    l.ping = setInterval(() => lineProbe(l), 45000);
   };
-  ws.onmessage = ev => { if (l.ws === ws && typeof ev.data === 'string' && ev.data !== 'pong') lineNote(l, ev.data); };
+  ws.onmessage = ev => {
+    if (l.ws !== ws) return;
+    l.heard = Date.now();
+    if (typeof ev.data === 'string' && ev.data !== 'pong') lineNote(l, ev.data);
+  };
   ws.onclose = () => {
     if (l.ws !== ws) return;
     l.open = false;
@@ -17070,6 +17369,29 @@ function lineConnect(l) {
   };
   ws.onerror = () => {};
 }
+/* Is the other end still there? iOS cuts the connections of a page that was
+   off screen without telling it: they look open and carry nothing, so calls
+   were missed until GirGir was closed and opened again. No answer in 2.5 s =
+   connect again; the room then hands over what came meanwhile. */
+function lineProbe(l) {
+  const ws = l.ws, asked = Date.now();
+  if (l.closed || !ws || !l.keys) return;
+  if (ws.readyState > 1) { l.tries = 0; lineConnect(l); return; }
+  if (ws.readyState !== 1) return;
+  try { ws.send('ping'); } catch (e) {}
+  setTimeout(() => {
+    if (l.closed || l.ws !== ws || l.heard >= asked) return;
+    glog('line', 'no answer, connecting again');
+    l.open = false;
+    clearInterval(l.ping);
+    ws.onclose = ws.onmessage = null;
+    try { ws.close(); } catch (e) {}
+    l.tries = 0;
+    lineConnect(l);
+  }, 2500);
+}
+function lineBack() { if (!document.hidden) Object.values(lines).forEach(lineProbe); }
+window.addEventListener('pageshow', ev => { if (ev.persisted) lineBack(); });
 function lineClose(l) {
   if (lines[l.key] === l) delete lines[l.key];
   l.closed = true;
@@ -17114,6 +17436,7 @@ function lineLearn(key, mid, n) {
   if (JSON.stringify([g.members, g.wakes, g.peer, g.peerTag, g.dm]) === was) return;
   if (mine) houseSave(mine); else groupsKeep(list);
   glog('line', 'learnt ' + (wakeOk(n.wk) ? 'ring address' : 'card'));
+  if (isNew && g.kind === 'friend') friendInviteDone(key);
   if (isNew && g.kind === 'friend') toast('\u{1F91D} ' + (name || 'Your friend') + ' is in your contacts', 3000);
 }
 async function lineNote(l, raw) {
@@ -17154,7 +17477,7 @@ function lineInCall(key) {
   return l ? Object.keys(l.calls).filter(id => Date.now() - l.calls[id] < LINE_CALL_MS).length : 0;
 }
 setInterval(() => { if (!document.hidden) { Object.keys(lines).forEach(k => { if (lines[k].open) lineSend(k, 'card'); }); peopleRender(); } }, 4 * 60000);
-document.addEventListener('visibilitychange', () => { lineSync(); peopleRender(); });
+document.addEventListener('visibilitychange', () => { lineSync(); lineBack(); peopleRender(); });
 window.addEventListener('online', () => Object.values(lines).forEach(l => { if (!l.open && l.keys) { l.tries = 0; lineConnect(l); } }));
 window.addEventListener('girgir:pushtoken', () => Object.keys(lines).forEach(k => lineSend(k, 'card')));
 setTimeout(lineSync, 1200);
@@ -18221,7 +18544,7 @@ function dmFromCall(m) {
    phone was off or without wake-ups). */
 async function dmSweep(now) {
   dmExpire();
-  if (!dmAway() || !HOUSE_URL || document.hidden) return;
+  if (!dmAway() || !HOUSE_URL || document.hidden || onAppleWeb()) return;
   if (!now && Date.now() - dmSweptAt < DM_SWEEP_MS) return;
   dmSweptAt = Date.now();
   const list = friendsLoad().filter(g => g.dm === 1 && houseOthers(g).length);
@@ -18749,7 +19072,7 @@ dmInit();
    Nothing about a call, and nothing of this phone's own (ring address,
    updates, the log) travels. */
 var MOVE_RE = /(?<![A-Za-z0-9_-])M1[A-Za-z0-9_-]{22}(?![A-Za-z0-9_-])/;
-var MOVE_SKIP = /^girgir(-(push-token|push-hand|log|update-[a-z-]+|installed|v|app|links-[a-z-]+|bubble-asked|native-voice|beta|last)|5g-(installed|wifi-ok|ringask|last))$/;
+var MOVE_SKIP = /^girgir(-(push-token|push-hand|log|update-[a-z-]+|installed|v|app|links-[a-z-]+|bubble-asked|native-voice|beta|last)|5g-(installed|wifi-ok|ringask|last|autoup|carry|webpush))$/;
 var MOVE_PART = 9000;
 var BACKUP_IT = 310000;
 var moveS = null;
@@ -19591,7 +19914,11 @@ function peopleRender() {
     /* Without Android's permission a closed GirGir cannot ring. */
     const b = mk('button', 'pl-ask');
     b.append(mk('span', 'pl-ask-ic', '\u{1F515}'), mk('b', null, 'Calls can\u2019t ring this phone'), mk('em', null, 'Turn on'));
-    b.onclick = () => (ask === 'prompt' ? window.girgirPush.ask() : window.girgirPush.settings('app')).then(() => ringStateCheck(), () => toast('Allow notifications for GirGir in Android settings', 4000));
+    b.onclick = () => {
+      const push = window.girgirPush;
+      if (ask !== 'prompt' && push.web) { toast('Turn on GirGir in the phone\u2019s Settings, under Notifications', 5000); return; }
+      (ask === 'prompt' ? push.ask() : push.settings('app')).then(() => ringStateCheck(), () => toast('Allow notifications for GirGir in Android settings', 4000));
+    };
     list.append(b);
   }
   if (msgs) data.forEach(d => {
@@ -19683,7 +20010,7 @@ function personCard(key) {
     row.append(b);
   };
   const waiting = fr && !houseOthers(g).length;
-  if (waiting) act('share', 'Send invite', 'go', () => friendInviteSend(g));
+  if (waiting) act('share', 'Invite', 'go', () => friendInviteCard(key));
   else act('call', fr ? 'Call' : 'Ring all', 'go', () => callFriend(key));
   if (!fr) act('plus', 'Join', '', () => groupUse(key));
   if (!waiting) act('text', 'Text', '', () => ringPick(key, 'text'));
@@ -20260,7 +20587,7 @@ document.querySelectorAll('.mode').forEach(b =>
 updateDial();
 setMicGain(micGain);
 updateVoiceBtn();
-checkVersion();
+autoUpLook(true);
 watchWorkerUpdates();
 loadName();
 initInstall();
@@ -20314,6 +20641,7 @@ takeFromUrl(location.href);
     try { history.replaceState(null, '', location.pathname); } catch (e) {}
     if ($('homeBar') && !ui.views.setup.hidden) { homeSet(home); return; }
   }
+  if (onAppleWeb()) { if (!ui.views.setup.hidden && !document.querySelector('.ios-card')) appleDoor(''); return; }
   const h = houseLoad();
   if (!h || channelUp || pc || ui.views.setup.hidden) return;
   if (!forced && Date.now() - (h.pausedAt || 0) < HOUSE_PAUSE_MS) return;

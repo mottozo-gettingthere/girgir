@@ -30,6 +30,12 @@ included in Cloudflare's free plans at family scale.
 The relay is optional. Without its secrets, the meeting point still works and
 phones use direct routes only.
 
+- **Ringing a closed website app.** `POST /ring` also takes a browser's own
+  address (`wp:...`: Apple, Google or Mozilla, nobody else) and seals the
+  wake-up for that phone. `GET /wakekey` gives the public half of the signing
+  key; the Worker makes that key itself on first use and keeps it, so there is
+  nothing to set up.
+
 ## Set it up once (about 10 minutes, all in a browser)
 
 GitHub deploys the Worker for you; nothing needs installing on a computer.
