@@ -24,11 +24,18 @@ included in Cloudflare's free plans at family scale.
 
 - **Household rooms.** Up to 8 phones of one household meet in a room of
   their own (`/house/<id>?id=<member>`): each note goes to one member or to
-  everyone and is kept for whoever connects later. Sealed on the phones with
+  everyone and is kept for whoever connects later, until 3 days after it was
+  last sent, however often the room is visited. Sealed on the phones with
   the household's key, like the pair notes.
 
 The relay is optional. Without its secrets, the meeting point still works and
 phones use direct routes only.
+
+- **Ringing a closed website app.** `POST /ring` also takes a browser's own
+  address (`wp:...`: Apple, Google or Mozilla, nobody else) and seals the
+  wake-up for that phone. `GET /wakekey` gives the public half of the signing
+  key; the Worker makes that key itself on first use and keeps it, so there is
+  nothing to set up.
 
 ## Set it up once (about 10 minutes, all in a browser)
 

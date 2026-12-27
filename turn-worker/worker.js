@@ -24,6 +24,8 @@
       The request carries the friend's wake-up address (which only friends
       have, sealed), a tag that only the two phones can turn into a name,
       an id, and optionally a sealed body. Nothing is stored here.
+      GirGir on an iPhone's Home Screen is woken with Web Push instead (an
+      address starting wp:); GET /wakekey gives the public key it needs.
 
    Secrets (Cloudflare dashboard, or `npx wrangler secret put NAME`):
      TURN_KEY_ID           the TURN key's ID
@@ -49,7 +51,8 @@ const CF_TURN = 'https://rtc.live.cloudflare.com/v1/turn/keys/';
 const ROOM_ID = /^[0-9a-f]{32}$/;
 const ROOM_TTL_MS = 24 * 3600 * 1000;
 /* Group and friend rooms keep their notes 3 days (owner, 3 December): a
-   text waits that long for a phone that is off. */
+   text waits that long for a phone that is off. Each note goes by its own
+   age, from when it was last sent: people coming and going do not keep it. */
 const HOUSE_TTL_MS = 3 * 24 * 3600 * 1000;
 const NOTE_MAX = 16384;
 const SOCKETS_MAX = 6;
@@ -67,6 +70,16 @@ const WAKE_PER_IP_MIN = 30;     // wake-ups a minute from one address
 const WAKE_PER_TARGET_MIN = 8;  // wake-ups a minute to one phone
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+/* Web Push, for GirGir on an iPhone's Home Screen: an address of the form
+   wp:<service>:<p256dh>:<auth>:<id>. Only these services are ever called. */
+const WEB_ADDRESS = /^wp:([afm]):([A-Za-z0-9_-]{87}):([A-Za-z0-9_-]{22}):([A-Za-z0-9:_-]{16,280})$/;
+const WEB_PUSH = {
+  a: 'https://web.push.apple.com/',
+  f: 'https://fcm.googleapis.com/fcm/send/',
+  m: 'https://updates.push.services.mozilla.com/wpush/v2/'
+};
+const WEB_CONTACT = 'https://mottozo-gettingthere.github.io/girgir/';
+const vapidKept = new Map();  // service origin -> {auth, until}
 const wakeCounts = new Map(); // per Worker instance: a first line only
 let googleToken = null;       // {token, until, key}
 
@@ -118,8 +131,67 @@ async function googleAccess(env) {
   return { token: t.access_token, project: sa.project_id };
 }
 
+function unb64url(s) {
+  return Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+}
+function joinBytes(...parts) {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+async function hkdf(ikm, salt, info, len) {
+  const key = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, key, len * 8));
+}
+/* RFC 8291 (aes128gcm): only the phone's own browser can read it. */
+export async function sealForBrowser(text, p256dh, auth) {
+  const enc = new TextEncoder(), theirs = unb64url(p256dh);
+  const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const mine = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+  const pub = await crypto.subtle.importKey('raw', theirs, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: pub }, pair.privateKey, 256));
+  const ikm = await hkdf(shared, unb64url(auth), joinBytes(enc.encode('WebPush: info\0'), theirs, mine), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(ikm, salt, enc.encode('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdf(ikm, salt, enc.encode('Content-Encoding: nonce\0'), 12);
+  const key = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, key, joinBytes(enc.encode(text), new Uint8Array([2]))));
+  return joinBytes(salt, new Uint8Array([0, 0, 16, 0, mine.length]), mine, body);
+}
+/* The key pair that signs web wake-ups is made and kept by one Durable
+   Object, named "vapid" (no room can have that name), so nobody ever has to
+   handle it. */
+function vapidRoom(env) { return env.ROOMS.get(env.ROOMS.idFromName('vapid')); }
+async function wakeWeb(m, env, cors) {
+  const [, service, p256dh, auth, id] = WEB_ADDRESS.exec(m.to);
+  const base = env.WEB_PUSH_URL || WEB_PUSH[service], aud = new URL(WEB_PUSH[service]).origin;
+  let res;
+  try {
+    let v = vapidKept.get(aud);
+    if (!v || v.until < Date.now()) {
+      v = { auth: await vapidRoom(env).vapidSign(aud), until: Date.now() + 6 * 3600 * 1000 };
+      vapidKept.set(aud, v);
+    }
+    const note = { k: m.k, t: m.t, id: String(m.id), at: Date.now() };
+    if (m.b) note.b = m.b;
+    /* A ring is no use later; a missed call still is. */
+    res = await fetch(base + id, {
+      method: 'POST',
+      headers: { 'Authorization': v.auth, 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
+        'TTL': m.k === 'ring' ? '30' : '43200', 'Urgency': 'high' },
+      body: await sealForBrowser(JSON.stringify(note), p256dh, auth)
+    });
+  } catch (e) {
+    return json({ error: 'wake-up unreachable' }, 502, cors);
+  }
+  if (res.ok) return json({ ok: true }, 200, cors);
+  if (res.status === 404 || res.status === 410) return json({ gone: true }, 410, cors);
+  if (res.status === 401 || res.status === 403) vapidKept.clear();
+  return json({ error: 'wake-up refused: ' + res.status }, 502, cors);
+}
+
 async function wake(request, env, cors) {
-  if (!env.FCM_SERVICE_ACCOUNT) return json({ error: 'wake-up not configured' }, 503, cors);
   let m;
   try { m = JSON.parse(await request.text()); } catch (e) { return json({ error: 'bad request' }, 400, cors); }
   if (!m || !WAKE_TOKEN.test(String(m.to || '')) || !WAKE_KINDS.includes(m.k) || !WAKE_TAG.test(String(m.t || ''))
@@ -130,6 +202,8 @@ async function wake(request, env, cors) {
   if (wakeLimited('ip:' + ip, WAKE_PER_IP_MIN) || wakeLimited('to:' + m.to, WAKE_PER_TARGET_MIN)) {
     return json({ error: 'slow down' }, 429, cors);
   }
+  if (m.to.startsWith('wp:')) return WEB_ADDRESS.test(m.to) ? wakeWeb(m, env, cors) : json({ error: 'bad request' }, 400, cors);
+  if (!env.FCM_SERVICE_ACCOUNT) return json({ error: 'wake-up not configured' }, 503, cors);
   let g;
   try { g = await googleAccess(env); } catch (e) { g = null; }
   if (!g) return json({ error: 'wake-up sign-in failed' }, 502, cors);
@@ -230,10 +304,13 @@ export default {
     }
 
     const cors = allowed
-      ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
           'Access-Control-Max-Age': '86400', 'Vary': 'Origin' }
       : { 'Vary': 'Origin' };
     if (request.method === 'OPTIONS') return new Response(null, { status: allowed ? 204 : 403, headers: cors });
+    if (url.pathname === '/wakekey' && request.method === 'GET' && allowed && env.ROOMS) {
+      return json({ key: await vapidRoom(env).vapidPublic() }, 200, cors);
+    }
     if (request.method !== 'POST') return json({ error: 'POST only' }, 405, cors);
     if (!allowed) return json({ error: 'origin not allowed' }, 403, cors);
     if (url.pathname === '/ring') return wake(request, env, cors);
@@ -250,6 +327,32 @@ export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     try { ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (e) {}
+  }
+
+  /* Called only by this Worker, on the object named "vapid". The private key
+     never leaves it. */
+  async vapidKeys() {
+    let k = await this.ctx.storage.get('vapid');
+    if (!k) {
+      k = await this.ctx.blockConcurrencyWhile(async () => {
+        const kept = await this.ctx.storage.get('vapid');
+        if (kept) return kept;
+        const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+        const made = { priv: await crypto.subtle.exportKey('jwk', pair.privateKey), pub: b64url(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))) };
+        await this.ctx.storage.put('vapid', made);
+        return made;
+      });
+    }
+    return k;
+  }
+  async vapidPublic() { return (await this.vapidKeys()).pub; }
+  async vapidSign(aud) {
+    const k = await this.vapidKeys();
+    const key = await crypto.subtle.importKey('jwk', k.priv, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+    const text = b64urlText(JSON.stringify({ typ: 'JWT', alg: 'ES256' })) + '.' +
+      b64urlText(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: WEB_CONTACT }));
+    const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(text)));
+    return 'vapid t=' + text + '.' + b64url(sig) + ', k=' + k.pub;
   }
 
   async fetch(request) {
@@ -275,15 +378,29 @@ export class Room extends DurableObject {
     }
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server, ['m:' + id]);
+    const now = Date.now();
     const notes = await this.ctx.storage.list({ prefix: 'h:' });
-    for (const [k, body] of notes) {
+    for (const [k, v] of notes) {
+      let note = v;
+      if (typeof v === 'string') {
+        /* Kept before notes had an age: it counts from now. */
+        note = { body: v, at: now };
+        await this.ctx.storage.put(k, note);
+      }
+      if (note.at + HOUSE_TTL_MS <= now) continue;
       const [, to, from] = k.split(':');
       if (from !== id && (to === '*' || to === id)) {
-        try { server.send(JSON.stringify({ from, body })); } catch (e) { /* gone */ }
+        try { server.send(JSON.stringify({ from, body: note.body })); } catch (e) { /* gone */ }
       }
     }
-    await this.ctx.storage.setAlarm(Date.now() + HOUSE_TTL_MS);
+    if (notes.size) await this.houseAlarm();
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /* The alarm stands at or before the oldest note's end, so one that is
+     already set is left alone: it sets the next one itself. */
+  async houseAlarm() {
+    if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Date.now() + HOUSE_TTL_MS);
   }
 
   async houseMessage(ws, from, message) {
@@ -297,7 +414,7 @@ export class Room extends DurableObject {
       const count = (await this.ctx.storage.list({ prefix: 'h:', limit: HOUSE_NOTES_MAX + 1 })).size;
       if (count >= HOUSE_NOTES_MAX) return;
     }
-    await this.ctx.storage.put(key, m.body);
+    await this.ctx.storage.put(key, { body: m.body, at: Date.now() });
     const out = JSON.stringify({ from, body: m.body });
     const targets = m.to === '*'
       ? this.ctx.getWebSockets().filter(s => s !== ws && String(this.ctx.getTags(s)[0] || '').startsWith('m:'))
@@ -305,7 +422,7 @@ export class Room extends DurableObject {
     for (const peer of targets) {
       try { peer.send(out); } catch (e) { /* gone */ }
     }
-    await this.ctx.storage.setAlarm(Date.now() + HOUSE_TTL_MS);
+    await this.houseAlarm();
   }
 
   async webSocketMessage(ws, message) {
@@ -329,9 +446,21 @@ export class Room extends DurableObject {
     try { ws.close(1011, 'error'); } catch (e) { /* already closed */ }
   }
 
-  /* A day after the last note, the room forgets everything. */
+  /* A pairing room forgets everything a day after its last visit. A group or
+     friend room drops the notes that are 3 days old and comes back for the
+     next one. A note without an age here is from before ages were kept, in a
+     room nobody has opened since: its time is up. */
   async alarm() {
-    await this.ctx.storage.deleteAll();
+    const now = Date.now();
+    const old = [];
+    let next = Infinity;
+    for (const [k, v] of await this.ctx.storage.list({ prefix: 'h:' })) {
+      const end = typeof v === 'string' ? 0 : v.at + HOUSE_TTL_MS;
+      if (end <= now) old.push(k); else next = Math.min(next, end);
+    }
+    if (next === Infinity) { await this.ctx.storage.deleteAll(); return; }
+    if (old.length) await this.ctx.storage.delete(old);
+    await this.ctx.storage.setAlarm(next);
   }
 }
 

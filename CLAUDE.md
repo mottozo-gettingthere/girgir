@@ -151,7 +151,7 @@ Rules between them:
   Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
   run the name-clash check (Lessons), merge into main with `--no-ff`, push,
   then check `/releases/latest` and the live `version.json` files. Next
-  version: 1.17 / 0.64. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
+  version: 1.18 / 0.65. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
   gets the lower build number and beta phones move on to the release.
   The local working branch can lack a merge commit made on GitHub: fetch,
   then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
@@ -420,7 +420,7 @@ Rules between them:
     stops a link-up cancelled in its first moments.
   - **Phone screens** (`phoneSet(out|in|talk|end)`, `phonePaint`, `#phone`,
     z-index 38, under cards and sheets): More = the old call screen with the
-    dial and tools (`phoneMin`), "Back to call" returns. Settings → Start
+    dial and tools (`phoneMin`), the bar's phone key returns. Settings → Start
     calls with all the tools skips it for calls that were not rung.
   - **Contacts** (`peopleRender`, `personCard`, `#people`) replace the circles,
     group rows and inbox; Add (`addOpen`) and More (`moreOpen`: How to, Morse,
@@ -508,13 +508,12 @@ Rules between them:
   `dialPick`, `arcAim`, `MODE_ICONS`, `notchKeys` and `.cd-marks` are out of
   date. From the playground `prototypes/bar/`.
   - Keys: End, Share, middle, Settings, Talk. **Every key keeps one job on every
-    screen; only the middle one changes** (owner). Middle (`BAR_CENTRE`): Call,
-    Games, Music: hold and slide, or tap then tap (`arcOpen`, `.bar-pick`, a
+    screen; only the middle one changes** (owner). Middle (`BAR_CENTRE`): Text,
+    Games, Call, Music, Morse: hold and slide, or tap then tap (`arcOpen`, `.bar-pick`, a
     `holdPanel`); "All tools" is above the cards. Swipe left or right = next,
     down = effects in Call.
-  - **Talk** (`BAR_TALK`): hold = talk, tap = hands-free, a swipe before 180 ms =
-    Call, Text, Morse (now `barTalkNext`, one step a flick, `#cdSwipe`). Once talking, a
-    slide never switches. Morse is keyed on its own key, never on Talk.
+  - **Talk** only talks, and the phone key goes back or hangs up: see "One job a
+    key" below. Morse is keyed on its own key, never on Talk.
   - Two looks: bold colour + hand of cards (default), or Settings, Tools, "Call
     bar as a reel" (`#togBarReel`, `girgir-bar-reel`): dark bar, light line, reel.
     `--mc` on `#cdBar` is the mode's colour. All its CSS is one block at the end
@@ -591,12 +590,72 @@ Rules between them:
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.
+- **iPhone: the Home Screen app is the only GirGir (owner, 28 December: "invite
+  links open on Safari", "nothing happens to the Home Screen app"; Internet
+  page; released in 1.17 / 0.64).** iOS opens every link in Safari, never in the Home
+  Screen app, and the two share no storage, so Safari was taking the invites,
+  the friends and the calls. No web page can change that.
+  - **Safari is only a doorway** (`onAppleWeb`, `appleDoor`, `.ios-card`; owner:
+    no "Use Safari instead"): it opens no line, room or call. It copies the
+    invite, and once any friends it has from before (`carryText`, `GGCARRY1.`,
+    `girgir5g-carry`); in the app Add → I have an invite → Paste takes both
+    (`carryTake` adds, never replaces). A reply code (`E1A`) still lands in Safari.
+    That card must never block the self-update (`quietNow` skips `.ios-card`
+    unless just copied).
+  - **The website updates itself** (both pages: `autoUpLook`, `autoUpdate`,
+    `freshWorker`): at start and on coming back (every 10 minutes at most), only
+    when nothing is going on (`quietNow`), one reload, never a loop.
+  - **Missed calls after the phone slept:** `lineProbe` / `lineBack` test each
+    friend's line on return and replace a dead one, so a call under way rings.
+  - **Ringing a closed website app** (web push; iPhone Home Screen, also Chrome):
+    `webPushStart` fills `window.girgirPush` with `web: true`; the address is
+    `wp:<a|f|m>:...` in the same `wk` field; `cell/sw.js` shows the note. It is
+    offered only once the Worker answers `GET /wakekey`. **Owed: a Worker deploy
+    (cloud session, owner's OK), together with PR #34.** The signing key is made
+    and kept by the Durable Object named "vapid". Delivery was seen in Chrome
+    through Google; never yet on a real iPhone (the simulator cannot receive it).
+  - **Add a friend shows a QR code** (`friendInviteCard`, `#friendQrSheet`) with
+    Send invite, Copy link and Scan theirs; it used to go straight to sharing. It
+    closes itself when they open it; an unsent invite is used again.
+  - Trivia's set-up page slims at 404 and 322 px (container `games`), found in
+    the 1.17 check: the lower call bar gave it room and Play was cut. After any
+    change to the bar's height, sweep phone heights 560-860 for `#gameBox`.
+  - Home Screen app on iPhone: iOS leaves the status bar out of the page's
+    height; `height: 100vh` in standalone fills the screen (end of both CSS files).
+- **One job a key (owner, 28 December, from a recording on the S23; both pages;
+  released in 1.17 / 0.64).** The owner found Talk (hold + tap + flick) confusing, wanted
+  no line of text explaining it, wanted "Back to call" off the screens, and the
+  Morse page to stop sliding.
+  - **Phone key** (`#cdEnd`, section "End: back to the call, or hang up"): off
+    the call screen a tap goes back (`endBack`; mint, with the call's time;
+    `endHome` says where to). Hanging up is always a slide: hold 320 ms, or
+    slide at once, and a short pill (`END_W` 264, about 170 px of slide; the
+    owner found the whole bar's width too long, "like iPhone / Android") grows
+    from the key over a blurred screen (`endSlide`, `.end-ui`), the words inside
+    it, a round X beside it. Reaching the end hangs up at once; let go sooner =
+    it springs back, the call goes on; a flick over in under 250 ms never hangs
+    up. At the call
+    already (no phone screen), a tap opens the same pill. Mirrored left-handed.
+    The `#phoneBack` pill is gone. The phone screen's own red End is one tap.
+    Trap met: a finger that lifts also *clicks* what is under it by then (the
+    red phone): `endLast` ignores clicks within 700 ms of a touch.
+  - **Talk** only talks and says what to do on itself: "Hold to talk",
+    "Talking", tapped "Tap to stop" (hands-free), muted "Tap to unmute" (a hold
+    talks for as long as it is held, then mutes again). A finger brushing past
+    over 24 px is not a tap. No flick, no pips, no `#cdHint` line: **no
+    instruction text under the bar** (owner).
+  - **Every screen is on the middle button**, Call in the middle; the cards
+    narrow to fit (`--cw`).
+  - **No call screen scrolls** (`#viewLive.clean` hides overflow); `morseFit`
+    shrinks the key if it does not fit. The tuning cards scroll inside.
+  - Tested in Chrome on both pages, eight sizes and with the phone's larger text
+    (touch, keyboard, left-handed), a real two-phone call (heard only when held
+    or on; half a slide keeps it; a full one ends it on both), iPhone Safari in
+    the simulator. Not on a real phone. On a wide foldable (720 x 860) the bar
+    sits 1 px higher on Morse.
 - **Table games and a calmer Talk (owner, 28 December; released in 1.16 /
   0.63).**
-  - **Talk:** a flick sideways = one step along Call, Text, Morse, however far
-    the finger goes; the ends stop (`barTalkNext`). Any movement cancels both
-    the hold and the tap, so a flick never opens, mutes or unmutes the
-    microphone; once talking, sliding does nothing.
+  - Talk's flick (1.16) is gone: see "One job a key".
   - **What's my word?** (2-8), **Ludo** (2-4) and **Carioca** (2-4), all in
     `vendor/tablegames.js` (both pages, loaded with Games); `app.js` only
     lends it sounds, the box and the link (`tableLoad`, `tablePick`). One
@@ -1519,8 +1578,11 @@ Rules between them:
   a call, a saved signature falls back to Glow, the choice kept by the No
   internet page, no overflow at 412 and 360. Not yet: a ring on a real phone
   (a beta), the caller hearing a ringback, more tones.
-- **Version now 1.16 / 0.63** (`APP_VERSION` 116 / 63, `version.json`,
-  caches `girgir-v116` / `girgir5g-v63`): 1.16 = the table games, one picker
+- **Version now 1.17 / 0.64** (`APP_VERSION` 117 / 64, `version.json`,
+  caches `girgir-v117` / `girgir5g-v64`): 1.17 = the phone key that goes back
+  or slides to hang up, a clear Talk key, a still Morse page, iPhone's Home
+  Screen app as the one GirGir, a friend QR code, the website updating
+  itself. 1.16 = the table games, one picker
   each for Share and Settings, the call bar that never moves, new claps, the
   one-step flick on Talk. 1.15 = both start pages in one look
   (below). 1.14 = the quality check below

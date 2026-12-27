@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 63;
+const APP_VERSION = 64;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -42,7 +42,7 @@ const NAME_KEY = 'girgir-name';
 const LAST_KEY = 'girgir5g-last';
 const WIFI_OK_KEY = 'girgir5g-wifi-ok';
 const WIFI_INSTALLED_KEY = 'girgir-installed';
-const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY, OWN_PREFIX + 'house', OWN_PREFIX + 'groups', OWN_PREFIX + 'lastcall', OWN_PREFIX + 'calls', OWN_PREFIX + 'dm', OWN_PREFIX + 'dmaway', OWN_PREFIX + 'dmasked', OWN_PREFIX + 'dmkeep', OWN_PREFIX + 'backupat', OWN_PREFIX + 'huddle', OWN_PREFIX + 'rings'];
+const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY, OWN_PREFIX + 'house', OWN_PREFIX + 'groups', OWN_PREFIX + 'lastcall', OWN_PREFIX + 'calls', OWN_PREFIX + 'dm', OWN_PREFIX + 'dmaway', OWN_PREFIX + 'dmasked', OWN_PREFIX + 'dmkeep', OWN_PREFIX + 'backupat', OWN_PREFIX + 'huddle', OWN_PREFIX + 'rings', OWN_PREFIX + 'autoup', OWN_PREFIX + 'carry', OWN_PREFIX + 'webpush'];
 
 /* The Worker: a small Cloudflare Worker (turn-worker/ in this repository)
    that hands out TURN relay credentials good for a few hours, and is the
@@ -274,6 +274,7 @@ window.girgirLeaveAsk = (keepLinked, quit) => {
 };
 
 function goBack() {
+  if (endSlideClose()) return true;
   if (timedClose()) return true;
   if (musBack()) return true;
   if (holdPickClose()) return true;
@@ -289,7 +290,7 @@ function goBack() {
   if ($('dmSheet') && !$('dmSheet').hidden) { dmClose(); return true; }
   if ($('moveSheet') && !$('moveSheet').hidden) { moveClose(); return true; }
   if ($('callsSheet') && !$('callsSheet').hidden) { callsClose(); return true; }
-  for (const id of ['personPlSheet', 'addSheet', 'moreSheet']) if ($(id) && !$(id).hidden) { $(id).hidden = true; return true; }
+  for (const id of ['friendQrSheet', 'personPlSheet', 'addSheet', 'moreSheet']) if ($(id) && !$(id).hidden) { $(id).hidden = true; return true; }
   if (phone && phone.st === 'end') { phoneClose(); return true; }
   if (ui.sheet && !ui.sheet.hidden) { ui.sheet.hidden = true; return true; }
   if ($('soundSheet') && !$('soundSheet').hidden) { $('soundSheet').hidden = true; return true; }
@@ -757,7 +758,7 @@ function renderPingPrefs() {
   const rings = $('ringChips');
   if (rings) {
     const row = rings.closest('.pref');
-    if (row) row.hidden = !window.girgirPush;
+    if (row) row.hidden = !window.girgirPush || !!window.girgirPush.web;
     rings.innerHTML = '';
     Object.entries(RING_TONES).filter(([key]) => ringOk(key)).forEach(([key, t]) => {
       const b = document.createElement('button');
@@ -2547,90 +2548,77 @@ function paintClean() {
   const on = free ? !openMuted && live : live;
   talk.classList.toggle('live', on);
   talk.classList.toggle('free', free);
-  $('cdTalkText').textContent = free ? (on ? 'Live' : 'Muted') : (live ? 'Live' : 'Talk');
+  /* The key says what a finger does next, so nothing has to explain it. */
+  const muted = free && !on, say = muted ? 'Tap to unmute' : free ? 'Tap to stop' : live ? 'Talking' : 'Hold to talk';
+  if ($('cdTalkText').textContent !== say) $('cdTalkText').textContent = say;
+  talk.classList.toggle('muted', muted);
   cleanInfo();
-  talk.setAttribute('aria-label', (free ? (on ? 'Hands-free, live. Tap to go back to push to talk' : 'Hands-free, muted. Tap for push to talk')
-    : 'Talk: hold to talk, tap for hands-free') + '. Flick sideways, or the arrow keys, for call, text or Morse');
-  if ($('cdHint')) $('cdHint').textContent = (free ? 'Tap Talk to end hands-free' : 'Hold Talk to speak') + ({ call: ' \u{B7} flick \u{2190} for Text', chat: ' \u{B7} flick \u{2190} Morse, \u{2192} Call', morse: ' \u{B7} flick \u{2192} for Text' }[cleanMode] || '');
+  talk.setAttribute('aria-label', muted ? 'Microphone off. Tap to unmute' : free ? 'Your microphone is on. Tap to stop' : 'Talk: hold to talk, or tap to keep the microphone on');
+  paintEnd();
 }
-/* The call bar (owner, 27 December): End, Share, the middle button, Settings,
-   Talk (mirrored for left-handed people). Every key keeps one job on every
-   screen; only the middle one changes. TALK: hold to talk (after 180 ms), a
-   short tap switches hands-free on or off, a quick flick sideways goes one step
-   along Call, Text, Morse. */
+/* The call bar (owner, 27 and 28 December): the phone key, Share, the middle
+   button, Settings, Talk (mirrored for left-handed people). Every key has one
+   job on every screen: Talk talks, the middle button changes the screen, the
+   phone key goes back to the call (or hangs up, slid). */
 const LEFTY_KEY = 'girgir-lefty';
 function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); }
 paintLefty();
 (function bindClean() {
   if (!$('cleanDeck')) return;
   const talk = $('cdTalk');
-  /* Talk always talks: hold it, or tap it for hands-free. A quick flick
-     sideways goes one screen along: Call, Text, Morse. One flick is one step
-     however far the finger goes, and the ends stop (owner, 28 December: the
-     long slide was confusing). The microphone is never touched by it: any
-     movement at all, up or down too, stops the press from being a hold or a
-     tap, so half a flick cannot make a muted person live. */
-  const pop = document.createElement('div');
-  pop.id = 'cdSwipe';
-  pop.setAttribute('aria-hidden', 'true');
-  $('cdBar').append(pop);
-  let holdT = 0, holding = false, t0 = null;
-  const face = talk.querySelector('.cd-tface');
-  const swipeEnd = () => { pop.classList.remove('up'); if (face) face.style.transform = ''; };
-  const talkStep = d => { barTalkFrom = true; const to = barTalkNext(d); if (to) setCleanMode(to, 'swipe'); barTalkFrom = false; };
+  /* Talk only talks (owner, 28 December: hold, tap and swipe on one key was
+     confusing, and so was the line under the bar that explained it). The key
+     says what to do next: "Hold to talk"; held, "Talking"; a quick tap keeps
+     the microphone on, and it says "Tap to stop". A muted hands-free call says
+     "Tap to unmute", and holding talks for as long as it is held. */
+  let holdT = 0, holding = '', t0 = null, talkAt = 0;
+  const tapTalk = () => {
+    buzz(12);
+    if (mode === 'open' && openMuted) talkRelease('pointerup');
+    else setMode(mode === 'open' ? 'hold' : 'open');
+    paintClean();
+  };
   talk.addEventListener('contextmenu', e => e.preventDefault());
   talk.addEventListener('pointerdown', e => {
     if (t0 || e.button > 0) return;
     e.preventDefault();
     try { talk.setPointerCapture(e.pointerId); } catch (err) {}
-    t0 = { id: e.pointerId, at: Date.now(), x: e.clientX, y: e.clientY, off: false, swipe: false, to: '' };
-    holding = false;
+    const me = t0 = { id: e.pointerId, x: e.clientX, y: e.clientY, far: false };
+    talkAt = Date.now();
+    holding = '';
     clearTimeout(holdT);
-    if (mode === 'open') return;
-    holdT = setTimeout(() => { holding = true; talkDown(); if (feelKeys()) buzz(22); }, 180);
+    if (mode === 'open' && !openMuted) return;
+    holdT = setTimeout(() => {
+      if (t0 !== me || me.far) return;
+      holding = mode === 'open' ? 'open' : 'hold';
+      if (holding === 'open') talkRelease('pointerup'); else talkDown();
+      if (feelKeys()) buzz(22);
+      paintClean();
+    }, 180);
   });
-  const drag = e => {
-    if (!t0 || e.pointerId !== t0.id || holding) return;
-    const dx = e.clientX - t0.x, dy = e.clientY - t0.y;
-    if (!t0.off && Math.hypot(dx, dy) > 7) { t0.off = true; clearTimeout(holdT); }
-    if (!t0.off || (!t0.swipe && Math.abs(dy) > Math.abs(dx))) return;
-    if (!t0.swipe) {
-      if (Math.abs(dx) < 12) return;
-      t0.swipe = true;
-      barPaintTalk();
-      pop.classList.add('up');
-    }
-    if (face) face.style.transform = 'translateX(' + Math.max(-12, Math.min(12, dx * 0.4)) + 'px)';
-    /* Slid back to where it started: nothing changes. */
-    const to = Math.abs(dx) < 12 ? '' : barTalkNext(dx < 0 ? 1 : -1);
-    if (to !== t0.to) { t0.to = to; barPaintTalk(to); if (to) buzz(6); }
-  };
-  talk.addEventListener('pointermove', drag);
+  /* A finger that only brushes past, on its way somewhere else, is not a tap:
+     it must never switch a microphone on. */
+  const drift = e => { if (t0 && e.pointerId === t0.id && !holding && Math.hypot(e.clientX - t0.x, e.clientY - t0.y) > 24) t0.far = true; };
+  talk.addEventListener('pointermove', drift);
   const up = e => {
     if (!t0 || (e.pointerId !== undefined && e.pointerId !== t0.id)) return;
     clearTimeout(holdT);
-    /* A busy phone can skip the moves: where the finger lifted still tells a
-       swipe from a tap, so a swipe never switches the microphone on. */
-    if (e.type === 'pointerup') drag(e);
-    const q = t0;
+    if (e.type === 'pointerup') drift(e);
+    const q = t0, was = holding;
     t0 = null;
-    if (holding) { holding = false; talkRelease(e.type); if (feelKeys()) buzz([8, 60, 8]); return; }
-    if (q.swipe) {
-      swipeEnd();
-      if (e.type === 'pointerup' && q.to && (q.to !== cleanMode || !cleanScreen)) { barTalkFrom = true; setCleanMode(q.to, 'swipe'); barTalkFrom = false; }
-      barPaintTalk();
+    holding = '';
+    talkAt = Date.now();
+    if (was) {
+      if (was === 'open') { if (mode === 'open' && !openMuted) talkRelease('pointerup'); } else talkRelease(e.type);
+      if (feelKeys()) buzz([8, 60, 8]);
+      paintClean();
       return;
     }
-    if (!q.off && Date.now() - q.at < 180 && e.type === 'pointerup') {
-      buzz(12);
-      setMode(mode === 'open' ? 'hold' : 'open');
-    }
-    paintClean();
+    if (!q.far && e.type === 'pointerup') tapTalk();
   };
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => talk.addEventListener(type, up));
-  talk.addEventListener('click', e => { if (e.detail === 0) { setMode(mode === 'open' ? 'hold' : 'open'); paintClean(); } });
-  talk.addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); talkStep(d); } });
-  $('cdEnd').onclick = () => ui.hangup.click();
+  /* A keyboard or a screen reader: no finger came with it. */
+  talk.addEventListener('click', () => { if (Date.now() - talkAt > 700) tapTalk(); });
   pickBind($('cdShare'), 'share');
   pickBind($('cdSet'), 'set');
   /* A swipe up on the bar (not on its keys): every tool. The centre button's
@@ -2656,13 +2644,220 @@ paintLefty();
   });
 })();
 
+/* ----- End: back to the call, or hang up -----
+   One key, two jobs that cannot be mixed up (owner, 28 December; it replaces
+   the "Back to call" pill, which took the room of the screens). Off the call
+   screen a tap goes back to the call and nothing more. Hanging up is always a
+   slide, a short one like the phone's own (owner): hold the key (or start
+   sliding), everything behind goes out of focus and a pill grows from the key;
+   the red phone at its far end hangs up. Let go sooner and it springs back and
+   the call goes on; so does the round X beside it. On the call screen
+   itself, where there is nothing to go back to, a tap opens the same track. */
+var endUI = null;   // {el, dir, trav, x0, p, at, t, f, ready, held}
+var endLast = 0;    // when a finger last touched or left either key
+const END_HOLD_MS = 320, END_AT = 0.92, END_W = 264;
+function endHome() {
+  if (typeof phone !== 'undefined' && phone && phone.min) return 'phone';
+  const morse = ui.views.live.classList.contains('morse-on');
+  if (morse || (cleanScreen && (cleanMode !== 'call' || fxOpen))) return 'call';
+  return !cleanScreen && !fullCallPref() ? 'call' : '';
+}
+function endBack() {
+  const to = endHome();
+  if (!to) return false;
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const morse = ui.views.live.classList.contains('morse-on');
+  if (to === 'call' && morse && !cleanScreen && fullCallPref()) openCallKeyer(false, true);
+  else if (to === 'call' || morse) setCleanMode('call', 'back');
+  if (to === 'phone') phoneMin(false);
+  paintEnd();
+  return true;
+}
+function paintEnd() {
+  const b = $('cdEnd');
+  if (!b) return;
+  const back = !!endHome(), face = back ? 'back' : 'end';
+  if (b.dataset.face !== face) {
+    b.dataset.face = face;
+    b.classList.toggle('back', back);
+    b.innerHTML = back
+      ? '<span class="ce-in"><svg viewBox="0 0 32 24" aria-hidden="true"><path class="ce-ch" d="M8 6l-6 6 6 6"/><path d="M15 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3-7 0-14-7-14-14 0-2 1-4 3-4z"/></svg><small></small></span>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg>';
+    b.setAttribute('aria-label', back ? 'Back to the call. To hang up, hold it and slide across' : 'Hang up. Opens a slider to confirm');
+  }
+  if (!back) return;
+  const t = typeof phone !== 'undefined' && phone && phone.on && phone.since ? phoneClock(Date.now() - phone.since) : 'Call', s = b.querySelector('small');
+  if (s.textContent !== t) s.textContent = t;
+}
+function endSlideClose() {
+  const u = endUI;
+  if (!u) return false;
+  endUI = null;
+  clearTimeout(u.t);
+  clearTimeout(u.f);
+  u.el.classList.add('out');
+  setTimeout(() => u.el.remove(), 180);
+  return true;
+}
+/* Left alone, it goes away and the call goes on. */
+function endRest(ms) {
+  const u = endUI;
+  if (!u) return;
+  u.held = false;
+  u.el.classList.remove('held');
+  endAt(u.x0);
+  clearTimeout(u.t);
+  u.t = setTimeout(() => { if (endUI === u) endSlideClose(); }, ms);
+}
+function endAt(x) {
+  const u = endUI;
+  if (!u) return;
+  u.p = Math.max(0, Math.min(1, (x - u.x0) * u.dir / u.trav));
+  u.el.style.setProperty('--p', u.p.toFixed(3));
+  u.el.style.setProperty('--tx', (u.p * u.trav * u.dir).toFixed(1) + 'px');
+  const ready = u.p >= END_AT;
+  if (ready === u.ready) return;
+  u.ready = ready;
+  u.el.classList.toggle('ready', ready);
+  clearTimeout(u.f);
+  /* The far end hangs up at once, but not for a flick across that was over
+     before it could be read: that one has to stay there a moment. */
+  if (ready) u.f = setTimeout(() => { if (endUI === u && u.ready && u.held) endNow(); }, Math.max(0, 250 - (Date.now() - u.at)));
+}
+function endNow() {
+  endSlideClose();
+  if (!channelUp && !(typeof ringOut !== 'undefined' && ringOut)) return;
+  buzz([20, 60, 30]);
+  glog('call', 'hung up with the slider');
+  ui.hangup.click();
+}
+/* Not at the end: the call goes on. A press that never moved leaves the pill
+   up for a moment, so it can be tried again; so does a flick too fast to count. */
+function endDrop(ok) {
+  const u = endUI;
+  if (!u) return;
+  const moved = ok && !u.ready && u.p > 0.05;
+  endRest(5000);
+  if (moved) endSlideClose();
+}
+function endSlide(x, held) {
+  if (endUI) endSlideClose();
+  if (typeof holdPickClose === 'function') holdPickClose();
+  const b = $('cdEnd'), k = b.getBoundingClientRect(), bar = $('cdBar').getBoundingClientRect();
+  /* The way across: right, or left for left-handed people. */
+  const dir = k.left + k.width / 2 < bar.left + bar.width / 2 ? 1 : -1;
+  const d = Math.max(54, Math.min(k.width, k.height)), pad = 8, h = d + pad * 2, w = Math.min(END_W, bar.width - d - 12);
+  const left = dir > 0 ? bar.left : bar.right - w, top = Math.min(bar.top + bar.height / 2 - h / 2, innerHeight - h - 8);
+  const el = document.createElement('div');
+  el.className = 'end-ui' + (dir < 0 ? ' rev' : '') + (held ? ' held' : '');
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', 'Hang up?');
+  el.style.cssText = '--p:0;--tx:0px;--d:' + d + 'px;--pad:' + pad + 'px;--l:' + left + 'px;--t:' + top + 'px;--w:' + w + 'px;--h:' + h + 'px;--x:' + (dir > 0 ? bar.left + Math.min(bar.width, 380) - d : bar.right - Math.min(bar.width, 380)) + 'px';
+  const down = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg>';
+  el.innerHTML = '<div class="eu-track"><i class="eu-fill"></i><span class="eu-t">Slide to hang up</span>' +
+    '<button type="button" class="eu-thumb" aria-label="Hang up">' + down + '</button></div>' +
+    '<button type="button" class="eu-stay" aria-label="Stay in the call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+  document.body.append(el);
+  endUI = { el, dir, trav: w - d - pad * 2, x0: x, p: 0, at: Date.now(), t: 0, f: 0, ready: false, held: !!held };
+  const thumb = el.querySelector('.eu-thumb');
+  let id = null;
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('pointerdown', e => {
+    const u = endUI;
+    if (!u || u.el !== el || u.held || id != null || e.button > 0) return;
+    if (e.target.closest('.eu-stay')) return;
+    endLast = Date.now();
+    e.preventDefault();
+    if (!e.target.closest('.eu-thumb')) { if (!e.target.closest('.eu-track')) id = -1; return; }
+    try { thumb.setPointerCapture(e.pointerId); } catch (err) {}
+    id = e.pointerId;
+    clearTimeout(u.t);
+    u.x0 = e.clientX;
+    u.at = Date.now();
+    u.held = true;
+    el.classList.add('held');
+    buzz(8);
+  });
+  el.addEventListener('pointermove', e => { if (id === e.pointerId && endUI && endUI.el === el) endAt(e.clientX); });
+  ['pointerup', 'pointercancel'].forEach(t => el.addEventListener(t, e => {
+    /* A tap beside the track: stay. Only one that began there, so the finger
+       that opened it cannot close it. */
+    if (id === -1) { id = null; if (t === 'pointerup') endSlideClose(); return; }
+    if (id !== e.pointerId) return;
+    id = null;
+    endLast = Date.now();
+    if (!endUI || endUI.el !== el) return;
+    if (t === 'pointerup') endAt(e.clientX);
+    endDrop(t === 'pointerup');
+  }));
+  /* A keyboard or a screen reader presses it: this is the second step already.
+     A finger that lifts also clicks what is under it by then: never that. */
+  thumb.onclick = () => { if (Date.now() - endLast > 700 && endUI && endUI.el === el && !endUI.held) endNow(); };
+  el.querySelector('.eu-stay').onclick = () => { buzz(8); endSlideClose(); };
+  el.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.stopPropagation(); endSlideClose(); $('cdEnd').focus(); }
+    if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === thumb ? el.querySelector('.eu-stay') : thumb).focus(); }
+  });
+  buzz(18);
+  if (!held) endRest(6000);
+}
+(function bindEnd() {
+  const b = $('cdEnd');
+  if (!b) return;
+  let q = null;
+  const tap = keys => {
+    buzz(10);
+    if (endBack()) return;
+    const r = b.getBoundingClientRect();
+    endSlide(r.left + r.width / 2, false);
+    if (keys && endUI) { clearTimeout(endUI.t); endUI.el.querySelector('.eu-thumb').focus(); }
+  };
+  const off = () => { if (q) clearTimeout(q.t); b.classList.remove('charge'); };
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.addEventListener('pointerdown', e => {
+    if (q || e.button > 0) return;
+    e.preventDefault();
+    endLast = Date.now();
+    try { b.setPointerCapture(e.pointerId); } catch (err) {}
+    const me = q = { id: e.pointerId, x: e.clientX, y: e.clientY, off: false, t: 0 };
+    b.classList.add('charge');
+    me.t = setTimeout(() => { if (q === me && !me.off) { b.classList.remove('charge'); me.slid = true; endSlide(me.x, true); } }, END_HOLD_MS);
+  });
+  const move = e => {
+    if (!q || e.pointerId !== q.id) return;
+    if (endUI && endUI.held) { endAt(e.clientX); return; }
+    if (q.off || q.slid || endUI) return;   // one slide a finger
+    const dx = e.clientX - q.x, dy = e.clientY - q.y;
+    if (Math.hypot(dx, dy) < 14) return;
+    off();
+    /* Sliding at once, without the hold, starts it too. Any other way: nothing. */
+    if (Math.abs(dx) > Math.abs(dy) && (dx > 0) !== document.body.classList.contains('lefty')) { q.slid = true; endSlide(q.x, true); endAt(e.clientX); }
+    else q.off = true;
+  };
+  b.addEventListener('pointermove', move);
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, e => {
+    if (!q || e.pointerId !== q.id) return;
+    if (t === 'pointerup') move(e);
+    off();
+    const was = q;
+    q = null;
+    endLast = Date.now();
+    if (endUI && endUI.held) { endDrop(t === 'pointerup'); return; }
+    if (!was.off && !was.slid && t === 'pointerup') tap(false);
+  }));
+  /* A keyboard or a screen reader: no finger came with it. */
+  b.addEventListener('click', () => { if (Date.now() - endLast > 700) tap(true); });
+  document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) endSlideClose(); });
+  paintEnd();
+})();
+
 /* ----- The call screen's modes -----
    Each mode shows one of Pulse's panes on the calm screen, in its own
    colour: Call (the voice picture), Text, Games, Music; Morse opens the
-   Morse screen, keyed on its own key. The middle button has Call, Games and
-   Music (arcOpen); a swipe on Talk has Call, Text and Morse. On the middle
-   button a swipe left or right is the next one, down is the effects (in
-   Call) or back to Call. "Follow what I do" (Settings, on by default) lets
+   Morse screen, keyed on its own key. The middle button has them all
+   (arcOpen); on it a swipe left or right is the next one, down is the effects
+   (in Call) or back to Call. "Follow what I do" (Settings, on by default) lets
    messages, games and notes move the screen by themselves. */
 var CMODES = [
   /* The interpreter is out until it comes back through Jisr (owner, 27 December). Its pane stays hidden:
@@ -2686,16 +2881,15 @@ function paintMode() {
   const face = tools ? 'tools' : fx ? 'fx' : m.id;
   bar.style.setProperty('--mc', fx ? 'var(--orange)' : m.c);
   bar.dataset.look = barReel() ? 'reel' : 'cards';
-  if (BAR_TALK.includes(m.id)) barTalkLast = m.id;
   if (lbl) lbl.textContent = tools ? 'Tools' : fx ? 'Effects' : m.name;
   if (ic && ic.dataset.id !== face) {
     ic.innerHTML = barSvg(face);
     if (ic.dataset.id) barAnim(ic.parentNode, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 240, { easing: 'cubic-bezier(.3, 1.45, .5, 1)' });
     ic.dataset.id = face;
   }
-  nav.setAttribute('aria-label', (tools ? 'All the tools' : 'Screen: ' + m.name) + '. Opens Call, Games and Music');
-  barPaintTalk();
+  nav.setAttribute('aria-label', (tools ? 'All the tools' : 'Screen: ' + m.name) + '. Opens Text, Games, Call, Music and Morse');
   ui.views.live.dataset.cmode = m.id;
+  paintEnd();
   if (cleanScreen) paintClean();
 }
 function setCleanMode(id, why) {
@@ -2778,10 +2972,8 @@ function arcClose() {
 /* ----- The middle button's picker (owner, 27 December) -----
    Two looks, one choice in Settings: a hand of cards (the bar in the mode's
    own colour) or a reel (a dark bar with a thin light line). Hold and slide,
-   then let go; or tap, then tap one. Text and Morse are not here: they are a
-   swipe on Talk. */
-var BAR_CENTRE = ['call', 'games', 'music'], BAR_TALK = ['call', 'chat', 'morse'];
-var barTalkLast = 'call';
+   then let go; or tap, then tap one. Every screen is here, Call in the middle. */
+var BAR_CENTRE = ['chat', 'games', 'call', 'music', 'morse'];
 var BAR_ICONS = {
   call: '<path d="M6 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3C10 21 3 14 3 7c0-2 1-4 3-4z"/>',
   chat: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
@@ -2812,15 +3004,18 @@ function arcOpen(touch) {
   wrap.setAttribute('role', 'listbox');
   wrap.setAttribute('aria-label', 'Screens');
   wrap.style.setProperty('--bt', bar.top + 'px');
-  const R = Math.min(172 * Math.min(1, innerWidth / 400), Math.max(96, cy - 44));
+  /* A flat hand that fits between the edges, however narrow the phone. */
+  const step = Math.min(reel ? 0 : 74, (Math.min(innerWidth, 480) - 112) / (n - 1)), half = step * (n - 1) / 2 + 50;
+  const hx = Math.max(half + 2, Math.min(innerWidth - half - 2, cx)), hy = Math.max(92, cy - 132);
+  if (!reel) wrap.style.setProperty('--cw', Math.min(72, step + 10) + 'px');
   let off = Math.max(0, BAR_CENTRE.indexOf(cleanMode)), hot = -1;
   const place = i => {
     if (!reel) {
-      const a = (-26 + 52 / (n - 1) * i) * Math.PI / 180;
-      return { x: cx + Math.sin(a) * R, y: cy + 18 - Math.cos(a) * R, r: a * 180 / Math.PI * 0.75, k: 1 };
+      const d = i - (n - 1) / 2;
+      return { x: hx + d * step, y: hy + d * d * 5, r: d * 6, k: 1, o: 1 };
     }
     const t = (i - off) * 0.56, k = Math.max(0, Math.cos(t));
-    return { x: cx + Math.sin(t) * (Math.min(bar.width, 412) / 2 - 24), y: Math.max(48, cy - 122) + (1 - Math.cos(t)) * 36, r: 0, k: 0.45 + 0.6 * k };
+    return { x: cx + Math.sin(t) * (Math.min(bar.width, 412) / 2 - 24), y: Math.max(48, cy - 122) + (1 - Math.cos(t)) * 36, r: 0, k: 0.45 + 0.6 * k, o: k < 0.1 ? 0 : 1 };
   };
   const at = p => 'translate(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px) rotate(' + p.r.toFixed(1) + 'deg) scale(' + p.k.toFixed(2) + ')';
   const els = list.map((m, i) => {
@@ -2834,6 +3029,7 @@ function arcOpen(touch) {
     b.innerHTML = '<span class="bp-in">' + barSvg(m.id) + '<b></b></span>';
     b.querySelector('b').textContent = m.name;
     b.style.transform = at(place(i));
+    b.style.visibility = place(i).o ? '' : 'hidden';
     b.addEventListener('focus', () => { if (reel) turn(i); setHot(i); });
     b.addEventListener('click', e => { if (e.detail === 0) hide(i); });
     wrap.append(b);
@@ -2851,7 +3047,7 @@ function arcOpen(touch) {
   const turn = v => {
     inn.forEach(a => a && a.cancel());
     off = Math.max(0, Math.min(n - 1, v));
-    els.forEach((b, i) => { b.style.transform = at(place(i)); });
+    els.forEach((b, i) => { b.style.transform = at(place(i)); b.style.visibility = place(i).o ? '' : 'hidden'; });
     return Math.round(off);
   };
   /* Close with a little life; the sheet stays for that moment so the lifting
@@ -2911,9 +3107,9 @@ function arcOpen(touch) {
     else { setClean(true); setCleanMode(cleanMode === 'morse' ? 'morse' : 'call', 'picked'); }
   };
   /* Above the cards, or beside them where the screen is short. */
-  const top = (reel ? place(Math.round(off)).y - 48 : cy + 18 - R - 92) - 34;
+  const top = (reel ? place(Math.round(off)).y - 48 : hy - 88) - 34;
   if (top > 34) all.style.cssText = 'left:' + cx + 'px;top:' + top + 'px';
-  else all.style.cssText = 'left:' + Math.max(74, cx - R - 96) + 'px;top:' + Math.max(40, cy - R + 20) + 'px';
+  else all.style.cssText = 'left:' + Math.max(74, (reel ? cx - 190 : hx - half) - 76) + 'px;top:' + Math.max(40, hy) + 'px';
   wrap.append(all);
   document.body.append(wrap);
   holdPanel = wrap;
@@ -2930,26 +3126,12 @@ function markUp() { const w = document.querySelector('.mode-arc'); if (w) w.data
 /* The new screen opens out of the key that called it. */
 function modeEnter(id) {
   const el = id === 'morse' ? ui.callKeyer : document.querySelector('#stage .st-pane:not([hidden])');
-  const key = $(BAR_CENTRE.includes(id) && id !== 'call' ? 'cdNav' : barTalkFrom ? 'cdTalk' : 'cdNav');
+  const key = $('cdNav');
   if (!el || !key) return;
   if (barReel()) { barAnim(el, [{ transform: 'translateY(22px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260); return; }
   const a = el.getBoundingClientRect(), k = key.getBoundingClientRect();
   const p = (k.left + k.width / 2 - a.left).toFixed(0) + 'px ' + (k.top + k.height / 2 - a.top).toFixed(0) + 'px';
   barAnim(el, [{ clipPath: 'circle(24px at ' + p + ')' }, { clipPath: 'circle(' + Math.round(Math.hypot(a.width, a.height) + 160) + 'px at ' + p + ')' }], 380);
-}
-var barTalkFrom = false;
-function barPaintTalk(aim) {
-  const now = aim || cleanMode;
-  const pop = $('cdSwipe');
-  if (pop && !pop.firstChild) pop.innerHTML = BAR_TALK.map(id => { const m = CMODES.find(x => x.id === id); return '<span data-id="' + id + '" style="--c:' + m.c + '">' + barSvg(id) + '<b>' + m.name + '</b></span>'; }).join('');
-  document.querySelectorAll('#cdTalk .cd-pips i').forEach((e, i) => e.classList.toggle('on', cleanScreen && BAR_TALK[i] === cleanMode));
-  document.querySelectorAll('#cdSwipe span').forEach(e => e.classList.toggle('on', e.dataset.id === now));
-}
-/* The screen one step along from here, or '' at either end. From Games or
-   Music any flick goes back to the last of the three. */
-function barTalkNext(d) {
-  const i = cleanScreen ? BAR_TALK.indexOf(cleanMode) : -1;
-  return i < 0 ? barTalkLast : BAR_TALK[i + d] || '';
 }
 /* ----- Share and Settings: one picker each (owner, 27 December) -----
    Press the key and a card of big tiles opens right above it. Lift and tap a
@@ -4887,9 +5069,68 @@ async function applyUpdate() {
   ui.btnUpdate.disabled = true;
   ui.updateText.textContent = 'Updating\u2026';
   if ($('verUp')) { $('verUp').disabled = true; $('verUp').textContent = 'Updating\u2026'; }
-  await dropOwnCaches();
+  /* The new worker brings every file fresh with it. Dropping the old one is
+     the last resort: it also ends this phone's ring address. */
+  if (applyUpdate.again || !(await freshWorker())) await dropOwnCaches();
   location.reload();
 }
+/* Fetches the new version in the background and waits until it is in charge. */
+async function freshWorker() {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return false;
+    await reg.update();
+    const sw = reg.installing || reg.waiting;
+    if (!sw) return !!reg.active;
+    return await new Promise(res => {
+      const t = setTimeout(() => res(false), 25000);
+      const see = () => {
+        if (sw.state !== 'activated' && sw.state !== 'redundant') return;
+        clearTimeout(t);
+        res(sw.state === 'activated');
+      };
+      sw.addEventListener('statechange', see);
+      see();
+    });
+  } catch (e) { return false; }
+}
+/* The website updates by itself (27 December: the iPhone's Home Screen app
+   stays open for days and only looked when it was started). It looks again
+   each time it comes back on screen, at most every 10 minutes, and moves to
+   the new version only on a quiet start screen: no call, no card, no typing,
+   no finger in the last seconds. Otherwise the small Update button waits.
+   Each version is tried by itself once in 30 minutes, so it cannot loop. */
+var autoUpAt = 0, autoUpSeen = 0, autoUpTouch = 0, autoUpBusy = false;
+function quietNow() {
+  const a = document.activeElement;
+  return !document.hidden && !channelUp && !pc && !ui.views.setup.hidden && !timedNow && Date.now() - autoUpTouch > 2500 &&
+    !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !document.querySelector('.sheet:not([hidden]):not(.ios-card), .ios-card.copied, .phone:not([hidden])') && !house && !ringIn && !ringOut;
+}
+async function autoUpdate() {
+  if (window.GIRGIR_NATIVE || !autoUpSeen || autoUpSeen <= APP_VERSION || autoUpBusy || !navigator.onLine) return;
+  let last = {};
+  try { last = JSON.parse(localStorage.getItem(OWN_PREFIX + 'autoup') || '{}') || {}; } catch (e) {}
+  applyUpdate.again = last.v === autoUpSeen;
+  if (applyUpdate.again && Date.now() - last.at < 30 * 60000) return;
+  if (!quietNow()) return;
+  autoUpBusy = true;
+  try { localStorage.setItem(OWN_PREFIX + 'autoup', JSON.stringify({ v: autoUpSeen, at: Date.now() })); } catch (e) { autoUpBusy = false; return; }
+  const ok = await freshWorker();
+  autoUpBusy = false;
+  /* Something may have started meanwhile: the button does it later. */
+  if (ok && quietNow()) { glog('update', 'by itself to ' + verText(autoUpSeen)); location.reload(); }
+}
+async function autoUpLook(now) {
+  if (window.GIRGIR_NATIVE || document.hidden) return;
+  if (!now && Date.now() - autoUpAt < 10 * 60000) { autoUpdate(); return; }
+  autoUpAt = Date.now();
+  const latest = await checkVersion();
+  if (latest) autoUpSeen = latest;
+  setTimeout(autoUpdate, 600);
+}
+document.addEventListener('pointerdown', () => { autoUpTouch = Date.now(); }, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(autoUpLook, 1500); });
+document.addEventListener('girgir:channel', ev => { if (ev.detail && !ev.detail.up) setTimeout(autoUpLook, 6000); });
 
 function watchWorkerUpdates() {
   if (!navigator.serviceWorker) return;
@@ -4957,13 +5198,13 @@ function tourList() {
     ['#talkBtn', 'Hold to talk', 'Hold the big button while you speak, and let go when you are done. They hear a short beep when you finish.'],
     ['#modeDial', 'PTT or hands-free', 'Tap the dial to turn it. PTT: talk while you hold the big button. Hands-free: always on (tap to mute), best with earphones.'],
     ['#pingBtn', 'Ping 🔔', 'Tap to get their attention. Hold for an urgent ping (a ring fills round it). Hold 5 seconds, or tap 10 times, for the alarm. ♫ turns it into an instrument.'],
-    ['#cdTalk', 'Talk', 'Hold it to speak. Tap it for hands-free. Swipe it sideways for Call, Text or Morse.'],
-    ['#cdNav', 'The middle button', 'Hold it, slide to Call, Games or Music, and let go.'],
+    ['#cdTalk', 'Talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
+    ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Games, Call, Music or Morse.'],
     ['#btnSound', 'Sound', 'Turn your microphone or the speaker off, set the levels, earpiece or loudspeaker.'],
     ['#btnAdd', 'Share', house ? 'Invite someone to the group, or send a photo, video or your location.' : 'Bring someone into this call, or send a photo, video or your location.'],
     ['#btnRelink', 'Relink', relinkText],
     ['#btnBarSettings', 'Settings', 'Your name, the ping sound, vibration and the floating talk button.'],
-    ['#btnHangup', 'End', 'Leaves the call. That is the tour: How to can show it again.']
+    ['#cdEnd', 'The phone key', 'A tap goes back to the call. To hang up, hold it and slide. That is the tour: How to can show it again.']
   ].map(([sel, title, text]) => ({ el: document.querySelector(sel), title, text }))
    .filter(s => s.el && !s.el.hidden && s.el.offsetParent !== null);
 }
@@ -6526,6 +6767,28 @@ function callFit() {
 if (window.ResizeObserver && ui.views && ui.views.live) {
   let fitRaf = 0;
   new ResizeObserver(() => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(callFit); }).observe(ui.views.live);
+}
+/* The Morse screen stands still like the others (owner, 28 December): the key
+   and its letters are sized to the room there is, so nothing is left to
+   scroll. Where the key has a column of its own the styles already fit it. */
+function morseFit() {
+  const v = ui.views && ui.views.live, k = ui.callKeyer;
+  if (!v || !k || v.hidden || k.hidden || !v.classList.contains('clean')) return;
+  k.style.zoom = '';
+  v.scrollTop = 0;
+  if (getComputedStyle(v).display === 'grid') return;
+  const base = parseFloat(getComputedStyle(k).zoom) || 1;
+  let z = 1;
+  for (let i = 0; i < 3; i++) {
+    const over = v.scrollHeight - v.clientHeight, h = k.getBoundingClientRect().height;
+    if (over <= 0 || !h) break;
+    z = Math.max(0.55, z * (h - over - 1) / h);
+    k.style.zoom = String(Math.floor(base * z * 100) / 100);
+  }
+}
+if (window.ResizeObserver && ui.views && ui.views.live) {
+  let morseRaf = 0;
+  new ResizeObserver(() => { cancelAnimationFrame(morseRaf); morseRaf = requestAnimationFrame(morseFit); }).observe(ui.views.live);
 }
 /* A list of saved things shows its first few (the one in use first) and
    "+N more" to open the rest (0.99 / 0.46). */
@@ -8486,7 +8749,8 @@ function openCallKeyer(on, switching) {
   updateCallPhrase();
   if (on) {
     audio();
-    ui.callPhrase.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    if (!cleanScreen) ui.callPhrase.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    requestAnimationFrame(morseFit);
   }
 }
 
@@ -8534,7 +8798,8 @@ ui.btnCreate.onclick = () => createChannel().catch(oops('The invite could not be
 /* Join: in the app, an invite already copied from a chat is picked up
    straight away (reading the clipboard asks nothing there). */
 ui.btnJoin.onclick = async () => {
-  if (window.GIRGIR_NATIVE) {
+  /* An iPhone asks "Paste?" first; saying no opens the Join screen. */
+  if (window.GIRGIR_NATIVE || (looksLikeIOS() && isStandalone())) {
     try {
       const text = await navigator.clipboard.readText();
       if (houseInviteIn(text) && !handled.has(houseInviteIn(text))) {
@@ -8565,14 +8830,14 @@ const CALL_HELP = [
   ['\u{1F3B9}', 'Ping instruments', 'The round button beside the talk button turns Ping into piano, drums and more, live on every phone. Tap it for the list, or hold and slide to pick. Tap higher for higher notes; hold a note and piano, guitar and trumpet keep sounding, drums, marimba, claps and cowbell roll.'],
   ['\u{1F3B6}', 'Songs together', 'In the instrument list: Play a song together. Each phone plays its own notes, or everyone sings along.'],
   ['\u23FA', 'REC', 'Above the dial: a voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
-  ['\u{1F0CF}', 'The middle button', 'Hold it, slide to Call, Games or Music, and let go. All tools is there too.'],
-  ['\u{1F449}', 'Swipe Talk', 'Sideways: Call, Text or Morse. Morse has its own key; Talk always talks.'],
+  ['\u{1F0CF}', 'The middle button', 'Tap it and pick a screen: Text, Games, Call, Music or Morse.'],
+  ['\u{1F399}\uFE0F', 'Hold to talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
   ['\u{1F44F}', 'Reactions', 'Hold someone\u2019s circle to send them a \u2764\uFE0F, \u2B50, \u{1F44F}, \u{1F64C} or \u{1F44D}. Hold the group\u2019s name at the top to send one to everyone. Works in every mode.'],
   ['\u21BB', 'Replay', 'The \u21BB on someone\u2019s circle plays their last message again (a red dot while it is new); on your own circle, yours, voice and all.'],
   ['\u{1F50A}', 'Sound', 'Microphone and speaker on or off, levels, tests, and where it plays.'],
   ['\u{1F504}', 'Relink', 'Top right: a QR code or link that brings someone back.'],
   ['\u{1F465}', 'Share', 'Invite someone, or send a photo, video or your location.'],
-  ['\u{1F4DE}', 'End', 'Leave the call.']
+  ['\u{1F4DE}', 'The phone key', 'Tap: back to the call. Hang up: hold it and slide.']
 ];
 let callHelpEl = null;
 function openCallHelp(on) {
@@ -15577,6 +15842,7 @@ async function pasteInto(handler, isReply) {
   try {
     if (navigator.clipboard && navigator.clipboard.readText) text = await navigator.clipboard.readText();
   } catch (e) { /* not allowed: ask instead */ }
+  if (!isReply && takeHouseInvite(text)) { stopScanner(); return; }
   let code = extractCode(text);
   if (!code) {
     if (!isReply && !ui.views.scan.hidden && !ui.pasteText.hidden) {
@@ -15755,10 +16021,112 @@ function openInAppOnAndroid(hash, stay) {
   return true;
 }
 
+/* An iPhone or iPad (27 and 28 December). iOS opens every link in Safari,
+   never in the app on the Home Screen, and the two share nothing: Safari used
+   to take the invite, had the friend, and got the calls. So in Safari this
+   page is only a doorway (owner: no "use Safari instead"): it hands over the
+   invite, and any friends it has from before, by copying them; Add \u2192 "I
+   have an invite" in the app picks both up. It never joins a room or a call. */
+const CARRY_RE = /GGCARRY1\.([A-Za-z0-9_-]{20,})\.(?![A-Za-z0-9_-])/;
+const CARRY_KEY = OWN_PREFIX + 'carry';
+function onAppleWeb() { return looksLikeIOS() && !window.GIRGIR_NATIVE && !isStandalone(); }
+function carryText() {
+  const o = { v: 1, name: myName || '', ftag: friendTag(), groups: groupsLoad(), calls: callsLoad(), dm: dmAll() };
+  let t = JSON.stringify(o);
+  if (t.length > 400000) { o.dm = {}; t = JSON.stringify(o); }
+  return 'GirGir friends, for GirGir on your Home Screen. Do not send this to anyone.\nGGCARRY1.' + b64u(new TextEncoder().encode(t)) + '.';
+}
+/* The Add key as it looks on the start screen. */
+const APPLE_KEY = () => ['<i class="ios-add">' + ($('btnAddPeople') ? $('btnAddPeople').querySelector('svg').outerHTML : '') + '</i>', 'Tap Add', 'I have an invite, then Paste'];
+const APPLE_ADD = [['\u{2B06}\uFE0F', 'Tap Share', 'In Safari\u2019s menu, beside the address'], ['\u{1F3E0}', 'Add to Home Screen', 'Under View More']];
+const APPLE_OPEN = ['\u{1F4F1}', 'Open GirGir', 'From your Home Screen'];
+function appleDoor(hash) {
+  const inv = /(E1O[DZP][A-Za-z0-9_-]{16,}|P1[A-Za-z0-9_-]{22}|H1[A-Za-z0-9_-]{22}|M1[A-Za-z0-9_-]{22})(~[^#&?\s/]*)?/.exec(String(hash || ''));
+  const had = groupsLoad().length > 0, again = prefGet(CARRY_KEY, '') === '1';
+  /* Friends go along with an invite until they have been carried once. */
+  const friends = had && !(inv && again), who = nameInLink(hash);
+  document.querySelectorAll('.ios-card').forEach(x => x.remove());
+  const w = document.createElement('div'), card = document.createElement('div');
+  w.className = 'sheet ask-sheet open-app-sheet ios-card';
+  card.className = 'sheet-card';
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.innerHTML = '<div class="oa-ic" aria-hidden="true">\u{1F4F2}</div><h2 class="ask-title"></h2>';
+  card.lastChild.textContent = inv && !inv[1].startsWith('M1') ? (who ? who + ' invited you' : 'You have a GirGir invite')
+    : inv ? 'Bring your friends over' : had ? 'Use GirGir on your Home Screen' : 'Put GirGir on your Home Screen';
+  if (inv || had) {
+    const what = inv ? (friends ? 'Copy the invite and friends' : 'Copy the invite') : again ? 'Copy my friends again' : 'Copy my friends';
+    let steps = moveSteps([['\u{1F4CB}', 'Tap Copy', 'The button below'], APPLE_OPEN, APPLE_KEY()]);
+    const copy = moveBtn(what, 'primary');
+    copy.id = 'btnCarry';
+    copy.onclick = async () => {
+      const text = [friends ? carryText() : '', inv ? location.origin + location.pathname + hash : ''].filter(Boolean).join('\n');
+      try { await navigator.clipboard.writeText(text); }
+      catch (e) { window.prompt('Copy this', text); }
+      if (friends) prefSet(CARRY_KEY, '1');
+      buzz(12);
+      w.classList.add('copied');
+      copy.textContent = '\u2713 Copied. Now open GirGir';
+      glog('move', 'copied for the Home Screen app');
+    };
+    const row = document.createElement('div');
+    row.className = 'help-foot';
+    row.append(copy);
+    const add = document.createElement('button');
+    add.className = 'oa-get';
+    add.textContent = 'Not on your Home Screen yet?';
+    add.onclick = () => { const all = moveSteps(APPLE_ADD.concat([APPLE_KEY()])); steps.replaceWith(all); steps = all; add.remove(); };
+    card.append(steps, row, add);
+  } else card.append(moveSteps(APPLE_ADD.concat([APPLE_OPEN])));
+  w.append(card);
+  ui.installBar.hidden = true;
+  document.body.append(w);
+}
+function inviteToHomeScreen(hash) {
+  if (!onAppleWeb() || isReplyCode(extractCode(hash) || '')) return false;
+  if (!houseInviteIn(hash) && !extractCode(hash)) return false;
+  appleDoor(hash);
+  return true;
+}
+
+/* Added to what this phone has: nothing here is replaced or lost. */
+function carryTake(text, quiet) {
+  const m = CARRY_RE.exec(String(text || ''));
+  if (!m) return false;
+  let o = null;
+  try { o = JSON.parse(new TextDecoder().decode(unb64u(m[1]))); } catch (e) {}
+  if (!o || !Array.isArray(o.groups)) { if (!quiet) pop('That did not work', 'Copy your friends again in Safari, then try once more.', 'err'); return true; }
+  const mine = groupsLoad(), had = mine.length;
+  for (const g of o.groups) {
+    if (g && /^[A-Za-z0-9_-]{22}$/.test(String(g.key)) && /^[a-z0-9]{8,16}$/.test(String(g.me)) && !mine.some(x => x.key === g.key)) mine.push(g);
+  }
+  if (!had && /^[a-z0-9]{12}$/.test(String(o.ftag))) prefSet(FRIEND_TAG_KEY, o.ftag);
+  if (!myName && o.name) setMyName(o.name);
+  if (o.dm && typeof o.dm === 'object') {
+    const dm = dmAll();
+    for (const k in o.dm) if (!dm[k] && mine.some(x => x.key === k)) dm[k] = o.dm[k];
+    dmSaveAll(dm);
+  }
+  if (Array.isArray(o.calls)) {
+    const l = callsLoad();
+    callsKeep(l.concat(o.calls.filter(e => e && e.key && !l.some(x => x.at === e.at && x.key === e.key))).sort((a, b) => b.at - a.at));
+  }
+  groupsKeep(mine);
+  if (ui.nameIn) ui.nameIn.value = myName;
+  show('setup');
+  updateHouseUi();
+  peopleRender();
+  const n = mine.length - had;
+  if (!quiet) pop('Welcome back' + (myName ? ', ' + myName : ''), n ? (n === 1 ? 'One contact is' : n + ' contacts are') + ' here now, and calls come here.' : 'Everything was already here.', 'ok');
+  glog('move', 'carried in from Safari: ' + n);
+  return true;
+}
+
 function takeFromUrl(href, stayed) {
   let hash = '';
   try { hash = new URL(href).hash; } catch (e) { return; }
   if (href === location.href && !stayed && openInAppOnAndroid(hash, () => takeFromUrl(href, true))) return;
+  if (href === location.href && !stayed && inviteToHomeScreen(hash)) return;
   if (houseInviteIn(hash)) {
     if (href === location.href) {
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
@@ -16118,6 +16486,88 @@ function wakeOk(t) { return typeof t === 'string' && t.length >= 20 && t.length 
 async function wakeTag(key) {
   return Array.from((await sha256('girgir-wake|' + key)).slice(0, 12), b => b.toString(16).padStart(2, '0')).join('');
 }
+/* ---------- Ringing the app on an iPhone's Home Screen (27 December) ----------
+   No Firebase there, but iOS 16.4 and later wake a web app added to the Home
+   Screen with Web Push. This gives the page the same window.girgirPush the
+   Android app has. The ring address is the push subscription as one word the
+   other phones and the Worker already accept: wp:<service>:<key>:<auth>:<id>
+   (a = Apple, f = Google, m = Mozilla; the Worker builds the real address
+   itself, so it can be sent nowhere else). cell/sw.js shows the
+   notification; the two share names, missed calls and the tapped
+   notification in the cache girgir-wake. Only when the Worker can do it
+   (GET /wakekey), and only for the installed web app. iOS plays one alert,
+   not a ringtone that goes on, and has no Answer key on the notification. */
+var WP_KEY = OWN_PREFIX + 'webpush', WP_HOSTS = { a: 'https://web.push.apple.com/', f: 'https://fcm.googleapis.com/fcm/send/', m: 'https://updates.push.services.mozilla.com/wpush/v2/' };
+async function wpStore(k, v) {
+  try {
+    const c = await caches.open('girgir-wake');
+    if (v !== undefined) { await c.put('/__wake/' + k, new Response(JSON.stringify(v))); return v; }
+    const r = await c.match('/__wake/' + k);
+    return r ? await r.json() : null;
+  } catch (e) { return null; }
+}
+function wpToken(sub) {
+  const j = sub.toJSON(), k = j.keys || {};
+  const s = Object.keys(WP_HOSTS).find(x => String(j.endpoint).startsWith(WP_HOSTS[x]));
+  const t = s ? 'wp:' + s + ':' + k.p256dh + ':' + k.auth + ':' + j.endpoint.slice(WP_HOSTS[s].length) : '';
+  return wakeOk(t) ? t : '';
+}
+async function webPushStart() {
+  if (window.GIRGIR_NATIVE || window.girgirPush || !isStandalone() || !RELAY_ENDPOINT || !('PushManager' in window) || !('Notification' in window) || !navigator.serviceWorker) return;
+  let had = {};
+  try { had = JSON.parse(prefGet(WP_KEY, '{}')) || {}; } catch (e) {}
+  let key = '';
+  try { key = String((await (await fetch(RELAY_ENDPOINT.replace(/\/+$/, '') + '/wakekey')).json()).key || ''); } catch (e) { /* offline, or not there yet */ }
+  key = key || String(had.key || '');
+  if (!/^[A-Za-z0-9_-]{87}$/.test(key)) return;
+  let token = had.key === key ? String(had.token || '') : '';
+  const subscribe = async () => {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && had.key !== key) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(key) });
+    const t = wpToken(sub);
+    glog('wake', t ? 'this app can ring' : 'no ring address');
+    if (!t) return;
+    had = { key, token: t };
+    prefSet(WP_KEY, JSON.stringify(had));
+    if (t !== token) { token = t; window.dispatchEvent(new CustomEvent('girgir:pushtoken')); }
+  };
+  const trySub = () => subscribe().catch(e => glog('wake', 'ringing not set up: ' + (e && e.message)));
+  const state = () => ({ default: 'prompt', granted: 'granted', denied: 'denied' }[Notification.permission] || 'denied');
+  window.girgirPush = {
+    web: true,
+    token: () => (state() === 'granted' ? token : ''),
+    state: async () => state(),
+    ask: async () => {
+      const r = await Notification.requestPermission();
+      if (r === 'granted') trySub();
+      return r === 'default' ? 'prompt' : r;
+    },
+    setFriends: list => { wpStore('names', Object.fromEntries(list.map(x => [x.tag, x.name]))); },
+    calls: async () => { const l = await wpStore('missed'); if (l && l.length) await wpStore('missed', []); return l || []; }
+  };
+  const look = async () => {
+    if (document.hidden) return;
+    /* What was tapped opens here; the rest has been seen by now. */
+    const tap = await wpStore('tap');
+    if (tap) { await wpStore('tap', null); window.dispatchEvent(new CustomEvent('girgir:push', { detail: Object.assign({}, tap, { opened: true }) })); }
+    try { (await (await navigator.serviceWorker.ready).getNotifications()).forEach(n => n.close()); } catch (e) {}
+    if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {});
+    callsFromApp();
+  };
+  navigator.serviceWorker.addEventListener('message', ev => {
+    const d = ev.data || {};
+    if (d.girgir === 'tap') look();
+    else if (d.girgir === 'push' && d.m) window.dispatchEvent(new CustomEvent('girgir:push', { detail: d.m }));
+  });
+  document.addEventListener('visibilitychange', look);
+  look();
+  if (state() === 'granted') trySub();
+  wakeSync();
+  ringStateCheck();
+}
+setTimeout(webPushStart, 300);
 var wakeSyncTimer = 0;
 const RING_ASK_KEY = OWN_PREFIX + 'ringask';
 function ringAskOnce(who) {
@@ -16126,9 +16576,9 @@ function ringAskOnce(who) {
   push.state().then(st => {
     if (st !== 'prompt') { prefSet(RING_ASK_KEY, st); return; }
     prefSet(RING_ASK_KEY, 'asked');
-    timedCard('Let ' + who + ' ring you?', 'When GirGir is closed, a call rings your phone like a normal call. Android asks next.',
+    timedCard('Let ' + who + ' ring you?', push.web ? 'When GirGir is closed, a call shows as a notification. Tap it to answer.' : 'When GirGir is closed, a call rings your phone like a normal call. Android asks next.',
       [{ label: 'Allow', value: 'yes', primary: true }, { label: 'Not now', value: 'no' }], 10000, 'no', true)
-      .then(v => { if (v === 'yes') push.ask().then(r => glog('call', 'ringing ' + r)); });
+      .then(v => { if (v === 'yes') push.ask().then(r => { glog('call', 'ringing ' + r); ringStateCheck(); }); });
   }, () => {});
 } /* var: groupsKeep may call wakeSync before this line runs */
 function wakeSync() {
@@ -16551,6 +17001,8 @@ function houseStop(sayBye) {
 /* A household invite in a link or a pasted message: its key, or ''. */
 function houseInviteIn(text) {
   let t = String(text || '');
+  const cr = CARRY_RE.exec(t);
+  if (cr) return 'carry' + cr[1].slice(-24);
   try { t = decodeURIComponent(t); } catch (e) { /* keep as is */ }
   const m = HOUSE_RE.exec(t);
   if (m) return m[0].slice(HOUSE_TAG.length);
@@ -16562,6 +17014,16 @@ function houseInviteIn(text) {
 function takeHouseInvite(text) {
   const key = houseInviteIn(text);
   if (!key) return false;
+  if (key.startsWith('carry')) {
+    if (channelUp || pc || house) toast('End this call first, then paste again', 5000);
+    else {
+      const rest = String(text).replace(CARRY_RE, ''), more = houseInviteIn(rest), code = extractCode(rest);
+      carryTake(text, !!(more || code));
+      if (more) takeHouseInvite(rest);
+      else if (code) joinChannel(code, nameInLink(rest));
+    }
+    return true;
+  }
   if (key.length === 24 && key.startsWith('M1')) {
     if (channelUp || pc) { toast('End this call first, then open the code again', 5000); return true; }
     show('setup');
@@ -16725,18 +17187,54 @@ async function friendInviteAsk(key, from) {
    (waiting for them), and its invite sent. */
 async function friendInvite() {
   if (channelUp || pc || house) { toast('End this call first', 2500); return; }
+  const open = friendsLoad().find(x => !x.sent && x.qr && !houseOthers(x).length);
+  if (open) { friendInviteCard(open.key); return; }
   const g = friendRecord(b64u(crypto.getRandomValues(new Uint8Array(16))), '', '');
   g.usedAt = Date.now();
+  g.qr = 1;
   friendSave(g);
   updateHouseUi();
-  friendInviteSend(g);
+  friendInviteCard(g.key);
+}
+/* The invite as a card (27 December: it went straight to the phone's share
+   menu, so two phones side by side had nothing to scan). An invite shown but
+   never sent is used again for the next friend, so none pile up. */
+function friendInviteCard(key) {
+  const g = ringByKey(key);
+  if (!g) return;
+  const card = plainSheet('friendQrSheet', 'Add a friend'), w = card.parentNode;
+  w.dataset.key = key;
+  card.innerHTML = '<div class="sheet-head"><h2>Add a friend</h2><button class="icon-btn" aria-label="Close">&times;</button></div>' +
+    '<div class="fq-qr"><canvas aria-label="Your invite as a QR code"></canvas></div>' +
+    '<p class="fq-hint"><b>Together?</b> They scan this with their camera.<br><b>Apart?</b> Send it.</p>' +
+    '<button class="btn primary" id="btnFqSend">Send invite</button>' +
+    '<div class="fq-row"><button class="btn" id="btnFqCopy">Copy link</button><button class="btn" id="btnFqScan">Scan theirs</button></div>';
+  card.querySelector('.icon-btn').onclick = () => { w.hidden = true; };
+  try { drawQR(houseLink(key) + '&f=1', card.querySelector('canvas')); } catch (e) { card.querySelector('.fq-qr').hidden = true; }
+  $('btnFqSend').onclick = () => friendInviteSend(g);
+  $('btnFqCopy').onclick = async () => {
+    friendInviteSent(key);
+    try { await navigator.clipboard.writeText(houseLink(key) + '&f=1'); $('btnFqCopy').textContent = '\u2713 Copied'; }
+    catch (e) { window.prompt('Copy this invite', houseLink(key) + '&f=1'); }
+  };
+  $('btnFqScan').onclick = () => { w.hidden = true; joinChannel().then(() => startScanCam(joinWith)).catch(oops('Could not open the camera')); };
+}
+function friendInviteSent(key) {
+  const list = groupsLoad(), g = list.find(x => x.key === key);
+  if (g && !g.sent) { g.sent = 1; groupsKeep(list); }
+}
+/* They opened it: the code has done its job. */
+function friendInviteDone(key) {
+  const w = $('friendQrSheet');
+  if (w && !w.hidden && w.dataset.key === key) { w.hidden = true; buzz(20); }
 }
 async function friendInviteSend(g) {
   const url = houseLink(g.key) + '&f=1';
   const text = 'GirGir: be my friend. Open it and we can call each other any time.';
   if (navigator.share) {
-    try { await navigator.share({ title: 'GirGir', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.share({ title: 'GirGir', text, url }); friendInviteSent(g.key); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
+  friendInviteSent(g.key);
   try { await navigator.clipboard.writeText(text + '\n' + url); pop('Link copied', 'Paste it into WhatsApp or any chat and send it.', 'ok'); }
   catch (e) { window.prompt('Copy this invite', url); }
 }
@@ -16819,6 +17317,7 @@ function lineSync() {
     /* In the app, off screen, Firebase does the ringing: no connections. */
     const away = document.hidden && !!window.GIRGIR_NATIVE;
     const want = new Set();
+    if (onAppleWeb()) return;
     groupsLoad().filter(g => g.via !== 'wifi').sort((a, b) => (b.usedAt || 0) - (a.usedAt || 0))
       .forEach((g, i) => { if ((!away && i < LINES_MAX) || (lines[g.key] && lines[g.key].hold > Date.now())) want.add(g.key); });
     Object.keys(lines).forEach(k => { if (!want.has(k)) lineClose(lines[k]); });
@@ -16854,9 +17353,14 @@ function lineConnect(l) {
     if (!q.length) lineSend(l.key, 'hi');
     q.forEach(a => linePut(l, a[0], a[1]));
     clearInterval(l.ping);
-    l.ping = setInterval(() => { try { ws.send('ping'); } catch (e) {} }, 45000);
+    l.heard = Date.now();
+    l.ping = setInterval(() => lineProbe(l), 45000);
   };
-  ws.onmessage = ev => { if (l.ws === ws && typeof ev.data === 'string' && ev.data !== 'pong') lineNote(l, ev.data); };
+  ws.onmessage = ev => {
+    if (l.ws !== ws) return;
+    l.heard = Date.now();
+    if (typeof ev.data === 'string' && ev.data !== 'pong') lineNote(l, ev.data);
+  };
   ws.onclose = () => {
     if (l.ws !== ws) return;
     l.open = false;
@@ -16865,6 +17369,29 @@ function lineConnect(l) {
   };
   ws.onerror = () => {};
 }
+/* Is the other end still there? iOS cuts the connections of a page that was
+   off screen without telling it: they look open and carry nothing, so calls
+   were missed until GirGir was closed and opened again. No answer in 2.5 s =
+   connect again; the room then hands over what came meanwhile. */
+function lineProbe(l) {
+  const ws = l.ws, asked = Date.now();
+  if (l.closed || !ws || !l.keys) return;
+  if (ws.readyState > 1) { l.tries = 0; lineConnect(l); return; }
+  if (ws.readyState !== 1) return;
+  try { ws.send('ping'); } catch (e) {}
+  setTimeout(() => {
+    if (l.closed || l.ws !== ws || l.heard >= asked) return;
+    glog('line', 'no answer, connecting again');
+    l.open = false;
+    clearInterval(l.ping);
+    ws.onclose = ws.onmessage = null;
+    try { ws.close(); } catch (e) {}
+    l.tries = 0;
+    lineConnect(l);
+  }, 2500);
+}
+function lineBack() { if (!document.hidden) Object.values(lines).forEach(lineProbe); }
+window.addEventListener('pageshow', ev => { if (ev.persisted) lineBack(); });
 function lineClose(l) {
   if (lines[l.key] === l) delete lines[l.key];
   l.closed = true;
@@ -16909,6 +17436,7 @@ function lineLearn(key, mid, n) {
   if (JSON.stringify([g.members, g.wakes, g.peer, g.peerTag, g.dm]) === was) return;
   if (mine) houseSave(mine); else groupsKeep(list);
   glog('line', 'learnt ' + (wakeOk(n.wk) ? 'ring address' : 'card'));
+  if (isNew && g.kind === 'friend') friendInviteDone(key);
   if (isNew && g.kind === 'friend') toast('\u{1F91D} ' + (name || 'Your friend') + ' is in your contacts', 3000);
 }
 async function lineNote(l, raw) {
@@ -16949,7 +17477,7 @@ function lineInCall(key) {
   return l ? Object.keys(l.calls).filter(id => Date.now() - l.calls[id] < LINE_CALL_MS).length : 0;
 }
 setInterval(() => { if (!document.hidden) { Object.keys(lines).forEach(k => { if (lines[k].open) lineSend(k, 'card'); }); peopleRender(); } }, 4 * 60000);
-document.addEventListener('visibilitychange', () => { lineSync(); peopleRender(); });
+document.addEventListener('visibilitychange', () => { lineSync(); lineBack(); peopleRender(); });
 window.addEventListener('online', () => Object.values(lines).forEach(l => { if (!l.open && l.keys) { l.tries = 0; lineConnect(l); } }));
 window.addEventListener('girgir:pushtoken', () => Object.keys(lines).forEach(k => lineSend(k, 'card')));
 setTimeout(lineSync, 1200);
@@ -17262,7 +17790,7 @@ document.addEventListener('girgir:channel', ev => {
    One full screen (#phone) over the call screen, in the person's colour, with
    the keys any phone has. Everything else (Morse, music, games, effects, the
    talk bar) is the call screen underneath, one key away (More) and back again
-   ("Back to call", the Call mode, Android's Back). Group and invite calls use
+   (a tap on the bar's phone key, the Call mode, Android's Back). Group and invite calls use
    it too. Cards, the text thread and Share open above it. */
 var phone = null;   // {st: out|in|talk|end, key, min, since, line, note, t}
 var phoneToneT = 0, phoneTickT = 0;
@@ -17339,7 +17867,7 @@ function phoneClose() {
   clearInterval(phoneTickT);
   phoneTone(false);
   if ($('phone')) $('phone').hidden = true;
-  if ($('phoneBack')) $('phoneBack').hidden = true;
+  paintEnd();
 }
 function phoneMin(on) {
   if (!phone || (phone.st !== 'talk' && phone.st !== 'out')) return false;
@@ -17422,16 +17950,9 @@ function phonePaint() {
   const un = g && fr ? dmUnread(g.key) : 0;
   $('phText').dataset.n = un ? (un > 9 ? '9+' : String(un)) : '';
   w.hidden = p.min;
-  /* The way back from the tools. */
-  let bk = $('phoneBack');
-  if (!bk && $('cleanDeck')) {
-    bk = document.createElement('button');
-    bk.id = 'phoneBack';
-    bk.className = 'phone-back';
-    bk.onclick = () => { buzz(8); if (ui.views.live.classList.contains('morse-on')) setCleanMode('call'); phoneMin(false); };
-    $('cleanDeck').prepend(bk);
-  }
-  if (bk) { bk.hidden = !p.min; const t = '\u2039 Back to call \u00b7 ' + line; if (bk.textContent !== t) bk.textContent = t; }
+  /* The way back from the tools is the call bar's first key. */
+  p.on = linked;
+  paintEnd();
 }
 /* The caller hears it ring: a soft double tone every four seconds. */
 function phoneTone(on) {
@@ -18023,7 +18544,7 @@ function dmFromCall(m) {
    phone was off or without wake-ups). */
 async function dmSweep(now) {
   dmExpire();
-  if (!dmAway() || !HOUSE_URL || document.hidden) return;
+  if (!dmAway() || !HOUSE_URL || document.hidden || onAppleWeb()) return;
   if (!now && Date.now() - dmSweptAt < DM_SWEEP_MS) return;
   dmSweptAt = Date.now();
   const list = friendsLoad().filter(g => g.dm === 1 && houseOthers(g).length);
@@ -18551,7 +19072,7 @@ dmInit();
    Nothing about a call, and nothing of this phone's own (ring address,
    updates, the log) travels. */
 var MOVE_RE = /(?<![A-Za-z0-9_-])M1[A-Za-z0-9_-]{22}(?![A-Za-z0-9_-])/;
-var MOVE_SKIP = /^girgir(-(push-token|push-hand|log|update-[a-z-]+|installed|v|app|links-[a-z-]+|bubble-asked|native-voice|beta|last)|5g-(installed|wifi-ok|ringask|last))$/;
+var MOVE_SKIP = /^girgir(-(push-token|push-hand|log|update-[a-z-]+|installed|v|app|links-[a-z-]+|bubble-asked|native-voice|beta|last)|5g-(installed|wifi-ok|ringask|last|autoup|carry|webpush))$/;
 var MOVE_PART = 9000;
 var BACKUP_IT = 310000;
 var moveS = null;
@@ -19393,7 +19914,11 @@ function peopleRender() {
     /* Without Android's permission a closed GirGir cannot ring. */
     const b = mk('button', 'pl-ask');
     b.append(mk('span', 'pl-ask-ic', '\u{1F515}'), mk('b', null, 'Calls can\u2019t ring this phone'), mk('em', null, 'Turn on'));
-    b.onclick = () => (ask === 'prompt' ? window.girgirPush.ask() : window.girgirPush.settings('app')).then(() => ringStateCheck(), () => toast('Allow notifications for GirGir in Android settings', 4000));
+    b.onclick = () => {
+      const push = window.girgirPush;
+      if (ask !== 'prompt' && push.web) { toast('Turn on GirGir in the phone\u2019s Settings, under Notifications', 5000); return; }
+      (ask === 'prompt' ? push.ask() : push.settings('app')).then(() => ringStateCheck(), () => toast('Allow notifications for GirGir in Android settings', 4000));
+    };
     list.append(b);
   }
   if (msgs) data.forEach(d => {
@@ -19485,7 +20010,7 @@ function personCard(key) {
     row.append(b);
   };
   const waiting = fr && !houseOthers(g).length;
-  if (waiting) act('share', 'Send invite', 'go', () => friendInviteSend(g));
+  if (waiting) act('share', 'Invite', 'go', () => friendInviteCard(key));
   else act('call', fr ? 'Call' : 'Ring all', 'go', () => callFriend(key));
   if (!fr) act('plus', 'Join', '', () => groupUse(key));
   if (!waiting) act('text', 'Text', '', () => ringPick(key, 'text'));
@@ -20062,7 +20587,7 @@ document.querySelectorAll('.mode').forEach(b =>
 updateDial();
 setMicGain(micGain);
 updateVoiceBtn();
-checkVersion();
+autoUpLook(true);
 watchWorkerUpdates();
 loadName();
 initInstall();
@@ -20116,6 +20641,7 @@ takeFromUrl(location.href);
     try { history.replaceState(null, '', location.pathname); } catch (e) {}
     if ($('homeBar') && !ui.views.setup.hidden) { homeSet(home); return; }
   }
+  if (onAppleWeb()) { if (!ui.views.setup.hidden && !document.querySelector('.ios-card')) appleDoor(''); return; }
   const h = houseLoad();
   if (!h || channelUp || pc || ui.views.setup.hidden) return;
   if (!forced && Date.now() - (h.pausedAt || 0) < HOUSE_PAUSE_MS) return;
