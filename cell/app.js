@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 60;
+const APP_VERSION = 61;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -5123,17 +5123,39 @@ async function capBitrate() {
 function addressesIn(p) {
   return p.iceGatheringState === 'complete' && /a=candidate:/.test((p.localDescription || {}).sdp || '');
 }
-function gatheringDone(timeout = GATHER_MS) {
-  /* Held here: Cancel can drop the connection while this waits. */
-  const conn = pc;
+/* Enough to link with: one unanswered server or network must not hold up a
+   call, which it did for the whole GATHER_MS each time (measured: the
+   addresses were there after 0.2 s, the offer left after 5). With a relay on
+   offer its address has to be in, as that is the way through strict networks. */
+const GATHER_QUIET_MS = 450;
+function addressesEnough(p) {
+  const sdp = (p.localDescription || {}).sdp || '';
+  const relay = ((p.getConfiguration && p.getConfiguration().iceServers) || []).some(v => /turns?:/.test([].concat(v.urls || []).join(' ')));
+  return relay ? / typ relay/.test(sdp) : / typ srflx/.test(sdp);
+}
+function gatherWait(conn, timeout) {
   if (!conn || addressesIn(conn)) return Promise.resolve();
   return new Promise(resolve => {
-    const done = () => { clearTimeout(t); conn.removeEventListener('icegatheringstatechange', check); resolve(); };
-    const check = () => { if (addressesIn(conn)) done(); };
+    let quiet = 0;
+    const done = () => {
+      clearTimeout(t); clearTimeout(quiet);
+      conn.removeEventListener('icegatheringstatechange', check);
+      conn.removeEventListener('icecandidate', check);
+      resolve();
+    };
+    const check = () => {
+      if (addressesIn(conn)) { done(); return; }
+      clearTimeout(quiet);
+      if (addressesEnough(conn)) quiet = setTimeout(done, GATHER_QUIET_MS);
+    };
     const t = setTimeout(done, timeout);
     conn.addEventListener('icegatheringstatechange', check);
+    conn.addEventListener('icecandidate', check);
+    check();
   });
 }
+/* Held here: Cancel can drop the connection while this waits. */
+function gatheringDone(timeout = GATHER_MS) { return gatherWait(pc, timeout); }
 
 /* ---------------- one-link pairing ---------------- */
 
@@ -6803,15 +6825,7 @@ function syncExtrasOutput() {
 
 /* ----- links to the extra phones ----- */
 
-function gathered(p, timeout = GATHER_MS) {
-  if (addressesIn(p)) return Promise.resolve();
-  return new Promise(resolve => {
-    const finish = () => { clearTimeout(t); p.removeEventListener('icegatheringstatechange', check); resolve(); };
-    const check = () => { if (addressesIn(p)) finish(); };
-    const t = setTimeout(finish, timeout);
-    p.addEventListener('icegatheringstatechange', check);
-  });
-}
+function gathered(p, timeout = GATHER_MS) { return gatherWait(p, timeout); }
 
 function opusOnly(p, twice) {
   try {
@@ -7043,6 +7057,8 @@ function removeExtra(x) {
 
 function extraJoined(x) {
   x.joined = true;
+  /* Who this call has linked with, known at once (callTalk is up to 2 s late). */
+  if (house && x.member) (house.met = house.met || {})[x.member] = true;
   x.lastHeard = Date.now();
   if (adding === x) finishAdd();
   extraBitrate(x);
@@ -16156,7 +16172,7 @@ async function houseNote(raw) {
     if (x) dropExtra(x, 'left');
     /* A phone call between two: one hangs up, it is over for both. The voice
        link often closes a moment before this note comes, so x may be gone. */
-    if (same && h.kind === 'friend' && phoneRung === h.key && callTalk) hangUp();
+    if (same && h.kind === 'friend' && phoneRung === h.key && (callTalk || (hs.met && hs.met[from]))) hangUp();
   }
 }
 
@@ -17182,7 +17198,7 @@ function phoneSet(st, key, line, note) {
   const old = phone;
   phoneEl();
   if (old) clearTimeout(old.t);
-  phone = { st, key: key || '', line: line || '', note: note || '', min: false, since: st === 'talk' && old && old.st === 'talk' && old.key === (key || '') ? old.since : 0, was: false, sig: '' };
+  phone = { st, key: key || '', line: line || '', note: note || '', min: false, pn: (old && old.key === (key || '') && old.pn) || '', since: st === 'talk' && old && old.st === 'talk' && old.key === (key || '') ? old.since : 0, was: false, sig: '' };
   if (st === 'end') { const me = phone; me.t = setTimeout(() => { if (phone === me) phoneClose(); }, 15000); }
   clearInterval(phoneTickT);
   phoneTickT = setInterval(phonePaint, 400);
@@ -17212,7 +17228,9 @@ function phonePaint() {
   const w = phoneEl(), p = phone, g = p.key ? ringByKey(p.key) : null, fr = !g || g.kind === 'friend';
   /* A link that just broke says so at once, not when it is given up. */
   const linked = !!((primaryUp() && pc.connectionState === 'connected') || joinedExtras().some(x => x.pc.connectionState === 'connected'));
-  const name = g ? ringName(g) : (peerName || 'Your call');
+  /* An invite call has no saved name: keep the one heard, the end screen needs it. */
+  if (peerName) p.pn = peerName;
+  const name = g ? ringName(g) : (peerName || p.pn || 'Your call');
   if (p.st === 'talk' && linked && !p.since) p.since = Date.now();
   if (p.st === 'talk' && linked) p.was = true;
   /* Faces: the person, or everyone linked in a group. */

@@ -3291,7 +3291,7 @@ body:has(#viewLive.clean:not([hidden])) .callbar, body:has(#viewLive.clean:not([
   #viewLive.clean .clean-deck { grid-column: 2; grid-row: 1 / -1; align-self: center; gap: 8px; padding-top: 0; }
   
 }
-@media (orientation: portrait) and (min-width: 600px) {
+@media (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) {
   #viewLive.clean.view.live:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 24px; }
   #viewLive.clean .people-box { grid-column: 1 / -1; grid-row: 1; justify-self: center; width: min(100%, 560px); }
   #viewLive.clean .stage { grid-column: 1; grid-row: 2; }
@@ -4629,8 +4629,8 @@ body.lefty #cdSwipe { right: auto; left: 0; transform-origin: 12% 100%; }
 }
 .bar-pick .bp-all svg { width: 18px; height: 18px; }
 
-@media (orientation: portrait) and (min-width: 600px) { #viewLive.clean.view.live:not([hidden]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-@media (max-width: 379px), (max-height: 700px), (orientation: portrait) and (min-width: 600px) and (max-width: 900px) {
+@media (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) { #viewLive.clean.view.live:not([hidden]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 379px), (max-height: 700px), (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) and (max-width: 900px) {
   .cd-bar { --frame-inset: 9px; padding-block: 8px; }
   .cb2 { width: 44px; height: 44px; } .cb2.end { width: 52px; height: 52px; }
   .cd-nav { width: 72px; height: 72px; } .cd-talk { width: 66px; height: 72px; gap: 6px; }
@@ -4793,3 +4793,14 @@ body.saver .cd-talk.live::before { animation: none; }
 .music-pad.short[data-kind="clap"] i > b { --s: clamp(16px, min(6.4cqw, 46cqh), 40px); }
 .music-pad.short[data-kind="clap"] .pd-x { display: none; }
 @media (prefers-reduced-motion: reduce) { .music-pad i.hit *, .music-pad .tp-puff, .mp-mallet, .cr * { animation: none !important; } .mp-mallet { opacity: 0; } }
+
+/* ---- An iPad, upright or on its side ----
+   The call screen is one column in the middle, like a phone, not stretched:
+   the bar's keys stay within reach of a thumb. An open foldable (nearly
+   square) keeps its two columns. */
+@media (min-width: 600px) and (max-aspect-ratio: 4/5), (orientation: landscape) and (min-width: 900px) and (min-height: 561px) {
+  #viewLive.clean.view.live:not([hidden]) { padding-inline: calc((100vw - 640px) / 2); }
+  #viewLive.clean .music-pad { max-height: 420px; }
+  #viewHelp { padding-inline: calc((100vw - 640px) / 2); }
+  #viewSetup .mswitch .msw { box-sizing: border-box; justify-content: center; padding-block: 6px; }
+}
