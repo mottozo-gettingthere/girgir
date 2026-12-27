@@ -159,8 +159,8 @@ flowchart LR
 
 - Every release is signed with the same key (kept in GitHub's secrets), so each
   one installs over the last.
-- The Worker is deployed separately (from a session with its limited token),
-  not by a merge.
+- A merge that changes `turn-worker/` also updates the Worker, through GitHub
+  with its own limited token. The run turns red if it could not.
 
 ---
 

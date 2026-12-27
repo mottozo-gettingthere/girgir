@@ -1,0 +1,93 @@
+// Two pretend phones in Chrome that really link and talk (npm run phones).
+// No server and no internet: a stand-in local network carries the notes.
+//
+// For a test of your own, import { phones } and use the two pages:
+//   const { ann, bob, link, close } = await phones();
+//   await link(); await ann.in("setVoice('batman')"); await close();
+// page.in(code) runs code inside the page's own closure.
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+import { serve } from './serve.mjs';
+
+function chromium() {
+  for (const name of ['playwright', 'playwright-core']) {
+    try { return createRequire(import.meta.url)(name).chromium; } catch (e) {}
+    try { return createRequire('/')(name).chromium; } catch (e) {}
+  }
+  console.error('Playwright is missing. On a Mac: npm install --no-save playwright@1.49.1 && npx playwright install chromium');
+  process.exit(2);
+}
+
+export async function phones({ width = 412, height = 800, page: path = '/cell/index.html' } = {}) {
+  const site = await serve();
+  const browser = await chromium().launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+  const all = [], errors = [];
+  const open = async name => {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, serviceWorkers: 'block', permissions: ['microphone'] });
+    const page = await context.newPage();
+    page.on('pageerror', e => errors.push(name + ': ' + e.message));
+    await page.exposeBinding('__lanSend', async (_, data) => {
+      for (const p of all) if (p !== page) await p.evaluate(d => document.dispatchEvent(new CustomEvent('girgir:lan', { detail: d })), { data, from: name }).catch(() => {});
+    });
+    await page.addInitScript(who => {
+      window.GIRGIR_ENDPOINT = 'http://localhost:9';
+      window.girgirLan = { start: async () => true, stop: async () => {}, send: async d => window.__lanSend(d) };
+      if (!localStorage.getItem('girgir-name')) localStorage.setItem('girgir-name', who);
+      localStorage.setItem('girgir-tour', 'done');
+    }, name);
+    await page.route(u => /\/app\.js$/.test(u.pathname), async route => {
+      const r = await route.fetch(), body = await r.text(), end = body.lastIndexOf('})();');
+      await route.fulfill({ response: r, body: body.slice(0, end) + 'window.__t = s => eval(s);\n' + body.slice(end) });
+    });
+    page.in = code => page.evaluate(s => window.__t(s), code);
+    all.push(page);
+    await page.goto(site.url + path);
+    await page.waitForFunction(() => window.__t);
+    return page;
+  };
+  const ann = await open('Ann'), bob = await open('Bob');
+  const link = async (name = 'Home') => {
+    const key = await ann.in('b64u(crypto.getRandomValues(new Uint8Array(16)))');
+    for (const p of [ann, bob]) await p.in(`houseSave(newHouseRecord(${JSON.stringify(key)}, ${JSON.stringify(name)})); updateHouseUi(); houseStart(); 0`);
+    for (const p of [ann, bob]) await p.waitForFunction(() => window.__t('joinedExtras().length') > 0, null, { timeout: 40000 });
+  };
+  return { ann, bob, link, errors, url: site.url, close: async () => { await browser.close(); site.close(); } };
+}
+
+/* Sound that reached this phone so far. */
+export const heard = page => page.in(`Promise.all([...extras.values()].filter(x => x.pc).map(x => x.pc.getStats()))
+  .then(all => all.flatMap(s => [...s.values()]).filter(r => r.type === 'inbound-rtp' && r.kind === 'audio')
+  .reduce((n, r) => n + (r.totalAudioEnergy || 0), 0))`);
+export const sideways = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+
+async function smoke() {
+  let bad = 0;
+  const say = (good, t) => { if (!good) bad++; console.log((good ? '  ok   ' : '  FAIL ') + t); };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const t = await phones();
+  try {
+    say(await sideways(t.ann) <= 0, 'the start screen fits');
+    const t0 = Date.now();
+    await t.link();
+    say(true, `Ann and Bob link (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+    await wait(1500);
+    const quiet0 = await heard(t.bob); await wait(1500);
+    const quiet = await heard(t.bob) - quiet0;
+    await t.ann.in('talkDown(); 0'); await wait(3000);
+    const loud = await heard(t.bob) - quiet0 - quiet;
+    await t.ann.in('talkRelease(); 0');
+    say(loud > 1e-4 && loud > quiet * 5, `Bob hears Ann talk, and nothing before (${loud.toExponential(1)} / ${quiet.toExponential(1)})`);
+    for (const [w, h] of [[412, 800], [360, 690], [320, 568]]) {
+      await t.ann.setViewportSize({ width: w, height: h }); await wait(400);
+      const over = await sideways(t.ann);
+      say(over <= 0, `the call screen fits ${w} x ${h}` + (over > 0 ? ` (${over} px too wide)` : ''));
+    }
+    await t.ann.in('hangUp(); 0'); await wait(1500);
+    say(await t.ann.in('!channelUp'), 'the call ends');
+  } catch (e) { say(false, e.message.split('\n')[0]); }
+  say(!t.errors.length, 'no errors in the pages' + (t.errors.length ? ': ' + t.errors.slice(0, 3).join(' | ') : ''));
+  await t.close();
+  console.log(bad ? `\n${bad} to fix` : '\nAll good');
+  process.exit(bad ? 1 : 0);
+}
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await smoke();
