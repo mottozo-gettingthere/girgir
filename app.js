@@ -2436,7 +2436,8 @@ paintLefty();
    up: the arc. A tap toggles the arc. "Follow what I do" (Settings, on by
    default) lets messages, games and notes move the screen by themselves. */
 var CMODES = [
-  { id: 'interp', tab: 'interp', c: '#9be15d', label: 'INTERP', name: 'Interpreter', rank: 3 },
+  /* The interpreter is out until it comes back through Jisr (owner, 27 December). Its pane stays hidden:
+     { id: 'interp', tab: 'interp', c: '#9be15d', label: 'INTERP', name: 'Interpreter', rank: 3 } */
   { id: 'chat', tab: 'chat', c: '#6aa8ff', label: 'TEXT', name: 'Text', rank: 2 },
   { id: 'call', tab: 'voice', c: '#3ddcc4', label: 'CALL', name: 'Call', rank: 0 },
   { id: 'games', tab: 'games', c: '#ff5fa2', label: 'GAMES', name: 'Games', rank: 1 },

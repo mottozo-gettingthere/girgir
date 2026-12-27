@@ -64,6 +64,11 @@
       <div id="huddleBox" hidden></div>
       <!-- The last 1-on-1 call, to rejoin on the same link for a day. -->
       <div class="groups lastcall-box" id="lastCallBox" hidden></div>
+      <div class="hm-head">
+        <h2 id="homeTitle">Calls</h2>
+        <button class="hm-b add" id="btnAddPeople" aria-label="Add people"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 20a6.5 6.5 0 0 1 11-4.7M18 13v7M14.5 16.5h7"/></svg></button>
+        <button class="hm-b" id="btnMorePlus" aria-label="More: how to, Morse, new phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><circle cx="16.8" cy="16.8" r="3.3"/></svg><span>How to and more</span></button>
+      </div>
       <div class="start-lists" id="startLists">
       <!-- Contacts: friends and groups (peopleRender). -->
       <div class="people" id="people" hidden></div>
@@ -90,23 +95,14 @@
         <button class="icon-btn backup-close" aria-label="Girgir is installed" title="It is installed" hidden>&times;</button>
       </div>
 
-      <nav class="tools" aria-label="More">
-        <button class="tool" id="btnCalls" aria-label="Calls">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5h3l1.6 4.4-2.1 1.4a10.5 10.5 0 0 0 5.6 5.6l1.4-2.1 4.4 1.6v3a2 2 0 0 1-2.2 2A15.6 15.6 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg>
-          <span>Calls</span>
-        </button>
-        <button class="tool add" id="btnAddPeople">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 20a6.5 6.5 0 0 1 11-4.7M18 13v7M14.5 16.5h7"/></svg>
-          <span>Add</span>
-        </button>
-        <button class="tool" id="btnStartSettings" aria-label="Settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg>
-          <span>Settings</span>
-        </button>
-        <button class="tool" id="btnMorePlus">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><circle cx="16.8" cy="16.8" r="3.3"/></svg>
-          <span>More</span>
-        </button>
+      <!-- The pill bar (owner, 27 December): Calls, Messages and Groups are
+           pages of the list above (homeSet); Settings opens its sheet. -->
+      <nav class="hm-bar" id="homeBar" aria-label="Main pages">
+        <i class="hm-on" aria-hidden="true"></i>
+        <button class="hm-k" id="btnCalls" data-home="calls" aria-label="Calls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5h3l1.6 4.4-2.1 1.4a10.5 10.5 0 0 0 5.6 5.6l1.4-2.1 4.4 1.6v3a2 2 0 0 1-2.2 2A15.6 15.6 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg><span>Calls</span></button>
+        <button class="hm-k" id="btnHomeMsgs" data-home="msgs" aria-label="Messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10.5H11l-4.5 3.5V16H4z"/></svg><span>Messages</span></button>
+        <button class="hm-k" id="btnHomeGroups" data-home="groups" aria-label="Groups"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19a6 6 0 0 1 12 0M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14a6 6 0 0 1 3.5 5"/></svg><span>Groups</span></button>
+        <button class="hm-k" id="btnStartSettings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg><span>Settings</span></button>
       </nav>
       <!-- How to and Morse are in More; these keep their code. -->
       <div hidden>

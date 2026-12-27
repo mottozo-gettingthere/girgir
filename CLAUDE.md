@@ -521,6 +521,22 @@ Rules between them:
   - **Test trap:** Chrome's fake microphone beeps by itself, so a "silent
     singer" test needs `--use-file-for-fake-audio-capture=<silent.wav>`, and
     a run where the beat should leak in to prove the test can hear it.
+- **The main page's pill bar (owner, 27 December; Internet page; not released;
+  tested in Chrome only).** `#homeBar` (`.hm-*`): Calls · Messages · Groups ·
+  Settings, in place of the tools row. One list, three pages (`homeTab`,
+  `homeSet`, `homePaint`, all drawn by `peopleRender`): Calls = friends, then
+  Recent (`callsRow`, shared with the Calls sheet, "See all"); Messages = a
+  row a friend, newest first, opening `dmOpen`; Groups = cards and + New
+  group. Settings opens its sheet and the pill rests on it. Add and More are
+  round keys beside the page's title. Badges: red missed calls (cleared by
+  tapping Calls), blue new texts. Back goes to Calls first. The No internet
+  page keeps its own row. Notices sit above the bar (`homeLift`, `--hm-top`), so
+  it never moves under a thumb.
+- **The call bar's next look: `prototypes/bar/`** (playground, not built):
+  the owner likes Bold colour + Hand of cards and Light line + Reel. Rules
+  from the owner: bottom keys never change job except the middle one; Talk
+  always talks (a swipe on it moves between Call, Text and Morse); Morse is
+  keyed on its own key. The interpreter is out of `CMODES`, waiting for Jisr.
 - **Pulse as a gadget: scrapped** by the owner (the Pocket / Wheel / Board
   prototypes). Instead the call bar became part of Pulse (0.99 / 0.46,
   below): keep the current look and build on it.

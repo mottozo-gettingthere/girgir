@@ -306,6 +306,8 @@ function goBack() {
   if (ui.morseSheet && !ui.morseSheet.hidden) { ui.btnMorseClose.click(); return true; }
   const v = Object.keys(ui.views).find(k => !ui.views[k].hidden) || 'setup';
   if (v === 'help') { show(helpReturn); return true; }
+  /* On the main page, Back goes to Calls first. */
+  if (v === 'setup' && homeTab !== 'calls') { homeSet('calls'); return true; }
   if (v === 'drill') { closeDrill(); return true; }
   if (v === 'code') { ui.cancel1.click(); return true; }
   if (v === 'scan') { ui.cancel2.click(); return true; }
@@ -2636,7 +2638,8 @@ paintLefty();
    up: the arc. A tap toggles the arc. "Follow what I do" (Settings, on by
    default) lets messages, games and notes move the screen by themselves. */
 var CMODES = [
-  { id: 'interp', tab: 'interp', c: '#9be15d', label: 'INTERP', name: 'Interpreter', rank: 3 },
+  /* The interpreter is out until it comes back through Jisr (owner, 27 December). Its pane stays hidden:
+     { id: 'interp', tab: 'interp', c: '#9be15d', label: 'INTERP', name: 'Interpreter', rank: 3 } */
   { id: 'chat', tab: 'chat', c: '#6aa8ff', label: 'TEXT', name: 'Text', rank: 2 },
   { id: 'call', tab: 'voice', c: '#3ddcc4', label: 'CALL', name: 'Call', rank: 0 },
   { id: 'games', tab: 'games', c: '#ff5fa2', label: 'GAMES', name: 'Games', rank: 1 },
@@ -17242,6 +17245,56 @@ function callsClose() {
   const w = $('callsSheet');
   if (w) w.hidden = true;
 }
+/* One line of the call history: the Calls sheet and the main page's Recent. */
+function callsRow(e) {
+  const last = lastCallLoad();
+  const g = e.key ? ringByKey(e.key) : null;
+  const name = g ? ringName(g) : (e.name || (e.kind === 'invite' ? 'Someone' : 'A friend'));
+  const row = document.createElement('div');
+  row.className = 'cl-row' + (e.res === 'missed' ? ' missed' : '') + (e.res === 'missed' && !e.seen ? ' new' : '');
+  const face = document.createElement('span');
+  face.className = 'cl-face';
+  if (g && g.kind !== 'friend') groupPaintIc(face, g);
+  else {
+    face.textContent = (g && g.icon) || String(name).trim().charAt(0).toUpperCase() || '?';
+    face.style.setProperty('--c', (g && g.color) || RING_COLORS[[...(e.key || name)].reduce((s, c) => s + c.charCodeAt(0), 0) % RING_COLORS.length]);
+  }
+  const txt = document.createElement('span');
+  txt.className = 'cl-txt';
+  const b = document.createElement('b');
+  b.textContent = name + (e.n > 1 ? ' (' + e.n + ')' : '');
+  const { ic, word } = callLine(e);
+  const sm = document.createElement('small');
+  const i = document.createElement('i');
+  i.className = 'cl-ic ' + e.res;
+  i.textContent = ic;
+  sm.append(i, document.createTextNode(' ' + word + ' · ' + callWhen(e.at)));
+  txt.append(b, sm);
+  if (e.with && e.with.length) {
+    const w2 = document.createElement('small');
+    w2.className = 'cl-with';
+    w2.textContent = 'With ' + e.with.join(', ');
+    txt.append(w2);
+  }
+  row.append(face, txt);
+  /* Call back: a friend or a group still saved; an invite only while
+     its link still works (Rejoin, a day). */
+  if (g) {
+    const go = document.createElement('button');
+    go.className = 'cl-go';
+    go.innerHTML = phIcon('call');
+    go.setAttribute('aria-label', (g.kind === 'friend' ? 'Call ' : 'Ring everyone in ') + name);
+    go.onclick = () => { callsClose(); callFriend(g.key); };
+    row.append(go);
+  } else if (e.code && last && last.code === e.code) {
+    const go = document.createElement('button');
+    go.className = 'cl-go cl-rejoin';
+    go.textContent = 'Rejoin';
+    go.onclick = () => { callsClose(); lastCallRejoin(); };
+    row.append(go);
+  }
+  return row;
+}
 function callsPaint() {
   const w = callsEl();
   const all = callsLoad();
@@ -17268,55 +17321,7 @@ function callsPaint() {
     p.querySelector('small').textContent = all.length ? 'Everyone got through.' : 'Tap the phone key by a name to call.';
     box.append(p);
   }
-  const last = lastCallLoad();
-  shown.forEach(e => {
-    const g = e.key ? ringByKey(e.key) : null;
-    const name = g ? ringName(g) : (e.name || (e.kind === 'invite' ? 'Someone' : 'A friend'));
-    const row = document.createElement('div');
-    row.className = 'cl-row' + (e.res === 'missed' ? ' missed' : '') + (e.res === 'missed' && !e.seen ? ' new' : '');
-    const face = document.createElement('span');
-    face.className = 'cl-face';
-    if (g && g.kind !== 'friend') groupPaintIc(face, g);
-    else {
-      face.textContent = (g && g.icon) || String(name).trim().charAt(0).toUpperCase() || '?';
-      face.style.setProperty('--c', (g && g.color) || RING_COLORS[[...(e.key || name)].reduce((s, c) => s + c.charCodeAt(0), 0) % RING_COLORS.length]);
-    }
-    const txt = document.createElement('span');
-    txt.className = 'cl-txt';
-    const b = document.createElement('b');
-    b.textContent = name + (e.n > 1 ? ' (' + e.n + ')' : '');
-    const { ic, word } = callLine(e);
-    const sm = document.createElement('small');
-    const i = document.createElement('i');
-    i.className = 'cl-ic ' + e.res;
-    i.textContent = ic;
-    sm.append(i, document.createTextNode(' ' + word + ' · ' + callWhen(e.at)));
-    txt.append(b, sm);
-    if (e.with && e.with.length) {
-      const w2 = document.createElement('small');
-      w2.className = 'cl-with';
-      w2.textContent = 'With ' + e.with.join(', ');
-      txt.append(w2);
-    }
-    row.append(face, txt);
-    /* Call back: a friend or a group still saved; an invite only while
-       its link still works (Rejoin, a day). */
-    if (g) {
-      const go = document.createElement('button');
-      go.className = 'cl-go';
-      go.textContent = '\u{1F4DE}';
-      go.setAttribute('aria-label', (g.kind === 'friend' ? 'Call ' : 'Ring everyone in ') + name);
-      go.onclick = () => { callsClose(); callFriend(g.key); };
-      row.append(go);
-    } else if (e.code && last && last.code === e.code) {
-      const go = document.createElement('button');
-      go.className = 'cl-go cl-rejoin';
-      go.textContent = 'Rejoin';
-      go.onclick = () => { callsClose(); lastCallRejoin(); };
-      row.append(go);
-    }
-    box.append(row);
-  });
+  shown.forEach(e => box.append(callsRow(e)));
   const foot = w.querySelector('.calls-foot');
   foot.innerHTML = '';
   if (all.length) {
@@ -17331,7 +17336,7 @@ function callsPaint() {
     foot.append(clr);
   }
 }
-if ($('btnCalls')) { $('btnCalls').onclick = callsOpen; callsBadge(); }
+if ($('btnCalls')) callsBadge();
 
 /* ---------- Texts with friends, in a call or not (owner's list, item 1) ---------- */
 /* One thread per friend (1-on-1 only; groups later). Kept on this phone
@@ -18858,18 +18863,78 @@ function personLine(g) {
   if (!fr) { const n = houseOthers(g).length; return { t: n ? (n + 1) + ' people' : 'Just you so far', c: '' }; }
   return { t: 'Say hello', c: '' };
 }
+/* ----- The main page's pill bar (owner, 27 December: "pill bar to make calls
+   easier: calls, messages, groups, settings") -----
+   One list, three pages. Calls: friends (a tap on the phone key calls), then
+   the recent calls. Messages: one row a friend, newest first. Groups: a tap
+   joins. Settings opens its sheet and the pill rests on it while it is open.
+   GirGir always starts on Calls. */
+var homeTab = 'calls';
+var HOME_TITLE = { calls: 'Calls', msgs: 'Messages', groups: 'Groups' };
+function homePaint() {
+  const bar = $('homeBar');
+  if (!bar) return;
+  const set = ui.sheet && !ui.sheet.hidden, keys = [...bar.querySelectorAll('.hm-k')];
+  const at = keys.findIndex(b => set ? b.id === 'btnStartSettings' : b.dataset.home === homeTab);
+  bar.style.setProperty('--at', at);
+  keys.forEach((b, i) => { b.classList.toggle('on', i === at); if (i === at) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  $('homeTitle').textContent = HOME_TITLE[homeTab];
+  const m = $('btnHomeMsgs'), n = dmUnreadAll();
+  let i = m.querySelector('.tool-badge');
+  if (!n) { if (i) i.remove(); }
+  else { if (!i) { i = document.createElement('i'); i.className = 'tool-badge new'; m.append(i); } i.textContent = n > 9 ? '9+' : String(n); }
+  m.setAttribute('aria-label', n ? 'Messages: ' + n + ' new' : 'Messages');
+  homeLift();
+}
+/* Where notices sit: just above the bar, wherever this screen puts it. */
+function homeLift() {
+  const r = $('homeBar') && $('homeBar').getBoundingClientRect();
+  if (r && r.height) $('viewSetup').style.setProperty('--hm-top', Math.round(innerHeight - r.top + 10) + 'px');
+}
+if ($('homeBar') && window.ResizeObserver) { const o = new ResizeObserver(homeLift); o.observe($('homeBar')); o.observe($('viewSetup')); }
+function homeSet(t) {
+  if (!HOME_TITLE[t]) return;
+  const same = t === homeTab;
+  homeTab = t;
+  peopleFind = '';
+  if ($('plFind')) $('plFind').value = '';
+  peopleRender();
+  if (!same) $('startLists').scrollTop = 0;
+}
+/* A page with nobody on it yet: a picture, a line and the one thing to do. */
+function homeEmpty(ic, title, sub, label, fn) {
+  const w = document.createElement('div');
+  w.className = 'hm-empty';
+  w.innerHTML = '<span aria-hidden="true"></span><b></b><small></small><button class="btn primary"></button>';
+  w.children[0].textContent = ic; w.children[1].textContent = title; w.children[2].textContent = sub;
+  w.children[3].textContent = label; w.children[3].onclick = fn;
+  return w;
+}
+/* Messages: who, the last text and when; a tap opens the thread. */
+function homeMsgs() {
+  const o = dmAll();
+  return friendsLoad().map(g => {
+    const t = o[g.key], last = t && t.m && t.m[t.m.length - 1];
+    return { key: g.key, g, last, n: dmUnread(g.key), wait: !houseOthers(g).length };
+  }).sort((a, b) => (b.last ? b.last.at : 0) - (a.last ? a.last.at : 0) || (b.g.usedAt || 0) - (a.g.usedAt || 0));
+}
 function peopleRender() {
   const box = $('people');
   if (!box) return;
   const all = groupsLoad().sort((a, b) => (b.usedAt || 0) - (a.usedAt || 0));
-  $('viewSetup').classList.toggle('has-people', !!all.length);
-  box.hidden = !all.length;
-  if (!all.length) { box.innerHTML = ''; peopleSig = ''; return; }
+  const none = !all.length && homeTab === 'calls';
+  $('viewSetup').classList.toggle('has-people', !none);
+  homePaint();
+  box.hidden = none;
+  if (none) { box.innerHTML = ''; peopleSig = ''; return; }
   const q = peopleFind.trim().toLowerCase();
-  const data = all.map(g => ({ key: g.key, fr: g.kind === 'friend', name: ringName(g), icon: g.icon || '', c: personColor(g.key, g), l: personLine(g), on: lineOn(g.key) || lineInCall(g.key) > 0 }))
+  const page = homeTab === 'msgs' ? homeMsgs().map(x => x.g) : all.filter(g => (g.kind === 'friend') === (homeTab === 'calls'));
+  const data = page.map(g => ({ key: g.key, fr: g.kind === 'friend', name: ringName(g), icon: g.icon || '', c: personColor(g.key, g), l: personLine(g), on: lineOn(g.key) || lineInCall(g.key) > 0 }))
     .filter(d => !q || d.name.toLowerCase().includes(q));
   const ask = window.girgirPush && (ringOkState === 'prompt' || ringOkState === 'denied') ? ringOkState : '';
-  const sig = JSON.stringify([data, ask, all.length > 7, q]);
+  const msgs = homeTab === 'msgs' ? homeMsgs() : null;
+  const recent = homeTab === 'calls' && !q ? callsGrouped(callsLoad()).slice(0, 8) : [];
+  const sig = JSON.stringify([homeTab, data, ask, page.length > 7, q, recent, recent.map(e => callWhen(e.at)), msgs && msgs.map(m => [m.last && [m.last.id, callWhen(m.last.at)], m.n])]);
   if (sig === peopleSig) return;
   peopleSig = sig;
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -18884,17 +18949,31 @@ function peopleRender() {
     l.id = 'plList';
     box.append(find, l);
   }
-  $('plFind').hidden = all.length <= 7;
+  $('plFind').hidden = page.length <= 7;
   const list = $('plList');
   list.innerHTML = '';
-  if (ask) {
+  if (ask && homeTab === 'calls') {
     /* Without Android's permission a closed GirGir cannot ring. */
     const b = mk('button', 'pl-ask');
     b.append(mk('span', 'pl-ask-ic', '\u{1F515}'), mk('b', null, 'Calls can\u2019t ring this phone'), mk('em', null, 'Turn on'));
     b.onclick = () => (ask === 'prompt' ? window.girgirPush.ask() : window.girgirPush.settings('app')).then(() => ringStateCheck(), () => toast('Allow notifications for GirGir in Android settings', 4000));
     list.append(b);
   }
-  data.forEach((d, i) => {
+  if (msgs) data.forEach(d => {
+    const m = msgs.find(x => x.key === d.key);
+    const b = mk('button', 'pl hm-msg' + (d.on ? ' on' : '') + (m.n ? ' new' : ''));
+    b.style.setProperty('--pc', d.c);
+    const sub = m.last ? (m.last.me ? 'You: ' : '') + dmLabel(m.last) : m.wait ? 'Invite not opened yet' : 'Say hello';
+    const txt = mk('span', 'pl-txt'), end = mk('span', 'hm-end');
+    txt.append(mk('b', null, d.name), mk('small', m.n ? 'new' : '', sub));
+    if (m.last) end.append(mk('time', null, callWhen(m.last.at)));
+    if (m.n) end.append(mk('i', null, m.n > 9 ? '9+' : String(m.n)));
+    b.append(mk('span', 'pl-face', d.icon || personInitial(d.name)), txt, end);
+    b.setAttribute('aria-label', d.name + '. ' + (m.n ? m.n + ' new. ' : '') + sub);
+    b.onclick = () => { if (m.wait) personCard(d.key); else dmOpen(d.key); };
+    list.append(b);
+  });
+  else data.forEach((d, i) => {
     const el = mk('div', 'pl' + (!q && i < 4 && data.length > 1 ? ' big' : '') + (d.on ? ' on' : '') + (d.fr ? '' : ' is-group'));
     el.style.setProperty('--pc', d.c);
     const who = mk('button', 'pl-who');
@@ -18914,7 +18993,23 @@ function peopleRender() {
     el.append(who, go);
     list.append(el);
   });
-  if (!data.length) list.append(mk('p', 'pl-none', 'Nobody called \u201C' + peopleFind.trim() + '\u201D'));
+  if (q && !data.length) list.append(mk('p', 'pl-none', 'Nobody called \u201C' + peopleFind.trim() + '\u201D'));
+  if (q) return;
+  if (!data.length) list.append(homeTab === 'groups'
+    ? homeEmpty('\u{1F46A}', 'No groups yet', 'Family, work, a team: everyone in one call.', 'Make a group', () => openHouseSheet())
+    : homeEmpty(homeTab === 'msgs' ? '\u{1F4AC}' : '\u{1F91D}', homeTab === 'msgs' ? 'No messages yet' : 'No friends yet', 'Add a friend to call and text them any time.', 'Add a friend', friendInvite));
+  else if (homeTab === 'groups') {
+    const b = mk('button', 'hm-new', '+ New group');
+    b.onclick = () => openHouseSheet();
+    list.append(b);
+  }
+  if (recent.length) {
+    const h = mk('div', 'hm-sec'), seeAll = mk('button', null, 'See all');
+    seeAll.onclick = callsOpen;
+    h.append(mk('h3', null, 'Recent'), seeAll);
+    list.append(h);
+    recent.forEach(e => list.append(callsRow(e)));
+  }
 }
 /* A sheet built once and filled each time it opens. */
 function plainSheet(id, label) {
@@ -19006,6 +19101,18 @@ function moreOpen() {
 }
 if ($('btnAddPeople')) $('btnAddPeople').onclick = () => { if (channelUp || house) { toast('End this call first', 2500); return; } addOpen(); };
 if ($('btnMorePlus')) $('btnMorePlus').onclick = moreOpen;
+if ($('homeBar')) {
+  $('homeBar').addEventListener('click', e => {
+    const b = e.target.closest('[data-home]');
+    if (!b) return;
+    buzz(8);
+    homeSet(b.dataset.home);
+    /* Calls tapped: the missed ones have been seen (they stay red below). */
+    if (homeTab === 'calls') setTimeout(() => callsSeenFor(''), 400);
+  });
+  if (ui.sheet) new MutationObserver(homePaint).observe(ui.sheet, { attributes: true, attributeFilter: ['hidden'] });
+  homePaint();
+}
 /* The group's name in the header opens its card (0.94 / 0.41). */
 ui.pill.addEventListener('click', () => {
   const h = house && houseLoad();
