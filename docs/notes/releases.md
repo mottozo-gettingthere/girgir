@@ -5,6 +5,14 @@ What went out and when.
 Notes moved word for word from `CLAUDE.md` on 27 December 2026. Each was true on
 its own date: where two disagree, the newer date wins, and the code beats both.
 
+## 1.18 / 0.65 (in PR #35, 28 December)
+
+- The camera for scanning codes: closing the scanner, or the call linking,
+  while the camera was still starting gave an error, or left the camera on
+  behind the call. `startCamera` now checks `camEpoch` from its first line and
+  again after `play()`. Found by the phone test's first run on GitHub.
+- Both pages are made from `src/` from here on; `/v12/` is gone.
+
 ## One version for everyone
 
 - **One version for everyone (owner, 27 December: "just make one possible

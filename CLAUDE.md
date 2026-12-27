@@ -122,7 +122,7 @@ Rules between them:
 
 ## Start here
 
-- **Released: 1.17 / 0.64** (No internet / Internet), 28 December 2026. One
+- **Version in this checkout: 1.18 / 0.65** (No internet / Internet). One
   version for everyone: no betas; the website and every phone get the same.
 - **One source for both pages: `src/`.** Never edit `app.js`, `styles.css`,
   `index.html` or their `cell/` twins: change `src/`, then `npm run build`,
