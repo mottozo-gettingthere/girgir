@@ -151,7 +151,7 @@ Rules between them:
   Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
   run the name-clash check (Lessons), merge into main with `--no-ff`, push,
   then check `/releases/latest` and the live `version.json` files. Next
-  version: 1.17 / 0.64. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
+  version: 1.18 / 0.65. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
   gets the lower build number and beta phones move on to the release.
   The local working branch can lack a merge commit made on GitHub: fetch,
   then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
@@ -592,7 +592,7 @@ Rules between them:
   below): keep the current look and build on it.
 - **iPhone: the Home Screen app is the only GirGir (owner, 28 December: "invite
   links open on Safari", "nothing happens to the Home Screen app"; Internet
-  page; not released).** iOS opens every link in Safari, never in the Home
+  page; released in 1.17 / 0.64).** iOS opens every link in Safari, never in the Home
   Screen app, and the two share no storage, so Safari was taking the invites,
   the friends and the calls. No web page can change that.
   - **Safari is only a doorway** (`onAppleWeb`, `appleDoor`, `.ios-card`; owner:
@@ -617,10 +617,13 @@ Rules between them:
   - **Add a friend shows a QR code** (`friendInviteCard`, `#friendQrSheet`) with
     Send invite, Copy link and Scan theirs; it used to go straight to sharing. It
     closes itself when they open it; an unsent invite is used again.
+  - Trivia's set-up page slims at 404 and 322 px (container `games`), found in
+    the 1.17 check: the lower call bar gave it room and Play was cut. After any
+    change to the bar's height, sweep phone heights 560-860 for `#gameBox`.
   - Home Screen app on iPhone: iOS leaves the status bar out of the page's
     height; `height: 100vh` in standalone fills the screen (end of both CSS files).
 - **One job a key (owner, 28 December, from a recording on the S23; both pages;
-  not released).** The owner found Talk (hold + tap + flick) confusing, wanted
+  released in 1.17 / 0.64).** The owner found Talk (hold + tap + flick) confusing, wanted
   no line of text explaining it, wanted "Back to call" off the screens, and the
   Morse page to stop sliding.
   - **Phone key** (`#cdEnd`, section "End: back to the call, or hang up"): off
@@ -1575,8 +1578,11 @@ Rules between them:
   a call, a saved signature falls back to Glow, the choice kept by the No
   internet page, no overflow at 412 and 360. Not yet: a ring on a real phone
   (a beta), the caller hearing a ringback, more tones.
-- **Version now 1.16 / 0.63** (`APP_VERSION` 116 / 63, `version.json`,
-  caches `girgir-v116` / `girgir5g-v63`): 1.16 = the table games, one picker
+- **Version now 1.17 / 0.64** (`APP_VERSION` 117 / 64, `version.json`,
+  caches `girgir-v117` / `girgir5g-v64`): 1.17 = the phone key that goes back
+  or slides to hang up, a clear Talk key, a still Morse page, iPhone's Home
+  Screen app as the one GirGir, a friend QR code, the website updating
+  itself. 1.16 = the table games, one picker
   each for Share and Settings, the call bar that never moves, new claps, the
   one-step flick on Talk. 1.15 = both start pages in one look
   (below). 1.14 = the quality check below
