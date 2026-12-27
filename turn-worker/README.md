@@ -24,7 +24,8 @@ included in Cloudflare's free plans at family scale.
 
 - **Household rooms.** Up to 8 phones of one household meet in a room of
   their own (`/house/<id>?id=<member>`): each note goes to one member or to
-  everyone and is kept for whoever connects later. Sealed on the phones with
+  everyone and is kept for whoever connects later, until 3 days after it was
+  last sent, however often the room is visited. Sealed on the phones with
   the household's key, like the pair notes.
 
 The relay is optional. Without its secrets, the meeting point still works and
