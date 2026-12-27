@@ -434,6 +434,26 @@ Rules between them:
   - Testing a lossy or cut link without phones: rewrite the candidates in
     `setRemoteDescription` to a small UDP forwarder that drops, delays or
     dies; kill the WebSockets too.
+- **Trivia, a full game (owner, 27 December: "full scale", never a repeated
+  question, fun from start to winner; both pages; not released; tested in
+  Chrome with 2-3 phones, not on real ones).** The Games section is the same
+  byte for byte in both `app.js`; its CSS is the last block of both stylesheets.
+  - `vendor/trivia.js` (`window.GirGirTrivia`, loaded when Games opens): 3,138
+    written questions in 10 topics and 3 levels, plus makers that never run
+    out. After any change to it run `node android-app/scripts/check-trivia.mjs`.
+  - **Never repeat:** `girgir-trivia-seen` {b, e} keeps a 4-character key of
+    every question a phone was shown; each phone sends its keys to the host at
+    the start (`ghi`), who skips what anyone has seen. Editing a question's
+    text changes its key, so it counts as new.
+  - Modes (`GM_MODES`): Race, Board (turns, own pick counts double), Hearts.
+    The old buzzer is a small button. The host's phone runs the show with
+    timers (`gameT`): lobby, card, question, reveal, ranking, podium; three
+    unanswered questions pause it. `game.took` allows one tile a turn: without
+    it two quick taps took two and froze the board.
+  - Messages are listed above `GAME_TYPES`. `gq` / `gans` / `gres` keep their
+    1.12 fields, so older phones can still play a Race.
+  - Sounds: `gameSound` (made in code, the switch is in the game's setup);
+    felt through `buzz`, so Vibration Off silences it.
 - **Ringing tested in the real app (25 December; Android emulator, a wake-up
   imitated by a debug-only receiver; not released).** Works closed, locked and
   unlocked: ring screen, Accept, Decline, caller gives up, nobody answers,

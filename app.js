@@ -31,7 +31,7 @@ const LAST_KEY = 'girgir-last';
    hold no call data. Without them every launch in this mode forgot them. */
 const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-full-call', 'girgir-call-ear', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
-  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-guitar-tune', 'girgir-touch-strength', 'girgir-feel-keys', 'girgir-metro', 'girgir-ringtone', 'girgir-loop-mixok', 'girgir-loop-tour'];
+  'girgir-update-checked', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-guitar-tune', 'girgir-touch-strength', 'girgir-feel-keys', 'girgir-metro', 'girgir-ringtone', 'girgir-loop-mixok', 'girgir-loop-tour', 'girgir-trivia', 'girgir-trivia-seen'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
 /* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
    this storage. Its keys start with this and are left alone. */
@@ -5232,7 +5232,7 @@ function hangUp() {
    A phone that is a member of one hub can be a hub for others; the links
    form a tree, so nothing loops. */
 const GROUP_MAX = 5;
-const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof', 'fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react']);
+const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'gset', 'ghi', 'gro', 'gpick', 'gtile', 'gpz', 'gover', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof', 'fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react']);
 
 function cleanList(v) {
   return clipText(cleanText(v), 40, 160).trim();
@@ -8411,70 +8411,135 @@ document.addEventListener('girgir:channel', ev => {
 /* ----- Pulse: chat, photos / videos / voice notes, recording ----- */
 const STAGE_TITLES = { voice: 'Voices', morse: 'Morse', chat: 'Chat', clips: 'Clips', music: 'Music', games: 'Games', fx: 'Effects', interp: 'Interpreter' };
 
-/* ----- Games in Pulse (Wi-Fi 0.99, 5G 0.46) -----
-   Whoever starts a game is its host: their phone decides who was first.
-   Quiz buzzer: everyone gets a big BUZZ; the first buzz the host receives
-   wins. Trivia: the host's phone asks a question with four answers; the
-   first right answer the host receives scores a point; after 15 s (or when
-   everyone has answered) the answer is shown. Scores live on the host and
-   are sent with each result. Messages: gbuzz / gbz / gbzwin, gq / gans /
-   gres, gend (relayed in a Wi-Fi hub). */
-const GAME_TYPES = new Set(['gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend']);
-const TRIVIA = [
-  ['Largest planet in our solar system?', 'Jupiter', 'Saturn', 'Neptune', 'Earth'],
-  ['How many continents are there?', '7', '5', '6', '8'],
-  ['Chemical symbol for gold?', 'Au', 'Ag', 'Gd', 'Go'],
-  ['Fastest land animal?', 'Cheetah', 'Lion', 'Horse', 'Greyhound'],
-  ['Largest ocean?', 'Pacific', 'Atlantic', 'Indian', 'Arctic'],
-  ['How many legs does a spider have?', '8', '6', '10', '12'],
-  ['Capital of Japan?', 'Tokyo', 'Kyoto', 'Osaka', 'Seoul'],
-  ['Who painted the Mona Lisa?', 'Leonardo da Vinci', 'Michelangelo', 'Picasso', 'Van Gogh'],
-  ['Which gas do plants take in?', 'Carbon dioxide', 'Oxygen', 'Nitrogen', 'Helium'],
-  ['How many days in a leap year?', '366', '365', '364', '360'],
-  ['Highest mountain above sea level?', 'Everest', 'K2', 'Kilimanjaro', 'Mont Blanc'],
-  ['Water boils at sea level at how many °C?', '100', '90', '80', '120'],
-  ['Which planet is called the Red Planet?', 'Mars', 'Venus', 'Jupiter', 'Mercury'],
-  ['Longest river in Africa?', 'Nile', 'Congo', 'Niger', 'Zambezi'],
-  ['How many sides does a hexagon have?', '6', '5', '7', '8'],
-  ['Hardest natural material?', 'Diamond', 'Gold', 'Iron', 'Quartz'],
-  ['Capital of Turkey?', 'Ankara', 'Istanbul', 'Izmir', 'Bursa'],
-  ['Which instrument has 88 keys?', 'Piano', 'Organ', 'Accordion', 'Harp'],
-  ['Smallest prime number?', '2', '1', '3', '0'],
-  ['Which animal is called the ship of the desert?', 'Camel', 'Horse', 'Donkey', 'Elephant'],
-  ['What do bees make?', 'Honey', 'Milk', 'Silk', 'Wax only'],
-  ['Largest mammal?', 'Blue whale', 'Elephant', 'Giraffe', 'Orca'],
-  ['In which country are the pyramids of Giza?', 'Egypt', 'Mexico', 'Sudan', 'Peru'],
-  ['Which language has the most native speakers?', 'Mandarin Chinese', 'English', 'Spanish', 'Hindi'],
-  ['Blue and yellow make…', 'Green', 'Purple', 'Orange', 'Brown'],
-  ['Players per side on a football (soccer) pitch?', '11', '10', '9', '12'],
-  ['Which planet has the best-known rings?', 'Saturn', 'Uranus', 'Mars', 'Venus'],
-  ['H\u2082O is…', 'Water', 'Salt', 'Hydrogen', 'Air'],
-  ['Capital of France?', 'Paris', 'Lyon', 'Nice', 'Marseille'],
-  ['Which of these birds cannot fly?', 'Penguin', 'Eagle', 'Sparrow', 'Owl'],
-  ['How many hearts does an octopus have?', '3', '1', '2', '4'],
-  ['Largest hot desert?', 'Sahara', 'Gobi', 'Kalahari', 'Atacama'],
-  ['Who wrote Romeo and Juliet?', 'Shakespeare', 'Dickens', 'Tolstoy', 'Cervantes'],
-  ['Water freezes at how many °F?', '32', '0', '10', '100'],
-  ['SOS in Morse code?', '\u00b7\u00b7\u00b7 \u2013\u2013\u2013 \u00b7\u00b7\u00b7', '\u2013\u2013\u2013 \u00b7\u00b7\u00b7 \u2013\u2013\u2013', '\u00b7\u2013 \u00b7\u2013 \u00b7\u2013', '\u00b7\u00b7 \u2013\u2013 \u00b7\u00b7'],
-  ['Which metal is liquid at room temperature?', 'Mercury', 'Lead', 'Tin', 'Aluminium'],
-  ['Strings on a standard guitar?', '6', '4', '5', '7'],
-  ['Closest star to Earth?', 'The Sun', 'Sirius', 'Polaris', 'Alpha Centauri A'],
-  ['Capital of Egypt?', 'Cairo', 'Alexandria', 'Giza', 'Luxor'],
-  ['How many minutes in two hours?', '120', '100', '60', '200']
-];
-var game = null, gameScores = {}, gameAsked = [];
+/* ----- Games in Pulse -----
+   Whoever starts a game is its host: their phone asks, keeps the time and
+   the score, and moves everyone on. Two games:
+   - Quiz buzzer: everyone gets a big BUZZ; the first buzz the host receives
+     wins (gbuzz / gbz / gbzwin).
+   - Trivia (owner, 27 December: a full trivia game, never the same question
+     twice, fun from start to winner). Three ways to play: race (fast right
+     answers are worth more, the last question counts double), board (pick a
+     topic and a value in turns, your own pick counts double) and hearts
+     (three lives, the last one standing wins). One show on every phone:
+     3-2-1 -> topic card -> question -> reveal -> leaderboard -> ... ->
+     podium, all by itself; the host can pause or skip.
+   The questions are in vendor/trivia.js (loaded when Games opens). Each
+   phone keeps the keys of every question it was ever shown
+   (girgir-trivia-seen) and tells the host at the start (ghi), so nobody in
+   the call gets one they had before, in any call.
+   Messages: gset (a game starts), ghi (I'm in + my seen keys), gro (who is
+   in), gpick / gtile (the board), gq / gans / gres (a question; phones on
+   1.12 and older understand these three), gpz (paused), gover, gend. All
+   relayed in a Wi-Fi hub. */
+const GAME_TYPES = new Set(['gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'gset', 'ghi', 'gro', 'gpick', 'gtile', 'gpz', 'gover']);
+const GM_LOBBY_MS = 4300, GM_INTRO_MS = 1500, GM_SHOWN_MS = 3000, GM_RANK_MS = 3600, GM_PICK_MS = 15000, GM_SECS = 15;
+const GM_MODES = {
+  race: { icon: '\u{1F3C1}', name: 'Race', tip: 'Fast and right wins', c: '#ff5fa2' },
+  board: { icon: '\u{1F3AF}', name: 'Board', tip: 'Pick topics in turns', c: '#6aa8ff' },
+  hearts: { icon: '\u2764\uFE0F', name: 'Hearts', tip: 'Three lives each', c: '#ff8a4c' }
+};
+const GM_LEVELS = ['\u{1F3B2} Mixed', '\u{1F642} Easy', '\u{1F914} Medium', '\u{1F525} Hard'];
+const GM_COLORS = ['#ff5fa2', '#6aa8ff', '#f2a93b', '#9be15d', '#b68cff', '#3ddcc4', '#ff8a4c', '#ffd98a'];
+var game = null, gameScores = {}, gameSeen = null, gameLeft = '', gameLib = null, gameT = 0, gameWd = 0, gameTick = 0, gameStepT = 0;
+const gameId = Math.random().toString(36).slice(2, 10);
 function gameMe() { return myName || 'Me'; }
 function gamePlayers() { return 1 + (primaryUp() ? 1 : 0) + joinedExtras().length; }
 function gameSend(m) { if (anyLinkOpen()) sendAll(m); }
-function gameSound(kind) {
-  const ctx = audio();
-  if (!ctx || speakerOff) return;
-  const t = ctx.currentTime + 0.01;
-  if (kind === 'buzz') { blip(ctx, 196, t, 0.28, 0.32); blip(ctx, 147, t + 0.05, 0.26, 0.28); }
-  else if (kind === 'win') { blip(ctx, 784, t, 0.12, 0.2); blip(ctx, 1047, t + 0.12, 0.2, 0.2); }
-  else { blip(ctx, 660, t, 0.08, 0.15); }
+function gmk(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+function gmBtn(cls, text, fn) { const b = gmk('button', cls, text); b.type = 'button'; b.onclick = fn; return b; }
+
+/* ---- what this phone has seen ---- */
+function gameSeenLoad() {
+  if (gameSeen) return gameSeen;
+  gameSeen = { b: new Set(), e: new Set() };
+  try {
+    const o = JSON.parse(prefGet('girgir-trivia-seen', '{}')) || {};
+    ['b', 'e'].forEach(k => gameKeys(o[k]).forEach(x => gameSeen[k].add(x)));
+  } catch (e) {}
+  return gameSeen;
 }
+function gameKeys(s) { return typeof s === 'string' && s.length <= 60000 && /^[\w-]*$/.test(s) ? s.match(/.{4}/g) || [] : []; }
+function gameSaw(k, endless) {
+  if (typeof k !== 'string' || !/^[\w-]{4}$/.test(k)) return;
+  const s = gameSeenLoad(), set = endless ? s.e : s.b;
+  if (set.has(k)) return;
+  set.add(k);
+  /* The endless kind is picked from millions: the last 4000 are plenty. */
+  if (s.e.size > 4000) s.e = new Set([...s.e].slice(-3500));
+  prefSet('girgir-trivia-seen', JSON.stringify({ b: [...s.b].join(''), e: [...s.e].join('') }));
+}
+function gameSeenText() { const s = gameSeenLoad(); return [...s.b].join('') + [...s.e].slice(-1500).join(''); }
+function gameLoad() {
+  if (window.GirGirTrivia) return Promise.resolve(window.GirGirTrivia);
+  if (gameLib) return gameLib;
+  gameLib = new Promise((ok, no) => {
+    const qr = document.querySelector('script[src*="vendor/qrcode.js"]');
+    const s = document.createElement('script');
+    s.src = (qr ? qr.getAttribute('src').split('?')[0] : 'vendor/qrcode.js').replace('qrcode.js', 'trivia.js');
+    s.onload = () => window.GirGirTrivia ? ok(window.GirGirTrivia) : no(new Error('empty'));
+    s.onerror = () => { gameLib = null; s.remove(); no(new Error('not loaded')); };
+    document.head.append(s);
+  });
+  return gameLib;
+}
+function gamePrefs() {
+  let o = {};
+  try { o = JSON.parse(prefGet('girgir-trivia', '{}')) || {}; } catch (e) {}
+  return { m: GM_MODES[o.m] ? o.m : 'race', l: [0, 1, 2, 3].includes(o.l) ? o.l : 0, of: [10, 15, 25].includes(o.of) ? o.of : 10, tp: Array.isArray(o.tp) ? o.tp.filter(x => typeof x === 'string').slice(0, 10) : [], snd: o.snd !== 0 };
+}
+function gamePref(ch) { prefSet('girgir-trivia', JSON.stringify(Object.assign(gamePrefs(), ch))); }
+
+/* ---- sounds: short, quiet enough to talk over, made here ---- */
+function gameSound(kind, n) {
+  if (!gamePrefs().snd) return;
+  const ctx = typeof musAudio === 'function' ? musAudio() : null;
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  const tone = (type, f, at, dur, amp, to) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t + at);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t + at + dur);
+    g.gain.setValueAtTime(0.0001, t + at);
+    g.gain.exponentialRampToValueAtTime(amp, t + at + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+    o.connect(g).connect(ctx.destination); o.start(t + at); o.stop(t + at + dur + 0.02);
+  };
+  const swish = (at, dur, amp, a, b) => {
+    if (!musNoiseBuf) return;
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = musNoiseBuf; f.type = 'bandpass'; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(a, t + at); f.frequency.exponentialRampToValueAtTime(b, t + at + dur);
+    g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(amp, t + at + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+    s.connect(f).connect(g).connect(ctx.destination); s.start(t + at); s.stop(t + at + dur + 0.02);
+  };
+  if (kind === 'buzz') { tone('triangle', 196, 0, 0.28, 0.32); tone('triangle', 147, 0.05, 0.26, 0.28); }
+  else if (kind === 'win') { tone('triangle', 784, 0, 0.12, 0.2); tone('triangle', 1047, 0.12, 0.2, 0.2); }
+  else if (kind === 'go') tone('triangle', 660, 0, 0.08, 0.15);
+  else if (kind === 'join') tone('sine', 520 + 90 * (n || 0), 0, 0.12, 0.14, 780 + 90 * (n || 0));
+  else if (kind === 'count') { tone('square', 440, 0, 0.09, 0.07); tone('sine', 220, 0, 0.16, 0.2); }
+  else if (kind === 'start') { [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, i * 0.05, 0.32, 0.14)); swish(0, 0.4, 0.12, 500, 5000); }
+  else if (kind === 'card') { swish(0, 0.32, 0.14, 700, 3600); tone('sine', 392, 0.18, 0.2, 0.12); tone('sine', 587, 0.26, 0.24, 0.12); }
+  else if (kind === 'deal') for (let i = 0; i < 4; i++) tone('triangle', 520 + i * 70, i * 0.07, 0.06, 0.08);
+  else if (kind === 'lock') { tone('square', 180, 0, 0.05, 0.08); tone('sine', 360, 0.03, 0.09, 0.16); }
+  else if (kind === 'tick') tone('square', n <= 3 ? 1180 : 900, 0, 0.035, n <= 3 ? 0.07 : 0.045);
+  else if (kind === 'drum') for (let i = 0; i < 9; i++) tone('triangle', 120 + i * 8, i * 0.055, 0.06, 0.07 + i * 0.012, 80);
+  else if (kind === 'right') { const up = Math.min(6, n || 0); [0, 4, 7, 12].forEach((s, i) => tone('triangle', 523 * Math.pow(2, (s + up) / 12), i * 0.075, 0.24, 0.17)); }
+  else if (kind === 'wrong') { tone('sawtooth', 233, 0, 0.16, 0.07, 208); tone('sawtooth', 175, 0.17, 0.32, 0.08, 130); }
+  else if (kind === 'up') { swish(0, 0.25, 0.08, 900, 4200); tone('triangle', 698, 0.1, 0.12, 0.12); tone('triangle', 932, 0.18, 0.16, 0.12); }
+  else if (kind === 'score') for (let i = 0; i < 7; i++) tone('sine', 700 + i * 55, i * 0.07, 0.04, 0.05);
+  else if (kind === 'third') tone('triangle', 392, 0, 0.3, 0.16);
+  else if (kind === 'second') { tone('triangle', 523, 0, 0.3, 0.16); tone('triangle', 659, 0, 0.3, 0.1); }
+  else if (kind === 'first') {
+    [[523, 0], [523, 0.13], [523, 0.26], [698, 0.39], [880, 0.6], [784, 0.75], [1047, 0.9]].forEach(([f, a], i) => { tone('triangle', f, a, i === 6 ? 0.9 : 0.16, 0.18); tone('sine', f / 2, a, i === 6 ? 0.9 : 0.16, 0.12); });
+    if (typeof funPlay === 'function') setTimeout(() => { if (game && game.phase === 'over') funPlay('clap'); }, 900);
+  }
+}
+/* Felt too; follows Settings -> Vibration. */
+function gameFeel(p) { if (document.visibilityState === 'visible') buzz(p); }
+
+/* ---- the quiz buzzer ---- */
 function gameStartBuzz() {
+  gameClear();
   game = { kind: 'buzz', id: Math.random().toString(36).slice(2, 9), host: true, hostName: gameMe(), phase: 'open', mine: false, win: '' };
   gameSend({ t: 'gbuzz', id: game.id, host: gameMe() });
   gameSound('go');
@@ -8483,174 +8548,729 @@ function gameStartBuzz() {
 function gameBuzz() {
   if (!game || game.kind !== 'buzz' || game.phase !== 'open' || game.mine) return;
   game.mine = true;
-  buzz(25);
+  gameFeel(25);
   gameSound('buzz');
   if (game.host) gameTakeBuzz(gameMe());
   else gameSend({ t: 'gbz', id: game.id, who: gameMe() });
   gameRender();
 }
 function gameTakeBuzz(who) {
-  if (!game || !game.host || game.phase !== 'open') return;
+  if (!game || !game.host || game.kind !== 'buzz' || game.phase !== 'open') return;
   game.phase = 'won'; game.win = who;
   gameScores[who] = (gameScores[who] || 0) + 1;
   gameSend({ t: 'gbzwin', id: game.id, who, scores: gameScores });
   gameSound('win');
   gameRender();
 }
-function gameAsk() {
-  const left = TRIVIA.map((q, i) => i).filter(i => !gameAsked.includes(i));
-  if (!left.length) gameAsked = [];
-  const pool = left.length ? left : TRIVIA.map((q, i) => i);
-  const qi = pool[Math.floor(Math.random() * pool.length)];
-  gameAsked.push(qi);
-  const row = TRIVIA[qi];
-  const opts = row.slice(1).map((s, i) => ({ s, ok: i === 0 })).sort(() => Math.random() - 0.5);
-  const n = (game && game.kind === 'quiz' ? game.n : 0) + 1;
-  game = { kind: 'quiz', id: Math.random().toString(36).slice(2, 9), host: true, hostName: gameMe(), phase: 'ask', n,
-    q: row[0], a: opts.map(o => o.s), c: opts.findIndex(o => o.ok), pick: -1, answers: [], win: '', ends: Date.now() + 15000 };
-  gameSend({ t: 'gq', id: game.id, n, q: game.q, a: game.a, host: gameMe(), secs: 15 });
-  clearTimeout(gameAsk.t);
-  gameAsk.t = setTimeout(gameReveal, 15000);
-  gameSound('go');
-  gameShow();
+
+/* ---- trivia: the host's side ---- */
+function gameClear() { clearTimeout(gameT); clearTimeout(gameWd); clearTimeout(gameStepT); clearInterval(gameTick); }
+function gameNew(o) {
+  return Object.assign({ kind: 'trivia', phase: 'lobby', n: 0, P: new Map(), done: new Set(), pick: -1, a: [], hid: [], cut: true, dbl: true, x2: false, paused: false, at: Date.now() }, o);
 }
-function gameAnswer(i) {
-  if (!game || game.kind !== 'quiz' || game.phase !== 'ask' || game.pick >= 0) return;
-  game.pick = i;
-  buzz(15);
-  if (game.host) gameTakeAnswer(gameMe(), i);
-  else gameSend({ t: 'gans', id: game.id, i, who: gameMe() });
-  gameRender();
+function gamePlayer(g, n) { return { g, n, s: 0, d: 0, st: 0, best: 0, h: 3, ok: 0, i: -1, tot: 0, cnt: 0, miss: 0 }; }
+function gameTrivia() {
+  gameLoad().then(() => {
+    const p = gamePrefs();
+    gameClear();
+    game = gameNew({ host: true, hostName: gameMe(), s: Math.random().toString(36).slice(2, 9), mode: p.m, lv: p.l, of: p.m === 'board' ? 12 : p.of, tp: p.tp, used: new Set(), seen: new Set(gameKeys(gameSeenText())), quiet: 0 });
+    game.P.set(gameId, gamePlayer(gameId, gameMe()));
+    gameLeft = '';
+    gameSend(gameSetMsg());
+    gameShow();
+    gameCount();
+    gameT = setTimeout(() => game && game.mode === 'board' ? gameBoard() : gameAsk(), GM_LOBBY_MS);
+  }).catch(() => toast('Could not load the questions. Try again.'));
 }
-function gameTakeAnswer(who, i) {
-  if (!game || !game.host || game.phase !== 'ask' || game.answers.some(a => a.who === who)) return;
-  game.answers.push({ who, i });
-  if (!game.win && i === game.c) game.win = who;
-  if (game.answers.length >= gamePlayers()) gameReveal();
+function gameSetMsg() { return { t: 'gset', s: game.s, host: gameMe(), g: gameId, m: game.mode, of: game.of, l: game.lv, n: game.n }; }
+function gameRoster() { return [...game.P.values()].map(p => ({ g: p.g, n: p.n, s: p.s, d: p.d, st: p.st, h: p.h, ok: p.ok, i: p.i })); }
+function gameJoin(m, name) {
+  const g = String(m.g || '').slice(0, 12);
+  if (!g || !game.P) return;
+  gameKeys(m.k).forEach(k => game.seen.add(k));
+  if (!game.P.has(g) && game.P.size < 12) {
+    const p = gamePlayer(g, name);
+    /* Late to a game of hearts: as many as the weakest still has. */
+    if (game.mode === 'hearts' && game.n > 1) p.h = Math.max(1, Math.min(...[...game.P.values()].filter(x => x.h > 0).map(x => x.h), 3));
+    game.P.set(g, p);
+    gameSound('join', game.P.size);
+    gamePaintWho();
+  }
+  gameSend({ t: 'gro', s: game.s, P: gameRoster() });
+}
+function gameAsk(tile) {
+  const lib = window.GirGirTrivia;
+  if (!game || !game.host || game.kind !== 'trivia' || !lib) return;
+  clearTimeout(gameT);
+  if (game.paused) gamePause(false, true);
+  game.n++;
+  const hearts = game.mode === 'hearts';
+  const lv = tile ? tile.l : hearts && !game.lv ? (game.n < 5 ? 1 : game.n < 11 ? 2 : 3) : game.lv;
+  const q = lib.pick({ topics: tile ? [tile.t] : game.tp, level: lv, seen: game.seen, used: game.used, last: game.cat });
+  game.used.add(q.f); game.seen.add(q.k);
+  const last = game.mode === 'race' && game.n === game.of && game.of > 1;
+  const m = { t: 'gq', s: game.s, id: Math.random().toString(36).slice(2, 9), n: game.n, of: hearts ? 0 : game.of, m: game.mode, q: q.q, a: q.a, h: q.h, k: q.k, e: q.e, cat: q.t, l: q.l, v: tile ? tile.v : last ? 2 : 1, pk: tile ? game.turn : '', host: gameMe(), g: gameId, secs: GM_SECS + (q.q.length > 70 ? 5 : 0) };
+  gameSend(m);
+  game.c = q.c;
+  gameTakeQ(m);
+  gameT = setTimeout(gameReveal, GM_INTRO_MS + m.secs * 1000 + 900);
+}
+/* Who is still being waited for: not someone who let two go by. */
+function gameWaits() { return [...game.P.values()].filter(p => (game.mode !== 'hearts' || p.h > 0) && p.miss < 2); }
+function gameTakeAnswer(m, name) {
+  if (!game || !game.host || game.kind !== 'trivia' || (game.phase !== 'ask' && game.phase !== 'intro')) return;
+  /* Phones on 1.12 and older send only a name. */
+  const g = m.g ? String(m.g).slice(0, 12) : 'n:' + name;
+  if (!game.P.has(g)) { if (game.P.size >= 12) return; game.P.set(g, gamePlayer(g, name)); }
+  const p = game.P.get(g);
+  if (game.done.has(g) || (game.mode === 'hearts' && p.h <= 0)) return;
+  game.done.add(g);
+  p.i = Math.max(0, Math.min(3, Number(m.i) | 0));
+  p.ms = Math.max(200, Math.min(game.secs * 1000, Number(m.ms) || Date.now() - game.t0 || 9000));
+  p.x2 = !!m.x2 && !p.usedX2 && game.mode === 'race';
+  if (p.x2) p.usedX2 = true;
+  p.miss = 0;
+  gamePaintWho();
+  if (gameWaits().every(x => game.done.has(x.g)) && game.done.size >= Math.min(gamePlayers(), game.P.size)) { clearTimeout(gameT); gameT = setTimeout(gameReveal, 450); }
 }
 function gameReveal() {
-  clearTimeout(gameAsk.t);
-  if (!game || game.kind !== 'quiz' || !game.host || game.phase !== 'ask') return;
-  game.phase = 'shown';
-  if (game.win) gameScores[game.win] = (gameScores[game.win] || 0) + 1;
-  gameSend({ t: 'gres', id: game.id, c: game.c, win: game.win, scores: gameScores });
-  gameSound(game.win ? 'win' : 'go');
-  gameRender();
+  clearTimeout(gameT);
+  if (!game || game.kind !== 'trivia' || !game.host || game.phase !== 'ask') return;
+  let fast = null;
+  game.P.forEach(p => {
+    const in_ = game.done.has(p.g), out = game.mode === 'hearts' && p.h <= 0;
+    p.d = 0; p.ok = 0;
+    if (!in_) { p.i = -1; if (!out) p.miss++; }
+    if (out) return;
+    if (in_ && p.i === game.c) {
+      p.ok = 1; p.st++; p.best = Math.max(p.best, p.st); p.tot += p.ms; p.cnt++;
+      if (!fast || p.ms < fast.ms) fast = p;
+      if (game.mode === 'board') p.d = game.v * (game.pk === p.g ? 2 : 1);
+      else {
+        const base = 500 + 500 * (1 - p.ms / (game.secs * 1000)) + (p.st >= 3 ? Math.min(p.st - 2, 4) * 50 : 0);
+        p.d = Math.round(base / 10) * 10 * (game.v > 1 ? game.v : 1) * (p.x2 ? 2 : 1);
+      }
+      p.s += p.d;
+    } else { p.st = 0; if (game.mode === 'hearts') p.h--; }
+    p.x2 = false;
+  });
+  game.quiet = game.done.size ? 0 : game.quiet + 1;
+  const scores = {}; game.P.forEach(p => { scores[p.n] = p.s; });
+  const m = { t: 'gres', s: game.s, id: game.id, c: game.c, win: fast ? fast.n : '', fast: fast ? fast.g : '', scores, P: gameRoster() };
+  gameSend(m);
+  gameTakeRes(m);
+  /* What comes next, by itself. */
+  const solo = game.P.size < 2, alive = [...game.P.values()].filter(p => p.h > 0).length;
+  const over = game.mode === 'hearts' ? alive <= (solo ? 0 : 1) : game.n >= game.of;
+  game.over = over;
+  if (!over && game.quiet >= 3) { gamePause(true); return; }
+  gameT = setTimeout(over ? gameFinish : gameNext, GM_SHOWN_MS + (solo || over ? 0 : GM_RANK_MS));
+}
+function gameNext() {
+  if (!game || !game.host || game.kind !== 'trivia') return;
+  clearTimeout(gameT);
+  if (game.over) gameFinish();
+  else if (game.mode === 'board') gameBoard();
+  else gameAsk();
+}
+function gamePause(on, quiet) {
+  if (!game || !game.host) return;
+  game.paused = on;
+  clearTimeout(gameT);
+  gameSend({ t: 'gpz', s: game.s, on: on ? 1 : 0 });
+  if (!quiet) { if (on) gameRender(); else gameNext(); }
+}
+function gameBoard() {
+  if (!game || !game.host) return;
+  const lib = window.GirGirTrivia;
+  if (!game.tiles) {
+    const ids = game.tp.length ? game.tp.slice() : lib.topics.map(t => t.id);
+    lib.topics.map(t => t.id).filter(x => !ids.includes(x)).sort(() => Math.random() - 0.5).forEach(x => { if (ids.length < 4) ids.push(x); });
+    const cats = ids.sort(() => Math.random() - 0.5).slice(0, 4);
+    game.tiles = [100, 300, 500].flatMap((v, r) => cats.map(t => ({ t, v, l: r + 1, x: 0 })));
+    game.order = [...game.P.keys()].sort(() => Math.random() - 0.5);
+  }
+  game.P.forEach((p, g) => { if (!game.order.includes(g)) game.order.push(g); });
+  const able = game.order.filter(g => game.P.get(g).miss < 2 && !g.startsWith('n:'));
+  const list = able.length ? able : [gameId];
+  game.turn = list[game.n % list.length];
+  const m = { t: 'gpick', s: game.s, tiles: game.tiles.map(x => ({ t: x.t, v: x.v, x: x.x })), turn: game.turn, n: game.n, P: gameRoster() };
+  gameSend(m);
+  gameTakePick(m);
+  gameT = setTimeout(() => { const free = game.tiles.map((x, i) => i).filter(i => !game.tiles[i].x); gameTile(free[Math.floor(Math.random() * free.length)]); }, GM_PICK_MS);
+}
+function gameTile(i) {
+  if (!game || !game.host || game.phase !== 'pick' || game.took >= 0 || !game.tiles[i] || game.tiles[i].x) return;
+  clearTimeout(gameT);
+  game.tiles[i].x = 1;
+  gameSend({ t: 'gtile', s: game.s, i });
+  gameTakeTile(i);
+  gameT = setTimeout(() => gameAsk(game.tiles[i]), 750);
+}
+function gameTap(i) {
+  if (!game || game.phase !== 'pick' || game.took >= 0 || game.turn !== gameId) return;
+  gameFeel(18);
+  if (game.host) gameTile(i);
+  else { gameSend({ t: 'gtile', s: game.s, i, ask: 1, g: gameId }); game.turn = ''; }
+}
+function gameFinish() {
+  if (!game || !game.host || game.kind !== 'trivia') return;
+  clearTimeout(gameT);
+  const P = [...game.P.values()], aw = [];
+  if (P.length > 1) {
+    const st = P.slice().sort((a, b) => b.best - a.best)[0];
+    if (st.best >= 3) aw.push(['\u{1F525}', st.n, st.best + ' in a row']);
+    const f = P.filter(p => p.cnt >= 2).sort((a, b) => a.tot / a.cnt - b.tot / b.cnt)[0];
+    if (f) aw.push(['\u26A1', f.n, 'fastest, ' + (f.tot / f.cnt / 1000).toFixed(1) + ' s']);
+  }
+  const m = { t: 'gover', s: game.s, P: gameRoster(), aw, n: game.n };
+  gameSend(m);
+  gameTakeOver(m);
 }
 function gameEnd(send) {
-  clearTimeout(gameAsk.t);
-  if (send && game && game.host) gameSend({ t: 'gend' });
+  gameClear();
+  if (send && game && game.host) gameSend({ t: 'gend', s: game.s });
+  else if (game && !game.host && game.s) gameLeft = game.s;
   game = null;
   gameRender();
 }
+
+/* ---- trivia: every phone's side ---- */
+function gameWatch(ms) {
+  clearTimeout(gameWd);
+  if (!game || game.host) return;
+  gameWd = setTimeout(() => { if (game && !game.host) { game.lost = true; gameRender(); } }, ms);
+}
+function gameCount() {
+  clearInterval(gameTick);
+  gameTick = setInterval(() => {
+    if (!game || game.phase !== 'lobby') { clearInterval(gameTick); return; }
+    const left = Math.ceil((game.at + GM_LOBBY_MS - 500 - Date.now()) / 1000), el = document.querySelector('#gameBox .gm-count');
+    if (left === game.shownCount || left > 3) return;
+    game.shownCount = left;
+    if (el) { el.textContent = left > 0 ? String(left) : 'GO!'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+    gameSound(left > 0 ? 'count' : 'start'); gameFeel(left > 0 ? 12 : 35);
+    if (left <= 0) clearInterval(gameTick);
+  }, 60);
+}
+function gameTakeQ(m) {
+  clearInterval(gameTick); clearTimeout(gameStepT);
+  Object.assign(game, { phase: 'intro', id: m.id, n: m.n, of: m.of, q: m.q, a: m.a, hx: m.h, cat: m.cat, l: m.l, v: m.v, pk: m.pk, secs: m.secs, pick: -1, hid: [], x2: false, done: new Set(), win: '', fast: '', lost: false, paused: false, t0: 0, hop: 0 });
+  gameSaw(m.k, m.e);
+  gameSound('card'); gameFeel(10);
+  gameWatch(GM_INTRO_MS + m.secs * 1000 + 9000);
+  gameRender();
+  gameStepT = setTimeout(() => {
+    if (!game || game.id !== m.id || game.phase !== 'intro') return;
+    game.phase = 'ask'; game.t0 = Date.now(); game.ends = game.t0 + game.secs * 1000;
+    gameSound('deal');
+    gameRender();
+    let lastS = 99;
+    gameTick = setInterval(() => {
+      if (!game || game.phase !== 'ask') { clearInterval(gameTick); return; }
+      const s = Math.ceil((game.ends - Date.now()) / 1000);
+      if (s !== lastS && s <= 5 && s > 0) {
+        lastS = s;
+        const bar = document.querySelector('#gameBox .gm-time'); if (bar) bar.classList.add('hurry');
+        if (game.pick < 0 && gameAlive()) { gameSound('tick', s); if (s <= 3) gameFeel(8); }
+      }
+      if (s <= 0) { clearInterval(gameTick); if (game.pick < 0) gameRender(); }
+    }, 120);
+  }, GM_INTRO_MS);
+}
+function gameAlive() { const p = game && game.P && game.P.get(gameId); return !(game.mode === 'hearts' && p && p.h <= 0); }
+function gameAnswer(i) {
+  if (!game || game.kind !== 'trivia' || game.phase !== 'ask' || game.pick >= 0 || game.hid.includes(i) || Date.now() > game.ends || !gameAlive()) return;
+  game.pick = i;
+  game.ms = Date.now() - game.t0;
+  gameSound('lock'); gameFeel([12, 30, 18]);
+  const m = { t: 'gans', id: game.id, s: game.s, i, who: gameMe(), g: gameId, ms: game.ms, x2: game.x2 ? 1 : 0 };
+  if (game.x2) game.dbl = false;
+  if (game.host) gameTakeAnswer(m, gameMe());
+  else { gameSend(m); game.done.add(gameId); }
+  document.querySelectorAll('#gameBox .gm-a').forEach((b, j) => { b.disabled = true; b.classList.add(j === i ? 'picked' : 'dim'); });
+  const pow = document.querySelector('#gameBox .gm-pow'); if (pow) pow.classList.add('off');
+  gamePaintWho();
+}
+function gameCut() {
+  if (!game || game.phase !== 'ask' || !game.cut || game.pick >= 0 || !Array.isArray(game.hx)) return;
+  game.cut = false; game.hid = game.hx.slice(0, 2);
+  gameSound('up'); gameFeel(20);
+  document.querySelectorAll('#gameBox .gm-a').forEach((b, j) => { if (game.hid.includes(j)) { b.classList.add('cut'); b.disabled = true; } });
+  gamePaintWho();
+}
+function gameDouble() {
+  if (!game || game.phase !== 'ask' || !game.dbl || game.pick >= 0) return;
+  game.x2 = !game.x2;
+  gameSound('up'); gameFeel(15);
+  gamePaintWho();
+}
+function gameSetP(list) {
+  const old = game.P;
+  game.P = new Map();
+  (Array.isArray(list) ? list : []).slice(0, 12).forEach(r => {
+    const g = String(r && r.g || '').slice(0, 30);
+    if (!g) return;
+    const n = v => Math.max(0, Math.min(999999, Number(v) | 0));
+    game.P.set(g, Object.assign(old.get(g) || {}, { g, n: cleanName(String(r.n || '')) || 'Someone', s: n(r.s), d: n(r.d), st: n(r.st), h: Math.min(3, n(r.h)), ok: r.ok ? 1 : 0, i: Math.max(-1, Math.min(3, Number(r.i) | 0)) }));
+  });
+}
+function gameTakeRes(m) {
+  clearInterval(gameTick); clearTimeout(gameStepT);
+  game.phase = 'shown'; game.c = m.c; game.fast = m.fast; game.win = m.win; game.shownAt = Date.now(); game.opened = false;
+  gameWatch(26000);
+  /* A breath of suspense, then the answer. */
+  gameSound('drum');
+  gameRender();
+  gameStepT = setTimeout(() => {
+    if (!game || game.phase !== 'shown') return;
+    game.opened = true;
+    const me = game.P.get(gameId);
+    if (me && me.ok) { gameSound('right', me.st); gameFeel([18, 40, 30]); }
+    else if (game.pick >= 0 || gameAlive()) { gameSound('wrong'); gameFeel(70); }
+    gameRender();
+    if (game.P.size > 1) gameStepT = setTimeout(() => {
+      if (!game || game.phase !== 'shown' || game.over) return;
+      game.phase = 'rank'; gameSound('score'); gameRender();
+    }, GM_SHOWN_MS - 650);
+  }, 600);
+}
+function gameTakePick(m) {
+  clearInterval(gameTick); clearTimeout(gameStepT);
+  Object.assign(game, { phase: 'pick', turn: m.turn, took: -1, lost: false, pickEnds: Date.now() + GM_PICK_MS });
+  if (!game.host) game.tiles = m.tiles;
+  gameWatch(GM_PICK_MS + 9000);
+  gameSound(m.turn === gameId ? 'up' : 'go'); if (m.turn === gameId) gameFeel([15, 50, 15]);
+  gameRender();
+}
+function gameTakeTile(i) {
+  if (!game || !game.tiles || !game.tiles[i]) return;
+  game.tiles[i].x = 1; game.took = i;
+  gameSound('lock');
+  const el = document.querySelectorAll('#gameBox .gm-tile')[i]; if (el) el.classList.add('took');
+}
+function gameTakeOver(m) {
+  gameClear();
+  Object.assign(game, { phase: 'over', aw: m.aw, n: m.n, over: true, step: 0 });
+  gameRender();
+  const n = Math.min(3, game.P.size), gap = musCalmSafe() ? 200 : 850;
+  const steps = n > 2 ? ['third', 'second', 'first'] : n > 1 ? ['second', 'first'] : ['first'];
+  gameSound('drum');
+  steps.forEach((s, i) => setTimeout(() => {
+    if (!game || game.phase !== 'over') return;
+    gameSound(s);
+    const el = document.querySelector('#gameBox .gm-pod.p' + (s === 'first' ? 1 : s === 'second' ? 2 : 3)); if (el) el.classList.add('up');
+    if (s === 'first') { gameFeel([30, 60, 30, 60, 90]); gameConfetti(); const f = document.querySelector('#gameBox .gm-fin'); if (f) f.classList.add('up'); game.step = 9; }
+  }, 500 + i * gap));
+}
+function musCalmSafe() { return typeof musCalm === 'function' && musCalm(); }
+function gameConfetti() {
+  const box = $('gameBox');
+  if (!box || musCalmSafe()) return;
+  const w = gmk('div', 'gm-conf'); w.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 44; i++) {
+    const p = gmk('i');
+    p.style.cssText = 'left:' + Math.random() * 100 + '%;background:' + GM_COLORS[i % 8] + ';animation-delay:' + (Math.random() * 0.7).toFixed(2) + 's;animation-duration:' + (1.8 + Math.random() * 1.6).toFixed(2) + 's;--dx:' + Math.round(Math.random() * 120 - 60) + 'px;--rz:' + Math.round(Math.random() * 900 - 450) + 'deg';
+    w.append(p);
+  }
+  box.append(w);
+  setTimeout(() => w.remove(), 4600);
+}
 function gameMsg(m) {
-  const id = String(m.id || '').slice(0, 12);
-  const name = s => cleanName(String(s || '')).slice(0, 24) || 'Someone';
-  const scores = s => { const o = {}; if (s && typeof s === 'object') Object.keys(s).slice(0, 30).forEach(k => { o[name(k)] = Math.max(0, Math.min(999, Number(s[k]) | 0)); }); return o; };
+  const id = String(m.id || '').slice(0, 12), s = String(m.s || '').slice(0, 12);
+  const name = x => cleanName(String(x || '')).slice(0, 24) || 'Someone';
+  const num = (v, a, b, d) => { const x = Number(v); return Number.isFinite(x) ? Math.max(a, Math.min(b, x | 0)) : d; };
+  const mine = game && game.kind === 'trivia' && game.s === s;
   if (m.t === 'gbuzz') {
+    gameClear();
     game = { kind: 'buzz', id, host: false, hostName: name(m.host), phase: 'open', mine: false, win: '' };
     gameSound('go');
-    gameShow();
-  } else if (m.t === 'gbz') { if (game && game.id === id) gameTakeBuzz(name(m.who)); }
+    gameShow(true);
+  } else if (m.t === 'gbz') { if (game && game.kind === 'buzz' && game.id === id) gameTakeBuzz(name(m.who)); }
   else if (m.t === 'gbzwin') {
-    if (!game || game.id !== id) return;
-    game.phase = 'won'; game.win = name(m.who); gameScores = scores(m.scores);
+    if (!game || game.kind !== 'buzz' || game.id !== id) return;
+    game.phase = 'won'; game.win = name(m.who);
+    const o = {}; if (m.scores && typeof m.scores === 'object') Object.keys(m.scores).slice(0, 30).forEach(k => { o[name(k)] = num(m.scores[k], 0, 999, 0); });
+    gameScores = o;
     gameSound(game.win === gameMe() ? 'win' : 'buzz');
     gameRender();
-  } else if (m.t === 'gq') {
+  } else if (m.t === 'gset') {
+    if (!s) return;
+    /* Two games at once: the one further on stays, on every phone. */
+    if (game && game.host && game.kind === 'trivia' && game.phase !== 'over' && s !== game.s) {
+      const at = num(m.n, 0, 999, 0);
+      if (game.n > at || (game.n === at && game.s < s)) { gameSend(gameSetMsg()); return; }
+    }
+    gameLeft = '';
+    gameJoinIn(s, m);
+    gameShow(true);
+    gameSound('join', 0); gameFeel([15, 40, 15]);
+    gameCount();
+    gameWatch(GM_LOBBY_MS + 9000);
+  } else if (m.t === 'ghi') { if (mine && game.host) gameJoin(m, name(m.n)); }
+  else if (m.t === 'gro') { if (mine && !game.host) { const had = game.P.size; gameSetP(m.P); if (game.P.size > had && game.phase === 'lobby') gameSound('join', game.P.size); gamePaintWho(); } }
+  else if (m.t === 'gq') {
     const a = Array.isArray(m.a) ? m.a.slice(0, 4).map(x => clipText(cleanText(String(x)), 40, 80)) : [];
     if (a.length < 2) return;
-    game = { kind: 'quiz', id, host: false, hostName: name(m.host), phase: 'ask', n: Number(m.n) | 0, q: clipText(cleanText(String(m.q || '')), 120, 240), a, c: -1, pick: -1, win: '', ends: Date.now() + 1000 * Math.max(5, Math.min(30, Number(m.secs) || 15)) };
-    gameSound('go');
-    gameShow();
-  } else if (m.t === 'gans') { if (game && game.id === id) gameTakeAnswer(name(m.who), Number(m.i) | 0); }
-  else if (m.t === 'gres') {
-    if (!game || game.id !== id) return;
-    game.phase = 'shown'; game.c = Number(m.c) | 0; game.win = m.win ? name(m.win) : ''; gameScores = scores(m.scores);
-    gameSound(game.win === gameMe() ? 'win' : 'go');
+    const sid = s || 'old';
+    if (gameLeft === sid) return;
+    if (game && game.host && game.kind === 'trivia' && game.phase !== 'over' && game.s !== sid) return;
+    if (!game || game.kind !== 'trivia' || game.s !== sid) { gameClear(); gameJoinIn(sid, m); gameShow(true); }
+    gameTakeQ({ id, n: num(m.n, 0, 999, 1), of: num(m.of, 0, 99, 0), q: clipText(cleanText(String(m.q || '')), 120, 240), a, h: Array.isArray(m.h) ? m.h.map(x => num(x, 0, 3, 0)) : null, cat: String(m.cat || '').slice(0, 12), l: num(m.l, 0, 3, 0), v: num(m.v, 1, 500, 1), pk: String(m.pk || '').slice(0, 12), k: m.k, e: m.e, secs: num(m.secs, 5, 40, 15) });
+  } else if (m.t === 'gans') {
+    if (!game || game.kind !== 'trivia' || game.id !== id) return;
+    if (game.host) gameTakeAnswer(m, name(m.who));
+    else { game.done.add(String(m.g || '').slice(0, 12)); gamePaintWho(); }
+  } else if (m.t === 'gres') {
+    if (!game || game.kind !== 'trivia' || game.host || game.id !== id) return;
+    if (Array.isArray(m.P)) gameSetP(m.P);
+    else {
+      /* A host on 1.12 or older: names and points only. */
+      const o = m.scores && typeof m.scores === 'object' ? m.scores : {};
+      gameSetP(Object.keys(o).map(k => ({ g: name(k) === gameMe() ? gameId : 'n:' + k, n: k, s: o[k], h: 3, ok: k === m.win, i: -1 })));
+    }
+    gameTakeRes({ c: num(m.c, 0, 3, 0), fast: String(m.fast || '').slice(0, 12), win: m.win ? name(m.win) : '' });
+  } else if (m.t === 'gpick') {
+    if (!mine || game.host || !Array.isArray(m.tiles)) return;
+    gameSetP(m.P);
+    gameTakePick({ turn: String(m.turn || '').slice(0, 12), tiles: m.tiles.slice(0, 12).map(x => ({ t: String(x.t || '').slice(0, 12), v: num(x.v, 0, 999, 0), x: x.x ? 1 : 0 })) });
+  } else if (m.t === 'gtile') {
+    if (!mine) return;
+    const i = num(m.i, 0, 11, 0);
+    if (game.host) { if (m.ask && String(m.g) === game.turn) gameTile(i); }
+    else if (!m.ask) gameTakeTile(i);
+  } else if (m.t === 'gpz') {
+    if (!mine || game.host) return;
+    game.paused = !!m.on;
+    if (game.paused) clearTimeout(gameWd); else gameWatch(26000);
     gameRender();
-  } else if (m.t === 'gend') { game = null; gameRender(); }
+  } else if (m.t === 'gover') {
+    if (!mine || game.host) return;
+    gameSetP(m.P);
+    gameTakeOver({ n: num(m.n, 0, 999, 0), aw: (Array.isArray(m.aw) ? m.aw : []).slice(0, 3).map(x => [String(x[0] || '').slice(0, 4), name(x[1]), cleanText(String(x[2] || '')).slice(0, 24)]) });
+  } else if (m.t === 'gend') { if (game && !game.host && (!m.s || game.s === s)) { gameClear(); game = null; gameRender(); } }
 }
-function gameShow() { stg.pinnedAt = Date.now(); stageShow('games'); gameRender(); }
+function gameJoinIn(s, m) {
+  gameClear();
+  game = gameNew({ host: false, s, hostName: cleanName(String(m.host || '')) || 'Someone', mode: GM_MODES[m.m] ? m.m : 'race', of: Number(m.of) | 0, lv: Number(m.l) | 0 });
+  const g = String(m.g || '').slice(0, 12);
+  if (g) game.P.set(g, gamePlayer(g, game.hostName));
+  game.P.set(gameId, gamePlayer(gameId, gameMe()));
+  if (s !== 'old') gameSend({ t: 'ghi', s, g: gameId, n: gameMe(), k: gameSeenText() });
+}
+
+/* ---- what is on the screen ---- */
+function gameShow(called) {
+  /* A friend's game opens by itself, also over the plain call screen. */
+  if (typeof phone !== 'undefined' && phone && !phone.min && typeof phoneMin === 'function' && channelUp) phoneMin(true);
+  if (called && ui.views.live.classList.contains('morse-on')) return toast('\u{1F3B2} ' + game.hostName + ' started a game: open Games');
+  stg.pinnedAt = Date.now(); stageShow('games'); gameRender();
+}
+function gmColor(g) { const k = [...game.P.keys()].sort().indexOf(g); return GM_COLORS[(k < 0 ? 0 : k) % GM_COLORS.length]; }
+function gmFace(p, cls) { const e = gmk('b', 'gm-face' + (cls ? ' ' + cls : ''), [...p.n][0].toUpperCase()); e.style.setProperty('--pc', gmColor(p.g)); e.title = p.n; return e; }
+function gmTopic(id) { const lib = window.GirGirTrivia, t = lib && lib.topics.find(x => x.id === id); return t || GM_TOPIC_NAMES[id] && { id, icon: GM_TOPIC_NAMES[id][0], name: GM_TOPIC_NAMES[id][1] } || { id, icon: '\u2753', name: 'Question' }; }
+/* The same names as in vendor/trivia.js, for a guest who has not loaded it. */
+const GM_TOPIC_NAMES = { world: ['\u{1F30D}', 'World'], science: ['\u{1F52C}', 'Science'], animals: ['\u{1F43E}', 'Animals'], history: ['\u{1F3DB}\uFE0F', 'History'], sport: ['\u26BD', 'Sport'], screen: ['\u{1F3AC}', 'Movies'], arts: ['\u{1F3A8}', 'Arts'], food: ['\u{1F355}', 'Food'], arabia: ['\u{1F42A}', 'Arabia'], brain: ['\u{1F9E0}', 'Brain'] };
+/* Small changes without drawing the whole screen again (a finger may be on it). */
+function gamePaintWho() {
+  const box = $('gameBox');
+  if (!box || !game || game.kind !== 'trivia') return;
+  const lobby = box.querySelector('.gm-in');
+  if (lobby) {
+    const have = new Set([...lobby.children].map(x => x.dataset.g));
+    game.P.forEach(p => { if (!have.has(p.g)) { const c = gmk('span', 'gm-who'); c.dataset.g = p.g; c.append(gmFace(p), document.createTextNode(p.g === gameId ? 'You' : p.n)); lobby.append(c); } });
+  }
+  const row = box.querySelector('.gm-dots');
+  if (row) {
+    row.textContent = '';
+    game.P.forEach(p => {
+      const out = game.mode === 'hearts' && p.h <= 0;
+      const f = gmFace(p, (game.done.has(p.g) ? 'done' : '') + (out ? ' out' : ''));
+      row.append(f);
+      if (game.mode === 'hearts' && p.g === gameId) row.append(gmk('span', 'gm-hearts', out ? '\u{1F47B}' : '\u2764\uFE0F'.repeat(p.h)));
+    });
+  }
+  const say = box.querySelector('.gm-say');
+  if (say && game.phase === 'ask') {
+    const rest = [...game.P.values()].filter(p => !game.done.has(p.g) && p.g !== gameId && !(game.mode === 'hearts' && p.h <= 0));
+    say.textContent = game.pick >= 0 ? '\u{1F512} ' + (game.ms / 1000).toFixed(1) + ' s' + (rest.length === 1 ? ' \u00b7 waiting for ' + rest[0].n : rest.length ? ' \u00b7 waiting for ' + rest.length : '')
+      : !gameAlive() ? '\u{1F47B} Out of hearts: watch and cheer' : '';
+  }
+  const cut = box.querySelector('.gm-cut'), x2 = box.querySelector('.gm-x2');
+  if (cut) cut.disabled = !game.cut || game.pick >= 0;
+  if (x2) { x2.disabled = !game.dbl || game.pick >= 0; x2.classList.toggle('on', game.x2); x2.setAttribute('aria-pressed', String(game.x2)); }
+}
+function gameSetup(box) {
+  const p = gamePrefs(), lib = window.GirGirTrivia;
+  if (!lib) gameLoad().then(() => { if (!game) gameRender(); }).catch(() => {});
+  const modes = gmk('div', 'gm-modes');
+  Object.keys(GM_MODES).forEach(k => {
+    const o = GM_MODES[k], b = gmBtn('gm-mode', '', () => { gamePref({ m: k }); gameFeel(8); gameSound('go'); gameRender(); });
+    b.style.setProperty('--c', o.c); b.setAttribute('aria-pressed', String(p.m === k));
+    b.append(gmk('i', '', o.icon), gmk('b', '', o.name), gmk('small', '', o.tip));
+    modes.append(b);
+  });
+  const chips = gmk('div', 'gm-topics');
+  const all = Object.keys(GM_TOPIC_NAMES), on = p.tp.filter(x => all.includes(x));
+  all.forEach(id => {
+    const b = gmBtn('gm-topic', '', () => {
+      const set = new Set(on); if (set.has(id)) set.delete(id); else set.add(id);
+      gamePref({ tp: set.size === all.length ? [] : [...set] }); gameFeel(6); gameSound('go'); gameRender();
+    });
+    b.setAttribute('aria-pressed', String(on.includes(id)));
+    b.append(gmk('i', '', GM_TOPIC_NAMES[id][0]), gmk('small', '', GM_TOPIC_NAMES[id][1]));
+    chips.append(b);
+  });
+  chips.classList.toggle('all', !on.length);
+  const opts = gmk('div', 'gm-opts');
+  if (p.m !== 'board') opts.append(gmBtn('gm-opt', GM_LEVELS[p.l], () => { gamePref({ l: (p.l + 1) % 4 }); gameFeel(6); gameRender(); }));
+  if (p.m === 'race') opts.append(gmBtn('gm-opt', p.of + ' questions', () => { gamePref({ of: { 10: 15, 15: 25, 25: 10 }[p.of] }); gameFeel(6); gameRender(); }));
+  const snd = gmBtn('gm-opt ic', p.snd ? '\u{1F50A}' : '\u{1F507}', () => { gamePref({ snd: p.snd ? 0 : 1 }); gameRender(); gameSound('go'); });
+  snd.setAttribute('aria-label', 'Game sounds'); snd.setAttribute('aria-pressed', String(p.snd));
+  const bz = gmBtn('gm-opt', '\u{1F6CE}\uFE0F Buzzer', gameStartBuzz);
+  bz.title = 'You ask out loud, the first to buzz wins';
+  opts.append(bz, snd);
+  const go = gmBtn('gm-play', '', () => { gameFeel(20); gameTrivia(); });
+  go.append(gmk('b', '', '\u25B6 Play'), gmk('small', '', gamePlayers() > 1 ? gamePlayers() + ' players, everyone joins by itself' : 'On your own, or with whoever joins'));
+  let line = 'Loading the questions\u2026';
+  if (lib) {
+    const s = gameSeenLoad(), n = lib.left(s.b, on, p.m === 'board' ? 0 : p.l);
+    line = n > 0 ? '\u267E\uFE0F ' + n.toLocaleString('en') + ' questions new to you, then endless' : '\u267E\uFE0F You have seen them all: endless ones from here';
+  }
+  box.append(modes, chips, opts, go, gmk('p', 'gm-hint', line));
+}
+function gameTop(box) {
+  const top = gmk('div', 'gm-top');
+  const m = GM_MODES[game.mode];
+  top.append(gmk('span', '', m.icon + ' ' + (game.phase === 'lobby' ? m.name : game.of ? Math.min(game.n || 1, game.of) + ' / ' + game.of : 'Question ' + game.n)));
+  const r = gmk('span', 'gm-topr');
+  if (game.host && ['shown', 'rank'].includes(game.phase) && !game.over) {
+    const z = gmBtn('gm-ib', game.paused ? '\u25B6' : '\u23F8', () => gamePause(!game.paused)); z.setAttribute('aria-label', game.paused ? 'Go on' : 'Pause');
+    const nx = gmBtn('gm-ib', '\u23ED', () => { gameFeel(10); gameNext(); }); nx.setAttribute('aria-label', 'Next question');
+    r.append(z, nx);
+  }
+  const x = gmBtn('gm-ib', '\u2715', () => {
+    /* Two taps to stop it for everyone. */
+    if (game && game.host && game.P.size > 1 && x.dataset.sure !== '1') { x.dataset.sure = '1'; x.textContent = 'End for all?'; x.classList.add('sure'); setTimeout(() => { if (x.isConnected) { x.dataset.sure = ''; x.textContent = '\u2715'; x.classList.remove('sure'); } }, 2500); return; }
+    gameEnd(true);
+  });
+  x.setAttribute('aria-label', game.host ? 'End the game' : 'Leave the game');
+  r.append(x); top.append(r); box.append(top);
+}
 function gameRender() {
   const box = $('gameBox');
   if (!box) return;
-  box.innerHTML = '';
-  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-  const btn = (cls, text, fn) => { const b = mk('button', cls, text); b.onclick = fn; return b; };
-  const board = () => {
-    const names = Object.keys(gameScores).sort((a, b) => gameScores[b] - gameScores[a]);
-    if (!names.length) return null;
-    return mk('div', 'gm-score', names.map(n => n + ' ' + gameScores[n]).join('  \u00b7  '));
-  };
-  if (!game) {
-    const row = mk('div', 'gm-pick');
-    row.append(btn('gm-start', '\u{1F6CE}\uFE0F Quiz buzzer', gameStartBuzz), btn('gm-start', '\u2753 Trivia', gameAsk));
-    box.append(row, mk('p', 'gm-hint', anyLinkOpen() ? 'You host: your phone decides who was first.' : 'Link up with someone to play.'));
-    const b = board(); if (b) box.append(b);
+  box.textContent = '';
+  box.dataset.ph = game ? game.kind === 'buzz' ? 'buzz' : game.phase : 'setup';
+  box.style.setProperty('--gc', game && game.kind === 'trivia' ? GM_MODES[game.mode].c : '#ff5fa2');
+  if (!game) return gameSetup(box);
+  if (game.kind === 'buzz') return gameRenderBuzz(box);
+  gameTop(box);
+  if (game.lost) {
+    const w = gmk('div', 'gm-mid');
+    w.append(gmk('div', 'gm-big', '\u{1F4F4}'), gmk('div', 'gm-win', game.hostName + '\u2019s phone went quiet'), gmBtn('gm-next', 'Leave the game', () => gameEnd(false)));
+    box.append(w);
     return;
   }
-  const top = mk('div', 'gm-top', (game.kind === 'buzz' ? '\u{1F6CE}\uFE0F Buzzer' : '\u2753 Question ' + game.n) + ' \u00b7 ' + (game.host ? 'you host' : game.hostName + ' hosts'));
-  box.append(top);
-  if (game.kind === 'buzz') {
-    if (game.phase === 'open') {
-      const b = btn('gm-buzz' + (game.mine ? ' done' : ''), game.mine ? 'BUZZED!' : 'BUZZ', e => { if (e.detail === 0) gameBuzz(); });
-      /* Any finger, at once, felt as hard as it was hit. */
-      padTouch(b, { down(p) { b.classList.add('press'); touchBuzz(p.vel * 1.4); gameBuzz(); }, up() { b.classList.remove('press'); } });
-      box.append(b);
-    } else box.append(mk('div', 'gm-win', '\u{1F3C6} ' + (game.win === gameMe() ? 'You were first!' : game.win + ' was first')));
-  } else {
-    box.append(mk('div', 'gm-q', game.q));
-    const grid = mk('div', 'gm-ans');
-    game.a.forEach((s, i) => {
-      let cls = 'gm-a';
-      if (game.pick === i) cls += ' picked';
-      if (game.phase === 'shown' && i === game.c) cls += ' right';
-      else if (game.phase === 'shown' && game.pick === i) cls += ' wrong';
-      const b = btn(cls, s, e => { if (e.detail === 0) gameAnswer(i); });
-      b.dataset.i = String(i);
-      b.disabled = game.phase !== 'ask' || game.pick >= 0;
-      grid.append(b);
-    });
-    /* The answer pad: press one (you feel it), slide to another to change
-       your mind, let go to answer; or flick from where you pressed toward
-       an answer (up-left = top left, down = the one below...). */
-    const ansAt = (x, y) => { const el = document.elementFromPoint(x, y); const a = el && el.closest ? el.closest('.gm-a') : null; return a && grid.contains(a) && !a.disabled ? a : null; };
-    padTouch(grid, {
-      down(p) { const a = ansAt(p.x, p.y); p.a = a; p.a0 = a; if (a) { a.classList.add('press'); touchBuzz(p.vel); } },
-      move(p) {
-        const a = ansAt(p.x, p.y);
-        if (a && a !== p.a) { if (p.a) p.a.classList.remove('press'); p.a = a; a.classList.add('press'); touchBuzz(0.5); }
-      },
-      up(p, sw, cancelled) {
-        if (p.a) p.a.classList.remove('press');
-        if (cancelled) return;
-        let i = p.a ? Number(p.a.dataset.i) : -1;
-        if (sw || (p.moved >= TOUCH_SWIPE_PX && Date.now() - p.t0 <= TOUCH_SWIPE_MS)) {
-          const s0 = p.a0 ? Number(p.a0.dataset.i) : 0;
-          const ax = Math.abs(p.dx), ay = Math.abs(p.dy);
-          const col = ax < ay * 0.45 ? s0 % 2 : (p.dx > 0 ? 1 : 0);
-          const row = ay < ax * 0.45 ? (s0 >> 1) : (p.dy > 0 ? 1 : 0);
-          i = row * 2 + col;
-        }
-        if (i >= 0 && i < game.a.length) { touchBuzz(1.2); gameAnswer(i); }
-      }
-    });
-    box.append(grid);
-    if (game.phase === 'ask') {
-      const bar = mk('i', 'gm-time');
-      bar.style.animationDuration = Math.max(0, game.ends - Date.now()) + 'ms';
-      box.append(bar);
-    } else box.append(mk('div', 'gm-win', game.win ? '\u{1F3C6} ' + (game.win === gameMe() ? 'You got it first!' : game.win + ' got it first') : 'Nobody got it'));
-  }
-  const b = board(); if (b) box.append(b);
-  if (game.host && game.phase !== 'open' && game.phase !== 'ask') {
-    const row = mk('div', 'gm-pick');
-    row.append(btn('gm-next', game.kind === 'buzz' ? 'Next round' : 'Next question', game.kind === 'buzz' ? gameStartBuzz : gameAsk), btn('gm-stop', 'End game', () => gameEnd(true)));
-    box.append(row);
-  } else if (!game.host && game.phase !== 'open' && game.phase !== 'ask') box.append(mk('p', 'gm-hint', 'Waiting for ' + game.hostName + '\u2026'));
+  if (game.phase === 'lobby') {
+    const w = gmk('div', 'gm-mid');
+    const left = Math.ceil((game.at + GM_LOBBY_MS - 500 - Date.now()) / 1000);
+    w.append(gmk('div', 'gm-count', left > 3 ? 'Ready?' : left > 0 ? String(left) : 'GO!'), gmk('div', 'gm-in'), gmk('p', 'gm-hint', { race: 'Fast and right wins. The last question counts double.', board: 'Take turns to pick. Your own pick counts double.', hearts: 'A wrong answer costs a heart. Last one standing wins.' }[game.mode]));
+    box.append(w);
+    gamePaintWho();
+  } else if (game.phase === 'pick') gameRenderPick(box);
+  else if (game.phase === 'rank') gameRenderRank(box);
+  else if (game.phase === 'over') gameRenderOver(box);
+  else gameRenderQ(box);
 }
-document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) { game = null; gameScores = {}; gameRender(); } });
+function gameRenderBuzz(box) {
+  const board = () => {
+    const names = Object.keys(gameScores).sort((a, b) => gameScores[b] - gameScores[a]);
+    return names.length ? gmk('div', 'gm-score', names.map(n => n + ' ' + gameScores[n]).join('  \u00b7  ')) : null;
+  };
+  box.append(gmk('div', 'gm-top', '\u{1F6CE}\uFE0F Buzzer \u00b7 ' + (game.host ? 'ask out loud' : game.hostName + ' asks')));
+  if (game.phase === 'open') {
+    const b = gmBtn('gm-buzz' + (game.mine ? ' done' : ''), game.mine ? 'BUZZED!' : 'BUZZ', e => { if (e.detail === 0) gameBuzz(); });
+    /* Any finger, at once, felt as hard as it was hit. */
+    padTouch(b, { down(p) { b.classList.add('press'); touchBuzz(p.vel * 1.4); gameBuzz(); }, up() { b.classList.remove('press'); } });
+    box.append(b);
+  } else box.append(gmk('div', 'gm-win gm-popin', '\u{1F3C6} ' + (game.win === gameMe() ? 'You were first!' : game.win + ' was first')));
+  const b = board(); if (b) box.append(b);
+  if (game.host && game.phase !== 'open') {
+    const row = gmk('div', 'gm-pick');
+    row.append(gmBtn('gm-next', 'Next round', gameStartBuzz), gmBtn('gm-stop', 'End game', () => gameEnd(true)));
+    box.append(row);
+  } else if (!game.host && game.phase !== 'open') box.append(gmk('p', 'gm-hint', 'Waiting for ' + game.hostName + '\u2026'));
+}
+function gameRenderQ(box) {
+  const t = gmTopic(game.cat), me = game.P.get(gameId);
+  if (game.phase === 'intro') {
+    const c = gmk('div', 'gm-card');
+    c.append(gmk('i', '', t.icon), gmk('b', '', t.name));
+    const extra = game.mode === 'board' ? game.v + ' points' + (game.pk ? ' \u00b7 double for ' + (game.pk === gameId ? 'you' : (game.P.get(game.pk) || { n: 'the picker' }).n) : '')
+      : game.v > 1 ? '\u2B50 Last one: double points' : ['', '\u25CF\u25CB\u25CB', '\u25CF\u25CF\u25CB', '\u25CF\u25CF\u25CF'][game.l] || '';
+    c.append(gmk('small', '', extra));
+    if (game.v > 1 && game.mode !== 'board') c.classList.add('gold');
+    const w = gmk('div', 'gm-mid'); w.append(c); box.append(w);
+    return;
+  }
+  const flag = game.q.match(/[\u{1F1E6}-\u{1F1FF}]{2}/u);
+  const q = gmk('div', 'gm-q', flag ? game.q.replace(flag[0], '').trim() : game.q);
+  if (game.q.length > 70) q.classList.add('long');
+  if (flag) q.append(gmk('span', 'gm-flag', flag[0]));
+  box.append(q);
+  const grid = gmk('div', 'gm-ans' + (game.phase === 'shown' && !game.opened ? ' drum' : '')), open = game.phase === 'shown' && game.opened;
+  game.a.forEach((s, i) => {
+    let cls = 'gm-a';
+    if (game.phase === 'ask' && game.pick < 0) cls += ' deal';
+    if (game.pick === i) cls += ' picked';
+    else if (game.phase === 'ask' && game.pick >= 0) cls += ' dim';
+    if (game.hid.includes(i)) cls += ' cut';
+    if (open) cls += i === game.c ? ' right' : game.pick === i ? ' wrong' : ' dim';
+    const b = gmBtn(cls, s, e => { if (e.detail === 0) gameAnswer(i); });
+    if (s.length > 22) b.classList.add('small');
+    b.dataset.i = String(i);
+    b.disabled = game.phase !== 'ask' || game.pick >= 0 || game.hid.includes(i) || Date.now() > game.ends || !gameAlive();
+    if (open) {
+      const who = [...game.P.values()].filter(p => p.i === i);
+      if (who.length && game.P.size > 1) { const r = gmk('span', 'gm-picks'); who.slice(0, 5).forEach(p => r.append(gmFace(p))); b.append(r); }
+    }
+    grid.append(b);
+  });
+  /* The answer pad: press one (you feel it), slide to another to change
+     your mind, let go to answer; or flick from where you pressed toward
+     an answer (up-left = top left, down = the one below...). */
+  const ansAt = (x, y) => { const el = document.elementFromPoint(x, y); const a = el && el.closest ? el.closest('.gm-a') : null; return a && grid.contains(a) && !a.disabled ? a : null; };
+  padTouch(grid, {
+    down(p) { const a = ansAt(p.x, p.y); p.a = a; p.a0 = a; if (a) { a.classList.add('press'); touchBuzz(p.vel); } },
+    move(p) {
+      const a = ansAt(p.x, p.y);
+      if (a && a !== p.a) { if (p.a) p.a.classList.remove('press'); p.a = a; a.classList.add('press'); touchBuzz(0.5); }
+    },
+    up(p, sw, cancelled) {
+      if (p.a) p.a.classList.remove('press');
+      if (cancelled || !game || game.phase !== 'ask') return;
+      let i = p.a ? Number(p.a.dataset.i) : -1;
+      if (p.a0 && (sw || (p.moved >= TOUCH_SWIPE_PX && Date.now() - p.t0 <= TOUCH_SWIPE_MS))) {
+        const s0 = Number(p.a0.dataset.i);
+        const ax = Math.abs(p.dx), ay = Math.abs(p.dy);
+        const col = ax < ay * 0.45 ? s0 % 2 : (p.dx > 0 ? 1 : 0);
+        const row = ay < ax * 0.45 ? (s0 >> 1) : (p.dy > 0 ? 1 : 0);
+        i = row * 2 + col;
+      }
+      if (i >= 0 && i < game.a.length) gameAnswer(i);
+    }
+  });
+  if (game.phase === 'ask') {
+    const bar = gmk('i', 'gm-time');
+    bar.style.animationDuration = game.secs + 's';
+    bar.style.animationDelay = -(Date.now() - game.t0) / 1000 + 's';
+    if (game.ends - Date.now() < 5000) bar.classList.add('hurry');
+    box.append(bar, grid);
+    const foot = gmk('div', 'gm-foot');
+    foot.append(gmk('div', 'gm-dots'), gmk('span', 'gm-say'));
+    if (gameAlive()) {
+      const pow = gmk('div', 'gm-pow' + (game.pick >= 0 ? ' off' : ''));
+      if (game.hx) { const c = gmBtn('gm-cut', '\u2702\uFE0F 50:50', gameCut); c.title = 'Take two wrong ones away, once a game'; pow.append(c); }
+      if (game.mode === 'race' && game.s !== 'old') { const d = gmBtn('gm-x2', '\u2716\uFE0F2', gameDouble); d.setAttribute('aria-label', 'Double points for this one, once a game'); pow.append(d); }
+      foot.append(pow);
+    }
+    box.append(foot);
+    gamePaintWho();
+  } else {
+    box.append(grid);
+    const w = gmk('div', 'gm-foot gm-res');
+    if (open) {
+      const ok = me && me.ok;
+      const out = game.mode === 'hearts' && me;
+      w.append(gmk('div', 'gm-win gm-popin' + (ok ? ' good' : ''), ok ? ['Yes!', 'Correct!', 'Brilliant!', 'You got it!', 'Spot on!'][game.n % 5] + (me.d ? ' +' + me.d.toLocaleString('en') : '')
+        : game.pick >= 0 ? (out ? (me.h > 0 ? '\u{1F494} One heart gone' : '\u{1F47B} Out of hearts!') : 'Not this time') : out && !gameAlive() ? '\u{1F47B} ' + game.a[game.c] : '\u23F0 Time\u2019s up'));
+      if (ok && me.st >= 3) w.append(gmk('span', 'gm-streak', '\u{1F525} ' + me.st + ' in a row'));
+      else if (ok && game.fast === gameId && game.P.size > 1) w.append(gmk('span', 'gm-streak', '\u26A1 Fastest'));
+      else if (!ok && game.win) w.append(gmk('span', 'gm-hint', '\u26A1 ' + game.win + ' was fastest'));
+      if (game.paused) w.append(gmk('span', 'gm-hint', game.host ? 'Paused: \u25B6 to go on' : 'Paused by ' + game.hostName));
+    }
+    box.append(w);
+  }
+}
+function gameReacts() {
+  const r = gmk('div', 'gm-reacts');
+  if (game.P.size < 2 || typeof reactSend !== 'function') return r;
+  KEPT_POPS.forEach((p, i) => { const b = gmBtn('', p[0], () => { reactSend('*', i); b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); }); b.setAttribute('aria-label', 'Send ' + p[0] + ' to everyone'); r.append(b); });
+  return r;
+}
+function gmSorted(key) { return [...game.P.values()].sort((a, b) => (game.mode === 'hearts' ? (b.h > 0) - (a.h > 0) || b.h - a.h : 0) || b[key] - a[key] || a.n.localeCompare(b.n)); }
+function gameRenderRank(box) {
+  game.P.forEach(p => { p.was = p.s - p.d; });
+  const now = gmSorted('s'), old = gmSorted('was'), max = Math.max(1, now[0].s, ...now.map(p => p.s));
+  const list = gmk('div', 'gm-rank');
+  const first = !game.hop; game.hop = 1;
+  now.slice(0, 6).forEach((p, i) => {
+    const r = gmk('div', 'gm-row' + (p.g === gameId ? ' me' : '') + (game.mode === 'hearts' && p.h <= 0 ? ' out' : ''));
+    r.style.setProperty('--pc', gmColor(p.g));
+    r.style.setProperty('--w0', (first ? p.was : p.s) / max * 100 + '%'); r.style.setProperty('--w1', p.s / max * 100 + '%');
+    const pts = gmk('span', 'gm-pts', (first ? p.was : p.s).toLocaleString('en'));
+    r.append(gmk('i', 'gm-no', i === 0 ? '\u{1F451}' : String(i + 1)), gmFace(p), gmk('span', 'gm-nm', p.g === gameId ? 'You' : p.n));
+    if (game.mode === 'hearts') r.append(gmk('span', 'gm-hearts', p.h > 0 ? '\u2764\uFE0F'.repeat(p.h) : '\u{1F47B}'));
+    if (p.st >= 3) r.append(gmk('span', 'gm-streak', '\u{1F525}' + p.st));
+    if (p.d) r.append(gmk('span', 'gm-plus', '+' + p.d.toLocaleString('en')));
+    r.append(pts);
+    list.append(r);
+    if (first && !musCalmSafe()) {
+      const from = old.indexOf(p) - i;
+      requestAnimationFrame(() => {
+        if (from && r.animate) { const h = r.offsetHeight + 6; r.animate([{ transform: 'translateY(' + from * h + 'px)' }, { transform: 'translateY(' + from * h + 'px)', offset: 0.45 }, { transform: 'translateY(0) scale(1.03)', offset: 0.85 }, { transform: 'none' }], { duration: 1300, easing: 'cubic-bezier(.3,1.2,.4,1)' }); if (from > 0 && p.g === gameId) setTimeout(() => { if (game && game.phase === 'rank') { gameSound('up'); gameFeel([10, 40, 20]); } }, 620); }
+        const t0 = performance.now(), run = t => { const k = Math.min(1, Math.max(0, (t - t0) / 700)); pts.textContent = Math.round(p.was + (p.s - p.was) * k).toLocaleString('en'); if (k < 1 && pts.isConnected) requestAnimationFrame(run); };
+        run(t0);
+      });
+    } else pts.textContent = p.s.toLocaleString('en');
+  });
+  box.append(list);
+  const rest = now.length - 6; if (rest > 0) box.append(gmk('p', 'gm-hint', '+' + rest + ' more'));
+  box.append(gameReacts());
+  if (game.paused) box.append(gmk('p', 'gm-hint', game.host ? (game.quiet >= 3 ? 'Still playing? ' : 'Paused. ') + '\u25B6 to go on' : 'Paused by ' + game.hostName));
+  else { const b = gmk('i', 'gm-time thin'); b.style.animationDuration = GM_RANK_MS + 'ms'; box.append(b); }
+}
+function gameRenderPick(box) {
+  const mine = game.turn === gameId, p = game.P.get(game.turn);
+  const say = gmk('div', 'gm-win gm-popin', mine ? '\u{1F449} Your pick, worth double' : (p ? p.n : 'Someone') + ' is picking\u2026');
+  const g = gmk('div', 'gm-tiles' + (mine ? ' mine' : ''));
+  game.tiles.slice(0, 4).forEach(t => { const x = gmTopic(t.t), h = gmk('div', 'gm-th'); h.append(gmk('i', '', x.icon), gmk('small', '', x.name)); g.append(h); });
+  game.tiles.forEach((t, i) => {
+    const b = gmBtn('gm-tile', t.x ? '' : String(t.v), () => gameTap(i));
+    b.disabled = !!t.x || !mine; b.dataset.v = t.v; if (t.x) b.classList.add('gone');
+    b.setAttribute('aria-label', gmTopic(t.t).name + ' for ' + t.v);
+    b.style.animationDelay = (game.n ? 0 : i * 45) + 'ms';
+    g.append(b);
+  });
+  const bar = gmk('i', 'gm-time thin'); bar.style.animationDuration = GM_PICK_MS + 'ms'; bar.style.animationDelay = -(GM_PICK_MS - (game.pickEnds - Date.now())) + 'ms';
+  box.append(say, g, bar, gmScores());
+}
+function gmScores() { const r = gmk('div', 'gm-dots'); gmSorted('s').slice(0, 6).forEach(p => { const s = gmk('span', 'gm-mini'); s.append(gmFace(p), document.createTextNode(p.s.toLocaleString('en'))); r.append(s); }); r.classList.add('gm-minis'); r.dataset.keep = '1'; return r; }
+function gameRenderOver(box) {
+  const now = gmSorted('s'), done = game.step === 9;
+  const pod = gmk('div', 'gm-podium');
+  [1, 0, 2].forEach(i => {
+    const p = now[i];
+    if (!p) return;
+    const c = gmk('div', 'gm-pod p' + (i + 1) + (done ? ' up' : ''));
+    const bar = gmk('div', 'gm-step'); bar.append(gmk('b', '', ['\u{1F947}', '\u{1F948}', '\u{1F949}'][i]), gmk('span', '', p.s.toLocaleString('en')));
+    c.append(gmFace(p), gmk('span', 'gm-nm', p.g === gameId ? 'You' : p.n), bar);
+    pod.append(c);
+  });
+  const w = now[0], solo = now.length < 2, tie = now[1] && now[1].s === w.s && (game.mode !== 'hearts' || now[1].h === w.h);
+  const f = gmk('div', 'gm-fin' + (done ? ' up' : ''));
+  f.append(gmk('div', 'gm-win', solo ? '\u{1F3C6} ' + w.s.toLocaleString('en') + ' points in ' + game.n + ' questions' : tie ? '\u{1F91D} It\u2019s a tie!' : '\u{1F3C6} ' + (w.g === gameId ? 'You win!' : w.n + ' wins!')));
+  const aw = (game.aw || []).map(a => a[0] + ' ' + a[1] + ': ' + a[2]);
+  if (aw.length) { const r = gmk('div', 'gm-awards'); aw.forEach(x => r.append(gmk('span', '', x))); f.append(r); }
+  f.append(gameReacts());
+  const row = gmk('div', 'gm-pick');
+  /* Anyone can start the next one: whoever taps hosts it. */
+  row.append(gmBtn('gm-next', '\u25B6 Play again', () => { gameFeel(20); if (game && !game.host) gamePref({ m: game.mode }); gameTrivia(); }), gmBtn('gm-stop', 'Change game', () => { gameClear(); game = null; gameRender(); }));
+  f.append(row);
+  box.append(pod, f);
+}
+document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) { gameClear(); game = null; gameLeft = ''; gameScores = {}; gameRender(); } });
 setTimeout(gameRender, 0);
 stg.chat = [];
 stg.recs = [];

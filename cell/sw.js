@@ -14,6 +14,7 @@ const ASSETS = [
   'icon-192.png',
   'icon-512.png',
   '../vendor/qrcode.js',
+  '../vendor/trivia.js',
   '../vendor/plex-mono-400.woff2',
   '../vendor/plex-mono-600.woff2',
   '../vendor/harmattan-ar-400.woff2',
