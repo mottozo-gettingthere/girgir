@@ -360,6 +360,25 @@ Rules between them:
     To check on phones: the wake-up's notification ("Message from Bob")
     and tapping it, the keyboard with the thread, sweeping with many
     friends.
+- **Share and Settings: one picker; the bar never moves; real claps (owner,
+  27 December; branch `one-picker`, not released; both pages).**
+  - `pickBind` / `pickOpen(which)` / `pickPage` / `pickBody` replace the
+    fusen tabs and the Share key's sheet (older notes here about "fusen",
+    `FUSEN`, `fusenOpen`, a tap that differs from a hold are out of date).
+    Pressing the key opens a card of tiles at once; lift and tap, or slide
+    onto a tile and let go. Tiles: `PICK_SHARE`, `PICK_SET` (`act` = does it
+    at once, else a page). Voice effects have their own tile, All settings
+    too. The dimming has a hole for the bar (`clip-path`), so Talk works with
+    the card open and closes it. `.big` when the bar is 440 px or wider.
+  - Morse used to hide the line under the bar and shrink the bar on phones,
+    so it dropped 26 px. Now the same place in every mode (1 px on
+    foldables). On its side, Morse's message box is above the bar (it was
+    behind the keys). Keep it so: measure `#cdBar` in all five modes.
+  - Claps: `clapOne` (four skin contacts, the air between the palms, the
+    fingers), `clapPerson`, `clapRoom` (eight delays), `clapCrowd` (each
+    person at their own pace; also the Applause fun sound). No recordings.
+  - Owner asked for more games: suggested Guess the sound, Copy the beat, Hot
+    potato, Who said it?; waiting for their pick.
 - **Usability pass (24 December; branch `ui/anti-slop-cleanup`, not
   released).** Checked in Chrome (two linked phones, 411 / 360 / 320), iPhone
   Safari and Android Chrome in the simulators, not in the apps.

@@ -2625,9 +2625,8 @@ paintLefty();
   talk.addEventListener('click', e => { if (e.detail === 0) { setMode(mode === 'open' ? 'hold' : 'open'); paintClean(); } });
   talk.addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); talkStep(d); } });
   $('cdEnd').onclick = () => ui.hangup.click();
-  fusenBind($('cdShare'), 'share', () => { const b = $('btnAdd'); if (b) b.click(); });
-  /* Hold Settings: the fusen tabs (output, mic and sound FX, volume, tones, alerts; owner). */
-  fusenBind($('cdSet'));
+  pickBind($('cdShare'), 'share');
+  pickBind($('cdSet'), 'set');
   /* A swipe up on the bar (not on its keys): every tool. The centre button's
      own gestures are in bindModes. */
   const deck = $('cleanDeck');
@@ -2949,35 +2948,34 @@ function barTalkAim(dx) {
   if (i < 0) { i = BAR_TALK.indexOf(barTalkLast); k = n - Math.sign(n); }
   return BAR_TALK[(i + k + 6) % 3];
 }
-/* ----- Settings as fusen (owner, 2 December: "A fusen is nice") -----
-   Hold Settings: coloured index tabs slide out from the screen's edge, low
-   and just above the bar so the thumb reaches them (owner: not high up).
-   Slide up about 30 px a tab, let go on one: its page opens just above the
-   bar for a tap. A tap on a tab opens it too; a tap outside, Back or
-   Settings closes. Mic has the voice effects (owner). */
-var FUSEN_SHARE = [
-  /* Texts first: nearest the bar, so the most-used tab is the easiest reach. */
-  { id: 'texts', n: 'TEXTS', ic: '\u{1F4AC}', c: '#ffd34d' },
-  { id: 'friends', n: 'FRIENDS', ic: '\u{1F464}', c: '#8de06a' },
-  { id: 'groups', n: 'GROUPS', ic: '\u{1F46A}', c: '#7aa5d8' },
-  { id: 'invite', n: 'INVITE', ic: '\u{1F465}', c: '#3ddcc4' },
-  { id: 'photo', n: 'PHOTO', ic: '\u{1F5BC}\u{FE0F}', c: '#5ab8ff' },
-  { id: 'video', n: 'VIDEO', ic: '\u{1F3AC}', c: '#b68cff' },
-  { id: 'place', n: 'PLACE', ic: '\u{1F4CD}', c: '#ff5fa2' },
-  { id: 'note', n: 'VOICE NOTE', ic: '\u{1F399}\u{FE0F}', c: '#ff8a4c' }
+/* ----- Share and Settings: one picker each (owner, 27 December) -----
+   Press the key and a card of big tiles opens right above it. Lift and tap a
+   tile, or keep holding, slide onto one and let go: the same card and the
+   same choices either way. A tile opens its page in the card (← goes back) or
+   does its job at once. The bar stays lit and in use; the same key, a tap
+   outside or Back closes. */
+var PICK_SHARE = [
+  { id: 'texts', n: 'Texts', ic: '\u{1F4AC}', c: '#ffd34d', num: () => friendsLoad().reduce((n, g) => n + dmUnread(g.key), 0) },
+  { id: 'friends', n: 'Friends', ic: '\u{1F464}', c: '#8de06a' },
+  { id: 'groups', n: 'Groups', ic: '\u{1F3E0}', c: '#7aa5d8' },
+  { id: 'invite', n: 'Invite', ic: '\u{1F517}', c: '#3ddcc4', act: () => { const b = $('shareInvite'); if (b) b.click(); } },
+  { id: 'photo', n: 'Photo', ic: '\u{1F5BC}\u{FE0F}', c: '#5ab8ff' },
+  { id: 'video', n: 'Video', ic: '\u{1F3AC}', c: '#b68cff' },
+  { id: 'place', n: 'Location', ic: '\u{1F4CD}', c: '#ff5fa2' },
+  { id: 'note', n: 'Voice note', ic: '\u{1F399}\u{FE0F}', c: '#ff8a4c', act: () => { const b = $('shareVoice'); if (b) b.click(); } }
 ];
-var fzSet = null;
-/* The person or group whose card the FRIENDS / GROUPS tab is showing. */
+/* The person or group whose card the Friends / Groups page is showing. */
 var fzWho = '';
 /* A call put aside to ring someone else (owner, 3 December). A phone holds
    one link at a time, so this only remembers where to go back to. */
 var heldCall = null;
-var FUSEN = [
-  { id: 'out', n: 'OUTPUT', ic: '\u{1F50A}', c: '#3ddcc4' },
-  { id: 'mic', n: 'MIC', ic: '\u{1F399}\u{FE0F}', c: '#ff8a4c' },
-  { id: 'vol', n: 'VOLUME', ic: '\u{1F39A}\u{FE0F}', c: '#f2a93b' },
-  { id: 'tones', n: 'TONES', ic: '\u{1F3B5}', c: '#b68cff' },
-  { id: 'alerts', n: 'ALERTS', ic: '\u{1F514}', c: '#ff5fa2' }
+var PICK_SET = [
+  { id: 'fx', n: 'Voice effect', ic: () => { const v = VOICES.find(x => x.id === voice); return v && voice !== 'off' ? v.face : '\u{1F3AD}'; }, c: '#b68cff' },
+  { id: 'tones', n: 'Sounds', ic: '\u{1F3B5}', c: '#ff5fa2' },
+  { id: 'all', n: 'All settings', ic: '\u{2699}\u{FE0F}', c: '#8aa19e', act: () => openSheet(true) },
+  { id: 'out', n: 'Speaker', ic: '\u{1F50A}', c: '#3ddcc4' },
+  { id: 'mic', n: 'Microphone', ic: () => micOff ? '\u{1F507}' : '\u{1F399}\u{FE0F}', c: '#ff8a4c' },
+  { id: 'vol', n: 'Volume', ic: '\u{1F39A}\u{FE0F}', c: '#f2a93b' }
 ];
 /* A smooth slider (owner: "volume should have a smooth slider"): a thick
    track filled to the value in the page's colour, a big thumb, the value
@@ -3019,69 +3017,92 @@ function strengthSlider(label) {
     if (wait <= 0) apply(v); else t = setTimeout(() => apply(v), wait);
   }, v => { clearTimeout(t); apply(v); }, v => v + '%');
 }
-function fusenBase() { const bar = $('cdBar'); const r = bar && bar.getBoundingClientRect(); return (r && r.height ? innerHeight - r.top : 100) + 8; }
-function fusenOpen(set, btn) {
+function pickIs(which) { const w = document.querySelector('.mode-arc.pick'); return w && w.dataset.w === which ? w : null; }
+function pickOpen(which) {
   arcClose();
   holdPickClose();
-  fzSet = set || FUSEN;
-  const b = btn || $(fzSet === FUSEN ? 'cdSet' : 'cdShare'), r = b ? b.getBoundingClientRect() : null;
-  const left = r && r.left + r.width / 2 < innerWidth / 2;
+  const btn = $(which === 'set' ? 'cdSet' : 'cdShare'), bar = $('cdBar').getBoundingClientRect(), r = btn.getBoundingClientRect();
+  if (!r.width) return null;
+  fzWho = '';
+  const list = which === 'set' ? PICK_SET : PICK_SHARE, name = which === 'set' ? 'Settings' : 'Share';
+  const W = innerWidth, H = innerHeight, big = H > 560 && bar.width >= 440, gap = 12;
+  /* No room above the bar (a phone on its side): the card goes beside it. */
+  const side = bar.top < 300, left = side && bar.left < W - bar.right;
+  const wide = Math.min(big ? 480 : 420, side ? (left ? W - bar.right : bar.left) - 2 * gap : bar.width);
+  const cx = r.left + r.width / 2;
+  const x = side ? (left ? bar.right + gap : bar.left - gap - wide) : Math.max(bar.left, Math.min(bar.right - wide, cx - wide / 2));
   const wrap = document.createElement('div');
-  wrap.className = 'mode-arc fusen' + (left ? ' fz-left' : '');
-  wrap.setAttribute('role', 'menu');
-  wrap.setAttribute('aria-label', fzSet === FUSEN ? 'Settings' : 'Share');
+  wrap.className = 'mode-arc pick' + (big ? ' big' : '') + (side ? ' side' : '');
+  wrap.dataset.w = which;
   wrap.dataset.at = Date.now();
-  const base = fusenBase();
-  fzSet.forEach((t, i) => {
-    const tab = document.createElement('button');
-    tab.className = 'fz-tab';
-    tab.dataset.i = i;
-    tab.style.cssText = '--c:' + t.c + ';bottom:' + (base + i * 42) + 'px;animation-delay:' + (i * 30) + 'ms';
-    tab.innerHTML = '<span></span><b></b>';
-    tab.querySelector('span').textContent = t.ic;
-    tab.querySelector('b').textContent = t.n;
-    tab.onclick = ev => { ev.stopPropagation(); fusenPage(i); };
-    wrap.append(tab);
-  });
-  wrap.addEventListener('click', ev => { if (ev.target === wrap && Date.now() - Number(wrap.dataset.at) > 450 && Date.now() - Number(wrap.dataset.up || 0) > 400) arcClose(); });
+  wrap.keepFor = '#cdShare, #cdSet';
+  /* The dimming leaves the bar out, so it stays bright and its keys work. */
+  const q = parseFloat(getComputedStyle($('cdBar')).borderTopLeftRadius) || 30, a = ' a' + q + ' ' + q + ' 0 0 1 ';
+  const dim = document.createElement('div');
+  dim.className = 'pk-dim';
+  dim.style.clipPath = "path(evenodd, 'M0 0H" + W + 'V' + H + 'H0Z M' + (bar.left + q) + ' ' + bar.top + 'H' + (bar.right - q) + a + q + ' ' + q + 'V' + (bar.bottom - q) + a + -q + ' ' + q
+    + 'H' + (bar.left + q) + a + -q + ' ' + -q + 'V' + (bar.top + q) + a + q + ' ' + -q + "Z')";
+  dim.addEventListener('click', () => { if (Date.now() - Number(wrap.dataset.at) > 450) arcClose(); });
+  const card = document.createElement('div');
+  card.className = 'pk-card';
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-label', name);
+  card.style.cssText = 'left:' + x + 'px;width:' + wide + 'px;bottom:' + (side ? gap : H - bar.top + gap) + 'px;max-height:' + (side ? H - 2 * gap : bar.top - gap - 56) + 'px;--px:' + (cx - x) + 'px';
+  wrap.append(dim, card);
+  wrap.addEventListener('keydown', e => { if (e.key === 'Escape') { arcClose(); btn.focus(); } });
   document.body.append(wrap);
   holdPanel = wrap;
-  buzz(14);
+  pickTiles(wrap, list, name);
+  barAnim(card, [{ transform: 'translateY(14px) scale(.9)', opacity: 0 }, { transform: 'none', opacity: 1 }], 240);
+  buzz(10);
   return wrap;
 }
-function fusenHot(i) { document.querySelectorAll('.fz-tab').forEach(b => b.classList.toggle('hot', Number(b.dataset.i) === i)); }
-function fusenPage(i) {
-  const set = fzSet || FUSEN;
-  const t = set[i];
-  if (!t) return;
-  const w = document.querySelector('.mode-arc.fusen') || fusenOpen(set);
-  w.querySelectorAll('.fz-tab').forEach(b => { b.hidden = true; });
-  const old = w.querySelector('.fz-page');
-  if (old) old.remove();
-  const base = fusenBase();
-  const pg = document.createElement('div');
-  pg.className = 'fz-page';
-  pg.style.cssText = '--c:' + t.c + ';bottom:' + base + 'px;max-height:' + Math.max(220, innerHeight - base - 120) + 'px';
-  const head = document.createElement('div');
-  head.className = 'fz-head';
-  head.innerHTML = '<span></span><b></b><div class="fz-sw"></div>';
-  head.querySelector('span').textContent = t.ic;
-  head.querySelector('b').textContent = t.n;
-  set.forEach((x, k) => {
-    const s = document.createElement('button');
-    s.className = k === i ? 'on' : '';
-    s.style.setProperty('--c', x.c);
-    s.textContent = x.ic;
-    s.setAttribute('aria-label', x.n);
-    s.onclick = ev => { ev.stopPropagation(); fusenPage(k); };
-    head.querySelector('.fz-sw').append(s);
+function pickIcon(t) { return typeof t.ic === 'function' ? t.ic() : t.ic; }
+function pickTiles(wrap, list, name) {
+  const card = wrap.querySelector('.pk-card');
+  card.textContent = '';
+  const h = document.createElement('div');
+  h.className = 'pk-head';
+  h.innerHTML = '<b></b>';
+  h.firstChild.textContent = name;
+  const grid = document.createElement('div');
+  grid.className = 'pk-grid n' + list.length;
+  list.forEach((t, i) => {
+    const b = document.createElement('button');
+    b.className = 'pk-tile';
+    b.style.setProperty('--c', t.c);
+    b.innerHTML = '<span></span><b></b>';
+    b.firstChild.textContent = pickIcon(t);
+    b.lastChild.textContent = t.n;
+    const n = t.num ? t.num() : 0;
+    if (n) { const s = document.createElement('i'); s.textContent = n > 9 ? '9+' : n; b.append(s); }
+    b._go = () => {
+      buzz(8);
+      if (t.act) { arcClose(); t.act(); } else pickPage(wrap, list, name, t);
+    };
+    b.onclick = b._go;
+    grid.append(b);
   });
-  pg.append(head, fusenBody(t.id, () => fusenPage(i)));
-  pg.addEventListener('click', ev => ev.stopPropagation());
-  w.append(pg);
-  buzz(10);
+  card.append(h, grid);
 }
-function fusenBody(id, again) {
+function pickPage(wrap, list, name, t) {
+  const card = wrap.querySelector('.pk-card'), again = () => { if (wrap.isConnected) pickPage(wrap, list, name, t); };
+  const same = card.dataset.p === t.id, top = same ? card.scrollTop : 0;
+  card.dataset.p = t.id;
+  card.textContent = '';
+  card.style.setProperty('--c', t.c);
+  const h = document.createElement('div');
+  h.className = 'pk-head';
+  h.innerHTML = '<button class="pk-back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span></span><b></b>';
+  h.children[0].onclick = () => { card.dataset.p = ''; fzWho = ''; pickTiles(wrap, list, name); };
+  h.children[1].textContent = pickIcon(t);
+  h.children[2].textContent = t.n;
+  const body = pickBody(t.id, again);
+  card.append(h, body);
+  card.scrollTop = top;
+  if (!same) barAnim(body, [{ transform: 'translateX(18px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 200);
+}
+function pickBody(id, again) {
   const box = document.createElement('div');
   const push = window.girgirPush && window.girgirPush.settings ? window.girgirPush : null;
   const close = () => arcClose();
@@ -3122,7 +3143,7 @@ function fusenBody(id, again) {
   if (id === 'out') {
     const chips = [...document.querySelectorAll('#outChips .chip')];
     if (!chips.length) {
-      sub('PLAYS THROUGH');
+      sub('Plays through');
       chip('Choose in Sound', false, soundCard, row());
       return box;
     }
@@ -3140,7 +3161,7 @@ function fusenBody(id, again) {
       n.textContent = 'You hear yourself live. Use headphones. It stops in a minute.';
       box.append(n);
     }
-    sub('SOUND FX');
+  } else if (id === 'fx') {
     if (fxBlock && voice !== 'off') {
       const n = document.createElement('div');
       n.className = 'fz-note';
@@ -3148,11 +3169,11 @@ function fusenBody(id, again) {
       box.append(n);
     }
     const v = row();
-    VOICES.forEach(x => chip(x.face + ' ' + x.name, x.id === voice, () => { setVoice(x.id); again(); }, v));
-    if (voice && voice !== 'off') box.append(strengthSlider('STRENGTH'));
+    VOICES.forEach(x => chip(x.face + ' ' + x.name.charAt(0).toUpperCase() + x.name.slice(1), x.id === voice, () => { setVoice(x.id); again(); }, v));
+    if (voice && voice !== 'off') box.append(strengthSlider('Strength'));
   } else if (id === 'vol') {
-    slider('MIC', $('micLvl'), 200, v => v + '%');
-    slider('SPEAKER', $('vol'), 100, v => v + '%');
+    slider('My voice', $('micLvl'), 200, v => v + '%');
+    slider('Others', $('vol'), 100, v => v + '%');
     chip('All sound settings', false, soundCard, row());
   } else if (id === 'tones') {
     /* GirGir's ringtones (the chips in Settings, Android app only); with
@@ -3160,22 +3181,19 @@ function fusenBody(id, again) {
     const rings = [...document.querySelectorAll('#ringChips .chip')];
     const android = () => { close(); push.settings('ring').catch(() => openSheet(true)); };
     if (push && rings.length) {
-      sub('RINGTONE');
+      sub('Ringtone');
       const r = row();
       rings.forEach(c => chip((((c.querySelector('.chip-ic') || {}).textContent || '') + ' ' + (c.querySelector('b') || c).textContent).trim(),
         c.getAttribute('aria-checked') === 'true', () => { c.click(); again(); }, r));
       if (ringTone === 'phone') chip('\u{1F4F1} Choose in Android', false, android, r);
     } else if (push) chip('\u{1F4DE} Ringtone', false, android, row());
-    sub('PING SOUND');
+    sub('Ping');
     const p = row();
     [...document.querySelectorAll('#toneChips .chip')].forEach(c => chip((((c.querySelector('.chip-ic') || {}).textContent || '') + ' ' + (c.querySelector('b') || c).textContent).trim(),
       c.getAttribute('aria-checked') === 'true', () => { c.click(); again(); }, p));
     const vib = document.querySelector('#vibeChips input');
-    if (vib && !(vib.closest('.pref') || {}).hidden) slider('VIBRATE', vib, Number(vib.max) || 4, v => ['Off', 'Light', 'Gentle', 'Strong', 'Max'][v] || String(v));
-  } else if (id === 'alerts') {
-    const r = row();
-    if (push) chip('\u{1F4F1} Phone notifications', false, () => { close(); push.settings('app').catch(() => openSheet(true)); }, r);
-    chip('\u{2699}\u{FE0F} All settings', false, () => { close(); openSheet(true); }, r);
+    if (vib && !(vib.closest('.pref') || {}).hidden) slider('Vibration', vib, Number(vib.max) || 4, v => ['Off', 'Light', 'Gentle', 'Strong', 'Max'][v] || String(v));
+    if (push) chip('\u{1F514} Phone notifications', false, () => { close(); push.settings('app').catch(() => openSheet(true)); }, row());
   } else if (id === 'texts') {
     /* Reach a friend's texts without leaving the call (owner, 3 December). */
     const all = dmAll();
@@ -3191,7 +3209,7 @@ function fusenBody(id, again) {
         'Texts need a friend in GirGir first.');
       return box;
     }
-    if (!live.length) sub('NO TEXTS YET');
+    if (!live.length) sub('No texts yet');
     for (const x of list) {
       const un = x.un ? '  · ' + x.un + ' new' : '';
       go('\u{1F4AC} ' + friendName(x.g) + un, () => { close(); dmOpen(x.g.key); });
@@ -3230,7 +3248,7 @@ function fusenBody(id, again) {
     }
     /* Their card: who they are, then what you can do about it. */
     const name = ringName(who);
-    sub(name.toUpperCase());
+    sub(name);
     const det = [];
     if (friendLinked(who.key)) det.push('In this call');
     else det.push(wakeTargets(who).length
@@ -3252,10 +3270,6 @@ function fusenBody(id, again) {
     go((fr ? '\u{1F4DE} Call ' : '\u{1F4DE} Ring everyone in ') + name,
       () => { close(); callSwitch(who.key); });
     go('\u{2190} Everyone', () => { fzWho = ''; again(); });
-  } else if (id === 'invite') {
-    const g = typeof houseLoad === 'function' && house ? houseLoad() : null;
-    go(g ? '\u{1F465} Invite to ' + (g.name || 'the group') : '\u{1F465} Invite someone', () => { close(); const b = $('shareInvite'); if (b) b.click(); },
-      g ? 'A link or QR code that brings them into this call.' : 'Send a link that brings them into this call.');
   } else if (id === 'photo') {
     go('\u{1F5BC}\u{FE0F} Pick photos', () => pick('image/*'));
     go('\u{1F4F8} Take a photo', () => pick('image/*', true), 'Goes to everyone in the call, saved straight to their phone.');
@@ -3264,47 +3278,53 @@ function fusenBody(id, again) {
     go('\u{1F3A5} Record a video', () => pick('video/*', true), 'On mobile data you are asked first.');
   } else if (id === 'place') {
     go('\u{1F4CD} Send where I am', () => { close(); const b = $('shareLoc'); if (b) b.click(); }, 'Opens in Maps on their phone. Live location: soon.');
-  } else if (id === 'note') {
-    go(recSession ? '\u{23F9}\u{FE0F} Stop recording' : '\u{1F399}\u{FE0F} Record a voice note', () => { close(); const b = $('shareVoice'); if (b) b.click(); },
-      'Up to 5 minutes, with your sound effect. Send it from Clips.');
   }
   return box;
 }
-/* Hold Settings for the fusen; slide up to move between the tabs. */
-function fusenBind(btn, which, tap) {
+/* The key opens its card the moment it is pressed, so a tap and a hold are the
+   same thing; a finger that slides onto a tile picks it on letting go. */
+function pickBind(btn, which) {
   if (!btn) return;
-  /* Looked up when held: the lists are defined further down this file. */
-  const S = () => which === 'share' ? FUSEN_SHARE : FUSEN;
-  tap = tap || (() => openSheet(true));
-  let down = false, held = false, t = 0, y0 = 0, hot = null;
+  let id = null, x0 = 0, y0 = 0, moved = false, hot = null;
+  const aim = t => {
+    if (t === hot) return;
+    if (hot) hot.classList.remove('hot');
+    hot = t;
+    if (t) { t.classList.add('hot'); buzz(6); }
+  };
   btn.style.touchAction = 'none';
+  btn.setAttribute('aria-haspopup', 'dialog');
   btn.addEventListener('contextmenu', e => e.preventDefault());
   btn.addEventListener('pointerdown', e => {
+    if (id !== null || e.button > 0) return;
     e.preventDefault();
+    if (pickIs(which)) { arcClose(); return; }
     try { btn.setPointerCapture(e.pointerId); } catch (err) {}
-    down = true; held = false; hot = null; y0 = e.clientY;
-    clearTimeout(t);
-    t = setTimeout(() => { held = true; fusenOpen(S(), btn); }, 300);
+    id = e.pointerId; x0 = e.clientX; y0 = e.clientY; moved = false; hot = null;
+    pickOpen(which);
   });
   btn.addEventListener('pointermove', e => {
-    if (!down || !held) return;
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    const tab = el && el.closest ? el.closest('.fz-tab') : null;
-    /* The tab level with the finger (tabs are 42 px apart from the base). */
-    const lv = Math.floor((innerHeight - e.clientY - fusenBase()) / 42);
-    const i = tab ? Number(tab.dataset.i) : lv < 0 ? null : Math.min(S().length - 1, lv);
-    if (i !== hot) { hot = i; fusenHot(i); if (i != null) buzz(6); }
+    if (e.pointerId !== id) return;
+    if (Math.hypot(e.clientX - x0, e.clientY - y0) > 12) moved = true;
+    const el = moved && document.elementFromPoint(e.clientX, e.clientY);
+    aim(el && el.closest ? el.closest('.pk-tile') : null);
   });
-  btn.addEventListener('pointerup', () => {
-    if (!down) return;
-    down = false;
-    clearTimeout(t);
-    if (held) { markUp(); if (hot != null) fusenPage(hot); return; }
-    if (!arcClose()) tap();
+  btn.addEventListener('pointerup', e => {
+    if (e.pointerId !== id) return;
+    id = null;
+    if (hot && hot.isConnected) { const t = hot; aim(null); t._go(); }
   });
-  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(t); });
-  btn.addEventListener('click', e => { if (e.detail === 0) { if (!arcClose()) fusenOpen(S(), btn); } });
+  btn.addEventListener('pointercancel', e => { if (e.pointerId === id) { id = null; aim(null); } });
+  /* A keyboard or a screen reader. */
+  btn.addEventListener('click', e => {
+    if (e.detail !== 0) return;
+    if (pickIs(which)) { arcClose(); return; }
+    const w = pickOpen(which), t = w && w.querySelector('.pk-tile');
+    if (t) t.focus();
+  });
 }
+/* Turned or resized: the card's place is no longer right. */
+addEventListener('resize', () => { if (document.querySelector('.mode-arc.pick')) arcClose(); });
 (function bindModes() {
   const nav = $('cdNav');
   if (!nav) return;
@@ -12073,8 +12093,8 @@ function instEnv(g, t, attack, peak, decay) {
    ends round, which no filtered saw-tooth does. Added: where the pick hits
    (a comb), how long each string rings (low ones longer), a wooden box that
    sings at three pitches (acoustic, ukulele), or a pickup into a driven amp
-   (rock). The claps are several hands a few thousandths of a second apart,
-   each with its own pitch, in a small room, and never the same twice. No
+   (rock). The claps are real pairs of hands worked out the same way
+   (clapOne), in a room, and never the same twice. No
    recordings are used. Made once per sound and kept (dspKeep, oldest out). */
 const DSP_SR = 32000, DSP_MAX = 72, dspBufs = new Map();
 function dspKeep(ctx, key, make) {
@@ -12200,31 +12220,77 @@ function dspTools(out) {
   };
   return { rnd, hit, drop, room };
 }
+/* One pair of hands (owner, 27 December: "like actual hands claps"). Skin meets
+   in a few places within some thousandths of a second, not all at once: that
+   is the crackle at the front. Then the pocket of air between the palms sings
+   for a moment, low when the hands are cupped, high when they are flat, with
+   the slap of the skin above it. Every pair of hands has its own cup, size
+   and looseness, and no two claps by one person land quite the same. */
+function clapPerson(rnd) { return { f: 620 * Math.pow(2.3, Math.random()), flat: rnd(0.55, 1.25), loose: rnd(0.7, 1.4) }; }
+function clapOne(T, at, g, h) {
+  const { rnd, hit } = T, f = h.f * rnd(0.95, 1.05), b = h.flat * rnd(0.85, 1.15), sp = h.loose * rnd(0.8, 1.2);
+  let t = at, a = 1;
+  for (let i = 0; i < 4; i++) {
+    hit(t, rnd(0.35, 0.8), [[2300 * rnd(0.85, 1.2), 0.6, 0.95 * g * a * b], [6200, 0.6, 0.6 * g * a * b]], 0.06);
+    t += rnd(0.0006, 0.0021) * sp;
+    a *= rnd(0.45, 0.95);
+  }
+  hit(at + 0.0004, rnd(4.2, 6.2), [[f, 2.1, 3.1 * g], [f * rnd(1.75, 2.05), 2.4, 1.7 * g * b], [f * rnd(2.8, 3.3), 2, 1.1 * g * b]], 0.25);
+  hit(at + 0.0006, 9, [[rnd(210, 290), 1.1, 0.7 * g]], 0.8);
+  /* The fingers, a touch later and softer. */
+  hit(at + rnd(0.004, 0.009) * sp, rnd(2, 3.5), [[f * 1.35, 1.3, 0.9 * g], [3400, 0.8, 0.55 * g * b]], 0.2);
+}
+/* The room those hands are in: a few walls first, then a smooth tail that
+   loses its highs, as furniture and curtains do (eight delays feeding each
+   other). `rt`: seconds to die away. */
+function clapRoom(out, wet, rt, size) {
+  const n = out.length, x = new Float32Array(n), D = [331, 419, 503, 607, 701, 823, 941, 1087].map(d => Math.round(d * size)), L = D.map(d => new Float32Array(d)), P = D.map(() => 0), lp = D.map(() => 0);
+  const G = D.map(d => Math.pow(10, -3 * d / (rt * DSP_SR)));
+  for (let k = 0; k < 7; k++) { const d = Math.round((0.0035 + 0.026 * Math.random()) * size * DSP_SR), a = 0.42 * Math.exp(-d / (0.02 * DSP_SR)) * (k % 2 ? -1 : 1); for (let i = d; i < n; i++) x[i] += out[i - d] * a; }
+  for (let i = 0; i < n; i++) {
+    let sum = 0, y = 0;
+    const v = D.map((d, k) => { const q = L[k][P[k]]; sum += q; return q; });
+    const inp = out[i] * 0.35 + x[i] * 0.65;
+    for (let k = 0; k < 8; k++) {
+      y += k & 1 ? -v[k] : v[k];
+      lp[k] += 0.62 * ((v[k] - sum / 4) * G[k] - lp[k]);
+      L[k][P[k]] = lp[k] + (k & 2 ? -inp : inp);
+      if (++P[k] === D[k]) P[k] = 0;
+    }
+    out[i] += wet * (x[i] + 0.5 * y);
+  }
+}
+/* A crowd: each person claps at their own steady pace, some start late and
+   stop early, and the whole swells and thins out. */
+function clapCrowd(secs, people) {
+  const out = new Float32Array(Math.round((secs + 0.5) * DSP_SR)), T = dspTools(out), rnd = T.rnd;
+  for (let p = 0; p < people; p++) {
+    const h = clapPerson(rnd), step = rnd(0.2, 0.31), far = rnd(0.25, 1) * rnd(0.6, 1), end = secs * rnd(0.62, 1);
+    for (let t = rnd(0, 0.32); t < end; t += step * rnd(0.95, 1.05)) clapOne(T, t, far * rnd(0.75, 1.1) * Math.min(1, 0.45 + t * 1.6) * Math.min(1, (secs - t) / 0.7), h);
+  }
+  clapRoom(out, 0.55, 0.7, 1.7);
+  return dspLevel(out, 0.92);
+}
 /* The six body beats, low to high: stomp, chest thump, knee pat, a crowd,
    a clap, a snap. */
 /* `crowd`: 0 alone, 1-3 more and more people doing it with you, 4 (on the
    crowd) a full house cheering. */
 function bodyBeat(n, crowd) {
   const L = crowd || 0, cheer = n === 3 && L === 4, secs = cheer ? 2.3 : [0.62, 0.42, 0.34, 1.0, 0.5, 0.36][n] + L * 0.07, out = new Float32Array(Math.round(secs * DSP_SR));
-  const { rnd, hit, drop, room } = dspTools(out);
-  /* Two cupped hands: a crack, the air between them, and fingers that land a
-     moment after the palms. */
-  const hands = (at, g, f) => {
-    hit(at, 1.3, [[f * 2.3, 1.1, 1.5 * g]], 0.15);
-    hit(at + rnd(0.0008, 0.002), 5.5, [[f, 2.2, 3.4 * g], [f * 1.55, 2.6, 1.5 * g], [f * 0.5, 1.6, 0.9 * g]]);
-    hit(at + rnd(0.006, 0.011), 6, [[f * 1.15, 1.6, 1.5 * g]]);
-  };
+  const T = dspTools(out), { rnd, hit, drop, room } = T;
   const one = [
     (at, g) => { drop(at, rnd(105, 118), 44, 85, g); hit(at, 9, [[rnd(210, 250), 1.4, 2.4 * g], [rnd(560, 680), 2, 1.1 * g]]); hit(at + 0.004, 2, [[1800, 1, 0.5 * g]]); hit(at + 0.02, 26, [[330, 3, 0.7 * g]]); },
     (at, g) => { drop(at, rnd(150, 170), 74, 42, g); hit(at, 6, [[rnd(320, 380), 1.2, 2.2 * g], [900, 1.3, 0.7 * g]]); },
     (at, g) => { const f = rnd(640, 760); hit(at, 7, [[f, 1.3, 2.6 * g], [f * 2.1, 1.4, 1.1 * g], [f * 0.42, 1.4, 1.4 * g]]); drop(at, 230, 140, 14, 0.4 * g); hit(at + 0.005, 14, [[3200, 0.7, 0.3 * g]]); },
-    (at, g) => hands(at, g, rnd(780, 1500)),
-    (at, g) => hands(at, g, rnd(960, 1180)),
+    (at, g) => clapOne(T, at, g, clapPerson(rnd)),
+    (at, g) => clapOne(T, at, g, { f: rnd(860, 1180), flat: rnd(0.85, 1.15), loose: rnd(0.7, 1.2) }),
     (at, g) => { const f = rnd(1750, 2100); hit(at, 0.7, [[f * 2, 0.8, 1.3 * g]], 0.1); hit(at + 0.0007, 3.6, [[f, 5, 5 * g], [f * 1.7, 5, 1.8 * g]]); hit(at + 0.004, 5, [[620, 2.2, 0.9 * g]]); }
   ][n];
-  if (n === 3) {
+  if (cheer) {
+    for (let p = 0; p < 16; p++) { const h = clapPerson(rnd), st = rnd(0.2, 0.31), a = rnd(0.2, 0.6); for (let t = Math.abs(rnd(-0.03, 0.09)); t < 1.75; t += st * rnd(0.95, 1.05)) clapOne(T, t, a * Math.min(1, (1.9 - t) / 0.6), h); }
+  } else if (n === 3) {
     for (let i = 0; i < 16 + L * 5; i++) one(Math.abs(rnd(-0.03, 0.075) + rnd(-0.03, 0.075)), rnd(0.25, 0.6));
-    for (let i = 0; i < (cheer ? 70 : 5 + L * 3); i++) one(rnd(0.14, cheer ? 1.7 : 0.34 + L * 0.06), rnd(0.08, 0.2));
+    for (let i = 0; i < 5 + L * 3; i++) one(rnd(0.14, 0.34 + L * 0.06), rnd(0.08, 0.2));
   } else {
     one(0, 1);
     /* The others land close to you, never exactly with you. */
@@ -12241,12 +12307,14 @@ function bodyBeat(n, crowd) {
     [[620, 4, 1.6], [1050, 5, 1.1], [2500, 5, 0.35]].forEach(b => dspBand(x, out, b[0], b[1], b[2]));
   }
   const R0 = [[0.05, 55, 0.25], [0.035, 30, 0.2], [0.05, 28, 0.4], [0.09, 120, 0.55], [0.085, 62, 0.6], [0.09, 48, 0.75]][n];
-  room(R0[0], R0[1] + L * 8, R0[2]);
+  if (n === 3) clapRoom(out, 0.5, 0.55, 1.5);
+  else if (n === 4) clapRoom(out, 0.42 + L * 0.04, 0.3 + L * 0.06, 1 + L * 0.15);
+  else room(R0[0], R0[1] + L * 8, R0[2]);
   return dspLevel(out, 0.92);
 }
 function bodyBeatPlay(ctx, n, t, out, crowd) {
   const L = Math.max(0, Math.min(n === 3 ? 4 : 3, crowd | 0));
-  const buf = dspKeep(ctx, 'b' + n + L + '|' + Math.floor(Math.random() * (L === 4 ? 1 : L ? 2 : 4)), () => bodyBeat(n, L)), src = ctx.createBufferSource(), g = ctx.createGain();
+  const buf = dspKeep(ctx, 'b' + n + L + '|' + Math.floor(Math.random() * (L === 4 ? 1 : L ? 2 : n === 4 ? 7 : 4)), () => bodyBeat(n, L)), src = ctx.createBufferSource(), g = ctx.createGain();
   src.buffer = buf;
   src.playbackRate.value = 0.96 + Math.random() * 0.08;
   g.gain.value = [1.25, 1.1, 0.85, 0.85, 0.95, 0.75][n] * (1 + Math.min(3, L) * 0.14);
@@ -12647,15 +12715,10 @@ function funPlay(id, at) {
     env(g2, t, 0.02, 0.16, 0.34, 0.12);
     chain(o, flt('lowpass', 1200), g2, out);
   } else if (id === 'clap') {
-    const dur = 2.6;
-    for (let i = 0; i < 130; i++) {
-      const x = Math.random(), a = t + x * dur, e = x < 0.15 ? x / 0.15 : x > 0.7 ? (1 - x) / 0.3 : 1, g = gn(0);
-      env(g, a, 0.001, 0.05 + 0.25 * e * Math.random(), 0.004, 0.03);
-      chain(noise(a, 0.04), flt('bandpass', 900 + Math.random() * 1600, 1.4), g, out);
-    }
-    const g = gn(0);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.1, t + 0.4); g.gain.setValueAtTime(0.1, t + 1.8); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    chain(noise(t, dur + 0.05), flt('bandpass', 1500, 0.6), g, out);
+    const src = ctx.createBufferSource(), g = gn(0.85);
+    src.buffer = dspKeep(ctx, 'applause', () => clapCrowd(2.6, 20));
+    chain(src, g, out);
+    src.start(t);
   } else if (id === 'roll') {
     const len = 1.5;
     for (let x = 0; x < len; x += 0.045) snare(t + x, 0.06 + 0.4 * x / len);
