@@ -151,7 +151,7 @@ Rules between them:
   Release = bump `APP_VERSION` (both pages), `version.json`, `sw.js` caches,
   run the name-clash check (Lessons), merge into main with `--no-ff`, push,
   then check `/releases/latest` and the live `version.json` files. Next
-  version: 1.14 / 0.61. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
+  version: 1.15 / 0.62. **(PR #30, the ringtones, is merged as 1.08 / 0.55.)** Push the working branch BEFORE main, so its beta
   gets the lower build number and beta phones move on to the release.
   The local working branch can lack a merge commit made on GitHub: fetch,
   then merge `origin/ccr-32eee641-m96r46` first (a force push is refused).
@@ -1478,8 +1478,9 @@ Rules between them:
   a call, a saved signature falls back to Glow, the choice kept by the No
   internet page, no overflow at 412 and 360. Not yet: a ring on a real phone
   (a beta), the caller hearing a ringback, more tones.
-- **Version now 1.13 / 0.60** (`APP_VERSION` 113 / 60, `version.json`,
-  caches `girgir-v113` / `girgir5g-v60`): 1.13 = everything that was only in
+- **Version now 1.14 / 0.61** (`APP_VERSION` 114 / 61, `version.json`,
+  caches `girgir-v114` / `girgir5g-v61`): 1.14 = the quality check below
+  (answering in 1 s, End right after linking, the iPad layout). 1.13 = everything that was only in
   the betas (calls that ring, contacts, phone screens, call quality, music
   and trivia, the pill bar), the new call bar and the drawn pads.
   1.12 = two call fixes only, no new
@@ -1538,6 +1539,16 @@ Rules between them:
   release; wants about five questions at the end of every reply; dislikes
   clutter, pop-ups and anything that slides or scrolls on the call screen;
   everything must sit inside the screen at 360 to 412 px wide.
+
+- **Quality check (27 December; released in 1.14 / 0.61).** Fixed:
+  answering took about 6 s, as every offer waited out `GATHER_MS`; `gatherWait`
+  sends once the addresses are enough (`addressesEnough`: a relay one when there
+  is a relay) and quiet for 0.45 s, about 1 s now. Ending within 2 s of
+  linking left the other phone in the call (`house.met` now, not only
+  `callTalk`). iPad: the call screen is one centred column; two columns only on
+  nearly square foldables (`min-aspect-ratio: 4/5`). The end screen keeps an
+  invite call's name (`phone.pn`). The iPhone app has the location text.
+  A test through the live service: route the GitHub Pages address to local files.
 
 ## Lessons learnt (check before writing code)
 

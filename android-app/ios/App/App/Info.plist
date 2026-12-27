@@ -72,6 +72,8 @@
 	<string>Girgir uses the camera only to scan a pairing QR code.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Girgir talks straight to the other phone on the same Wi-Fi or hotspot, with no internet needed.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>GirGir uses your location only when you choose to share it with the people in your call.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
