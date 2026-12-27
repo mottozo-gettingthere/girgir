@@ -31,10 +31,10 @@ const $ = id => document.getElementById(id);
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
 //#wifi
-const APP_VERSION = 118;
+const APP_VERSION = 119;
 const CODE_OF = 12;
 //#cell
-const APP_VERSION = 65;
+const APP_VERSION = 66;
 const CODE_OF = 56;
 //#both
 

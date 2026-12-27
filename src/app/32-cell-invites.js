@@ -260,7 +260,14 @@ function carryText() {
 }
 /* The Add key as it looks on the start screen. */
 const APPLE_KEY = () => ['<i class="ios-add">' + ($('btnAddPeople') ? $('btnAddPeople').querySelector('svg').outerHTML : '') + '</i>', 'Tap Add', 'I have an invite, then Paste'];
-const APPLE_ADD = [['\u{2B06}\uFE0F', 'Tap Share', 'In Safari\u2019s menu, beside the address'], ['\u{1F3E0}', 'Add to Home Screen', 'Under View More']];
+/* Where Share sits depends on the iOS: at the bottom of Safari up to 18,
+   in the menu beside the address from 26, at the top on an iPad. */
+const APPLE_SHARE = '<i class="ios-add ios-share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9H6v11h12V9h-2M12 15V3M8.5 6.5 12 3l3.5 3.5"/></svg></i>';
+function appleAdd() {
+  const ua = navigator.userAgent, v = +((/Version\/(\d+)/.exec(ua) || [])[1] || 0), pad = /iPad|Macintosh/.test(ua);
+  return [[APPLE_SHARE, 'Tap Share', !v ? 'The square with an arrow' : pad ? 'At the top of Safari' : v >= 26 ? 'In Safari\u2019s menu, beside the address' : 'At the bottom of Safari'],
+    ['\u{1F3E0}', 'Add to Home Screen', v >= 26 && !pad ? 'Under View More' : 'Scroll down to find it']];
+}
 const APPLE_OPEN = ['\u{1F4F1}', 'Open GirGir', 'From your Home Screen'];
 function appleDoor(hash) {
   const inv = /(E1O[DZP][A-Za-z0-9_-]{16,}|P1[A-Za-z0-9_-]{22}|H1[A-Za-z0-9_-]{22}|M1[A-Za-z0-9_-]{22})(~[^#&?\s/]*)?/.exec(String(hash || ''));
@@ -297,9 +304,9 @@ function appleDoor(hash) {
     const add = document.createElement('button');
     add.className = 'oa-get';
     add.textContent = 'Not on your Home Screen yet?';
-    add.onclick = () => { const all = moveSteps(APPLE_ADD.concat([APPLE_KEY()])); steps.replaceWith(all); steps = all; add.remove(); };
+    add.onclick = () => { const all = moveSteps(appleAdd().concat([APPLE_KEY()])); steps.replaceWith(all); steps = all; add.remove(); };
     card.append(steps, row, add);
-  } else card.append(moveSteps(APPLE_ADD.concat([APPLE_OPEN])));
+  } else card.append(moveSteps(appleAdd().concat([APPLE_OPEN])));
   w.append(card);
   ui.installBar.hidden = true;
   document.body.append(w);

@@ -5,6 +5,13 @@ What went out and when.
 Notes moved word for word from `CLAUDE.md` on 27 December 2026. Each was true on
 its own date: where two disagree, the newer date wins, and the code beats both.
 
+## 1.19 / 0.66 (28 December)
+
+- Settings → Alerts was empty the first time Settings opened in the Android
+  app: `setTabsMark` tagged the outer box before `#pttBox` inside it. Inner
+  boxes go first now. Test the tabs on the FIRST opening.
+- The iPhone "Add to Home Screen" steps say where Share is on that iOS.
+
 ## 1.18 / 0.65 (in PR #35, 28 December)
 
 - The camera for scanning codes: closing the scanner, or the call linking,

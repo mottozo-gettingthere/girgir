@@ -371,8 +371,10 @@ function setTabsMark() {
     for (let j = i - 1; j >= 0 && !t; j--) t = rows[j].dataset.tab || '';
     el.dataset.tab = t || 'more';
   });
-  /* 3. a box shows for every tab its own rows are in. */
-  wraps.forEach(w => {
+  /* 3. a box shows for every tab its own rows are in: the inner boxes
+        first, as the app's box sits inside another one (Alerts was empty
+        the first time Settings opened). */
+  wraps.reverse().forEach(w => {
     const ts = [];
     [...w.children].forEach(c => { const t = c.dataset.tab; if (t && ts.indexOf(t) < 0) ts.push(t); });
     w.dataset.tab = ts.join(' ') || 'more';
