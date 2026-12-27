@@ -2648,13 +2648,14 @@ paintLefty();
    One key, two jobs that cannot be mixed up (owner, 28 December; it replaces
    the "Back to call" pill, which took the room of the screens). Off the call
    screen a tap goes back to the call and nothing more. Hanging up is always a
-   slide: hold the key (or start sliding), everything behind goes out of focus
-   and the bar becomes a track; take the red phone to the far end and let go.
-   Let go sooner, or slide back, and the call goes on. On the call screen
+   slide, a short one like the phone's own (owner): hold the key (or start
+   sliding), everything behind goes out of focus and a pill grows from the key;
+   the red phone at its far end hangs up. Let go sooner and it springs back and
+   the call goes on; so does the round X beside it. On the call screen
    itself, where there is nothing to go back to, a tap opens the same track. */
-var endUI = null;   // {el, dir, trav, x0, p, at, t, ready, held}
+var endUI = null;   // {el, dir, trav, x0, p, at, t, f, ready, held}
 var endLast = 0;    // when a finger last touched or left either key
-const END_HOLD_MS = 320, END_AT = 0.88;
+const END_HOLD_MS = 320, END_AT = 0.92, END_W = 264;
 function endHome() {
   if (typeof phone !== 'undefined' && phone && phone.min) return 'phone';
   const morse = ui.views.live.classList.contains('morse-on');
@@ -2693,6 +2694,7 @@ function endSlideClose() {
   if (!u) return false;
   endUI = null;
   clearTimeout(u.t);
+  clearTimeout(u.f);
   u.el.classList.add('out');
   setTimeout(() => u.el.remove(), 180);
   return true;
@@ -2714,15 +2716,13 @@ function endAt(x) {
   u.el.style.setProperty('--p', u.p.toFixed(3));
   u.el.style.setProperty('--tx', (u.p * u.trav * u.dir).toFixed(1) + 'px');
   const ready = u.p >= END_AT;
-  if (ready !== u.ready) {
-    u.ready = ready;
-    u.el.classList.toggle('ready', ready);
-    buzz(ready ? [16, 40, 16] : 8);
-  }
-  const say = ready ? 'Let go to hang up' : 'Slide to hang up', h = u.el.querySelector('.eu-t');
-  if (h.textContent !== say) h.textContent = say;
-  const sub = ready ? 'Slide back to stay in the call' : 'Let go to stay in the call', p = u.el.querySelector('.eu-s');
-  if (p.textContent !== sub) p.textContent = sub;
+  if (ready === u.ready) return;
+  u.ready = ready;
+  u.el.classList.toggle('ready', ready);
+  clearTimeout(u.f);
+  /* The far end hangs up at once, but not for a flick across that was over
+     before it could be read: that one has to stay there a moment. */
+  if (ready) u.f = setTimeout(() => { if (endUI === u && u.ready && u.held) endNow(); }, Math.max(0, 250 - (Date.now() - u.at)));
 }
 function endNow() {
   endSlideClose();
@@ -2731,15 +2731,14 @@ function endNow() {
   glog('call', 'hung up with the slider');
   ui.hangup.click();
 }
-/* Not at the end: the call goes on. A press that never moved leaves the track
-   up for a moment, so it can be tried again; so does a flick across that was
-   over before it could be read. */
+/* Not at the end: the call goes on. A press that never moved leaves the pill
+   up for a moment, so it can be tried again; so does a flick too fast to count. */
 function endDrop(ok) {
   const u = endUI;
   if (!u) return;
-  if (ok && u.ready && Date.now() - u.at > 250) { endNow(); return; }
-  if (ok && !u.ready && u.p > 0.05) { endSlideClose(); return; }
+  const moved = ok && !u.ready && u.p > 0.05;
   endRest(5000);
+  if (moved) endSlideClose();
 }
 function endSlide(x, held) {
   if (endUI) endSlideClose();
@@ -2747,21 +2746,20 @@ function endSlide(x, held) {
   const b = $('cdEnd'), k = b.getBoundingClientRect(), bar = $('cdBar').getBoundingClientRect();
   /* The way across: right, or left for left-handed people. */
   const dir = k.left + k.width / 2 < bar.left + bar.width / 2 ? 1 : -1;
-  const d = Math.max(54, Math.min(k.width, k.height)), pad = 8, h = d + pad * 2, w = Math.min(bar.width, 460);
+  const d = Math.max(54, Math.min(k.width, k.height)), pad = 8, h = d + pad * 2, w = Math.min(END_W, bar.width - d - 12);
   const left = dir > 0 ? bar.left : bar.right - w, top = Math.min(bar.top + bar.height / 2 - h / 2, innerHeight - h - 8);
   const el = document.createElement('div');
   el.className = 'end-ui' + (dir < 0 ? ' rev' : '') + (held ? ' held' : '');
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', 'Hang up?');
-  el.style.cssText = '--p:0;--tx:0px;--d:' + d + 'px;--pad:' + pad + 'px;--l:' + left + 'px;--t:' + top + 'px;--w:' + w + 'px;--h:' + h + 'px';
+  el.style.cssText = '--p:0;--tx:0px;--d:' + d + 'px;--pad:' + pad + 'px;--l:' + left + 'px;--t:' + top + 'px;--w:' + w + 'px;--h:' + h + 'px;--x:' + (dir > 0 ? bar.left + Math.min(bar.width, 380) - d : bar.right - Math.min(bar.width, 380)) + 'px';
   const down = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg>';
-  el.innerHTML = '<div class="eu-say"><b class="eu-t" role="status">Slide to hang up</b><span class="eu-s">Let go to stay in the call</span>' +
-    '<button type="button" class="eu-stay">Stay in the call</button></div>' +
-    '<div class="eu-track"><i class="eu-fill"></i><span class="eu-goal" aria-hidden="true">' + down + '</span><span class="eu-go" aria-hidden="true"><i></i><i></i><i></i></span>' +
-    '<button type="button" class="eu-thumb" aria-label="Hang up">' + down + '</button></div>';
+  el.innerHTML = '<div class="eu-track"><i class="eu-fill"></i><span class="eu-t">Slide to hang up</span>' +
+    '<button type="button" class="eu-thumb" aria-label="Hang up">' + down + '</button></div>' +
+    '<button type="button" class="eu-stay" aria-label="Stay in the call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
   document.body.append(el);
-  endUI = { el, dir, trav: w - d - pad * 2, x0: x, p: 0, at: Date.now(), t: 0, ready: false, held: !!held };
+  endUI = { el, dir, trav: w - d - pad * 2, x0: x, p: 0, at: Date.now(), t: 0, f: 0, ready: false, held: !!held };
   const thumb = el.querySelector('.eu-thumb');
   let id = null;
   el.addEventListener('contextmenu', e => e.preventDefault());
@@ -2824,17 +2822,17 @@ function endSlide(x, held) {
     try { b.setPointerCapture(e.pointerId); } catch (err) {}
     const me = q = { id: e.pointerId, x: e.clientX, y: e.clientY, off: false, t: 0 };
     b.classList.add('charge');
-    me.t = setTimeout(() => { if (q === me && !me.off) { b.classList.remove('charge'); endSlide(me.x, true); } }, END_HOLD_MS);
+    me.t = setTimeout(() => { if (q === me && !me.off) { b.classList.remove('charge'); me.slid = true; endSlide(me.x, true); } }, END_HOLD_MS);
   });
   const move = e => {
     if (!q || e.pointerId !== q.id) return;
     if (endUI && endUI.held) { endAt(e.clientX); return; }
-    if (q.off || endUI) return;
+    if (q.off || q.slid || endUI) return;   // one slide a finger
     const dx = e.clientX - q.x, dy = e.clientY - q.y;
     if (Math.hypot(dx, dy) < 14) return;
     off();
     /* Sliding at once, without the hold, starts it too. Any other way: nothing. */
-    if (Math.abs(dx) > Math.abs(dy) && (dx > 0) !== document.body.classList.contains('lefty')) { endSlide(q.x, true); endAt(e.clientX); }
+    if (Math.abs(dx) > Math.abs(dy) && (dx > 0) !== document.body.classList.contains('lefty')) { q.slid = true; endSlide(q.x, true); endAt(e.clientX); }
     else q.off = true;
   };
   b.addEventListener('pointermove', move);
@@ -2846,7 +2844,7 @@ function endSlide(x, held) {
     q = null;
     endLast = Date.now();
     if (endUI && endUI.held) { endDrop(t === 'pointerup'); return; }
-    if (!was.off && t === 'pointerup') tap(false);
+    if (!was.off && !was.slid && t === 'pointerup') tap(false);
   }));
   /* A keyboard or a screen reader: no finger came with it. */
   b.addEventListener('click', () => { if (Date.now() - endLast > 700) tap(true); });
@@ -5147,7 +5145,7 @@ function tourList() {
     ['#btnAdd', 'Share', house ? 'Invite someone to the group, or send a photo, video or your location.' : 'Bring someone into this call, or send a photo, video or your location.'],
     ['#btnRelink', 'Relink', relinkText],
     ['#btnBarSettings', 'Settings', 'Your name, the ping sound, vibration and the floating talk button.'],
-    ['#cdEnd', 'The phone key', 'A tap goes back to the call. To hang up, hold it and slide across to the red ring. That is the tour: How to can show it again.']
+    ['#cdEnd', 'The phone key', 'A tap goes back to the call. To hang up, hold it and slide. That is the tour: How to can show it again.']
   ].map(([sel, title, text]) => ({ el: document.querySelector(sel), title, text }))
    .filter(s => s.el && !s.el.hidden && s.el.offsetParent !== null);
 }
@@ -8779,7 +8777,7 @@ const CALL_HELP = [
   ['\u{1F50A}', 'Sound', 'Microphone and speaker on or off, levels, tests, and where it plays.'],
   ['\u{1F504}', 'Relink', 'Top right: a QR code or link that brings someone back.'],
   ['\u{1F465}', 'Share', 'Invite someone, or send a photo, video or your location.'],
-  ['\u{1F4DE}', 'The phone key', 'Tap: back to the call. Hang up: hold it, slide across, let go.']
+  ['\u{1F4DE}', 'The phone key', 'Tap: back to the call. Hang up: hold it and slide.']
 ];
 let callHelpEl = null;
 function openCallHelp(on) {

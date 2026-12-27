@@ -4965,7 +4965,7 @@ body:has(.pick[data-w="share"]) #cdShare, body:has(.pick[data-w="set"]) #cdSet {
 
 /* ---- End: back to the call, or hang up (owner, 28 December) ----
    Off the call screen the key is mint and goes back (with the call's time);
-   held, the bar turns into a track over a blurred screen (endSlide). */
+   held, a short pill to slide grows from it over a blurred screen (endSlide). */
 .cb2.end { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .cd-bar .cb2.end.back { color: var(--mint); }
 .cd-bar[data-look="reel"] .cb2.end.back { color: var(--mint); box-shadow: inset 0 0 0 2px var(--mint); }
@@ -4984,43 +4984,41 @@ body.typing #viewLive.clean .cb2.end .ce-in small { display: none; }
 }
 .end-ui.out { opacity: 0; pointer-events: none; transition: opacity .16s; }
 @keyframes euIn { from { opacity: 0; } }
-.eu-say {
-  position: absolute; left: var(--l); width: var(--w); bottom: calc(100% - var(--t) + 26px);
-  display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
-}
-.eu-t { font: 800 var(--fs-26)/1.15 var(--sans); color: var(--fg); }
-.eu-s { font: 500 var(--fs-16)/1.3 var(--sans); color: var(--muted); }
-.end-ui.ready .eu-t { color: #ff8a82; }
-.eu-stay { min-height: 48px; padding: 0 24px; border: 0; border-radius: 24px; background: var(--mint); color: var(--deep); font: 700 var(--fs-16)/1 var(--sans); cursor: pointer; }
-.end-ui.held .eu-stay { display: none; }
-.end-ui:not(.held) .eu-s { display: none; }
 .eu-track {
   position: absolute; left: var(--l); top: var(--t); width: var(--w); height: var(--h); border-radius: calc(var(--h) / 2); overflow: hidden;
-  background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line), 0 14px 40px rgba(0, 0, 0, .5);
+  background: rgba(255, 255, 255, .13); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); animation: euGrow .22s cubic-bezier(.22, 1, .36, 1);
 }
-.eu-fill { position: absolute; inset-block: 0; left: 0; width: calc(var(--p) * (var(--w) - var(--h)) + var(--h)); border-radius: inherit; background: #5a1512; opacity: calc(.35 + var(--p) * .65); }
-.eu-thumb, .eu-goal { position: absolute; top: var(--pad); width: var(--d); height: var(--d); border-radius: 50%; display: grid; place-items: center; box-sizing: border-box; }
-.eu-thumb { left: var(--pad); padding: 0; border: 0; color: var(--white); background: #d63a2f; transform: translateX(var(--tx)); box-shadow: 0 4px 14px rgba(0, 0, 0, .5); cursor: grab; touch-action: none; }
-.eu-goal { right: var(--pad); border: 2px dashed #ff6b62; color: #ff6b62; opacity: .75; }
-.eu-track svg { width: 30px; height: 30px; fill: currentColor; display: block; }
-.end-ui:not(.held) .eu-thumb, .end-ui:not(.held) .eu-fill { transition: transform .22s ease, width .22s ease; }
-.end-ui.ready .eu-thumb { background: #ff4a3d; box-shadow: 0 0 0 4px rgba(255, 107, 98, .4); }
-.end-ui.ready .eu-goal { opacity: 0; }
+/* The pill grows out of the key the finger is on. */
+@keyframes euGrow { from { clip-path: inset(0 calc(100% - var(--h)) 0 0 round 99px); } to { clip-path: inset(0 0 0 0 round 99px); } }
+.eu-fill { position: absolute; inset-block: 0; left: 0; width: calc(var(--p) * (var(--w) - var(--h)) + var(--h)); border-radius: inherit; background: #d63a2f; opacity: calc(var(--p) * .55); }
+/* The words lie in the pill, a light runs over them, and they fade as the phone comes. */
+.eu-t {
+  position: absolute; inset: 0 20px 0 calc(var(--d) + var(--pad) * 2); display: grid; place-items: center; white-space: nowrap; pointer-events: none;
+  font: 600 var(--fs-18)/1 var(--sans); opacity: calc(1 - var(--p) * 1.9); color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(100deg, rgba(255, 255, 255, .78) 38%, #fff 50%, rgba(255, 255, 255, .78) 62%); background-size: 260% 100%; animation: euShine 2.2s linear infinite;
+}
+@keyframes euShine { from { background-position: 115% 0; } to { background-position: -15% 0; } }
+.eu-thumb { position: absolute; left: var(--pad); top: var(--pad); width: var(--d); height: var(--d); border-radius: 50%; display: grid; place-items: center; box-sizing: border-box; padding: 0; border: 0; color: var(--white); background: #d63a2f; transform: translateX(var(--tx)); box-shadow: 0 2px 10px rgba(0, 0, 0, .4); cursor: grab; touch-action: none; }
+.eu-thumb svg { width: 30px; height: 30px; fill: currentColor; display: block; }
+.end-ui.ready .eu-thumb { background: #ff4a3d; }
+.end-ui:not(.held) .eu-thumb, .end-ui:not(.held) .eu-fill { transition: transform .24s cubic-bezier(.22, 1, .36, 1), width .24s cubic-bezier(.22, 1, .36, 1); }
+.eu-stay {
+  position: absolute; left: var(--x); top: calc(var(--t) + var(--pad)); width: var(--d); height: var(--d); padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  color: var(--fg); background: rgba(255, 255, 255, .13); transition: opacity .2s;
+}
+.eu-stay svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.end-ui.held .eu-stay { opacity: .35; }
 .eu-thumb:focus-visible, .eu-stay:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
-/* Three arrows point the way, until the finger is on it. */
-.eu-go { position: absolute; inset: 0 calc(var(--d) + var(--pad) * 2); display: flex; align-items: center; justify-content: center; gap: 12px; opacity: calc(1 - var(--p) * 1.8); pointer-events: none; }
-.eu-go i { width: 13px; height: 13px; border: solid var(--fg); border-width: 3px 3px 0 0; border-radius: 2px; transform: rotate(45deg); opacity: .3; animation: euGo 1.2s ease-in-out infinite; }
-.eu-go i:nth-child(2) { animation-delay: .16s; } .eu-go i:nth-child(3) { animation-delay: .32s; }
-@keyframes euGo { 0%, 70%, 100% { opacity: .25; } 30% { opacity: 1; } }
 .end-ui.rev .eu-fill { left: auto; right: 0; }
 .end-ui.rev .eu-thumb { left: auto; right: var(--pad); }
-.end-ui.rev .eu-goal { right: auto; left: var(--pad); }
-.end-ui.rev .eu-go { flex-direction: row-reverse; }
-.end-ui.rev .eu-go i { transform: rotate(-135deg); }
+.end-ui.rev .eu-t { inset: 0 calc(var(--d) + var(--pad) * 2) 0 20px; }
+.end-ui.rev .eu-track { animation-name: euGrowRev; }
+@keyframes euGrowRev { from { clip-path: inset(0 0 0 calc(100% - var(--h)) round 99px); } to { clip-path: inset(0 0 0 0 round 99px); } }
+@media (max-width: 379px) { .eu-t { font-size: var(--fs-16); inset-inline-end: 12px; } }
 /* The battery saver keeps it plain: darker, no blur. */
 body.saver .end-ui { background: rgba(4, 8, 10, .93); -webkit-backdrop-filter: none; backdrop-filter: none; }
-body.saver .eu-go i { animation: none; opacity: .7; }
-@media (prefers-reduced-motion: reduce) { .end-ui { animation: none; } .eu-go i { animation: none; opacity: .7; } .end-ui .eu-thumb, .end-ui .eu-fill, .cb2.end.charge { transition: none !important; } }
+body.saver .eu-t { animation: none; }
+@media (prefers-reduced-motion: reduce) { .end-ui, .eu-track, .eu-t { animation: none; } .end-ui .eu-thumb, .end-ui .eu-fill, .cb2.end.charge { transition: none !important; } }
 
 /* ---- Talk says what it does (28 December) ----
    Two short lines on the key itself; the microphone is struck out while a

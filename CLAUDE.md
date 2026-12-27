@@ -597,10 +597,13 @@ Rules between them:
   - **Phone key** (`#cdEnd`, section "End: back to the call, or hang up"): off
     the call screen a tap goes back (`endBack`; mint, with the call's time;
     `endHome` says where to). Hanging up is always a slide: hold 320 ms, or
-    slide at once, and the bar becomes a track over a blurred screen
-    (`endSlide`, `.end-ui`); let go at the far end = End, sooner or slid back =
-    the call goes on; a flick over in under 250 ms never hangs up. At the call
-    already (no phone screen), a tap opens the same track. Mirrored left-handed.
+    slide at once, and a short pill (`END_W` 264, about 170 px of slide; the
+    owner found the whole bar's width too long, "like iPhone / Android") grows
+    from the key over a blurred screen (`endSlide`, `.end-ui`), the words inside
+    it, a round X beside it. Reaching the end hangs up at once; let go sooner =
+    it springs back, the call goes on; a flick over in under 250 ms never hangs
+    up. At the call
+    already (no phone screen), a tap opens the same pill. Mirrored left-handed.
     The `#phoneBack` pill is gone. The phone screen's own red End is one tap.
     Trap met: a finger that lifts also *clicks* what is under it by then (the
     red phone): `endLast` ignores clicks within 700 ms of a touch.
