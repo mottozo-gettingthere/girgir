@@ -42,6 +42,16 @@ its own date: where two disagree, the newer date wins, and the code beats both.
     by the computer; guests see "went quiet" after 17 s without the host.
     Hands and the secret word travel in `h` to every phone and are only not
     SHOWN to the others: fine among family, not cheat-proof.
+  - **Typing a guess (owner, 28 December: "Can't type down").** The letter
+    boxes are also a text box (`letters`, `.tg-key` unseen on top of them): a
+    full row is sent by itself, or Enter; `act({a:'try', w})`, the host compares
+    (`wSame`: capitals, accents, spaces, alef and taa marbuta forms do not
+    count). Wrong ones show for all (`S.tries`, last three). Saying it still
+    works. `S.ty` marks a host that knows this; with an older host the boxes
+    stay plain. While a word is on, the page changes in place (`r._word`), never
+    rebuilt, or the keyboard closes. `body.typing` now also serves `.tg-key` and
+    `.tg-in` (`typeBox`); on a small phone with its keyboard open (wider than
+    tall, 480 px or less) the call screen stays one column.
   - **Carioca as built** (house rules differ; the owner may correct): 108
     cards, 12 each; rounds 2 trios · trio + run · 2 runs · 3 trios · 2 trios +
     run · trio + 2 runs · 3 runs ("quick" = the first three); one joker at

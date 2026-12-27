@@ -3388,7 +3388,7 @@ var chatQuery = '';
     q.addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
     q.addEventListener('blur', () => { if (!q.value.trim()) setTimeout(() => { if (document.activeElement !== q) open(false); }, 150); });
   }
-  if ($('cdDone')) $('cdDone').onclick = () => { const i = $('chatIn'); if (i) i.blur(); };
+  if ($('cdDone')) $('cdDone').onclick = () => { const i = document.activeElement; if (i && i.tagName === 'INPUT') i.blur(); else if ($('chatIn')) $('chatIn').blur(); };
   const pad = $('musicPad');
   if (pad) {
     /* Six zones, high to low, and a seventh (the crash) only the drums show. */
@@ -9954,15 +9954,18 @@ function chatKb() {
   const kb = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
   document.body.style.setProperty('--kb', kb + 'px');
 }
+/* The table games' text boxes get the same room (a guess, my own word). */
+const typeBox = t => (!t ? '' : t.id === 'chatIn' ? 'chat' : t.matches && t.matches('.tg-key, .tg-in') ? 'games' : '');
 document.addEventListener('focusin', e => {
-  if (!e.target || e.target.id !== 'chatIn') return;
+  const tab = typeBox(e.target);
+  if (!tab) return;
   document.body.classList.add('typing');
   stg.pinnedAt = Date.now();
-  stageShow('chat');
+  if (tab === 'chat') stageShow('chat');
   chatKb();
 });
 document.addEventListener('focusout', e => {
-  if (!e.target || e.target.id !== 'chatIn') return;
+  if (!typeBox(e.target)) return;
   document.body.classList.remove('typing');
   document.body.style.removeProperty('--kb');
 });

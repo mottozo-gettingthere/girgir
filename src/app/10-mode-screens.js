@@ -92,7 +92,7 @@ var chatQuery = '';
     q.addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
     q.addEventListener('blur', () => { if (!q.value.trim()) setTimeout(() => { if (document.activeElement !== q) open(false); }, 150); });
   }
-  if ($('cdDone')) $('cdDone').onclick = () => { const i = $('chatIn'); if (i) i.blur(); };
+  if ($('cdDone')) $('cdDone').onclick = () => { const i = document.activeElement; if (i && i.tagName === 'INPUT') i.blur(); else if ($('chatIn')) $('chatIn').blur(); };
   const pad = $('musicPad');
   if (pad) {
     /* Six zones, high to low, and a seventh (the crash) only the drums show. */

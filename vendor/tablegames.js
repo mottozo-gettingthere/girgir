@@ -154,6 +154,13 @@
   const WLIST = [];
   Object.keys(WORDS).forEach(k => WORDS[k].replace('ice cream', 'ice_cream').split(' ').forEach(w => { w = w.replace('_', ' '); if (!WLIST.some(x => x.w === w)) WLIST.push({ w, k }); }));
 
+  /* Two spellings of one word are the same guess: capitals, accents, spaces
+     and the ways an alef or a final letter is written do not count. */
+  const wPlain = w => String(w).toLowerCase().normalize('NFD').replace(/[^\p{L}\p{N}]|\u0640/gu, '').replace(/[\u0671\u0649]/g, c => (c === '\u0649' ? '\u064A' : '\u0627')).replace(/\u0629/g, '\u0647');
+  const wSame = (a, b) => { const x = wPlain(a), y = wPlain(b); return x ? x === y : String(a).trim() === String(b).trim(); };
+  /* Not letters: shown from the start, and skipped when typing. */
+  const wFix = c => /[\s'\u2019\-.,&!?]/.test(c);
+
   const GAMES = {
     word: { name: 'My word', full: 'What\u2019s my word?', icon: '\u{1F92B}', c: '#b68cff', min: 2, max: 8,
       how: [['\u{1F92B}', 'Pick a secret word'], ['\u{1F5E3}\uFE0F', 'Describe it without saying it'], ['\u{1F44B}', 'Tap whoever guesses it']] },
@@ -206,6 +213,18 @@ button.tg-who { cursor: pointer; min-height: 52px; border-radius: 26px; padding-
 .tg-mask { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .tg-mask b { width: 26px; height: 36px; border-radius: 8px; display: grid; place-items: center; background: var(--panel-2); border-bottom: 3px solid #b68cff; font: 800 var(--fs-20)/1 var(--sans); text-transform: uppercase; }
 .tg-mask b.sp { background: none; border: 0; width: 10px; }
+.tg-mask.type { position: relative; cursor: text; }
+.tg-mask.type b.hint { color: #b68cff; }
+.tg-key { position: absolute; inset: -10px; width: calc(100% + 20px); height: calc(100% + 20px); margin: 0; padding: 0; border: 0; opacity: 0; font-size: 16px; cursor: text; }
+.tg-mask.type b.cur { box-shadow: 0 0 0 2px #b68cff; animation: tgCur 1.1s ease-in-out infinite alternate; }
+.tg-mask.type.on b.cur { box-shadow: 0 0 0 2px var(--mint); }
+.tg-mask.no { animation: tgNo .36s; }
+@keyframes tgCur { to { box-shadow: 0 0 0 2px transparent; } }
+@keyframes tgNo { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+.tg-tries { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 30px; }
+.tg-tries > span { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 4px; border-radius: 15px; background: var(--panel-2); color: var(--fg); font: 700 var(--fs-14)/1 var(--sans); }
+.tg-tries .tg-face { width: 22px; height: 22px; font-size: var(--fs-11); }
+body.typing .tg-hush { display: none; }
 .tg-in { width: min(100%, 300px); min-height: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--deep); color: var(--fg); font: 600 var(--fs-16)/1 var(--sans); }
 /* ludo */
 .tg-lu { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 12px; }
@@ -260,7 +279,7 @@ button.tg-who { cursor: pointer; min-height: 52px; border-radius: 26px; padding-
 @container games (max-height: 300px) { .tg-side { width: 84px; } .tg-pl { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 9px; } .tg-pl .tg-face { width: 28px; height: 28px; } .tg-die { width: 54px; height: 54px; padding: 7px; } .tg-dsay { min-height: 0; } .tg-top { min-height: 32px; } .tg-x { height: 32px; } .tg-list { width: 100%; grid-template-columns: 1fr 1fr; } .tg-mid { gap: 5px; } .tg-b.wide { flex: 1 1 auto; } .tg-word { padding: 5px 18px; font-size: var(--fs-20); } }
 @container games (max-height: 300px) and (min-width: 400px) { .tg-how { max-width: none; grid-template-columns: repeat(3, minmax(0, 1fr)); } .tg-how div { padding: 4px 8px; line-height: 1.15; } .tg-pick button { flex-direction: row; min-height: 38px; } }
 @container games (min-width: 600px) { .tg-pick button { min-height: 76px; font-size: var(--fs-16); } .tg-pick i { font-size: 30px; } .tg-face { width: 40px; height: 40px; font-size: var(--fs-17); } .tg-top > b { font-size: var(--fs-20); } .tg-how div { font-size: var(--fs-16); padding: 12px 16px; } .tg-say { font-size: var(--fs-17); } }
-@media (prefers-reduced-motion: reduce) { .tg-tk.can i, .tg-die, .tg-die.roll, .tg-meld.fit, .tg-c.lit { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tg-tk.can i, .tg-die, .tg-die.roll, .tg-meld.fit, .tg-c.lit, .tg-mask.no, .tg-mask.type b.cur { animation: none; } }
 `;
 
   const el = (tag, cls, text, fn) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; if (fn) { n.type = 'button'; n.onclick = fn; } return n; };
@@ -271,6 +290,7 @@ button.tg-who { cursor: pointer; min-height: 52px; border-radius: 26px; padding-
   function create(ctx) {
     let S = null, host = false, T = 0, beat = 0, heard = 0, lost = false, no = '', endAt = 0, tickT = 0;
     let sel = -1, order = [], byS = false, fresh = -1, own = false, seenEv = -1, anim = 0;
+    let guess = null; /* what I am typing: { n: the word's number, t: letters, sent } */
     let secret = null; /* the host's own side: deck, hands, word */
     const seen = new Map();
     const css = el('style'); css.textContent = CSS; document.head.append(css);
@@ -442,17 +462,25 @@ button.tg-who { cursor: pointer; min-height: 52px; border-radius: 26px; padding-
       later(30000, () => wAct(S.turn, { a: 'pick', i: 0 }));
     }
     function mask(w, show) {
-      const at = [...w].map((c, i) => (c === ' ' ? -1 : i)).filter(i => i >= 0), on = new Set();
+      const at = [...w].map((c, i) => (wFix(c) ? -1 : i)).filter(i => i >= 0), on = new Set();
       for (let i = 0; i < show; i++) on.add(at[Math.floor(i * (at.length - 1) / Math.max(1, show)) + (i ? 1 : 0)] || at[0]);
-      return [...w].map((c, i) => (c === ' ' ? ' ' : on.has(i) ? c : '_')).join('');
+      return [...w].map((c, i) => (wFix(c) || on.has(i) ? c : '_')).join('');
     }
     const W_MS = 80000;
     function wAct(i, a) {
-      if (S.g !== 'word' || S.ph !== 'play' || i !== S.turn) return;
+      if (S.g !== 'word' || S.ph !== 'play') return;
+      if (a.a === 'try' && S.st === 'talk' && i !== S.turn) {
+        const w = ctx.clean(String(a.w || '')).slice(0, 24).trim();
+        if (!w) return;
+        if (wSame(w, secret.w)) return wordShow(i);
+        S.tries = S.tries.concat([[i, w]]).slice(-3);
+        return push({ e: 'try', s: i });
+      }
+      if (i !== S.turn) return;
       if (a.a === 'pick' && S.st === 'pick') {
-        const own = ctx.clean(String(a.w || '')).slice(0, 24).trim(), o = secret.o[a.i | 0] || secret.o[0];
+        const own = ctx.clean(String(a.w || '').normalize('NFC').replace(/[\u064B-\u0652]/g, '')).slice(0, 24).trim(), o = secret.o[a.i | 0] || secret.o[0];
         secret.w = own || o[0]; S.kind = own ? '\u270F\uFE0F My own word' : o[1];
-        S.st = 'talk'; S.rtl = /[\u0590-\u08FF]/.test(secret.w); S.mask = mask(secret.w, 0); endAt = Date.now() + W_MS;
+        S.st = 'talk'; S.ty = 1; S.tries = []; S.rtl = /[\u0590-\u08FF]/.test(secret.w); S.mask = mask(secret.w, 0); endAt = Date.now() + W_MS;
         push({ e: 'talk' });
         const step = k => later(k < 2 ? W_MS * 0.35 : W_MS * 0.3, () => { if (k === 2) return wordShow(-1); S.mask = mask(secret.w, k + 1); push({ e: 'hint' }); step(k + 1); });
         step(0);
@@ -554,6 +582,7 @@ button.tg-who { cursor: pointer; min-height: 52px; border-radius: 26px; padding-
         else if (e.e === 'pick') ctx.sound('card');
         else if (e.e === 'talk') ctx.sound('start');
         else if (e.e === 'hint') ctx.sound('tick', 5);
+        else if (e.e === 'try') { ctx.sound(e.s === me ? 'wrong' : 'lock'); if (e.s === me) ctx.feel([20, 40, 20]); }
         else if (e.e === 'shown') ctx.sound(e.s >= 0 ? 'right' : 'wrong', 3);
         else if (e.e === 'over') { const w = S.rank && S.rank[0] && S.rank[0].i === me; ctx.sound(w ? 'first' : 'second'); if (w) { ctx.feel([30, 60, 30, 60, 90]); setTimeout(ctx.confetti, 60); } }
         if (my && (e.e === 'turn' || e.e === 'drop' || e.e === 'pick' || e.e === 'start')) ctx.feel([18, 60, 18]);
@@ -614,11 +643,15 @@ button.tg-who { cursor: pointer; min-height: 52px; border-radius: 26px; padding-
       box.dataset.ph = 'tg';
       box.style.setProperty('--gc', G().c);
       let r = box.querySelector(':scope > .tg');
-      const key = S.id + S.ph + (S.g === 'ludo' && S.ph === 'play' ? '' : S.v) + lost;
+      const still = S.g === 'word' && S.ph === 'play' && S.st === 'talk' && mine() >= 0; /* changes in place, so a keyboard stays open */
+      const key = S.id + S.ph + (S.g === 'ludo' && S.ph === 'play' ? '' : still ? 'talk' + S.n : S.v) + lost;
+      if (r && still && box.children.length === 1 && r.dataset.key === key && r._word) return r._word();
       if (r && box.children.length === 1 && r.dataset.key === key && S.g === 'ludo' && S.ph === 'play' && !lost && r._ludo) return r._ludo();
       /* Someone is typing their own word: leave the page alone. */
       const typing = r && r.querySelector('.tg-in');
       if (typing && document.activeElement === typing && S.st === 'pick' && S.ph === 'play') return;
+      /* Taken away while typing, a box never says so: let the keyboard go first. */
+      if (document.activeElement && document.activeElement.tagName === 'INPUT' && box.contains(document.activeElement)) document.activeElement.blur();
       box.textContent = '';
       r = el('div', 'tg'); r.dataset.key = key;
       box.append(r);
@@ -803,6 +836,56 @@ button.tg-who { cursor: pointer; min-height: 52px; border-radius: 26px; padding-
     }
 
     /* ---- What's my word? ---- */
+    /* Wrong guesses that were typed, for everyone to see. */
+    function tries(r) {
+      const t = el('div', 'tg-tries'), was = r._word;
+      const paint = () => { t.textContent = ''; (S.tries || []).forEach(([i, w]) => { if (!S.seats[i]) return; const x = el('span'); x.append(face(i), el('bdi', '', w)); x.setAttribute('aria-label', nm(i) + ': ' + w); t.append(x); }); };
+      t.setAttribute('aria-live', 'polite');
+      paint();
+      r._word = () => { if (was) was(); paint(); };
+      return t;
+    }
+    /* The word's boxes. They are also where a guess is typed: an unseen text
+       box lies over them (its text is only read, never rewritten while a
+       keyboard is composing), and a full row is sent by itself. An older
+       host (no S.ty) only knows spoken guesses. */
+    function letters(r) {
+      const k = el('div', 'tg-mask' + (S.ty ? ' type' : '')), inp = S.ty ? el('input', 'tg-key') : null;
+      let seen = S.v;
+      k.dir = S.rtl ? 'rtl' : 'ltr';
+      if (!guess || guess.n !== S.id + S.n) guess = { n: S.id + S.n, t: '', sent: '' };
+      const typed = () => [...guess.t].filter(c => !wFix(c) && !/\p{M}/u.test(c));
+      const paint = () => {
+        const t = typed();
+        let i = 0, cur = false;
+        [...k.querySelectorAll('b')].forEach(b => b.remove());
+        [...S.mask].forEach(c => {
+          const fix = wFix(c), mine = fix ? '' : t[i++];
+          const b = el('b', c === ' ' ? 'sp' : '', fix ? c.trim() : mine || (c === '_' ? '' : c));
+          if (!fix && !mine) { if (c !== '_' && inp) b.className = 'hint'; if (!cur && inp) { cur = true; b.classList.add('cur'); } }
+          k.append(b);
+        });
+        return { t, full: i > 0 && t.length >= i, n: i };
+      };
+      if (inp) {
+        const send = w => { if (!w || w === guess.sent) return; guess.sent = w; act({ a: 'try', w }); };
+        inp.type = 'text'; inp.value = guess.t; inp.dir = k.dir; inp.autocomplete = 'off'; inp.spellcheck = false;
+        [['autocapitalize', 'off'], ['autocorrect', 'off'], ['enterkeyhint', 'go'], ['aria-label', 'Type your guess, ' + [...S.mask].filter(c => !wFix(c)).length + ' letters']].forEach(([a, v]) => inp.setAttribute(a, v));
+        inp.oninput = () => { guess.t = inp.value.normalize('NFC'); const p = paint(); if (p.t.join('') !== guess.sent) guess.sent = ''; if (p.full) send(p.t.slice(0, p.n).join('')); };
+        inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); guess.sent = ''; send(typed().join('')); } };
+        inp.onfocus = () => { k.classList.add('on'); inp.setSelectionRange(inp.value.length, inp.value.length); };
+        inp.onblur = () => k.classList.remove('on');
+        k.append(inp);
+      }
+      paint();
+      r._word = () => {
+        const e = S.ev || {};
+        if (inp && seen !== S.v && e.e === 'try' && e.s === mine()) { guess.t = guess.sent = inp.value = ''; k.classList.remove('no'); void k.offsetWidth; k.classList.add('no'); }
+        seen = S.v;
+        paint();
+      };
+      return k;
+    }
     function word(r) {
       const me = mine(), my = S.turn === me, sec = (S.h && S.h[ctx.id]) || {}, m = el('div', 'tg-mid');
       r.append(top('Word ' + S.n + '/' + S.of, S.seats.slice(0, 6).map((s, i) => face(i, s.p, S.turn === i))));
@@ -827,10 +910,10 @@ button.tg-who { cursor: pointer; min-height: 52px; border-radius: 26px; padding-
           m.append(el('div', 'tg-word', sec.w || ''), el('p', 'tg-say', 'Describe it. Don\u2019t say it! Who got it?'));
           const row = el('div', 'tg-row');
           S.seats.forEach((s, i) => { if (i === me) return; const b = el('button', 'tg-who', null, () => { ctx.feel(20); act({ a: 'got', s: i }); }); b.style.setProperty('--pc', colour(i)); b.append(face(i), document.createTextNode(s.n)); row.append(b); });
-          m.append(row, el('button', 'tg-b', 'Nobody, skip', () => act({ a: 'skip' })));
+          m.append(row, tries(r), el('button', 'tg-b', 'Nobody, skip', () => act({ a: 'skip' })));
         } else {
-          const k = el('div', 'tg-mask'); k.dir = S.rtl ? 'rtl' : 'ltr'; [...S.mask].forEach(c => k.append(el('b', c === ' ' ? 'sp' : '', c === '_' || c === ' ' ? '' : c)));
-          m.append(el('p', 'tg-say', S.kind), k, el('div', 'tg-big', 'Say your guess!'), el('p', 'tg-say', nm(S.turn) + ' is describing it'));
+          const say = el('div', 'tg-big tg-hush', S.ty ? 'Say it or type it!' : 'Say your guess!');
+          m.append(el('p', 'tg-say', S.kind), letters(r), say, tries(r), el('p', 'tg-say tg-hush', nm(S.turn) + ' is describing it'));
         }
         r.append(m, timeBar(W_MS));
       } else {
@@ -841,7 +924,7 @@ button.tg-who { cursor: pointer; min-height: 52px; border-radius: 26px; padding-
     }
 
     let sizeT = 0;
-    addEventListener('resize', () => { clearTimeout(sizeT); sizeT = setTimeout(() => { if (!S) return; const b = ctx.box(), r = b && b.querySelector('.tg'); if (r) r.dataset.key = ''; draw(); }, 120); });
+    addEventListener('resize', () => { clearTimeout(sizeT); sizeT = setTimeout(() => { if (!S) return; const b = ctx.box(), r = b && b.querySelector('.tg'); if (r && r._word) return; if (r) r.dataset.key = ''; draw(); }, 120); });
     return { open, msg, leave, stop: () => stop(), draw, setup, active: () => !!S, busy: () => !!S && S.ph !== 'over' && (host || mine() >= 0), _state: () => S, _secret: () => secret };
   }
 
