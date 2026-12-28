@@ -99,20 +99,21 @@ ui.hangup.onclick = hangUp;
    each, in the same card as the Morse key's ?. More help leads to How to. */
 const CALL_HELP = [
   ['\u{1F5E3}\uFE0F', 'Talk', 'PTT: hold the big button while you speak. Hands-free: always on; tap it to mute.'],
-  ['\u{1F39B}\uFE0F', 'The dial', 'Tap it to switch between PTT and Hands-free.'],
   ['\u{1F610}', 'Voice', 'Tap: the next voice. Hold and slide: pick one. Press the ring round it and slide sideways: how strong. \u21BA: back to normal.'],
-  ['\u{1F514}', 'Ping', 'Tap to call them. Hold: urgent (the ring fills). Hold 5 s: the alarm.'],
-  ['\u{1F3B9}', 'Ping instruments', 'The round button beside the talk button turns Ping into piano, drums and more, live on every phone. Tap it for the list, or hold and slide to pick. Tap higher for higher notes; hold a note and piano, guitar and trumpet keep sounding, drums, marimba, claps and cowbell roll.'],
-  ['\u{1F3B6}', 'Songs together', 'In the instrument list: Play a song together. Each phone plays its own notes, or everyone sings along.'],
-  ['\u23FA', 'REC', 'Above the dial: a voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
-  ['\u{1F0CF}', 'The middle button', 'Tap it and pick a screen: Text, Games, Call, Music or Morse.'],
+  ['\u{1F6A8}', 'Ping', 'Tap it to get everyone\u2019s attention. Hold it for an urgent one, keep holding for SOS: from 5 seconds it asks if you are sure, at 15 it goes, the loudest, to everyone in the call. For one person, hold their circle and slide to the bell.'],
+  ['\u{1F198}', 'After an SOS', 'It asks what happened, and you can add photos, your location and your last meal. Blood type, age and the rest: fill them in once in Settings \u203a You \u203a SOS details.'],
+  ['\u{1F4EF}', 'Sound', 'Tap: everyone hears it. Hold: pick another, or one you recorded in Music, Mine.'],
+  ['\u270B', 'Reaction', 'Tap: it grows out of your picture on every phone. Hold: pick another.'],
+  ['\u23FA', 'REC', 'A voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
+  ['\u{1F0CF}', 'The middle button', 'Tap it and pick a screen: Text, Pulse, Call, Games, Music or Morse.'],
+  ['\u{1F4FB}', 'Pulse', 'On the middle button, or tap the tab that comes up above Talk with a voice. Stream: everything said, written and sent, in one list. Tape: who talked when. EQ: the voices as bars, and a line for each person that beats as they talk. Tap a message to hear it, slide it to the right to reply, hold it to save or delete. The key with a number plays what you missed.'],
   ['\u{1F399}\uFE0F', 'Hold to talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
-  ['\u{1F44F}', 'Reactions', 'Hold someone\u2019s circle to send them a \u2764\uFE0F, \u2B50, \u{1F44F}, \u{1F64C} or \u{1F44D}. Hold the group\u2019s name at the top to send one to everyone. Works in every mode.'],
+  ['\u{1F44F}', 'Reactions', 'Hold someone\u2019s circle and slide to send them a \u2764\uFE0F, \u2B50, \u{1F44F}, \u{1F64C} or \u{1F44D}. Hold the group\u2019s name at the top to send one to everyone. Works in every mode.'],
   ['\u21BB', 'Replay', 'The \u21BB on someone\u2019s circle plays their last message again (a red dot while it is new); on your own circle, yours, voice and all.'],
   ['\u{1F50A}', 'Sound', 'Microphone and speaker on or off, levels, tests, and where it plays.'],
   ['\u{1F504}', 'Relink', 'Top right: a QR code or link that brings someone back.'],
   ['\u{1F465}', 'Share', 'Invite someone, or send a photo, video or your location.'],
-  ['\u{1F4DE}', 'The phone key', 'Tap: back to the call. Hang up: hold it and slide.']
+  ['\u{1F4DE}', 'The phone key', 'The phone goes back to the call. Hold the red tab under it and swipe to hang up.']
 ];
 let callHelpEl = null;
 function openCallHelp(on) {
@@ -184,21 +185,6 @@ document.querySelectorAll('.mode').forEach(b => {
   b.onclick = () => setMode(b.dataset.mode);
 });
 
-/* The talk mode dial, two positions: PTT (talk while held) and Hands-free
-   (always on; the big button mutes). Latch is gone; a saved one is PTT. */
-const DIAL_ORDER = ['hold', 'open'];
-const DIAL_NAMES = { hold: 'PTT', open: 'Hands-free' };
-function updateDial() {
-  const d = $('modeDial');
-  if (!d) return;
-  d.dataset.mode = mode;
-  $('modeDialName').textContent = mode === 'open' ? 'HANDS-FREE' : 'PTT';
-  d.setAttribute('aria-label', 'Talk mode: ' + DIAL_NAMES[mode] + '. Tap to change');
-}
-if ($('modeDial')) $('modeDial').onclick = () => {
-  const next = DIAL_ORDER[(DIAL_ORDER.indexOf(mode) + 1) % DIAL_ORDER.length];
-  setMode(next);
-};
 if ($('btnHelpCall')) $('btnHelpCall').onclick = () => openCallHelp(true);
 
 /* Sound, from the call bar: the microphone and the speaker on or off (for
@@ -547,7 +533,7 @@ function replayOn() { return prefGet(REPLAY_KEY, '1') === '1'; }
 function replayRecOk() {
   if (!replayOn() || document.hidden) return false;
   if (myBattery && myBattery.lvl <= 20 && !myBattery.chg) return false;
-  return loadLevel < 2;
+  return loadLevel < 2 && !gdHot();
 }
 /* The last message of each person, kept on their circle (0.97 / 0.44): a
    ↻ badge on the circle plays it; a dot while it is new. */
@@ -556,9 +542,9 @@ function replayWatch() {
   if (typeof MediaRecorder === 'undefined') return;
   let src = null;
   if (replayRecOk()) {
-    if (remoteLive && remoteStream) src = { key: 'p', who: peerTalker || peerName, stream: remoteStream };
+    if (remoteLive && remoteStream && !gdVoiceOff('p')) src = { key: 'p', who: peerTalker || peerName, stream: remoteStream };
     else {
-      const x = joinedExtras().find(x => x.live && x.stream);
+      const x = joinedExtras().find(x => x.live && x.stream && !gdVoiceOff(x));
       if (x) src = { key: 'x' + x.id, who: x.talker || x.name, stream: x.stream };
     }
   }
@@ -573,6 +559,8 @@ function startRec(src) {
   mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
   r.cap = setTimeout(() => { if (rec === r) { recSkip = r.key; finishRec(true); } }, REPLAY_MAX_MS);
   try { mr.start(); } catch (e) { return; }
+  if (replyFrom && replyFrom.key === src.key && Date.now() - replyFrom.at < 4000) r.re = replyFrom;
+  replyFrom = null;
   rec = r;
 }
 function finishRec(drop) {
@@ -585,7 +573,7 @@ function finishRec(drop) {
     if (drop || ms < 500 || !r.chunks.length) return;
     const blob = new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' });
     const old = msgBy.get(r.key);
-    lastMsg = { url: URL.createObjectURL(blob), blob, who: r.who, ms, at: Date.now(), fresh: true, n: ++replaySeq, key: r.key };
+    lastMsg = { url: URL.createObjectURL(blob), blob, who: r.who, ms, at: Date.now(), t0: r.start, fresh: true, miss: !pulseOn() || speakerOff, n: ++replaySeq, key: r.key, re: r.re };
     msgBy.set(r.key, lastMsg);
     replayKeep(lastMsg, old);
     paintReplay();
@@ -599,7 +587,7 @@ function ownRecStart() {
   if (!replayRecOk() || ownRec || !live || typeof MediaRecorder === 'undefined' || !micTrack) return;
   let mr;
   try { mr = new MediaRecorder(new MediaStream([micTrack])); } catch (e) { return; }
-  const r = { mr, chunks: [], start: Date.now(), voice: voice };
+  const r = { mr, chunks: [], start: Date.now(), voice: voice, re: replyNow };
   mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
   r.cap = setTimeout(() => { if (ownRec === r) ownRecStop(true); }, REPLAY_MAX_MS);
   try { mr.start(); } catch (e) { return; }
@@ -615,7 +603,7 @@ function ownRecStop(drop) {
     if (drop || ms < 500 || !r.chunks.length) return;
     const blob = new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' });
     const old = lastOwn;
-    lastOwn = { url: URL.createObjectURL(blob), blob, ms, voice: r.voice, me: true, who: 'You', at: Date.now(), n: ++replaySeq, key: 'me' };
+    lastOwn = { url: URL.createObjectURL(blob), blob, ms, voice: r.voice, me: true, who: 'You', at: Date.now(), t0: r.start, n: ++replaySeq, key: 'me', re: r.re };
     replayKeep(lastOwn, old);
     paintReplay();
   };
@@ -628,6 +616,43 @@ function ownRecStop(drop) {
    start of every replay. A replay then starts on the first word at once
    (Web Audio from the decoded clip, no media element to wait for). */
 var REPLAY_LOG_MAX = 10, replayLog = [], replayingClip = null;
+/* A reply (Walkie): replyTo is the message picked, replyNow what the words being
+   said now answer. The others hear about it just before the voice comes, so their
+   phone writes it on that message. */
+var replyTo = null, replyNow = null, replyFrom = null;
+function replyPick(c) {
+  replyTo = c || null;
+  paintClean();
+  if (stg.tab === 'clips') renderClips();
+}
+function replySend(on) {
+  if (!on) { replyNow = null; if (replyTo && replyTo.said) { delete replyTo.said; replyPick(null); } return; }
+  if (!replyTo) return;
+  replyTo.said = true;
+  replyNow = { who: replyTo.who || 'Them', s: Math.max(1, Math.round(replyTo.ms / 1000)) };
+  sendAll({ t: 'trep', who: replyNow.who, s: replyNow.s });
+}
+function replyIn(key, m) {
+  const who = cleanList(m.who), s = Math.max(1, Math.min(60, Number(m.s) | 0));
+  if (who) replyFrom = { key, who: who === myName ? 'you' : who, s, at: Date.now() };
+}
+/* Deleting waits six seconds for an Undo, then the message is gone. */
+function clipDelete(c) {
+  if (replayingClip === c) playClip('n' + c.n);
+  if (replyTo === c) replyPick(null);
+  c.gone = setTimeout(() => clipDrop(c), 6000);
+  paintReplay();
+}
+function clipKeep(c) { clearTimeout(c.gone); c.gone = 0; paintReplay(); }
+function clipDrop(c) {
+  if (!c.gone) return;
+  replayLog = replayLog.filter(x => x !== c);
+  msgBy.forEach((v, k) => { if (v === c) msgBy.delete(k); });
+  if (lastOwn === c) lastOwn = null;
+  if (lastMsg === c) lastMsg = null;
+  URL.revokeObjectURL(c.url);
+  paintReplay();
+}
 function clipInUse(c) { return replayLog.includes(c) || lastOwn === c || [...msgBy.values()].includes(c); }
 function replayKeep(clip, old) {
   replayLog.unshift(clip);
@@ -676,19 +701,22 @@ function clipPlayBuf(clip, which) {
   g.gain.value = typeof volume === 'number' ? volume / 100 : 1;
   src.connect(g);
   g.connect(ctx.destination);
+  const an = ctx.createAnalyser();   // for the equalizer
+  an.fftSize = 512;
+  src.connect(an);
   const t0 = ctx.currentTime;
-  const el = { pause() { try { src.stop(); } catch (e) { /* done */ } }, get currentTime() { return ctx.currentTime - t0; } };
+  const el = { an, pause() { try { src.stop(); } catch (e) { /* done */ } }, get currentTime() { return ctx.currentTime - t0; } };
   src.onended = () => {
     try { g.disconnect(); } catch (e) { /* gone */ }
-    if (replayEl === el) { replayEl = null; replaying = ''; replayingClip = null; paintReplay(); }
+    if (replayEl === el) { replayEl = null; replaying = ''; replayingClip = null; paintReplay(); playNext(); }
   };
   src.start(0, clip.lead || 0, Math.max(0.1, (clip.end || clip.buf.duration) - (clip.lead || 0)));
   replayEl = el;
   replaying = which;
   replayingClip = clip;
   paintReplay();
-  stg.pinnedAt = Date.now();
-  stageShow('clips');
+  /* On the call screen a replay plays where you are. */
+  if (!cleanScreen) { stg.pinnedAt = Date.now(); stageShow('clips'); }
   requestAnimationFrame(clipProgress);
   return true;
 }
@@ -715,7 +743,8 @@ function paintReplayBadges() {
   if (!ui.groupRow) return;
   ui.groupRow.querySelectorAll('.pp').forEach(d => {
     const key = d.classList.contains('me') ? 'me' : d.dataset.id;
-    const clip = replayOn() ? (key === 'me' ? lastOwn : msgBy.get(key)) : null;
+    let clip = replayOn() ? (key === 'me' ? lastOwn : msgBy.get(key)) : null;
+    if (clip && clip.gone) clip = null;
     let b = d.querySelector('.pp-rp');
     if (!clip) { if (b) b.remove(); return; }
     if (!b) {
@@ -786,8 +815,11 @@ function clearReplay() {
   replaying = '';
   msgBy.forEach(c => URL.revokeObjectURL(c.url));
   msgBy.clear();
+  replayLog.forEach(c => clearTimeout(c.gone));
+  replyTo = replyNow = replyFrom = null;
   replayLog.forEach(c => URL.revokeObjectURL(c.url));
   replayLog = [];
+  playStop();
   replayingClip = null;
   if (lastOwn) URL.revokeObjectURL(lastOwn.url);
   lastMsg = null;
@@ -795,10 +827,11 @@ function clearReplay() {
   paintReplay();
 }
 /* which: 'me', 'them' (the latest message), or a circle's id. */
-function playClip(which) {
+function playClip(which, next) {
+  if (!next) playStop();
   const clip = which === 'me' ? lastOwn : which === 'them' ? lastMsg
     : /^n\d+$/.test(which) ? replayLog.find(c => 'n' + c.n === which) : msgBy.get(which);
-  if (clip && which !== 'me') clip.fresh = false;
+  if (clip && which !== 'me') clip.fresh = clip.miss = false;
   if (replayEl) {
     replayEl.pause();
     replayEl = null;
@@ -813,13 +846,12 @@ function playClip(which) {
   replayingClip = clip;
   const a = new Audio(clip.url);
   replayEl = a;
-  a.onended = a.onerror = () => { if (replayEl === a) { replayEl = null; replaying = ''; replayingClip = null; paintReplay(); } };
+  a.onended = a.onerror = () => { if (replayEl === a) { replayEl = null; replaying = ''; replayingClip = null; paintReplay(); playNext(); } };
   outputLike(a);
   a.play().then(() => {
     replaying = which;
     paintReplay();
-    stg.pinnedAt = Date.now();
-    stageShow('clips');
+    if (!cleanScreen) { stg.pinnedAt = Date.now(); stageShow('clips'); }
     requestAnimationFrame(clipProgress);
   }).catch(() => { replayEl = null; replaying = ''; replayingClip = null; paintReplay(); });
 }

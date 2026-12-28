@@ -53,14 +53,11 @@ body:has(.pick[data-w="share"]) #cdShare, body:has(.pick[data-w="set"]) #cdSet {
    Morse keeps the bar's size, so the keys are exactly where they are on every
    other screen; the message box, then the key (morseFit), give the room. */
 #viewLive.clean.morse-on .clean-deck { zoom: 1; }
-/* Where the bar is centred beside the screen, the lines above it keep their
-   room too. */
+/* The bar is centred beside the screen. */
 @media (orientation: landscape) and (max-height: 560px), (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) {
   #viewLive.clean .clean-deck, #viewLive.clean.morse-on .clean-deck { padding-top: 0; }
   #viewLive.clean.view.live:not([hidden]) { grid-template-rows: auto minmax(0, 1fr) auto; }
   #viewLive.clean .meters { grid-column: 1; grid-row: 3; }
-  #viewLive.clean.morse-on .cd-info { display: flex !important; visibility: hidden; }
-  #viewLive.clean.morse-on .cd-seam { display: block !important; visibility: hidden; }
 }
 @media (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) {
   #viewLive.clean .clean-deck { grid-row: 2 / -1; }
@@ -68,29 +65,45 @@ body:has(.pick[data-w="share"]) #cdShare, body:has(.pick[data-w="set"]) #cdSet {
 }
 /* A phone on its side: the key under the circles, the message above the bar. */
 @media (orientation: landscape) and (max-height: 560px) {
-  #viewLive.clean.morse-on #callKeyer { grid-column: 1; grid-row: 2 / -1; align-self: center; }
+  #viewLive.clean.morse-on #callKeyer { grid-column: 1; grid-row: 2 / -1; align-self: end; }
+  #viewLive.clean.morse-on #callKeyer .kx-guide { height: 100px; }
   #viewLive.clean.morse-on .stage { grid-column: 2; grid-row: 1 / -1; align-self: start; height: 92px; min-height: 0; }
 }
 /* An iPad: the side keys grow with the bar. */
-@media (min-width: 600px) and (max-aspect-ratio: 4/5), (orientation: landscape) and (min-width: 900px) and (min-height: 561px) {
-  .cb2 { width: 60px; height: 60px; } .cb2.end { width: 70px; height: 70px; }
-  .cd-bar .cb2 svg { width: 28px; height: 28px; } .cd-bar .cb2.end svg { width: 32px; height: 32px; }
-}
+body.bar-l .cb2 { width: 60px; height: 60px; } body.bar-l .cb2.end { width: 70px; height: 70px; }
+body.bar-l .cd-bar .cb2 svg { width: 28px; height: 28px; }
 
 /* ---- End: back to the call, or hang up (owner, 28 December) ----
-   Off the call screen the key is mint and goes back (with the call's time);
-   held, a short pill to slide grows from it over a blurred screen (endSlide). */
-.cb2.end { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.cd-bar .cb2.end.back { color: var(--mint); }
-.cd-bar[data-look="reel"] .cb2.end.back { color: var(--mint); box-shadow: inset 0 0 0 2px var(--mint); }
-.ce-in { display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
-.cd-bar .cb2.end.back svg { width: 32px; height: 24px; }
-.ce-in .ce-ch { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.ce-in small { font: 700 var(--fs-11)/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--fg); }
-.cb2.end.charge { box-shadow: 0 0 0 4px #ff6b62; transition: box-shadow .2s linear .1s, transform .12s; }
-.cd-bar[data-look="reel"] .cb2.end.charge { box-shadow: inset 0 0 0 4px #ff6b62; }
-body.typing #viewLive.clean .cb2.end .ce-in { flex-direction: row; }
-body.typing #viewLive.clean .cb2.end .ce-in small { display: none; }
+   One key, the very size and shape of Hold to talk (--kw, --kh): the phone goes back,
+   the red tab tucked under it is held and swiped (endSlide). With nothing to go back
+   to it is all red. */
+.cd-endwrap { position: relative; flex: none; width: var(--kw); height: var(--kh); display: flex; flex-direction: column; gap: 3px; transition: transform .12s; --kr: max(calc(var(--frame-r) - var(--frame-inset)), var(--r-inner-min)); }
+.cd-bar .cd-endwrap .cb2.end { position: relative; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; width: 100%; height: auto; min-height: 0; flex: 1 1 0; border-radius: var(--kr); }
+.cd-bar .cd-endwrap .cb2.end:not(.back) { color: var(--white); background: #d6372f; box-shadow: none; }
+.cd-bar .cd-endwrap .cb2.end.back { color: var(--mint); background: var(--bg); border-radius: var(--kr) var(--kr) 6px 6px; }
+.cd-bar .cd-endwrap #cdHang { flex: 0 0 38%; border-radius: 6px 6px var(--kr) var(--kr); }
+.cd-bar .cd-endwrap #cdHang[hidden] { display: none; }
+/* Easier to hit than it looks: down to the edge of the bar. */
+.cd-bar #cdHang::after { content: ""; position: absolute; inset: 0 -5px -11px; }
+.cd-bar .cd-endwrap .cb2.end svg { width: 30px; height: 30px; pointer-events: none; }
+.cd-bar .cd-endwrap .cb2.end:not(.back) svg { width: 58px; max-width: 86%; height: auto; max-height: 82%; }
+.cd-bar .cd-endwrap #cdEnd:not(.back) svg { width: 44px; }
+.ce-ch { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ce-ch path { animation: ce-run 2.4s ease-in-out infinite; }
+.ce-ch path:nth-child(2) { animation-delay: .16s; } .ce-ch path:nth-child(3) { animation-delay: .32s; }
+@keyframes ce-run { 0%, 45%, 100% { opacity: .5; } 20% { opacity: 1; } }
+.cd-bar[data-look="reel"] .cb2.end.back { box-shadow: inset 0 0 0 2px var(--line); }
+/* The whole key gives under the finger; the part that is pressed lights up. */
+.cd-endwrap .cb2.end:active { transform: none; }
+.cd-endwrap:active { transform: scale(.94); }
+.cd-bar .cd-endwrap .cb2.end:not(.back):active, .cd-bar .cd-endwrap #cdHang:focus-visible { background: #ff5a4e; }
+.cd-bar .cd-endwrap .cb2.end.back:active { background: #17403b; }
+/* Left-handed: it is swiped the other way. */
+body.lefty .cd-endwrap .cb2.end:not(.back) svg { transform: scaleX(-1); }
+.cd-endwrap::before { content: ""; position: absolute; inset: 0; border-radius: var(--kr); pointer-events: none; }
+.cd-endwrap.charge::before { box-shadow: 0 0 0 4px #ff6b62; transition: box-shadow .2s linear .1s; }
+body.saver .ce-ch path { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ce-ch path { animation: none; } }
 
 .end-ui {
   position: fixed; inset: 0; z-index: 80; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
@@ -105,13 +118,13 @@ body.typing #viewLive.clean .cb2.end .ce-in small { display: none; }
 /* The pill grows out of the key the finger is on. */
 @keyframes euGrow { from { clip-path: inset(0 calc(100% - var(--h)) 0 0 round 99px); } to { clip-path: inset(0 0 0 0 round 99px); } }
 .eu-fill { position: absolute; inset-block: 0; left: 0; width: calc(var(--p) * (var(--w) - var(--h)) + var(--h)); border-radius: inherit; background: #d63a2f; opacity: calc(var(--p) * .55); }
-/* The words lie in the pill, a light runs over them, and they fade as the phone comes. */
-.eu-t {
-  position: absolute; inset: 0 20px 0 calc(var(--d) + var(--pad) * 2); display: grid; place-items: center; white-space: nowrap; pointer-events: none;
-  font: 600 var(--fs-18)/1 var(--sans); opacity: calc(1 - var(--p) * 1.9); color: transparent; -webkit-background-clip: text; background-clip: text;
-  background-image: linear-gradient(100deg, rgba(255, 255, 255, .78) 38%, #fff 50%, rgba(255, 255, 255, .78) 62%); background-size: 260% 100%; animation: euShine 2.2s linear infinite;
+/* Arrows run along the pill and fade as the phone comes; the words stand over the bar. */
+.eu-t { position: absolute; inset: 0 24px 0 calc(var(--d) + var(--pad) * 2); display: grid; place-items: center; pointer-events: none; color: var(--white); opacity: calc(1 - var(--p) * 1.9); }
+.eu-t svg { width: 58px; height: 36px; }
+.eu-say {
+  position: absolute; transform: translateX(-50%); padding: 14px 22px; border-radius: 18px; white-space: nowrap; pointer-events: none;
+  font: 700 var(--fs-20)/1.1 var(--sans); color: var(--fg); background: #0d1417; box-shadow: inset 0 0 0 2px #ff6b62, 0 10px 30px #000a;
 }
-@keyframes euShine { from { background-position: 115% 0; } to { background-position: -15% 0; } }
 .eu-thumb { position: absolute; left: var(--pad); top: var(--pad); width: var(--d); height: var(--d); border-radius: 50%; display: grid; place-items: center; box-sizing: border-box; padding: 0; border: 0; color: var(--white); background: #d63a2f; transform: translateX(var(--tx)); box-shadow: 0 2px 10px rgba(0, 0, 0, .4); cursor: grab; touch-action: none; }
 .eu-thumb svg { width: 30px; height: 30px; fill: currentColor; display: block; }
 .end-ui.ready .eu-thumb { background: #ff4a3d; }
@@ -125,14 +138,12 @@ body.typing #viewLive.clean .cb2.end .ce-in small { display: none; }
 .eu-thumb:focus-visible, .eu-stay:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
 .end-ui.rev .eu-fill { left: auto; right: 0; }
 .end-ui.rev .eu-thumb { left: auto; right: var(--pad); }
-.end-ui.rev .eu-t { inset: 0 calc(var(--d) + var(--pad) * 2) 0 20px; }
+.end-ui.rev .eu-t { inset: 0 calc(var(--d) + var(--pad) * 2) 0 24px; transform: scaleX(-1); }
 .end-ui.rev .eu-track { animation-name: euGrowRev; }
 @keyframes euGrowRev { from { clip-path: inset(0 0 0 calc(100% - var(--h)) round 99px); } to { clip-path: inset(0 0 0 0 round 99px); } }
-@media (max-width: 379px) { .eu-t { font-size: var(--fs-16); inset-inline-end: 12px; } }
 /* The battery saver keeps it plain: darker, no blur. */
 body.saver .end-ui { background: rgba(4, 8, 10, .93); -webkit-backdrop-filter: none; backdrop-filter: none; }
-body.saver .eu-t { animation: none; }
-@media (prefers-reduced-motion: reduce) { .end-ui, .eu-track, .eu-t { animation: none; } .end-ui .eu-thumb, .end-ui .eu-fill, .cb2.end.charge { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .end-ui, .eu-track { animation: none; } .end-ui .eu-thumb, .end-ui .eu-fill, .cd-endwrap.charge::before { transition: none !important; } }
 
 /* ---- Talk says what it does (28 December) ----
    Two short lines on the key itself; the microphone is struck out while a
@@ -142,15 +153,24 @@ body.saver .eu-t { animation: none; }
 .cd-talk .slash { display: none; }
 .cd-talk.muted .slash { display: block; }
 .cd-talk.muted { color: #ff8a82; }
-@media (max-width: 379px), (max-height: 700px) { .cd-talk .cd-tface { gap: 4px; } .cd-talk #cdTalkText { width: 58px; font-size: var(--fs-12); } }
-body.typing #viewLive.clean .cd-talk #cdTalkText { width: auto; white-space: nowrap; }
+body.bar-s .cd-talk .cd-tface { gap: 4px; } body.bar-s .cd-talk #cdTalkText { width: 58px; font-size: var(--fs-12); }
+/* A small phone with its keyboard open is wider than tall: one column still,
+   not two. */
+@media (orientation: landscape) and (max-width: 480px) {
+  body.typing #viewLive.clean.view.live:not([hidden]) { display: flex; flex-direction: column; padding-bottom: calc(12px + var(--kb, 0px)); }
+  body.typing #viewLive.clean .people-box { zoom: var(--bk, 1); width: 100%; }
+  body.typing #viewLive.clean .stage { flex: 1 1 0; min-height: 0; width: 100%; }
+  body.typing #viewLive.clean .clean-deck { width: 100%; flex: none; }
+}
+body.typing #viewLive.clean .stage { min-height: 0; }
+body.typing #viewLive.clean .chat-head { display: none; }
+/* An upright tablet whose keyboard shortens the page keeps its column. */
+body.typing.bar-t #viewLive.clean.view.live:not([hidden]) { padding-inline: calc((100vw - 640px) / 2); }
 /* The call screens never scroll as a whole. */
 #viewLive.clean { overflow: hidden; }
 /* Five cards, narrow enough that none hides its neighbour's name. */
 .bar-pick.cards .bp-in { width: var(--cw, 72px); left: calc(var(--cw, 72px) / -2); }
 @media (max-width: 340px) { .bar-pick.cards .bp-in b { font-size: var(--fs-13); } }
-/* A tuning card taller than the room scrolls inside itself. */
-.mp-tune { max-height: calc(100% - 58px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
 
 /*#cell*/
 /* A friend's invite with its QR code, and the iPhone cards that carry an
@@ -175,3 +195,51 @@ body.typing #viewLive.clean .cd-talk #cdTalkText { width: auto; white-space: now
 @media (display-mode: standalone) {
   @supports (-webkit-touch-callout: none) { html, body { height: 100vh; } }
 }
+
+/* ---- Walkie: the last ten messages (owner, 28 December) ---- */
+#viewLive.clean .st-pane[data-pane="clips"] { overflow: hidden; }
+#viewLive.clean #stageClips { flex: 1 1 0; min-height: 0; height: auto; gap: 8px; padding: 4px 2px; overscroll-behavior: contain; }
+#stageClips > :first-child { margin-top: auto; }
+.wt-msg { --w: var(--mint); flex: none; box-sizing: border-box; width: min(88%, 460px); align-self: flex-start; border-radius: 20px; background: var(--panel-2); color: var(--fg); border: 1px solid transparent; }
+.wt-msg.me { --w: var(--amber); align-self: flex-end; }
+.wt-msg.picked { border-color: var(--w); }
+.wt-play { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 7px 12px 7px 8px; border: 0; border-radius: 20px; background: none; color: inherit; font-family: var(--sans); text-align: start; cursor: pointer; }
+.wt-ic { position: relative; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--w) 18%, transparent); color: var(--w); }
+.wt-msg.playing .wt-ic { background: var(--w); color: var(--deep); }
+.wt-ic.fresh::after { content: ''; position: absolute; top: 0; right: 0; width: 11px; height: 11px; border-radius: 50%; background: #ff6b62; box-shadow: 0 0 0 2px var(--panel-2); }
+.wt-msg svg, .wt-none svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wt-msg svg .solid { fill: currentColor; stroke: none; }
+.wt-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wt-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.wt-head b { font: 650 var(--fs-15)/1.25 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-head time, .wt-play small { flex: none; font: var(--fs-13)/1.25 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
+.wt-re { font: var(--fs-13)/1.25 var(--sans); color: var(--w); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-body .st-wave { height: 24px; }
+.wt-body .st-wave i { background: color-mix(in srgb, var(--w) 38%, transparent); }
+.wt-body .st-wave i.on { background: var(--w); }
+.wt-acts { display: flex; gap: 6px; padding: 0 8px 8px; }
+.wt-act, .wt-undo { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 6px; border: 0; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; background: #ffffff14; color: var(--fg); font: 650 var(--fs-14)/1 var(--sans); cursor: pointer; }
+.wt-act:active, .wt-undo:active { transform: scale(.96); }
+.wt-act svg { flex: none; width: 19px; height: 19px; }
+.wt-act.re { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: var(--mint); color: var(--deep); }
+.wt-act.re[aria-pressed="true"], .wt-act.re.on { background: var(--amber); }
+.wt-act.del { color: #ff8a82; }
+.wt-msg.gone { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 4px 16px; color: var(--muted); font: var(--fs-14)/1 var(--sans); }
+.wt-undo { flex: none; padding: 0 20px; }
+.wt-none { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px; text-align: center; color: var(--muted); }
+.wt-none svg { width: 56px; height: 56px; stroke-width: 1.4; }
+.wt-none p { margin: 0; font: var(--fs-16)/1.4 var(--sans); }
+@media (max-width: 340px) { .wt-act span { font-size: var(--fs-13); } .wt-act svg { display: none; } }
+
+
+/* The middle key opens a hand of cards: three of them look out behind it. */
+.cd-navwrap { position: relative; isolation: isolate; }
+.cd-peek { position: absolute; left: 50%; top: 0; z-index: -1; pointer-events: none; transition: transform .22s cubic-bezier(.3, 1.45, .5, 1), opacity .16s; }
+.cd-peek i { position: absolute; left: -13px; top: -15px; width: 26px; height: 44px; border-radius: 7px; background: var(--c); box-shadow: 0 0 0 2px var(--bg); transform-origin: 50% 100%; }
+.cd-peek i:nth-child(1) { transform: rotate(-34deg); }
+.cd-peek i:nth-child(2) { transform: rotate(34deg); }
+.cd-navwrap:has(.cd-nav:active) .cd-peek { transform: translateY(-7px); }
+.cd-navwrap:has(.cd-nav[aria-expanded="true"]) .cd-peek { transform: translateY(16px); opacity: 0; }
+#cleanDeck:not([hidden]) .cd-peek i { animation: cdPeek .5s cubic-bezier(.3, 1.45, .5, 1) backwards .5s; }
+@keyframes cdPeek { from { transform: translateY(18px); } }
+@media (prefers-reduced-motion: reduce) { .cd-peek, #cleanDeck:not([hidden]) .cd-peek i { animation: none; transition: none; } }

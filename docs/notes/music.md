@@ -231,7 +231,7 @@ its own date: where two disagree, the newer date wins, and the code beats both.
     the Wi-Fi page's start-up purge spares it). Empty pad: a tap opens its
     card (`#padSheet`: 🎙️ Hold to record, 📁 Pick a file (MP3, M4A, WAV,
     OGG; 25 MB at most), ▶, 🗑); a full pad: tap = play, hold 550 ms = its
-    card. `mineTrim` cuts the silence at both ends, keeps 10 s at most and
+    card. `mineTrim` cuts the silence at both ends, keeps 3 s at most (10 before 28 December) and
     levels it; kept as 8-bit mu-law at 22050 Hz in base64 (`musEncode`,
     hash `musHash`, 16 hex). Sent once a call on first use: `snd` pieces of
     16 000 characters (`musPush`), then `padhit` {h}; a phone missing a
@@ -486,3 +486,49 @@ its own date: where two disagree, the newer date wins, and the code beats both.
     360 x 690, 320 x 568 and 800 x 390, with and without a loop. Levels
     measured, not listened to. The look also checked in the Mac's WebKit
     (the iPhone simulator would not start). Not on a real phone.
+- **Music menus that don't get in the way (owner, 28 December: "clunky music
+  menus", "instruments bar can be scrolled up and down", "kinda stuck").**
+  - The seven instruments are all in sight (`.mi-chip`), drawn once, and the row
+    never scrolls. It slid because each chip's larger touch area (`::after`)
+    stuck out of a row with `overflow-x: auto`.
+  - Guitar and piano settings share `tuneCard(btn, cls, label, rows, hit)`: they
+    take the place of the tune's card and the instruments, so the instrument
+    stays in sight and plays while you choose. The key that opened it says
+    Done. A phone on its side shows the settings or the instrument, not both.
+  - **Stuck menus:** the document closes a `holdPanel` on `pointerdown`; a key
+    that toggles its own panel then opened it again on the click. Such a panel
+    must name its key in `keepFor`. Test with a real press
+    (`click({ delay: 90 })`): an instant click hides this.
+  - Fun has a quack (`FUN_SOUNDS`, `funPlay`); one tile over a full row lies
+    across the bottom.
+- **Six sounds out of Fun (owner, 28 December; replacements later):** scratch,
+  dun dun dun, whoosh, cha-ching, ba-dum-tss and applause are `off: true` in
+  `FUN_SOUNDS`: no key, but saved tunes and older phones still play them, so
+  keep them in `funPlay`. Eleven are left. Applause moved to Claps: hold the
+  crowd (YEAH!) and it applauds until you let go (`padStrike`, sent as
+  `fx` `clap`). The tiles left over share the last row of the grid.
+
+## Sharing a pad at any time (owner, 28 December)
+
+`src/app/28b-pad-share.js` (both pages). "Make recorded pads shareable even [when] the window to
+share is expired"; "they can leave audio messages, or share recordings, these should be handy
+and can be used as a reaction".
+- **Before:** a pad reached the others only when played in a call, and what they had not kept
+  was gone when the call ended.
+- **Out:** a full pad's card has Share: each friend and group, Everyone here (a call that is not
+  a saved group), and a sound file (WAV). In that call it goes at once; else it waits in
+  `padOut` (its own copy, no time limit, 16 at most) and goes about 2.5 s after linking, once to
+  each member known when it was shared. A second tap takes it back. `'*'` = no member known yet:
+  whoever joins the next call gets it (`star`, done when that call ends).
+- **In:** `musGifts` (16 at most, only-played ones go first) survives calls and restarts. The
+  pad card lists them: listen, Keep, throw away. Keep uses this pad, else the first empty one,
+  and asks before replacing.
+- Messages `padgift`, `sndwant`, `padgot`; a `sndwant` in a group is answered to that phone only.
+  Older versions ignore `padgift`, so it keeps waiting for them.
+- **Sound key** (hold it): record, sounds friends sent, your pads, then the fun sounds. A recording
+  made from there, or a friend's sound picked there, goes on a pad and on the key.
+- A voice note in a thread or a call's chat has a music-note button: its first 3 s become a pad
+  and go on the sound key (`soundToPad`).
+- IndexedDB `girgir-sounds` is version 3 (store `gifts`, `in:<hash>` and `out:<hash>`).
+- **Not built:** a sound or voice note reaching someone with no call at all. The meeting point
+  keeps one small note (16 KB) per sender; it would need a small store for sealed sounds.

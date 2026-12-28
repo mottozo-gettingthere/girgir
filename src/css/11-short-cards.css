@@ -54,7 +54,8 @@
 .st-msg a.st-link { color: #5fe0cf; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 
 /* ----- The clean call screen (Wi-Fi 1.00, 5G 0.47) ----- */
-.clean-deck { flex: none; display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
+/* The room over the bar is for the voice tab behind Talk. */
+.clean-deck { flex: none; display: flex; flex-direction: column; gap: 10px; padding-top: 28px; }
 .clean-deck[hidden] { display: none !important; }
 #viewLive.clean .console, #viewLive.clean .linkline, #viewLive.clean .modes, #viewLive.clean .replay-row,
 #viewLive.clean .stage-tabs, #viewLive.clean #stageTitle, #viewLive.clean #stageWho { display: none !important; }
@@ -65,9 +66,6 @@ body:has(#viewLive.clean:not([hidden])) .callbar, body:has(#viewLive.clean:not([
 #viewLive.clean .st-pane { display: none !important; }
 #viewLive.clean .st-pane[data-pane="voice"] { display: block !important; flex: 1 1 0; height: auto !important; min-height: 0; }
 #btnCleanBack svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.cd-info { display: flex; justify-content: space-between; gap: 10px; padding: 0 6px; font: 500 var(--fs-11)/1.2 var(--mono, ui-monospace, monospace); letter-spacing: .12em; text-transform: uppercase; color: #8fb0ad; }
-.cd-info #cdWho { color: var(--mint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cd-seam { height: 2px; background: linear-gradient(90deg, var(--mint), var(--amber)); opacity: .6; }
 
 @keyframes cdDrop { from { transform: translateY(-10px); opacity: 0; } }
 

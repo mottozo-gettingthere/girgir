@@ -68,6 +68,7 @@ public class VoicePlugin extends Plugin {
 
     private class Link {
         final String id;
+        boolean hush;   // this person muted on this phone
         PeerConnection pc;
         final Map<String, DataChannel> dcs = new HashMap<>();
         final List<AudioTrack> remote = new ArrayList<>();
@@ -209,7 +210,7 @@ public class VoicePlugin extends Plugin {
             MediaStreamTrack t = rx.track();
             if (t instanceof AudioTrack) {
                 AudioTrack a = (AudioTrack) t;
-                a.setVolume(inMuted ? 0 : inVolume);
+                a.setVolume(inMuted || l.hush ? 0 : inVolume);
                 synchronized (l.remote) { l.remote.add(a); }
             }
             JSObject r = new JSObject();
@@ -370,7 +371,9 @@ public class VoicePlugin extends Plugin {
         Double v = call.getDouble("volume");
         if (v != null) inVolume = (float) Math.max(0, Math.min(4, v));
         synchronized (links) {
-            for (Link l : links.values()) synchronized (l.remote) { for (AudioTrack a : l.remote) a.setVolume(inMuted ? 0 : inVolume); }
+            Link one = links.get(call.getString("id", ""));
+            if (one != null) one.hush = Boolean.TRUE.equals(call.getBoolean("hush", false));
+            for (Link l : links.values()) synchronized (l.remote) { for (AudioTrack a : l.remote) a.setVolume(inMuted || l.hush ? 0 : inVolume); }
         }
         call.resolve();
     }

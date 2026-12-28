@@ -241,6 +241,7 @@ so iPhone checks are done on the Mac (simulator or the iPad).
   which Gradle 8.14 cannot run on, so Java 21 (Temurin 21.0.13.1, same as
   GitHub's) lives in the owner's Google Drive:
   `~/Library/CloudStorage/GoogleDrive-mottozo@gmail.com/My Drive/Girgir/Tools/jdk-21.0.13.1+2/Contents/Home`.
+  (28 December: that folder is gone; only Java 27 is on the Mac, too new for Gradle 8.14.)
   Build: `cd android-app && npm ci && npm run sync`, then in `android/`:
   `JAVA_HOME=<that path> ANDROID_HOME=~/Library/Android/sdk ./gradlew --no-daemon assembleDebug`
   (about 4 minutes the first time). The Gradle cache stays local (`~/.gradle`,
@@ -304,3 +305,19 @@ so iPhone checks are done on the Mac (simulator or the iPad).
   `girgir-links-asked`, both in `SHARED_KEEP_KEYS`); Settings has
   "🔗 Open invites in GirGir" (Turn on / ✓ On). Note the HTML already has an
   iOS `#btnOpenApp`; the Android card's button is `#btnOpenAppA`.
+
+## What's new after an update (owner, 28 December)
+
+`src/app/30c-news.js`, `src/css/27-news.css`, both pages. The Commons' what's-new kit
+(`~/claude-commons/kits/whats-new`) rewritten inside GirGir's one closure, dark and English.
+- **Who sees what:** someone new, nothing. After an update whose entry has a `tour`: the tour,
+  once, on a quiet start screen (`quietNow`, after the rules are agreed, never in a call).
+  Updates missed in between add their slides (6 at most). After one without: a slim card, 9 s.
+  Settings, More, What's new: every update, with See how it works.
+- `girgir-news` holds the last version shown, shared by both pages. GirGir had no such mark
+  before 1.20, so a phone with a name, friends or groups and no mark counts as 1.19.
+- A ringing or starting call closes the tour. Back closes it. While it is up the page does not
+  update itself.
+- Left out of the kit: its own update check (`autoUpdate` and `native.js` do that) and its
+  one-time tips (the owner dislikes instruction text on the call screen).
+- Test: `phones({ news: true })` leaves it on; otherwise the harness marks it as seen.

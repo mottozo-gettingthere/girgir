@@ -598,6 +598,15 @@ function dmMediaBody(key, x) {
   open.textContent = x.k === 'voice' ? '\u25B6' : 'Open';
   open.onclick = () => dmMediaOpen(x);
   if (!(x.me && x.st === 'f')) w.append(open);
+  if (x.k === 'voice') {
+    const p = document.createElement('button');
+    p.className = 'dm-media-open';
+    p.textContent = '\u{1F3B5}';
+    p.setAttribute('aria-label', 'Use as a sound in calls');
+    p.title = 'Use as a sound in calls';
+    p.onclick = async () => { const bl = await dmFileGet(x.id); if (bl) soundToPad(bl, x.me ? 'My note' : cleanText(friendName(friendByKey(key))).slice(0, 14)); else toast('Not on this phone any more', 2500); };
+    w.append(p);
+  }
   return w;
 }
 async function dmMediaOpen(x) {

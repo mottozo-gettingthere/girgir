@@ -31,10 +31,10 @@ const $ = id => document.getElementById(id);
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
 //#wifi
-const APP_VERSION = 119;
+const APP_VERSION = 120;
 const CODE_OF = 12;
 //#cell
-const APP_VERSION = 66;
+const APP_VERSION = 67;
 const CODE_OF = 56;
 //#both
 
@@ -62,7 +62,7 @@ const LAST_KEY = 'girgir-last';
 /* Also kept: choices the person made that both modes share (ping sound,
    vibration, the floating talk button) and the app's update notes. They
    hold no call data. Without them every launch in this mode forgot them. */
-const SHARED_KEEP_KEYS = ['girgir-ping-tone', 'girgir-log', 'girgir-full-call', 'girgir-bar-reel', 'girgir-call-ear', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
+const SHARED_KEEP_KEYS = ['girgir-news', 'girgir-agreed', 'girgir-mutes', 'girgir-av', 'girgir-avs', 'girgir-av-pic', 'girgir-av-pics', 'girgir-name-font', 'girgir-name-fonts', 'girgir-ping-tone', 'girgir-sos', 'girgir-pulse-view', 'girgir-fun-key', 'girgir-react-key', 'girgir-log', 'girgir-full-call', 'girgir-bar-reel', 'girgir-call-ear', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
   'girgir-game', 'girgir-tables', 'girgir-words-seen', 'girgir-update-checked', 'girgir-update-auto', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-guitar-tune', 'girgir-touch-strength', 'girgir-feel-keys', 'girgir-metro', 'girgir-ringtone', 'girgir-loop-mixok', 'girgir-loop-tour', 'girgir-trivia', 'girgir-trivia-seen'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
@@ -345,8 +345,13 @@ window.girgirLeaveAsk = (keepLinked, quit) => {
 };
 
 function goBack() {
+  /* Leaving without agreeing is leaving. */
+  if (agreeUp()) return false;
+  if ($('agree') && !$('agree').hidden) { $('agree').remove(); return true; }
+  if (newsTourClose()) return true;
   if (endSlideClose()) return true;
   if (timedClose()) return true;
+  if (sosBack()) return true;
   if (musBack()) return true;
   if (holdPickClose()) return true;
   if (personOpen()) { personClose(); return true; }
@@ -365,6 +370,7 @@ function goBack() {
   for (const id of ['friendQrSheet', 'personPlSheet', 'addSheet', 'moreSheet']) if ($(id) && !$(id).hidden) { $(id).hidden = true; return true; }
   if (phone && phone.st === 'end') { phoneClose(); return true; }
 //#both
+  if ($('newsSheet') && !$('newsSheet').hidden) { $('newsSheet').hidden = true; return true; }
   if (ui.sheet && !ui.sheet.hidden) { ui.sheet.hidden = true; return true; }
   if ($('soundSheet') && !$('soundSheet').hidden) { $('soundSheet').hidden = true; return true; }
   if ($('voiceSheet') && !$('voiceSheet').hidden) { $('voiceSheet').hidden = true; return true; }
@@ -442,19 +448,41 @@ function paintBand() {
   const h = bandGroup();
   const friend = !!(h && h.kind === 'friend');
   const name = h ? (friend ? (h.peer || h.name || 'Friend') : (h.name || 'Group')) : 'Channel';
-  const count = document.querySelectorAll('#groupRow .pp:not(.pp-more)').length;
-  const g5 = document.querySelector('.brand .g5');
-  const net = g5 && !g5.hidden && g5.textContent.trim() ? ' · ' + g5.textContent.trim().toUpperCase() : '';
-  const sub = linked ? (friend ? '1-ON-1' : (h ? 'GROUP' : 'LINKED') + (count > 1 ? ' · ' + count : '')) + net
-    : String(ui.pill.textContent || '').replace(/^.*·\s*/, '') || 'NOT LINKED';
   const pair = BAND_PAIRS[(h && BAND_OF_COLOR[String(h.color || '').toLowerCase()]) || (friend ? 'amber' : 'teal')];
   box.style.setProperty('--bc1', pair[0]);
   box.style.setProperty('--bc2', pair[1]);
   box.dataset.tex = (h && h.tex) || 'grid';
   box.classList.toggle('band-off', !linked);
+  const bell = $('btnBandPing');
+  if (bell && bell.hidden === linked) {
+    bell.hidden = !linked;
+    circleFold();
+  }
+  if (bell) bell.setAttribute('aria-label', friend ? 'Ping ' + name : 'Ping everyone');
   document.getElementById('chanName').textContent = name.toUpperCase();
-  document.getElementById('chanSub').textContent = sub;
-  tab.setAttribute('aria-label', name + ', ' + sub.toLowerCase() + '. Open the channel card');
+  bandName = name;
+  bandFriend = friend;
+  bandSay();
+}
+/* What is going on, beside the channel's name and over the people it is about (owner,
+   28 December: "should be better at top near the avatar space"): waiting, connected
+   and over what, or relinking, in every mode. Who talks shows on the people themselves
+   (`.pp-live`). Also called from the meter loop, so it only writes a change. */
+var bandName = '', bandFriend = false;
+function bandSay() {
+  const tab = document.getElementById('chanTab');
+  if (!tab || !bandName) return;
+  const g5 = document.querySelector('.brand .g5'), net = g5 && !g5.hidden && g5.textContent.trim();
+  const word = String(ui.pill.textContent || '').replace(/^.*·\s*/, '').replace(/^[^A-Z]+/, '');
+  let say = word || 'NOT LINKED', is = '';
+  if (ui.pill.dataset.state === 'linked' && anyLinkOpen()) say = 'CONNECTED' + (net ? ' \u{B7} ' + net.toUpperCase() : '');
+  else if (ui.pill.dataset.state === 'linked' || word === 'WAITING' || word === 'ALONE') { say = bandFriend ? 'WAITING' : 'WAITING FOR OTHERS'; is = 'wait'; }
+  const all = bandName + '|' + say;
+  if (tab.dataset.all === all && (tab.dataset.is || '') === is) return;
+  tab.dataset.all = all;
+  tab.dataset.is = is;
+  document.getElementById('chanSub').textContent = say;
+  tab.setAttribute('aria-label', bandName + ', ' + say.toLowerCase() + '. Open the channel card');
 }
 document.addEventListener('click', ev => {
   if (!ev.target.closest || !ev.target.closest('#chanTab')) return;
@@ -466,6 +494,39 @@ document.addEventListener('click', ev => {
 });
 
 let toastTimer = 0;
+/* What a held key has to say, in big letters and in the half of the screen the
+   hand is not on (owner, 28 December: "make sure all pop ups messages are seen
+   even though the thumb is obstructing the view"). `clear`: a menu that is open,
+   never covered. Only our own faces come in as markup. */
+var holdSayEl = null;
+function holdSay(key, face, text, cls, clear) {
+  if (!key) return;
+  if (!holdSayEl) {
+    holdSayEl = document.createElement('div');
+    holdSayEl.setAttribute('role', 'status');
+    holdSayEl.append(document.createElement('i'), document.createElement('b'));
+    document.body.append(holdSayEl);
+  }
+  const el = holdSayEl, r = key.getBoundingClientRect(), H = innerHeight, W = innerWidth;
+  el.className = 'hold-say ' + (cls || '');
+  if (el.firstChild.dataset.f !== String(face)) { el.firstChild.dataset.f = face; el.firstChild.innerHTML = face; }
+  el.lastChild.textContent = text || '';
+  const w = el.offsetWidth, h = el.offsetHeight, low = r.top + r.height / 2 > H / 2;
+  /* Low key: the upper part. High key: the hand reaches up past the rest, so
+     the far side (for one in the middle, the side the hand does not come from). */
+  const kx = r.left + r.width / 2, right = Math.abs(kx - W / 2) > W * 0.15 ? kx > W / 2 : !document.body.classList.contains('lefty');
+  let y = (low ? 0.27 : 0.45) * H - h / 2, x = low ? W / 2 - w / 2 : right ? 12 : W - w - 12;
+  const c = clear && clear.getBoundingClientRect();
+  if (c && c.height && y < c.bottom + 10 && y + h > c.top - 10) {
+    y = low ? c.top - h - 14 : c.bottom + 14;
+    /* No room over or under it (a phone on its side): beside it. */
+    if (y < 8 || y + h > H - 8) { y = Math.max(8, Math.min(H - h - 8, c.top)); x = c.left > W - c.right ? c.left - w - 14 : c.right + 14; }
+  }
+  el.style.left = Math.round(Math.max(8, Math.min(W - w - 8, x))) + 'px';
+  el.style.top = Math.round(Math.max(8, Math.min(H - h - 8, y))) + 'px';
+}
+function holdSayOff() { if (holdSayEl) holdSayEl.remove(); holdSayEl = null; }
+
 function toast(msg, ms = 2600) {
   ui.toast.textContent = msg;
   ui.toast.hidden = false;

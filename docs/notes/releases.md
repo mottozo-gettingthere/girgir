@@ -5,6 +5,16 @@ What went out and when.
 Notes moved word for word from `CLAUDE.md` on 27 December 2026. Each was true on
 its own date: where two disagree, the newer date wins, and the code beats both.
 
+## 1.20 / 0.67 (28 December)
+
+- Own avatars and name fonts, Pulse (stream, tape, equalizer) with a picture key and a
+  sound key, pads shared at any time (3 s at most), the guard (spam limits, mute, votes,
+  admin), rules to agree to on first use, SOS by a 15 s hold with details, Carioca by
+  dragging, the phone key split in two, the microphone back after a phone call, iPhone
+  calls that recover after another app.
+- What's new after an update (`apps-and-updates.md`): **every release adds an entry at the
+  top of `NEWS` in `src/app/30c-news.js`**; `npm run check` refuses the version without one.
+
 ## 1.19 / 0.66 (28 December)
 
 - Settings → Alerts was empty the first time Settings opened in the Android

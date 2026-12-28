@@ -42,10 +42,46 @@ its own date: where two disagree, the newer date wins, and the code beats both.
     by the computer; guests see "went quiet" after 17 s without the host.
     Hands and the secret word travel in `h` to every phone and are only not
     SHOWN to the others: fine among family, not cheat-proof.
+  - **Typing a guess (owner, 28 December: "Can't type down").** The letter
+    boxes are also a text box (`letters`, `.tg-key` unseen on top of them): a
+    full row is sent by itself, or Enter; `act({a:'try', w})`, the host compares
+    (`wSame`: capitals, accents, spaces, alef and taa marbuta forms do not
+    count). Wrong ones show for all (`S.tries`, last three). Saying it still
+    works. `S.ty` marks a host that knows this; with an older host the boxes
+    stay plain. While a word is on, the page changes in place (`r._word`), never
+    rebuilt, or the keyboard closes. `body.typing` now also serves `.tg-key` and
+    `.tg-in` (`typeBox`); on a small phone with its keyboard open (wider than
+    tall, 480 px or less) the call screen stays one column.
   - **Carioca as built** (house rules differ; the owner may correct): 108
     cards, 12 each; rounds 2 trios · trio + run · 2 runs · 3 trios · 2 trios +
     run · trio + 2 runs · 3 runs ("quick" = the first three); one joker at
     most per group when laying down; the ace low or high, never round the
     corner; add to groups from your next turn; ace 15, joker 25, J Q K 10. No
     stealing out of turn. `rules` is exported for tests.
+  - **Carioca says how a round is won (owner, 28 December: "both laid down,
+    nobody won").** Laying down is not winning: the table carries `.tg-goal`
+    ("Empty your hand to win the round" and what to do now), the title counts
+    "7 cards to go", and cards that fit a group glow (`.fits`). Too small a
+    table drops the lines, never the groups. Measured with two computers, round
+    1: about 13 more turns each after both are down; about 6 if new trios and
+    runs could be laid down then too (asked the owner; not built).
+  - **Carioca by drag (owner, 28 December: "manual drag for cards, and manual
+    arrange").** `lift(k, r, o)` drags any card (a copy follows the finger, a
+    tap stays a tap): in the hand = your own order (`arr`, any time, also when
+    it is not your turn; the sort key says Sort and undoes it), to the pile =
+    drop, to a group it fits = add, to the table when the round's cards are
+    there = lay down, from the pack or pile into the hand = take, landing
+    where let go (`putAt`). While a card is held `draw()` waits (`drag`,
+    `owed`); a played card stays hidden until the host answers (`gone`, 1.5 s).
+  - The others' cards show face down behind their circle (`opp`, `.tg-fan`),
+    five at most, with the count beside them only past five. No room beside
+    the title: a row of their own (`.tg-opps`).
   - Keys: `girgir-game`, `girgir-tables`, `girgir-words-seen` (kept by `/`).
+  - **Carioca's table (owner, 28 December).** Whose turn: only the face, which
+    glows and beats (`.tg-face.beat`; mine sits before the title); no "Bob's
+    turn" words. The pack and the open card stand in the middle (`.tg-deck`),
+    Sort on the left, and one key on the right: Take a card / Lay down / Drop.
+    `base` is the one card size: by width, by height, and so that the table
+    always keeps a row of groups (`room`). Groups grow to fit (`--mw`). A phone
+    on its side with three or more (`low`): one line, a short title, fans of
+    three; the smallest phone with four also shows fans of three.

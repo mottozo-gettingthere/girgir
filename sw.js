@@ -2,7 +2,7 @@
    network. vendor/jsQR.min.js is deliberately NOT precached — phones whose browser
    decodes QR codes natively never download it, and those that need it fetch it on
    first run and get it cached by the runtime handler below. */
-const CACHE = 'girgir-v119';
+const CACHE = 'girgir-v120';
 const ASSETS = [
   './',
   'index.html',
@@ -18,7 +18,20 @@ const ASSETS = [
   'vendor/plex-mono-400.woff2',
   'vendor/plex-mono-600.woff2',
   'vendor/harmattan-ar-400.woff2',
-  'vendor/harmattan-ar-700.woff2'
+  'vendor/harmattan-ar-700.woff2',
+  'vendor/name-slim.woff2',
+  'vendor/name-round.woff2',
+  'vendor/name-round-ar.woff2',
+  'vendor/name-hand.woff2',
+  'vendor/name-hand-ar.woff2',
+  'vendor/name-comic.woff2',
+  'vendor/name-comic-ar.woff2',
+  'vendor/name-tech.woff2',
+  'vendor/name-tech-ar.woff2',
+  'vendor/name-pixel.woff2',
+  'vendor/name-pixel-ar.woff2',
+  'vendor/name-book.woff2',
+  'vendor/name-book-ar.woff2'
 ];
 
 self.addEventListener('install', ev => {

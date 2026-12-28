@@ -35,6 +35,7 @@ function wireChannel(channel) {
     sendMicState();
     sendCtl({ t: 'name', name: myName });
     loopShare(o => sendCtl(o));
+    sosShare(o => sendCtl(o));
     if (extras.length) sendGroup();
     if (myBattery) sendCtl({ t: 'stat', batt: myBattery });
     startHeartbeat();
@@ -52,8 +53,11 @@ function wireChannel(channel) {
       settlePill();
     }
 //#both
-    let m;
-    try { m = JSON.parse(ev.data); } catch (e) { return; }
+    gdIn('p', ev.data, primaryMsg);
+  };
+}
+/* What the first link says, once the guard (12b-guard.js) lets it through. */
+function primaryMsg(m) {
     if (m.t === 'mic') {
       const spoke = remoteLive;
       remoteLive = !!m.live;
@@ -71,18 +75,22 @@ function wireChannel(channel) {
     else if (MUS_TYPES.has(m.t)) musMsg(m, primaryCircleId(m));
     else if (GAME_TYPES.has(m.t)) gameMsg(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, cleanList(m.from) || peerName || 'They');
+    else if (m.t === 'sos' || m.t === 'sosre') sosIn(m, cleanList(m.from) || peerName, primaryCircleId(m));
     else if (m.t === 'loc') takeShared(m, cleanList(m.from) || peerName || 'They');
+    else if (m.t === 'trep') replyIn('p', m);
     else if (m.t === 'txt') takeText(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'prof') takeProfile(m, primaryCircleId(m));
+    else if (m.t === 'avwant' || m.t === 'avpic') avMsg(m);
 //#cell
     else if (m.t === 'sig') sigIn('p', !!m.w, peerName || 'the other');
 //#both
     else if ((m.t === 'frq' || m.t === 'fra' || m.t === 'frk' || m.t === 'grpgo') && typeof friendMsg === 'function') friendMsg(m, primaryCircleId(m));
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
-      nudgeCircle(primaryCircleId(m));
+      nudgeCircle(primaryCircleId(m), false, lvl);
       receivePing(Math.max(0, Math.min(2, lvl)), cleanList(m.from) || (extras.length ? peerName : ''));
+      pulseEv(lvl >= 2 ? 'alarm' : 'ping', cleanList(m.from) || peerName);
       sendCtl({ t: 'ack', id: m.id });
     }
     else if (m.t === 'name') {
@@ -122,7 +130,7 @@ function wireChannel(channel) {
     else if (m.t === 'mword' || m.t === 'mbreak' || m.t === 'mclear') {
       showShared(m, cleanList(m.from) || peerName || 'They');
     }
-    else if (m.t === 'away' || m.t === 'back') { peerAway = m.t === 'away'; updateStatus(); }
+    else if (m.t === 'away' || m.t === 'back') { peerAway = m.t === 'away'; peerSleeps = peerAway && !!m.z; updateStatus(); }
     else if (m.t === 'hb') { sendCtl({ t: 'hbr', ts: m.ts }); }
     else if (m.t === 'hbr') { rtt = Math.round(performance.now() - m.ts); }
     else if (m.t === 'stat' && m.batt) {
@@ -130,8 +138,8 @@ function wireChannel(channel) {
       ui.vBattThem.classList.toggle('bad', m.batt.lvl <= 15 && !m.batt.chg);
       ui.vBattThem.classList.toggle('warn', m.batt.lvl > 15 && m.batt.lvl <= 30 && !m.batt.chg);
     }
+    else if (GD_TYPES.has(m.t)) gdMsg('p', m);
     if (RELAY_TYPES.has(m.t)) relay('p', m);
-  };
 }
 
 /* A page that closes without saying goodbye leaves the data channel looking
@@ -149,7 +157,7 @@ const PEER_GONE_MS = 12000;
    usual twelve seconds. A phone that says it is going into another app
    ("away") is shown as such meanwhile. */
 const AWAY_GRACE_MS = 120000;
-let peerAway = false;
+let peerAway = false, peerSleeps = false;
 function stillThere(p, heard) {
   return !!(p && p.connectionState === 'connected' && Date.now() - heard < AWAY_GRACE_MS);
 }
@@ -196,8 +204,8 @@ function micBlockedText() {
 }
 function setIncomingMuted(on) {
   if (window.girgirNativeVoice) window.girgirNativeVoice.incoming(on);
-  ui.remoteAudio.muted = on || speakerOff;
-  extras.forEach(x => { if (x.el) x.el.muted = on || speakerOff; });
+  ui.remoteAudio.muted = on || speakerOff || gdVoiceOff('p');
+  extras.forEach(x => { if (x.el) x.el.muted = on || speakerOff || gdVoiceOff(x); });
   /* The sound engine is not suspended (a phone may refuse to start it
      again, and then the voices and the circles stop): it is only muted. */
   if (!on) audio();
@@ -780,6 +788,7 @@ if ($('verCheck') && !window.GIRGIR_NATIVE) $('verCheck').onclick = async () => 
 /* Clearing the caches and dropping the worker is the only way to be certain
    the new files land rather than being served from the old set. */
 async function applyUpdate() {
+  try { sessionStorage.setItem(NEWS_ASKED, '1'); } catch (e) { /* no storage */ }
   ui.btnUpdate.disabled = true;
   ui.updateText.textContent = 'Updating\u2026';
   if ($('verUp')) { $('verUp').disabled = true; $('verUp').textContent = 'Updating\u2026'; }
@@ -819,9 +828,9 @@ function quietNow() {
   const a = document.activeElement;
   return !document.hidden && !channelUp && !pc && !ui.views.setup.hidden && !timedNow && Date.now() - autoUpTouch > 2500 &&
 //#wifi
-    !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !document.querySelector('.sheet:not([hidden]):not(.ios-card), .ios-card.copied, .phone:not([hidden])');
+    !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !document.querySelector('.sheet:not([hidden]):not(.ios-card), .ios-card.copied, .phone:not([hidden]), .wn-tour, #agree:not([hidden])');
 //#cell
-    !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !document.querySelector('.sheet:not([hidden]):not(.ios-card), .ios-card.copied, .phone:not([hidden])') && !house && !ringIn && !ringOut;
+    !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !document.querySelector('.sheet:not([hidden]):not(.ios-card), .ios-card.copied, .phone:not([hidden]), .wn-tour, #agree:not([hidden])') && !house && !ringIn && !ringOut;
 //#both
 }
 async function autoUpdate() {
@@ -883,17 +892,20 @@ function receivePing(level, who) {
   void ui.flash.offsetWidth;
   ui.flash.hidden = false;
   setTimeout(() => { ui.flash.hidden = true; }, Math.max(level >= 2 ? 1700 : 540, ms));
-  if (level >= 1) toast((who ? who + ': ' : '') + (level >= 2 ? 'ALARM' : 'Urgent ping'), level >= 2 ? 3000 : 2500);
+  if (level >= 1) toast((who ? who + ': ' : '') + (level >= 2 ? 'SOS' : 'Urgent ping'), level >= 2 ? 3000 : 2500);
 }
 
 let lastPingAt = 0;
 function sendPing(level) {
   const now = Date.now();
   /* The alarm is deliberate, so it is allowed to jump the rate limit. */
-  if (level < 2 && now - lastPingAt < 900) return;
+  if (level < 2 && now - lastPingAt < 900) return false;
   lastPingAt = now;
-  if (!anyLinkOpen()) { toast('Not linked'); return; }
+  if (!anyLinkOpen()) { toast('Not linked'); return false; }
   sendAll({ t: 'ping', level: level, urgent: level >= 1, id: ++pingSeq });
+//#cell
+  pingAsleep();
+//#both
   playSent();
   buzz(level >= 2 ? [0, 90, 60, 90, 60, 90, 60, 300] : level === 1 ? [0, 60, 50, 60] : 25);
   ui.ping.classList.add('sent');
@@ -903,6 +915,129 @@ function sendPing(level) {
   void ui.ping.offsetWidth;
   ui.ping.classList.add('nudge');
   setTimeout(() => ui.ping.classList.remove('nudge'), 700);
-  nudgeCircle('', true);
+  nudgeCircle('', true, level);
+  pulseEv(level >= 2 ? 'alarm' : 'ping', 'You', true);
+  if (level >= 2) sosStart();
+  return true;
 }
+/* Ping's own sign (owner, 28 December: "change ping icon, because it has some
+   functions and sos"): a siren with a ray for each strength, mint a ping, amber
+   urgent, red SOS. A bell stays where a tap is all there is (Contacts). */
+const SIREN = '<path class="sn-top" d="M7 17v-4a5 5 0 0 1 10 0v4"/><path d="M5 17h14v3.5H5z"/><path class="sn-1" d="M5.8 7.7 4 5.9"/><path class="sn-2" d="M12 5V2.5"/><path class="sn-3" d="M18.2 7.7 20 5.9"/>';
+const sirenSvg = '<svg class="siren" viewBox="0 0 24 24" aria-hidden="true">' + SIREN + '</svg>';
+/* Held: what went, and the count down to the SOS, said where no thumb is (holdSay),
+   so nobody sends one by mistake. */
+var pingTipT = [];
+function pingTipOff(ms) {
+  pingTipT.forEach(clearTimeout);
+  pingTipT = ms ? [setTimeout(() => { holdSayOff(); sosCloseOff(); }, ms)] : [];
+  if (!ms) { holdSayOff(); sosCloseOff(); }
+}
+/* The last ten seconds take the whole screen (owner, 28 December: "edges closes in to
+   center with sos on center"): red comes in from all four edges and meets in the
+   middle as the SOS goes. Let go, and it draws back. */
+var sosCloseEl = null;
+function sosClose(big, small) {
+  let el = sosCloseEl;
+  if (!el) {
+    el = sosCloseEl = document.createElement('div');
+    el.className = 'sos-close';
+    el.innerHTML = '<u></u><u></u><u></u><u></u><div class="sc-mid"><b>SOS</b><i></i><span role="status"></span></div>';
+    document.body.append(el);
+    void el.offsetWidth;
+    el.classList.add('in');
+  }
+  const n = el.querySelector('i'), t = el.querySelector('span');
+  n.innerHTML = big;
+  n.style.animation = 'none'; void n.offsetWidth; n.style.animation = '';
+  if (t.textContent !== small) t.textContent = small;
+  return el;
+}
+function sosCloseOff() {
+  const el = sosCloseEl;
+  if (!el) return;
+  sosCloseEl = null;
+  el.classList.remove('in');
+  setTimeout(() => el.remove(), 300);
+}
+function pingHoldOn(b) {
+  pingTipT.forEach(clearTimeout);
+  holdSayOff();
+  if (!anyLinkOpen()) return;
+  pingTipT = [setTimeout(() => holdSay(b, sirenSvg, 'Urgent ping', 'urgent'), 560)].concat([10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(n => setTimeout(() => { buzz(n === 10 ? [0, 60, 60, 60] : 8); if (n === 10) holdSayOff(); sosClose(n, 'Sure? Keep holding'); }, ALARM_HOLD_MS - n * 1000)));
+}
+/* Let go after the "Sure?" (or ten quick taps): asked once, so someone who cannot
+   hold for 15 seconds still can send it, and nobody does by mistake. */
+function pingAskSos(b, send) {
+  sosCloseOff();
+  if (!anyLinkOpen()) return;
+  /* A moment later, or the finger lifting would answer it. */
+  setTimeout(async () => {
+    const ask = timedCard('Send an SOS?', 'It rings loudly on every phone in the call.', [{ label: 'No', value: false }, { label: 'Yes, send SOS', value: true, primary: true }], 10000, false);
+    /* Still tapping fast: those taps must not answer it either. */
+    const w = document.querySelector('.timed-sheet');
+    if (w) { w.style.pointerEvents = 'none'; setTimeout(() => { w.style.pointerEvents = ''; }, 700); }
+    const yes = await ask;
+    if (yes && send(2)) pingSos(b);
+  }, 250);
+}
+function pingSos(b) {
+  if (!anyLinkOpen()) return;
+  sosClose(sirenSvg, 'Sent').classList.add('sent');
+  pingTipOff(1200);
+  b.classList.add('sos');
+  setTimeout(() => b.classList.remove('sos'), 1600);
+}
+/* Every ping key (28 December): one tap pings, and its sign swings. */
+function bellSwing(b) {
+  b.classList.remove('rang');
+  void b.offsetWidth;
+  b.classList.add('rang');
+}
+/* A ping key with all three strengths, as on the old Ping pad: a tap, held for
+   half a second an urgent one, held fifteen seconds the SOS (from five on it asks "Sure?"); a ring fills round
+   it meanwhile. send(level) answers whether it went. */
+function pingBind(b, send) {
+  let id = null, t1 = 0, t2 = 0, sent = false, at = 0;
+  const go = level => { if (b.offsetParent && send(level)) { bellSwing(b); if (level > 1) pingSos(b); } };
+  const off = () => { clearTimeout(t1); clearTimeout(t2); b.classList.remove('holding', 'urgent'); };
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.addEventListener('pointerdown', e => {
+    if (id != null || e.button > 0) return;
+    e.preventDefault();
+    id = e.pointerId;
+    at = Date.now();
+    sent = false;
+    try { b.setPointerCapture(id); } catch (err) {}
+    b.classList.add('holding');
+    pingHoldOn(b);
+    t1 = setTimeout(() => { sent = true; b.classList.add('urgent'); go(1); }, 550);
+    t2 = setTimeout(() => { off(); go(2); }, ALARM_HOLD_MS);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, e => {
+    if (id == null || e.pointerId !== id) return;
+    id = null;
+    const held = Date.now() - at;
+    at = Date.now();
+    off();
+    if (held >= SOS_ASK_MS && held < ALARM_HOLD_MS) pingAskSos(b, send);
+    if (!b.classList.contains('sos')) pingTipOff(sent ? 500 : 0);
+    const r = b.getBoundingClientRect();
+    if (t === 'pointerup' && !sent && e.clientX > r.left - 20 && e.clientX < r.right + 20 && e.clientY > r.top - 20 && e.clientY < r.bottom + 20) go(0);
+  }));
+  /* A keyboard or a screen reader: no finger came with it. */
+  b.addEventListener('click', () => { if (Date.now() - at > 700) go(0); });
+}
+/* One person in the call, from the strip on their circle. `one`: a phone
+   that passes messages on keeps this one to itself. */
+function pingOne(id) {
+  const now = Date.now();
+  if (now - lastPingAt < 900) return;
+  lastPingAt = now;
+  if (!reactTo(id, { t: 'ping', level: 0, urgent: false, one: 1, id: ++pingSeq })) { toast('Could not reach them just now'); return; }
+  playSent();
+  buzz(25);
+  nudgeCircle(id);
+}
+if ($('btnBandPing')) pingBind($('btnBandPing'), level => { audio(); return sendPing(level); });
 

@@ -141,12 +141,12 @@
 .voice.on { border-color: var(--tx); background: var(--panel-2); }
 .voice.on small { color: var(--tx); }
 
-/* Five seconds is a long press, so the button shows it is counting. */
-.ping.arming { animation: arming 5s linear forwards; }
+/* Fifteen seconds is a long press, so the button fills red from the fifth. */
+.ping.arming { animation: arming 15s linear forwards; }
 
 @keyframes arming {
-  0%   { box-shadow: inset 0 0 0 0 rgba(226, 87, 76, 0); }
-  100% { box-shadow: inset 0 0 0 42px rgba(226, 87, 76, 0.45); }
+  0%, 33% { background: linear-gradient(#d9342b99, #d9342b99) 0 100% / 100% 0% no-repeat, #17252a; }
+  100% { background: linear-gradient(#d9342b99, #d9342b99) 0 100% / 100% 100% no-repeat, #17252a; }
 }
 
 .flash.alarm { animation: alarmflash 0.26s steps(1) 6; }

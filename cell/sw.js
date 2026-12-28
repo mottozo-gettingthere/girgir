@@ -3,7 +3,7 @@
    origin and keeps its caches to itself the same way. The shared fonts and
    QR code library are fetched from Girgir's vendor folder. */
 const PREFIX = 'girgir5g-';
-const CACHE = PREFIX + 'v66';
+const CACHE = PREFIX + 'v67';
 const ASSETS = [
   './',
   'index.html',
@@ -19,7 +19,20 @@ const ASSETS = [
   '../vendor/plex-mono-400.woff2',
   '../vendor/plex-mono-600.woff2',
   '../vendor/harmattan-ar-400.woff2',
-  '../vendor/harmattan-ar-700.woff2'
+  '../vendor/harmattan-ar-700.woff2',
+  '../vendor/name-slim.woff2',
+  '../vendor/name-round.woff2',
+  '../vendor/name-round-ar.woff2',
+  '../vendor/name-hand.woff2',
+  '../vendor/name-hand-ar.woff2',
+  '../vendor/name-comic.woff2',
+  '../vendor/name-comic-ar.woff2',
+  '../vendor/name-tech.woff2',
+  '../vendor/name-tech-ar.woff2',
+  '../vendor/name-pixel.woff2',
+  '../vendor/name-pixel-ar.woff2',
+  '../vendor/name-book.woff2',
+  '../vendor/name-book-ar.woff2'
 ];
 
 self.addEventListener('install', ev => {

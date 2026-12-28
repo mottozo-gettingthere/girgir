@@ -194,6 +194,8 @@
 .toast {
   font-family: var(--sans); font-size: var(--fs-16); letter-spacing: 0; line-height: 1.4;
   padding: 12px 18px; border-radius: 14px; width: max-content;
+  /* At the top: the hand that brought it up covers the bottom (owner, 28 December). */
+  top: calc(env(safe-area-inset-top, 0px) + 14px); bottom: auto;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
 }
 

@@ -507,7 +507,7 @@ function playSent() {
 
 /* Mute incoming audio briefly so a tone is not buried under speech. */
 function duck(ms) {
-  ui.remoteAudio.muted = true;
+  incomingOff = ui.remoteAudio.muted = true;
   syncExtrasOutput();
   clearTimeout(duckTimer);
   duckTimer = setTimeout(syncDuck, ms);
@@ -516,7 +516,8 @@ function syncDuck() {
   /* In open channel both sides transmit continuously, so ducking on `live`
      would mute the other person for the whole call. It only means anything
      while a press-to-talk gate is what opens the mic. */
-  ui.remoteAudio.muted = speakerOff || musQuiet || (halfDuplex && live && mode !== 'open');
+  incomingOff = speakerOff || musQuiet || (halfDuplex && live && mode !== 'open');
+  ui.remoteAudio.muted = incomingOff || gdVoiceOff('p');
   syncExtrasOutput();
 }
 
@@ -742,6 +743,8 @@ function acquireMic() {
       catch (e2) { micProblem = 'busy'; sendProfileSoon(); soundLog('microphone would not open (' + (e2 && e2.name) + ')'); throw e2; }
     }
     if (micProblem) { micProblem = ''; sendProfileSoon(); }
+    micWorked = true;
+    micOpenedAway = document.hidden;
     micRaw = s;
     micRawTrack = s.getAudioTracks()[0];
     /* A microphone that ends (iPhone: after an interruption, a Bluetooth
@@ -772,7 +775,13 @@ function acquireMic() {
     if (!graphReady) buildGraph();
     attachCapture();
     if (extras.length) hubWire();
-  })().finally(() => { micOpening = null; });
+  })().finally(() => {
+    micOpening = null;
+    /* The phone rang while it was opening: the phone call has it now. */
+    if (phoneBusy) releaseMic();
+    /* What Android said meanwhile about who records was skipped: look now. */
+    else if (micYield) otherMicCheck();
+  });
   return micOpening;
 }
 
@@ -811,12 +820,27 @@ function micNeeded() {
 function micPolicy() {
   if (micOpening || micRenewing) return;
   /* A paused or stopped microphone that is needed: replace it quietly. */
-  if (micNeeded() && !document.hidden && micRawTrack && (micRawTrack.readyState === 'ended' || micRawTrack.muted)) { renewMic('found it paused'); return; }
+  if (micNeeded() && !document.hidden && micRawTrack && (micRawTrack.readyState === 'ended' || micRawTrack.muted || micOpenedAway)) { renewMic('found it paused'); return; }
   const busy = live || micTesting || (typeof recSession !== 'undefined' && recSession) || (typeof musMic !== 'undefined' && musMic);
   if (micNeeded() && !micIsOpen()) {
     acquireMic().then(() => { if (micTrack) micTrack.enabled = live; }).catch(() => {}).finally(paintMicChip);
   } else if (!micNeeded() && !busy && micIsOpen()) releaseMic();
   paintMicChip();
+}
+/* Needed, on screen, and not there: try again until it is (28 December: after
+   a phone call everything worked but the microphone). The phone often still
+   has it for some seconds after its call, and one refusal used to be the end of
+   it. Quietly, and further apart each time. A microphone that was never
+   allowed is not asked for again. */
+let micWorked = false, micOpenedAway = false, micMends = 0, micMendAt = 0;
+function micMend() {
+  if (!micNeeded() || document.hidden || micOpening || micRenewing || window.girgirNativeVoice) return;
+  if (micIsOpen() && !micRawTrack.muted) { micMends = 0; return; }
+  if (micProblem === 'blocked' && !micWorked) return;
+  if (Date.now() - micMendAt < [0, 1500, 3500, 7500][Math.min(micMends, 3)]) return;
+  micMends++;
+  micMendAt = Date.now();
+  renewMic('still missing');
 }
 /* What the chip says, and what a tap on it does. */
 function micState() {
@@ -891,7 +915,9 @@ function otherMicCheck() {
     soundLog('microphone lent to another app');
     releaseMic();
     document.dispatchEvent(new CustomEvent('girgir:micyield', { detail: { on: true } }));
-  } else if (!want && micYield && recCount === 0) {
+  } else if (!want && micYield && (live || others <= 0)) {
+    /* Ours is not counted: opened again after a phone call, it kept this
+       waiting for ever. */
     micYield = false;
     soundLog('microphone back from another app');
     document.dispatchEvent(new CustomEvent('girgir:micyield', { detail: { on: false } }));

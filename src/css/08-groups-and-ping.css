@@ -29,21 +29,13 @@ body[data-view="live"] .bar .bars { display: none; }
 #viewLive .readout .status { display: none; }
 #viewLive .replay-row { position: absolute; z-index: 4; left: 0; right: 0; top: 4px; display: flex; justify-content: center; gap: 6px; pointer-events: none; }
 #viewLive .replay-row .replay-chip { pointer-events: auto; }
-#viewLive:not(.morse-on) .people-box { padding-top: 6px; }
+#viewLive:not(.morse-on) .people-box, #viewLive.clean .people-box { padding-top: 6px; }
 
 /* Ping a little bigger; under it, ⏺ (record) and ♫ (instrument) as two
    proper buttons of their own, apart from Ping and from each other. */
 .console .side.right { gap: 14px; }
 .console .ping { width: min(84px, 22vw); }
 .ping-wrap { position: relative; display: grid; place-items: center; }
-.ping-tools { display: flex; gap: 14px; justify-content: center; }
-.ping-tools .corner-q {
-  position: relative; inset: auto; margin: 0; width: 38px; height: 38px; font-size: var(--fs-18);
-  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-}
-.ping-tools .rec-q { border-color: rgba(226, 87, 76, 0.6); }
-.ping-tools .rec-q i { width: 14px; height: 14px; }
-.ping-tools .kind-q { color: var(--tx); border-color: rgba(240, 168, 48, 0.6); }
 
 /* The voice button: a tap is the next voice, so it must not scroll or
    select; the ring round it sets how strong the voice is. */
@@ -69,7 +61,7 @@ body[data-view="live"] .bar .bars { display: none; }
 /* Hold and slide: every choice in a strip above the button. */
 .hold-pick {
   position: fixed; z-index: 60; display: grid; grid-template-columns: repeat(5, 54px); gap: 4px;
-  padding: 8px; border-radius: 18px; background: rgba(13, 20, 23, 0.97);
+  padding: 8px; border-radius: 18px; background: #0d1417;
   border: 1px solid var(--line); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
   animation: hp-in .14s ease-out;
 }
@@ -197,10 +189,6 @@ body:not([data-view="setup"]) .bar .bars { display: none; }
 #viewLive .ping-ripple { border-radius: 26px; }
 @keyframes ping-ripple { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.18); opacity: 0; } }
 /* ⏺ and ♫ sit in the free corners beside the talk button, clear of Ping. */
-#viewLive .ping-tools { position: absolute; inset: 0; pointer-events: none; display: block; }
-#viewLive .ping-tools .corner-q { position: absolute; left: -36px; pointer-events: auto; }
-#viewLive .ping-tools .kind-q { top: -4px; }
-#viewLive .ping-tools .rec-q { bottom: -4px; }
 /* A song: Ping glows when one of your notes is due. */
 #pingBtn.songmode { border-color: var(--tx); }
 #pingBtn.cue { box-shadow: 0 0 0 4px var(--tx), 0 0 30px rgba(240, 168, 48, 0.85); transform: scale(1.03); }

@@ -3,6 +3,7 @@
 //
 // For a test of your own, import { phones } and use the two pages:
 //   const { ann, bob, link, close } = await phones();
+//   (phones({ more: ['Cat', 'Dan'] }) adds phones: `others`)
 //   await link(); await ann.in("setVoice('batman')"); await close();
 // page.in(code) runs code inside the page's own closure.
 import { createRequire } from 'node:module';
@@ -18,7 +19,7 @@ function chromium() {
   process.exit(2);
 }
 
-export async function phones({ width = 412, height = 800, page: path = '/cell/index.html' } = {}) {
+export async function phones({ width = 412, height = 800, page: path = '/cell/index.html', more = [], fresh = false, news = false } = {}) {
   const site = await serve();
   const browser = await chromium().launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   const all = [], errors = [];
@@ -35,6 +36,10 @@ export async function phones({ width = 412, height = 800, page: path = '/cell/in
       if (!localStorage.getItem('girgir-name')) localStorage.setItem('girgir-name', who);
       localStorage.setItem('girgir-tour', 'done');
     }, name);
+    /* `fresh`: a phone that has not agreed to the rules yet. */
+    if (!fresh) await page.addInitScript(() => localStorage.setItem('girgir-agreed', '{"v":99}'));
+    /* `news`: leave What's new (src/app/30c-news.js) to come up after an update. */
+    if (!news) await page.addInitScript(() => localStorage.setItem('girgir-news', '99999'));
     await page.route(u => /\/app\.js$/.test(u.pathname), async route => {
       const r = await route.fetch(), body = await r.text(), end = body.lastIndexOf('})();');
       await route.fulfill({ response: r, body: body.slice(0, end) + 'window.__t = s => eval(s);\n' + body.slice(end) });
@@ -45,11 +50,12 @@ export async function phones({ width = 412, height = 800, page: path = '/cell/in
     await page.waitForFunction(() => window.__t);
     return page;
   };
-  const ann = await open('Ann'), bob = await open('Bob');
+  const ann = await open('Ann'), bob = await open('Bob'), others = [];
+  for (const name of more) others.push(await open(name));
   const link = async (name = 'Home') => {
     const key = await ann.in('b64u(crypto.getRandomValues(new Uint8Array(16)))');
-    for (const p of [ann, bob]) await p.in(`houseSave(newHouseRecord(${JSON.stringify(key)}, ${JSON.stringify(name)})); updateHouseUi(); houseStart(); 0`);
-    for (const p of [ann, bob]) await p.waitForFunction(() => window.__t('joinedExtras().length') > 0, null, { timeout: 40000 });
+    for (const p of all) await p.in(`houseSave(newHouseRecord(${JSON.stringify(key)}, ${JSON.stringify(name)})); updateHouseUi(); houseStart(); 0`);
+    for (const p of all) await p.waitForFunction(n => window.__t('joinedExtras().length') >= n, all.length - 1, { timeout: 40000 });
   };
   /* The No internet page pairs with two codes, as the cameras would read them. */
   const pairByCode = async () => {
@@ -59,7 +65,7 @@ export async function phones({ width = 412, height = 800, page: path = '/cell/in
     await ann.in(`takeAnswer(${JSON.stringify(await bob.in('ui.codeText.value'))})`);
     for (const p of [ann, bob]) await p.waitForFunction(() => window.__t("!!pc && pc.connectionState === 'connected' && channelUp"), null, { timeout: 30000 });
   };
-  return { ann, bob, link, pairByCode, errors, url: site.url, close: async () => { await browser.close(); site.close(); } };
+  return { ann, bob, others, link, pairByCode, errors, url: site.url, close: async () => { await browser.close(); site.close(); } };
 }
 
 /* Sound that reached this phone so far. */

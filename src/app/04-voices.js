@@ -327,7 +327,7 @@ function voiceInfo(id) {
 function updateVoiceBtn() {
   const v = voiceInfo(voice);
   ui.voiceFace.textContent = v.face;
-  ui.voiceName.textContent = v.name;
+  ui.voiceName.textContent = v.id === 'off' ? 'voice' : v.name;
   /* A dot for each voice under the button, this one lit: there are more. */
   let dots = ui.voice.querySelector('.vdots');
   if (!dots) {

@@ -852,3 +852,234 @@ From the owner's list of 1 December:
   way (the half-ring `ringOpen` / `dialPick`, and Share and Settings as
   fusen hold menus). Building them means deciding which of the two
   survives. The board's iOS haptic column is marked unverified.
+
+## Ping, one tap (28 December)
+
+- **Ping, one tap (owner: "how to ping now? can we make it intuitive?").** The
+  clean call screen had hidden the old Ping pad, so a ping took three steps.
+  Now a bell is where the people are:
+  - Call screen (`#btnBandPing`, both pages): at the end of the band while
+    linked; everyone. It is on every screen of the call, and `circleSlots`
+    keeps its place free.
+  - One person: hold their circle, 🔔 is first in the strip (`pingOne`; the
+    message carries `one`, so `relay` does not pass it on).
+  - Phone screen (`#phPing`, `pingBind`): the lowest row, across from Talk
+    (see "The simple call by the thumb"). Over the call when linked, else
+    `pingFriend`. The face a ping came from shakes (`phoneNudge`).
+  - Contacts and groups: `.pl-ping` beside or under the call key, not for an
+    invite nobody opened yet.
+  - A tap swings the bell (`bellSwing`); one ping per 0.9 s (`lastPingAt`).
+    The urgent ping and the alarm are on the phone screen's Ping key only:
+    held half a second, and five seconds.
+
+## Both bars, one size (owner, 28 December)
+
+"Pill's bar and top avatar bar to be maintained the same ratios at all time on
+all modes." The band on top and the pill bar have the same size and place in
+Call, Text, Games, Music, Morse, effects, and with a keyboard open.
+- `barSize()` (19-circles) puts `bar-s` (small phones), `bar-l` (iPad) and
+  `bar-t` (upright tablet) on `body` from the phone's own size. Never size the
+  bars with a `max-height` media query: a keyboard that shortens the page (the
+  Android app) would change them. It and `callFit` wait during typing and
+  450 ms after (`barHold`), as the page grows back late.
+- Typing has no slim strip and no Done key any more. A tap beside the box puts
+  the keyboard away (`tapBeside`, by where the finger went down: the page
+  moves under it before the click). The search row hides for the messages.
+- iPhone (`chatKb`): Safari slides the page up to show the box, and the band
+  with it, so the page is scrolled back to 0. A second after the keyboard is up
+  Safari stops counting the strip with its tick (visualViewport 384 -> 484),
+  so the least height seen counts (`kbLeast`). Seen in the simulator (iOS 27,
+  Safari tab); not on a phone, nor from the Home Screen icon.
+
+## The simple call by the thumb, Walkie, and the phone key (owner, 28 December)
+
+(Walkie is now part of Pulse, see the end of this page.)
+
+- **Phone screen (`#phone`, Internet page).** Text and Share are gone (both are
+  under More). The lowest row while linked: Ping left, End, Talk lower right;
+  Settings, Left-handed swaps Ping and Talk. Talk (`#phPtt`) is `talkBind`, the
+  same as the bar's: held it talks, tapped it swaps hands-free ("Walkie") and
+  push-to-talk. Holding it in a live hands-free call goes to push-to-talk.
+- **More is a fan of three cards** (the owner's pick of six designs); still with
+  the battery saver or reduced motion.
+- **Phone key (`#cdEnd`).** Off the call it shows a mint phone with an arrow back
+  and a red one with an arrow across. Tap, or slide slightly along the mint
+  arrow: back (`endBack`). Slide along the red one, or hold: the hang-up slider.
+  Left-handed mirrors both. The call's time is on the phone screen only.
+- **Walkie (`CMODES` 'talk', the `clips` pane).** The last ten messages
+  (`replayLog`) like a chat, newest by the thumb; a tap plays one and opens it:
+  Reply, Save, Delete (Undo for six seconds). Hold Reply to talk at once; tap it
+  and the Talk key says "Hold to reply" (`replyTo`). The others get `trep`
+  {who, s} just before the voice, so their phone marks the message; old versions
+  ignore it. Rows are never redrawn under a held Reply (`clipHold`).
+  - Messages are only kept from push-to-talk: a hands-free stretch over 60 s is
+    dropped. So entering Walkie stops a live hands-free microphone and leaving it
+    puts it back (`walkieMode`); a muted one is left alone, and nothing that
+    comes in by itself may switch the microphone on.
+  - The list is cleared when the call ends.
+  - The picker has six cards: `step` shares the width so no name is covered at 320.
+
+## Ping in Walkie, and the cards behind the middle key (owner, 28 December)
+
+- Walkie has its own wide Ping under the messages (`#wtPing`, `pingBind`): tap,
+  held for urgent, on to the alarm while it fills; it says what it sent. The
+  band's bell hides there (its place stays, so the circles do not move), and
+  elsewhere that bell now has the same three strengths.
+- Three of the other screens' cards look out from behind the middle key
+  (`.cd-peek`, colours set in `paintMode`): the sign that it opens a menu. They
+  are not part of the bar's size and take no touches; they go in when it opens.
+
+## Pulse: Walkie and "all the tools" in one screen (owner, 28 December)
+
+"Let's merge full ptt mode with pulse mode ... accessible from live speak button
+... place the pulse screen below the avatars, and then the practical buttons
+below it". It replaces the Walkie screen and the old order (buttons over Pulse).
+- **Top to bottom:** the band, the Pulse panel (it opens on the last messages;
+  the other tabs as before), the link line, the buttons (REC, PTT / FREE, voice,
+  instrument in four even keys, Ping wide beside them), the bar.
+  `src/css/22-pulse-screen.css`. The link line hides on short phones.
+- **The big round talk button is hidden**: Talk is the bar's right key on every
+  screen (one job a key), and the panel got its room. Pulse's little back arrow
+  is gone too: the phone key goes back.
+- **Ways in:** the tab behind the bar's Talk key (`#cdPulse`, `voiceTab`; since 28 December
+  only up while your microphone is open or someone talks, 3.5 s after them, amber you / teal
+  them, the bars are the real level); the simple call's lower-right button (tap while hands-free;
+  held it still talks); the Pulse card on the middle button (the "All tools"
+  pill is gone); a swipe up beside the keys. All go through
+  `setCleanMode('pulse')` -> `pulseShow`; `pulseOn()` says it is up. Pulse is
+  `!cleanScreen`, so nothing automatic can open it.
+- **Push-to-talk:** a live hands-free microphone waits while Pulse is up and is
+  on again on leaving (`walkieMode`), whichever way out; the dial can still say FREE.
+- **Same bar, same band:** the bar is now in the page on Pulse as well (it was
+  pinned, 6 px wider each side); the band has its own zoom (`--bk`, from the
+  phone's width only), so the buttons shrinking no longer shrinks it.
+
+## The phone key with a red tab tucked under it (owner, 28 December: idea 2 of four)
+
+Replaces the disc split corner to corner. `.cd-endwrap` is exactly the size and shape of
+Hold to talk (`--kw` / `--kh` on `.cd-bar`: 74 x 80, 66 x 72 on small phones, 58 x 68 at
+320; change both keys there, never one). `#cdEnd` on top (dark, mint phone: back to the
+simple call), `#cdHang` under it (red, a hung-up phone and running arrows; its touch area
+reaches the bar's edge). A tap or a hold on the red one opens the slide (`endSlide`), with
+"Slide to hang up" over the bar, not under the thumb. With nothing to go back to, `#cdHang`
+hides and `#cdEnd` is one red key. The tab stays inside the bar on purpose: a swipe at the
+very bottom of the screen belongs to the phone (home, switching apps).
+
+## Pulse as one stream and a tape (owner, 28 December)
+
+"One stream and one live tape together, to switch between them with toggle button,
+remove tuner button ... remove tuner, instrument button, let's add different ideas,
+no need for people tiles". The six tabs are gone (`src/app/23-stage.js`,
+`src/css/22-pulse-screen.css`).
+- **Stream:** voice messages, texts, photos, places, recordings, pings, fun
+  sounds, Morse and played instruments in one list by time (`pulseItems`,
+  `renderStream`). Who talks now grows as a live piece (`talkSegs`, `segWatch`
+  from `updateStatus`; `segTick` reads levels 4 times a second, only while
+  Pulse is up and someone talks) and becomes the message when they stop.
+- **Tape** (`renderTape`): a lane a person, silences cut, the clock written after
+  a minute's gap. A piece finds its message by who and when it began
+  (`segClip`, `clip.t0`); one without a message (too short, spoken over) is dim.
+- **A message:** tap = play, and its Reply / Save / Delete open; hold = those
+  without playing; slide right = reply (`clipTouch`).
+- **"2 new"** (`playNew`): messages that came while Pulse was not up or the speaker
+  was off (`clip.miss`), one after the other, waiting while anyone talks. Leaving
+  Pulse clears them. Messages are still only kept while GirGir is on screen.
+- **On Pulse everything lands in the stream:** `stageShow` maps to 'clips'; only
+  Games and a song leave it, to their own screens.
+- **Keys:** voice, sound, reaction, record, Ping (owner, 28 December: "interaction
+  buttons, one visual and one sounds ... appear on the avatars bar only ... grow from the
+  avatar who pressed"). `#btnFunKey`: tap = the sound on the key, hold = the fun sounds,
+  this phone's Mine pads and "your own" (opens Music, Mine). `#btnReact`: tap = ✋ by
+  default, hold = 15 emoji (`REACTS`; the first five keep their places, the place
+  travels). `bandGrow` draws both in `.band-fx` over the row, clipped to the band; they
+  are not in the stream or on the tape, only a beat on the EQ line. Holding the
+  group's name opens the same emoji. PTT / hands-free is a tap on Talk. Pulse's
+  Ping is always the bell; Music gets its instrument back (`lastInst`). In a group
+  song a tap on the song itself plays your note.
+- **The band:** faces and the bell share one centre line (65 of 22-116 px), below
+  the name tab, with the names close under the faces.
+- The link line shows on Pulse only when the microphone needs a word.
+- **EQ, the third view (owner, 28 December: "equalizer view on pulse, and rhythm
+  lines"):** `renderEq`, `eqFrame`, `eqDraw`, one canvas. 24 bars (90 Hz to 6 kHz)
+  of whoever talks or of the message that plays (`replayEl.an`), each bar in the
+  colour of the loudest person there; under them a line per person that beats with
+  their voice, a ping or fun sound as one hard beat (`eqMark`). It draws only
+  while there is sound (and 1.6 s after); 5 pictures a second under the battery
+  saver or reduced motion. `pulsePeople` gives the circles' colours, also to the tape.
+- **Ping's sign (owner, 28 December: "change ping icon, because it has some functions
+  and sos"):** a siren (`SIREN` in `12-messages.js`) with three rays, mint / amber /
+  red for ping / urgent / SOS, on the band, Pulse and the simple call. The alarm is
+  called SOS now. Holding shows a word beside the key (`pingTip`): Urgent, SOS in 3,
+  2, 1, SOS sent. A ping grows from the sender's avatar like a reaction (`bandGrow`), in
+  its strength's colour. Contacts and the strip on a circle keep the bell: only a plain ping.
+- **SOS details (owner, 28 December; `30-sos.js`, `23-sos.css`, both pages):** Settings >
+  You > SOS details (`girgir-sos`, on this phone only; blood type, birth year, allergies,
+  conditions, medicines, who to call, "send my location"). The SOS always goes first
+  (`sendPing(2)` > `sosStart`); 1.3 s later the sender is asked who needs help, what
+  happened (12 causes, "I'm only guessing" = Suspected), photos, last meal, a note. Each
+  tap sends the whole `sos` message again (`v` counts up); the others get a card
+  (`sosCardOpen`), answer `sosre` seen / coming, and a red strip (`#sosBar`) brings it
+  back in any mode. "Someone else" leaves the sender's own health details out. Photos go
+  through `sendMedia` (made 1600 px, tagged `sos`). A late linker gets it (`sosShare`).
+  Health details are never logged or stored on the other phones; the sender's SOS ends
+  with the call. GirGir does not contact emergency services.
+- **SOS takes 15 seconds (owner, 28 December: "prompt how sure about the sos are you? make
+  it 15 second hold"):** `ALARM_HOLD_MS` 15000, `SOS_ASK_MS` 5000. From 5 s red closes in
+  from the four edges on "SOS 10 ... 1, Sure? Keep holding" in the centre (`sosClose`) and
+  draws back on letting go. Let go in between, or ten quick taps on the Ping
+  key, opens "Send an SOS?" (No / Yes, send SOS; nothing in 10 s = no): the short way for
+  someone who cannot hold that long. Older lines here saying 5 seconds are out of date.
+- **Nothing to read under the thumb (owner, 28 December: "all pop ups messages are seen
+  even though the thumb is obstructing the view on the same button"):** `holdSay(key, face,
+  text, cls, clear)` in `01-start.js`: one big card in the upper part for a low key, on the
+  far side for a high one, never over the open menu (`clear`). Used by Ping (urgent, count, SOS sent), every
+  hold-and-slide picker (`holdPick`), the middle button's cards, Share and Settings tiles,
+  the voice strength and recording a pad. A new hold action uses it too, never
+  a word on or beside its own key. Toasts are at the top on every screen (in a call: under
+  the avatar bar). Cards with buttons stay at the bottom, in reach.
+- **SOS is always one hold away (owner, 28 December):** Ping in the simple call window, the
+  siren on the avatar bar in every mode of the full screen (typing, big Pulse, running games
+  and with everyone's avatars open too; `.people-box.open` keeps it on top with its own
+  space). Nothing may hide or cover it while linked, except a card or menu the person opened.
+- **The status line is in the avatar band's name tab (owner, 28 December: "better at top near
+  the avatar space"):** `bandSay` in `01-start.js` writes WAITING FOR OTHERS, CONNECTED (+
+  SAME WI-FI / 5G) or RELINKING, in every mode, called by `paintBand` and the meter loop.
+  **Who talks shows on the people** (owner: "even inside avatar's box"): `.pp-live`, the name
+  as a pill with three bars that follow `--lv` (amber "Live" for you, teal with their name for
+  others; the bars roll by themselves with the new voice engine). Someone not here yet is a
+  hollow, dashed circle (`.pp.wait`, `waitSeat`); while you are alone its dots move, and a
+  group with nobody else in it gets an empty `.pp.seat` "Waiting". The old line and seam over
+  the bar (`.cd-info`, `.cd-seam`, `cleanInfo`) are gone; the room left there (28 px) is the
+  voice tab's. The group's head count went (the circles show it), the round trip is on Pulse.
+- **Ping is the avatar band's own right end (owner, 28 December: its place and size were
+  "awkward relative to avatar's box"):** `.band-ping` runs edge to edge, 64 px wide, inside the
+  band's corners, its icon level with the faces and "Ping" level with the names. With everyone
+  open it stays in the top right corner. Holding draws its ring inside the key.
+- **Everyone's name in their own font, always fitting (owner, 28 December):** Your circle (tap your
+  avatar) → Name: a live preview, how much fits, and eight fonts (`NAME_FONTS` in `25-people.js`:
+  Clean, Slim, Round, Hand, Comic, Tech, Pixel, Book; files `vendor/name-*.woff2`, SIL licences in
+  `vendor/OFL-names.txt`, each with Arabic letters to match; in both `sw.js` lists). Your pick is
+  `girgir-name-font`, sent as `nf` in the profile, remembered per member (`girgir-name-fonts`).
+  `nameFit` measures a name with a canvas: the biggest size that fits 66 px, down to a size that
+  still reads, then an ellipsis. `nameInto` draws it: the `.pp-name` strut (Plex Mono) sets one
+  baseline for every font, about 2 px under the circle; circles are 48 px. Measure at 12 px,
+  not 100: Apple's system font spaces small letters wider. "(me)" is gone (yours is first).
+  Badges (`.pp-fx`, `.pp-warn`) end on the circle's edge, never on the name. A long name takes
+  the bars' place in the talking pill (`.nobars`).
+
+## Avatars people make (owner, 28 December: "all six styles")
+
+`src/app/25b-avatars.js`, `src/css/25-avatars.css`. Your circle → Avatar: Face, Radio, Emoji,
+Letter, Morse, Photo (`AV_KINDS`), a colour, and eyes / wear / shape / pattern. Everybody
+starts with a plain face in their old colour.
+- One SVG holds four looks: `.q` quiet, `.t` talking, `.m` muted, `.z` not here; `.qtm` = all
+  but away. The circle's classes pick one (`talking`, `shh`, `away`), `--lv` moves it. With no
+  level (new voice engine, call window) they move by themselves.
+- The choice is `av` in `prof` (`avClean` checks it), kept per member in `girgir-avs`, so
+  contacts, the call window, the call history and a person's card show it out of a call
+  (`avFriend`). A picture chosen for a friend on this phone (`g.icon`) wins.
+- A photo is cut to 144 px, a JPEG under 15 KB (`girgir-av-pic`). It is not in `prof`, only
+  its hash: a phone without it asks (`avwant`), the owner sends it once to all (`avpic`,
+  checked against the hash). The last 30 are kept (`girgir-av-pics`).
+- Text in an avatar is always set with `textContent`, never put in the SVG string.
+- Muted people are no longer greyed out: 55 % avatar, stitched mouth and the microphone badge.

@@ -111,6 +111,9 @@ async function groupLeave(key) {
   if (!ok) return;
   const cur = houseLoad();
   if (cur && cur.key === key) {
+    /* The admin leaves: whoever is on the channel takes over. */
+    const next = gdIsAdmin(cur, cur.me) && house && joinedExtras().find(x => x.member);
+    if (next) { await gdAct({ do: 'pass', id: next.member }).catch(() => {}); await new Promise(r => setTimeout(r, 300)); }
     if (house) hangUp();
     houseSave(null);
   } else groupsKeep(groupsLoad().filter(x => x.key !== key));
@@ -213,6 +216,7 @@ function openGroupSheet(key) {
     rl.hidden = !(house && cur && cur.key === key);
     rl.onclick = () => { sh.hidden = true; if (typeof houseRelink === 'function') houseRelink(); };
   }
+  gdGroupUi(g);
   $('grpNameIn').oninput = paint;
   paint();
   /* The note everyone sees, and the invite: a QR code to scan, Send and
@@ -318,7 +322,7 @@ function houseHere(to, lanOnly) {
   const h = houseLoad();
   if (!h || !house) return;
   houseSend(to || '*', { t: 'here', sess: house.sess, name: myName, house: h.name, houseAt: h.nameAt || 0, desc: h.desc || '', descAt: h.descAt || 0,
-    kind: h.kind === 'friend' ? 'friend' : '', ft: friendTag(), wk: wakeAddr(), dm: dmAway() ? 1 : 0 }, lanOnly);
+    kind: h.kind === 'friend' ? 'friend' : '', ft: friendTag(), wk: wakeAddr(), dm: dmAway() ? 1 : 0, ...gdHereOut(h) }, lanOnly);
 }
 
 /* The wake-up to ring (Android app, Firebase through the Worker). A friend
@@ -516,7 +520,7 @@ function houseRetry(hs) {
 async function houseNote(raw) {
   let env;
   try { env = JSON.parse(raw); } catch (e) { return; }
-  if (!env || typeof env.from !== 'string' || typeof env.body !== 'string') return;
+  if (!env || typeof env.from !== 'string' || typeof env.body !== 'string' || !gdTake('hn#' + env.from, [6, 80])) return;
   const hs = house;
   const n = await unseal(hs.keys, env.body);
   if (!n || house !== hs) return;
@@ -526,10 +530,19 @@ async function houseNote(raw) {
     hs.nids.add(n.nid);
     if (hs.nids.size > 400) hs.nids = new Set([...hs.nids].slice(-200));
   }
-  const h = houseLoad();
+  let h = houseLoad();
   if (!h) return;
   const from = env.from;
   if (from === h.me || h.removed.includes(from)) return;
+  if (n.t === 'notin') {
+    if (!hs.notin && !extras.length) { hs.notin = true; pop('Not in this group now', 'This phone was taken out of ' + (h.name || 'the group') + '. Its admin can let you back in.', 'err'); }
+    return;
+  }
+  if (n.t === 'here') {
+    if (!await gdHereIn(from, n) || house !== hs) return;
+    h = houseLoad();
+    if (!h) return;
+  }
   if (n.t === 'remove') { houseTakeRemove(h, String(n.id || ''), from); return; }
   const fresh = Date.now() - (Number(n.at) || 0) < HOUSE_FRESH_MS;
   if (n.t === 'here') {
@@ -579,10 +592,27 @@ async function houseNote(raw) {
   if (n.t === 'offer') houseAnswer(from, n);
   else if (n.t === 'move' || n.t === 'reoffer' || n.t === 'reanswer') {
     const x = houseExtra(from);
+    /* They still hold a link this phone gave up while theirs was asleep: say
+       so (or offer a new one) instead of leaving them in silence. */
+    const stale = x && !x.joined && x.offerer && Date.now() - x.lastHeard > 3000;
+    if ((!x || stale) && n.to_sess === hs.sess && n.t !== 'reanswer') {
+      if (stale) closeExtra(x);
+      hs.seen[from] = n.sess;
+      if (h.me < from) houseOffer(from, n.sess);
+      else houseSend(from, { t: 'nolink', sess: hs.sess, to_sess: n.sess });
+      return;
+    }
     if (!x || !x.joined || n.to_sess !== hs.sess || n.sess !== x.memberSess) return;
     if (n.t === 'move') { if (x.offerer) houseReroute(x, !!n.same); }
     else if (n.t === 'reoffer') houseRerouted(x, n);
     else if (x.offerer && (n.gen | 0) === x.gen) x.pc.setRemoteDescription({ type: 'answer', sdp: localOnly(n.sdp) }).catch(() => {});
+  }
+  else if (n.t === 'nolink') {
+    const x = houseExtra(from);
+    if (!x || !x.joined || n.to_sess !== hs.sess || n.sess !== x.memberSess || h.me > from) return;
+    closeExtra(x);
+    afterGroupChange();
+    houseOffer(from, n.sess);
   }
   else if (n.t === 'answer') {
     const x = houseExtra(from);
@@ -723,7 +753,10 @@ function houseProbe() {
   try { ws.send('ping'); } catch (e) {}
   setTimeout(() => {
     hs.probing = false;
-    if (house === hs && hs.ws === ws && !((hs.heard || 0) >= at)) houseMoved();
+    if (house !== hs || hs.ws !== ws) return;
+    if (!((hs.heard || 0) >= at)) houseMoved();
+    /* The room answers but a link does not: ask for a new way now. */
+    else extras.forEach(x => { if (x.joined && x.pc.connectionState !== 'connected') houseReroute(x); });
   }, 1500);
 }
 /* same: the route is fine, only what is sent changes (askTwice). */

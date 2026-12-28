@@ -344,6 +344,7 @@
       <div class="band-bg" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
       <button class="chan-tab" id="chanTab" type="button" aria-label="Channel card"><span class="ct-dot"></span><span class="ct-name" id="chanName">CHANNEL</span><span class="ct-sub" id="chanSub"></span></button>
       <div class="group-row" id="groupRow" aria-label="Phones in this channel" hidden></div>
+      <button class="band-ping" id="btnBandPing" type="button" aria-label="Ping everyone. Hold for urgent, keep holding for SOS" hidden><svg class="siren" viewBox="0 0 24 24" aria-hidden="true"><path class="sn-top" d="M7 17v-4a5 5 0 0 1 10 0v4"/><path d="M5 17h14v3.5H5z"/><path class="sn-1" d="M5.8 7.7 4 5.9"/><path class="sn-2" d="M12 5V2.5"/><path class="sn-3" d="M18.2 7.7 20 5.9"/></svg><b><bdi class="nt">Ping</bdi></b></button>
       <button class="people-view" id="btnPeopleView" aria-pressed="false" aria-label="Show people as a list" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.4" class="solid"/><circle cx="4.5" cy="12" r="1.4" class="solid"/><circle cx="4.5" cy="18" r="1.4" class="solid"/></svg></button>
     </div>
 
@@ -371,20 +372,16 @@
     <div class="console">
       <div class="side left">
         <!-- Record a voice note: a recorder's REC key, its light blinks while recording. -->
-        <button class="rec-deck" id="btnRec" aria-label="Record a voice note" aria-pressed="false"><span class="rd-led" aria-hidden="true"></span><i class="rd-key" aria-hidden="true"></i><b>REC</b></button>
-        <!-- Talk mode: a dial that turns PTT / Hands-free. -->
-        <button class="dial" id="modeDial" data-mode="hold" aria-label="Talk mode: PTT. Tap to change">
-          <span class="dial-ticks" aria-hidden="true"><i data-m="hold">PTT</i><i data-m="open">FREE</i></span>
-          <span class="dial-knob" aria-hidden="true"><span class="dial-notch"></span></span>
-          <span class="dial-name" id="modeDialName">PTT</span>
-        </button>
+        <button class="rec-deck" id="btnRec" aria-label="Record a voice note" aria-pressed="false"><span class="rd-led" aria-hidden="true"></span><i class="rd-key" aria-hidden="true"></i><b>record</b></button>
         <div class="voice-wrap">
           <button class="ping voice" id="voiceBtn" aria-pressed="false">
             <span class="face" id="voiceFace">&#128528;</span>
-            <small id="voiceName">straight</small>
+            <small id="voiceName">voice</small>
           </button>
           <button class="corner-q normal-q" id="btnNormal" aria-label="Back to the normal voice and ping" hidden>&#8634;</button>
         </div>
+        <button class="pk" id="btnFunKey"><i></i><small></small></button>
+        <button class="pk" id="btnReact"><i></i><small></small></button>
       </div>
       <button class="talk" id="talkBtn">
         <span class="talk-label" id="talkLabel">HOLD TO TALK</span>
@@ -392,15 +389,11 @@
       <div class="side right">
         <div class="ping-wrap">
           <button class="ping" id="pingBtn">
-            <span class="ping-ic" id="pingIc" aria-hidden="true">&#128276;</span>
+            <span class="ping-ic" id="pingIc" aria-hidden="true"><svg class="siren" viewBox="0 0 24 24" aria-hidden="true"><path class="sn-top" d="M7 17v-4a5 5 0 0 1 10 0v4"/><path d="M5 17h14v3.5H5z"/><path class="sn-1" d="M5.8 7.7 4 5.9"/><path class="sn-2" d="M12 5V2.5"/><path class="sn-3" d="M18.2 7.7 20 5.9"/></svg></span>
             <span id="pingName">PING</span>
             <small id="pingSub">hold = !</small>
           </button>
           <button class="corner-q" id="btnHelpCall" aria-label="How to">?</button>
-        </div>
-        <!-- Record a voice note, and what Ping plays (tap: the list; hold and slide: pick). -->
-        <div class="ping-tools">
-          <button class="corner-q kind-q" id="btnPingKinds" aria-label="Ping instruments: tap for the list, hold and slide to pick">&#9835;</button>
         </div>
       </div>
     </div>
@@ -426,13 +419,13 @@
          notes of Ping instruments - and Share. -->
     <section class="stage" id="stage" aria-label="Pulse: what is happening">
       <span class="stage-title" id="stageTitle" aria-hidden="true">PULSE</span>
-      <div class="stage-tabs" role="tablist">
-        <button class="st-tab" data-tab="voice" role="tab" aria-label="Voices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 7v10M21 12h0"/></svg></button>
-        <button class="st-tab" data-tab="morse" role="tab" aria-label="Morse messages"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.3" class="solid"/><rect x="11" y="10" width="10" height="4" rx="2" class="solid"/></svg></button>
-        <button class="st-tab" data-tab="chat" role="tab" aria-label="Chat and shared"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><i class="st-dot" id="chatDot" hidden></i></button>
-        <button class="st-tab" data-tab="clips" role="tab" aria-label="Replays and recordings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4.5V9h4.5"/><path d="M10.5 9.5v5l4-2.5z" class="solid"/></svg><i class="st-dot" id="clipsDot" hidden></i></button>
-        <button class="st-tab" data-tab="music" role="tab" aria-label="Ping music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5" class="solid"/><circle cx="17.5" cy="16" r="2.5" class="solid"/></svg></button>
-        <button class="st-tab" data-tab="games" role="tab" aria-label="Games"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.4" class="solid"/><circle cx="15.5" cy="15.5" r="1.4" class="solid"/><circle cx="12" cy="12" r="1.4" class="solid"/></svg></button>
+      <div class="stage-tabs">
+        <div class="pl-view" id="pulseView" role="radiogroup" aria-label="Show Pulse as">
+          <button data-v="stream" role="radio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 12h7M9 18h11"/></svg>Stream</button>
+          <button data-v="tape" role="radio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h6M12 8h9M3 16h3M9 16h8"/></svg>Tape</button>
+          <button data-v="eq" role="radio" aria-label="Equalizer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-6M10 19V5M15 19v-9M20 19v-4"/></svg>EQ</button>
+        </div>
+        <button class="pl-new" id="btnPlayNew" hidden></button>
         <button class="st-size" id="btnCleanBack" aria-label="Back to the clean call screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button class="st-size" id="btnPulseSize" aria-pressed="false" aria-label="Make Pulse bigger"></button>
       </div>
       <div class="st-pane" data-pane="voice"><canvas id="stageVoice" aria-hidden="true"></canvas><span class="st-who" id="stageWho">Voices show here as people talk</span></div>
@@ -446,7 +439,10 @@
         <div class="st-chat" id="stageChat"></div>
         <form class="st-say" id="chatForm" autocomplete="off"><input type="text" id="chatIn" maxlength="500" dir="auto" placeholder="Write to everyone" aria-label="Write a message to everyone"><button type="submit" class="st-send" aria-label="Send">&#10148;</button></form>
       </div>
-      <div class="st-pane" data-pane="clips"><div class="st-clips" id="stageClips"></div></div>
+      <div class="st-pane" data-pane="clips">
+        <div class="st-clips" id="stageClips"></div>
+        <form class="st-say" id="pulseForm" autocomplete="off"><input type="text" id="pulseIn" maxlength="500" dir="auto" placeholder="Write to everyone" aria-label="Write a message to everyone"><button type="submit" class="st-send" aria-label="Send">&#10148;</button></form>
+      </div>
       <div class="st-pane" data-pane="games"><div class="gm" id="gameBox"></div></div>
       <div class="st-pane" data-pane="fx" hidden><div class="fx-pane" id="fxPane"></div></div>
       <div class="st-pane" data-pane="interp" hidden><div class="interp-pane">
@@ -477,17 +473,21 @@
     <!-- The clean call screen (1.00 / 0.47): the voice picture above, this
          under it. Swipe up (or tap the arrow) for all of Girgir's tools. -->
     <div class="clean-deck" id="cleanDeck" hidden>
-      <div class="cd-info"><span id="cdWho">Quiet</span><span id="cdLink"></span></div>
-      <div class="cd-seam" aria-hidden="true"></div>
       <div class="cd-bar" id="cdBar">
-        <button class="cb2 end" id="cdEnd" aria-label="End the call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg></button>
+        <div class="cd-endwrap">
+          <button class="cb2 end" id="cdEnd" aria-label="End the call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg></button>
+          <button class="cb2 end" id="cdHang" aria-label="Hang up. Opens a slider to confirm" hidden><svg viewBox="0 0 56 26" aria-hidden="true"><path transform="translate(2 -1.5)" d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/><g class="ce-ch"><path d="M34 9l4 4-4 4"/><path d="M41 9l4 4-4 4"/><path d="M48 9l4 4-4 4"/></g></svg></button>
+        </div>
         <button class="cb2" id="cdShare" aria-label="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
         <div class="cd-navwrap">
+          <span class="cd-peek" aria-hidden="true"><i></i><i></i><i></i></span>
           <button class="cd-nav" id="cdNav" aria-label="Opens Text, Games, Call, Music and Morse" aria-haspopup="listbox" aria-expanded="false"><span class="cd-face"><span class="cd-ic"></span><span class="cd-navlbl">Call</span></span></button>
         </div>
         <button class="cb2" id="cdSet" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
-        <button class="cd-done" id="cdDone" type="button">Done</button>
-        <button class="cd-talk" id="cdTalk" aria-label="Talk: hold to talk, or tap to keep the microphone on"><span class="cd-tface"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="slash" d="M4 4l16 16"/></svg><span id="cdTalkText">Hold to talk</span></span></button>
+        <div class="cd-talkwrap">
+          <button class="cd-pulse" id="cdPulse" aria-label="Open Pulse: messages, chat and the buttons"><i></i><i></i><i></i><i></i><i></i></button>
+          <button class="cd-talk" id="cdTalk" aria-label="Talk: hold to talk, or tap to keep the microphone on"><span class="cd-tface"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="slash" d="M4 4l16 16"/></svg><span id="cdTalkText">Hold to talk</span></span></button>
+        </div>
       </div>
     </div>
     <div id="callKeyer" hidden></div>
@@ -545,6 +545,7 @@
     <p class="prose" id="houseSheetText"></p>
     <input type="text" id="houseNameIn" class="house-name-in" maxlength="32" dir="auto" autocomplete="off"
            autocapitalize="words" spellcheck="false" placeholder="Its name: Family, Work, Us…" aria-label="Group name">
+    <div id="housePromise" hidden></div>
     <button class="btn primary" id="btnHouseGo">Make it</button>
   </div>
 </div>
@@ -581,21 +582,9 @@
     <div class="grp-tex" id="grpTex" role="radiogroup" aria-label="Texture"></div>
     <p class="snd-hint grp-about">The name and the note reach everyone in the group. The picture, colour and texture are just for this phone.</p>
     <button class="sw" id="grpViaTog" aria-pressed="false"><span class="sw-text"><b>&#128225; Wi-Fi only</b><span>Links over the same Wi-Fi or hotspot, never the internet (Android app).</span></span><span class="sw-knob" aria-hidden="true"></span></button>
+    <div class="gd-group" id="grpAdmin"></div>
     <button class="btn primary" id="btnGroupSave">Save</button>
     <button class="btn grp-leave" id="btnGroupLeave">Leave this group</button>
-  </div>
-</div>
-
-<!-- Sounds: tap the voice button (or the &#9835; on Ping), pick a voice and what Ping plays. -->
-<div class="sheet" id="voiceSheet" hidden>
-  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Ping instruments">
-    <div class="sheet-head">
-      <h2>Ping plays</h2>
-      <button class="icon-btn" id="btnVoiceClose" aria-label="Close">&times;</button>
-    </div>
-    <div class="chips voice-chips" id="pingChips" role="radiogroup" aria-label="Ping button"></div>
-    <button class="btn song-open" id="btnSongsFromPing">&#127926; Play a song together</button>
-    <p class="snd-hint">An instrument plays live on every phone: tap higher on Ping for a higher note. Tip: hold &#9835; and slide to pick one.</p>
   </div>
 </div>
 
@@ -606,6 +595,15 @@
       <h2>Your circle</h2>
       <button class="icon-btn" id="btnProfileClose" aria-label="Close">&times;</button>
     </div>
+    <span class="snd-label">Name</span>
+    <div class="nf-top">
+      <div class="nf-see" aria-hidden="true"><span class="av-on"><b class="nf-face" id="nameSeeFace"></b><span class="nf-name" id="nameSee"></span></span></div>
+      <div><input class="status-in" id="nameMine" maxlength="64" dir="auto" placeholder="Your name" autocomplete="off" enterkeyhint="done" aria-label="Your name"><p class="nf-say" id="nameSay" role="status"></p></div>
+    </div>
+    <div class="nf-tabs" role="tablist"><button type="button" role="tab" data-t="av" aria-selected="true">Avatar</button><button type="button" role="tab" data-t="font" aria-selected="false">Name font</button></div>
+    <div id="avPanel"></div>
+    <input type="file" id="avPick" accept="image/*" hidden>
+    <div class="nf-fonts" id="nameFonts" role="radiogroup" aria-label="Font of your name"></div>
     <span class="snd-label">Mood</span>
     <div class="chips mood-chips" id="moodChips" role="radiogroup" aria-label="Mood"></div>
     <span class="snd-label">Status</span>
@@ -764,6 +762,7 @@
     </div>
     <p class="note" id="nameNote">The name others see on your circle.</p>
     <button class="btn your-circle" id="btnYourCircle">&#128512; Your circle: mood, battery, network</button>
+    <button class="btn your-circle" id="btnSosSet">&#127384; SOS details: blood type, age, location</button>
 
     <div class="switches">
       <div class="pref" id="ringPref">
@@ -804,7 +803,7 @@
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togLefty" aria-pressed="false">
-        <span class="sw-text"><b>&#9995; Left-handed</b><span>In a call, Talk sits on the left and End on the right.</span></span>
+        <span class="sw-text"><b>&#9995; Left-handed</b><span>Moves the talk button to the left in a call; ping and the phone key go to the right.</span></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togPadShake" aria-pressed="false">
@@ -828,7 +827,7 @@
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togFullCall" aria-pressed="false">
-        <span class="sw-text"><b>&#128377;&#65039; Start calls with all the tools</b><span>Off: calls open on the calm screen (circles, voice picture and the bar); swipe up for everything.</span></span>
+        <span class="sw-text"><b>&#128377;&#65039; Start calls in Pulse</b><span>Off: calls open on the calm screen (circles, voice picture and the bar). On: on Pulse, with every button.</span></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togData" aria-pressed="false">

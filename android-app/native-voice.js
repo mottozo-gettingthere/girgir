@@ -256,6 +256,8 @@
   window.girgirNativeVoice = {
     talk: function (on) { V.talk({ on: !!on }).catch(function () {}); },
     incoming: function (muted) { V.incoming({ muted: !!muted }).catch(function () {}); },
+    /* One person, muted on this phone only. */
+    mute: function (link, on) { if (link && link._id && !!link._hush !== !!on) { link._hush = !!on; V.incoming({ id: link._id, hush: !!on }).catch(function () {}); } },
     log: log
   };
   note('new voice engine on');

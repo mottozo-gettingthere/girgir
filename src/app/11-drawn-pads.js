@@ -137,17 +137,21 @@ function musicInsts() {
   if (!box) return;
   if (padKind() !== 'piano' && pianoPedal) pedalSet(false);
   pianoPaint();
-  box.innerHTML = '';
-  PING_KINDS.filter(k => k.id !== 'ping').forEach(k => {
-    const b = document.createElement('button');
+  /* Drawn once, then only marked: every instrument is in sight, and a pick
+     moves nothing (owner, 28 December). */
+  if (!box.children.length) PING_KINDS.filter(k => k.id !== 'ping').forEach(k => {
+    const b = document.createElement('button'), i = document.createElement('i'), n = document.createElement('span');
     b.type = 'button';
-    b.className = 'mi-chip' + (k.id === padKind() ? ' on' : '');
+    b.className = 'mi-chip';
+    b.dataset.k = k.id;
     b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', String(k.id === padKind()));
-    b.textContent = (k.face || '') + ' ' + (k.name || k.id);
-    b.onclick = () => { setPingKind(k.id); musicInsts(); };
+    i.textContent = k.face || ''; i.setAttribute('aria-hidden', 'true');
+    n.textContent = (k.name || k.id).replace(/^./, c => c.toUpperCase());
+    b.append(i, n);
+    b.onclick = () => { buzz(6); setPingKind(k.id); musicInsts(); };
     box.append(b);
   });
+  [...box.children].forEach(b => { const on = b.dataset.k === padKind(); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
   /* Nothing chosen yet: the piano, not blank bars. */
   if (pad) { pad.dataset.kind = padKind(); padArt(padKind()); }
   if (pingKind !== 'guitar') guitarJam(false);
@@ -201,6 +205,9 @@ if ($('togClean')) {
 function healthCheck() {
   if (!channelUp || rebuilding) return;
   paintMicChip();
+  micMend();
+  /* Someone's sound stopped by the phone (another app, a phone call). */
+  if (!document.hidden) voicesPlay();
   saverCheck();
   loadCheck();
   fxCheck();
@@ -283,7 +290,6 @@ function setMode(m) {
   save();
   document.querySelectorAll('.mode').forEach(b =>
     b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
-  updateDial();
   if (typeof sendProfile === 'function' && channelUp) { sendProfile(); renderGroup(); }
   if (m === 'open') { openMuted = false; setLive(true); }
   else setLive(false);
@@ -304,7 +310,7 @@ function updateTalk() {
 }
 
 function updateStatus() {
-  if (typeof replayWatch === 'function') replayWatch();
+  if (typeof replayWatch === 'function') { replayWatch(); segWatch(); }
   if (typeof stageTalk === 'function') stageTalk();
   const s = ui.statusText;
   s.classList.remove('tx', 'rx');

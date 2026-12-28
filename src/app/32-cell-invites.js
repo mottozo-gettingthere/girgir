@@ -354,7 +354,7 @@ function carryTake(text, quiet) {
 function takeFromUrl(href, stayed) {
   let hash = '';
   try { hash = new URL(href).hash; } catch (e) { return; }
-  if (href === location.href && !stayed && openInAppOnAndroid(hash, () => takeFromUrl(href, true))) return;
+  if (href === location.href && !stayed && openInAppOnAndroid(hash, () => { agreeWait = false; takeFromUrl(href, true); agreeAsk(); })) { agreeWait = true; return; }
   if (href === location.href && !stayed && inviteToHomeScreen(hash)) return;
   if (houseInviteIn(hash)) {
     if (href === location.href) {

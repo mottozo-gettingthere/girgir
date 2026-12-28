@@ -410,3 +410,18 @@ are for fun and must never spoil the call.
   without the sensor). To check on a real phone: that the page is not paused
   while the screen is dark (the microphone must stay), and the WebView's own
   route changes do not fight it (`commChanged` now follows `effective()`).
+
+## The microphone after a phone call (owner, 28 December: "I lost access to mic, but everything else was functional")
+
+Three faults, each reproduced with two phones in Chrome and a stand-in
+microphone; not yet on a real phone:
+- The phone still held the microphone when its call ended: GirGir asked twice
+  within half a second and then never again. `micMend` (from `healthCheck`) now
+  asks until it is there (2 s, then further apart, 8 s at most), only while needed and
+  on screen. One that was never allowed is not asked for again.
+- Opened while GirGir was off screen, Android gives a microphone that is open
+  and silent; the chip said Live. `micOpenedAway`: replaced on coming back. A
+  microphone that gives only exact zeros while talking is also replaced, once,
+  before the engine is blamed (`micReopened` in `watchMic`).
+- `otherMicCheck` counted GirGir's own recording as the other app's, so after a
+  phone call `micYield` could stay on for the rest of the call.

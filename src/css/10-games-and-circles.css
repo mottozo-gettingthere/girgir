@@ -146,11 +146,11 @@ body.typing #viewLive .stage { border-bottom: 1px solid var(--line); border-radi
 #viewLive .group-row .pp:last-child, #viewLive.morse-on .group-row .pp:last-child { margin-left: 0; margin-right: 0; }
 #viewLive .group-row .pp.folded { display: none; }
 .pp-more {
-  order: 99; width: 62px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  order: 99; width: 62px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px;
   padding: 0; background: none; border: 0; cursor: pointer; color: var(--rx);
 }
 .pm-face {
-  width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
   border: 1.5px dashed rgba(79, 182, 163, 0.6); background: var(--deep);
   font: 700 var(--fs-15)/1 var(--mono); transition: box-shadow .2s ease;
 }
@@ -167,13 +167,13 @@ body.typing #viewLive .stage { border-bottom: 1px solid var(--line); border-radi
 }
 #viewLive .people-box.open .group-row .pp.folded { display: flex; }
 #viewLive .people-box.open .pm-face { border-style: solid; }
-body.typing #viewLive .pm-face { width: 34px; height: 34px; font-size: var(--fs-12); }
 @media (prefers-reduced-motion: reduce) { .pm-face { transition: none; } }
 
 /* ---- One picture on every phone, replay history, tidy lists (Wi-Fi 0.99, 5G 0.46) ---- */
 /* The top of the call screen scales as one (--ck from callFit). */
 @media (orientation: portrait), (min-height: 561px) {
-  #viewLive .people-box, #viewLive:not(.morse-on) .linkline, #viewLive:not(.morse-on) .console { zoom: var(--ck, 1); }
+  #viewLive .people-box { zoom: var(--bk, 1); }
+  #viewLive:not(.morse-on) .linkline, #viewLive:not(.morse-on) .console { zoom: var(--ck, 1); }
 }
 /* Clips: each of the last ten messages with a save key beside it. */
 .st-clip-line { display: flex; gap: 6px; align-items: stretch; flex: none; }

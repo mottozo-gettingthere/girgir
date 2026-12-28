@@ -354,7 +354,7 @@ function pickBind(btn, which) {
     if (t === hot) return;
     if (hot) hot.classList.remove('hot');
     hot = t;
-    if (t) { t.classList.add('hot'); buzz(6); }
+    if (t) { t.classList.add('hot'); buzz(6); holdSay(btn, t.querySelector('span').textContent, t.querySelector('b').textContent, '', t.closest('.pk-card')); } else holdSayOff();
   };
   btn.style.touchAction = 'none';
   btn.setAttribute('aria-haspopup', 'dialog');
@@ -418,7 +418,7 @@ addEventListener('resize', () => { if (document.querySelector('.mode-arc.pick'))
     const dx = e.clientX - sx, dy = e.clientY - sy;
     if (Math.hypot(dx, dy) < 24) { arcOpen(true); return; }
     if (Math.abs(dx) > Math.abs(dy)) {
-      const i = BAR_CENTRE.indexOf(cleanMode), n = BAR_CENTRE.length;
+      const i = BAR_CENTRE.indexOf(pulseOn() ? 'pulse' : cleanMode), n = BAR_CENTRE.length;
       setCleanMode(BAR_CENTRE[i < 0 ? 0 : (i + (dx < 0 ? 1 : -1) + n) % n], 'swipe');
     } else if (dy > 0) { if (cleanMode === 'call' && cleanScreen) fxToggle(); else setCleanMode('call', 'swipe'); }
     else arcOpen(true);

@@ -10,7 +10,7 @@
    A phone that is a member of one hub can be a hub for others; the links
    form a tree, so nothing loops. */
 const GROUP_MAX = 5;
-const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'gset', 'ghi', 'gro', 'gpick', 'gtile', 'gpz', 'gover', 'tg', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof', 'fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react']);
+const RELAY_TYPES = new Set(['padgift', 'padgot', 'mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'gset', 'ghi', 'gro', 'gpick', 'gtile', 'gpz', 'gover', 'tg', 'loc', 'txt', 'trep', 'fstart', 'fchunk', 'fend', 'prof', 'avwant', 'avpic', 'fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react', 'sos', 'sosre']);
 
 function cleanList(v) {
   return clipText(cleanText(v), 40, 160).trim();
@@ -39,6 +39,7 @@ function sendAll(obj) {
    sent it. A relayed ping gets its own id, so the acks it draws are not
    mistaken for replies to this phone's own pings. */
 function relay(from, m) {
+  if (m.one) return;
 //#wifi
   if (!extras.length) return;
 //#cell
@@ -118,7 +119,7 @@ function circlePeople() {
   if (joinedExtras().length) {
     const list = [{ id: 'h', name: myName, me: true }];
     if (primaryUp()) list.push({ id: 'p', name: peerName });
-    joinedExtras().forEach(x => list.push({ id: 'x' + x.id, name: x.name, x }));
+    joinedExtras().forEach(x => list.push({ id: 'x' + x.id, name: x.name, x, away: !!x.away }));
     return list;
   }
   if (roster && roster.people.length >= 3) {
@@ -195,17 +196,34 @@ function takeLevels(m) {
    the share of the height it has on the owner's phone (about 35%), and
    never more than the width allows. Taller phones keep full size and give
    Pulse the rest. Measured, not polled: when the view changes size. */
-var CALL_SHARE = 0.355, callFitK = 1;
+var CALL_SHARE = 0.355, callFitK = 1, bandK = 1;
+/* The two bars keep one size on every screen of a call (owner, 28 December).
+   The size comes from the phone; a keyboard that shortens the page (the
+   Android app) does not change it, so it waits while someone types. */
+var barHold = 0;
+function barSize() {
+  const b = document.body, m = q => matchMedia(q).matches;
+  if (b.classList.contains('typing') || Date.now() < barHold) return;
+  const s = m('(max-width: 379px), (max-height: 700px), (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) and (max-width: 900px)');
+  b.classList.toggle('bar-s', s);
+  b.classList.toggle('bar-t', m('(min-width: 600px) and (max-aspect-ratio: 4/5)'));
+  b.classList.toggle('bar-l', !s && m('(min-width: 600px) and (max-aspect-ratio: 4/5), (orientation: landscape) and (min-width: 900px) and (min-height: 561px)'));
+}
+barSize();
+addEventListener('resize', barSize);
 function callFit() {
   const v = ui.views && ui.views.live, st = $('stage');
   if (!v || v.hidden || !st) return;
-  if (v.classList.contains('morse-on') || v.classList.contains('pulse-big') || document.body.classList.contains('typing')) return;
+  if (v.classList.contains('morse-on') || v.classList.contains('pulse-big') || document.body.classList.contains('typing') || Date.now() < barHold) return;
   const root = document.documentElement;
+  /* The band follows the phone's width only: one size on every screen. */
+  const bk = Math.floor(Math.min(1, innerWidth / 411) * 50) / 50;
+  if (bk !== bandK) { bandK = bk; root.style.setProperty('--bk', String(bk)); circleFold(); }
   if (innerWidth > innerHeight && innerHeight <= 560) {
     if (callFitK !== 1) { callFitK = 1; root.style.removeProperty('--ck'); circleFold(); }
     return;
   }
-  const els = ['.people-box', '.linkline', '.console'].map(s => v.querySelector(s)).filter(e => e && e.offsetParent !== null);
+  const els = ['.linkline', '.console'].map(s => v.querySelector(s)).filter(e => e && e.offsetParent !== null);
   const T = els.reduce((s, e) => s + e.getBoundingClientRect().height, 0);
   if (!T) return;
   const T1 = T / callFitK;
@@ -263,7 +281,18 @@ function listFold(list, n) {
   list.append(b);
 }
 
+/* Not here yet: a hollow, dashed circle; its three dots move while you are alone. */
+function waitSeat(d, face) {
+  const dots = document.createElement('span');
+  dots.className = 'pp-dots';
+  dots.setAttribute('aria-hidden', 'true');
+  dots.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
+  d.classList.add('wait');
+  face.append(dots);
+}
 function renderGroup() {
+  if (gdDrawLater()) return;
+  gdDrawT = 0;
   requestAnimationFrame(paintBand);
   const row = ui.groupRow;
   const list = circlePeople();
@@ -303,20 +332,26 @@ function renderGroup() {
     ring.className = 'pp-ring';
     const face = document.createElement('span');
     face.className = 'pp-face';
-    face.textContent = initialOf(p.name, p.me ? 'Y' : list.length === 2 ? 'T' : String(i + 1));
+    avPaint(d, face, p, initialOf(p.name, p.me ? 'Y' : list.length === 2 ? 'T' : String(i + 1)));
     const name = document.createElement('span');
     name.className = 'pp-name';
-    /* The name sits in its own direction, so an Arabic name reads right to
-       left without pulling "(me)" round with it. */
-    if (p.name) {
-      const b = document.createElement('bdi');
-      b.textContent = p.name;
-      name.append(b);
-      if (p.me) name.append(' (me)');
-    } else name.textContent = label;
+    /* In its own font and direction, sized to fit; yours is always the first circle. */
+    const nf = nameFontOf(p), said = p.name || (p.me ? 'You' : label);
+    nameInto(name, said, nf);
     const st = document.createElement('span');
     st.className = 'pp-st';
-    d.append(ring, face, name, st);
+    /* While they talk, their name turns into a pill with bars that follow the voice
+       (owner, 28 December: "inside avatar's box ... as texts or live shapes"). */
+    const lit = document.createElement('span'), says = document.createElement('span');
+    lit.className = 'pp-live';
+    lit.setAttribute('aria-hidden', 'true');
+    says.className = 'nl';
+    /* A long name takes the bars' place; the ring still shows the voice. */
+    if (p.me) nameInto(says, 'Live', 'clean', 36);
+    else if (nameInto(says, said, nf, 36).cut) { nameInto(says, said, nf, 60, 0.9); lit.classList.add('nobars'); }
+    lit.append(document.createElement('i'), document.createElement('i'), document.createElement('i'), says);
+    d.append(ring, face, name, st, lit);
+    if (p.member && !p.x) waitSeat(d, face);
     d.setAttribute('aria-label', label);
     if (typeof circleBadges === 'function') circleBadges(d, p);
     setTimeout(paintReplayBadges, 0);
@@ -339,6 +374,19 @@ function renderGroup() {
     }
     row.append(d);
   });
+  /* Nobody known yet: an empty seat beside yours. */
+  if (n === 1 && list[0].me) {
+    const d = document.createElement('div'), face = document.createElement('span'), name = document.createElement('span');
+    d.className = 'pp seat';
+    d.dataset.id = 'seat';
+    face.className = 'pp-face';
+    name.className = 'pp-name';
+    nameInto(name, 'Waiting', 'clean');
+    d.append(face, name);
+    waitSeat(d, face);
+    row.append(d);
+  }
+  row.classList.toggle('roll', !!window.girgirNativeVoice);
   circleFold();
   requestAnimationFrame(callFit);
 }
@@ -369,8 +417,32 @@ document.addEventListener('girgir:channel', ev => {
 });
 
 /* Called from the meter loop, about sixty times a second. */
+/* The tab behind Talk (owner, 28 December: "appear when needed or active, also make it
+   dynamic to indicate active voice input"): up while this microphone is open or someone
+   talks, amber for you and teal for them, its bars the real level, the newest in the
+   middle. Flat bars with the microphone open: it is not hearing you. */
+var voiceTabS = { who: '', off: 0, at: 0, me: 0, bars: [0, 0, 0] };
+function voiceTab(me, them, theyTalk) {
+  const b = $('cdPulse'), s = voiceTabS, now = performance.now();
+  if (!b) return;
+  /* The louder of the two; it changes hands only after a short quiet. */
+  if (live && me > 0.08) s.me = now;
+  const who = live && (!theyTalk || now - s.me < 900) ? 'me' : theyTalk ? 'them' : '';
+  if (who) s.off = now + (who === 'me' ? 700 : 3500);
+  const show = who || (now < s.off && channelUp ? s.who : '');
+  if (show !== s.who) { s.who = show; b.dataset.who = show; b.classList.toggle('up', !!show); }
+  if (!show || now - s.at < 55) return;
+  s.at = now;
+  const lv = who === 'me' ? me : who ? them : 0;
+  s.bars = [Math.max(lv, s.bars[0] * 0.55), s.bars[0], s.bars[1]];
+  [2, 1, 0, 1, 2].forEach((k, i) => { b.children[i].style.transform = 'scaleY(' + (0.16 + 0.84 * Math.pow(Math.min(1, s.bars[k]), 0.6)).toFixed(2) + ')'; });
+  /* The app's own voice engine keeps the levels to itself: the bars just roll. */
+  b.classList.toggle('roll', !!who && !!window.girgirNativeVoice);
+}
 function updateRings() {
-  if (ui.groupRow.hidden) return;
+  bandSay();
+  if (ui.groupRow.hidden) { voiceTab(0, 0, false); return; }
+  let meLv = 0, themLv = 0, theyTalk = false;
   const isHub = joinedExtras().length > 0;
   const mine = isHub ? hubLevels() : null;
   ui.groupRow.querySelectorAll('.pp').forEach(d => {
@@ -392,7 +464,9 @@ function updateRings() {
     d.style.setProperty('--lv', lv.toFixed(2));
     d.classList.toggle('talking', on);
     if (on) circleTalk(d);
+    if (d.classList.contains('me')) meLv = lv; else if (on) { theyTalk = true; themLv = Math.max(themLv, lv); }
   });
+  voiceTab(meLv, themLv, theyTalk);
 }
 
 /* ----- Circles: the most important in one fixed row, the rest when the
@@ -406,7 +480,9 @@ var circleAt = {};
 var circleShown = [], circlesOpen = false;
 function circleSlots(row) {
   const w = row.clientWidth || (row.parentNode && row.parentNode.clientWidth) || 360;
-  return Math.max(3, Math.floor((w - 24 + 8) / 70));
+  /* The bell keeps its own place at the end of the row. */
+  const bell = $('btnBandPing');
+  return Math.max(3, Math.floor((w - (bell && !bell.hidden ? 78 : 24) + 8) / 70));
 }
 function circlesClose() {
   circlesOpen = false;
@@ -464,7 +540,7 @@ function circleFold() {
   face.textContent = circlesOpen ? '\u25B4' : '+' + (all.length - room);
   const name = document.createElement('span');
   name.className = 'pm-name';
-  name.textContent = circlesOpen ? 'Less' : 'All ' + all.length;
+  nameInto(name, circlesOpen ? 'Less' : 'All ' + all.length, 'clean');
   more.append(face, name);
   more.setAttribute('aria-expanded', String(circlesOpen));
   more.setAttribute('aria-label', circlesOpen ? 'Show fewer people' : 'Show all ' + all.length + ' people');

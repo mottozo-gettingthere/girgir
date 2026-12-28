@@ -931,8 +931,7 @@ function chatAdd(item) {
   item.at = item.at || Date.now();
   stg.chat.push(item);
   if (stg.chat.length > 80) stg.chat.shift();
-  if (stg.tab === 'chat') renderChat();
-  else if (!item.me && $('chatDot')) $('chatDot').hidden = false;
+  if (stg.tab === 'chat' || stg.tab === 'clips') renderChat();
 }
 function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
 const MEDIA_ICON = { photo: '\u{1F5BC}️', video: '\u{1F3AC}', voice: '\u{1F399}️' };
@@ -986,74 +985,84 @@ function paintChatFilter() {
     bar.append(b);
   });
 }
+/* One text, place, photo, video or voice note as a row (Text and Pulse).
+   Compact (0.98 / 0.45): name, text and a small time at the end. */
+function chatRow(it) {
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const tm = it => mk('time', 'st-time', chatClock(it.at));
+  if (it.type === 'text') {
+    const row = mk('div', 'st-msg' + (it.me ? ' me' : ''));
+    if (!it.me) row.append(mk('b', null, it.who));
+    row.append(chatTextNode(it.s), tm(it));
+    return row;
+  } else if (it.type === 'loc') {
+    const a = mk('a', 'st-clip shared');
+    a.href = 'https://maps.google.com/?q=' + it.lat.toFixed(6) + ',' + it.lng.toFixed(6);
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.append(mk('span', 'st-clip-ic', '\u{1F4CD}'), mk('b', null, it.me ? 'Your location' : it.who + '’s location'), mk('small', null, 'Open in Maps'), tm(it));
+    return a;
+  } else if (it.type === 'media') {
+    const row = mk('div', 'st-clip shared file');
+    const pct = it.size ? Math.min(100, Math.round(it.got / it.size * 100)) : 0;
+    const what = (it.me ? 'You' : it.who) + ' · ' + it.kind;
+    const state = it.state === 'sending' ? 'Sending ' + pct + '%'
+      : it.state === 'receiving' ? 'Getting ' + pct + '% of ' + fmtSize(it.size)
+      : it.state === 'sent' ? 'Sent · ' + fmtSize(it.size)
+      : it.state === 'saved' ? 'Saved' + (it.where ? ' in ' + it.where : '')
+      : it.state === 'ready' ? fmtSize(it.size)
+      : it.state === 'saving' ? 'Saving\u2026'
+      : it.state === 'notsaved' ? 'Not saved'
+      : 'Did not arrive';
+    row.append(mk('span', 'st-clip-ic', MEDIA_ICON[it.kind] || '\u{1F4CE}'), mk('b', null, what), mk('small', null, state), tm(it));
+    if ((it.state === 'saved' || it.state === 'ready' || it.state === 'sent' || it.state === 'notsaved') && (it.uri || it.url)) {
+      const open = mk('button', 'st-mini', it.kind === 'voice' && it.url ? '▶' : 'Open');
+      open.onclick = () => openMedia(it);
+      row.append(open);
+      if (it.kind === 'voice' && it.blob) {
+        const pd = mk('button', 'st-mini', '\u{1F3B5}');
+        pd.setAttribute('aria-label', 'Use as a sound in calls');
+        pd.title = 'Use as a sound in calls';
+        pd.onclick = () => soundToPad(it.blob, cleanText(it.who || '').slice(0, 14) || 'Voice');
+        row.append(pd);
+      }
+      if (!it.me && it.kind === 'voice' && it.blob) {
+        const sv = mk('button', 'st-mini', '\u{1F4BE}');
+        sv.setAttribute('aria-label', 'Save this voice note on the phone');
+        sv.onclick = () => saveBlob(it.blob, it.name);
+        row.append(sv);
+      } else if (!it.me && !it.uri && it.blob && navigator.canShare) {
+        const sv = mk('button', 'st-mini', 'Save');
+        sv.onclick = () => saveByShare(it);
+        row.append(sv);
+      }
+    }
+    if (it.state === 'notsaved' && it.blob) {
+      const again = mk('button', 'st-mini', 'Retry');
+      again.title = it.err || '';
+      again.onclick = () => mediaSaveAgain(it);
+      row.append(again);
+    }
+    if (it.state === 'sending' || it.state === 'receiving') {
+      const bar = mk('i', 'st-prog');
+      bar.style.width = pct + '%';
+      row.append(bar);
+    }
+    return row;
+  }
+}
 function renderChat() {
   const box = $('stageChat');
   if (!box) return;
+  if (stg.tab === 'clips') { renderClips(); return; }
   paintChatFilter();
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
   box.innerHTML = '';
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-  /* Compact (0.98 / 0.45): one line per message where it fits - name, text
-     and a small time at the end, never a line of its own. */
-  const tm = it => mk('time', 'st-time', chatClock(it.at));
   const shown = chatFilter === 'all' ? stg.chat : stg.chat.filter(it => chatKinds(it).includes(chatFilter));
   const qy = typeof chatQuery === 'string' ? chatQuery : '';
   const found = qy ? shown.filter(it => [it.s, it.who, it.kind, it.name].some(v => v && String(v).toLowerCase().includes(qy))) : shown;
-  found.forEach(it => {
-    if (it.type === 'text') {
-      const row = mk('div', 'st-msg' + (it.me ? ' me' : ''));
-      if (!it.me) row.append(mk('b', null, it.who));
-      row.append(chatTextNode(it.s), tm(it));
-      box.append(row);
-    } else if (it.type === 'loc') {
-      const a = mk('a', 'st-clip shared');
-      a.href = 'https://maps.google.com/?q=' + it.lat.toFixed(6) + ',' + it.lng.toFixed(6);
-      a.target = '_blank';
-      a.rel = 'noopener';
-      a.append(mk('span', 'st-clip-ic', '\u{1F4CD}'), mk('b', null, it.me ? 'Your location' : it.who + '’s location'), mk('small', null, 'Open in Maps'), tm(it));
-      box.append(a);
-    } else if (it.type === 'media') {
-      const row = mk('div', 'st-clip shared file');
-      const pct = it.size ? Math.min(100, Math.round(it.got / it.size * 100)) : 0;
-      const what = (it.me ? 'You' : it.who) + ' · ' + it.kind;
-      const state = it.state === 'sending' ? 'Sending ' + pct + '%'
-        : it.state === 'receiving' ? 'Getting ' + pct + '% of ' + fmtSize(it.size)
-        : it.state === 'sent' ? 'Sent · ' + fmtSize(it.size)
-        : it.state === 'saved' ? 'Saved' + (it.where ? ' in ' + it.where : '')
-        : it.state === 'ready' ? fmtSize(it.size)
-        : it.state === 'saving' ? 'Saving\u2026'
-        : it.state === 'notsaved' ? 'Not saved'
-        : 'Did not arrive';
-      row.append(mk('span', 'st-clip-ic', MEDIA_ICON[it.kind] || '\u{1F4CE}'), mk('b', null, what), mk('small', null, state), tm(it));
-      if ((it.state === 'saved' || it.state === 'ready' || it.state === 'sent' || it.state === 'notsaved') && (it.uri || it.url)) {
-        const open = mk('button', 'st-mini', it.kind === 'voice' && it.url ? '▶' : 'Open');
-        open.onclick = () => openMedia(it);
-        row.append(open);
-        if (!it.me && it.kind === 'voice' && it.blob) {
-          const sv = mk('button', 'st-mini', '\u{1F4BE}');
-          sv.setAttribute('aria-label', 'Save this voice note on the phone');
-          sv.onclick = () => saveBlob(it.blob, it.name);
-          row.append(sv);
-        } else if (!it.me && !it.uri && it.blob && navigator.canShare) {
-          const sv = mk('button', 'st-mini', 'Save');
-          sv.onclick = () => saveByShare(it);
-          row.append(sv);
-        }
-      }
-      if (it.state === 'notsaved' && it.blob) {
-        const again = mk('button', 'st-mini', 'Retry');
-        again.title = it.err || '';
-        again.onclick = () => mediaSaveAgain(it);
-        row.append(again);
-      }
-      if (it.state === 'sending' || it.state === 'receiving') {
-        const bar = mk('i', 'st-prog');
-        bar.style.width = pct + '%';
-        row.append(bar);
-      }
-      box.append(row);
-    }
-  });
+  found.forEach(it => { const row = chatRow(it); if (row) box.append(row); });
   if (!stg.chat.length) box.append(mk('p', 'st-empty', 'Write to everyone below, or Share a photo, video, voice note or your location.'));
   else if (!shown.length) box.append(mk('p', 'st-empty', 'Nothing of that kind yet.'));
   if (atEnd || stg.chat.length < 4) box.scrollTop = box.scrollHeight;
@@ -1073,32 +1082,64 @@ function openMedia(it) {
 function saveByShare(it) {
   try { navigator.share({ files: [new File([it.blob], it.name, { type: it.mime })] }).catch(() => {}); } catch (e) { openMedia(it); }
 }
-/* Typing a chat message (0.94 / 0.41): the console and the bar step aside so
-   the box and the messages stay in view; when the keyboard covers the page
+/* Typing a chat message: the bars stay as they are (owner, 28 December), the
+   messages between them give the room; when the keyboard covers the page
    instead of shrinking it, the page leaves room for it (--kb). */
+var kbLeast = { w: 0, h: 0 };
 function chatKb() {
   const vv = window.visualViewport;
-  const kb = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
+  const zoomed = vv && vv.scale > 1.02;
+  /* From the screen's own bottom edge: an iPhone changes innerHeight as its
+     keyboard comes, the page keeps its height. */
+  const end = ui.views.live.getBoundingClientRect().bottom + scrollY;
+  /* An iPhone (iOS 26 on) stops counting its strip with the tick a second
+     after the keyboard is up, though it still covers the page: the least
+     height seen in one go of typing is the true one. No jump either. */
+  if (vv && !zoomed) {
+    const w = Math.round(vv.width);
+    if (kbLeast.w !== w || vv.height < kbLeast.h || vv.height > kbLeast.h + 160) kbLeast = { w, h: vv.height };
+  }
+  const kb = vv && !zoomed ? Math.max(0, Math.round(end - kbLeast.h)) : 0;
   document.body.style.setProperty('--kb', kb + 'px');
+  /* An iPhone slides the page up to show the box, and the top bar with it.
+     The box already has its room, so the page goes back where it was. */
+  if (vv && !zoomed && (vv.offsetTop > 1 || scrollY > 0)) scrollTo(0, 0);
 }
+/* The table games' text boxes get the same room (a guess, my own word). */
+const typeBox = t => (!t ? '' : t.id === 'chatIn' ? 'chat' : t.id === 'pulseIn' ? 'clips' : t.matches && t.matches('.tg-key, .tg-in') ? 'games' : '');
 document.addEventListener('focusin', e => {
-  if (!e.target || e.target.id !== 'chatIn') return;
+  const tab = typeBox(e.target);
+  if (!tab) return;
   document.body.classList.add('typing');
   stg.pinnedAt = Date.now();
-  stageShow('chat');
+  kbLeast = { w: 0, h: 0 };
+  if (tab !== 'games') stageShow(tab);
   chatKb();
 });
 document.addEventListener('focusout', e => {
-  if (!e.target || e.target.id !== 'chatIn') return;
+  if (!typeBox(e.target)) return;
   document.body.classList.remove('typing');
   document.body.style.removeProperty('--kb');
+  /* The page grows back a moment after the keyboard goes. */
+  barHold = Date.now() + 450;
+  setTimeout(() => { barSize(); callFit(); }, 480);
 });
-if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (document.body.classList.contains('typing')) chatKb(); });
-if ($('chatForm')) $('chatForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const s = cleanText($('chatIn').value).slice(0, 500);
-  if (!s) return;
-  if (!anyLinkOpen()) { toast('Not linked'); return; }
+/* A tap beside the box puts the keyboard away. It goes by where the finger
+   went down: the page can move under it as the keyboard comes. */
+let tapBeside = false;
+document.addEventListener('pointerdown', e => {
+  tapBeside = !!typeBox(document.activeElement) && !!e.target.closest('#viewLive .stage, #viewLive .people-box') && !e.target.closest('input, button, a, label, form, .tg-mask');
+}, true);
+document.addEventListener('click', () => { if (tapBeside && typeBox(document.activeElement)) document.activeElement.blur(); tapBeside = false; });
+if (window.visualViewport) ['resize', 'scroll'].forEach(n => window.visualViewport.addEventListener(n, () => { if (document.body.classList.contains('typing')) chatKb(); }));
+[['chatForm', 'chatIn'], ['pulseForm', 'pulseIn']].forEach(([form, box]) => {
+  if ($(form)) $(form).addEventListener('submit', e => { e.preventDefault(); if (chatSay($(box).value)) $(box).value = ''; });
+});
+/* Text to everyone; true when it went. */
+function chatSay(v) {
+  const s = cleanText(v).slice(0, 500);
+  if (!s) return false;
+  if (!anyLinkOpen()) { toast('Not linked'); return false; }
 //#wifi
   sendAll({ t: 'txt', s });
 //#cell
@@ -1109,9 +1150,9 @@ if ($('chatForm')) $('chatForm').addEventListener('submit', e => {
     if (sendAll({ t: 'txt', s, id: x.id, at: x.at })) dmMark(fh.key, [x.id], 'd');
   } else sendAll({ t: 'txt', s });
 //#both
-  $('chatIn').value = '';
   chatAdd({ type: 'text', me: true, who: 'You', s });
-});
+  return true;
+}
 function takeText(m, who) {
   const s = cleanText(m.s).slice(0, 500);
   if (!s) return;
@@ -1122,7 +1163,7 @@ function takeText(m, who) {
   chatAdd({ type: 'text', who, s });
   buzz(20);
   stageShow('chat', true);
-  if (stg.tab !== 'chat') toast('\u{1F4AC} ' + who + ': ' + clipText(s, 40), 3500);
+  if (stg.tab !== 'chat' && stg.tab !== 'clips') toast('\u{1F4AC} ' + who + ': ' + clipText(s, 40), 3500);
 }
 
 /* Sending: in pieces over the call (phone to phone, Wi-Fi or not), waiting
@@ -1182,13 +1223,13 @@ async function sendMedia(blob, name, dm) {
   const item = { type: 'media', me: true, who: 'You', kind, name, size: blob.size, got: 0, state: 'sending', url: URL.createObjectURL(blob), mime: blob.type };
   chatAdd(item);
   stg.pinnedAt = Date.now();
-  stageShow('chat');
+  if (!sosSend) stageShow('chat');
 //#cell
   /* In a friend call it is also in their thread. */
   const fhm = house && houseLoad();
   if (!dm && fhm && fhm.kind === 'friend') dm = dmMediaOut(fhm.key, blob, name, kind);
 //#both
-  sendAll({ t: 'fstart', id, name: String(name || kind).slice(0, 80), mime: blob.type, size: blob.size });
+  sendAll({ t: 'fstart', id, name: String(name || kind).slice(0, 80), mime: blob.type, size: blob.size, sos: sosSend || undefined });
   for (let off = 0, i = 0; off < blob.size; off += FT_CHUNK, i++) {
     if (!anyLinkOpen()) { item.state = 'failed'; renderChat(); return; }
     await drainLinks();
@@ -1260,7 +1301,7 @@ function takeFile(m, who) {
   if (m.t === 'fstart') {
     const mime = String(m.mime || ''), kind = mediaKind(mime);
     if (!kind || !m.id || stg.incoming[m.id]) return;
-    const item = { type: 'media', who, kind, name: cleanText(m.name).replace(/[\\/]/g, '_').slice(0, 80) || kind, size: Number(m.size) || 0, got: 0, state: 'receiving', mime };
+    const item = { type: 'media', who, kind, name: cleanText(m.name).replace(/[\\/]/g, '_').slice(0, 80) || kind, size: Number(m.size) || 0, got: 0, state: 'receiving', mime, sos: String(m.sos || '').slice(0, 16) };
     const inc = { item, parts: [], chain: Promise.resolve(), nid: null, failed: false };
     stg.incoming[m.id] = inc;
     /* Photos and videos save straight to the phone; a voice note stays in
@@ -1297,6 +1338,7 @@ function takeFile(m, who) {
       const blob = new Blob(inc.parts.map(b => Uint8Array.from(atob(b), c => c.charCodeAt(0))), { type: item.mime });
       item.blob = blob;
       item.url = URL.createObjectURL(blob);
+      if (item.sos && item.kind === 'photo') sosPhotoIn(item);
     }
 //#cell
     { const fhi = house && houseLoad(); if (fhi && fhi.kind === 'friend') item.dmId = dmMediaIn(fhi.key, item); }
@@ -1452,8 +1494,6 @@ function recDeckShow(on) {
   }
   if (d) d.hidden = !on;
   stage.classList.toggle('recording', !!on);
-  const tab = document.querySelector('.st-tab[data-tab="clips"]');
-  if (tab) tab.classList.toggle('rec-on', !!on);
   cancelAnimationFrame(recRaf);
   if (on) { recDeckPaint(); recRaf = requestAnimationFrame(recDeckFrame); }
 }
@@ -1500,7 +1540,7 @@ function recStop() {
     if (r.built) r.built.nodes.forEach(n => { try { if (n.stop) n.stop(); } catch (e) {} try { n.disconnect(); } catch (e) {} });
     if (ms < 500 || !r.chunks.length) { renderClips(); return; }
     const blob = new Blob(r.chunks, { type: (r.mr.mimeType || 'audio/webm').split(';')[0] });
-    stg.recs.unshift({ blob, url: URL.createObjectURL(blob), ms, voice: r.voice, n: (stg.recN = (stg.recN || 0) + 1) });
+    stg.recs.unshift({ blob, url: URL.createObjectURL(blob), ms, voice: r.voice, at: Date.now(), n: (stg.recN = (stg.recN || 0) + 1) });
     if (stg.recs.length > 8) { const old = stg.recs.pop(); URL.revokeObjectURL(old.url); }
     renderClips();
   };
@@ -1509,30 +1549,17 @@ function recStop() {
   if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', 'Record a voice note'); }
 }
 if ($('btnRec')) $('btnRec').onclick = () => recToggle();
-function recRows(box) {
+function recRow(r) {
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const mmss = ms => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
-  if (recSession) {
-    const row = mk('div', 'st-clip rec live');
-    row.append(mk('span', 'st-clip-ic rec-dot', ''), mk('b', null, (recSession.paused ? 'Paused ' : 'Recording ') + mmss(recElapsed(recSession))), mk('small', null, 'tap ⏺ to stop'));
-    box.append(row);
-  }
-  stg.recs.forEach(r => {
-    const row = mk('div', 'st-clip rec');
-    const play = mk('button', 'st-mini', '▶');
-    play.setAttribute('aria-label', 'Play recording ' + r.n);
-    play.onclick = () => { new Audio(r.url).play().catch(() => {}); };
-    const send = mk('button', 'st-mini', 'Send');
-    send.onclick = () => sendMedia(new File([r.blob], 'voice-note-' + r.n + '.' + (/mp4/.test(r.blob.type) ? 'm4a' : 'webm'), { type: r.blob.type }), 'voice note ' + r.n);
-    const keep = mk('button', 'st-mini', '\u{1F4BE}');
-    keep.setAttribute('aria-label', 'Save recording ' + r.n + ' on this phone');
-    keep.onclick = () => saveBlob(r.blob, 'recording-' + r.n + '.' + (/mp4/.test(r.blob.type) ? 'm4a' : 'webm'));
-    const del = mk('button', 'st-mini', '✕');
-    del.setAttribute('aria-label', 'Delete recording ' + r.n);
-    del.onclick = () => { stg.recs = stg.recs.filter(x => x !== r); URL.revokeObjectURL(r.url); renderClips(); };
-    const face = r.voice && r.voice !== 'off' ? ' ' + voiceInfo(r.voice).face : '';
-    row.append(mk('span', 'st-clip-ic', '\u{1F399}️'), mk('b', null, 'Recording ' + r.n + face + ' · ' + mmss(r.ms)), play, send, keep, del);
-    box.append(row);
-  });
+  const ext = /mp4/.test(r.blob.type) ? 'm4a' : 'webm', row = mk('div', 'st-clip rec');
+  const key = (t, label, fn) => { const b = mk('button', 'st-mini', t); b.setAttribute('aria-label', label); b.onclick = fn; return b; };
+  const face = r.voice && r.voice !== 'off' ? ' ' + voiceInfo(r.voice).face : '';
+  row.append(mk('b', null, 'Recording' + face + ' \u00b7 ' + mmss(r.ms)),
+    key('\u25B6', 'Play recording ' + r.n, () => { new Audio(r.url).play().catch(() => {}); }),
+    key('Send', 'Send recording ' + r.n, () => sendMedia(new File([r.blob], 'voice-note-' + r.n + '.' + ext, { type: r.blob.type }), 'voice note ' + r.n)),
+    key('\u{1F4BE}', 'Save recording ' + r.n + ' on this phone', () => saveBlob(r.blob, 'recording-' + r.n + '.' + ext)),
+    key('\u2715', 'Delete recording ' + r.n, () => { stg.recs = stg.recs.filter(x => x !== r); URL.revokeObjectURL(r.url); renderClips(); }));
+  return row;
 }
 

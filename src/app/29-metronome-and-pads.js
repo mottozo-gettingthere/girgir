@@ -258,7 +258,24 @@ function padStrike(pid, n, x, y, vel, art) {
   /* The hi-hat opens while it is held, and shuts when let go. */
   if (kind === 'drums' && art === 5) h.roll = setTimeout(() => { h.open = true; h.one(4, 7, 0.9 * vel); padHat(true); }, 260);
   const every = instRollMs(kind, n, art);
-  if (every) {
+  if (kind === 'clap' && n === 3) {
+    /* The crowd held: real applause, kept going until let go. */
+    h.roll = setTimeout(() => {
+      let i = 0;
+      const go = () => {
+        funPlay('clap');
+        if (anyLinkOpen()) sendAll({ t: 'fx', id: 'clap' });
+        loopRecEv({ k: 'f', id: 'clap' });
+      };
+      go();
+      h.roll = setInterval(() => {
+        if (++i * every > INST_HOLD_MAX * 1000) { padRelease(pid); return; }
+        if (i % 13 === 0) go();
+        padAgain(h);
+        padHit(h);
+      }, every);
+    }, 280);
+  } else if (every) {
     /* Held past a quick tap: a roll, softer strokes so it stays even. */
     h.roll = setTimeout(() => {
       let i = 0;
@@ -341,32 +358,4 @@ function pingRipple(cls) {
   setTimeout(() => r.remove(), 700);
 }
 
-/* The instruments for Ping, as a list (a tap on \u266b). The voices have
-   their own strip: hold the voice button. */
-function openVoices(on, focus) {
-  const sh = $('voiceSheet');
-  if (!sh) return;
-  sh.hidden = !on;
-  if (!on) return;
-  const pbox = $('pingChips');
-  if (pbox) {
-    pbox.innerHTML = '';
-    PING_KINDS.forEach(k => {
-      const b = document.createElement('button');
-      b.className = 'chip voice-chip';
-      b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', String(k.id === pingKind));
-      b.innerHTML = '<span class="chip-ic">' + k.face + '</span><b></b>';
-      b.querySelector('b').textContent = k.name;
-      b.onclick = () => {
-        setPingKind(k.id);
-        if (k.id !== 'ping') playInstrument(k.id, 2);
-        openVoices(false);
-      };
-      pbox.append(b);
-    });
-  }
-}
-if ($('btnVoiceClose')) $('btnVoiceClose').onclick = () => openVoices(false);
-if ($('voiceSheet')) $('voiceSheet').addEventListener('click', e => { if (e.target === $('voiceSheet')) openVoices(false); });
 

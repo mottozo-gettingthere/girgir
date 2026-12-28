@@ -4,14 +4,6 @@
   border: 1px solid var(--line); border-radius: 14px; background: var(--deep); padding: 6px;
 }
 .stage-tabs { display: flex; align-items: center; gap: 4px; }
-.st-tab {
-  position: relative; width: 40px; height: 32px; border-radius: 10px; padding: 0; cursor: pointer;
-  display: grid; place-items: center; background: transparent; color: var(--dim); border: 1px solid transparent;
-}
-.st-tab svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.st-tab svg .solid { fill: currentColor; stroke: none; }
-.st-tab[aria-selected="true"] { color: var(--rx); background: var(--panel-2); border-color: rgba(79, 182, 163, 0.4); }
-.st-dot { position: absolute; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--tx); }
 .st-share {
   margin-left: auto; height: 32px; padding: 0 12px 0 10px; border-radius: 999px; cursor: pointer;
   display: inline-flex; align-items: center; gap: 6px;
@@ -141,8 +133,6 @@
 .group-row.as-list .pp-stat { margin: 0; }
 .pp.mine { cursor: pointer; }
 .pp.nudged .pp-face { animation: nudge .6s ease; }
-.pp-bell { position: absolute; z-index: 4; top: -10px; left: 50%; font-size: var(--fs-18); animation: bell-up .9s ease-out forwards; pointer-events: none; }
-@keyframes bell-up { from { transform: translate(-50%, 0) scale(0.6); opacity: 0; } 20% { opacity: 1; transform: translate(-50%, -6px) scale(1.1); } to { transform: translate(-50%, -26px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #pingBtn.nudge, .pp.nudged .pp-face { animation: none; } }
 
 /* Your circle card: moods to pick. */

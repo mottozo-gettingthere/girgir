@@ -8,12 +8,12 @@
 #viewLive .group-row, #viewLive .group-row.as-list,
 #viewLive.morse-on .group-row, #viewLive.morse-on .group-row.as-list {
   flex-direction: row; flex-wrap: nowrap; align-items: flex-start; justify-content: flex-start;
-  overflow-x: auto; overflow-y: hidden; max-height: none; height: 78px;
-  gap: 0 8px; padding: 8px 12px 0;
+  overflow-x: auto; overflow-y: hidden; max-height: none; height: 82px;
+  gap: 0 8px; padding: 13px 12px 0;
 }
 #viewLive .group-row[data-size] .pp, #viewLive .group-row.as-list .pp,
 #viewLive.morse-on .group-row[data-size] .pp, #viewLive.morse-on .group-row.as-list .pp {
-  --sz: 46px; width: 62px; flex: none; flex-direction: column; gap: 6px; padding: 0; background: none;
+  --sz: 48px; width: 62px; flex: none; flex-direction: column; gap: 4px; padding: 0; background: none;
 }
 #viewLive .group-row .pp:first-child, #viewLive.morse-on .group-row .pp:first-child { margin-left: auto; margin-right: 0; }
 #viewLive .group-row .pp:last-child, #viewLive.morse-on .group-row .pp:last-child { margin-right: auto; }
@@ -33,9 +33,7 @@ body.typing #viewLive .linkline,
 body.typing #viewLive .replay-row,
 body.typing .callbar,
 body.typing .bar-mini { display: none !important; }
-body.typing #viewLive.view.live { padding-bottom: calc(8px + var(--kb, 0px)); }
-body.typing #viewLive .people-box, body.typing #viewLive .group-row { height: 60px; }
-body.typing #viewLive .group-row .pp { --sz: 34px; }
+body.typing #viewLive.view.live { padding-bottom: calc(12px + var(--kb, 0px)); }
 
 /* Landscape: circles, the link line and the console on the left; Pulse (or
    the Morse key and its message box) on the right. */
@@ -58,14 +56,6 @@ body.typing #viewLive .group-row .pp { --sz: 34px; }
 }
 
 /* The instrument button (0.94 / 0.41): bigger, shows the instrument. */
-#viewLive .ping-tools .kind-q {
-  width: 44px; height: 44px; left: -40px; top: -8px; padding: 0;
-  display: grid; place-items: center; font-size: var(--fs-22); line-height: 1;
-  background: var(--panel-2); border: 2px solid rgba(240, 168, 48, 0.6);
-}
-#viewLive .ping-tools .kind-q i { font-style: normal; }
-#viewLive .ping-tools .kind-q b { position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%); font-size: var(--fs-11); color: var(--tx); background: var(--bg); border-radius: 6px; padding: 0 3px; line-height: 1.2; }
-#viewLive .ping-tools .kind-q.on { border-color: var(--tx); box-shadow: 0 0 10px rgba(240, 168, 48, 0.35); }
 
 /* Voice strength slider (0.94 / 0.41): opened by pressing the ring. */
 .vr-pop {

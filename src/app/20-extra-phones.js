@@ -95,10 +95,13 @@ function extraBitrate(x) {
 //#both
 }
 
+/* All incoming sound off for a moment (a tone, half duplex, the speaker key); one muted
+   person is apart from that. */
+var incomingOff = false;
 function syncExtrasOutput() {
   extras.forEach(x => {
     if (!x.el) return;
-    x.el.muted = ui.remoteAudio.muted;
+    x.el.muted = incomingOff || gdVoiceOff(x);
     if (volumeWorks) x.el.volume = volume / 100;
     if (ui.outSel.value && typeof x.el.setSinkId === 'function' && !ui.outSel.hidden) {
       x.el.setSinkId(ui.outSel.value).catch(() => {});
@@ -191,6 +194,7 @@ function wireExtra(x) {
     x.lastHeard = Date.now();
     sendTo(x, { t: 'name', name: myName });
     loopShare(o => sendTo(x, o));
+    sosShare(o => sendTo(x, o));
     if (longRange) sendTo(x, { t: 'range', long: true });
     sendMicState();
   };
@@ -199,8 +203,11 @@ function wireExtra(x) {
   x.dc.onclose = () => { if (x.joined) dropExtra(x, 'left the channel'); };
   x.dc.onmessage = ev => {
     x.lastHeard = Date.now();
-    let m;
-    try { m = JSON.parse(ev.data); } catch (e) { return; }
+    gdIn(x, ev.data, m => extraMsg(x, m));
+  };
+}
+/* What another link says, once the guard lets it through. */
+function extraMsg(x, m) {
     const who = cleanList(m.from) || x.name || 'Someone';
     if (m.t === 'mic') {
       const was = x.live;
@@ -222,24 +229,36 @@ function wireExtra(x) {
     }
     else if (m.t === 'name') { x.name = cleanName(m.name); renderGroup(); sendRoster(); }
     else if (m.t === 'hb') sendTo(x, { t: 'hbr', ts: m.ts });
+    else if (m.t === 'away' || m.t === 'back') {
+      x.away = m.t === 'away';
+//#cell
+      /* Kept by person: the link itself may not outlive their absence. */
+      if (house && x.member) (house.gone = house.gone || {})[x.member] = x.away ? (m.z ? 2 : 1) : 0;
+//#both
+      renderGroup();
+    }
     else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); noteIn(m, who); songHeard(m.s); }
     else if (m.t === 'noteoff') noteOff(m);
     else if (m.t === 'nbend') noteBend(m);
     else if (MUS_TYPES.has(m.t)) musMsg(m, 'x' + x.id);
     else if (GAME_TYPES.has(m.t)) gameMsg(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, who);
+    else if (m.t === 'sos' || m.t === 'sosre') sosIn(m, who, 'x' + x.id);
     else if (m.t === 'loc') takeShared(m, who);
+    else if (m.t === 'trep') replyIn('x' + x.id, m);
     else if (m.t === 'txt') takeText(m, who);
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, who);
     else if (m.t === 'prof') takeProfile(m, 'x' + x.id);
+    else if (m.t === 'avwant' || m.t === 'avpic') avMsg(m);
 //#cell
     else if (m.t === 'sig') sigIn('x' + x.id, !!m.w, who);
 //#both
     else if ((m.t === 'frq' || m.t === 'fra' || m.t === 'frk' || m.t === 'grpgo') && typeof friendMsg === 'function') friendMsg(m, 'x' + x.id);
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
-      nudgeCircle('x' + x.id);
+      nudgeCircle('x' + x.id, false, lvl);
       receivePing(Math.max(0, Math.min(2, lvl)), who);
+      pulseEv(lvl >= 2 ? 'alarm' : 'ping', who);
       sendTo(x, { t: 'ack', id: m.id });
     }
     else if (m.t === 'ack') { /* the sender's circle shows it */ }
@@ -256,9 +275,9 @@ function wireExtra(x) {
       x.pc.setRemoteDescription({ type: 'answer', sdp: localOnly(m.sdp) }).catch(() => {});
       x.restarting = false;
     }
+    else if (GD_TYPES.has(m.t)) gdMsg(x, m);
     else showShared(m, who);
     if (RELAY_TYPES.has(m.t)) relay(x, m);
-  };
 }
 
 /* Morse words, breaks and clears look the same wherever they came from. */
@@ -267,6 +286,7 @@ function showShared(m, who) {
   if (m.t === 'mword') {
     const w = cleanWord(m.w);
     if (!w) return;
+    pulseEv('morse', who);
     stageShow('morse', true);
     /* The tones themselves announce it; the toast, for when the keyer is
        closed, waits until the word is whole so it does not give it away. */
@@ -404,9 +424,11 @@ function removeExtra(x) {
 
 function extraJoined(x) {
   x.joined = true;
+  gdVoiceSync();
+  setTimeout(() => padOutGo(x), 2500);
 //#cell
   /* Who this call has linked with, known at once (callTalk is up to 2 s late). */
-  if (house && x.member) (house.met = house.met || {})[x.member] = true;
+  if (house && x.member) { (house.met = house.met || {})[x.member] = true; if (house.gone) house.gone[x.member] = 0; }
 //#both
   x.lastHeard = Date.now();
   if (adding === x) finishAdd();

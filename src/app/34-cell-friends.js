@@ -69,12 +69,15 @@ async function friendToGroup(h) {
   if (v !== 'go' || !house) return;
   const key = b64u(crypto.getRandomValues(new Uint8Array(16)));
   const name = cleanHouseName((myName || 'Me') + ' & ' + who) || 'Group';
+  const promised = await gdPromise(name);
+  if (!house) return;
   sendAll({ t: 'grpgo', key, name, ft: friendTag() });
   setTimeout(() => {
     hangUp();
     const g = newHouseRecord(key, name);
     g.usedAt = Date.now();
     houseSave(g);
+    if (promised) gdBeAdmin(key).catch(() => {});
     updateHouseUi();
     houseStart().then(() => setTimeout(shareHouseInvite, 600));
   }, 300);

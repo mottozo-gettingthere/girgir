@@ -8,29 +8,32 @@
    voice or a pad's sound is sent once, then played there). The loop is
    shared: anyone can add, remove, pause or change it; the newest change
    wins (a counter `v`, then the phone id `by`). It ends with the call. */
+/* `off`: no key in Fun (owner, 28 December: replacements come later). Saved
+   tunes and older phones still play them, and `clap` is the held crowd. */
 const FUN_SOUNDS = [
   { id: 'horn', face: '📯', name: 'AIRHORN', c: '#ff6b6b' },
-  { id: 'rim', face: '🥁', name: 'BA-DUM-TSS', c: '#f2a93b' },
+  { id: 'rim', face: '🥁', name: 'BA-DUM-TSS', c: '#f2a93b', off: true },
   { id: 'sad', face: '🎺', name: 'SAD TROMBONE', c: '#b68cff' },
   { id: 'crick', face: '🦗', name: 'CRICKETS', c: '#9be15d' },
-  { id: 'scratch', face: '💿', name: 'SCRATCH', c: '#6aa8ff' },
-  { id: 'clap', face: '👏', name: 'APPLAUSE', c: '#ff8a4c' },
+  { id: 'scratch', face: '💿', name: 'SCRATCH', c: '#6aa8ff', off: true },
+  { id: 'clap', face: '👏', name: 'APPLAUSE', c: '#ff8a4c', off: true },
   { id: 'roll', face: '🪘', name: 'DRUMROLL', c: '#f2a93b' },
   { id: 'boing', face: '🌀', name: 'BOING', c: '#3ddcc4' },
-  { id: 'dun', face: '😱', name: 'DUN DUN DUN', c: '#ff5fa2' },
+  { id: 'dun', face: '😱', name: 'DUN DUN DUN', c: '#ff5fa2', off: true },
   { id: 'tada', face: '🎉', name: 'TA-DA', c: '#ffd166' },
   { id: 'wrong', face: '❌', name: 'WRONG', c: '#ff6b6b' },
   { id: 'ding', face: '🛎️', name: 'CORRECT', c: '#3ddcc4' },
   { id: 'boom', face: '💥', name: 'BOOM', c: '#ff8a4c' },
-  { id: 'whoosh', face: '💨', name: 'WHOOSH', c: '#6aa8ff' },
-  { id: 'cash', face: '💰', name: 'CHA-CHING', c: '#9be15d' },
-  { id: 'zap', face: '⚡', name: 'LASER', c: '#b68cff' }
+  { id: 'whoosh', face: '💨', name: 'WHOOSH', c: '#6aa8ff', off: true },
+  { id: 'cash', face: '💰', name: 'CHA-CHING', c: '#9be15d', off: true },
+  { id: 'zap', face: '⚡', name: 'LASER', c: '#b68cff' },
+  { id: 'quack', face: '🪿', name: 'QUACK', c: '#ffd166' }
 ];
 const MUS_PAD_ICONS = ['🎵', '🎤', '🔊', '🎶', '🎧', '📢', '🎙️', '💿'];
 const MUS_PAD_COLORS = ['#3ddcc4', '#f2a93b', '#b68cff', '#ff5fa2', '#6aa8ff', '#9be15d', '#ff8a4c', '#ffd166'];
 const MUS_INST_COLORS = { piano: '#f2a93b', guitar: '#ff8a4c', marimba: '#9be15d', trumpet: '#ffd166', drums: '#ff6b6b', clap: '#ff5fa2', cowbell: '#6aa8ff' };
-const LOOP_MAX = 4, LOOP_EV_MAX = 128, LOOP_ASK_MS = 5 * 60 * 1000, LOOP_SAVED_MAX = 30, MUS_PADS = 8, MUS_RATE = 22050, MUS_MAX_S = 10, MUS_CHUNK = 16000;
-const MUS_TYPES = new Set(['fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react', 'reactto']);
+const LOOP_MAX = 4, LOOP_EV_MAX = 128, LOOP_ASK_MS = 5 * 60 * 1000, LOOP_SAVED_MAX = 30, MUS_PADS = 8, MUS_RATE = 22050, MUS_MAX_S = 3, MUS_CHUNK = 16000;
+const MUS_TYPES = new Set(['fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react', 'reactto', 'padgift', 'padgot']);
 const LOOP_MIX_GAP = 4000, LOOP_SND_MAX = 64 * MUS_CHUNK, METRO_ASK_SAVER_MS = 2 * 60 * 1000, METRO_AWAY_MS = 2 * 60 * 1000;
 NOTE_COLORS.fx = '#ff8a4c';
 NOTE_COLORS.mine = '#3ddcc4';
@@ -84,6 +87,13 @@ const MUS_THEIRS_MAX = 12 * 1024 * 1024, LOOP_SAVED_BYTES = 25 * 1024 * 1024;
 /* What pops on a circle when its person keeps a sound (owner: a heart, a star,
    a clap, raised hands, a thumbs up, each with its own move). */
 const KEPT_POPS = [['\u2764\uFE0F', 'beat', '#ff6b9a'], ['\u2B50', 'spin', '#ffd25a'], ['\u{1F44F}', 'clap', '#ffb35a'], ['\u{1F64C}', 'raise', '#ffe07a'], ['\u{1F44D}', 'nod', '#4fd6c0']];
+/* All that can be sent to everyone: the five pops (their places in the list
+   travel, so they stay first), then the rest. [emoji, move, colour, name] */
+const REACTS = KEPT_POPS.map((p, i) => p.concat(['Love', 'Star', 'Clap', 'Cheer', 'Nice'][i])).concat([
+  ['\u270B', 'wave', '#ffd25a', 'Hand'], ['\u{1F602}', 'nod', '#ffd25a', 'Haha'], ['\u{1F62E}', 'beat', '#7aa5d8', 'Wow'], ['\u{1F622}', 'nod', '#6aa8ff', 'Sad'],
+  ['\u{1F525}', 'beat', '#ff8a4c', 'Fire'], ['\u{1F389}', 'spin', '#b68cff', 'Party'], ['\u{1F64F}', 'nod', '#9be15d', 'Thanks'], ['\u{1F44B}', 'wave', '#4fd6c0', 'Hello'],
+  ['\u{1F44E}', 'nod', '#8a97a3', 'No'], ['\u{1F914}', 'nod', '#f2a93b', 'Hmm']]);
+const REACT_ORDER = [5, 2, 4, 0, 6, 3, 7, 9, 10, 11, 8, 12, 13, 14, 1];
 const LOOP_TOUR_KEY = 'girgir-loop-tour';
 /* Sounds by hash: { b64 (8-bit mu-law at r Hz), r, own, buf } */
 const musSnd = new Map(), musParts = new Map(), musAsked = new Map(), musSent = new Map();
@@ -158,7 +168,24 @@ function funPlay(id, at) {
   const snare = (a, pk) => { const g = gn(0); env(g, a, 0.001, pk, 0.005, 0.15); chain(noise(a, 0.2), flt('highpass', 1400), g, out); const g2 = gn(0); env(g2, a, 0.002, pk * 0.5, 0.005, 0.08); chain(osc('triangle', 190, a, a + 0.12), g2, out); };
   const crash = (a, pk, len) => { const p = flt('peaking', 8000, 0.7); p.gain.value = 6; const g = gn(0); env(g, a, 0.003, pk, 0.02, len); chain(noise(a, len + 0.1), flt('highpass', 4500), p, g, out); };
   const bell = (a, f, pk) => [[1, 1, 1.2], [2.76, 0.4, 0.5], [5.4, 0.2, 0.25]].forEach(x => { const g = gn(0); env(g, a, 0.002, pk * x[1], 0.005, x[2]); chain(osc('sine', f * x[0], a, a + x[2] + 0.06), g, out); });
-  if (id === 'horn') {
+  if (id === 'quack') {
+    /* A buzzing reed through a mouth that opens and shuts: qu-A-ck, three
+       times, each a little lower and softer. */
+    [[0, 0.2, 1], [0.27, 0.15, 0.8], [0.48, 0.17, 0.62]].forEach(([d, len, pk], i) => {
+      const a = t + d, end = a + len, f = 300 - i * 18, o = osc('sawtooth', f * 0.82, a, end + 0.06), sh = musShaper(ctx, 4), g = gn(0), rough = gn(0.35), body = gn(1);
+      o.frequency.linearRampToValueAtTime(f * 1.12, a + 0.035); o.frequency.linearRampToValueAtTime(f * 0.78, end);
+      osc('square', 74, a, end + 0.06).connect(rough); rough.connect(body.gain);
+      chain(o, body, sh);
+      [[520, 1250, 760, 5, 1], [1150, 2050, 1500, 6, 0.75], [2700, 3100, 2800, 7, 0.4]].forEach(([f0, f1, f2, q, v]) => {
+        const b = flt('bandpass', f0, q);
+        b.frequency.setValueAtTime(f0, a); b.frequency.exponentialRampToValueAtTime(f1, a + 0.05); b.frequency.setValueAtTime(f1, a + len * 0.55); b.frequency.exponentialRampToValueAtTime(f2, end);
+        chain(sh, b, gn(v), g);
+      });
+      env(g, a, 0.014, pk * 1.1, Math.max(0.02, len - 0.055), 0.04);
+      g.connect(out);
+      const k = gn(0); env(k, end - 0.012, 0.002, pk * 0.16, 0.003, 0.022); chain(noise(end - 0.012, 0.04), flt('bandpass', 2300, 1.5), k, out);
+    });
+  } else if (id === 'horn') {
     [[0, 0.12], [0.17, 0.12], [0.34, 0.62]].forEach(x => {
       const a = t + x[0], len = x[1], sh = musShaper(ctx, 3), bp = flt('peaking', 1400, 1), g = gn(0);
       bp.gain.value = 9;
@@ -333,17 +360,22 @@ function musWant(h) {
   musAsked.set(h, Date.now());
   sendAll({ t: 'sndwant', h });
 }
-function musPush(h) {
+/* To everyone, or to the one person who asked (x). */
+async function musPush(h, x) {
   const e = musSnd.get(h);
   if (!e || !e.own || !e.b64 || !anyLinkOpen()) return;
-  if (Date.now() - (musSent.get(h) || 0) < 10000) return;
-  musSent.set(h, Date.now());
+  const sk = x ? h + '|' + x.id : h;
+  if (Date.now() - Math.max(musSent.get(sk) || 0, musSent.get(h) || 0) < 10000) return;
+  musSent.set(sk, Date.now());
   const n = Math.ceil(e.b64.length / MUS_CHUNK), pad = musPads.find(p => p && p.h === h);
+  const links = () => x ? [x.dc].filter(c => c && c.readyState === 'open') : openLinks();
   for (let i = 0; i < n; i++) {
     const o = { t: 'snd', h, r: e.r, n, i, d: e.b64.slice(i * MUS_CHUNK, (i + 1) * MUS_CHUNK) };
     /* A pad's sound carries its name and who made it: a friend can keep it. */
     if (i === 0 && pad) { o.nm = pad.name; o.by = String(myName || '').slice(0, 24); }
-    sendAll(o);
+    if (x) { if (!sendTo(x, o)) return; } else sendAll(o);
+    /* A long sound leaves in steps, so a ping or a word is not stuck behind it. */
+    if (i % 8 === 7 && links().some(c => c.bufferedAmount > 512 * 1024)) await drainLinks();
   }
   if (typeof glog === 'function') glog('music', 'sent a sound (' + Math.round(e.b64.length / 1024) + ' KB)');
 }
@@ -351,6 +383,7 @@ function musPush(h) {
 function musUsed() {
   const u = new Set();
   musPads.forEach(p => { if (p) u.add(p.h); });
+  padOut.forEach((o, h) => u.add(h));
   loopAll().forEach(l => { if (l.vh) u.add(l.vh); (l.ev || []).forEach(e => { if (e.s && e.s.k === 'm') u.add(e.s.h); }); });
   return u;
 }
@@ -393,16 +426,21 @@ function musMsg(m, cid) {
   if (m.t === 'fx') {
     if (!FUN_SOUNDS.some(f => f.id === m.id)) return;
     funPlay(m.id);
-    if (cid) noteGlow(cid, 'fx');
+    if (cid) { noteGlow(cid, 'fx'); bandGrow(cid, false, FUN_SOUNDS.find(f => f.id === m.id).face, NOTE_COLORS.fx); eqMark(circleName(cid)); }
   } else if (m.t === 'padhit') {
     const h = String(m.h || '');
     if (!/^[0-9a-f]{16}$/.test(h)) return;
     musPlaySnd(h);
-    if (cid) noteGlow(cid, 'mine');
+    if (cid) { noteGlow(cid, 'mine'); bandGrow(cid, false, '\u{1F3B5}', '#b68cff', 'beat', (musSnd.get(h) || {}).nm); eqMark(circleName(cid)); }
   } else if (m.t === 'sndwant') {
     const h = String(m.h || '');
-    const e = musSnd.get(h);
-    if (e && e.own) musPush(h);
+    if (!/^[0-9a-f]{16}$/.test(h)) return;
+    const x = gdInGroup() ? extras.find(e => 'x' + e.id === cid) : null;
+    padOutSound(h).then(ok => { if (ok) musPush(h, x); });
+  } else if (m.t === 'padgift') {
+    giftIn(m, cid);
+  } else if (m.t === 'padgot') {
+    padGot(m, cid);
   } else if (m.t === 'snd') {
     const h = String(m.h || ''), n = m.n | 0, i = m.i | 0, r = m.r | 0;
     if (!/^[0-9a-f]{16}$/.test(h) || musSnd.has(h) || n < 1 || n > 64 || i < 0 || i >= n || r < 8000 || r > 48000 || typeof m.d !== 'string' || m.d.length > MUS_CHUNK) return;
@@ -410,7 +448,7 @@ function musMsg(m, cid) {
     if (!p || p.n !== n) { p = { n, got: 0, d: new Array(n) }; musParts.set(h, p); }
     if (i === 0 && typeof m.nm === 'string' && m.nm.trim()) { p.nm = m.nm.trim().slice(0, 14); p.by = String(m.by || '').slice(0, 24); }
     if (p.d[i] === undefined) { p.d[i] = m.d; p.got++; }
-    if (p.got === n) { musParts.delete(h); musKeep(h, p.d.join(''), r, false, p.nm ? { nm: p.nm, by: p.by } : null); minePaint(); mineSheetPaint(); }
+    if (p.got === n) { musParts.delete(h); musKeep(h, p.d.join(''), r, false, p.nm ? { nm: p.nm, by: p.by } : null); giftArrived(h, p, r); }
     if (musParts.size > 6) musParts.delete(musParts.keys().next().value);
   } else if (m.t === 'sndkept') {
     const h = String(m.h || '');
@@ -424,11 +462,10 @@ function musMsg(m, cid) {
     }
   } else if (m.t === 'react' || m.t === 'reactto') {
     /* Someone's reaction (owner: global between modes): it pops on THEIR
-       circle; one for everyone also bursts over the band with their name. */
-    const r = Math.max(0, Math.min(KEPT_POPS.length - 1, m.r | 0));
-    reactShow(cid, false, r);
-    if (m.t === 'react') reactBand(r, String(m.by || '').trim().slice(0, 24));
-    else buzz(10);
+       circle; one for everyone grows out of it over the band. */
+    const r = Math.max(0, Math.min(REACTS.length - 1, m.r | 0));
+    if (m.t === 'react') { bandGrow(cid, false, REACTS[r][0], REACTS[r][2], REACTS[r][1]); eqMark(circleName(cid)); }
+    else { reactShow(cid, false, r); buzz(10); }
   } else if (m.t === 'loop') loopIn(m);
 }
 function musCallEnd() {
@@ -436,7 +473,7 @@ function musCallEnd() {
   loopStop(true);
   loopS = { v: 0, by: '', bpm: loopS.bpm, bars: loopS.bars, run: false, layers: [] };
   loopAt = 0;
-  musParts.clear(); musAsked.clear(); musSent.clear(); musRates.clear();
+  musParts.clear(); musAsked.clear(); musSent.clear(); musRates.clear(); giftWait.clear(); padSaid.clear(); padCallEnd();
   [...musSnd.keys()].forEach(k => { if (!musSnd.get(k).own) musSnd.delete(k); });
   musGc();
   loopPaint();
@@ -1002,11 +1039,12 @@ function musCapStop() {
 function musDb() {
   if (!musDbP) musDbP = new Promise((res, rej) => {
     if (!window.indexedDB) { rej(new Error('no storage')); return; }
-    const q = indexedDB.open('girgir-sounds', 2);
+    const q = indexedDB.open('girgir-sounds', 3);
     q.onupgradeneeded = () => {
       const db = q.result;
       if (!db.objectStoreNames.contains('pads')) db.createObjectStore('pads');
       if (!db.objectStoreNames.contains('loops')) db.createObjectStore('loops');
+      if (!db.objectStoreNames.contains('gifts')) db.createObjectStore('gifts');
     };
     q.onsuccess = () => res(q.result);
     q.onerror = () => rej(q.error);
@@ -1038,7 +1076,8 @@ function musDbLoad() {
     };
   }).catch(() => {});
 }
-/* Silence cut from both ends, at most 10 s, brought to a good level. */
+/* Silence cut from both ends, at most MUS_MAX_S (owner, 28 December: "short, like 3 seconds
+   max"; pads made before keep their length), brought to a good level. */
 function mineTrim(buf) {
   const sr = buf.sampleRate, chs = buf.numberOfChannels, n = buf.length, mono = new Float32Array(n);
   for (let c = 0; c < chs; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) mono[i] += d[i] / chs; }
@@ -1052,7 +1091,7 @@ function mineTrim(buf) {
   a = Math.max(0, a - Math.round(0.02 * sr)); z = Math.min(n, z + Math.round(0.15 * sr));
   let cut = false;
   if (z - a > MUS_MAX_S * sr) { z = a + MUS_MAX_S * sr; cut = true; }
-  const len = Math.max(1, z - a), out = new Float32Array(len), g = Math.min(4, Math.max(0.6, 0.85 / pk)), fd = Math.min(len, Math.round(0.01 * sr));
+  const len = Math.max(1, z - a), out = new Float32Array(len), g = Math.min(4, Math.max(0.6, 0.85 / pk)), fd = Math.min(len, Math.round((cut ? 0.12 : 0.01) * sr));
   for (let i = 0; i < len; i++) out[i] = Math.max(-1, Math.min(1, mono[a + i] * g));
   for (let i = 0; i < fd; i++) out[len - 1 - i] *= i / fd;
   return { mono: out, sr, cut };
@@ -1072,39 +1111,73 @@ function mineHit(i, el) {
   musPlaySnd(p.h);
   if (anyLinkOpen()) {
     if (!musSent.has(p.h)) musPush(p.h);
-    sendAll({ t: 'padhit', h: p.h });
+    if (gdMay('padhit')) sendAll({ t: 'padhit', h: p.h });
   }
   loopRecEv({ k: 'm', h: p.h });
   noteGlow('', 'mine', true);
+  bandGrow('', true, '\u{1F3B5}', MUS_PAD_COLORS[i], 'beat', p.name);
+  eqMark('');
   if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
 }
-/* Pad sounds a friend played in this call, not on a pad here yet. */
-function mineGifts() {
-  const out = [];
-  musSnd.forEach((e, h) => { if (!e.own && e.nm && !musPads.some(p => p && p.h === h)) out.push({ h, nm: e.nm, by: e.by || '' }); });
-  return out;
+/* Sounds friends shared or played on a pad, not on a pad here yet: the shared ones first,
+   then the newest. They stay after the call (28b-pad-share.js). */
+var musGifts = new Map(), mineForKey = false;
+/* A voice note becomes a pad: its first seconds, ready to play in any call. */
+async function soundToPad(blob, name) {
+  const i = musPads.findIndex(p => !p), ctx = audio();
+  if (i < 0) { toast('All 8 pads are full. Remove one in Music, Mine', 3000); return; }
+  if (!ctx || !blob) return;
+  try {
+    const ab = await blob.arrayBuffer();
+    const buf = await new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+    const tr = mineTrim(buf);
+    if (!tr) { toast('That one is silent', 2500); return; }
+    mineSet(i, tr, name);
+    funKeySet('m:' + musPads[i].h);
+    toast('\u{1F3B5} ' + name + ' is on your sound key and pad ' + (i + 1), 3500);
+  } catch (e) { toast('It will not play here', 2500); }
 }
-function mineKeepGift(h) {
-  const i = mineSlot, e = musSnd.get(h);
-  if (i < 0 || !e || !e.b64) return;
+function mineGifts() {
+  return [...musGifts].filter(([h]) => !musPads.some(p => p && p.h === h)).map(([h, e]) => ({ h, nm: e.nm, by: e.by, secs: e.secs, at: e.at, g: e.g }))
+    .sort((a, b) => b.g - a.g || b.at - a.at);
+}
+/* On this pad when it is empty, else on the first empty one. */
+async function mineKeepGift(h, slot) {
+  const g = musGifts.get(h);
+  let i = slot === undefined ? mineSlot : slot;
+  if (i < 0 || !g || !await giftSound(h)) return;
+  if (musPads[i]) {
+    const free = musPads.findIndex(p => !p);
+    if (free >= 0) i = free;
+    else if (!await askCard('All pads are full', 'Put ' + g.nm + ' in place of ' + musPads[i].name + '?', 'Replace', 'Keep mine')) return;
+  }
+  const e = musSnd.get(h);
+  if (!e || !e.b64) return;
   buzz(10);
   e.own = true;
-  const r = e.r || MUS_RATE, secs = Math.round(Math.floor(e.b64.length * 3 / 4) / r * 10) / 10;
-  musPads[i] = { h, name: e.nm || 'Sound', secs };
+  const r = e.r || MUS_RATE;
+  musPads[i] = { h, name: g.nm, secs: g.secs };
   const fin = circleKept('', true), t0 = Date.now(), pop = Math.floor(Math.random() * KEPT_POPS.length);
-  musDbPut(i, { h, name: musPads[i].name, b64: e.b64, r, secs }).then(ok => setTimeout(() => { if (fin) fin(ok, pop); }, Math.max(0, 900 - (Date.now() - t0))));
+  musDbPut(i, { h, name: g.nm, b64: e.b64, r, secs: g.secs }).then(ok => {
+    if (ok) giftDrop(h);
+    setTimeout(() => { if (fin) fin(ok, pop); }, Math.max(0, 900 - (Date.now() - t0)));
+  });
   /* The friend hears of it: their note, and the 💾 ❤️ on this circle everywhere. */
   if (anyLinkOpen()) sendAll({ t: 'sndkept', h, by: String(myName || '').slice(0, 24), r: pop });
+  musGc();
   minePaint();
   mineSheetPaint();
+  if (slot !== undefined) return true;
   musPlaySnd(h);
-  $('padSay').textContent = 'Kept ' + (e.by ? e.by + '\u2019s ' : '') + musPads[i].name + ' on this pad.';
+  $('padSay').textContent = 'Kept ' + (g.by ? g.by + '\u2019s ' : '') + g.nm + ' on ' + (i === mineSlot ? 'this pad.' : 'pad ' + (i + 1) + '.');
 }
 function funHit(id, el) {
   funPlay(id);
-  if (anyLinkOpen()) sendAll({ t: 'fx', id });
+  if (anyLinkOpen() && gdMay('fx')) sendAll({ t: 'fx', id });
   loopRecEv({ k: 'f', id });
   noteGlow('', 'fx', true);
+  bandGrow('', true, FUN_SOUNDS.find(f => f.id === id).face, NOTE_COLORS.fx);
+  eqMark('');
   if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
 }
 
@@ -1258,6 +1331,7 @@ function loopMoreOpen() {
   if (holdPanel && holdPanel.classList.contains('lp-morecard')) { holdPickClose(); return; }
   const w = loopPanel('lp-morecard', 'How the tune goes');
   if (!w) return;
+  w.keepFor = '.lp-more'; /* its own key closes it: closed on the touch, the click opened it again */
   metroTaps = [];
   const to = v => Math.round(50 + v * 1.3), from = b => Math.max(0, Math.min(100, Math.round((b - 50) / 1.3)));
   const sp = musEl('div', 'lp-speed'), a = musEl('span', '', '\u{1F422}'), z = musEl('span', '', '\u{1F407}');
@@ -1499,7 +1573,7 @@ function circleKept(id, me) {
   k.t = setTimeout(gone, 8000);
   return (ok, r) => {
     if (!k.isConnected) return;
-    const p = KEPT_POPS[Math.max(0, Math.min(KEPT_POPS.length - 1, r | 0))];
+    const p = REACTS[Math.max(0, Math.min(REACTS.length - 1, r | 0))];
     k.classList.add('done');
     k.dataset.pop = ok === false ? 'fail' : p[1];
     k.style.setProperty('--kc', ok === false ? '#ffb35a' : p[2]);
@@ -1519,10 +1593,9 @@ function circleKept(id, me) {
    mode (the circles and the band are on every call screen, on both pages).
    Hold someone's circle: a strip of five; slide, let go. Only the two of you
    see it, on each other's circle. Hold the group's name (the tab on the band):
-   the same strip for everyone; it pops on your circle and bursts over the band
-   with your name on every phone. */
-const REACT_NAMES = ['Love', 'Star', 'Clap', 'Cheer', 'Nice'];
-function reactItems() { return KEPT_POPS.map((p, i) => ({ id: String(i), face: p[0], name: REACT_NAMES[i] })); }
+   the picker for everyone, like Pulse's key; it grows out of your avatar over the
+   band on every phone (bandGrow). */
+function reactItems(all) { return (all ? REACT_ORDER : [0, 1, 2, 3, 4]).map(i => ({ id: String(i), face: REACTS[i][0], name: REACTS[i][3] })); }
 /* The pop on a circle ('me' = your own). */
 function reactShow(cid, me, r) {
   const f = circleKept(cid, me);
@@ -1533,20 +1606,34 @@ function reactLive(d, key) {
   const k = keptLive.get(key);
   if (k && !k.isConnected) d.append(k);
 }
-/* A big one over the band: the whole channel reacts. */
-function reactBand(r, who) {
+/* What someone sends everyone grows out of their avatar, and stays inside the band
+   (owner, 28 December). Placed over the row, so a redrawn circle cannot cut it. */
+function circleName(id) { return ((circlePeople() || []).find(p => p.id === id) || {}).name || peerName; }
+function bandGrow(cid, me, face, color, pop, name) {
   const box = document.querySelector('#viewLive .people-box');
-  if (!box) return;
-  const p = KEPT_POPS[r];
-  box.querySelectorAll('.band-react').forEach(x => x.remove());
-  const e = musEl('div', 'band-react');
-  e.dataset.pop = p[1];
-  e.style.setProperty('--kc', p[2]);
-  e.setAttribute('aria-hidden', 'true');
-  e.append(musEl('i', '', p[0]));
-  if (who) e.append(musEl('small', '', who));
-  box.append(e);
-  setTimeout(() => e.remove(), 1900);
+  let d = box && (me ? box.querySelector('.pp.me') : box.querySelector('.pp[data-id="' + cid + '"]'));
+  if (d && !d.offsetParent) d = box.querySelector('.pp-more');
+  const at = d && (d.querySelector('.pp-face, .pm-face') || d), w = box && box.getBoundingClientRect(), r = at && at.getBoundingClientRect();
+  if (!r || !w.width || !r.width) return;
+  let fx = box.querySelector('.band-fx');
+  if (!fx) { fx = musEl('div', 'band-fx'); fx.setAttribute('aria-hidden', 'true'); box.append(fx); }
+  const key = me ? 'me' : String(cid);
+  [...fx.children].forEach(x => { if (x.dataset.who === key) x.remove(); });
+  const e = musEl('div', 'bf');
+  e.dataset.who = key;
+  e.dataset.pop = pop || 'beat';
+  e.style.setProperty('--kc', color || '#4fd6c0');
+  e.style.left = (r.left + r.width / 2 - w.left) / w.width * 100 + '%';
+  e.style.top = (r.top + r.height / 2 - w.top) / w.height * 100 + '%';
+  e.append(musEl('i'));
+  const put = n => { if (face[0] === '<') n.innerHTML = face; else n.textContent = face; return n; };   // our own drawing, or an emoji
+  [-1, 1, -2, 2].forEach(n => { const s = put(musEl('s')); s.style.setProperty('--n', n); e.append(s); });
+  const b = musEl('b');
+  b.append(put(musEl('span')));
+  e.append(b);
+  if (name) e.append(musEl('small', '', name));
+  fx.append(e);
+  setTimeout(() => e.remove(), 2300);
 }
 /* One person: straight to them (never relayed). */
 function reactTo(id, obj) {
@@ -1555,15 +1642,15 @@ function reactTo(id, obj) {
   return x ? sendTo(x, obj) : false;
 }
 function reactSend(to, r) {
-  r = Math.max(0, Math.min(KEPT_POPS.length - 1, r | 0));
+  r = Math.max(0, Math.min(REACTS.length - 1, r | 0));
   const now = Date.now();
-  if (now - reactAt < 220) return;
+  if (now - reactAt < 220 || !gdMay('react')) return;
   reactAt = now;
   const by = String(myName || '').slice(0, 24);
   if (to === '*') {
     if (anyLinkOpen()) sendAll({ t: 'react', r, by });
-    reactShow('', true, r);
-    reactBand(r, '');
+    bandGrow('', true, REACTS[r][0], REACTS[r][2], REACTS[r][1]);
+    eqMark('');
   } else if (reactTo(to, { t: 'reactto', r, by })) reactShow(to, false, r);
   else { toast('Could not reach them just now'); return; }
   buzz(12);
@@ -1576,10 +1663,10 @@ function reactBindCircle(d, p) {
     title: 'TO ' + String(p.name || 'THEM').toUpperCase().slice(0, 14),
     plain: true,
     skip: '.pp-x, .pp-rp, .pp-edit',
-    items: reactItems,
+    items: () => [{ id: 'ping', face: '\u{1F514}', name: 'Ping' }].concat(reactItems()),
     current: () => '',
     tap: () => {},
-    pick: id => reactSend(p.id, Number(id))
+    pick: id => id === 'ping' ? pingOne(p.id) : reactSend(p.id, Number(id))
   });
 }
 /* Hold the group's name: one for everyone. */
@@ -1591,7 +1678,7 @@ function reactInit() {
     label: 'React to everyone',
     title: 'TO EVERYONE',
     plain: true,
-    items: reactItems,
+    items: () => reactItems(true),
     current: () => '',
     tap: () => {},
     pick: id => reactSend('*', Number(id))
@@ -1624,6 +1711,7 @@ function loopTourOffer(retry) {
   const card = $('loopCard');
   retry = typeof retry === 'number' ? retry : 0;
   if (!card || !card.offsetParent || prefGet(LOOP_TOUR_KEY, '') || tourBox) return;
+  if (songRun) return;   // never over a song; the next time Music opens
   if (timedNow || loopRec || holdPanel || (ui.pop && !ui.pop.hidden)) {
     if (retry < 3) setTimeout(() => loopTourOffer(retry + 1), 4000);
     return;
@@ -1632,8 +1720,17 @@ function loopTourOffer(retry) {
   timedCard('Make a tune together?', 'A short tour shows how.',
     [{ label: '👀 Show me', value: 'yes', primary: true }, { label: 'Not now', value: 'no' }], 9000, 'no', true)
     .then(v => { if (v === 'yes') loopTour(); });
+  tourAsk = timedNow;
+}
+/* Left Music: the offer goes with it, and comes again next time. */
+var tourAsk = null;
+function loopTourGone() {
+  const a = tourAsk;
+  tourAsk = null;
+  if (a && timedNow === a) { prefSet(LOOP_TOUR_KEY, ''); a.done('later'); }
 }
 function minePaint() {
+  if (typeof paintFunKey === 'function' && funKey) paintFunKey();
   const box = $('musMine');
   if (!box) return;
   const gifts = mineGifts();
@@ -1642,7 +1739,7 @@ function minePaint() {
     gl.hidden = !gifts.length;
     const mx = box.querySelector('.mine-mix');
     if (mx) mx.hidden = !!gifts.length;
-    if (gifts.length) gl.querySelector('span:last-child').textContent = (gifts[0].by || 'A friend') + ' shared ' + gifts[0].nm + (gifts.length > 1 ? ' and ' + (gifts.length - 1) + ' more' : '') + ': tap a pad to keep it';
+    if (gifts.length) gl.querySelector('span:last-child').textContent = (gifts[0].by || 'A friend') + ' shared ' + gifts[0].nm + (gifts.length > 1 ? ' and ' + (gifts.length - 1) + ' more' : '') + ': tap to keep it';
   }
   box.querySelectorAll('.mine-pad').forEach((b, i) => {
     const p = musPads[i], c = MUS_PAD_COLORS[i];
@@ -1661,8 +1758,10 @@ function mineSheetOpen(i) {
   if (!sh) return;
   if (i < 0) { if (mineRec) mineRecStop(); sh.hidden = true; mineSlot = -1; return; }
   mineSlot = i;
+  mineForKey = false;
   sh.dataset.at = String(Date.now());
   sh.hidden = false;
+  padShareOpen(false);
   $('padSay').textContent = '';
   mineSheetPaint();
 }
@@ -1676,6 +1775,7 @@ function mineSheetPaint() {
   $('padTitle').textContent = p ? p.name : 'Pad ' + (i + 1);
   $('padSub').textContent = p ? p.secs.toFixed(1) + ' s · tap the pad to play' : 'Empty: add a sound';
   $('padHas').hidden = !p;
+  if (!p && padSharing) padShareOpen(false);
   const gifts = mineGifts(), gb = $('padGifts');
   gb.hidden = !gifts.length;
   const sig = gifts.map(g => g.h).join(',');
@@ -1684,16 +1784,19 @@ function mineSheetPaint() {
     const list = $('padGiftList');
     list.textContent = '';
     gifts.forEach(g => {
-      const b = musEl('button', 'pad-gift', '🎁 ' + g.nm + (g.by ? ' · ' + g.by : ''));
-      b.type = 'button';
-      b.setAttribute('aria-label', 'Keep ' + g.nm + (g.by ? ' from ' + g.by : '') + ' on this pad');
-      b.onclick = () => mineKeepGift(g.h);
+      const b = musEl('div', 'pad-gift'), mk = (txt, label, cls, go) => { const k = musEl('button', cls, txt); k.type = 'button'; k.setAttribute('aria-label', label); k.onclick = go; b.append(k); };
+      mk('▶', 'Listen to ' + g.nm, 'pg-play', () => giftSound(g.h).then(ok => { if (ok) musPlaySnd(g.h); }));
+      const t = musEl('span', 'pg-t');
+      t.append(musEl('b', '', g.nm), musEl('small', '', (g.by ? g.by + ' · ' : '') + g.secs.toFixed(1) + ' s'));
+      b.append(t);
+      mk('Keep', 'Keep ' + g.nm + (g.by ? ' from ' + g.by : ''), 'pg-keep', () => mineKeepGift(g.h));
+      mk('×', 'Throw ' + g.nm + ' away', 'pg-x', () => giftDrop(g.h));
       list.append(b);
     });
   }
   const rb = $('padRec');
   rb.classList.toggle('on', !!mineRec);
-  $('padRecTxt').textContent = mineRec ? '● Recording… ' + mineRec.secs.toFixed(1) + ' s' : '🎙️ Hold to record';
+  $('padRecTxt').textContent = mineRec ? '● Recording… ' + mineRec.secs.toFixed(1) + ' of ' + MUS_MAX_S + ' s' : '🎙️ Hold to record';
   $('padLvl').style.width = mineRec ? Math.min(100, Math.round(mineRec.lvl * 140)) + '%' : '0';
 }
 async function mineRecDown(e) {
@@ -1716,6 +1819,7 @@ async function mineRecDown(e) {
     if (!mineRec || !musMic) return;
     mineRec.secs = ctx.currentTime - mineRec.at;
     mineRec.lvl = musMic.lvl;
+    holdSay(btn, '\u{1F399}\uFE0F', 'Recording ' + mineRec.secs.toFixed(1) + ' s', 'sos');
     if (mineRec.secs >= MUS_MAX_S) { mineRecStop(); return; }
     mineSheetPaint();
   }, 100);
@@ -1731,6 +1835,7 @@ function mineRecStop() {
   const r = mineRec;
   if (!r) return;
   mineRec = null;
+  holdSayOff();
   clearInterval(r.tick);
   musCapStop();
   musHush(false);
@@ -1744,7 +1849,8 @@ function mineRecStop() {
   const tr = mineTrim(buf);
   if (!tr) { $('padSay').textContent = 'Nothing heard. Try again closer to the mic.'; return; }
   mineSet(mineSlot, tr, 'Take ' + (++mineTakes));
-  $('padSay').textContent = 'Saved. Tap the pad to play it.';
+  if (mineForKey) { funKeySet('m:' + musPads[mineSlot].h); $('padSay').textContent = 'Saved, and on your sound key.'; }
+  else $('padSay').textContent = 'Saved. Tap the pad to play it.';
 }
 async function minePickFile(e) {
   const inp = e && e.target, f = inp && inp.files && inp.files[0], i = mineSlot;
@@ -1763,7 +1869,7 @@ async function minePickFile(e) {
   if (!tr) { $('padSay').textContent = 'That file is silent.'; return; }
   const name = (f.name || 'Sound').replace(/\.[^.]+$/, '').slice(0, 14) || 'Sound';
   mineSet(i, tr, name);
-  $('padSay').textContent = tr.cut ? 'Kept the first 10 s of ' + name + '.' : 'Added ' + name + '.';
+  $('padSay').textContent = tr.cut ? 'Kept the first ' + MUS_MAX_S + ' s of ' + name + '.' : 'Added ' + name + '.';
 }
 function mineRemove() {
   const i = mineSlot, p = musPads[i];
@@ -1837,10 +1943,10 @@ function musInit() {
   cnt.hidden = true;
   cnt.setAttribute('aria-hidden', 'true');
   pane.append(cnt);
-  /* Fun: 16 sounds, a tap plays it for everyone. */
+  /* Fun: a tap plays it for everyone. */
   const fun = musEl('div', 'mus-fun mus-keep');
   fun.id = 'musFun';
-  FUN_SOUNDS.forEach(f => {
+  FUN_SOUNDS.filter(f => !f.off).forEach(f => {
     const b = musEl('button', 'fun-t');
     b.type = 'button';
     b.style.color = f.c;
@@ -1897,12 +2003,13 @@ function musInit() {
     '<button class="icon-btn" id="padClose" aria-label="Close">&times;</button></div>' +
     '<button type="button" class="pad-big rec" id="padRec"><span id="padRecTxt">🎙️ Hold to record</span><i class="pad-lvl" id="padLvl"></i></button>' +
     '<label class="pad-big"><span aria-hidden="true">📁</span>Pick a file<input type="file" id="padFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" aria-label="Pick a sound file"></label>' +
-    '<div class="pad-row" id="padHas" hidden><button type="button" id="padPlay">▶ Play</button><button type="button" class="del" id="padDel">🗑 Remove</button></div>' +
-    '<div class="pad-gifts" id="padGifts" hidden><b>🎁 Keep a sound from this call</b><div class="pad-gl" id="padGiftList"></div></div>' +
+    '<div class="pad-row" id="padHas" hidden><button type="button" id="padPlay">▶ Play</button><button type="button" id="padShareBtn" aria-expanded="false">📤 Share</button><button type="button" class="del" id="padDel">🗑 Remove</button></div>' +
+    '<div class="pad-share" id="padShare" hidden></div>' +
+    '<div class="pad-gifts" id="padGifts" hidden><b>🎁 From your friends</b><div class="pad-gl" id="padGiftList"></div></div>' +
     '<p class="pad-say" id="padSay" aria-live="polite"></p>' +
-    '<ul class="icon-list pad-tips"><li><span class="ic" aria-hidden="true">⏱️</span><span>Up to 10 s · silence at the ends is cut</span></li>' +
+    '<ul class="icon-list pad-tips"><li><span class="ic" aria-hidden="true">⏱️</span><span>Up to ' + MUS_MAX_S + ' s · silence at the ends is cut</span></li>' +
     '<li><span class="ic" aria-hidden="true">🎛️</span><span>Mixer: plug it in by USB-C, then hold Record</span></li>' +
-    '<li><span class="ic" aria-hidden="true">📤</span><span>Sent once to the call; friends can keep it</span></li></ul></div>';
+    '<li><span class="ic" aria-hidden="true">📤</span><span>Share it any time; it can wait for your next call</span></li></ul></div>';
   document.body.append(sh);
   sh.addEventListener('click', e => { if (e.target === sh && Date.now() - Number(sh.dataset.at || 0) > 450) mineSheetOpen(-1); });
   $('padClose').onclick = () => mineSheetOpen(-1);
@@ -1914,11 +2021,14 @@ function musInit() {
   $('padFile').addEventListener('change', minePickFile);
   $('padPlay').onclick = () => { if (mineSlot >= 0) mineHit(mineSlot); };
   $('padDel').onclick = mineRemove;
+  $('padShareBtn').onclick = () => padShareOpen(!padSharing);
+  mine.querySelector('.mine-gift').onclick = () => mineSheetOpen(Math.max(0, musPads.findIndex(p => !p)));
   for (let i = 0; i < MUS_PADS; i++) musPads[i] = musPads[i] || null;
   musTabSet(musTab);
   loopPaint();
   minePaint();
   musDbLoad();
+  musGiftLoad();
   loopSavedLoad();
 }
 setTimeout(musInit, 0);

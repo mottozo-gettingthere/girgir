@@ -7,9 +7,11 @@
 var holdPanel = null;
 function holdPickClose() {
   if (!holdPanel) return false;
-  const mix = holdPanel.classList.contains('lp-mixcard');
+  const mix = holdPanel.classList.contains('lp-mixcard'), after = holdPanel.closed;
   holdPanel.remove();
   holdPanel = null;
+  holdSayOff();
+  if (after) after();
   if (mix) loopPaint();
   return true;
 }
@@ -77,7 +79,10 @@ function holdPick(btn, opts) {
       c.classList.toggle('hot', inside);
       if (inside) best = c;
     });
-    if (best !== hot) { hot = best; if (hot) buzz(5); }
+    if (best !== hot) {
+      hot = best;
+      if (hot) { buzz(5); holdSay(btn, hot.querySelector('i').innerHTML, hot.querySelector('b').textContent, '', holdPanel); } else holdSayOff();
+    }
   };
   btn.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
@@ -107,13 +112,14 @@ function holdPick(btn, opts) {
       over(e);
       const id = hot && hot.dataset.id;
       if (id) { holdPickClose(); opts.pick(id); }
+      holdSayOff();
       /* Let go without a choice: the strip stays for a tap. */
-    } else if (!opened) opts.tap();
+    } else if (!opened) opts.tap(open);
   });
-  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(timer); btn.classList.remove('hold-charging'); });
+  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(timer); btn.classList.remove('hold-charging'); holdSayOff(); });
   btn.addEventListener('contextmenu', e => e.preventDefault());
   /* A keyboard or screen reader "click" has no pointer: the tap. */
-  btn.addEventListener('click', e => { if (e.detail === 0) opts.tap(); });
+  btn.addEventListener('click', e => { if (e.detail === 0) opts.tap(open); });
 }
 document.addEventListener('pointerdown', e => {
   /* A panel may name what else it listens to (keepFor): the loop lanes pick
@@ -128,13 +134,63 @@ holdPick(ui.voice, {
   tap: cycleVoice,
   pick: id => setVoice(id)
 });
-holdPick($('btnPingKinds'), {
-  label: 'Ping instruments',
-  items: () => PING_KINDS.map(k => ({ id: k.id, face: k.face, name: k.name })),
-  current: () => pingKind,
-  tap: () => openVoices(true, 'ping'),
-  pick: id => { setPingKind(id); if (id !== 'ping') playInstrument(id, 2); }
+/* Two keys that everyone sees and hears (owner, 28 December: "interaction
+   buttons, one visual and one sounds that can be picked from music, even recorded
+   under Mine"). A tap sends the one on the key; holding opens the picker. What
+   is sent grows out of the avatar that sent it, in the band (bandGrow). */
+var funKey = prefGet('girgir-fun-key', 'horn'), reactKey = prefGet('girgir-react-key', '\u270B');
+/* A fun sound by its id, one of the Mine pads as 'm:' and its sound's hash. */
+function soundList() {
+  /* People's own recordings first (owner, 28 December: "these should be handy"). */
+  return musPads.map((p, i) => p && { id: 'm:' + p.h, face: '<span class="pd" style="--c:' + MUS_PAD_COLORS[i] + '">\u266A</span>', name: p.name, pad: i }).filter(Boolean)
+    .concat(FUN_SOUNDS.filter(f => !f.off).map(f => ({ id: f.id, face: f.face, name: f.name.toLowerCase() })));
+}
+const soundNow = () => { const l = soundList(); return l.find(f => f.id === funKey) || l.find(f => f.pad === undefined); };
+const reactNow = () => Math.max(0, REACTS.findIndex(r => r[0] === reactKey));
+function soundHit(s) { const b = $('btnFunKey'); if (s.pad !== undefined) mineHit(s.pad, b); else funHit(s.id, b); buzz(12); }
+function funKeySet(id) { funKey = id; prefSet('girgir-fun-key', id); paintFunKey(); }
+function paintFunKey() {
+  const b = $('btnFunKey'), e = $('btnReact');
+  if (!b || !e) return;
+  const f = soundNow(), r = REACTS[reactNow()];
+  b.querySelector('i').innerHTML = f.face;
+  b.querySelector('small').textContent = f.name;
+  b.setAttribute('aria-label', 'Sound: ' + f.name + '. Tap: everyone hears it. Hold to pick another');
+  e.querySelector('i').textContent = r[0];
+  e.querySelector('small').textContent = r[3].toLowerCase();
+  e.setAttribute('aria-label', 'Reaction: ' + r[3].toLowerCase() + '. Tap: everyone sees it. Hold to pick another');
+}
+holdPick($('btnFunKey'), {
+  label: 'Sounds',
+  items: () => [{ id: 'go', face: '\u{1F399}\uFE0F', name: 'record' }]
+    .concat(mineGifts().slice(0, 4).map(g => ({ id: 'g:' + g.h, face: '\u{1F381}', name: g.nm })), soundList()),
+  current: () => soundNow().id,
+  tap: () => soundHit(soundNow()),
+  pick: id => {
+    const free = musPads.findIndex(p => !p);
+    /* Record one right here; it goes on this key. A sound a friend sent: the same. */
+    if (id === 'go' || id.startsWith('g:')) {
+      if (free < 0) { toast('All 8 pads are full. Remove one in Music, Mine', 3000); return; }
+      if (id === 'go') { mineSheetOpen(free); mineForKey = true; }
+      else mineKeepGift(id.slice(2), free).then(ok => { if (ok) { funKeySet('m:' + id.slice(2)); mineHit(free, $('btnFunKey')); } });
+      return;
+    }
+    funKey = id; prefSet('girgir-fun-key', id); paintFunKey(); soundHit(soundNow());
+  }
 });
+holdPick($('btnReact'), {
+  label: 'Reactions',
+  items: () => reactItems(true),
+  current: () => String(reactNow()),
+  tap: () => reactKeyHit(),
+  pick: id => { reactKey = REACTS[Number(id)][0]; prefSet('girgir-react-key', reactKey); paintFunKey(); reactKeyHit(); }
+});
+function reactKeyHit() {
+  const b = $('btnReact');
+  reactSend('*', reactNow());
+  b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+}
+setTimeout(paintFunKey, 0);
 
 /* ----- How strong the voice is: a ring around the voice button -----
    Drag along the ring (clockwise is stronger). Kept per voice on this
@@ -232,10 +288,12 @@ function makeVoiceRing() {
     if (!dragging || !pop) return;
     const w = pop.querySelector('input').getBoundingClientRect().width - 24;
     setK(k0 + (e.clientX - sx) / Math.max(1, w));
+    holdSay(hit, voiceInfo(voice).face, voiceStrengthWord(voiceAmt(voice)), '', pop);
   });
   const end = () => {
     if (!dragging) return;
     dragging = false;
+    holdSayOff();
     commit();
     armClose();
   };
@@ -317,7 +375,7 @@ var SET_TAB = 'you';
 /* Where each row lives. A row that is not named here goes to More, so a
    new switch can never vanish — it just lands in the last tab. */
 var SET_TABS = {
-  you: ['nameBox', 'nameNote', 'btnYourCircle', 'togShowCall'],
+  you: ['nameBox', 'nameNote', 'btnYourCircle', 'btnSosSet', 'togShowCall'],
 //#wifi
   sound: ['ringPref', 'tonePref', 'vibePref', 'prefNote', 'togHalf', 'togRoger'],
 //#cell
@@ -327,7 +385,7 @@ var SET_TABS = {
   data: ['togData', 'togRange', 'togSaver', 'togAwake', 'togReplay', 'togBg'],
   tools: ['togEar', 'togCarKeys', 'togFollow', 'togBarReel', 'togLefty', 'togFullCall',
     'togPadShake', 'togPadWords', 'togTouchStrength', 'togFeelKeys'],
-  more: ['togNativeVoice', 'togDmAway', 'btnDmExport', 'btnMove']
+  more: ['togNativeVoice', 'togDmAway', 'btnDmExport', 'btnMove', 'btnNews', 'btnRules']
 };
 function setTabOf(el) {
   for (const t in SET_TABS) if (SET_TABS[t].indexOf(el.id) >= 0) return t;
@@ -641,10 +699,42 @@ ui.togRoger.onclick = () => {
 
 /* Safety releases. */
 window.addEventListener('blur', releaseHold);
+/* ----- back in a call after another app (28 December, an iPhone) -----
+   iOS stops a Home Screen app a moment after it leaves the screen: its sound,
+   its microphone and its link. Nothing a web page does can prevent that, so
+   the others are told (z), and on coming back everything is started again at
+   once instead of waiting for each part to be found broken: the others'
+   sound, the engine, the microphone (micPolicy, on this same event) and the
+   way to the room, whose socket often looks open and is dead. */
+let awayFrom = 0;
+function sleepsAway() { return looksLikeIOS() && !window.GIRGIR_NATIVE; }
+function voiceEls() { return [ui.remoteAudio].concat(extras.map(x => x.el)).filter(e => e && e.srcObject); }
+function voicesPlay(again) {
+  voiceEls().forEach(e => {
+    if (again) { const s = e.srcObject; e.srcObject = null; e.srcObject = s; }
+    else if (!e.paused) return;
+    e.play().catch(() => {
+      /* The phone wants a finger first: the next touch does it. */
+      window.addEventListener('pointerdown', () => { audio(); voicesPlay(); }, { once: true, capture: true });
+    });
+  });
+}
+function soundBack(gone) {
+  if (!channelUp) return;
+  const long = gone > 3000;
+  audio();
+  voicesPlay(long && looksLikeIOS());
+//#cell
+  if (long && house) houseProbe();
+//#both
+  [700, 2500].forEach(ms => setTimeout(() => { if (channelUp && !document.hidden) { audio(); voicesPlay(); micPolicy(); } }, ms));
+  if (long) glog('screen', 'back after ' + Math.round(gone / 1000) + ' s: sound ' + voiceEls().map(e => (e.paused ? 'was stopped' : 'playing')).join(', ') + ', microphone ' + (micRawTrack ? micRawTrack.readyState + (micRawTrack.muted ? ' paused' : '') : 'closed'));
+}
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     releaseHold();
-    if (channelUp) sendAll({ t: 'away' });
+    awayFrom = Date.now();
+    if (channelUp) sendAll({ t: 'away', z: sleepsAway() ? 1 : 0 });
     /* Without "stay linked", switching to another app frees the microphone
        for it straight away - unless this phone is live in Open mode, which
        is meant to carry on from a pocket. */
@@ -653,6 +743,7 @@ document.addEventListener('visibilitychange', () => {
     requestWakeLock();
     if (channelUp) {
       sendAll({ t: 'back' });
+      soundBack(awayFrom ? Date.now() - awayFrom : 0);
       /* Back on screen: the rule makes it Ready again (micPolicy). */
     }
   }

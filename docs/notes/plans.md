@@ -370,7 +370,7 @@ website. The website may fall behind the app ("quality over features").
 ## Planned features
 
 **Planned features (owner, 30 November 2026; not built yet):**
-- **Group admin** (owner, 1 December): an admin per group who can remove
+- **Group admin** (first part built 28 December, see connections.md, The guard; private invites and who may speak are not) (owner, 1 December): an admin per group who can remove
   people, choose public or private invites (private: the admin lets each
   invited person in), set rules, silence everyone and choose who may
   speak. Needs: an admin id in the group record, signed admin notes (the

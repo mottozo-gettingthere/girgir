@@ -1,6 +1,6 @@
 /* ----- Each mode's own screen (owner, 2 December; step 4) -----
    Text: the search hides behind a magnifier and opens when pressed; while
-   typing, the bar is a slim strip above the keyboard (End · Done · TALK).
+   typing, the bar keeps its size and stands above the keyboard.
    Music: a pad of six notes (higher is higher) and the instruments.
    Effects: the voices and the strength of the chosen one. Games: the
    buzzer and the answers as one big square pad (CSS). */
@@ -92,7 +92,6 @@ var chatQuery = '';
     q.addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
     q.addEventListener('blur', () => { if (!q.value.trim()) setTimeout(() => { if (document.activeElement !== q) open(false); }, 150); });
   }
-  if ($('cdDone')) $('cdDone').onclick = () => { const i = $('chatIn'); if (i) i.blur(); };
   const pad = $('musicPad');
   if (pad) {
     /* Six zones, high to low, and a seventh (the crash) only the drums show. */
@@ -135,7 +134,7 @@ var chatQuery = '';
         if (over && over.closest('.tp-mute')) { tpMuteSet(!tpMute); return; }
         const z = zoneAt(p.x, p.y);
         if (!z) return;
-        if (pingKind === 'ping') { setPingKind('piano'); musicInsts(); }
+        if (pingKind === 'ping') { setPingKind(lastInst); musicInsts(); }
         p.z = z; p.bx = p.x; p.by = p.y;
         strike(z, { pointerId: p.id, clientX: p.x, clientY: p.y, vel: p.vel });
       },
@@ -218,47 +217,76 @@ function pedalSet(on) {
   if (!pianoPedal) { pedalLocked = false; pedalNotes.splice(0).forEach(noteEnd); }
   pianoPaint();
 }
-function pianoTuneOpen() {
-  if (holdPanel && holdPanel.classList.contains('mp-tune')) { holdPickClose(); return; }
+/* The settings of an instrument (owner, 28 December: "clunky music menus").
+   They take the place of the tune's card and the instruments, never of the
+   instrument itself: every pick is seen and heard at once, and the strings,
+   keys and chords still play with them open. `rows()` gives rows of parts,
+   each { k: label, set: [[action, word, on]...] } (one of a set), { k, tog }
+   (on or off) or { k, dn, v, up } (a step down or up; '' = no further). */
+function tuneCard(btn, cls, label, rows, hit) {
+  const mine = holdPanel && holdPanel.classList.contains('mp-tune');
   holdPickClose();
-  const row = $('pianoRow');
-  if (!row) return;
+  const pad = $('musicPad');
+  if (mine || !pad) return;
   const w = document.createElement('div');
-  w.className = 'mp-tune';
+  w.className = 'mp-tune ' + cls;
   w.setAttribute('role', 'dialog');
-  w.setAttribute('aria-label', 'Piano tuning');
-  const draw = () => {
-    const p = pianoTuneGet();
-    w.innerHTML = '<div class="mt-row"><i>KEY</i><button type="button" data-a="k-">\u25c0</button><b>' + NOTE_NAMES[p.key] + '</b><button type="button" data-a="k+">\u25b6</button></div>' +
-      '<div class="mt-row"><i>OCTAVE</i><button type="button" data-a="o-"' + (p.oct <= -1 ? ' disabled' : '') + '>\u25c0</button><b>' + (p.oct > 0 ? '+1' : p.oct < 0 ? '\u22121' : '0') + '</b><button type="button" data-a="o+"' + (p.oct >= 1 ? ' disabled' : '') + '>\u25b6</button></div>' +
-      '<div class="mt-row mt-scales"><i>SCALE</i>' + Object.keys(PIANO_SCALES).map(id => '<button type="button" class="mt-chip' + (id === p.scale ? ' on' : '') + '" data-a="s:' + id + '">' + PIANO_SCALES[id].name + '</button>').join('') + '</div>';
+  w.setAttribute('aria-label', label);
+  let shape = '';
+  const key = (a, word, more) => '<button type="button" data-a="' + a + '"' + (more || '') + '>' + word + '</button>';
+  const paint = () => {
+    const R = rows(), sh = JSON.stringify(R.map(r => r.map(p => p.set ? p.set.map(x => x[0]) : p.tog ? p.tog[0] : p.k)));
+    if (sh !== shape) {
+      shape = sh;
+      w.innerHTML = R.map(r => '<div class="mt-row">' + r.map(p =>
+        p.tog ? key(p.tog[0], p.tog[1], ' class="mt-tog"')
+          : '<div class="mt-part"><i>' + p.k + '</i><div class="mt-seg' + (p.set ? '' : ' step') + '" role="group" aria-label="' + p.k + '">' +
+            (p.set ? p.set.map(x => key(x[0], x[1])).join('') : key('dn', '\u25c0', ' aria-label="Down"') + '<b aria-live="polite"></b>' + key('up', '\u25b6', ' aria-label="Up"')) + '</div></div>').join('') + '</div>').join('');
+    }
+    const on = (b, y) => { b.classList.toggle('on', !!y); b.setAttribute('aria-pressed', String(!!y)); };
+    R.forEach((r, i) => r.forEach((p, j) => {
+      const el = w.children[i].children[j];
+      if (p.tog) on(el, p.tog[2]);
+      else if (p.set) p.set.forEach((x, n) => on(el.lastChild.children[n], x[2]));
+      else {
+        const [d, v, u] = el.lastChild.children;
+        v.textContent = p.v; d.dataset.a = p.dn; u.dataset.a = p.up; d.disabled = !p.dn; u.disabled = !p.up;
+      }
+    }));
   };
   w.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('button');
-    if (!b) return;
-    const a = b.dataset.a, p = pianoTuneGet();
+    if (!b || !b.dataset.a) return;
+    buzz(6);
+    hit(b.dataset.a);
+    paint();
+  });
+  paint();
+  pad.before(w);
+  btn.setAttribute('aria-expanded', 'true');
+  w.closed = () => btn.setAttribute('aria-expanded', 'false');
+  w.keepFor = '#musicPad, #guitarRow, #pianoRow';
+  holdPanel = w;
+}
+const scaleSet = cur => Object.keys(PIANO_SCALES).map(id => ['s:' + id, PIANO_SCALES[id].name, id === cur]);
+function pianoTuneOpen() {
+  tuneCard($('pianoTuneBtn'), 'pn', 'Piano tuning', () => {
+    const p = pianoTuneGet();
+    return [
+      [{ k: 'KEY', dn: 'k-', v: NOTE_NAMES[p.key], up: 'k+' }],
+      [{ k: 'OCTAVE', set: [['o:-1', 'Low', p.oct < 0], ['o:0', 'Middle', !p.oct], ['o:1', 'High', p.oct > 0]] }],
+      [{ k: 'SCALE', set: scaleSet(p.scale) }]
+    ];
+  }, a => {
+    const p = pianoTuneGet();
     if (a === 'k-') p.key = (p.key + 11) % 12;
     else if (a === 'k+') p.key = (p.key + 1) % 12;
-    else if (a === 'o-') p.oct = Math.max(-1, p.oct - 1);
-    else if (a === 'o+') p.oct = Math.min(1, p.oct + 1);
-    else if (a && a.startsWith('s:')) p.scale = a.slice(2);
+    else if (a.startsWith('o:')) p.oct = Number(a.slice(2));
+    else if (a.startsWith('s:')) p.scale = a.slice(2);
     prefSet('girgir-piano-tune', JSON.stringify(p));
-    draw(); pianoPaint();
-    if (typeof buzz === 'function') buzz(4);
+    pianoPaint();
     playInstrument('piano', 0, undefined, true, pianoSemi(0));
   });
-  draw();
-  row.parentNode.append(w);
-  holdPanel = w;
-  setTimeout(() => {
-    const off = e => {
-      if (holdPanel !== w) { document.removeEventListener('pointerdown', off, true); return; }
-      if (w.contains(e.target) || $('pianoTuneBtn').contains(e.target)) return;
-      document.removeEventListener('pointerdown', off, true);
-      holdPickClose();
-    };
-    document.addEventListener('pointerdown', off, true);
-  }, 0);
 }
 (function bindPiano() {
   const tb = $('pianoTuneBtn'), pd = $('pianoPedal');
@@ -418,55 +446,32 @@ function guitarPaint() {
   box.querySelectorAll('.gt-chord').forEach(b => { const on = b.dataset.c === g.chord; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
 }
 function guitarTuneOpen() {
-  if (holdPanel && holdPanel.classList.contains('mp-tune')) { holdPickClose(); return; }
-  holdPickClose();
-  const row = $('guitarRow');
-  if (!row) return;
-  const w = document.createElement('div');
-  w.className = 'mp-tune gt';
-  w.setAttribute('role', 'dialog');
-  w.setAttribute('aria-label', 'Guitar tuning');
-  const chips = (label, list, cur, pre) => '<div class="mt-row mt-scales"><i>' + label + '</i>' + list.map(([id, name]) => '<button type="button" class="mt-chip' + (id === cur ? ' on' : '') + '" data-a="' + pre + id + '">' + name + '</button>').join('') + '</div>';
-  const draw = () => {
-    const g = guitarTuneGet();
-    w.innerHTML = chips('SOUND', Object.keys(GT_TONES).map(id => [id, GT_TONES[id].face + ' ' + GT_TONES[id].name]), g.tone, 'g:') +
-      chips('PLAY', [['chords', 'Chords'], ['notes', 'Notes']], g.mode, 'm:') +
-      (g.mode === 'chords'
-        ? chips('TUNING', Object.keys(GT_TUNINGS).map(id => [id, GT_TUNINGS[id].name]), g.tuning, 't:')
-        : '<div class="mt-row"><i>KEY</i><button type="button" data-a="k-">\u25c0</button><b>' + NOTE_NAMES[g.key] + '</b><button type="button" data-a="k+">\u25b6</button></div>' +
-          chips('SCALE', Object.keys(PIANO_SCALES).map(id => [id, PIANO_SCALES[id].name]), g.scale, 's:')) +
-      '<div class="mt-row"><i>CAPO</i><button type="button" data-a="c-"' + (g.capo <= 0 ? ' disabled' : '') + '>\u25c0</button><b>' + (g.capo || 'off') + '</b><button type="button" data-a="c+"' + (g.capo >= 7 ? ' disabled' : '') + '>\u25b6</button>' +
-      '<button type="button" class="mt-chip mt-mute' + (g.mute ? ' on' : '') + '" data-a="pm">\u270b Palm mute</button></div>';
-  };
-  w.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('button');
-    if (!b) return;
-    const a = b.dataset.a || '', g = guitarTuneGet();
-    if (a.startsWith('g:')) g.tone = a.slice(2);
-    else if (a.startsWith('m:')) g.mode = a.slice(2);
-    else if (a.startsWith('t:')) g.tuning = a.slice(2);
-    else if (a.startsWith('s:')) g.scale = a.slice(2);
+  tuneCard($('guitarTuneBtn'), 'gt', 'Guitar settings', () => {
+    const g = guitarTuneGet(), chords = g.mode === 'chords';
+    const top = [
+      [{ k: 'SOUND', set: Object.keys(GT_TONES).map(id => ['g:' + id, GT_TONES[id].face + ' ' + GT_TONES[id].name, id === g.tone]) }],
+      [{ k: 'PLAY', set: [['m:chords', 'Chords', chords], ['m:notes', 'Notes', !chords]] }, { tog: ['pm', '\u270b Mute', g.mute] }]
+    ];
+    return top.concat(chords ? [
+      [{ k: 'TUNING', set: Object.keys(GT_TUNINGS).map(id => ['t:' + id, GT_TUNINGS[id].name, id === g.tuning]) }],
+      [{ k: 'CAPO', set: [0, 1, 2, 3, 4, 5, 6, 7].map(n => ['c:' + n, n || 'Off', n === g.capo]) }]
+    ] : [
+      [{ k: 'SCALE', set: scaleSet(g.scale) }],
+      [{ k: 'KEY', dn: 'k-', v: NOTE_NAMES[g.key], up: 'k+' }, { k: 'CAPO', dn: g.capo > 0 ? 'c:' + (g.capo - 1) : '', v: g.capo || 'Off', up: g.capo < 7 ? 'c:' + (g.capo + 1) : '' }]
+    ]);
+  }, a => {
+    const g = guitarTuneGet(), v = a.slice(2);
+    if (a.startsWith('g:')) g.tone = v;
+    else if (a.startsWith('m:')) g.mode = v;
+    else if (a.startsWith('t:')) g.tuning = v;
+    else if (a.startsWith('s:')) g.scale = v;
+    else if (a.startsWith('c:')) g.capo = Number(v);
     else if (a === 'k-') g.key = (g.key + 11) % 12;
     else if (a === 'k+') g.key = (g.key + 1) % 12;
-    else if (a === 'c-') g.capo = Math.max(0, g.capo - 1);
-    else if (a === 'c+') g.capo = Math.min(7, g.capo + 1);
     else if (a === 'pm') g.mute = !g.mute;
-    guitarSave(); draw(); pianoPaint();
-    if (typeof buzz === 'function') buzz(4);
+    guitarSave(); pianoPaint();
     if (g.mode === 'chords') guitarStrum(false);
     else playInstrument('guitar', 0, undefined, true, guitarSemi(0), { mute: g.mute, tone: g.tone });
   });
-  draw();
-  row.parentNode.append(w);
-  holdPanel = w;
-  setTimeout(() => {
-    const off = e => {
-      if (holdPanel !== w) { document.removeEventListener('pointerdown', off, true); return; }
-      if (w.contains(e.target) || $('guitarTuneBtn').contains(e.target)) return;
-      document.removeEventListener('pointerdown', off, true);
-      holdPickClose();
-    };
-    document.addEventListener('pointerdown', off, true);
-  }, 0);
 }
 if ($('guitarTuneBtn')) $('guitarTuneBtn').onclick = guitarTuneOpen;

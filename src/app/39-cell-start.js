@@ -188,7 +188,7 @@ function peopleRender() {
   box.hidden = false;
   const q = peopleFind.trim().toLowerCase();
   const page = homeTab === 'msgs' ? homeMsgs().map(x => x.g) : all.filter(g => (g.kind === 'friend') === (homeTab === 'calls'));
-  const data = page.map(g => ({ key: g.key, fr: g.kind === 'friend', name: ringName(g), icon: g.icon || '', c: personColor(g.key, g), l: personLine(g), on: lineOn(g.key) || lineInCall(g.key) > 0 }))
+  const data = page.map(g => ({ key: g.key, fr: g.kind === 'friend', wait: !houseOthers(g).length, name: ringName(g), icon: g.icon || '', c: personColor(g.key, g), l: personLine(g), on: lineOn(g.key) || lineInCall(g.key) > 0 }))
     .filter(d => !q || d.name.toLowerCase().includes(q));
   const ask = window.girgirPush && (ringOkState === 'prompt' || ringOkState === 'denied') ? ringOkState : '';
   const msgs = homeTab === 'msgs' ? homeMsgs() : null;
@@ -253,7 +253,9 @@ function peopleRender() {
     txt.append(mk('b', null, d.name), mk('small', m.n ? 'new' : '', sub));
     if (m.last) end.append(mk('time', null, callWhen(m.last.at)));
     if (m.n) end.append(mk('i', null, m.n > 9 ? '9+' : String(m.n)));
-    b.append(mk('span', 'pl-face', d.icon || personInitial(d.name)), txt, end);
+    const face = mk('span', 'pl-face', d.icon || personInitial(d.name));
+    avFriend(face, ringByKey(d.key));
+    b.append(face, txt, end);
     b.setAttribute('aria-label', d.name + '. ' + (m.n ? m.n + ' new. ' : '') + sub);
     b.onclick = () => { if (m.wait) personCard(d.key); else dmOpen(d.key); };
     list.append(b);
@@ -263,6 +265,7 @@ function peopleRender() {
     el.style.setProperty('--pc', d.c);
     const who = mk('button', 'pl-who');
     const face = mk('span', 'pl-face', d.icon || personInitial(d.name));
+    avFriend(face, ringByKey(d.key));
     if (d.l.n) face.append(mk('i', 'pl-n', d.l.n > 9 ? '9+' : String(d.l.n)));
     const txt = mk('span', 'pl-txt');
     txt.append(mk('b', null, d.name), mk('small', d.l.c, d.l.t));
@@ -275,7 +278,15 @@ function peopleRender() {
     go.innerHTML = phIcon('call');
     go.setAttribute('aria-label', d.fr ? 'Call ' + d.name : 'Join ' + d.name);
     go.onclick = () => { buzz(10); if (d.fr) callFriend(d.key); else groupUse(d.key); };
-    el.append(who, go);
+    el.append(who);
+    if (!d.wait) {
+      const bell = mk('button', 'pl-ping');
+      bell.innerHTML = phIcon('bell');
+      bell.setAttribute('aria-label', 'Ping ' + d.name);
+      bell.onclick = () => { bellSwing(bell); pingFriend(d.key); };
+      el.append(bell);
+    }
+    el.append(go);
     list.append(el);
   });
   if (q && !data.length) list.append(mk('p', 'pl-none', 'Nobody called \u201C' + peopleFind.trim() + '\u201D'));
@@ -356,7 +367,9 @@ function personCard(key) {
   const x = mk('button', 'icon-btn pl-x', '\u00d7');
   x.setAttribute('aria-label', 'Close');
   x.onclick = () => { w.hidden = true; };
-  card.append(x, mk('span', 'pl-face xl', g.icon || personInitial(name)), mk('h2', 'pl-name', name), mk('p', 'pl-sub ' + l.c, l.t));
+  const face = mk('span', 'pl-face xl', g.icon || personInitial(name));
+  avFriend(face, g);
+  card.append(x, face, mk('h2', 'pl-name', name), mk('p', 'pl-sub ' + l.c, l.t));
   const row = mk('div', 'pl-acts');
   const act = (ic, label, cls, fn) => {
     const b = mk('button', 'ph-key ' + cls);
@@ -672,10 +685,13 @@ function openHouseSheet(joinKey, from) {
   $('houseSheetText').textContent = joining
     ? (from ? from + ' invites you to a group.' : 'You are invited to a group.') +
       ' It is saved on this phone: tap it any time to link up with everyone in it.'
-    : 'A group is saved on everyone\u2019s phone: family, work, a partner. Tap it to link up with everyone in it, with no invites to send again.';
+    : 'Saved on everyone\u2019s phone. One tap links you all up.';
   $('houseNameIn').hidden = joining;
+  /* Whoever makes a group is its admin, with the admin's promise. */
+  $('housePromise').hidden = joining;
+  if (!joining) { const p = document.createElement('p'); p.className = 'gd-h'; p.textContent = '\u{1F451} You are its admin. Your promise:'; $('housePromise').replaceChildren(p, ruleRows(GD_PROMISE)); }
   $('houseNameIn').value = '';
-  $('btnHouseGo').textContent = joining ? 'Join' : 'Make it';
+  $('btnHouseGo').textContent = joining ? 'Join' : 'I promise, make it';
   $('btnHouseGo').onclick = () => {
     if (joining) {
       /* A new group joins the saved ones; nobody leaves anything. */
@@ -683,7 +699,9 @@ function openHouseSheet(joinKey, from) {
       houseSave(saved || newHouseRecord(joinKey, ''));
     } else {
       const name = cleanHouseName($('houseNameIn').value) || 'Home';
-      houseSave(newHouseRecord(b64u(crypto.getRandomValues(new Uint8Array(16))), name));
+      const made = newHouseRecord(b64u(crypto.getRandomValues(new Uint8Array(16))), name);
+      houseSave(made);
+      gdBeAdmin(made.key).catch(() => {});
     }
     sheet.hidden = true;
     updateHouseUi();
