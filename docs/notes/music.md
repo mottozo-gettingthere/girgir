@@ -501,3 +501,9 @@ its own date: where two disagree, the newer date wins, and the code beats both.
     (`click({ delay: 90 })`): an instant click hides this.
   - Fun has a quack (`FUN_SOUNDS`, `funPlay`); one tile over a full row lies
     across the bottom.
+- **Six sounds out of Fun (owner, 28 December; replacements later):** scratch,
+  dun dun dun, whoosh, cha-ching, ba-dum-tss and applause are `off: true` in
+  `FUN_SOUNDS`: no key, but saved tunes and older phones still play them, so
+  keep them in `funPlay`. Eleven are left. Applause moved to Claps: hold the
+  crowd (YEAH!) and it applauds until you let go (`padStrike`, sent as
+  `fx` `clap`). The tiles left over share the last row of the grid.

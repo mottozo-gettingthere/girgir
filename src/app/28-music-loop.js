@@ -8,22 +8,24 @@
    voice or a pad's sound is sent once, then played there). The loop is
    shared: anyone can add, remove, pause or change it; the newest change
    wins (a counter `v`, then the phone id `by`). It ends with the call. */
+/* `off`: no key in Fun (owner, 28 December: replacements come later). Saved
+   tunes and older phones still play them, and `clap` is the held crowd. */
 const FUN_SOUNDS = [
   { id: 'horn', face: '📯', name: 'AIRHORN', c: '#ff6b6b' },
-  { id: 'rim', face: '🥁', name: 'BA-DUM-TSS', c: '#f2a93b' },
+  { id: 'rim', face: '🥁', name: 'BA-DUM-TSS', c: '#f2a93b', off: true },
   { id: 'sad', face: '🎺', name: 'SAD TROMBONE', c: '#b68cff' },
   { id: 'crick', face: '🦗', name: 'CRICKETS', c: '#9be15d' },
-  { id: 'scratch', face: '💿', name: 'SCRATCH', c: '#6aa8ff' },
-  { id: 'clap', face: '👏', name: 'APPLAUSE', c: '#ff8a4c' },
+  { id: 'scratch', face: '💿', name: 'SCRATCH', c: '#6aa8ff', off: true },
+  { id: 'clap', face: '👏', name: 'APPLAUSE', c: '#ff8a4c', off: true },
   { id: 'roll', face: '🪘', name: 'DRUMROLL', c: '#f2a93b' },
   { id: 'boing', face: '🌀', name: 'BOING', c: '#3ddcc4' },
-  { id: 'dun', face: '😱', name: 'DUN DUN DUN', c: '#ff5fa2' },
+  { id: 'dun', face: '😱', name: 'DUN DUN DUN', c: '#ff5fa2', off: true },
   { id: 'tada', face: '🎉', name: 'TA-DA', c: '#ffd166' },
   { id: 'wrong', face: '❌', name: 'WRONG', c: '#ff6b6b' },
   { id: 'ding', face: '🛎️', name: 'CORRECT', c: '#3ddcc4' },
   { id: 'boom', face: '💥', name: 'BOOM', c: '#ff8a4c' },
-  { id: 'whoosh', face: '💨', name: 'WHOOSH', c: '#6aa8ff' },
-  { id: 'cash', face: '💰', name: 'CHA-CHING', c: '#9be15d' },
+  { id: 'whoosh', face: '💨', name: 'WHOOSH', c: '#6aa8ff', off: true },
+  { id: 'cash', face: '💰', name: 'CHA-CHING', c: '#9be15d', off: true },
   { id: 'zap', face: '⚡', name: 'LASER', c: '#b68cff' },
   { id: 'quack', face: '🪿', name: 'QUACK', c: '#ffd166' }
 ];
@@ -1859,7 +1861,7 @@ function musInit() {
   /* Fun: a tap plays it for everyone. */
   const fun = musEl('div', 'mus-fun mus-keep');
   fun.id = 'musFun';
-  FUN_SOUNDS.forEach(f => {
+  FUN_SOUNDS.filter(f => !f.off).forEach(f => {
     const b = musEl('button', 'fun-t');
     b.type = 'button';
     b.style.color = f.c;

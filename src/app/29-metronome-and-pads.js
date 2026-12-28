@@ -258,7 +258,24 @@ function padStrike(pid, n, x, y, vel, art) {
   /* The hi-hat opens while it is held, and shuts when let go. */
   if (kind === 'drums' && art === 5) h.roll = setTimeout(() => { h.open = true; h.one(4, 7, 0.9 * vel); padHat(true); }, 260);
   const every = instRollMs(kind, n, art);
-  if (every) {
+  if (kind === 'clap' && n === 3) {
+    /* The crowd held: real applause, kept going until let go. */
+    h.roll = setTimeout(() => {
+      let i = 0;
+      const go = () => {
+        funPlay('clap');
+        if (anyLinkOpen()) sendAll({ t: 'fx', id: 'clap' });
+        loopRecEv({ k: 'f', id: 'clap' });
+      };
+      go();
+      h.roll = setInterval(() => {
+        if (++i * every > INST_HOLD_MAX * 1000) { padRelease(pid); return; }
+        if (i % 13 === 0) go();
+        padAgain(h);
+        padHit(h);
+      }, every);
+    }, 280);
+  } else if (every) {
     /* Held past a quick tap: a roll, softer strokes so it stays even. */
     h.roll = setTimeout(() => {
       let i = 0;
