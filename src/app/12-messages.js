@@ -788,6 +788,7 @@ if ($('verCheck') && !window.GIRGIR_NATIVE) $('verCheck').onclick = async () => 
 /* Clearing the caches and dropping the worker is the only way to be certain
    the new files land rather than being served from the old set. */
 async function applyUpdate() {
+  try { sessionStorage.setItem(NEWS_ASKED, '1'); } catch (e) { /* no storage */ }
   ui.btnUpdate.disabled = true;
   ui.updateText.textContent = 'Updating\u2026';
   if ($('verUp')) { $('verUp').disabled = true; $('verUp').textContent = 'Updating\u2026'; }
@@ -827,9 +828,9 @@ function quietNow() {
   const a = document.activeElement;
   return !document.hidden && !channelUp && !pc && !ui.views.setup.hidden && !timedNow && Date.now() - autoUpTouch > 2500 &&
 //#wifi
-    !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !document.querySelector('.sheet:not([hidden]):not(.ios-card), .ios-card.copied, .phone:not([hidden])');
+    !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !document.querySelector('.sheet:not([hidden]):not(.ios-card), .ios-card.copied, .phone:not([hidden]), .wn-tour, #agree:not([hidden])');
 //#cell
-    !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !document.querySelector('.sheet:not([hidden]):not(.ios-card), .ios-card.copied, .phone:not([hidden])') && !house && !ringIn && !ringOut;
+    !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !document.querySelector('.sheet:not([hidden]):not(.ios-card), .ios-card.copied, .phone:not([hidden]), .wn-tour, #agree:not([hidden])') && !house && !ringIn && !ringOut;
 //#both
 }
 async function autoUpdate() {

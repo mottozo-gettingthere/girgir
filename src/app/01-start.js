@@ -31,10 +31,10 @@ const $ = id => document.getElementById(id);
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
 //#wifi
-const APP_VERSION = 119;
+const APP_VERSION = 120;
 const CODE_OF = 12;
 //#cell
-const APP_VERSION = 66;
+const APP_VERSION = 67;
 const CODE_OF = 56;
 //#both
 
@@ -62,7 +62,7 @@ const LAST_KEY = 'girgir-last';
 /* Also kept: choices the person made that both modes share (ping sound,
    vibration, the floating talk button) and the app's update notes. They
    hold no call data. Without them every launch in this mode forgot them. */
-const SHARED_KEEP_KEYS = ['girgir-agreed', 'girgir-mutes', 'girgir-av', 'girgir-avs', 'girgir-av-pic', 'girgir-av-pics', 'girgir-name-font', 'girgir-name-fonts', 'girgir-ping-tone', 'girgir-sos', 'girgir-pulse-view', 'girgir-fun-key', 'girgir-react-key', 'girgir-log', 'girgir-full-call', 'girgir-bar-reel', 'girgir-call-ear', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
+const SHARED_KEEP_KEYS = ['girgir-news', 'girgir-agreed', 'girgir-mutes', 'girgir-av', 'girgir-avs', 'girgir-av-pic', 'girgir-av-pics', 'girgir-name-font', 'girgir-name-fonts', 'girgir-ping-tone', 'girgir-sos', 'girgir-pulse-view', 'girgir-fun-key', 'girgir-react-key', 'girgir-log', 'girgir-full-call', 'girgir-bar-reel', 'girgir-call-ear', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
   'girgir-game', 'girgir-tables', 'girgir-words-seen', 'girgir-update-checked', 'girgir-update-auto', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-guitar-tune', 'girgir-touch-strength', 'girgir-feel-keys', 'girgir-metro', 'girgir-ringtone', 'girgir-loop-mixok', 'girgir-loop-tour', 'girgir-trivia', 'girgir-trivia-seen'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
@@ -348,6 +348,7 @@ function goBack() {
   /* Leaving without agreeing is leaving. */
   if (agreeUp()) return false;
   if ($('agree') && !$('agree').hidden) { $('agree').remove(); return true; }
+  if (newsTourClose()) return true;
   if (endSlideClose()) return true;
   if (timedClose()) return true;
   if (sosBack()) return true;
@@ -369,6 +370,7 @@ function goBack() {
   for (const id of ['friendQrSheet', 'personPlSheet', 'addSheet', 'moreSheet']) if ($(id) && !$(id).hidden) { $(id).hidden = true; return true; }
   if (phone && phone.st === 'end') { phoneClose(); return true; }
 //#both
+  if ($('newsSheet') && !$('newsSheet').hidden) { $('newsSheet').hidden = true; return true; }
   if (ui.sheet && !ui.sheet.hidden) { ui.sheet.hidden = true; return true; }
   if ($('soundSheet') && !$('soundSheet').hidden) { $('soundSheet').hidden = true; return true; }
   if ($('voiceSheet') && !$('voiceSheet').hidden) { $('voiceSheet').hidden = true; return true; }

@@ -5152,3 +5152,149 @@ body.saver .av * { animation: none !important; }
 #housePromise { margin: 16px 0; }
 #housePromise .gd-h { margin: 0 0 14px; font-size: var(--fs-15); }
 #housePromise[hidden] { display: none; }
+/* What's new after an update (src/app/30c-news.js; from the Commons' what's-new kit).
+   wn- the window and the list, nq- the drawings: only the slide on show moves. */
+.wn-tour { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; user-select: none; -webkit-user-select: none; }
+.wn-dim { position: absolute; inset: 0; background: rgba(4, 7, 9, 0.78); opacity: 0; transition: opacity .26s ease; }
+.wn-box {
+  --tw: min(calc(100vw - 32px), 400px); --frame-r: 26px; --frame-inset: 15px;
+  position: relative; width: var(--tw); box-sizing: border-box; padding: 4px 14px 14px; border-radius: var(--frame-r);
+  background: var(--panel); border: 1px solid var(--line); color: var(--fg); font-family: var(--sans);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6); opacity: 0; translate: 0 14px; scale: .96;
+  transition: opacity .26s ease, translate .34s cubic-bezier(.2,.9,.25,1.12), scale .34s cubic-bezier(.2,.9,.25,1.12);
+}
+.wn-box:focus { outline: none; }
+.wn-tour.in .wn-dim { opacity: 1; }
+.wn-tour.in .wn-box { opacity: 1; translate: 0 0; scale: 1; }
+.wn-head { display: flex; align-items: center; justify-content: space-between; height: 50px; padding-left: 4px; }
+.wn-head b { font-size: var(--fs-14); font-weight: 600; color: var(--muted); }
+.wn-tour button { font: inherit; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.wn-tour button:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.wn-tour button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.wn-x { width: 44px; height: 44px; margin-right: -8px; display: grid; place-items: center; border-radius: 50%; background: none; color: var(--muted); padding: 0; }
+.wn-view { overflow: hidden; margin: 0 -14px; touch-action: pan-y; }
+.wn-track { display: flex; will-change: transform; }
+.wn-tour.peek .wn-track { animation: wnPeek 1s cubic-bezier(.45,0,.2,1) 1; }
+@keyframes wnPeek { 0%, 100% { translate: 0 0; } 40% { translate: -34px 0; } }
+.wn-slide { flex: 0 0 100%; box-sizing: border-box; padding: 0 14px; }
+.wn-art {
+  height: min(calc((var(--tw) - 30px) * .75), 36dvh); display: grid; place-items: center; overflow: hidden; box-sizing: border-box;
+  border-radius: max(calc(var(--frame-r) - var(--frame-inset)), var(--r-inner-min)); background: var(--bg); border: 1px solid var(--line);
+}
+.wn-art svg { width: 100%; height: 100%; display: block; }
+.wn-text { height: 122px; padding: 16px 4px 0; box-sizing: border-box; text-align: center; }
+.wn-text h3 { margin: 0 0 6px; font-size: var(--fs-20); font-weight: 700; line-height: 1.25; color: var(--fg); letter-spacing: 0; text-transform: none; font-family: var(--sans); }
+.wn-text p { margin: 0; font-size: var(--fs-15); line-height: 1.45; color: var(--muted); text-wrap: pretty; }
+.wn-foot { display: grid; grid-template-columns: 116px 1fr 116px; align-items: center; gap: 8px; height: 50px; }
+.wn-prev { width: 48px; height: 48px; display: grid; place-items: center; padding: 0; border-radius: 50%; background: var(--panel-2); color: var(--fg); transition: opacity .2s; }
+.wn-prev.off { opacity: 0; pointer-events: none; }
+.wn-tour .wn-next { width: 116px; height: 50px; padding: 0; border-radius: max(calc(var(--frame-r) - var(--frame-inset)), var(--r-inner-min)); background: var(--mint); color: var(--bg); font-size: var(--fs-16); font-weight: 700; }
+.wn-next:active { scale: .97; }
+.wn-dots { display: flex; justify-content: center; gap: 6px; }
+.wn-dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--muted); opacity: .4; transition: width .3s cubic-bezier(.3,1.2,.5,1), opacity .3s, background .3s; }
+.wn-dots i.on { width: 20px; opacity: 1; background: var(--mint); }
+.wn-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+@media (max-height: 460px) {
+  .wn-tour { padding: 6px; }
+  .wn-box { --tw: min(calc(100vw - 32px), 560px); }
+  .wn-head { height: 44px; }
+  .wn-art { height: 40dvh; }
+  .wn-text { height: 84px; padding-top: 8px; }
+}
+
+/* Every update (Settings, More) */
+.wn-up { flex: none; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px; font-family: var(--sans); }
+.wn-up.now { border-color: var(--mint); }
+.wn-up h3 { margin: 0; font-size: var(--fs-17); font-weight: 700; color: var(--fg); letter-spacing: 0; text-transform: none; font-family: var(--sans); }
+.wn-up small { display: block; margin: 2px 0 10px; font-size: var(--fs-13); color: var(--muted); }
+.wn-up ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.wn-up li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; align-items: start; font-size: var(--fs-15); line-height: 1.4; color: var(--fg); }
+.wn-k { justify-self: start; margin-top: 1px; padding: 1px 7px; border-radius: 8px; font-size: var(--fs-12); font-weight: 700; --k: var(--mint); color: var(--k); background: color-mix(in srgb, var(--k) 16%, transparent); }
+.wn-k.k-rework { --k: var(--sky); } .wn-k.k-fix { --k: var(--amber); } .wn-k.k-patch { --k: var(--muted); }
+.wn-up .btn { width: 100%; margin-top: 12px; flex: none; }
+
+/* The drawings */
+.wn-art .nq-ink { fill: var(--deep); } .wn-art .nq-smile { fill: none; stroke: var(--deep); stroke-width: 3.2; stroke-linecap: round; }
+.wn-art .nq-tick { fill: none; stroke: var(--deep); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.wn-art .nq-panel { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+.wn-art .nq-tip { fill: rgba(232, 240, 242, .38); stroke: var(--fg); stroke-width: 2.5; }
+.wn-art .nq-ring { fill: none; stroke: var(--fg); stroke-width: 2.5; opacity: 0; }
+.wn-art .nq-finger { opacity: 0; }
+.wn-slide.on .nq-ring { animation-duration: inherit; }
+
+/* 1: tap a style, the avatar becomes it (6 s) */
+.n-avatar .nq-halo { fill: var(--mint); opacity: .08; }
+.n-avatar .nq-v { opacity: 0; transform-origin: 160px 98px; } .n-avatar .nq-v0 { opacity: 1; }
+.n-avatar .nq-line { stroke: var(--deep); stroke-width: 4; stroke-linecap: round; fill: none; } .n-avatar .nq-grille { stroke: var(--amber); stroke-width: 3.5; stroke-linecap: round; fill: none; }
+.n-avatar .nq-morse { fill: none; stroke: var(--sky); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 26 14 2 14; transform-origin: 160px 98px; }
+.n-avatar .nq-pick rect { fill: var(--panel-2); stroke: var(--line); stroke-width: 2; }
+.wn-slide.on .n-avatar .nq-v { animation: nqAv0 6s ease infinite; }
+.wn-slide.on .n-avatar .nq-v1 { animation-name: nqAv1; } .wn-slide.on .n-avatar .nq-v2 { animation-name: nqAv2; } .wn-slide.on .n-avatar .nq-v3 { animation-name: nqAv3; }
+.wn-slide.on .n-avatar .nq-k0 rect { animation: nqK0 6s ease infinite; } .wn-slide.on .n-avatar .nq-k1 rect { animation: nqK1 6s ease infinite; }
+.wn-slide.on .n-avatar .nq-k2 rect { animation: nqK2 6s ease infinite; } .wn-slide.on .n-avatar .nq-k3 rect { animation: nqK3 6s ease infinite; }
+.wn-slide.on .n-avatar .nq-finger { animation: nqAvF 6s cubic-bezier(.45,0,.3,1) infinite; }
+.wn-slide.on .n-avatar .nq-morse { animation: nqSpin 12s linear infinite; }
+@keyframes nqSpin { to { rotate: 360deg; } }
+@keyframes nqAv0 { 0%, 20% { opacity: 1; scale: 1; } 23%, 94% { opacity: 0; scale: .8; } 98%, 100% { opacity: 1; scale: 1; } }
+@keyframes nqAv1 { 0%, 20% { opacity: 0; scale: .7; } 25% { opacity: 1; scale: 1.06; } 28%, 43% { opacity: 1; scale: 1; } 46%, 100% { opacity: 0; scale: .8; } }
+@keyframes nqAv2 { 0%, 43% { opacity: 0; scale: .7; } 48% { opacity: 1; scale: 1.06; } 51%, 66% { opacity: 1; scale: 1; } 69%, 100% { opacity: 0; scale: .8; } }
+@keyframes nqAv3 { 0%, 66% { opacity: 0; scale: .7; } 71% { opacity: 1; scale: 1.06; } 74%, 94% { opacity: 1; scale: 1; } 98%, 100% { opacity: 0; scale: .8; } }
+@keyframes nqAvF { 0%, 6% { opacity: 0; translate: 91px 206px; scale: 1; } 11% { opacity: 1; translate: 91px 206px; } 18% { translate: 137px 206px; scale: 1; } 20% { scale: .8; } 23% { scale: 1; } 34% { translate: 137px 206px; } 41% { translate: 183px 206px; scale: 1; } 43% { scale: .8; } 46% { scale: 1; } 57% { translate: 183px 206px; } 64% { translate: 229px 206px; scale: 1; } 66% { scale: .8; } 69% { scale: 1; opacity: 1; } 78%, 100% { opacity: 0; translate: 229px 206px; } }
+@keyframes nqK0 { 0%, 20%, 98%, 100% { stroke: var(--fg); } 23%, 94% { stroke: var(--line); } }
+@keyframes nqK1 { 0%, 20%, 46%, 100% { stroke: var(--line); } 23%, 43% { stroke: var(--fg); } }
+@keyframes nqK2 { 0%, 43%, 69%, 100% { stroke: var(--line); } 46%, 66% { stroke: var(--fg); } }
+@keyframes nqK3 { 0%, 66%, 98%, 100% { stroke: var(--line); } 69%, 94% { stroke: var(--fg); } }
+
+/* 2: the picture key, then the sound key (5.6 s) */
+.n-react .nq-key rect { fill: var(--panel-2); stroke: var(--line); stroke-width: 2; } .n-react .nq-key { transform-box: fill-box; transform-origin: center; }
+.n-react .nq-hk, .n-react .nq-heart path { fill: var(--rose); } .n-react .nq-sk { fill: none; stroke: var(--amber); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.n-react .nq-heart { opacity: 0; translate: 110px 72px; } .n-react .nq-w { fill: none; stroke: var(--amber); stroke-width: 3; opacity: 0; transform-origin: 110px 72px; }
+.wn-slide.on .n-react .nq-finger { animation: nqReF 5.6s cubic-bezier(.45,0,.3,1) infinite; }
+.wn-slide.on .n-react .nq-key0 { animation: nqReA 5.6s ease infinite; } .wn-slide.on .n-react .nq-key1 { animation: nqReB 5.6s ease infinite; }
+.wn-slide.on .n-react .nq-heart { animation: nqReH 5.6s cubic-bezier(.3,1.3,.5,1) infinite; }
+.wn-slide.on .n-react .nq-w { animation: nqReW 5.6s ease-out infinite; } .wn-slide.on .n-react .nq-w1 { animation-delay: .14s; } .wn-slide.on .n-react .nq-w2 { animation-delay: .28s; }
+@keyframes nqReF { 0% { opacity: 0; translate: 150px 226px; } 8% { opacity: 1; } 14% { translate: 122px 198px; scale: 1; } 17% { scale: .8; } 20% { scale: 1; } 44% { translate: 122px 198px; } 54% { translate: 222px 198px; scale: 1; } 57% { scale: .8; } 60% { scale: 1; opacity: 1; } 80%, 100% { opacity: 0; translate: 222px 198px; } }
+@keyframes nqReA { 0%, 14%, 22%, 100% { scale: 1; } 17% { scale: .92; } }
+@keyframes nqReB { 0%, 54%, 62%, 100% { scale: 1; } 57% { scale: .92; } }
+@keyframes nqReH { 0%, 17% { opacity: 0; translate: 110px 72px; scale: .3; } 25% { opacity: 1; translate: 110px 34px; scale: 1.9; } 40% { opacity: 1; translate: 110px 38px; scale: 1.6; } 48%, 100% { opacity: 0; translate: 110px 12px; scale: 1.2; } }
+@keyframes nqReW { 0%, 57% { opacity: 0; scale: .7; } 62% { opacity: .95; } 78%, 100% { opacity: 0; scale: 1.1; } }
+
+/* 3: a sound recorded on a pad goes to a friend (5.6 s) */
+.n-sound .nq-path { stroke: var(--line); stroke-width: 3; stroke-dasharray: 2 9; stroke-linecap: round; fill: none; }
+.n-sound .nq-pad rect:first-child { fill: color-mix(in srgb, var(--violet) 22%, var(--panel)); stroke: var(--violet); stroke-width: 2; }
+.n-sound .nq-bar { fill: var(--violet); transform-box: fill-box; transform-origin: center; }
+.n-sound .nq-note { translate: 122px 120px; opacity: 0; } .n-sound .nq-note > circle:first-child { fill: var(--violet); } .n-sound .nq-note path { fill: none; stroke: var(--deep); stroke-width: 2.6; stroke-linejoin: round; } .n-sound .nq-nh { fill: var(--deep); }
+.n-sound .nq-got circle { fill: var(--mint); } .n-sound .nq-got { opacity: 0; }
+.wn-slide.on .n-sound .nq-bar { animation: nqSoB 5.6s cubic-bezier(.3,1.4,.5,1) infinite both; }
+.wn-slide.on .n-sound .nq-b1 { animation-delay: .12s; } .wn-slide.on .n-sound .nq-b2 { animation-delay: .24s; } .wn-slide.on .n-sound .nq-b3 { animation-delay: .36s; } .wn-slide.on .n-sound .nq-b4 { animation-delay: .48s; } .wn-slide.on .n-sound .nq-b5 { animation-delay: .6s; }
+.wn-slide.on .n-sound .nq-note { animation: nqSoN 5.6s cubic-bezier(.5,0,.3,1) infinite; } .wn-slide.on .n-sound .nq-got { animation: nqSoG 5.6s cubic-bezier(.3,1.6,.5,1) infinite; }
+@keyframes nqSoB { 0% { scale: 1 .12; opacity: .5; } 8%, 86% { scale: 1 1; opacity: 1; } 96%, 100% { scale: 1 .12; opacity: .5; } }
+@keyframes nqSoN { 0%, 30% { opacity: 0; translate: 104px 120px; scale: .5; } 38% { opacity: 1; translate: 122px 120px; scale: 1; } 58% { opacity: 1; translate: 200px 120px; scale: 1; } 63%, 100% { opacity: 0; translate: 236px 120px; scale: .4; } }
+@keyframes nqSoG { 0%, 62% { opacity: 0; scale: .3; } 68%, 88% { opacity: 1; scale: 1; } 95%, 100% { opacity: 0; scale: .3; } }
+
+/* 4: Ping held, red closing in (6 s) */
+.n-sos .nq-ping { fill: var(--panel-2); stroke: var(--mint); stroke-width: 2.5; } .n-sos .nq-e { fill: var(--bad); } .n-sos g[clip-path] { opacity: .82; }
+.n-sos .nq-et { translate: 0 -100px; } .n-sos .nq-eb { translate: 0 100px; } .n-sos .nq-el { translate: -52px 0; } .n-sos .nq-er { translate: 52px 0; }
+.n-sos .nq-ct { fill: var(--deep); stroke: rgba(232, 240, 242, .2); stroke-width: 5; } .n-sos .nq-cf { fill: none; stroke: var(--fg); stroke-width: 5; stroke-dasharray: 100; stroke-dashoffset: 40; }
+.n-sos .nq-siren { fill: none; stroke: var(--fg); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.n-sos .nq-finger { translate: 160px 196px; }
+.wn-slide.on .n-sos .nq-finger { animation: nqSsF 6s ease infinite; } .wn-slide.on .n-sos .nq-ring { animation: nqSsR 1.5s ease-out infinite; }
+.wn-slide.on .n-sos .nq-ping { animation: nqSsP 6s ease infinite; } .wn-slide.on .n-sos .nq-cf { animation: nqSsC 6s linear infinite; }
+.wn-slide.on .n-sos .nq-et { animation: nqSsT 6s linear infinite; } .wn-slide.on .n-sos .nq-eb { animation: nqSsB 6s linear infinite; }
+.wn-slide.on .n-sos .nq-el { animation: nqSsL 6s linear infinite; } .wn-slide.on .n-sos .nq-er { animation: nqSsE 6s linear infinite; }
+@keyframes nqSsF { 0% { opacity: 0; scale: 1.3; } 8% { opacity: 1; scale: 1; } 11%, 72% { opacity: 1; scale: .85; } 78%, 100% { opacity: 0; scale: 1.3; } }
+@keyframes nqSsR { 0% { opacity: .9; scale: .8; } 80%, 100% { opacity: 0; scale: 1.7; } }
+@keyframes nqSsP { 0%, 10% { stroke: var(--mint); } 30% { stroke: var(--amber); } 60%, 72% { stroke: var(--bad); } 82%, 100% { stroke: var(--mint); } }
+@keyframes nqSsC { 0%, 10% { stroke-dashoffset: 100; } 72% { stroke-dashoffset: 12; } 80%, 100% { stroke-dashoffset: 100; } }
+@keyframes nqSsT { 0%, 20% { translate: 0 -106px; } 72% { translate: 0 -38px; } 80%, 100% { translate: 0 -106px; } }
+@keyframes nqSsB { 0%, 20% { translate: 0 106px; } 72% { translate: 0 38px; } 80%, 100% { translate: 0 106px; } }
+@keyframes nqSsL { 0%, 20% { translate: -56px 0; } 72% { translate: -30px 0; } 80%, 100% { translate: -56px 0; } }
+@keyframes nqSsE { 0%, 20% { translate: 56px 0; } 72% { translate: 30px 0; } 80%, 100% { translate: 56px 0; } }
+
+/* Reduced motion: each drawing rests on its telling frame. */
+@media (prefers-reduced-motion: reduce) {
+  .wn-tour .wn-box, .wn-tour .wn-dim, .wn-tour.peek .wn-track, .wn-tour svg * { transition: none !important; animation: none !important; }
+  .n-react .nq-heart { opacity: 1; translate: 110px 38px; scale: 1.6; } .n-react .nq-w { opacity: .6; }
+  .n-sound .nq-note { opacity: 1; translate: 176px 120px; } .n-sound .nq-got { opacity: 1; }
+  .n-sos .nq-et { translate: 0 -56px; } .n-sos .nq-eb { translate: 0 56px; }
+}
