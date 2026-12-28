@@ -212,7 +212,7 @@ function setLive(on) {
    If it stays dead for a few seconds while the microphone itself is fine,
    send the microphone straight to the call instead, for the rest of this
    page's life. Mic level and voices stop applying, and a toast says so. */
-let micDirect = false, micWatch = 0, micDeadSince = 0, micRetried = false, micGoDirectWhy = '', micTap = null;
+let micReopened = false, micDirect = false, micWatch = 0, micDeadSince = 0, micRetried = false, micGoDirectWhy = '', micTap = null;
 
 function watchMic() {
   if (window.girgirNativeVoice) return; // the app's engine has the microphone
@@ -232,6 +232,7 @@ function watchMic() {
       tap.getFloatTimeDomainData(buf);
       dead = buf.every(v => v === 0);
     }
+    if (!dead) micReopened = false;
     if (!dead || !micRawTrack || micRawTrack.readyState !== 'live' || micRawTrack.muted) { micDeadSince = 0; return; }
     if (!micDeadSince) micDeadSince = Date.now();
     else if (Date.now() - micDeadSince > 2500) {
@@ -242,6 +243,14 @@ function watchMic() {
         micDeadSince = 0;
         try { micSource.disconnect(); } catch (e) {}
         try { micSource = actx.createMediaStreamSource(micRaw); micSource.connect(micInput()); } catch (e) {}
+        return;
+      }
+      /* Then a new microphone: Android hands out a silent one when it is opened
+         off screen or while a phone call is still ending. */
+      if (!micReopened && actx && actx.state === 'running') {
+        micReopened = true;
+        micDeadSince = 0;
+        renewMic('it gave only silence');
         return;
       }
       micGoDirectWhy = actx ? 'engine ' + actx.state : 'no engine';

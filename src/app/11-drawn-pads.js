@@ -205,6 +205,7 @@ if ($('togClean')) {
 function healthCheck() {
   if (!channelUp || rebuilding) return;
   paintMicChip();
+  micMend();
   /* Someone's sound stopped by the phone (another app, a phone call). */
   if (!document.hidden) voicesPlay();
   saverCheck();
