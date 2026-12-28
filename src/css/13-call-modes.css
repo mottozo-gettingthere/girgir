@@ -204,16 +204,9 @@ body:has(#viewLive.clean:not([hidden])) .toast { top: calc(env(safe-area-inset-t
 
 /* The call bar on every screen (owner, 2 December): the same End · Share ·
    centre · Settings · TALK bar on the call screen, in every mode and on
-   all the tools; the old bar is gone. On all the tools it is pinned to the
-   bottom (fixed, so it adds the safe area itself). */
+   Pulse; the old bar is gone. */
 .callbar, .bar-mini { display: none !important; }
-#viewLive:not(.clean) .clean-deck {
-  position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto;
-  padding: 0 10px calc(8px + env(safe-area-inset-bottom, 0px)); gap: 0;
-}
 #viewLive:not(.clean) .cd-info, #viewLive:not(.clean) .cd-seam { display: none; }
-#viewLive:not(.clean) { padding-bottom: 124px !important; }
-@media (max-width: 360px) { #viewLive:not(.clean) { padding-bottom: 112px !important; } }
 
 /* The open arc: the marks grow into lines, the word above each line's end. */
 

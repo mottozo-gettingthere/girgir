@@ -107,7 +107,6 @@ body.lefty .cd-bar { flex-direction: row-reverse; }
 }
 .mode-arc.bar-pick { outline: none; }
 .bar-pick.out { background: none; }
-.bar-pick.out .bp-all { display: none; }
 .bp-it { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; border: 0; background: none; outline: none; }
 .bp-in { position: absolute; display: flex; flex-direction: column; align-items: center; cursor: pointer; transition: transform .16s cubic-bezier(.2, .8, .2, 1), background .16s, color .16s; }
 .bp-in b { font: 650 var(--fs-14)/1 var(--sans); }
@@ -123,11 +122,6 @@ body.lefty .cd-bar { flex-direction: row-reverse; }
 .bar-pick.reel .hot .bp-in { color: var(--bg); background: var(--c); }
 .bar-pick.reel .now .bp-in::after { display: none; }
 .bp-it:focus-visible .bp-in { outline: 3px solid var(--white); outline-offset: 2px; }
-.bp-all {
-  position: absolute; transform: translate(-50%, -50%); height: 44px; padding: 0 18px; border: 0; border-radius: 22px; cursor: pointer; white-space: nowrap;
-  display: flex; align-items: center; gap: 8px; color: var(--fg); background: var(--panel-2); box-shadow: 0 0 0 1px var(--line); font: 600 var(--fs-15)/1 var(--sans);
-}
-.bar-pick .bp-all svg { width: 18px; height: 18px; }
 
 @media (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) { #viewLive.clean.view.live:not([hidden]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 /* One size on every screen of a call (owner, 28 December): barSize() picks it

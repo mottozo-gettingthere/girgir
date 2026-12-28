@@ -18,7 +18,7 @@ function tourList() {
     ['#pingBtn', 'Ping 🔔', 'Tap to get their attention. Hold for an urgent ping (a ring fills round it). Hold 5 seconds, or tap 10 times, for the alarm. ♫ turns it into an instrument.'],
     ['#btnBandPing', 'Ping 🔔', 'Tap to get everyone\u2019s attention. Hold for urgent, keep holding for the alarm.'],
     ['#cdTalk', 'Talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
-    ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Walkie, Call, Games, Music or Morse.'],
+    ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Pulse, Call, Games, Music or Morse.'],
     ['#btnSound', 'Sound', 'Turn your microphone or the speaker off, set the levels, earpiece or loudspeaker.'],
 //#wifi
     ['#btnAdd', 'Share', 'Bring someone into this call, or send a photo, video or your location.'],

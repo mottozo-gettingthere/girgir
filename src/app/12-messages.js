@@ -958,17 +958,4 @@ function pingOne(id) {
   nudgeCircle(id);
 }
 if ($('btnBandPing')) pingBind($('btnBandPing'), level => { audio(); return sendPing(level); });
-/* Walkie's own: wide, by the thumb, and it says what it just did. */
-if ($('wtPing')) {
-  let t = 0;
-  pingBind($('wtPing'), level => {
-    audio();
-    if (!sendPing(level)) return false;
-    const s = $('wtPing').lastElementChild;
-    s.textContent = ['Pinged', 'Urgent ping sent', 'Alarm sent'][level];
-    clearTimeout(t);
-    t = setTimeout(() => { s.textContent = 'Ping'; }, level ? 2200 : 1200);
-    return true;
-  });
-}
 

@@ -893,6 +893,8 @@ Call, Text, Games, Music, Morse, effects, and with a keyboard open.
 
 ## The simple call by the thumb, Walkie, and the phone key (owner, 28 December)
 
+(Walkie is now part of Pulse, see the end of this page.)
+
 - **Phone screen (`#phone`, Internet page).** Text and Share are gone (both are
   under More). The lowest row while linked: Ping left, End, Talk lower right;
   Settings, Left-handed swaps Ping and Talk. Talk (`#phPtt`) is `talkBind`, the
@@ -926,3 +928,28 @@ Call, Text, Games, Music, Morse, effects, and with a keyboard open.
 - Three of the other screens' cards look out from behind the middle key
   (`.cd-peek`, colours set in `paintMode`): the sign that it opens a menu. They
   are not part of the bar's size and take no touches; they go in when it opens.
+
+## Pulse: Walkie and "all the tools" in one screen (owner, 28 December)
+
+"Let's merge full ptt mode with pulse mode ... accessible from live speak button
+... place the pulse screen below the avatars, and then the practical buttons
+below it". It replaces the Walkie screen and the old order (buttons over Pulse).
+- **Top to bottom:** the band, the Pulse panel (it opens on the last messages;
+  the other tabs as before), the link line, the buttons (REC, PTT / FREE, voice,
+  instrument in four even keys, Ping wide beside them), the bar.
+  `src/css/22-pulse-screen.css`. The link line hides on short phones.
+- **The big round talk button is hidden**: Talk is the bar's right key on every
+  screen (one job a key), and the panel got its room. Pulse's little back arrow
+  is gone too: the phone key goes back.
+- **Ways in:** the tab that looks out from behind the bar's Talk key
+  (`#cdPulse`); the simple call's lower-right button (tap while hands-free;
+  held it still talks); the Pulse card on the middle button (the "All tools"
+  pill is gone); a swipe up beside the keys. All go through
+  `setCleanMode('pulse')` -> `pulseShow`; `pulseOn()` says it is up. Pulse is
+  `!cleanScreen`, so nothing automatic can open it.
+- **Push-to-talk:** a live hands-free microphone waits while Pulse is up and is
+  on again on leaving (`walkieMode`), whichever way out; the dial can still say FREE.
+- **Same bar, same band:** the bar is now in the page on Pulse as well (it was
+  pinned, 6 px wider each side); the band has its own zoom (`--bk`, from the
+  phone's width only), so the buttons shrinking no longer shrinks it.
+

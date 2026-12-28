@@ -10,10 +10,10 @@ const stg = { tab: '', pinnedAt: 0, frames: [], voiceRaf: 0, quietSince: 0, note
 function stageEl(q) { return document.querySelector(q); }
 function stageShow(tab, auto) {
   if (!$('stage')) return;
+  /* Pulse's messages stay while people talk. */
+  if (auto && tab === 'voice' && stg.tab === 'clips' && !cleanScreen) return;
   if (typeof cleanScreen !== 'undefined' && cleanScreen) {
     if (auto && !followOn()) return;
-    /* Walkie is for talking: it stays while people do. */
-    if (auto && tab === 'voice' && cleanMode === 'talk') return;
     if ((!cmodeOfTab(tab) && !(tab === 'fx' && !auto)) || tab === 'morse') tab = auto ? null : 'voice';
     if (!tab) return;
   }
@@ -213,7 +213,7 @@ function clipPeaks(clip) {
     renderClips();
   }).catch(() => { clip.peaks = []; });
 }
-/* The Walkie screen (owner, 28 December; Clips among all the tools): the last ten
+/* Pulse's messages (owner, 28 December): the last ten
    messages like a chat, the newest by the thumb. A tap plays one and opens it:
    Reply, Save, Delete. The newest is open until another is picked. Hold Reply and
    it talks at once; tap it, and the Talk key says "Hold to reply". */
@@ -394,5 +394,5 @@ document.addEventListener('girgir:channel', ev => {
 });
 
 /* ----- Pulse: chat, photos / videos / voice notes, recording ----- */
-const STAGE_TITLES = { voice: 'Voices', morse: 'Morse', chat: 'Chat', clips: 'Walkie', music: 'Music', games: 'Games', fx: 'Effects', interp: 'Interpreter' };
+const STAGE_TITLES = { voice: 'Voices', morse: 'Morse', chat: 'Chat', clips: 'Messages', music: 'Music', games: 'Games', fx: 'Effects', interp: 'Interpreter' };
 

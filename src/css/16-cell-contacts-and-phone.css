@@ -142,7 +142,7 @@ body.saver #phMore b { animation: none; }
 #phPtt i { width: clamp(80px, 13vh, 100px); height: clamp(80px, 13vh, 100px); background: #ffb0201c; color: var(--sun); box-shadow: inset 0 0 0 3px var(--amber); }
 #phPtt svg { width: 40px; height: 40px; }
 #phPtt span { font-weight: 700; }
-#phPtt.free i { background: #ffffff1c; color: var(--fg); box-shadow: none; }
+#phPtt.free i { background: #9be15d; color: var(--bg); box-shadow: none; }
 #phPtt[aria-pressed="true"] i { background: var(--amber); color: var(--deep); box-shadow: 0 0 0 7px #ffb02040; }
 /* Held: the ring fills, mint to the urgent ping, amber on to the alarm. */
 #phPing i { position: relative; }

@@ -9,7 +9,8 @@ var CMODES = [
   /* The interpreter is out until it comes back through Jisr (owner, 27 December). Its pane stays hidden:
      { id: 'interp', tab: 'interp', c: '#9be15d', label: 'INTERP', name: 'Interpreter', rank: 3 } */
   { id: 'chat', tab: 'chat', c: '#6aa8ff', label: 'TEXT', name: 'Text', rank: 2 },
-  { id: 'talk', tab: 'clips', c: '#9be15d', label: 'WALKIE', name: 'Walkie', rank: 1 },
+  /* Pulse has its own screen: messages, chat and the rest over the buttons. */
+  { id: 'pulse', tab: '', c: '#9be15d', label: 'PULSE', name: 'Pulse', rank: 1 },
   { id: 'call', tab: 'voice', c: '#3ddcc4', label: 'CALL', name: 'Call', rank: 0 },
   { id: 'games', tab: 'games', c: '#ff5fa2', label: 'GAMES', name: 'Games', rank: 1 },
   { id: 'music', tab: 'music', c: '#b68cff', label: 'MUSIC', name: 'Music', rank: 2 },
@@ -18,27 +19,29 @@ var CMODES = [
 var cleanMode = 'call';
 function followOn() { return prefGet('girgir-follow', '1') === '1'; }
 function cmodeOfTab(tab) { const m = CMODES.find(x => x.tab === tab); return m ? m.id : null; }
+/* Pulse is on screen (Morse has a screen of its own). */
+function pulseOn() { return !cleanScreen && !ui.views.live.classList.contains('morse-on'); }
 function paintMode() {
-  const m = CMODES.find(x => x.id === cleanMode) || CMODES.find(x => x.id === 'call');
+  const pulse = pulseOn();
+  const m = CMODES.find(x => x.id === (pulse ? 'pulse' : cleanMode)) || CMODES.find(x => x.id === 'call');
   const nav = $('cdNav');
   if (!nav) return;
   const bar = $('cdBar'), lbl = nav.querySelector('.cd-navlbl'), ic = nav.querySelector('.cd-ic');
-  const tools = !cleanScreen && !ui.views.live.classList.contains('morse-on');
-  const fx = !tools && fxOpen && m.id === 'call';
-  const face = tools ? 'tools' : fx ? 'fx' : m.id;
+  const fx = fxOpen && m.id === 'call';
+  const face = fx ? 'fx' : m.id;
   bar.style.setProperty('--mc', fx ? 'var(--orange)' : m.c);
   bar.dataset.look = barReel() ? 'reel' : 'cards';
   /* Three of the other screens' cards look out from behind the key: there is
      more in there. They are the ones that fan out when it opens. */
   const at = BAR_CENTRE.indexOf(m.id), n = BAR_CENTRE.length;
   document.querySelectorAll('.cd-peek i').forEach((c, i) => c.style.setProperty('--c', CMODES.find(x => x.id === BAR_CENTRE[(at + [n - 1, 1, 2][i]) % n]).c));
-  if (lbl) lbl.textContent = tools ? 'Tools' : fx ? 'Effects' : m.name;
+  if (lbl) lbl.textContent = fx ? 'Effects' : m.name;
   if (ic && ic.dataset.id !== face) {
     ic.innerHTML = barSvg(face);
     if (ic.dataset.id) barAnim(ic.parentNode, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 240, { easing: 'cubic-bezier(.3, 1.45, .5, 1)' });
     ic.dataset.id = face;
   }
-  nav.setAttribute('aria-label', (tools ? 'All the tools' : 'Screen: ' + m.name) + '. Opens Text, Walkie, Call, Games, Music and Morse');
+  nav.setAttribute('aria-label', 'Screen: ' + m.name + '. Opens Text, Pulse, Call, Games, Music and Morse');
   ui.views.live.dataset.cmode = m.id;
   paintEnd();
   if (cleanScreen) paintClean();
@@ -47,8 +50,10 @@ function setCleanMode(id, why) {
   const m = CMODES.find(x => x.id === id);
   if (!m) return;
   fxOpen = false;
-  if (why !== 'auto') walkieMode(id === 'talk');
-  /* From all the tools, picking a mode goes back to the call screen. */
+  if (id === 'pulse' && why === 'auto') return;
+  if (why !== 'auto') walkieMode(id === 'pulse');
+  if (id === 'pulse') { pulseShow(why); return; }
+  /* From Pulse, picking another screen leaves it. */
   if (!cleanScreen && why !== 'auto' && typeof setClean === 'function') setClean(true);
   if (id === 'morse') {
     /* Morse has its own screen with the key; the call bar stays, so the
@@ -71,7 +76,20 @@ function setCleanMode(id, why) {
   if (why !== 'auto') { buzz(14); modeEnter(id); }
   glog('mode', id + (why ? ' (' + why + ')' : ''));
 }
-/* The Walkie screen is push-to-talk: a live hands-free microphone waits while
+/* Pulse (owner, 28 December: Walkie and all the tools in one): it opens on the
+   last messages. */
+function pulseShow(why) {
+  if (ui.views.live.classList.contains('morse-on')) openCallKeyer(false, true);
+  cleanMode = 'pulse';
+  setClean(false);
+  stg.pinnedAt = Date.now();
+  stageShow('clips');
+  paintMode();
+  buzz(14);
+  modeEnter('pulse');
+  glog('mode', 'pulse' + (why ? ' (' + why + ')' : ''));
+}
+/* Pulse is push-to-talk: a live hands-free microphone waits while
    it is up, and is on again when this person leaves it (never because of
    something that came in). A muted one is left as it is. */
 var walkieWas = false;
@@ -144,16 +162,16 @@ function arcClose() {
    Two looks, one choice in Settings: a hand of cards (the bar in the mode's
    own colour) or a reel (a dark bar with a thin light line). Hold and slide,
    then let go; or tap, then tap one. Every screen is here, Call in the middle. */
-var BAR_CENTRE = ['chat', 'talk', 'call', 'games', 'music', 'morse'];
+var BAR_CENTRE = ['chat', 'pulse', 'call', 'games', 'music', 'morse'];
 var BAR_ICONS = {
   call: '<path d="M6 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3C10 21 3 14 3 7c0-2 1-4 3-4z"/>',
   chat: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
+  pulse: '<path d="M3 10v4M7.5 7v10M12 3.5v17M16.5 7v10M21 10v4"/>',
   talk: '<rect x="6.5" y="7.5" width="11" height="14" rx="2.5"/><path d="M9.5 7.5V2.5M10 11.5h4M10 14.5h4"/>',
   games: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 13.5h.01"/>',
   music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   morse: '<path d="M3 9h7M15 9h6M3 15h.01M8 15h6M20 15h.01"/>',
-  fx: '<path d="M4 12h2l2-6 4 13 3-9 2 2h3"/>',
-  tools: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'
+  fx: '<path d="M4 12h2l2-6 4 13 3-9 2 2h3"/>'
 };
 function barSvg(id) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + BAR_ICONS[id] + '</svg>'; }
 function barReel() { return prefGet('girgir-bar-reel', '0') === '1'; }
@@ -169,7 +187,7 @@ function arcOpen(touch) {
   holdPickClose();
   const nav = $('cdNav'), r = nav.getBoundingClientRect(), bar = $('cdBar').getBoundingClientRect();
   if (!r.width) return null;
-  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, reel = barReel(), tools = !cleanScreen;
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, reel = barReel(), cur = pulseOn() ? 'pulse' : cleanMode;
   const list = BAR_CENTRE.map(id => CMODES.find(m => m.id === id)), n = list.length;
   const wrap = document.createElement('div');
   wrap.className = 'mode-arc bar-pick ' + (reel ? 'reel' : 'cards');
@@ -180,7 +198,7 @@ function arcOpen(touch) {
   const step = Math.min(reel ? 0 : 74, (Math.min(innerWidth, 480) - 84) / (n - 1)), half = step * (n - 1) / 2 + 40;
   const hx = Math.max(half + 2, Math.min(innerWidth - half - 2, cx)), hy = Math.max(92, cy - 132);
   if (!reel) wrap.style.setProperty('--cw', Math.min(72, step + 2) + 'px');
-  let off = Math.max(0, BAR_CENTRE.indexOf(cleanMode)), hot = -1;
+  let off = Math.max(0, BAR_CENTRE.indexOf(cur)), hot = -1;
   const place = i => {
     if (!reel) {
       const d = i - (n - 1) / 2;
@@ -192,11 +210,11 @@ function arcOpen(touch) {
   const at = p => 'translate(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px) rotate(' + p.r.toFixed(1) + 'deg) scale(' + p.k.toFixed(2) + ')';
   const els = list.map((m, i) => {
     const b = document.createElement('button');
-    b.className = 'bp-it' + (!tools && m.id === cleanMode ? ' now' : '');
+    b.className = 'bp-it' + (m.id === cur ? ' now' : '');
     b.dataset.id = m.id;
     b.setAttribute('role', 'option');
     b.setAttribute('aria-label', m.name);
-    b.setAttribute('aria-selected', String(!tools && m.id === cleanMode));
+    b.setAttribute('aria-selected', String(m.id === cur));
     b.style.setProperty('--c', m.c);
     b.innerHTML = '<span class="bp-in">' + barSvg(m.id) + '<b></b></span>';
     b.querySelector('b').textContent = m.name;
@@ -259,7 +277,7 @@ function arcOpen(touch) {
     hide(cardAt(x, y));
   };
   wrap.addEventListener('pointerdown', e => {
-    if (e.target.closest('.bp-all') || e.button > 0) return;
+    if (e.button > 0) return;
     e.preventDefault();
     try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
     wrap._down(e.clientX, e.clientY, false);
@@ -269,26 +287,12 @@ function arcOpen(touch) {
   wrap.addEventListener('pointercancel', () => { if (g && !g.held) g = null; });
   wrap.addEventListener('contextmenu', e => e.preventDefault());
   wrap.addEventListener('keydown', e => { if (e.key === 'Escape') { hide(); nav.focus(); } });
-  const all = document.createElement('button');
-  all.className = 'bp-all';
-  all.innerHTML = barSvg(tools ? 'call' : 'tools') + '<span></span>';
-  all.querySelector('span').textContent = tools ? 'Call screen' : 'All tools';
-  all.onclick = () => {
-    hide();
-    if (cleanScreen) setClean(false);
-    else { setClean(true); setCleanMode(cleanMode === 'morse' ? 'morse' : 'call', 'picked'); }
-  };
-  /* Above the cards, or beside them where the screen is short. */
-  const top = (reel ? place(Math.round(off)).y - 48 : hy - 88) - 34;
-  if (top > 34) all.style.cssText = 'left:' + cx + 'px;top:' + top + 'px';
-  else all.style.cssText = 'left:' + Math.max(74, (reel ? cx - 190 : hx - half) - 76) + 'px;top:' + Math.max(40, hy) + 'px';
-  wrap.append(all);
   document.body.append(wrap);
   holdPanel = wrap;
   nav.setAttribute('aria-expanded', 'true');
   if (reel) setHot(Math.round(off));
   wrap.tabIndex = -1;
-  (touch ? wrap : els[Math.max(0, BAR_CENTRE.indexOf(cleanMode))]).focus({ preventScroll: true });
+  (touch ? wrap : els[Math.max(0, BAR_CENTRE.indexOf(cur))]).focus({ preventScroll: true });
   buzz(10);
   return wrap;
 }

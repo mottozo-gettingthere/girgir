@@ -449,7 +449,7 @@
         <div class="st-chat" id="stageChat"></div>
         <form class="st-say" id="chatForm" autocomplete="off"><input type="text" id="chatIn" maxlength="500" dir="auto" placeholder="Write to everyone" aria-label="Write a message to everyone"><button type="submit" class="st-send" aria-label="Send">&#10148;</button></form>
       </div>
-      <div class="st-pane" data-pane="clips"><div class="st-clips" id="stageClips"></div><button class="wt-ping" id="wtPing" type="button" aria-label="Ping everyone. Hold for urgent, keep holding for the alarm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/></svg><span>Ping</span></button></div>
+      <div class="st-pane" data-pane="clips"><div class="st-clips" id="stageClips"></div></div>
       <div class="st-pane" data-pane="games"><div class="gm" id="gameBox"></div></div>
       <div class="st-pane" data-pane="fx" hidden><div class="fx-pane" id="fxPane"></div></div>
       <div class="st-pane" data-pane="interp" hidden><div class="interp-pane">
@@ -490,7 +490,10 @@
           <button class="cd-nav" id="cdNav" aria-label="Opens Text, Games, Call, Music and Morse" aria-haspopup="listbox" aria-expanded="false"><span class="cd-face"><span class="cd-ic"></span><span class="cd-navlbl">Call</span></span></button>
         </div>
         <button class="cb2" id="cdSet" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
-        <button class="cd-talk" id="cdTalk" aria-label="Talk: hold to talk, or tap to keep the microphone on"><span class="cd-tface"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="slash" d="M4 4l16 16"/></svg><span id="cdTalkText">Hold to talk</span></span></button>
+        <div class="cd-talkwrap">
+          <button class="cd-pulse" id="cdPulse" aria-label="Open Pulse: messages, chat and the buttons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M7.5 7v10M12 3.5v17M16.5 7v10M21 10v4"/></svg></button>
+          <button class="cd-talk" id="cdTalk" aria-label="Talk: hold to talk, or tap to keep the microphone on"><span class="cd-tface"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="slash" d="M4 4l16 16"/></svg><span id="cdTalkText">Hold to talk</span></span></button>
+        </div>
       </div>
     </div>
     <div id="callKeyer" hidden></div>
@@ -762,7 +765,7 @@
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togFullCall" aria-pressed="false">
-        <span class="sw-text"><b>&#128377;&#65039; Start calls with all the tools</b><span>Off: calls open on the calm screen (circles, voice picture and the bar); swipe up for everything.</span></span>
+        <span class="sw-text"><b>&#128377;&#65039; Start calls in Pulse</b><span>Off: calls open on the calm screen (circles, voice picture and the bar). On: on Pulse, with every button.</span></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togData" aria-pressed="false">

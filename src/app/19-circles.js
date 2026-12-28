@@ -196,7 +196,7 @@ function takeLevels(m) {
    the share of the height it has on the owner's phone (about 35%), and
    never more than the width allows. Taller phones keep full size and give
    Pulse the rest. Measured, not polled: when the view changes size. */
-var CALL_SHARE = 0.355, callFitK = 1;
+var CALL_SHARE = 0.355, callFitK = 1, bandK = 1;
 /* The two bars keep one size on every screen of a call (owner, 28 December).
    The size comes from the phone; a keyboard that shortens the page (the
    Android app) does not change it, so it waits while someone types. */
@@ -216,11 +216,14 @@ function callFit() {
   if (!v || v.hidden || !st) return;
   if (v.classList.contains('morse-on') || v.classList.contains('pulse-big') || document.body.classList.contains('typing') || Date.now() < barHold) return;
   const root = document.documentElement;
+  /* The band follows the phone's width only: one size on every screen. */
+  const bk = Math.floor(Math.min(1, innerWidth / 411) * 50) / 50;
+  if (bk !== bandK) { bandK = bk; root.style.setProperty('--bk', String(bk)); circleFold(); }
   if (innerWidth > innerHeight && innerHeight <= 560) {
     if (callFitK !== 1) { callFitK = 1; root.style.removeProperty('--ck'); circleFold(); }
     return;
   }
-  const els = ['.people-box', '.linkline', '.console'].map(s => v.querySelector(s)).filter(e => e && e.offsetParent !== null);
+  const els = ['.linkline', '.console'].map(s => v.querySelector(s)).filter(e => e && e.offsetParent !== null);
   const T = els.reduce((s, e) => s + e.getBoundingClientRect().height, 0);
   if (!T) return;
   const T1 = T / callFitK;

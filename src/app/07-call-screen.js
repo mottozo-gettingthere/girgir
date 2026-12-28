@@ -13,6 +13,7 @@ function setClean(on) {
   if (on && typeof pulseBig !== 'undefined' && pulseBig) setPulseBig(false);
   if (on === cleanScreen && view.classList.contains('clean') === on) { paintClean(); return; }
   cleanScreen = on;
+  if (on && cleanMode === 'pulse') { cleanMode = 'call'; walkieMode(false); }
   view.classList.toggle('clean', on);
   /* The call bar stays on every screen, all the tools included (owner). */
   if ($('cleanDeck')) $('cleanDeck').hidden = false;
@@ -62,9 +63,10 @@ paintLefty();
    December): held, it talks, whatever the mode; a quick tap keeps the
    microphone on, or stops it again. A muted hands-free call is unmuted by a tap
    and talks for as long as the key is held. */
-function talkBind(talk, paint) {
+function talkBind(talk, paint, tap) {
   let holdT = 0, holding = '', t0 = null, talkAt = 0;
   const tapTalk = () => {
+    if (tap && tap()) return;
     buzz(12);
     if (mode === 'open' && openMuted) talkRelease('pointerup');
     else setMode(mode === 'open' ? 'hold' : 'open');
@@ -123,6 +125,7 @@ function talkLetGo(was, type) {
 (function bindClean() {
   if (!$('cleanDeck')) return;
   talkBind($('cdTalk'), paintClean);
+  $('cdPulse').onclick = () => setCleanMode('pulse', 'picked');
   pickBind($('cdShare'), 'share');
   pickBind($('cdSet'), 'set');
   /* A swipe up on the bar (not on its keys): every tool. The centre button's
@@ -130,7 +133,7 @@ function talkLetGo(was, type) {
   const deck = $('cleanDeck');
   let sy = null;
   deck.addEventListener('pointerdown', e => { sy = e.target.closest('.cd-talk, .cb2, .cd-nav') ? null : e.clientY; });
-  deck.addEventListener('pointermove', e => { if (sy != null && sy - e.clientY > 40) { sy = null; setClean(false); } });
+  deck.addEventListener('pointermove', e => { if (sy != null && sy - e.clientY > 40) { sy = null; setCleanMode('pulse', 'swipe'); } });
   ['pointerup', 'pointercancel'].forEach(t => deck.addEventListener(t, () => { sy = null; }));
   if ($('btnCleanBack')) $('btnCleanBack').onclick = () => setClean(true);
   if ($('togLefty')) {
@@ -144,7 +147,7 @@ function talkLetGo(was, type) {
   }
   document.addEventListener('girgir:channel', ev => {
     if (ev.detail && ev.detail.up) setClean(!fullCallPref());
-    else setClean(false);
+    else { cleanMode = 'call'; setClean(false); }
   });
 })();
 

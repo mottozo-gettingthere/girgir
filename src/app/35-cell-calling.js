@@ -576,7 +576,13 @@ function phoneEl() {
     pingFriend(phone.key);
     return true;
   });
-  talkBind($('phPtt'), phonePaint);
+  /* Tapped while hands-free: Pulse, which is push-to-talk. Held, it talks. */
+  talkBind($('phPtt'), phonePaint, () => {
+    if (mode !== 'open') return false;
+    phoneMin(true);
+    setCleanMode('pulse', 'picked');
+    return true;
+  });
   return w;
 }
 function phoneSet(st, key, line, note) {
@@ -601,8 +607,8 @@ function phoneMin(on) {
   if (!phone || (phone.st !== 'talk' && phone.st !== 'out')) return false;
   phone.min = !!on;
   /* The screen left for the call is there again on More. */
-  walkieMode(!!on && cleanScreen && cleanMode === 'talk');
-  if (on && !cleanScreen && !fullCallPref()) setClean(true);
+  walkieMode(!!on && cleanMode === 'pulse');
+  if (on && !cleanScreen && cleanMode !== 'pulse' && !fullCallPref()) setClean(true);
   phonePaint();
   return true;
 }
@@ -688,9 +694,11 @@ function phonePaint() {
   $('phMute').disabled = !free;
   const chips = [...document.querySelectorAll('#outChips .chip')];
   press('phSpk', chips.length ? routeLoud() : !speakerOff, chips.length > 3 ? 'Sound' : 'Speaker');
-  /* By the thumb: held, it talks; tapped, hands-free and walkie-talkie swap. */
-  press('phPtt', live && !free, free ? 'Walkie' : live ? 'Talking' : replyTo ? 'Hold to reply' : 'Hold to talk');
-  $('phPtt').classList.toggle('free', free);
+  /* By the thumb: held, it talks; tapped, Pulse opens. */
+  press('phPtt', live && !free, free ? 'Pulse' : live ? 'Talking' : replyTo ? 'Hold to reply' : 'Hold to talk');
+  const pt = $('phPtt');
+  if (pt.dataset.free !== String(free)) { pt.dataset.free = String(free); pt.firstChild.innerHTML = barSvg(free ? 'pulse' : 'talk'); }
+  pt.classList.toggle('free', free);
   w.hidden = p.min;
   /* The way back from the tools is the call bar's first key. */
   p.on = linked;

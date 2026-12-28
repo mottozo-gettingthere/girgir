@@ -2559,6 +2559,7 @@ function setClean(on) {
   if (on && typeof pulseBig !== 'undefined' && pulseBig) setPulseBig(false);
   if (on === cleanScreen && view.classList.contains('clean') === on) { paintClean(); return; }
   cleanScreen = on;
+  if (on && cleanMode === 'pulse') { cleanMode = 'call'; walkieMode(false); }
   view.classList.toggle('clean', on);
   /* The call bar stays on every screen, all the tools included (owner). */
   if ($('cleanDeck')) $('cleanDeck').hidden = false;
@@ -2608,9 +2609,10 @@ paintLefty();
    December): held, it talks, whatever the mode; a quick tap keeps the
    microphone on, or stops it again. A muted hands-free call is unmuted by a tap
    and talks for as long as the key is held. */
-function talkBind(talk, paint) {
+function talkBind(talk, paint, tap) {
   let holdT = 0, holding = '', t0 = null, talkAt = 0;
   const tapTalk = () => {
+    if (tap && tap()) return;
     buzz(12);
     if (mode === 'open' && openMuted) talkRelease('pointerup');
     else setMode(mode === 'open' ? 'hold' : 'open');
@@ -2669,6 +2671,7 @@ function talkLetGo(was, type) {
 (function bindClean() {
   if (!$('cleanDeck')) return;
   talkBind($('cdTalk'), paintClean);
+  $('cdPulse').onclick = () => setCleanMode('pulse', 'picked');
   pickBind($('cdShare'), 'share');
   pickBind($('cdSet'), 'set');
   /* A swipe up on the bar (not on its keys): every tool. The centre button's
@@ -2676,7 +2679,7 @@ function talkLetGo(was, type) {
   const deck = $('cleanDeck');
   let sy = null;
   deck.addEventListener('pointerdown', e => { sy = e.target.closest('.cd-talk, .cb2, .cd-nav') ? null : e.clientY; });
-  deck.addEventListener('pointermove', e => { if (sy != null && sy - e.clientY > 40) { sy = null; setClean(false); } });
+  deck.addEventListener('pointermove', e => { if (sy != null && sy - e.clientY > 40) { sy = null; setCleanMode('pulse', 'swipe'); } });
   ['pointerup', 'pointercancel'].forEach(t => deck.addEventListener(t, () => { sy = null; }));
   if ($('btnCleanBack')) $('btnCleanBack').onclick = () => setClean(true);
   if ($('togLefty')) {
@@ -2690,7 +2693,7 @@ function talkLetGo(was, type) {
   }
   document.addEventListener('girgir:channel', ev => {
     if (ev.detail && ev.detail.up) setClean(!fullCallPref());
-    else setClean(false);
+    else { cleanMode = 'call'; setClean(false); }
   });
 })();
 
@@ -2915,7 +2918,8 @@ var CMODES = [
   /* The interpreter is out until it comes back through Jisr (owner, 27 December). Its pane stays hidden:
      { id: 'interp', tab: 'interp', c: '#9be15d', label: 'INTERP', name: 'Interpreter', rank: 3 } */
   { id: 'chat', tab: 'chat', c: '#6aa8ff', label: 'TEXT', name: 'Text', rank: 2 },
-  { id: 'talk', tab: 'clips', c: '#9be15d', label: 'WALKIE', name: 'Walkie', rank: 1 },
+  /* Pulse has its own screen: messages, chat and the rest over the buttons. */
+  { id: 'pulse', tab: '', c: '#9be15d', label: 'PULSE', name: 'Pulse', rank: 1 },
   { id: 'call', tab: 'voice', c: '#3ddcc4', label: 'CALL', name: 'Call', rank: 0 },
   { id: 'games', tab: 'games', c: '#ff5fa2', label: 'GAMES', name: 'Games', rank: 1 },
   { id: 'music', tab: 'music', c: '#b68cff', label: 'MUSIC', name: 'Music', rank: 2 },
@@ -2924,27 +2928,29 @@ var CMODES = [
 var cleanMode = 'call';
 function followOn() { return prefGet('girgir-follow', '1') === '1'; }
 function cmodeOfTab(tab) { const m = CMODES.find(x => x.tab === tab); return m ? m.id : null; }
+/* Pulse is on screen (Morse has a screen of its own). */
+function pulseOn() { return !cleanScreen && !ui.views.live.classList.contains('morse-on'); }
 function paintMode() {
-  const m = CMODES.find(x => x.id === cleanMode) || CMODES.find(x => x.id === 'call');
+  const pulse = pulseOn();
+  const m = CMODES.find(x => x.id === (pulse ? 'pulse' : cleanMode)) || CMODES.find(x => x.id === 'call');
   const nav = $('cdNav');
   if (!nav) return;
   const bar = $('cdBar'), lbl = nav.querySelector('.cd-navlbl'), ic = nav.querySelector('.cd-ic');
-  const tools = !cleanScreen && !ui.views.live.classList.contains('morse-on');
-  const fx = !tools && fxOpen && m.id === 'call';
-  const face = tools ? 'tools' : fx ? 'fx' : m.id;
+  const fx = fxOpen && m.id === 'call';
+  const face = fx ? 'fx' : m.id;
   bar.style.setProperty('--mc', fx ? 'var(--orange)' : m.c);
   bar.dataset.look = barReel() ? 'reel' : 'cards';
   /* Three of the other screens' cards look out from behind the key: there is
      more in there. They are the ones that fan out when it opens. */
   const at = BAR_CENTRE.indexOf(m.id), n = BAR_CENTRE.length;
   document.querySelectorAll('.cd-peek i').forEach((c, i) => c.style.setProperty('--c', CMODES.find(x => x.id === BAR_CENTRE[(at + [n - 1, 1, 2][i]) % n]).c));
-  if (lbl) lbl.textContent = tools ? 'Tools' : fx ? 'Effects' : m.name;
+  if (lbl) lbl.textContent = fx ? 'Effects' : m.name;
   if (ic && ic.dataset.id !== face) {
     ic.innerHTML = barSvg(face);
     if (ic.dataset.id) barAnim(ic.parentNode, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 240, { easing: 'cubic-bezier(.3, 1.45, .5, 1)' });
     ic.dataset.id = face;
   }
-  nav.setAttribute('aria-label', (tools ? 'All the tools' : 'Screen: ' + m.name) + '. Opens Text, Walkie, Call, Games, Music and Morse');
+  nav.setAttribute('aria-label', 'Screen: ' + m.name + '. Opens Text, Pulse, Call, Games, Music and Morse');
   ui.views.live.dataset.cmode = m.id;
   paintEnd();
   if (cleanScreen) paintClean();
@@ -2953,8 +2959,10 @@ function setCleanMode(id, why) {
   const m = CMODES.find(x => x.id === id);
   if (!m) return;
   fxOpen = false;
-  if (why !== 'auto') walkieMode(id === 'talk');
-  /* From all the tools, picking a mode goes back to the call screen. */
+  if (id === 'pulse' && why === 'auto') return;
+  if (why !== 'auto') walkieMode(id === 'pulse');
+  if (id === 'pulse') { pulseShow(why); return; }
+  /* From Pulse, picking another screen leaves it. */
   if (!cleanScreen && why !== 'auto' && typeof setClean === 'function') setClean(true);
   if (id === 'morse') {
     /* Morse has its own screen with the key; the call bar stays, so the
@@ -2975,7 +2983,20 @@ function setCleanMode(id, why) {
   if (why !== 'auto') { buzz(14); modeEnter(id); }
   glog('mode', id + (why ? ' (' + why + ')' : ''));
 }
-/* The Walkie screen is push-to-talk: a live hands-free microphone waits while
+/* Pulse (owner, 28 December: Walkie and all the tools in one): it opens on the
+   last messages. */
+function pulseShow(why) {
+  if (ui.views.live.classList.contains('morse-on')) openCallKeyer(false, true);
+  cleanMode = 'pulse';
+  setClean(false);
+  stg.pinnedAt = Date.now();
+  stageShow('clips');
+  paintMode();
+  buzz(14);
+  modeEnter('pulse');
+  glog('mode', 'pulse' + (why ? ' (' + why + ')' : ''));
+}
+/* Pulse is push-to-talk: a live hands-free microphone waits while
    it is up, and is on again when this person leaves it (never because of
    something that came in). A muted one is left as it is. */
 var walkieWas = false;
@@ -3048,16 +3069,16 @@ function arcClose() {
    Two looks, one choice in Settings: a hand of cards (the bar in the mode's
    own colour) or a reel (a dark bar with a thin light line). Hold and slide,
    then let go; or tap, then tap one. Every screen is here, Call in the middle. */
-var BAR_CENTRE = ['chat', 'talk', 'call', 'games', 'music', 'morse'];
+var BAR_CENTRE = ['chat', 'pulse', 'call', 'games', 'music', 'morse'];
 var BAR_ICONS = {
   call: '<path d="M6 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3C10 21 3 14 3 7c0-2 1-4 3-4z"/>',
   chat: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
+  pulse: '<path d="M3 10v4M7.5 7v10M12 3.5v17M16.5 7v10M21 10v4"/>',
   talk: '<rect x="6.5" y="7.5" width="11" height="14" rx="2.5"/><path d="M9.5 7.5V2.5M10 11.5h4M10 14.5h4"/>',
   games: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 13.5h.01"/>',
   music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   morse: '<path d="M3 9h7M15 9h6M3 15h.01M8 15h6M20 15h.01"/>',
-  fx: '<path d="M4 12h2l2-6 4 13 3-9 2 2h3"/>',
-  tools: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'
+  fx: '<path d="M4 12h2l2-6 4 13 3-9 2 2h3"/>'
 };
 function barSvg(id) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + BAR_ICONS[id] + '</svg>'; }
 function barReel() { return prefGet('girgir-bar-reel', '0') === '1'; }
@@ -3073,7 +3094,7 @@ function arcOpen(touch) {
   holdPickClose();
   const nav = $('cdNav'), r = nav.getBoundingClientRect(), bar = $('cdBar').getBoundingClientRect();
   if (!r.width) return null;
-  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, reel = barReel(), tools = !cleanScreen;
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, reel = barReel(), cur = pulseOn() ? 'pulse' : cleanMode;
   const list = BAR_CENTRE.map(id => CMODES.find(m => m.id === id)), n = list.length;
   const wrap = document.createElement('div');
   wrap.className = 'mode-arc bar-pick ' + (reel ? 'reel' : 'cards');
@@ -3084,7 +3105,7 @@ function arcOpen(touch) {
   const step = Math.min(reel ? 0 : 74, (Math.min(innerWidth, 480) - 84) / (n - 1)), half = step * (n - 1) / 2 + 40;
   const hx = Math.max(half + 2, Math.min(innerWidth - half - 2, cx)), hy = Math.max(92, cy - 132);
   if (!reel) wrap.style.setProperty('--cw', Math.min(72, step + 2) + 'px');
-  let off = Math.max(0, BAR_CENTRE.indexOf(cleanMode)), hot = -1;
+  let off = Math.max(0, BAR_CENTRE.indexOf(cur)), hot = -1;
   const place = i => {
     if (!reel) {
       const d = i - (n - 1) / 2;
@@ -3096,11 +3117,11 @@ function arcOpen(touch) {
   const at = p => 'translate(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px) rotate(' + p.r.toFixed(1) + 'deg) scale(' + p.k.toFixed(2) + ')';
   const els = list.map((m, i) => {
     const b = document.createElement('button');
-    b.className = 'bp-it' + (!tools && m.id === cleanMode ? ' now' : '');
+    b.className = 'bp-it' + (m.id === cur ? ' now' : '');
     b.dataset.id = m.id;
     b.setAttribute('role', 'option');
     b.setAttribute('aria-label', m.name);
-    b.setAttribute('aria-selected', String(!tools && m.id === cleanMode));
+    b.setAttribute('aria-selected', String(m.id === cur));
     b.style.setProperty('--c', m.c);
     b.innerHTML = '<span class="bp-in">' + barSvg(m.id) + '<b></b></span>';
     b.querySelector('b').textContent = m.name;
@@ -3163,7 +3184,7 @@ function arcOpen(touch) {
     hide(cardAt(x, y));
   };
   wrap.addEventListener('pointerdown', e => {
-    if (e.target.closest('.bp-all') || e.button > 0) return;
+    if (e.button > 0) return;
     e.preventDefault();
     try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
     wrap._down(e.clientX, e.clientY, false);
@@ -3173,26 +3194,12 @@ function arcOpen(touch) {
   wrap.addEventListener('pointercancel', () => { if (g && !g.held) g = null; });
   wrap.addEventListener('contextmenu', e => e.preventDefault());
   wrap.addEventListener('keydown', e => { if (e.key === 'Escape') { hide(); nav.focus(); } });
-  const all = document.createElement('button');
-  all.className = 'bp-all';
-  all.innerHTML = barSvg(tools ? 'call' : 'tools') + '<span></span>';
-  all.querySelector('span').textContent = tools ? 'Call screen' : 'All tools';
-  all.onclick = () => {
-    hide();
-    if (cleanScreen) setClean(false);
-    else { setClean(true); setCleanMode(cleanMode === 'morse' ? 'morse' : 'call', 'picked'); }
-  };
-  /* Above the cards, or beside them where the screen is short. */
-  const top = (reel ? place(Math.round(off)).y - 48 : hy - 88) - 34;
-  if (top > 34) all.style.cssText = 'left:' + cx + 'px;top:' + top + 'px';
-  else all.style.cssText = 'left:' + Math.max(74, (reel ? cx - 190 : hx - half) - 76) + 'px;top:' + Math.max(40, hy) + 'px';
-  wrap.append(all);
   document.body.append(wrap);
   holdPanel = wrap;
   nav.setAttribute('aria-expanded', 'true');
   if (reel) setHot(Math.round(off));
   wrap.tabIndex = -1;
-  (touch ? wrap : els[Math.max(0, BAR_CENTRE.indexOf(cleanMode))]).focus({ preventScroll: true });
+  (touch ? wrap : els[Math.max(0, BAR_CENTRE.indexOf(cur))]).focus({ preventScroll: true });
   buzz(10);
   return wrap;
 }
@@ -3615,7 +3622,7 @@ addEventListener('resize', () => { if (document.querySelector('.mode-arc.pick'))
     const dx = e.clientX - sx, dy = e.clientY - sy;
     if (Math.hypot(dx, dy) < 24) { arcOpen(true); return; }
     if (Math.abs(dx) > Math.abs(dy)) {
-      const i = BAR_CENTRE.indexOf(cleanMode), n = BAR_CENTRE.length;
+      const i = BAR_CENTRE.indexOf(pulseOn() ? 'pulse' : cleanMode), n = BAR_CENTRE.length;
       setCleanMode(BAR_CENTRE[i < 0 ? 0 : (i + (dx < 0 ? 1 : -1) + n) % n], 'swipe');
     } else if (dy > 0) { if (cleanMode === 'call' && cleanScreen) fxToggle(); else setCleanMode('call', 'swipe'); }
     else arcOpen(true);
@@ -5318,19 +5325,6 @@ function pingOne(id) {
   nudgeCircle(id);
 }
 if ($('btnBandPing')) pingBind($('btnBandPing'), level => { audio(); return sendPing(level); });
-/* Walkie's own: wide, by the thumb, and it says what it just did. */
-if ($('wtPing')) {
-  let t = 0;
-  pingBind($('wtPing'), level => {
-    audio();
-    if (!sendPing(level)) return false;
-    const s = $('wtPing').lastElementChild;
-    s.textContent = ['Pinged', 'Urgent ping sent', 'Alarm sent'][level];
-    clearTimeout(t);
-    t = setTimeout(() => { s.textContent = 'Ping'; }, level ? 2200 : 1200);
-    return true;
-  });
-}
 
 /* ---------------- the tour ---------------- */
 
@@ -5352,7 +5346,7 @@ function tourList() {
     ['#pingBtn', 'Ping 🔔', 'Tap to get their attention. Hold for an urgent ping (a ring fills round it). Hold 5 seconds, or tap 10 times, for the alarm. ♫ turns it into an instrument.'],
     ['#btnBandPing', 'Ping 🔔', 'Tap to get everyone\u2019s attention. Hold for urgent, keep holding for the alarm.'],
     ['#cdTalk', 'Talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
-    ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Walkie, Call, Games, Music or Morse.'],
+    ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Pulse, Call, Games, Music or Morse.'],
     ['#btnSound', 'Sound', 'Turn your microphone or the speaker off, set the levels, earpiece or loudspeaker.'],
     ['#btnAdd', 'Share', house ? 'Invite someone to the group, or send a photo, video or your location.' : 'Bring someone into this call, or send a photo, video or your location.'],
     ['#btnRelink', 'Relink', relinkText],
@@ -6898,7 +6892,7 @@ function takeLevels(m) {
    the share of the height it has on the owner's phone (about 35%), and
    never more than the width allows. Taller phones keep full size and give
    Pulse the rest. Measured, not polled: when the view changes size. */
-var CALL_SHARE = 0.355, callFitK = 1;
+var CALL_SHARE = 0.355, callFitK = 1, bandK = 1;
 /* The two bars keep one size on every screen of a call (owner, 28 December).
    The size comes from the phone; a keyboard that shortens the page (the
    Android app) does not change it, so it waits while someone types. */
@@ -6918,11 +6912,14 @@ function callFit() {
   if (!v || v.hidden || !st) return;
   if (v.classList.contains('morse-on') || v.classList.contains('pulse-big') || document.body.classList.contains('typing') || Date.now() < barHold) return;
   const root = document.documentElement;
+  /* The band follows the phone's width only: one size on every screen. */
+  const bk = Math.floor(Math.min(1, innerWidth / 411) * 50) / 50;
+  if (bk !== bandK) { bandK = bk; root.style.setProperty('--bk', String(bk)); circleFold(); }
   if (innerWidth > innerHeight && innerHeight <= 560) {
     if (callFitK !== 1) { callFitK = 1; root.style.removeProperty('--ck'); circleFold(); }
     return;
   }
-  const els = ['.people-box', '.linkline', '.console'].map(s => v.querySelector(s)).filter(e => e && e.offsetParent !== null);
+  const els = ['.linkline', '.console'].map(s => v.querySelector(s)).filter(e => e && e.offsetParent !== null);
   const T = els.reduce((s, e) => s + e.getBoundingClientRect().height, 0);
   if (!T) return;
   const T1 = T / callFitK;
@@ -9010,8 +9007,8 @@ const CALL_HELP = [
   ['\u{1F3B9}', 'Ping instruments', 'The round button beside the talk button turns Ping into piano, drums and more, live on every phone. Tap it for the list, or hold and slide to pick. Tap higher for higher notes; hold a note and piano, guitar and trumpet keep sounding, drums, marimba, claps and cowbell roll.'],
   ['\u{1F3B6}', 'Songs together', 'In the instrument list: Play a song together. Each phone plays its own notes, or everyone sings along.'],
   ['\u23FA', 'REC', 'Above the dial: a voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
-  ['\u{1F0CF}', 'The middle button', 'Tap it and pick a screen: Text, Walkie, Call, Games, Music or Morse.'],
-  ['\u{1F4FB}', 'Walkie', 'The last ten messages: tap one to hear it, then Reply, Save or Delete. Hold Reply to answer straight away.'],
+  ['\u{1F0CF}', 'The middle button', 'Tap it and pick a screen: Text, Pulse, Call, Games, Music or Morse.'],
+  ['\u{1F4FB}', 'Pulse', 'The tab above Talk opens it. The last ten messages: tap one to hear it, then Reply, Save or Delete. Hold Reply to answer straight away.'],
   ['\u{1F399}\uFE0F', 'Hold to talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
   ['\u{1F44F}', 'Reactions', 'Hold someone\u2019s circle and slide to send them a \u2764\uFE0F, \u2B50, \u{1F44F}, \u{1F64C} or \u{1F44D}. Hold the group\u2019s name at the top to send one to everyone. Works in every mode.'],
   ['\u21BB', 'Replay', 'The \u21BB on someone\u2019s circle plays their last message again (a red dot while it is new); on your own circle, yours, voice and all.'],
@@ -9789,10 +9786,10 @@ const stg = { tab: '', pinnedAt: 0, frames: [], voiceRaf: 0, quietSince: 0, note
 function stageEl(q) { return document.querySelector(q); }
 function stageShow(tab, auto) {
   if (!$('stage')) return;
+  /* Pulse's messages stay while people talk. */
+  if (auto && tab === 'voice' && stg.tab === 'clips' && !cleanScreen) return;
   if (typeof cleanScreen !== 'undefined' && cleanScreen) {
     if (auto && !followOn()) return;
-    /* Walkie is for talking: it stays while people do. */
-    if (auto && tab === 'voice' && cleanMode === 'talk') return;
     if ((!cmodeOfTab(tab) && !(tab === 'fx' && !auto)) || tab === 'morse') tab = auto ? null : 'voice';
     if (!tab) return;
   }
@@ -9992,7 +9989,7 @@ function clipPeaks(clip) {
     renderClips();
   }).catch(() => { clip.peaks = []; });
 }
-/* The Walkie screen (owner, 28 December; Clips among all the tools): the last ten
+/* Pulse's messages (owner, 28 December): the last ten
    messages like a chat, the newest by the thumb. A tap plays one and opens it:
    Reply, Save, Delete. The newest is open until another is picked. Hold Reply and
    it talks at once; tap it, and the Talk key says "Hold to reply". */
@@ -10165,7 +10162,7 @@ document.addEventListener('girgir:channel', ev => {
 });
 
 /* ----- Pulse: chat, photos / videos / voice notes, recording ----- */
-const STAGE_TITLES = { voice: 'Voices', morse: 'Morse', chat: 'Chat', clips: 'Walkie', music: 'Music', games: 'Games', fx: 'Effects', interp: 'Interpreter' };
+const STAGE_TITLES = { voice: 'Voices', morse: 'Morse', chat: 'Chat', clips: 'Messages', music: 'Music', games: 'Games', fx: 'Effects', interp: 'Interpreter' };
 
 /* ----- Games in Pulse -----
    Whoever starts a game is its host: their phone asks, keeps the time and
@@ -18276,7 +18273,13 @@ function phoneEl() {
     pingFriend(phone.key);
     return true;
   });
-  talkBind($('phPtt'), phonePaint);
+  /* Tapped while hands-free: Pulse, which is push-to-talk. Held, it talks. */
+  talkBind($('phPtt'), phonePaint, () => {
+    if (mode !== 'open') return false;
+    phoneMin(true);
+    setCleanMode('pulse', 'picked');
+    return true;
+  });
   return w;
 }
 function phoneSet(st, key, line, note) {
@@ -18301,8 +18304,8 @@ function phoneMin(on) {
   if (!phone || (phone.st !== 'talk' && phone.st !== 'out')) return false;
   phone.min = !!on;
   /* The screen left for the call is there again on More. */
-  walkieMode(!!on && cleanScreen && cleanMode === 'talk');
-  if (on && !cleanScreen && !fullCallPref()) setClean(true);
+  walkieMode(!!on && cleanMode === 'pulse');
+  if (on && !cleanScreen && cleanMode !== 'pulse' && !fullCallPref()) setClean(true);
   phonePaint();
   return true;
 }
@@ -18388,9 +18391,11 @@ function phonePaint() {
   $('phMute').disabled = !free;
   const chips = [...document.querySelectorAll('#outChips .chip')];
   press('phSpk', chips.length ? routeLoud() : !speakerOff, chips.length > 3 ? 'Sound' : 'Speaker');
-  /* By the thumb: held, it talks; tapped, hands-free and walkie-talkie swap. */
-  press('phPtt', live && !free, free ? 'Walkie' : live ? 'Talking' : replyTo ? 'Hold to reply' : 'Hold to talk');
-  $('phPtt').classList.toggle('free', free);
+  /* By the thumb: held, it talks; tapped, Pulse opens. */
+  press('phPtt', live && !free, free ? 'Pulse' : live ? 'Talking' : replyTo ? 'Hold to reply' : 'Hold to talk');
+  const pt = $('phPtt');
+  if (pt.dataset.free !== String(free)) { pt.dataset.free = String(free); pt.firstChild.innerHTML = barSvg(free ? 'pulse' : 'talk'); }
+  pt.classList.toggle('free', free);
   w.hidden = p.min;
   /* The way back from the tools is the call bar's first key. */
   p.on = linked;
