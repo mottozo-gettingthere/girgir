@@ -139,10 +139,12 @@ body.typing #viewLive.clean .clean-deck { padding-top: 4px; gap: 0; }
 .music-insts, .music-pad { display: none; }
 #viewLive.clean .st-pane[data-pane="music"] { gap: 8px; }
 #viewLive.clean .st-pane[data-pane="music"] #stageMusic { height: 64px; flex: none; }
-#viewLive.clean .music-insts { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: none; }
-#viewLive.clean .music-insts::-webkit-scrollbar { display: none; }
-.mi-chip { flex: none; height: 32px; padding: 0 12px; border-radius: 16px; cursor: pointer; background: #120d1d; border: 1px solid #2d2445; color: #c8bbe6; font: 600 var(--fs-13)/1 var(--sans); white-space: nowrap; }
+/* All seven in sight, so the row never slides (owner, 28 December). */
+#viewLive.clean .music-insts { display: flex; gap: 5px; flex: none; }
+.mi-chip { flex: 1 1 0; min-width: 0; height: 46px; padding: 0; border-radius: 14px; cursor: pointer; background: #120d1d; border: 1px solid #2d2445; color: #c8bbe6; font: 600 var(--fs-11)/1 var(--sans); white-space: nowrap; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: background-color .16s, color .16s; }
+.mi-chip i { font-style: normal; font-size: var(--fs-17); line-height: 1; }
 .mi-chip.on { background: var(--violet); border-color: var(--violet); color: #140a24; }
+.mi-chip:active { filter: brightness(1.25); }
 #viewLive.clean .music-pad {
   display: grid; grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 6px; flex: 1 1 0; min-height: 150px; padding: 8px;
   border-radius: 20px; background: #120d1d; border: 1px solid #2d2445; touch-action: none; user-select: none; -webkit-user-select: none;

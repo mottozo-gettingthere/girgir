@@ -137,17 +137,21 @@ function musicInsts() {
   if (!box) return;
   if (padKind() !== 'piano' && pianoPedal) pedalSet(false);
   pianoPaint();
-  box.innerHTML = '';
-  PING_KINDS.filter(k => k.id !== 'ping').forEach(k => {
-    const b = document.createElement('button');
+  /* Drawn once, then only marked: every instrument is in sight, and a pick
+     moves nothing (owner, 28 December). */
+  if (!box.children.length) PING_KINDS.filter(k => k.id !== 'ping').forEach(k => {
+    const b = document.createElement('button'), i = document.createElement('i'), n = document.createElement('span');
     b.type = 'button';
-    b.className = 'mi-chip' + (k.id === padKind() ? ' on' : '');
+    b.className = 'mi-chip';
+    b.dataset.k = k.id;
     b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', String(k.id === padKind()));
-    b.textContent = (k.face || '') + ' ' + (k.name || k.id);
-    b.onclick = () => { setPingKind(k.id); musicInsts(); };
+    i.textContent = k.face || ''; i.setAttribute('aria-hidden', 'true');
+    n.textContent = (k.name || k.id).replace(/^./, c => c.toUpperCase());
+    b.append(i, n);
+    b.onclick = () => { buzz(6); setPingKind(k.id); musicInsts(); };
     box.append(b);
   });
+  [...box.children].forEach(b => { const on = b.dataset.k === padKind(); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
   /* Nothing chosen yet: the piano, not blank bars. */
   if (pad) { pad.dataset.kind = padKind(); padArt(padKind()); }
   if (pingKind !== 'guitar') guitarJam(false);

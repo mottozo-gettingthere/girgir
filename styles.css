@@ -3486,10 +3486,12 @@ body.typing #viewLive.clean .clean-deck { padding-top: 4px; gap: 0; }
 .music-insts, .music-pad { display: none; }
 #viewLive.clean .st-pane[data-pane="music"] { gap: 8px; }
 #viewLive.clean .st-pane[data-pane="music"] #stageMusic { height: 64px; flex: none; }
-#viewLive.clean .music-insts { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: none; }
-#viewLive.clean .music-insts::-webkit-scrollbar { display: none; }
-.mi-chip { flex: none; height: 32px; padding: 0 12px; border-radius: 16px; cursor: pointer; background: #120d1d; border: 1px solid #2d2445; color: #c8bbe6; font: 600 var(--fs-13)/1 var(--sans); white-space: nowrap; }
+/* All seven in sight, so the row never slides (owner, 28 December). */
+#viewLive.clean .music-insts { display: flex; gap: 5px; flex: none; }
+.mi-chip { flex: 1 1 0; min-width: 0; height: 46px; padding: 0; border-radius: 14px; cursor: pointer; background: #120d1d; border: 1px solid #2d2445; color: #c8bbe6; font: 600 var(--fs-11)/1 var(--sans); white-space: nowrap; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: background-color .16s, color .16s; }
+.mi-chip i { font-style: normal; font-size: var(--fs-17); line-height: 1; }
 .mi-chip.on { background: var(--violet); border-color: var(--violet); color: #140a24; }
+.mi-chip:active { filter: brightness(1.25); }
 #viewLive.clean .music-pad {
   display: grid; grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 6px; flex: 1 1 0; min-height: 150px; padding: 8px;
   border-radius: 20px; background: #120d1d; border: 1px solid #2d2445; touch-action: none; user-select: none; -webkit-user-select: none;
@@ -3668,6 +3670,8 @@ input.fz-range::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%
 }
 .fun-t i, .mine-pad i { font-style: normal; font-size: var(--fs-24); line-height: 1; }
 .fun-t b { font: 700 var(--fs-10)/1.15 var(--mono); letter-spacing: .03em; text-align: center; }
+/* One over a full row lies across the bottom. */
+.fun-t:last-child:nth-child(4n+1) { grid-column: 1 / -1; flex-direction: row; gap: 10px; }
 .fun-t.hit, .mine-pad.hit { animation: musPop .45s ease-out; }
 #viewLive.clean .st-pane[data-pane="music"][data-mtab="mine"] .mus-mine { display: flex; }
 .mus-mine { flex: 1 1 0; min-height: 0; flex-direction: column; gap: 8px; }
@@ -3728,7 +3732,6 @@ input.fz-range::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%
 @media (max-height: 620px) {
   .mus-tabs button { height: 30px; }
   #viewLive.clean .st-pane[data-pane="music"] .music-pad { min-height: 58px; }
-  #viewLive.clean .st-pane[data-pane="music"] .mi-chip { height: 28px; }
 }
 @keyframes lpBlink { 50% { opacity: .35; } }
 @keyframes lpPulse { 50% { box-shadow: 0 0 0 7px rgba(255, 95, 122, .2); } }
@@ -3965,16 +3968,54 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 .mp-pedal.locked { outline: 2px solid #ffcf5a; outline-offset: 2px; }
 .music-pad[data-kind="piano"] i { position: relative; }
 .music-pad[data-kind="piano"] i::before { content: attr(data-note); position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font: 700 var(--fs-11)/1 var(--mono); color: #8d7f6b; pointer-events: none; }
-.mp-tune { position: absolute; left: 0; right: 0; bottom: 54px; z-index: 20; display: flex; flex-direction: column; gap: 8px; padding: 12px;
-  border-radius: 18px; background: #1b0c0eF2; border: 1px solid #7a1d28; box-shadow: 0 10px 30px #000c; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+/* An instrument's settings stand where the tune's card and the instruments
+   were, so the instrument itself stays in sight and plays (28 December). */
+.mp-tune { --tc: #ffcf5a; --tk: #2a1316; --tl: #5a242b; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px; box-sizing: border-box; border-radius: 18px; background: #1b0c0e; border: 1px solid #7a1d28; animation: mtIn .18s ease-out; }
+@keyframes mtIn { from { opacity: 0; transform: translateY(8px); } }
+#viewLive.clean .st-pane[data-pane="music"]:has(> .mp-tune) :is(#loopCard, #musicInsts) { display: none; }
 .mt-row { display: flex; align-items: center; gap: 8px; }
-.mt-row i { width: 64px; flex: none; font: 700 var(--fs-11)/1 var(--mono); letter-spacing: .12em; color: #c99a8e; font-style: normal; }
-.mt-row b { min-width: 44px; text-align: center; font: 800 var(--fs-18)/1 var(--sans); color: #fff3e6; }
-.mt-row button { height: 38px; min-width: 44px; border-radius: 12px; background: #2a1316; border: 1px solid #5a242b; color: #f3d9c8; font: 700 var(--fs-14)/1 var(--sans); cursor: pointer; }
-.mt-row button:disabled { opacity: .35; }
-.mt-scales { flex-wrap: wrap; }
-.mt-row .mt-chip { padding: 0 10px; min-width: 0; font-size: var(--fs-13); }
-.mt-row .mt-chip.on { background: #ffcf5a; border-color: #ffcf5a; color: #2c1708; }
+.mt-part { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.mt-part > i { width: 56px; flex: none; font: 700 var(--fs-10)/1 var(--mono); letter-spacing: .1em; color: #c99a8e; font-style: normal; }
+.mt-row .mt-part + .mt-part > i { width: auto; }
+.mt-seg { flex: 1 1 0; min-width: 0; display: flex; gap: 2px; padding: 3px; border-radius: 13px; background: #0006; box-shadow: inset 0 0 0 1px var(--tl); }
+.mt-seg button, .mt-tog { height: 36px; border: 0; padding: 0 2px; color: #f3d9c8; font: 700 var(--fs-13)/1 var(--sans); white-space: nowrap; cursor: pointer; transition: background-color .16s, color .16s; }
+.mt-seg button { flex: 1 1 auto; min-width: 0; border-radius: 10px; background: none; }
+.mt-seg:has(> :nth-child(5):last-child) button { font-size: var(--fs-12); }
+.mt-seg button:active, .mt-tog:active { filter: brightness(1.3); }
+.mt-seg.step button { flex: 0 0 38px; background: var(--tk); }
+.mt-seg.step b { flex: 1; align-self: center; text-align: center; font: 800 var(--fs-16)/1 var(--sans); color: #fff3e6; }
+.mt-seg button:disabled { opacity: .35; }
+.mt-tog { flex: none; height: 42px; padding: 0 12px; border-radius: 13px; background: var(--tk); box-shadow: inset 0 0 0 1px var(--tl); }
+.mt-row .on { background: var(--tc); color: #2c1708; }
+/* The key that opened it closes it. */
+.mp-tune-btn[id][aria-expanded="true"] { background: #ffcf5a; border-color: #ffcf5a; color: #2c1708; font-size: 0; }
+.mp-tune-btn[aria-expanded="true"] span { display: none; }
+.mp-tune-btn[aria-expanded="true"]::after { content: '\2713  Done'; font-size: var(--fs-14); }
+.mp-tune-btn:not([aria-expanded="true"])::after { content: ' \25BE'; opacity: .6; }
+@media (max-width: 399px), (max-height: 620px) {
+  .mi-chip { flex-direction: row; gap: 5px; height: 38px; }
+  .mi-chip:not(.on) span { display: none; }
+  .mi-chip.on { flex: 0 0 auto; padding: 0 9px; font-size: var(--fs-12); }
+}
+@media (max-width: 379px) {
+  .mp-tune { padding: 8px; gap: 6px; }
+  .mt-row .mt-part > i { display: none; }
+  .mt-row .mt-part:has(.step) > i { display: block; width: auto; letter-spacing: 0; }
+  .mt-seg button, .mt-tog { font-size: var(--fs-12); }
+  .mt-seg.step button { flex-basis: 32px; }
+}
+@media (max-height: 700px) { .mp-tune { padding: 6px; gap: 4px; } .mt-seg button { height: 32px; } .mt-tog { height: 38px; } }
+@media (max-height: 620px) { .mus-top:has(~ .mp-tune) { display: none !important; } .lp-morecard .lp-note { display: none; } .lp-panel.lp-morecard { gap: 5px; padding-block: 6px; } }
+@media (max-width: 340px) { .lp-act[data-k="tick"] i { display: none; } }
+@media (max-height: 620px) { .fun-t b { white-space: nowrap; overflow-wrap: normal; letter-spacing: -.05em; } .fun-t i { font-size: var(--fs-15); } #viewLive .fun-t { padding: 0 2px; gap: 2px; } .lp-morecard .lp-act { height: 36px; } }
+@media (max-height: 480px) { .lp-morecard .lp-act { height: 32px; } #viewLive.clean .st-pane[data-pane="music"] { overflow: hidden; } }
+/* A phone on its side has room for the settings or the instrument, not both. */
+@media (max-height: 480px) {
+  #viewLive.clean .st-pane[data-pane="music"] .music-pad { min-height: 40px; }
+  #viewLive.clean .st-pane[data-pane="music"] .mp-tune ~ .music-pad { display: none; }
+  .mi-chip { height: 32px; }
+}
+@media (prefers-reduced-motion: reduce) { .mp-tune { animation: none; } }
 
 /* Guitar tuning: chords to tap and strum, tuning, capo, palm mute (owner, 3 December). */
 .mp-gtrow { display: none; }
@@ -3993,11 +4034,7 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
   min-width: 22px; padding: 2px 4px; border-radius: 6px; text-align: center; background: #1a0f07cc; color: #f0d29a; font: 700 var(--fs-11)/1 var(--mono); pointer-events: none; }
 .music-pad[data-kind="guitar"] i.dead::after { opacity: .3; }
 .music-pad[data-kind="guitar"] i.dead::before { color: #a86a5a; }
-.mp-tune.gt { background: #2c1a0eF2; border-color: #7a5230; }
-.mp-tune.gt .mt-row button { background: #3a2416; border-color: #6e4a2e; }
-.mp-tune.gt .mt-row .mt-chip.on { background: var(--sun); border-color: var(--sun); color: #2c1708; }
-.mt-row:has(.mt-mute) { flex-wrap: wrap; }
-.mt-row .mt-mute { margin-left: auto; white-space: nowrap; }
+.mp-tune.gt { --tc: var(--sun); --tk: #3a2416; --tl: #6e4a2e; background: #2c1a0e; border-color: #7a5230; }
 
 /* The touch system's pressed states (owner, 3 December). */
 .gm-a.press, .gm-buzz.press { transform: scale(.95); filter: brightness(1.25); box-shadow: 0 0 0 3px #fff6 inset, 0 0 18px #ffffff40; }
@@ -4010,6 +4047,7 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 .lp-metrocard .mc-row > i { width: 52px; flex: none; font: 700 var(--fs-10)/1 var(--mono); letter-spacing: .12em; color: #a99bd0; font-style: normal; }
 .lp-metrocard .mc-row button { height: 36px; min-width: 40px; padding: 0 10px; border-radius: 12px; background: #120d1d; border: 1px solid #2d2445; color: #efe8ff; font: 700 var(--fs-14)/1 var(--sans); cursor: pointer; }
 .lp-metrocard .mc-bpm { min-width: 40px; text-align: center; font: 800 var(--fs-18)/1 var(--mono); color: var(--white); }
+.lp-metrocard .mc-row .mc-chip { flex: 1 1 0; padding: 0 4px; }
 .lp-metrocard .mc-tap { margin-left: auto; font-size: var(--fs-13); }
 .lp-metrocard .mc-chip.on { background: var(--violet); border-color: var(--violet); color: #170b2a; }
 .lp-metrocard .mc-end { flex-wrap: wrap; }
@@ -4161,9 +4199,6 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 @media (max-width: 360px) { .set-tab b { font-size: var(--fs-9); letter-spacing: 0; } .set-tab span { font-size: var(--fs-14); } }
 @media (max-width: 320px) { .set-tab b { display: none; } .set-tab { padding: 9px 2px; } }
 
-/* Touch targets for the Loop and instrument chips: 44px tall, same look. */
-.mi-chip { position: relative; }
-.mi-chip::after { content: ''; position: absolute; inset: -6px 0; }
 
 /* Readable at arm's length (24 December): nothing a person has to read in a
    call or on the start screen is under 11px, names and keys are 12px, and the
@@ -4265,9 +4300,13 @@ summary { min-height: 44px; align-content: center; }
 .lp-act.on { background: var(--violet); border-color: var(--violet); color: #170b2a; }
 .lp-act.bye { color: #ff9db0; }
 .lp-mrow { display: flex; gap: 6px; }
-.lp-act[data-k="tap"], .lp-act[data-k="tidy"] { flex-grow: 1.7; }
-.lp-act[data-k="tick"] { flex-grow: 1.2; }
-.lp-act[data-k="tickset"] { flex: 0 0 46px; }
+/* Two even halves, row under row (28 December). */
+.lp-mrow .lp-act:is([data-k="tap"], [data-k="tidy"]) { flex: 0 0 calc(50% - 3px); }
+.lp-mrow .lp-act:is([data-k="short"], [data-k="long"], [data-k="tick"]) { flex: 1 1 0; padding: 0 2px; }
+.lp-mrow .lp-act[data-k="tickset"] { flex: 0 0 44px; }
+.lp-panel, .lp-metrocard, .lp-beatlist, .lp-mixcard { animation: lpIn .16s ease-out; }
+@keyframes lpIn { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .lp-panel, .lp-metrocard, .lp-beatlist, .lp-mixcard { animation: none; } }
 .lp-speed { display: flex; align-items: center; gap: 8px; font-size: var(--fs-22, 22px); line-height: 1; }
 .lp-speed .fz-row { flex: 1; min-width: 0; padding: 0; min-height: 40px; --c: var(--violet); }
 .lp-speed .fz-row span:empty { display: none; }
@@ -5045,8 +5084,6 @@ body.typing #viewLive .pp-name { display: none; }
 /* Five cards, narrow enough that none hides its neighbour's name. */
 .bar-pick.cards .bp-in { width: var(--cw, 72px); left: calc(var(--cw, 72px) / -2); }
 @media (max-width: 340px) { .bar-pick.cards .bp-in b { font-size: var(--fs-13); } }
-/* A tuning card taller than the room scrolls inside itself. */
-.mp-tune { max-height: calc(100% - 58px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
 
 /* The app on an iPhone's Home Screen: iOS counts the page's height without
    the status bar it is drawn under, so it ended short of the screen. */

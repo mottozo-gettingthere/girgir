@@ -159,8 +159,6 @@ body.typing #viewLive .pp-name { display: none; }
 /* Five cards, narrow enough that none hides its neighbour's name. */
 .bar-pick.cards .bp-in { width: var(--cw, 72px); left: calc(var(--cw, 72px) / -2); }
 @media (max-width: 340px) { .bar-pick.cards .bp-in b { font-size: var(--fs-13); } }
-/* A tuning card taller than the room scrolls inside itself. */
-.mp-tune { max-height: calc(100% - 58px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
 
 /*#cell*/
 /* A friend's invite with its QR code, and the iPhone cards that carry an

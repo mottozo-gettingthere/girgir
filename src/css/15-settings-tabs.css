@@ -92,9 +92,6 @@
 .hdl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /*#both*/
-/* Touch targets for the Loop and instrument chips: 44px tall, same look. */
-.mi-chip { position: relative; }
-.mi-chip::after { content: ''; position: absolute; inset: -6px 0; }
 
 /*#cell*/
 /* Under 340px the two big start buttons would otherwise touch their edges. */

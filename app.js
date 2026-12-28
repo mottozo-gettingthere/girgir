@@ -3514,47 +3514,76 @@ function pedalSet(on) {
   if (!pianoPedal) { pedalLocked = false; pedalNotes.splice(0).forEach(noteEnd); }
   pianoPaint();
 }
-function pianoTuneOpen() {
-  if (holdPanel && holdPanel.classList.contains('mp-tune')) { holdPickClose(); return; }
+/* The settings of an instrument (owner, 28 December: "clunky music menus").
+   They take the place of the tune's card and the instruments, never of the
+   instrument itself: every pick is seen and heard at once, and the strings,
+   keys and chords still play with them open. `rows()` gives rows of parts,
+   each { k: label, set: [[action, word, on]...] } (one of a set), { k, tog }
+   (on or off) or { k, dn, v, up } (a step down or up; '' = no further). */
+function tuneCard(btn, cls, label, rows, hit) {
+  const mine = holdPanel && holdPanel.classList.contains('mp-tune');
   holdPickClose();
-  const row = $('pianoRow');
-  if (!row) return;
+  const pad = $('musicPad');
+  if (mine || !pad) return;
   const w = document.createElement('div');
-  w.className = 'mp-tune';
+  w.className = 'mp-tune ' + cls;
   w.setAttribute('role', 'dialog');
-  w.setAttribute('aria-label', 'Piano tuning');
-  const draw = () => {
-    const p = pianoTuneGet();
-    w.innerHTML = '<div class="mt-row"><i>KEY</i><button type="button" data-a="k-">\u25c0</button><b>' + NOTE_NAMES[p.key] + '</b><button type="button" data-a="k+">\u25b6</button></div>' +
-      '<div class="mt-row"><i>OCTAVE</i><button type="button" data-a="o-"' + (p.oct <= -1 ? ' disabled' : '') + '>\u25c0</button><b>' + (p.oct > 0 ? '+1' : p.oct < 0 ? '\u22121' : '0') + '</b><button type="button" data-a="o+"' + (p.oct >= 1 ? ' disabled' : '') + '>\u25b6</button></div>' +
-      '<div class="mt-row mt-scales"><i>SCALE</i>' + Object.keys(PIANO_SCALES).map(id => '<button type="button" class="mt-chip' + (id === p.scale ? ' on' : '') + '" data-a="s:' + id + '">' + PIANO_SCALES[id].name + '</button>').join('') + '</div>';
+  w.setAttribute('aria-label', label);
+  let shape = '';
+  const key = (a, word, more) => '<button type="button" data-a="' + a + '"' + (more || '') + '>' + word + '</button>';
+  const paint = () => {
+    const R = rows(), sh = JSON.stringify(R.map(r => r.map(p => p.set ? p.set.map(x => x[0]) : p.tog ? p.tog[0] : p.k)));
+    if (sh !== shape) {
+      shape = sh;
+      w.innerHTML = R.map(r => '<div class="mt-row">' + r.map(p =>
+        p.tog ? key(p.tog[0], p.tog[1], ' class="mt-tog"')
+          : '<div class="mt-part"><i>' + p.k + '</i><div class="mt-seg' + (p.set ? '' : ' step') + '" role="group" aria-label="' + p.k + '">' +
+            (p.set ? p.set.map(x => key(x[0], x[1])).join('') : key('dn', '\u25c0', ' aria-label="Down"') + '<b aria-live="polite"></b>' + key('up', '\u25b6', ' aria-label="Up"')) + '</div></div>').join('') + '</div>').join('');
+    }
+    const on = (b, y) => { b.classList.toggle('on', !!y); b.setAttribute('aria-pressed', String(!!y)); };
+    R.forEach((r, i) => r.forEach((p, j) => {
+      const el = w.children[i].children[j];
+      if (p.tog) on(el, p.tog[2]);
+      else if (p.set) p.set.forEach((x, n) => on(el.lastChild.children[n], x[2]));
+      else {
+        const [d, v, u] = el.lastChild.children;
+        v.textContent = p.v; d.dataset.a = p.dn; u.dataset.a = p.up; d.disabled = !p.dn; u.disabled = !p.up;
+      }
+    }));
   };
   w.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('button');
-    if (!b) return;
-    const a = b.dataset.a, p = pianoTuneGet();
+    if (!b || !b.dataset.a) return;
+    buzz(6);
+    hit(b.dataset.a);
+    paint();
+  });
+  paint();
+  pad.before(w);
+  btn.setAttribute('aria-expanded', 'true');
+  w.closed = () => btn.setAttribute('aria-expanded', 'false');
+  w.keepFor = '#musicPad, #guitarRow, #pianoRow';
+  holdPanel = w;
+}
+const scaleSet = cur => Object.keys(PIANO_SCALES).map(id => ['s:' + id, PIANO_SCALES[id].name, id === cur]);
+function pianoTuneOpen() {
+  tuneCard($('pianoTuneBtn'), 'pn', 'Piano tuning', () => {
+    const p = pianoTuneGet();
+    return [
+      [{ k: 'KEY', dn: 'k-', v: NOTE_NAMES[p.key], up: 'k+' }],
+      [{ k: 'OCTAVE', set: [['o:-1', 'Low', p.oct < 0], ['o:0', 'Middle', !p.oct], ['o:1', 'High', p.oct > 0]] }],
+      [{ k: 'SCALE', set: scaleSet(p.scale) }]
+    ];
+  }, a => {
+    const p = pianoTuneGet();
     if (a === 'k-') p.key = (p.key + 11) % 12;
     else if (a === 'k+') p.key = (p.key + 1) % 12;
-    else if (a === 'o-') p.oct = Math.max(-1, p.oct - 1);
-    else if (a === 'o+') p.oct = Math.min(1, p.oct + 1);
-    else if (a && a.startsWith('s:')) p.scale = a.slice(2);
+    else if (a.startsWith('o:')) p.oct = Number(a.slice(2));
+    else if (a.startsWith('s:')) p.scale = a.slice(2);
     prefSet('girgir-piano-tune', JSON.stringify(p));
-    draw(); pianoPaint();
-    if (typeof buzz === 'function') buzz(4);
+    pianoPaint();
     playInstrument('piano', 0, undefined, true, pianoSemi(0));
   });
-  draw();
-  row.parentNode.append(w);
-  holdPanel = w;
-  setTimeout(() => {
-    const off = e => {
-      if (holdPanel !== w) { document.removeEventListener('pointerdown', off, true); return; }
-      if (w.contains(e.target) || $('pianoTuneBtn').contains(e.target)) return;
-      document.removeEventListener('pointerdown', off, true);
-      holdPickClose();
-    };
-    document.addEventListener('pointerdown', off, true);
-  }, 0);
 }
 (function bindPiano() {
   const tb = $('pianoTuneBtn'), pd = $('pianoPedal');
@@ -3714,56 +3743,33 @@ function guitarPaint() {
   box.querySelectorAll('.gt-chord').forEach(b => { const on = b.dataset.c === g.chord; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
 }
 function guitarTuneOpen() {
-  if (holdPanel && holdPanel.classList.contains('mp-tune')) { holdPickClose(); return; }
-  holdPickClose();
-  const row = $('guitarRow');
-  if (!row) return;
-  const w = document.createElement('div');
-  w.className = 'mp-tune gt';
-  w.setAttribute('role', 'dialog');
-  w.setAttribute('aria-label', 'Guitar tuning');
-  const chips = (label, list, cur, pre) => '<div class="mt-row mt-scales"><i>' + label + '</i>' + list.map(([id, name]) => '<button type="button" class="mt-chip' + (id === cur ? ' on' : '') + '" data-a="' + pre + id + '">' + name + '</button>').join('') + '</div>';
-  const draw = () => {
-    const g = guitarTuneGet();
-    w.innerHTML = chips('SOUND', Object.keys(GT_TONES).map(id => [id, GT_TONES[id].face + ' ' + GT_TONES[id].name]), g.tone, 'g:') +
-      chips('PLAY', [['chords', 'Chords'], ['notes', 'Notes']], g.mode, 'm:') +
-      (g.mode === 'chords'
-        ? chips('TUNING', Object.keys(GT_TUNINGS).map(id => [id, GT_TUNINGS[id].name]), g.tuning, 't:')
-        : '<div class="mt-row"><i>KEY</i><button type="button" data-a="k-">\u25c0</button><b>' + NOTE_NAMES[g.key] + '</b><button type="button" data-a="k+">\u25b6</button></div>' +
-          chips('SCALE', Object.keys(PIANO_SCALES).map(id => [id, PIANO_SCALES[id].name]), g.scale, 's:')) +
-      '<div class="mt-row"><i>CAPO</i><button type="button" data-a="c-"' + (g.capo <= 0 ? ' disabled' : '') + '>\u25c0</button><b>' + (g.capo || 'off') + '</b><button type="button" data-a="c+"' + (g.capo >= 7 ? ' disabled' : '') + '>\u25b6</button>' +
-      '<button type="button" class="mt-chip mt-mute' + (g.mute ? ' on' : '') + '" data-a="pm">\u270b Palm mute</button></div>';
-  };
-  w.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('button');
-    if (!b) return;
-    const a = b.dataset.a || '', g = guitarTuneGet();
-    if (a.startsWith('g:')) g.tone = a.slice(2);
-    else if (a.startsWith('m:')) g.mode = a.slice(2);
-    else if (a.startsWith('t:')) g.tuning = a.slice(2);
-    else if (a.startsWith('s:')) g.scale = a.slice(2);
+  tuneCard($('guitarTuneBtn'), 'gt', 'Guitar settings', () => {
+    const g = guitarTuneGet(), chords = g.mode === 'chords';
+    const top = [
+      [{ k: 'SOUND', set: Object.keys(GT_TONES).map(id => ['g:' + id, GT_TONES[id].face + ' ' + GT_TONES[id].name, id === g.tone]) }],
+      [{ k: 'PLAY', set: [['m:chords', 'Chords', chords], ['m:notes', 'Notes', !chords]] }, { tog: ['pm', '\u270b Mute', g.mute] }]
+    ];
+    return top.concat(chords ? [
+      [{ k: 'TUNING', set: Object.keys(GT_TUNINGS).map(id => ['t:' + id, GT_TUNINGS[id].name, id === g.tuning]) }],
+      [{ k: 'CAPO', set: [0, 1, 2, 3, 4, 5, 6, 7].map(n => ['c:' + n, n || 'Off', n === g.capo]) }]
+    ] : [
+      [{ k: 'SCALE', set: scaleSet(g.scale) }],
+      [{ k: 'KEY', dn: 'k-', v: NOTE_NAMES[g.key], up: 'k+' }, { k: 'CAPO', dn: g.capo > 0 ? 'c:' + (g.capo - 1) : '', v: g.capo || 'Off', up: g.capo < 7 ? 'c:' + (g.capo + 1) : '' }]
+    ]);
+  }, a => {
+    const g = guitarTuneGet(), v = a.slice(2);
+    if (a.startsWith('g:')) g.tone = v;
+    else if (a.startsWith('m:')) g.mode = v;
+    else if (a.startsWith('t:')) g.tuning = v;
+    else if (a.startsWith('s:')) g.scale = v;
+    else if (a.startsWith('c:')) g.capo = Number(v);
     else if (a === 'k-') g.key = (g.key + 11) % 12;
     else if (a === 'k+') g.key = (g.key + 1) % 12;
-    else if (a === 'c-') g.capo = Math.max(0, g.capo - 1);
-    else if (a === 'c+') g.capo = Math.min(7, g.capo + 1);
     else if (a === 'pm') g.mute = !g.mute;
-    guitarSave(); draw(); pianoPaint();
-    if (typeof buzz === 'function') buzz(4);
+    guitarSave(); pianoPaint();
     if (g.mode === 'chords') guitarStrum(false);
     else playInstrument('guitar', 0, undefined, true, guitarSemi(0), { mute: g.mute, tone: g.tone });
   });
-  draw();
-  row.parentNode.append(w);
-  holdPanel = w;
-  setTimeout(() => {
-    const off = e => {
-      if (holdPanel !== w) { document.removeEventListener('pointerdown', off, true); return; }
-      if (w.contains(e.target) || $('guitarTuneBtn').contains(e.target)) return;
-      document.removeEventListener('pointerdown', off, true);
-      holdPickClose();
-    };
-    document.addEventListener('pointerdown', off, true);
-  }, 0);
 }
 if ($('guitarTuneBtn')) $('guitarTuneBtn').onclick = guitarTuneOpen;
 /* ----- Pads drawn as the real thing (owner, 27 December) -----
@@ -3905,17 +3911,21 @@ function musicInsts() {
   if (!box) return;
   if (padKind() !== 'piano' && pianoPedal) pedalSet(false);
   pianoPaint();
-  box.innerHTML = '';
-  PING_KINDS.filter(k => k.id !== 'ping').forEach(k => {
-    const b = document.createElement('button');
+  /* Drawn once, then only marked: every instrument is in sight, and a pick
+     moves nothing (owner, 28 December). */
+  if (!box.children.length) PING_KINDS.filter(k => k.id !== 'ping').forEach(k => {
+    const b = document.createElement('button'), i = document.createElement('i'), n = document.createElement('span');
     b.type = 'button';
-    b.className = 'mi-chip' + (k.id === padKind() ? ' on' : '');
+    b.className = 'mi-chip';
+    b.dataset.k = k.id;
     b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', String(k.id === padKind()));
-    b.textContent = (k.face || '') + ' ' + (k.name || k.id);
-    b.onclick = () => { setPingKind(k.id); musicInsts(); };
+    i.textContent = k.face || ''; i.setAttribute('aria-hidden', 'true');
+    n.textContent = (k.name || k.id).replace(/^./, c => c.toUpperCase());
+    b.append(i, n);
+    b.onclick = () => { buzz(6); setPingKind(k.id); musicInsts(); };
     box.append(b);
   });
+  [...box.children].forEach(b => { const on = b.dataset.k === padKind(); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
   /* Nothing chosen yet: the piano, not blank bars. */
   if (pad) { pad.dataset.kind = padKind(); padArt(padKind()); }
   if (pingKind !== 'guitar') guitarJam(false);
@@ -11851,7 +11861,8 @@ const FUN_SOUNDS = [
   { id: 'boom', face: '💥', name: 'BOOM', c: '#ff8a4c' },
   { id: 'whoosh', face: '💨', name: 'WHOOSH', c: '#6aa8ff' },
   { id: 'cash', face: '💰', name: 'CHA-CHING', c: '#9be15d' },
-  { id: 'zap', face: '⚡', name: 'LASER', c: '#b68cff' }
+  { id: 'zap', face: '⚡', name: 'LASER', c: '#b68cff' },
+  { id: 'quack', face: '🪿', name: 'QUACK', c: '#ffd166' }
 ];
 const MUS_PAD_ICONS = ['🎵', '🎤', '🔊', '🎶', '🎧', '📢', '🎙️', '💿'];
 const MUS_PAD_COLORS = ['#3ddcc4', '#f2a93b', '#b68cff', '#ff5fa2', '#6aa8ff', '#9be15d', '#ff8a4c', '#ffd166'];
@@ -11985,7 +11996,24 @@ function funPlay(id, at) {
   const snare = (a, pk) => { const g = gn(0); env(g, a, 0.001, pk, 0.005, 0.15); chain(noise(a, 0.2), flt('highpass', 1400), g, out); const g2 = gn(0); env(g2, a, 0.002, pk * 0.5, 0.005, 0.08); chain(osc('triangle', 190, a, a + 0.12), g2, out); };
   const crash = (a, pk, len) => { const p = flt('peaking', 8000, 0.7); p.gain.value = 6; const g = gn(0); env(g, a, 0.003, pk, 0.02, len); chain(noise(a, len + 0.1), flt('highpass', 4500), p, g, out); };
   const bell = (a, f, pk) => [[1, 1, 1.2], [2.76, 0.4, 0.5], [5.4, 0.2, 0.25]].forEach(x => { const g = gn(0); env(g, a, 0.002, pk * x[1], 0.005, x[2]); chain(osc('sine', f * x[0], a, a + x[2] + 0.06), g, out); });
-  if (id === 'horn') {
+  if (id === 'quack') {
+    /* A buzzing reed through a mouth that opens and shuts: qu-A-ck, three
+       times, each a little lower and softer. */
+    [[0, 0.2, 1], [0.27, 0.15, 0.8], [0.48, 0.17, 0.62]].forEach(([d, len, pk], i) => {
+      const a = t + d, end = a + len, f = 300 - i * 18, o = osc('sawtooth', f * 0.82, a, end + 0.06), sh = musShaper(ctx, 4), g = gn(0), rough = gn(0.35), body = gn(1);
+      o.frequency.linearRampToValueAtTime(f * 1.12, a + 0.035); o.frequency.linearRampToValueAtTime(f * 0.78, end);
+      osc('square', 74, a, end + 0.06).connect(rough); rough.connect(body.gain);
+      chain(o, body, sh);
+      [[520, 1250, 760, 5, 1], [1150, 2050, 1500, 6, 0.75], [2700, 3100, 2800, 7, 0.4]].forEach(([f0, f1, f2, q, v]) => {
+        const b = flt('bandpass', f0, q);
+        b.frequency.setValueAtTime(f0, a); b.frequency.exponentialRampToValueAtTime(f1, a + 0.05); b.frequency.setValueAtTime(f1, a + len * 0.55); b.frequency.exponentialRampToValueAtTime(f2, end);
+        chain(sh, b, gn(v), g);
+      });
+      env(g, a, 0.014, pk * 1.1, Math.max(0.02, len - 0.055), 0.04);
+      g.connect(out);
+      const k = gn(0); env(k, end - 0.012, 0.002, pk * 0.16, 0.003, 0.022); chain(noise(end - 0.012, 0.04), flt('bandpass', 2300, 1.5), k, out);
+    });
+  } else if (id === 'horn') {
     [[0, 0.12], [0.17, 0.12], [0.34, 0.62]].forEach(x => {
       const a = t + x[0], len = x[1], sh = musShaper(ctx, 3), bp = flt('peaking', 1400, 1), g = gn(0);
       bp.gain.value = 9;
@@ -13085,6 +13113,7 @@ function loopMoreOpen() {
   if (holdPanel && holdPanel.classList.contains('lp-morecard')) { holdPickClose(); return; }
   const w = loopPanel('lp-morecard', 'How the tune goes');
   if (!w) return;
+  w.keepFor = '.lp-more'; /* its own key closes it: closed on the touch, the click opened it again */
   metroTaps = [];
   const to = v => Math.round(50 + v * 1.3), from = b => Math.max(0, Math.min(100, Math.round((b - 50) / 1.3)));
   const sp = musEl('div', 'lp-speed'), a = musEl('span', '', '\u{1F422}'), z = musEl('span', '', '\u{1F407}');
@@ -13664,7 +13693,7 @@ function musInit() {
   cnt.hidden = true;
   cnt.setAttribute('aria-hidden', 'true');
   pane.append(cnt);
-  /* Fun: 16 sounds, a tap plays it for everyone. */
+  /* Fun: a tap plays it for everyone. */
   const fun = musEl('div', 'mus-fun mus-keep');
   fun.id = 'musFun';
   FUN_SOUNDS.forEach(f => {
@@ -14133,9 +14162,10 @@ if ($('voiceSheet')) $('voiceSheet').addEventListener('click', e => { if (e.targ
 var holdPanel = null;
 function holdPickClose() {
   if (!holdPanel) return false;
-  const mix = holdPanel.classList.contains('lp-mixcard');
+  const mix = holdPanel.classList.contains('lp-mixcard'), after = holdPanel.closed;
   holdPanel.remove();
   holdPanel = null;
+  if (after) after();
   if (mix) loopPaint();
   return true;
 }

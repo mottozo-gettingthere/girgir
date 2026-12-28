@@ -24,7 +24,8 @@ const FUN_SOUNDS = [
   { id: 'boom', face: '💥', name: 'BOOM', c: '#ff8a4c' },
   { id: 'whoosh', face: '💨', name: 'WHOOSH', c: '#6aa8ff' },
   { id: 'cash', face: '💰', name: 'CHA-CHING', c: '#9be15d' },
-  { id: 'zap', face: '⚡', name: 'LASER', c: '#b68cff' }
+  { id: 'zap', face: '⚡', name: 'LASER', c: '#b68cff' },
+  { id: 'quack', face: '🪿', name: 'QUACK', c: '#ffd166' }
 ];
 const MUS_PAD_ICONS = ['🎵', '🎤', '🔊', '🎶', '🎧', '📢', '🎙️', '💿'];
 const MUS_PAD_COLORS = ['#3ddcc4', '#f2a93b', '#b68cff', '#ff5fa2', '#6aa8ff', '#9be15d', '#ff8a4c', '#ffd166'];
@@ -158,7 +159,24 @@ function funPlay(id, at) {
   const snare = (a, pk) => { const g = gn(0); env(g, a, 0.001, pk, 0.005, 0.15); chain(noise(a, 0.2), flt('highpass', 1400), g, out); const g2 = gn(0); env(g2, a, 0.002, pk * 0.5, 0.005, 0.08); chain(osc('triangle', 190, a, a + 0.12), g2, out); };
   const crash = (a, pk, len) => { const p = flt('peaking', 8000, 0.7); p.gain.value = 6; const g = gn(0); env(g, a, 0.003, pk, 0.02, len); chain(noise(a, len + 0.1), flt('highpass', 4500), p, g, out); };
   const bell = (a, f, pk) => [[1, 1, 1.2], [2.76, 0.4, 0.5], [5.4, 0.2, 0.25]].forEach(x => { const g = gn(0); env(g, a, 0.002, pk * x[1], 0.005, x[2]); chain(osc('sine', f * x[0], a, a + x[2] + 0.06), g, out); });
-  if (id === 'horn') {
+  if (id === 'quack') {
+    /* A buzzing reed through a mouth that opens and shuts: qu-A-ck, three
+       times, each a little lower and softer. */
+    [[0, 0.2, 1], [0.27, 0.15, 0.8], [0.48, 0.17, 0.62]].forEach(([d, len, pk], i) => {
+      const a = t + d, end = a + len, f = 300 - i * 18, o = osc('sawtooth', f * 0.82, a, end + 0.06), sh = musShaper(ctx, 4), g = gn(0), rough = gn(0.35), body = gn(1);
+      o.frequency.linearRampToValueAtTime(f * 1.12, a + 0.035); o.frequency.linearRampToValueAtTime(f * 0.78, end);
+      osc('square', 74, a, end + 0.06).connect(rough); rough.connect(body.gain);
+      chain(o, body, sh);
+      [[520, 1250, 760, 5, 1], [1150, 2050, 1500, 6, 0.75], [2700, 3100, 2800, 7, 0.4]].forEach(([f0, f1, f2, q, v]) => {
+        const b = flt('bandpass', f0, q);
+        b.frequency.setValueAtTime(f0, a); b.frequency.exponentialRampToValueAtTime(f1, a + 0.05); b.frequency.setValueAtTime(f1, a + len * 0.55); b.frequency.exponentialRampToValueAtTime(f2, end);
+        chain(sh, b, gn(v), g);
+      });
+      env(g, a, 0.014, pk * 1.1, Math.max(0.02, len - 0.055), 0.04);
+      g.connect(out);
+      const k = gn(0); env(k, end - 0.012, 0.002, pk * 0.16, 0.003, 0.022); chain(noise(end - 0.012, 0.04), flt('bandpass', 2300, 1.5), k, out);
+    });
+  } else if (id === 'horn') {
     [[0, 0.12], [0.17, 0.12], [0.34, 0.62]].forEach(x => {
       const a = t + x[0], len = x[1], sh = musShaper(ctx, 3), bp = flt('peaking', 1400, 1), g = gn(0);
       bp.gain.value = 9;
@@ -1258,6 +1276,7 @@ function loopMoreOpen() {
   if (holdPanel && holdPanel.classList.contains('lp-morecard')) { holdPickClose(); return; }
   const w = loopPanel('lp-morecard', 'How the tune goes');
   if (!w) return;
+  w.keepFor = '.lp-more'; /* its own key closes it: closed on the touch, the click opened it again */
   metroTaps = [];
   const to = v => Math.round(50 + v * 1.3), from = b => Math.max(0, Math.min(100, Math.round((b - 50) / 1.3)));
   const sp = musEl('div', 'lp-speed'), a = musEl('span', '', '\u{1F422}'), z = musEl('span', '', '\u{1F407}');
@@ -1837,7 +1856,7 @@ function musInit() {
   cnt.hidden = true;
   cnt.setAttribute('aria-hidden', 'true');
   pane.append(cnt);
-  /* Fun: 16 sounds, a tap plays it for everyone. */
+  /* Fun: a tap plays it for everyone. */
   const fun = musEl('div', 'mus-fun mus-keep');
   fun.id = 'musFun';
   FUN_SOUNDS.forEach(f => {

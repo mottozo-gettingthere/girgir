@@ -62,9 +62,13 @@
 .lp-act.on { background: var(--violet); border-color: var(--violet); color: #170b2a; }
 .lp-act.bye { color: #ff9db0; }
 .lp-mrow { display: flex; gap: 6px; }
-.lp-act[data-k="tap"], .lp-act[data-k="tidy"] { flex-grow: 1.7; }
-.lp-act[data-k="tick"] { flex-grow: 1.2; }
-.lp-act[data-k="tickset"] { flex: 0 0 46px; }
+/* Two even halves, row under row (28 December). */
+.lp-mrow .lp-act:is([data-k="tap"], [data-k="tidy"]) { flex: 0 0 calc(50% - 3px); }
+.lp-mrow .lp-act:is([data-k="short"], [data-k="long"], [data-k="tick"]) { flex: 1 1 0; padding: 0 2px; }
+.lp-mrow .lp-act[data-k="tickset"] { flex: 0 0 44px; }
+.lp-panel, .lp-metrocard, .lp-beatlist, .lp-mixcard { animation: lpIn .16s ease-out; }
+@keyframes lpIn { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .lp-panel, .lp-metrocard, .lp-beatlist, .lp-mixcard { animation: none; } }
 .lp-speed { display: flex; align-items: center; gap: 8px; font-size: var(--fs-22, 22px); line-height: 1; }
 .lp-speed .fz-row { flex: 1; min-width: 0; padding: 0; min-height: 40px; --c: var(--violet); }
 .lp-speed .fz-row span:empty { display: none; }

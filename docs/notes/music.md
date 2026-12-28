@@ -486,3 +486,18 @@ its own date: where two disagree, the newer date wins, and the code beats both.
     360 x 690, 320 x 568 and 800 x 390, with and without a loop. Levels
     measured, not listened to. The look also checked in the Mac's WebKit
     (the iPhone simulator would not start). Not on a real phone.
+- **Music menus that don't get in the way (owner, 28 December: "clunky music
+  menus", "instruments bar can be scrolled up and down", "kinda stuck").**
+  - The seven instruments are all in sight (`.mi-chip`), drawn once, and the row
+    never scrolls. It slid because each chip's larger touch area (`::after`)
+    stuck out of a row with `overflow-x: auto`.
+  - Guitar and piano settings share `tuneCard(btn, cls, label, rows, hit)`: they
+    take the place of the tune's card and the instruments, so the instrument
+    stays in sight and plays while you choose. The key that opened it says
+    Done. A phone on its side shows the settings or the instrument, not both.
+  - **Stuck menus:** the document closes a `holdPanel` on `pointerdown`; a key
+    that toggles its own panel then opened it again on the click. Such a panel
+    must name its key in `keepFor`. Test with a real press
+    (`click({ delay: 90 })`): an instant click hides this.
+  - Fun has a quack (`FUN_SOUNDS`, `funPlay`); one tile over a full row lies
+    across the bottom.

@@ -7,9 +7,10 @@
 var holdPanel = null;
 function holdPickClose() {
   if (!holdPanel) return false;
-  const mix = holdPanel.classList.contains('lp-mixcard');
+  const mix = holdPanel.classList.contains('lp-mixcard'), after = holdPanel.closed;
   holdPanel.remove();
   holdPanel = null;
+  if (after) after();
   if (mix) loopPaint();
   return true;
 }
