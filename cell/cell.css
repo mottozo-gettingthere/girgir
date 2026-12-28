@@ -4439,7 +4439,8 @@ body:has(.pick[data-w="share"]) #cdShare, body:has(.pick[data-w="set"]) #cdSet {
 }
 /* A phone on its side: the key under the circles, the message above the bar. */
 @media (orientation: landscape) and (max-height: 560px) {
-  #viewLive.clean.morse-on #callKeyer { grid-column: 1; grid-row: 2 / -1; align-self: center; }
+  #viewLive.clean.morse-on #callKeyer { grid-column: 1; grid-row: 2 / -1; align-self: end; }
+  #viewLive.clean.morse-on #callKeyer .kx-guide { height: 100px; }
   #viewLive.clean.morse-on .stage { grid-column: 2; grid-row: 1 / -1; align-self: start; height: 92px; min-height: 0; }
 }
 /* An iPad: the side keys grow with the bar. */
@@ -5298,3 +5299,4 @@ body.saver .av * { animation: none !important; }
   .n-sound .nq-note { opacity: 1; translate: 176px 120px; } .n-sound .nq-got { opacity: 1; }
   .n-sos .nq-et { translate: 0 -56px; } .n-sos .nq-eb { translate: 0 56px; }
 }
+@media (max-width: 379px) { .wn-foot { grid-template-columns: 48px 1fr 112px; } .wn-tour .wn-next { width: 112px; } }

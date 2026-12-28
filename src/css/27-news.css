@@ -145,3 +145,4 @@
   .n-sound .nq-note { opacity: 1; translate: 176px 120px; } .n-sound .nq-got { opacity: 1; }
   .n-sos .nq-et { translate: 0 -56px; } .n-sos .nq-eb { translate: 0 56px; }
 }
+@media (max-width: 379px) { .wn-foot { grid-template-columns: 48px 1fr 112px; } .wn-tour .wn-next { width: 112px; } }
