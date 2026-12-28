@@ -141,3 +141,15 @@ the keying card's keys are emoji too. Every small round button (`?`, ♫,
   sweeps, `prepare()` before a tick, and the real Android constants with
   their pre-34 fallbacks (a page can only ask for a duration, so those
   need a small native plugin).
+
+## The agreement on first use (owner, 28 December)
+
+`src/app/30b-agree.js` (both pages): six short rules and "Your data", one **I agree**, before
+anything else; people who had GirGir before are asked once too. `girgir-agreed` {v, at};
+raise `AGREE_V` when the words change and everyone is asked again. A ringing or running call
+comes first (`agreePaint`). Not in iPhone Safari (it only leads to the Home Screen), nor in
+Android's browser while an invite may open the app. Read again: Settings, More, GirGir's rules.
+Every line must stay true of the app (3 days on the server = `HOUSE_TTL_MS`; the phone's
+backup is named because `allowBackup` is on). It is not a privacy notice or legal terms: a
+public launch needs those, in Arabic too, checked by a lawyer.
+In tests, `phones()` agrees by itself; `phones({ fresh: true })` shows the card.

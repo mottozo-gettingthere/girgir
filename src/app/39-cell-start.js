@@ -685,10 +685,13 @@ function openHouseSheet(joinKey, from) {
   $('houseSheetText').textContent = joining
     ? (from ? from + ' invites you to a group.' : 'You are invited to a group.') +
       ' It is saved on this phone: tap it any time to link up with everyone in it.'
-    : 'A group is saved on everyone\u2019s phone: family, work, a partner. Tap it to link up with everyone in it, with no invites to send again.';
+    : 'Saved on everyone\u2019s phone. One tap links you all up.';
   $('houseNameIn').hidden = joining;
+  /* Whoever makes a group is its admin, with the admin's promise. */
+  $('housePromise').hidden = joining;
+  if (!joining) { const p = document.createElement('p'); p.className = 'gd-h'; p.textContent = '\u{1F451} You are its admin. Your promise:'; $('housePromise').replaceChildren(p, ruleRows(GD_PROMISE)); }
   $('houseNameIn').value = '';
-  $('btnHouseGo').textContent = joining ? 'Join' : 'Make it';
+  $('btnHouseGo').textContent = joining ? 'Join' : 'I promise, make it';
   $('btnHouseGo').onclick = () => {
     if (joining) {
       /* A new group joins the saved ones; nobody leaves anything. */

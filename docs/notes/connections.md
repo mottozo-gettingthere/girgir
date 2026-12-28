@@ -268,6 +268,10 @@ an app from the App Store / TestFlight could). What GirGir does about it:
   Orders are signed (ECDSA, `h.admKey` on the admin's phone only) and travel in `here`:
   kick, back, hush (10 min), pass. A leaving admin passes it on; one gone 30 days can be
   replaced. The old `remove` note, which let anyone remove anyone, now counts as one vote.
+- **The admin's promise** (owner, 28 December): good faith, looks after it, responsible
+  (`GD_PROMISE`, `gdPromise`). It is on the New group card, and asked before Be the admin and
+  when the role is passed on. The old admin keeps the role until the new one promises. The
+  date travels as `adm.ok`; the group card shows it.
 - **Not covered:** a removed person still has the group's key and is refused by member id and
   phone tag; someone who wipes GirGir's data and still has the invite can come back as new.
   Closing that needs a new key for the group after each removal.

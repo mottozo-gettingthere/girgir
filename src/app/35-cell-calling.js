@@ -594,6 +594,7 @@ function phoneSet(st, key, line, note) {
   clearInterval(phoneTickT);
   phoneTickT = setInterval(phonePaint, 400);
   phonePaint();
+  agreePaint();
 }
 function phoneClose() {
   if (phone) clearTimeout(phone.t);
@@ -602,6 +603,7 @@ function phoneClose() {
   phoneTone(false);
   if ($('phone')) $('phone').hidden = true;
   paintEnd();
+  agreePaint();
 }
 function phoneMin(on) {
   if (!phone || (phone.st !== 'talk' && phone.st !== 'out')) return false;

@@ -14,5 +14,30 @@
 .gd-group { margin: 14px 0; }
 .gd-line { display: flex; align-items: center; gap: 12px; min-height: 52px; font: var(--fs-15)/1.3 var(--sans); }
 .gd-line b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.gd-ok { margin: 0 0 8px 34px; color: var(--muted); font: var(--fs-13)/1.3 var(--sans); }
 .gd-line .btn { flex: none; width: auto; min-height: 42px; padding: 0 14px; }
 .phone[data-st="talk"] .ph-face { cursor: pointer; }
+/* The agreement on first use, and the admin's promise. */
+#agree { position: fixed; inset: 0; z-index: 100; background: var(--bg); padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
+#agree[hidden] { display: none; }
+.ag-in { height: 100%; max-width: 520px; margin: 0 auto; box-sizing: border-box; padding: 24px 20px 16px; display: flex; flex-direction: column; }
+.ag-in h2 { margin: 0 0 18px; font: 700 var(--fs-30)/1.15 var(--sans); outline: none; }
+.ag-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ag-body details { margin: 18px 0 8px; font: var(--fs-15)/1.45 var(--sans); }
+.ag-body summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; list-style: none; }
+.ag-body summary::-webkit-details-marker { display: none; }
+.ag-body summary::after { content: "\25BE"; margin-left: 8px; color: var(--muted); }
+.ag-body details[open] summary::after { content: "\25B4"; }
+.ag-body details p { margin: 0 0 10px; color: var(--muted); }
+.ag-foot { flex: none; padding-top: 12px; }
+.ag-foot p { margin: 0 0 10px; text-align: center; color: var(--muted); font: var(--fs-13)/1.3 var(--sans); }
+.ag-foot .btn { width: 100%; min-height: 58px; font-size: var(--fs-18, 18px); }
+.rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.rules li { display: flex; gap: 14px; align-items: flex-start; }
+.rules-ic { flex: none; width: 34px; font-size: 26px; line-height: 1.2; text-align: center; }
+.rules b { display: block; font: 600 var(--fs-17, 17px)/1.25 var(--sans); }
+.rules div span { display: block; margin-top: 3px; color: var(--muted); font: var(--fs-15)/1.35 var(--sans); }
+.gd-prom { margin: 4px 0 18px; }
+#housePromise { margin: 16px 0; }
+#housePromise .gd-h { margin: 0 0 14px; font-size: var(--fs-15); }
+#housePromise[hidden] { display: none; }

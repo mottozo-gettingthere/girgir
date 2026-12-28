@@ -19,7 +19,7 @@ function chromium() {
   process.exit(2);
 }
 
-export async function phones({ width = 412, height = 800, page: path = '/cell/index.html', more = [] } = {}) {
+export async function phones({ width = 412, height = 800, page: path = '/cell/index.html', more = [], fresh = false } = {}) {
   const site = await serve();
   const browser = await chromium().launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   const all = [], errors = [];
@@ -36,6 +36,8 @@ export async function phones({ width = 412, height = 800, page: path = '/cell/in
       if (!localStorage.getItem('girgir-name')) localStorage.setItem('girgir-name', who);
       localStorage.setItem('girgir-tour', 'done');
     }, name);
+    /* `fresh`: a phone that has not agreed to the rules yet. */
+    if (!fresh) await page.addInitScript(() => localStorage.setItem('girgir-agreed', '{"v":99}'));
     await page.route(u => /\/app\.js$/.test(u.pathname), async route => {
       const r = await route.fetch(), body = await r.text(), end = body.lastIndexOf('})();');
       await route.fulfill({ response: r, body: body.slice(0, end) + 'window.__t = s => eval(s);\n' + body.slice(end) });

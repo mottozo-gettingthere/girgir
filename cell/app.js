@@ -274,6 +274,9 @@ window.girgirLeaveAsk = (keepLinked, quit) => {
 };
 
 function goBack() {
+  /* Leaving without agreeing is leaving. */
+  if (agreeUp()) return false;
+  if ($('agree') && !$('agree').hidden) { $('agree').remove(); return true; }
   if (endSlideClose()) return true;
   if (timedClose()) return true;
   if (sosBack()) return true;
@@ -17249,7 +17252,7 @@ var SET_TABS = {
   data: ['togData', 'togRange', 'togSaver', 'togAwake', 'togReplay', 'togBg'],
   tools: ['togEar', 'togCarKeys', 'togFollow', 'togBarReel', 'togLefty', 'togFullCall',
     'togPadShake', 'togPadWords', 'togTouchStrength', 'togFeelKeys'],
-  more: ['togNativeVoice', 'togDmAway', 'btnDmExport', 'btnMove']
+  more: ['togNativeVoice', 'togDmAway', 'btnDmExport', 'btnMove', 'btnRules']
 };
 function setTabOf(el) {
   for (const t in SET_TABS) if (SET_TABS[t].indexOf(el.id) >= 0) return t;
@@ -17937,6 +17940,92 @@ function sosShare(send) {
 /* The call over: this phone's SOS and its details are not carried into another one.
    Someone else's stays until it is closed: the call may be what broke. */
 document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up) && sosMine) sosEnd(); });
+/* ----- The agreement on first use (owner, 28 December: "some disclaimer to be given and
+   agreed by users when first using app") -----
+   Shown once, before anything else, to new people and to those who had GirGir before it.
+   Raise AGREE_V when what it says changes: everyone is asked again. A ringing or running
+   call always comes first; the card waits until it is over. Every line here must stay true
+   of the app. Read again from Settings, More. */
+var AGREE_V = 1;
+var AGREE_ROWS = [
+  ['\u{1F91D}', 'Be good to each other', 'No abuse, threats, hate or spam.'],
+  ['\u2696\uFE0F', 'Keep it legal', 'You are responsible for what you say and send, and for any channel you open.'],
+  ['\u{1F399}\uFE0F', 'Ask before you share', 'Others can replay and keep what you send. Ask before you keep or pass on theirs.'],
+  ['\u{1F6E1}\uFE0F', 'You can be removed', 'By a group\u{2019}s admin, or by most people on a channel.'],
+  ['\u{1F198}', 'Not an emergency service', 'In danger, call your local emergency number first. An SOS here may not arrive.'],
+  ['\u{1F9EA}', 'Still being built', 'Calls and messages can fail. Do not depend on it for anything critical.']
+];
+var AGREE_DATA = ['No account, no ads, no tracking.', 'Calls are locked and go straight between phones when they can, or through a relay that cannot listen.',
+  'Texts and photos stay on the phones, and in the phone\u{2019}s own backup if that is on. Locked notes, like a text that could not arrive, wait on GirGir\u{2019}s server for up to 3 days.',
+  'To ring a closed phone, a wake-up goes through Google, Apple or your browser\u{2019}s maker.'];
+function ruleRows(rows) {
+  const ul = document.createElement('ul');
+  ul.className = 'rules';
+  rows.forEach(([ic, t, s]) => {
+    const li = document.createElement('li'), i = document.createElement('span'), d = document.createElement('div'), b = document.createElement('b'), p = document.createElement('span');
+    i.className = 'rules-ic'; i.setAttribute('aria-hidden', 'true'); i.textContent = ic;
+    b.textContent = t; p.textContent = s;
+    d.append(b, p); li.append(i, d); ul.append(li);
+  });
+  return ul;
+}
+function agreed() { try { return (JSON.parse(prefGet('girgir-agreed', '{}')) || {}).v >= AGREE_V; } catch (e) { return false; } }
+function agreeUp() { const a = $('agree'); return !!a && !a.hidden && !agreed(); }
+function agreeOpen(read) {
+  let w = $('agree');
+  if (w) w.remove();
+  w = document.createElement('div');
+  w.id = 'agree';
+  w.setAttribute('role', 'dialog');
+  w.setAttribute('aria-modal', 'true');
+  w.setAttribute('aria-labelledby', 'agreeT');
+  w.innerHTML = '<div class="ag-in"><h2 id="agreeT" tabindex="-1"></h2><div class="ag-body"></div><div class="ag-foot"><p></p><button type="button" class="btn primary" id="btnAgree"></button></div></div>';
+  w.querySelector('h2').textContent = read ? 'GirGir\u{2019}s rules' : 'Before you start';
+  const more = document.createElement('details'), sum = document.createElement('summary');
+  sum.textContent = '\u{1F512} Your data';
+  more.append(sum);
+  AGREE_DATA.forEach(t => { const p = document.createElement('p'); p.textContent = t; more.append(p); });
+  w.querySelector('.ag-body').append(ruleRows(AGREE_ROWS), more);
+  w.querySelector('.ag-foot p').textContent = 'Under 18? Ask a parent first.';
+  const b = w.querySelector('button');
+  b.textContent = read ? 'Close' : 'I agree';
+  b.onclick = () => {
+    if (!read) { prefSet('girgir-agreed', JSON.stringify({ v: AGREE_V, at: Date.now() })); glog('app', 'rules agreed, version ' + AGREE_V); }
+    w.remove();
+    buzz(10);
+  };
+  document.body.append(w);
+  agreePaint();
+  w.querySelector('h2').focus({ preventScroll: true });
+}
+/* Out of the way of a call, back after it. */
+function agreePaint() {
+  const w = $('agree');
+  if (!w) return;
+  let busy = channelUp;
+  busy = busy || !!phone;
+  w.hidden = busy;
+}
+/* agreeWait: an invite may be on its way to the app, which asks by itself. */
+var agreeWait = false;
+function agreeAsk() {
+  if (agreed() || agreeWait || $('agree')) return;
+  /* On an iPhone, Safari only leads to the Home Screen; GirGir there asks. */
+  if (onAppleWeb()) return;
+  agreeOpen(false);
+}
+document.addEventListener('girgir:channel', () => setTimeout(agreePaint, 60));
+(function agreeInit() {
+  const card = document.querySelector('#sheet .sheet-card');
+  if (!card) return;
+  const b = document.createElement('button');
+  b.className = 'btn your-circle';
+  b.id = 'btnRules';
+  b.textContent = '\u{1F4DC} GirGir\u{2019}s rules and your data';
+  b.onclick = () => agreeOpen(true);
+  card.append(b);
+})();
+setTimeout(agreeAsk, 0);
 /* ---------------- sharing codes ---------------- */
 
 /* A code travels as a link to this app with the code in the fragment. The
@@ -18292,7 +18381,7 @@ function carryTake(text, quiet) {
 function takeFromUrl(href, stayed) {
   let hash = '';
   try { hash = new URL(href).hash; } catch (e) { return; }
-  if (href === location.href && !stayed && openInAppOnAndroid(hash, () => takeFromUrl(href, true))) return;
+  if (href === location.href && !stayed && openInAppOnAndroid(hash, () => { agreeWait = false; takeFromUrl(href, true); agreeAsk(); })) { agreeWait = true; return; }
   if (href === location.href && !stayed && inviteToHomeScreen(hash)) return;
   if (houseInviteIn(hash)) {
     if (href === location.href) {
@@ -19310,12 +19399,15 @@ async function friendToGroup(h) {
   if (v !== 'go' || !house) return;
   const key = b64u(crypto.getRandomValues(new Uint8Array(16)));
   const name = cleanHouseName((myName || 'Me') + ' & ' + who) || 'Group';
+  const promised = await gdPromise(name);
+  if (!house) return;
   sendAll({ t: 'grpgo', key, name, ft: friendTag() });
   setTimeout(() => {
     hangUp();
     const g = newHouseRecord(key, name);
     g.usedAt = Date.now();
     houseSave(g);
+    if (promised) gdBeAdmin(key).catch(() => {});
     updateHouseUi();
     houseStart().then(() => setTimeout(shareHouseInvite, 600));
   }, 300);
@@ -20077,6 +20169,7 @@ function phoneSet(st, key, line, note) {
   clearInterval(phoneTickT);
   phoneTickT = setInterval(phonePaint, 400);
   phonePaint();
+  agreePaint();
 }
 function phoneClose() {
   if (phone) clearTimeout(phone.t);
@@ -20085,6 +20178,7 @@ function phoneClose() {
   phoneTone(false);
   if ($('phone')) $('phone').hidden = true;
   paintEnd();
+  agreePaint();
 }
 function phoneMin(on) {
   if (!phone || (phone.st !== 'talk' && phone.st !== 'out')) return false;
@@ -21988,13 +22082,38 @@ var gdHushes = {}, gdKicks = new Set(), gdKickN = 0, gdRmSaid = {}, gdTurn = Pro
 var GD_DAY = 86400000, GD_ALG = { name: 'ECDSA', namedCurve: 'P-256' }, GD_SIG = { name: 'ECDSA', hash: 'SHA-256' };
 function gdBytes(s) { return Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); }
 function gdIsAdmin(h, id) { return !!(h && h.adm && h.adm.id === id && (id !== h.me || h.admKey)); }
+/* The admin's promise (owner, 28 December: "admin to promise use channels for good faith
+   and will be responsible about the channel"). Nobody becomes an admin without it; the date
+   travels with the role (adm.ok), so the group can see it was given. */
+var GD_PROMISE = [
+  ['\u{1F91D}', 'In good faith', 'I use this group for good, never to harm or trick anyone.'],
+  ['\u{1F6E1}\uFE0F', 'I look after it', 'I mute or remove people who bring abuse, spam or anything illegal.'],
+  ['\u2696\uFE0F', 'I am responsible', 'How this group is run is on me, and I use these powers fairly.']
+];
+function gdPromise(name) {
+  return new Promise(resolve => {
+    const wrap = document.createElement('div');
+    wrap.className = 'sheet ask-sheet';
+    wrap.innerHTML = '<div class="sheet-card" role="dialog" aria-modal="true"><h2 class="ask-title"></h2><div class="gd-prom"></div><div class="help-foot"><button type="button" class="btn primary">I promise</button><button type="button" class="btn">Not now</button></div></div>';
+    wrap.querySelector('h2').textContent = '\u{1F451} Admin of ' + (name || 'the group');
+    wrap.querySelector('.gd-prom').append(ruleRows(GD_PROMISE));
+    const done = v => { wrap.remove(); resolve(v); }, [yes, no] = wrap.querySelectorAll('button');
+    yes.onclick = () => done(true);
+    no.onclick = () => done(false);
+    document.body.append(wrap);
+  });
+}
+async function gdAdminAsk(key) {
+  const g = groupsLoad().find(x => x.key === key);
+  if (g && await gdPromise(g.name)) await gdBeAdmin(key);
+}
 function gdAdmOk(a) { return !!(a && /^[a-z0-9]{8,16}$/.test(String(a.id || '')) && /^[A-Za-z0-9_-]{86,88}$/.test(String(a.pub || ''))); }
 async function gdBeAdmin(key) {
   const kp = await crypto.subtle.generateKey(GD_ALG, true, ['sign', 'verify']);
   const pub = b64u(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey))), jwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
   gdEdit(key, h => {
     const passed = h.admNext === h.me, bans = (h.bans || []).filter(b => b.by === 'admin');
-    h.adm = { id: h.me, pub, name: myName || '', at: Date.now(), got: Date.now() };
+    h.adm = { id: h.me, pub, name: myName || '', at: Date.now(), ok: Date.now(), got: Date.now() };
     h.admKey = jwk;
     h.admNext = '';
     h.acts = [];
@@ -22039,14 +22158,13 @@ async function gdActOne(m) {
 }
 function gdDo(key, o, act) {
   const id = String(o.id || ''), ft = /^[a-z0-9]{12}$/.test(String(o.ft || '')) ? o.ft : '';
-  let me = '', left = '';
+  let me = '';
   gdEdit(key, h => {
     me = h.me;
     h.acts = (h.acts || []).filter(a => { const q = JSON.parse(a.b); return !(q.id === id && (q.do === 'hush') === (o.do === 'hush')); }).concat(act).slice(-12);
     if (o.do === 'kick' && id !== h.me) gdBan(h, { id, ft, name: cleanName(o.name), by: 'admin', at: o.at, until: 0 });
     if (o.do === 'back') { h.bans = (h.bans || []).filter(b => b.id !== id && !(ft && b.ft === ft)); h.removed = h.removed.filter(r => r !== id); }
     if (o.do === 'pass') h.admNext = id;
-    if (o.do === 'pass' && h.admKey && id !== h.me) { delete h.admKey; left = 'pass'; }
   });
   const cur = houseLoad(), here = house && cur && cur.key === key;
   if (o.do === 'hush') {
@@ -22056,7 +22174,7 @@ function gdDo(key, o, act) {
     gdVoiceSync();
     if (s > 0) setTimeout(() => { gdVoiceSync(); renderGroup(); }, s + 200);
   }
-  if (o.do === 'pass' && id === me) { gdBeAdmin(key); pop('\u{1F451} You are the admin', 'You can mute or remove people in ' + ((cur && cur.name) || 'the group') + '.', 'ok'); }
+  if (o.do === 'pass' && id === me) gdAdminAsk(key);
   if (o.do === 'kick') {
     if (id === me) { gdMeOut('Its admin took this phone out.'); return; }
     if (here) { const x = houseExtra(id); if (x) { x.out = true; setTimeout(() => dropExtra(x, 'was removed'), 400); } }
@@ -22104,7 +22222,7 @@ function gdKickIn(link) {
 function gdHereOut(h) {
   if (h.kind === 'friend') return {};
   const now = Date.now();
-  return { adm: h.adm ? { id: h.adm.id, pub: h.adm.pub, name: h.adm.name, at: h.adm.at } : undefined, acts: (h.acts || []).slice(-8),
+  return { adm: h.adm ? { id: h.adm.id, pub: h.adm.pub, name: h.adm.name, at: h.adm.at, ok: h.adm.ok } : undefined, acts: (h.acts || []).slice(-8),
     rm: (h.bans || []).filter(b => b.by === 'vote' && b.until > now).slice(-6).map(b => ({ id: b.id, ft: b.ft, name: b.name })) };
 }
 async function gdHereIn(from, n) {
@@ -22122,7 +22240,7 @@ async function gdHereIn(from, n) {
       /* Two took it on at the same moment: the first. An admin gone for a month: whoever takes over. */
       (at < h.adm.at && now - (h.adm.got || 0) < 600000) || (h.adm.id !== h.me && now - (seen || h.adm.got || now) > 30 * GD_DAY)));
     if (takes) {
-      gdEdit(h.key, g => { g.adm = { id: a.id, pub: a.pub, name: cleanName(a.name), at, got: now }; g.admNext = ''; g.acts = []; if (a.id !== g.me) delete g.admKey; });
+      gdEdit(h.key, g => { g.adm = { id: a.id, pub: a.pub, name: cleanName(a.name), at, ok: Number(a.ok) || 0, got: now }; g.admNext = ''; g.acts = []; if (a.id !== g.me) delete g.admKey; });
       updateHouseUi();
     }
   }
@@ -22141,7 +22259,7 @@ async function gdHereIn(from, n) {
 }
 async function gdPassAsk(p) {
   personClose();
-  if (await askCard('\u{1F451} Make ' + (p.name || 'them') + ' the admin?', 'Only they can mute or remove people then. You stop being the admin.', 'Yes', 'Keep it')) gdAct({ do: 'pass', id: p.member });
+  if (await askCard('\u{1F451} Make ' + (p.name || 'them') + ' the admin?', 'They are asked to promise to look after the group. Once they do, only they can mute or remove people.', 'Ask them', 'Keep it')) gdAct({ do: 'pass', id: p.member });
 }
 /* Taking someone out: the admin's word, or a vote. */
 async function houseRemoveAsk(id, label) {
@@ -22179,13 +22297,14 @@ function gdGroupUi(g) {
   const line = mk('div', 'gd-line');
   line.append(mk('span', 'gd-ic', '\u{1F451}'), mk('b', null, mine ? 'You are the admin' : g.adm ? 'Admin: ' + ((g.members[g.adm.id] || {}).name || g.adm.name || 'someone') : 'No admin yet'));
   const gone = g.adm && !mine && Date.now() - ((g.members[g.adm.id] || {}).seen || g.adm.got || 0) > 30 * GD_DAY;
-  if (!g.adm || gone) {
+  if (!g.adm || gone || (g.admNext === g.me && !mine)) {
     const b = mk('button', 'btn', 'Be the admin');
     b.type = 'button';
-    b.onclick = () => { b.disabled = true; gdBeAdmin(g.key).then(again); };
+    b.onclick = () => gdAdminAsk(g.key).then(again);
     line.append(b);
   }
   box.append(line);
+  if (g.adm && g.adm.ok) box.append(mk('p', 'gd-ok', '\u{1F91D} Promised to look after this group'));
   (g.bans || []).filter(b => !b.until || b.until > Date.now()).forEach(b => {
     const r = mk('div', 'gd-line');
     r.append(mk('span', 'gd-ic', '\u{1F6AB}'), mk('b', null, (b.name || 'Someone') + (b.by === 'vote' ? ' \u00b7 voted out, a day' : ' \u00b7 removed')));
@@ -22730,10 +22849,13 @@ function openHouseSheet(joinKey, from) {
   $('houseSheetText').textContent = joining
     ? (from ? from + ' invites you to a group.' : 'You are invited to a group.') +
       ' It is saved on this phone: tap it any time to link up with everyone in it.'
-    : 'A group is saved on everyone\u2019s phone: family, work, a partner. Tap it to link up with everyone in it, with no invites to send again.';
+    : 'Saved on everyone\u2019s phone. One tap links you all up.';
   $('houseNameIn').hidden = joining;
+  /* Whoever makes a group is its admin, with the admin's promise. */
+  $('housePromise').hidden = joining;
+  if (!joining) { const p = document.createElement('p'); p.className = 'gd-h'; p.textContent = '\u{1F451} You are its admin. Your promise:'; $('housePromise').replaceChildren(p, ruleRows(GD_PROMISE)); }
   $('houseNameIn').value = '';
-  $('btnHouseGo').textContent = joining ? 'Join' : 'Make it';
+  $('btnHouseGo').textContent = joining ? 'Join' : 'I promise, make it';
   $('btnHouseGo').onclick = () => {
     if (joining) {
       /* A new group joins the saved ones; nobody leaves anything. */

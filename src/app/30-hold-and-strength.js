@@ -375,7 +375,7 @@ var SET_TABS = {
   data: ['togData', 'togRange', 'togSaver', 'togAwake', 'togReplay', 'togBg'],
   tools: ['togEar', 'togCarKeys', 'togFollow', 'togBarReel', 'togLefty', 'togFullCall',
     'togPadShake', 'togPadWords', 'togTouchStrength', 'togFeelKeys'],
-  more: ['togNativeVoice', 'togDmAway', 'btnDmExport', 'btnMove']
+  more: ['togNativeVoice', 'togDmAway', 'btnDmExport', 'btnMove', 'btnRules']
 };
 function setTabOf(el) {
   for (const t in SET_TABS) if (SET_TABS[t].indexOf(el.id) >= 0) return t;

@@ -12,13 +12,38 @@ var gdHushes = {}, gdKicks = new Set(), gdKickN = 0, gdRmSaid = {}, gdTurn = Pro
 var GD_DAY = 86400000, GD_ALG = { name: 'ECDSA', namedCurve: 'P-256' }, GD_SIG = { name: 'ECDSA', hash: 'SHA-256' };
 function gdBytes(s) { return Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); }
 function gdIsAdmin(h, id) { return !!(h && h.adm && h.adm.id === id && (id !== h.me || h.admKey)); }
+/* The admin's promise (owner, 28 December: "admin to promise use channels for good faith
+   and will be responsible about the channel"). Nobody becomes an admin without it; the date
+   travels with the role (adm.ok), so the group can see it was given. */
+var GD_PROMISE = [
+  ['\u{1F91D}', 'In good faith', 'I use this group for good, never to harm or trick anyone.'],
+  ['\u{1F6E1}\uFE0F', 'I look after it', 'I mute or remove people who bring abuse, spam or anything illegal.'],
+  ['\u2696\uFE0F', 'I am responsible', 'How this group is run is on me, and I use these powers fairly.']
+];
+function gdPromise(name) {
+  return new Promise(resolve => {
+    const wrap = document.createElement('div');
+    wrap.className = 'sheet ask-sheet';
+    wrap.innerHTML = '<div class="sheet-card" role="dialog" aria-modal="true"><h2 class="ask-title"></h2><div class="gd-prom"></div><div class="help-foot"><button type="button" class="btn primary">I promise</button><button type="button" class="btn">Not now</button></div></div>';
+    wrap.querySelector('h2').textContent = '\u{1F451} Admin of ' + (name || 'the group');
+    wrap.querySelector('.gd-prom').append(ruleRows(GD_PROMISE));
+    const done = v => { wrap.remove(); resolve(v); }, [yes, no] = wrap.querySelectorAll('button');
+    yes.onclick = () => done(true);
+    no.onclick = () => done(false);
+    document.body.append(wrap);
+  });
+}
+async function gdAdminAsk(key) {
+  const g = groupsLoad().find(x => x.key === key);
+  if (g && await gdPromise(g.name)) await gdBeAdmin(key);
+}
 function gdAdmOk(a) { return !!(a && /^[a-z0-9]{8,16}$/.test(String(a.id || '')) && /^[A-Za-z0-9_-]{86,88}$/.test(String(a.pub || ''))); }
 async function gdBeAdmin(key) {
   const kp = await crypto.subtle.generateKey(GD_ALG, true, ['sign', 'verify']);
   const pub = b64u(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey))), jwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
   gdEdit(key, h => {
     const passed = h.admNext === h.me, bans = (h.bans || []).filter(b => b.by === 'admin');
-    h.adm = { id: h.me, pub, name: myName || '', at: Date.now(), got: Date.now() };
+    h.adm = { id: h.me, pub, name: myName || '', at: Date.now(), ok: Date.now(), got: Date.now() };
     h.admKey = jwk;
     h.admNext = '';
     h.acts = [];
@@ -63,14 +88,13 @@ async function gdActOne(m) {
 }
 function gdDo(key, o, act) {
   const id = String(o.id || ''), ft = /^[a-z0-9]{12}$/.test(String(o.ft || '')) ? o.ft : '';
-  let me = '', left = '';
+  let me = '';
   gdEdit(key, h => {
     me = h.me;
     h.acts = (h.acts || []).filter(a => { const q = JSON.parse(a.b); return !(q.id === id && (q.do === 'hush') === (o.do === 'hush')); }).concat(act).slice(-12);
     if (o.do === 'kick' && id !== h.me) gdBan(h, { id, ft, name: cleanName(o.name), by: 'admin', at: o.at, until: 0 });
     if (o.do === 'back') { h.bans = (h.bans || []).filter(b => b.id !== id && !(ft && b.ft === ft)); h.removed = h.removed.filter(r => r !== id); }
     if (o.do === 'pass') h.admNext = id;
-    if (o.do === 'pass' && h.admKey && id !== h.me) { delete h.admKey; left = 'pass'; }
   });
   const cur = houseLoad(), here = house && cur && cur.key === key;
   if (o.do === 'hush') {
@@ -80,7 +104,7 @@ function gdDo(key, o, act) {
     gdVoiceSync();
     if (s > 0) setTimeout(() => { gdVoiceSync(); renderGroup(); }, s + 200);
   }
-  if (o.do === 'pass' && id === me) { gdBeAdmin(key); pop('\u{1F451} You are the admin', 'You can mute or remove people in ' + ((cur && cur.name) || 'the group') + '.', 'ok'); }
+  if (o.do === 'pass' && id === me) gdAdminAsk(key);
   if (o.do === 'kick') {
     if (id === me) { gdMeOut('Its admin took this phone out.'); return; }
     if (here) { const x = houseExtra(id); if (x) { x.out = true; setTimeout(() => dropExtra(x, 'was removed'), 400); } }
@@ -128,7 +152,7 @@ function gdKickIn(link) {
 function gdHereOut(h) {
   if (h.kind === 'friend') return {};
   const now = Date.now();
-  return { adm: h.adm ? { id: h.adm.id, pub: h.adm.pub, name: h.adm.name, at: h.adm.at } : undefined, acts: (h.acts || []).slice(-8),
+  return { adm: h.adm ? { id: h.adm.id, pub: h.adm.pub, name: h.adm.name, at: h.adm.at, ok: h.adm.ok } : undefined, acts: (h.acts || []).slice(-8),
     rm: (h.bans || []).filter(b => b.by === 'vote' && b.until > now).slice(-6).map(b => ({ id: b.id, ft: b.ft, name: b.name })) };
 }
 async function gdHereIn(from, n) {
@@ -146,7 +170,7 @@ async function gdHereIn(from, n) {
       /* Two took it on at the same moment: the first. An admin gone for a month: whoever takes over. */
       (at < h.adm.at && now - (h.adm.got || 0) < 600000) || (h.adm.id !== h.me && now - (seen || h.adm.got || now) > 30 * GD_DAY)));
     if (takes) {
-      gdEdit(h.key, g => { g.adm = { id: a.id, pub: a.pub, name: cleanName(a.name), at, got: now }; g.admNext = ''; g.acts = []; if (a.id !== g.me) delete g.admKey; });
+      gdEdit(h.key, g => { g.adm = { id: a.id, pub: a.pub, name: cleanName(a.name), at, ok: Number(a.ok) || 0, got: now }; g.admNext = ''; g.acts = []; if (a.id !== g.me) delete g.admKey; });
       updateHouseUi();
     }
   }
@@ -165,7 +189,7 @@ async function gdHereIn(from, n) {
 }
 async function gdPassAsk(p) {
   personClose();
-  if (await askCard('\u{1F451} Make ' + (p.name || 'them') + ' the admin?', 'Only they can mute or remove people then. You stop being the admin.', 'Yes', 'Keep it')) gdAct({ do: 'pass', id: p.member });
+  if (await askCard('\u{1F451} Make ' + (p.name || 'them') + ' the admin?', 'They are asked to promise to look after the group. Once they do, only they can mute or remove people.', 'Ask them', 'Keep it')) gdAct({ do: 'pass', id: p.member });
 }
 /* Taking someone out: the admin's word, or a vote. */
 async function houseRemoveAsk(id, label) {
@@ -203,13 +227,14 @@ function gdGroupUi(g) {
   const line = mk('div', 'gd-line');
   line.append(mk('span', 'gd-ic', '\u{1F451}'), mk('b', null, mine ? 'You are the admin' : g.adm ? 'Admin: ' + ((g.members[g.adm.id] || {}).name || g.adm.name || 'someone') : 'No admin yet'));
   const gone = g.adm && !mine && Date.now() - ((g.members[g.adm.id] || {}).seen || g.adm.got || 0) > 30 * GD_DAY;
-  if (!g.adm || gone) {
+  if (!g.adm || gone || (g.admNext === g.me && !mine)) {
     const b = mk('button', 'btn', 'Be the admin');
     b.type = 'button';
-    b.onclick = () => { b.disabled = true; gdBeAdmin(g.key).then(again); };
+    b.onclick = () => gdAdminAsk(g.key).then(again);
     line.append(b);
   }
   box.append(line);
+  if (g.adm && g.adm.ok) box.append(mk('p', 'gd-ok', '\u{1F91D} Promised to look after this group'));
   (g.bans || []).filter(b => !b.until || b.until > Date.now()).forEach(b => {
     const r = mk('div', 'gd-line');
     r.append(mk('span', 'gd-ic', '\u{1F6AB}'), mk('b', null, (b.name || 'Someone') + (b.by === 'vote' ? ' \u00b7 voted out, a day' : ' \u00b7 removed')));
