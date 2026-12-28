@@ -13518,7 +13518,7 @@ const FUN_SOUNDS = [
 const MUS_PAD_ICONS = ['🎵', '🎤', '🔊', '🎶', '🎧', '📢', '🎙️', '💿'];
 const MUS_PAD_COLORS = ['#3ddcc4', '#f2a93b', '#b68cff', '#ff5fa2', '#6aa8ff', '#9be15d', '#ff8a4c', '#ffd166'];
 const MUS_INST_COLORS = { piano: '#f2a93b', guitar: '#ff8a4c', marimba: '#9be15d', trumpet: '#ffd166', drums: '#ff6b6b', clap: '#ff5fa2', cowbell: '#6aa8ff' };
-const LOOP_MAX = 4, LOOP_EV_MAX = 128, LOOP_ASK_MS = 5 * 60 * 1000, LOOP_SAVED_MAX = 30, MUS_PADS = 8, MUS_RATE = 22050, MUS_MAX_S = 10, MUS_CHUNK = 16000;
+const LOOP_MAX = 4, LOOP_EV_MAX = 128, LOOP_ASK_MS = 5 * 60 * 1000, LOOP_SAVED_MAX = 30, MUS_PADS = 8, MUS_RATE = 22050, MUS_MAX_S = 3, MUS_CHUNK = 16000;
 const MUS_TYPES = new Set(['fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react', 'reactto', 'padgift', 'padgot']);
 const LOOP_MIX_GAP = 4000, LOOP_SND_MAX = 64 * MUS_CHUNK, METRO_ASK_SAVER_MS = 2 * 60 * 1000, METRO_AWAY_MS = 2 * 60 * 1000;
 NOTE_COLORS.fx = '#ff8a4c';
@@ -14562,7 +14562,8 @@ function musDbLoad() {
     };
   }).catch(() => {});
 }
-/* Silence cut from both ends, at most 10 s, brought to a good level. */
+/* Silence cut from both ends, at most MUS_MAX_S (owner, 28 December: "short, like 3 seconds
+   max"; pads made before keep their length), brought to a good level. */
 function mineTrim(buf) {
   const sr = buf.sampleRate, chs = buf.numberOfChannels, n = buf.length, mono = new Float32Array(n);
   for (let c = 0; c < chs; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) mono[i] += d[i] / chs; }
@@ -14576,7 +14577,7 @@ function mineTrim(buf) {
   a = Math.max(0, a - Math.round(0.02 * sr)); z = Math.min(n, z + Math.round(0.15 * sr));
   let cut = false;
   if (z - a > MUS_MAX_S * sr) { z = a + MUS_MAX_S * sr; cut = true; }
-  const len = Math.max(1, z - a), out = new Float32Array(len), g = Math.min(4, Math.max(0.6, 0.85 / pk)), fd = Math.min(len, Math.round(0.01 * sr));
+  const len = Math.max(1, z - a), out = new Float32Array(len), g = Math.min(4, Math.max(0.6, 0.85 / pk)), fd = Math.min(len, Math.round((cut ? 0.12 : 0.01) * sr));
   for (let i = 0; i < len; i++) out[i] = Math.max(-1, Math.min(1, mono[a + i] * g));
   for (let i = 0; i < fd; i++) out[len - 1 - i] *= i / fd;
   return { mono: out, sr, cut };
@@ -14607,7 +14608,7 @@ function mineHit(i, el) {
 /* Sounds friends shared or played on a pad, not on a pad here yet: the shared ones first,
    then the newest. They stay after the call (28b-pad-share.js). */
 var musGifts = new Map(), mineForKey = false;
-/* A voice note becomes a pad: its first 10 s, ready to play in any call. */
+/* A voice note becomes a pad: its first seconds, ready to play in any call. */
 async function soundToPad(blob, name) {
   const i = musPads.findIndex(p => !p), ctx = audio();
   if (i < 0) { toast('All 8 pads are full. Remove one in Music, Mine', 3000); return; }
@@ -15281,7 +15282,7 @@ function mineSheetPaint() {
   }
   const rb = $('padRec');
   rb.classList.toggle('on', !!mineRec);
-  $('padRecTxt').textContent = mineRec ? '● Recording… ' + mineRec.secs.toFixed(1) + ' s' : '🎙️ Hold to record';
+  $('padRecTxt').textContent = mineRec ? '● Recording… ' + mineRec.secs.toFixed(1) + ' of ' + MUS_MAX_S + ' s' : '🎙️ Hold to record';
   $('padLvl').style.width = mineRec ? Math.min(100, Math.round(mineRec.lvl * 140)) + '%' : '0';
 }
 async function mineRecDown(e) {
@@ -15354,7 +15355,7 @@ async function minePickFile(e) {
   if (!tr) { $('padSay').textContent = 'That file is silent.'; return; }
   const name = (f.name || 'Sound').replace(/\.[^.]+$/, '').slice(0, 14) || 'Sound';
   mineSet(i, tr, name);
-  $('padSay').textContent = tr.cut ? 'Kept the first 10 s of ' + name + '.' : 'Added ' + name + '.';
+  $('padSay').textContent = tr.cut ? 'Kept the first ' + MUS_MAX_S + ' s of ' + name + '.' : 'Added ' + name + '.';
 }
 function mineRemove() {
   const i = mineSlot, p = musPads[i];
@@ -15492,7 +15493,7 @@ function musInit() {
     '<div class="pad-share" id="padShare" hidden></div>' +
     '<div class="pad-gifts" id="padGifts" hidden><b>🎁 From your friends</b><div class="pad-gl" id="padGiftList"></div></div>' +
     '<p class="pad-say" id="padSay" aria-live="polite"></p>' +
-    '<ul class="icon-list pad-tips"><li><span class="ic" aria-hidden="true">⏱️</span><span>Up to 10 s · silence at the ends is cut</span></li>' +
+    '<ul class="icon-list pad-tips"><li><span class="ic" aria-hidden="true">⏱️</span><span>Up to ' + MUS_MAX_S + ' s · silence at the ends is cut</span></li>' +
     '<li><span class="ic" aria-hidden="true">🎛️</span><span>Mixer: plug it in by USB-C, then hold Record</span></li>' +
     '<li><span class="ic" aria-hidden="true">📤</span><span>Share it any time; it can wait for your next call</span></li></ul></div>';
   document.body.append(sh);

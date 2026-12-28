@@ -231,7 +231,7 @@ its own date: where two disagree, the newer date wins, and the code beats both.
     the Wi-Fi page's start-up purge spares it). Empty pad: a tap opens its
     card (`#padSheet`: 🎙️ Hold to record, 📁 Pick a file (MP3, M4A, WAV,
     OGG; 25 MB at most), ▶, 🗑); a full pad: tap = play, hold 550 ms = its
-    card. `mineTrim` cuts the silence at both ends, keeps 10 s at most and
+    card. `mineTrim` cuts the silence at both ends, keeps 3 s at most (10 before 28 December) and
     levels it; kept as 8-bit mu-law at 22050 Hz in base64 (`musEncode`,
     hash `musHash`, 16 hex). Sent once a call on first use: `snd` pieces of
     16 000 characters (`musPush`), then `padhit` {h}; a phone missing a
@@ -527,7 +527,7 @@ and can be used as a reaction".
   Older versions ignore `padgift`, so it keeps waiting for them.
 - **Sound key** (hold it): record, sounds friends sent, your pads, then the fun sounds. A recording
   made from there, or a friend's sound picked there, goes on a pad and on the key.
-- A voice note in a thread or a call's chat has a music-note button: its first 10 s become a pad
+- A voice note in a thread or a call's chat has a music-note button: its first 3 s become a pad
   and go on the sound key (`soundToPad`).
 - IndexedDB `girgir-sounds` is version 3 (store `gifts`, `in:<hash>` and `out:<hash>`).
 - **Not built:** a sound or voice note reaching someone with no call at all. The meeting point
