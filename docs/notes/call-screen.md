@@ -953,3 +953,11 @@ below it". It replaces the Walkie screen and the old order (buttons over Pulse).
   pinned, 6 px wider each side); the band has its own zoom (`--bk`, from the
   phone's width only), so the buttons shrinking no longer shrinks it.
 
+## The phone key, split corner to corner (owner, 28 December: design 6 of six)
+
+`.cd-endwrap` holds two buttons on one disc: `#cdEnd` (dark, mint phone: back to
+the simple call) and over it `#cdHang` (red, clipped to the lower right half:
+opens the slide). Either half held, or slid along the bar, does what it did
+before. With nothing to go back to, `#cdHang` hides and `#cdEnd` is one red key.
+Left-handed mirrors the disc. The disc is 72 px (62 on small phones, 54 at 320,
+80 on an iPad) so each half is a fair target; the slide's thumb stays 62 at most.

@@ -2735,10 +2735,10 @@ function paintEnd() {
     b.dataset.face = face;
     b.classList.toggle('back', back);
     b.innerHTML = back
-      ? '<svg viewBox="0 0 40 40" aria-hidden="true"><path class="ce-ch" d="M9 6.5L4.5 11.5 9 16.5"/><path transform="translate(5.2 1) scale(.86)" d="M15 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3-7 0-14-7-14-14 0-2 1-4 3-4z"/>' +
-        '<g class="ce-hang"><path transform="translate(2 15) scale(1.06)" d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/><path class="ce-ch" d="M31 25.5l4.5 5-4.5 5"/></g></svg>'
+      ? '<svg viewBox="0 0 76 76" aria-hidden="true"><path transform="translate(11.5 12.5) scale(1.12)" d="M6 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3C10 21 3 14 3 7c0-2 1-4 3-4z"/></svg>'
       : '<svg viewBox="0 0 40 40" aria-hidden="true"><path transform="translate(1.5 3) scale(1.25)" d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/><path class="ce-ch" d="M32 15l5 5.5-5 5.5"/></svg>';
-    b.setAttribute('aria-label', back ? 'Back to the call. To hang up, hold it and slide across' : 'Hang up. Opens a slider to confirm');
+    $('cdHang').hidden = !back;
+    b.setAttribute('aria-label', back ? 'Back to the call' : 'Hang up. Opens a slider to confirm');
   }
 }
 function endSlideClose() {
@@ -2798,7 +2798,7 @@ function endSlide(x, held) {
   const b = $('cdEnd'), k = b.getBoundingClientRect(), bar = $('cdBar').getBoundingClientRect();
   /* The way across: right, or left for left-handed people. */
   const dir = k.left + k.width / 2 < bar.left + bar.width / 2 ? 1 : -1;
-  const d = Math.max(54, Math.min(k.width, k.height)), pad = 8, h = d + pad * 2, w = Math.min(END_W, bar.width - d - 12);
+  const d = Math.max(54, Math.min(62, k.width, k.height)), pad = 8, h = d + pad * 2, w = Math.min(END_W, bar.width - d - 12);
   const left = dir > 0 ? bar.left : bar.right - w, top = Math.min(bar.top + bar.height / 2 - h / 2, innerHeight - h - 8);
   const el = document.createElement('div');
   el.className = 'end-ui' + (dir < 0 ? ' rev' : '') + (held ? ' held' : '');
@@ -2854,18 +2854,20 @@ function endSlide(x, held) {
   buzz(18);
   if (!held) endRest(6000);
 }
-(function bindEnd() {
-  const b = $('cdEnd');
+/* The key is split corner to corner (owner, 28 December): the mint half goes
+   back to the call, the red one opens the slide. Held or slid, both do the same. */
+[$('cdEnd'), $('cdHang')].forEach((b, hang) => {
   if (!b) return;
+  const key = $('cdEnd');
   let q = null;
   const tap = keys => {
     buzz(10);
-    if (endBack()) return;
-    const r = b.getBoundingClientRect();
+    if (!hang && endBack()) return;
+    const r = key.getBoundingClientRect();
     endSlide(r.left + r.width / 2, false);
     if (keys && endUI) { clearTimeout(endUI.t); endUI.el.querySelector('.eu-thumb').focus(); }
   };
-  const off = () => { if (q) clearTimeout(q.t); b.classList.remove('charge'); };
+  const off = () => { if (q) clearTimeout(q.t); key.parentNode.classList.remove('charge'); };
   b.addEventListener('contextmenu', e => e.preventDefault());
   b.addEventListener('pointerdown', e => {
     if (q || e.button > 0) return;
@@ -2873,8 +2875,8 @@ function endSlide(x, held) {
     endLast = Date.now();
     try { b.setPointerCapture(e.pointerId); } catch (err) {}
     const me = q = { id: e.pointerId, x: e.clientX, y: e.clientY, off: false, t: 0 };
-    b.classList.add('charge');
-    me.t = setTimeout(() => { if (q === me && !me.off) { b.classList.remove('charge'); me.slid = true; endSlide(me.x, true); } }, END_HOLD_MS);
+    key.parentNode.classList.add('charge');
+    me.t = setTimeout(() => { if (q === me && !me.off) { key.parentNode.classList.remove('charge'); me.slid = true; endSlide(me.x, true); } }, END_HOLD_MS);
   });
   const move = e => {
     if (!q || e.pointerId !== q.id) return;
@@ -2903,9 +2905,9 @@ function endSlide(x, held) {
   }));
   /* A keyboard or a screen reader: no finger came with it. */
   b.addEventListener('click', () => { if (Date.now() - endLast > 700) tap(true); });
-  document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) endSlideClose(); });
-  paintEnd();
-})();
+});
+document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) endSlideClose(); });
+paintEnd();
 
 /* ----- The call screen's modes -----
    Each mode shows one of Pulse's panes on the calm screen, in its own
@@ -5351,7 +5353,7 @@ function tourList() {
     ['#btnAdd', 'Share', house ? 'Invite someone to the group, or send a photo, video or your location.' : 'Bring someone into this call, or send a photo, video or your location.'],
     ['#btnRelink', 'Relink', relinkText],
     ['#btnBarSettings', 'Settings', 'Your name, the ping sound, vibration and the floating talk button.'],
-    ['#cdEnd', 'The phone key', 'A tap goes back to the call. To hang up, slide it along the red arrow. That is the tour: How to can show it again.']
+    ['#cdEnd', 'The phone key', 'The green half goes back to the call. The red half opens the slide to hang up. That is the tour: How to can show it again.']
   ].map(([sel, title, text]) => ({ el: document.querySelector(sel), title, text }))
    .filter(s => s.el && !s.el.hidden && s.el.offsetParent !== null);
 }
@@ -9015,7 +9017,7 @@ const CALL_HELP = [
   ['\u{1F50A}', 'Sound', 'Microphone and speaker on or off, levels, tests, and where it plays.'],
   ['\u{1F504}', 'Relink', 'Top right: a QR code or link that brings someone back.'],
   ['\u{1F465}', 'Share', 'Invite someone, or send a photo, video or your location.'],
-  ['\u{1F4DE}', 'The phone key', 'Mint arrow: tap, or slide a little that way, to go back to the call. Red arrow: slide that way to hang up.']
+  ['\u{1F4DE}', 'The phone key', 'The green half goes back to the call. The red half opens the slide to hang up.']
 ];
 let callHelpEl = null;
 function openCallHelp(on) {

@@ -73,20 +73,32 @@ body:has(.pick[data-w="share"]) #cdShare, body:has(.pick[data-w="set"]) #cdSet {
 }
 /* An iPad: the side keys grow with the bar. */
 body.bar-l .cb2 { width: 60px; height: 60px; } body.bar-l .cb2.end { width: 70px; height: 70px; }
-body.bar-l .cd-bar .cb2 svg { width: 28px; height: 28px; } body.bar-l .cd-bar .cb2.end svg { width: 86%; height: 86%; }
+body.bar-l .cd-bar .cb2 svg { width: 28px; height: 28px; }
 
 /* ---- End: back to the call, or hang up (owner, 28 December) ----
-   Off the call screen the key shows two ways: mint with an arrow goes back, red
-   with an arrow hangs up. Held (or slid along the red arrow), a short pill to slide grows from it over a blurred screen (endSlide). */
-.cb2.end { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.cd-bar .cb2.end.back { color: var(--mint); }
+   Split corner to corner: mint goes back, red opens a short pill to slide
+   (endSlide); held, either half does. With nothing to go back to it is all red. */
+.cd-endwrap { position: relative; flex: none; transition: transform .12s; }
+.cd-endwrap .cb2.end { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; width: 72px; height: 72px; overflow: hidden; }
+body.bar-s .cd-endwrap .cb2.end { width: 62px; height: 62px; } body.bar-l .cd-endwrap .cb2.end { width: 80px; height: 80px; }
+@media (max-width: 340px) { body .cd-bar #cdShare, body .cd-bar #cdSet { width: 41px; height: 41px; } body .cd-bar .cd-endwrap .cb2.end { width: 54px; height: 54px; } }
+body .cd-bar .cd-endwrap .cb2.end svg { width: 100%; height: 100%; pointer-events: none; }
+body .cd-bar .cd-endwrap .cb2.end:not(.back):not(#cdHang) svg { width: 80%; height: 80%; }
+.cd-bar .cb2.end:not(.back) { color: var(--white); background: #d6372f; box-shadow: none; }
+.cd-bar .cb2.end.back { color: var(--mint); background: var(--bg); }
+.cd-bar #cdHang { position: absolute; inset: 0; color: var(--white); background: #d6372f; box-shadow: none; clip-path: polygon(100% 4%, 100% 100%, 4% 100%); }
+.cd-bar #cdHang[hidden] { display: none; }
 .cd-bar[data-look="reel"] .cb2.end.back { box-shadow: inset 0 0 0 2px var(--line); }
-.cd-bar .cb2.end svg { width: 86%; height: 86%; pointer-events: none; }
-.cb2.end .ce-hang { color: #ff6b62; fill: currentColor; }
 .cb2.end .ce-ch { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-body.lefty .cb2.end svg { transform: scaleX(-1); }
-.cb2.end.charge { box-shadow: 0 0 0 4px #ff6b62; transition: box-shadow .2s linear .1s, transform .12s; }
-.cd-bar[data-look="reel"] .cb2.end.charge { box-shadow: inset 0 0 0 4px #ff6b62; }
+/* The whole disc gives under the finger; the half that is pressed lights up. */
+.cd-endwrap .cb2.end:active { transform: none; }
+.cd-endwrap:active { transform: scale(.94); }
+.cd-bar #cdHang:active, .cd-bar #cdHang:focus-visible { background: #ff5a4e; }
+.cd-bar .cb2.end.back:active { background: #17403b; }
+body.lefty .cd-endwrap { transform: scaleX(-1); } body.lefty .cd-endwrap:active { transform: scale(-.94, .94); }
+.cd-endwrap::before { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
+.cd-endwrap.charge::before { box-shadow: 0 0 0 4px #ff6b62; transition: box-shadow .2s linear .1s; }
+.cd-endwrap:has(#cdHang:focus-visible)::before { box-shadow: 0 0 0 3px var(--white); }
 
 .end-ui {
   position: fixed; inset: 0; z-index: 80; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
@@ -128,7 +140,7 @@ body.lefty .cb2.end svg { transform: scaleX(-1); }
 /* The battery saver keeps it plain: darker, no blur. */
 body.saver .end-ui { background: rgba(4, 8, 10, .93); -webkit-backdrop-filter: none; backdrop-filter: none; }
 body.saver .eu-t { animation: none; }
-@media (prefers-reduced-motion: reduce) { .end-ui, .eu-track, .eu-t { animation: none; } .end-ui .eu-thumb, .end-ui .eu-fill, .cb2.end.charge { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .end-ui, .eu-track, .eu-t { animation: none; } .end-ui .eu-thumb, .end-ui .eu-fill, .cd-endwrap.charge::before { transition: none !important; } }
 
 /* ---- Talk says what it does (28 December) ----
    Two short lines on the key itself; the microphone is struck out while a

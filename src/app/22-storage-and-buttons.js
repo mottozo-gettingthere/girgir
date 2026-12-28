@@ -113,7 +113,7 @@ const CALL_HELP = [
   ['\u{1F50A}', 'Sound', 'Microphone and speaker on or off, levels, tests, and where it plays.'],
   ['\u{1F504}', 'Relink', 'Top right: a QR code or link that brings someone back.'],
   ['\u{1F465}', 'Share', 'Invite someone, or send a photo, video or your location.'],
-  ['\u{1F4DE}', 'The phone key', 'Mint arrow: tap, or slide a little that way, to go back to the call. Red arrow: slide that way to hang up.']
+  ['\u{1F4DE}', 'The phone key', 'The green half goes back to the call. The red half opens the slide to hang up.']
 ];
 let callHelpEl = null;
 function openCallHelp(on) {
