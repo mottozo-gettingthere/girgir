@@ -101,6 +101,7 @@ const CALL_HELP = [
   ['\u{1F5E3}\uFE0F', 'Talk', 'PTT: hold the big button while you speak. Hands-free: always on; tap it to mute.'],
   ['\u{1F610}', 'Voice', 'Tap: the next voice. Hold and slide: pick one. Press the ring round it and slide sideways: how strong. \u21BA: back to normal.'],
   ['\u{1F6A8}', 'Ping', 'Tap it to get everyone\u2019s attention. Hold it for an urgent one, keep holding for SOS: the loudest, to everyone in the call. For one person, hold their circle and slide to the bell.'],
+  ['\u{1F198}', 'After an SOS', 'It asks what happened, and you can add photos, your location and your last meal. Blood type, age and the rest: fill them in once in Settings \u203a You \u203a SOS details.'],
   ['\u{1F4EF}', 'Sound', 'Tap: everyone hears it. Hold: pick another, or one you recorded in Music, Mine.'],
   ['\u270B', 'Reaction', 'Tap: it grows out of your picture on every phone. Hold: pick another.'],
   ['\u23FA', 'REC', 'A voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],

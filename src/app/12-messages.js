@@ -35,6 +35,7 @@ function wireChannel(channel) {
     sendMicState();
     sendCtl({ t: 'name', name: myName });
     loopShare(o => sendCtl(o));
+    sosShare(o => sendCtl(o));
     if (extras.length) sendGroup();
     if (myBattery) sendCtl({ t: 'stat', batt: myBattery });
     startHeartbeat();
@@ -71,6 +72,7 @@ function wireChannel(channel) {
     else if (MUS_TYPES.has(m.t)) musMsg(m, primaryCircleId(m));
     else if (GAME_TYPES.has(m.t)) gameMsg(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, cleanList(m.from) || peerName || 'They');
+    else if (m.t === 'sos' || m.t === 'sosre') sosIn(m, cleanList(m.from) || peerName, primaryCircleId(m));
     else if (m.t === 'loc') takeShared(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'trep') replyIn('p', m);
     else if (m.t === 'txt') takeText(m, cleanList(m.from) || peerName || 'They');
@@ -910,6 +912,7 @@ function sendPing(level) {
   setTimeout(() => ui.ping.classList.remove('nudge'), 700);
   nudgeCircle('', true, level);
   pulseEv(level >= 2 ? 'alarm' : 'ping', 'You', true);
+  if (level >= 2) sosStart();
   return true;
 }
 /* Ping's own sign (owner, 28 December: "change ping icon, because it has some

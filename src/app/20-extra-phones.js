@@ -191,6 +191,7 @@ function wireExtra(x) {
     x.lastHeard = Date.now();
     sendTo(x, { t: 'name', name: myName });
     loopShare(o => sendTo(x, o));
+    sosShare(o => sendTo(x, o));
     if (longRange) sendTo(x, { t: 'range', long: true });
     sendMicState();
   };
@@ -236,6 +237,7 @@ function wireExtra(x) {
     else if (MUS_TYPES.has(m.t)) musMsg(m, 'x' + x.id);
     else if (GAME_TYPES.has(m.t)) gameMsg(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, who);
+    else if (m.t === 'sos' || m.t === 'sosre') sosIn(m, who, 'x' + x.id);
     else if (m.t === 'loc') takeShared(m, who);
     else if (m.t === 'trep') replyIn('x' + x.id, m);
     else if (m.t === 'txt') takeText(m, who);

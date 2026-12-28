@@ -1216,13 +1216,13 @@ async function sendMedia(blob, name, dm) {
   const item = { type: 'media', me: true, who: 'You', kind, name, size: blob.size, got: 0, state: 'sending', url: URL.createObjectURL(blob), mime: blob.type };
   chatAdd(item);
   stg.pinnedAt = Date.now();
-  stageShow('chat');
+  if (!sosSend) stageShow('chat');
 //#cell
   /* In a friend call it is also in their thread. */
   const fhm = house && houseLoad();
   if (!dm && fhm && fhm.kind === 'friend') dm = dmMediaOut(fhm.key, blob, name, kind);
 //#both
-  sendAll({ t: 'fstart', id, name: String(name || kind).slice(0, 80), mime: blob.type, size: blob.size });
+  sendAll({ t: 'fstart', id, name: String(name || kind).slice(0, 80), mime: blob.type, size: blob.size, sos: sosSend || undefined });
   for (let off = 0, i = 0; off < blob.size; off += FT_CHUNK, i++) {
     if (!anyLinkOpen()) { item.state = 'failed'; renderChat(); return; }
     await drainLinks();
@@ -1294,7 +1294,7 @@ function takeFile(m, who) {
   if (m.t === 'fstart') {
     const mime = String(m.mime || ''), kind = mediaKind(mime);
     if (!kind || !m.id || stg.incoming[m.id]) return;
-    const item = { type: 'media', who, kind, name: cleanText(m.name).replace(/[\\/]/g, '_').slice(0, 80) || kind, size: Number(m.size) || 0, got: 0, state: 'receiving', mime };
+    const item = { type: 'media', who, kind, name: cleanText(m.name).replace(/[\\/]/g, '_').slice(0, 80) || kind, size: Number(m.size) || 0, got: 0, state: 'receiving', mime, sos: String(m.sos || '').slice(0, 16) };
     const inc = { item, parts: [], chain: Promise.resolve(), nid: null, failed: false };
     stg.incoming[m.id] = inc;
     /* Photos and videos save straight to the phone; a voice note stays in
@@ -1331,6 +1331,7 @@ function takeFile(m, who) {
       const blob = new Blob(inc.parts.map(b => Uint8Array.from(atob(b), c => c.charCodeAt(0))), { type: item.mime });
       item.blob = blob;
       item.url = URL.createObjectURL(blob);
+      if (item.sos && item.kind === 'photo') sosPhotoIn(item);
     }
 //#cell
     { const fhi = house && houseLoad(); if (fhi && fhi.kind === 'friend') item.dmId = dmMediaIn(fhi.key, item); }

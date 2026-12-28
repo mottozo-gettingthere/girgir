@@ -358,7 +358,7 @@ var SET_TAB = 'you';
 /* Where each row lives. A row that is not named here goes to More, so a
    new switch can never vanish — it just lands in the last tab. */
 var SET_TABS = {
-  you: ['nameBox', 'nameNote', 'btnYourCircle', 'togShowCall'],
+  you: ['nameBox', 'nameNote', 'btnYourCircle', 'btnSosSet', 'togShowCall'],
 //#wifi
   sound: ['ringPref', 'tonePref', 'vibePref', 'prefNote', 'togHalf', 'togRoger'],
 //#cell

@@ -1,0 +1,54 @@
+/* ---- SOS: details in Settings, what happened, and the card on other phones (owner, 28 December) ---- */
+.sos-body { display: flex; flex-direction: column; gap: 10px; }
+.sos-sheet .sheet-head h2 { overflow-wrap: anywhere; }
+.sos-ask .sheet-card, .sos-card .sheet-card { border-top: 4px solid #d9342b; }
+.sos-ask .sheet-head h2, .sos-card .sheet-head h2 { font: 700 var(--fs-22)/1.2 var(--sans); letter-spacing: 0; text-transform: none; color: #ff8a82; }
+.sos-body .snd-label { margin-top: 6px; }
+.sos-body .snd-hint { margin: 0; }
+.sos-seen { margin: 0; font: var(--fs-15)/1.4 var(--sans); color: var(--fg); }
+.sos-pick {
+  min-width: 0; min-height: 46px; padding: 6px 4px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--panel-2); color: var(--fg);
+  font: 600 var(--fs-15)/1.15 var(--sans); cursor: pointer; touch-action: manipulation;
+}
+.sos-pick:active { transform: scale(.96); }
+.sos-pick[aria-pressed="true"] { background: #d9342b; border-color: #ff8a82; color: var(--white); }
+.sos-set .sos-pick[aria-pressed="true"], .sos-who .sos-pick[aria-pressed="true"], .sos-add .sos-pick[aria-pressed="true"], .sos-meal .sos-pick[aria-pressed="true"] { background: var(--mint); border-color: var(--mint); color: var(--deep); }
+.sos-who, .sos-foot, .sos-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sos-blood, .sos-add { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sos-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sos-cause { min-height: 70px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: var(--fs-12); }
+.sos-cause i { font-style: normal; font-size: var(--fs-26); line-height: 1; }
+.sos-sus { min-height: 44px; border-style: dashed; }
+.sos-meal { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sos-meal[hidden] { display: none; }
+.sos-meal .sos-pick { font-size: var(--fs-13); }
+.sos-meal .status-in { grid-column: 1 / -1; }
+.sos-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.sos-foot { position: sticky; bottom: -18px; margin-bottom: -18px; padding: 8px 0 18px; background: linear-gradient(transparent, #0f191d 10px); }
+.sos-card .sos-foot { grid-template-columns: 1fr; }
+.sos-body .btn { flex: none; font: 700 var(--fs-16)/1.2 var(--sans); letter-spacing: 0; text-transform: none; }
+.sos-foot .btn { min-height: 54px; margin: 0; padding: 0 8px; }
+.sos-body a.btn { display: flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; margin: 0; min-height: 52px; }
+.sos-what { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sos-what span { display: inline-flex; align-items: center; gap: 9px; padding: 10px 15px; border-radius: 14px; background: #d9342b; color: var(--white); font: var(--fs-18)/1.1 var(--sans); }
+.sos-what i { font-style: normal; font-size: var(--fs-24); line-height: 1; }
+.sos-maybe { width: 100%; color: var(--amber); font: 700 var(--fs-16)/1 var(--sans); }
+.sos-note { margin: 0; font: var(--fs-18)/1.4 var(--sans); color: var(--fg); overflow-wrap: anywhere; }
+.sos-map { background: var(--mint) !important; color: var(--deep) !important; border-color: var(--mint) !important; }
+.sos-pics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sos-pics img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; }
+.sos-rows { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); font: var(--fs-16)/1.35 var(--sans); }
+.sos-rows dt, .sos-rows dd { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.sos-rows dt { color: var(--muted); padding-right: 16px; }
+.sos-rows dd { color: var(--fg); font-weight: 600; overflow-wrap: anywhere; }
+#sosBar {
+  position: fixed; z-index: 39; top: calc(env(safe-area-inset-top, 0px) + 5px); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px);
+  display: flex; border-radius: 999px; background: #d9342b; box-shadow: 0 4px 18px #000a;
+}
+#sosBar button { min-height: 40px; border: 0; background: none; color: var(--white); font: 700 var(--fs-15)/1 var(--sans); cursor: pointer; }
+#sosBar .sos-go { min-width: 0; padding: 0 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sosBar .sos-x { flex: none; width: 44px; padding: 0; font-size: var(--fs-22); }
+#sosBar .sos-x[hidden] { display: none; }
+#sosBar:has(.sos-x:not([hidden])) .sos-go { padding-right: 0; }
+body:has(.sos-sheet:not([hidden])) #sosBar { visibility: hidden; }
+@media (max-height: 480px) { .sos-foot { position: static; } }

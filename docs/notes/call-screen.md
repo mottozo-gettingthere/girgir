@@ -1009,3 +1009,14 @@ no need for people tiles". The six tabs are gone (`src/app/23-stage.js`,
   called SOS now. Holding shows a word beside the key (`pingTip`): Urgent, SOS in 3,
   2, 1, SOS sent. A ping grows from the sender's avatar like a reaction (`bandGrow`), in
   its strength's colour. Contacts and the strip on a circle keep the bell: only a plain ping.
+- **SOS details (owner, 28 December; `30-sos.js`, `23-sos.css`, both pages):** Settings >
+  You > SOS details (`girgir-sos`, on this phone only; blood type, birth year, allergies,
+  conditions, medicines, who to call, "send my location"). The SOS always goes first
+  (`sendPing(2)` > `sosStart`); 1.3 s later the sender is asked who needs help, what
+  happened (12 causes, "I'm only guessing" = Suspected), photos, last meal, a note. Each
+  tap sends the whole `sos` message again (`v` counts up); the others get a card
+  (`sosCardOpen`), answer `sosre` seen / coming, and a red strip (`#sosBar`) brings it
+  back in any mode. "Someone else" leaves the sender's own health details out. Photos go
+  through `sendMedia` (made 1600 px, tagged `sos`). A late linker gets it (`sosShare`).
+  Health details are never logged or stored on the other phones; the sender's SOS ends
+  with the call. GirGir does not contact emergency services.
