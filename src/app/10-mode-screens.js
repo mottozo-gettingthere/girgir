@@ -1,6 +1,6 @@
 /* ----- Each mode's own screen (owner, 2 December; step 4) -----
    Text: the search hides behind a magnifier and opens when pressed; while
-   typing, the bar is a slim strip above the keyboard (End · Done · TALK).
+   typing, the bar keeps its size and stands above the keyboard.
    Music: a pad of six notes (higher is higher) and the instruments.
    Effects: the voices and the strength of the chosen one. Games: the
    buzzer and the answers as one big square pad (CSS). */
@@ -92,7 +92,6 @@ var chatQuery = '';
     q.addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
     q.addEventListener('blur', () => { if (!q.value.trim()) setTimeout(() => { if (document.activeElement !== q) open(false); }, 150); });
   }
-  if ($('cdDone')) $('cdDone').onclick = () => { const i = document.activeElement; if (i && i.tagName === 'INPUT') i.blur(); else if ($('chatIn')) $('chatIn').blur(); };
   const pad = $('musicPad');
   if (pad) {
     /* Six zones, high to low, and a seventh (the crash) only the drums show. */

@@ -59,8 +59,8 @@ body:has(.pick[data-w="share"]) #cdShare, body:has(.pick[data-w="set"]) #cdSet {
   #viewLive.clean .clean-deck, #viewLive.clean.morse-on .clean-deck { padding-top: 0; }
   #viewLive.clean.view.live:not([hidden]) { grid-template-rows: auto minmax(0, 1fr) auto; }
   #viewLive.clean .meters { grid-column: 1; grid-row: 3; }
-  #viewLive.clean.morse-on .cd-info { display: flex !important; visibility: hidden; }
-  #viewLive.clean.morse-on .cd-seam { display: block !important; visibility: hidden; }
+  #viewLive.clean.morse-on .cd-info, body.typing #viewLive.clean .cd-info { display: flex !important; visibility: hidden; }
+  #viewLive.clean.morse-on .cd-seam, body.typing #viewLive.clean .cd-seam { display: block !important; visibility: hidden; }
 }
 @media (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) {
   #viewLive.clean .clean-deck { grid-row: 2 / -1; }
@@ -72,10 +72,8 @@ body:has(.pick[data-w="share"]) #cdShare, body:has(.pick[data-w="set"]) #cdSet {
   #viewLive.clean.morse-on .stage { grid-column: 2; grid-row: 1 / -1; align-self: start; height: 92px; min-height: 0; }
 }
 /* An iPad: the side keys grow with the bar. */
-@media (min-width: 600px) and (max-aspect-ratio: 4/5), (orientation: landscape) and (min-width: 900px) and (min-height: 561px) {
-  .cb2 { width: 60px; height: 60px; } .cb2.end { width: 70px; height: 70px; }
-  .cd-bar .cb2 svg { width: 28px; height: 28px; } .cd-bar .cb2.end svg { width: 32px; height: 32px; }
-}
+body.bar-l .cb2 { width: 60px; height: 60px; } body.bar-l .cb2.end { width: 70px; height: 70px; }
+body.bar-l .cd-bar .cb2 svg { width: 28px; height: 28px; } body.bar-l .cd-bar .cb2.end svg { width: 32px; height: 32px; }
 
 /* ---- End: back to the call, or hang up (owner, 28 December) ----
    Off the call screen the key is mint and goes back (with the call's time);
@@ -89,8 +87,6 @@ body:has(.pick[data-w="share"]) #cdShare, body:has(.pick[data-w="set"]) #cdSet {
 .ce-in small { font: 700 var(--fs-11)/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--fg); }
 .cb2.end.charge { box-shadow: 0 0 0 4px #ff6b62; transition: box-shadow .2s linear .1s, transform .12s; }
 .cd-bar[data-look="reel"] .cb2.end.charge { box-shadow: inset 0 0 0 4px #ff6b62; }
-body.typing #viewLive.clean .cb2.end .ce-in { flex-direction: row; }
-body.typing #viewLive.clean .cb2.end .ce-in small { display: none; }
 
 .end-ui {
   position: fixed; inset: 0; z-index: 80; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
@@ -142,18 +138,20 @@ body.saver .eu-t { animation: none; }
 .cd-talk .slash { display: none; }
 .cd-talk.muted .slash { display: block; }
 .cd-talk.muted { color: #ff8a82; }
-@media (max-width: 379px), (max-height: 700px) { .cd-talk .cd-tface { gap: 4px; } .cd-talk #cdTalkText { width: 58px; font-size: var(--fs-12); } }
-body.typing #viewLive.clean .cd-talk #cdTalkText { width: auto; white-space: nowrap; }
-/* Typing leaves no room for the names under the circles. A small phone with
-   its keyboard open is wider than tall: one column still, not two, and the
-   circles step aside. */
-body.typing #viewLive .pp-name { display: none; }
+body.bar-s .cd-talk .cd-tface { gap: 4px; } body.bar-s .cd-talk #cdTalkText { width: 58px; font-size: var(--fs-12); }
+/* A small phone with its keyboard open is wider than tall: one column still,
+   not two. */
 @media (orientation: landscape) and (max-width: 480px) {
-  body.typing #viewLive.clean.view.live:not([hidden]) { display: flex; flex-direction: column; }
-  body.typing #viewLive.clean .people-box { display: none; }
+  body.typing #viewLive.clean.view.live:not([hidden]) { display: flex; flex-direction: column; padding-bottom: calc(12px + var(--kb, 0px)); }
+  body.typing #viewLive.clean .people-box { zoom: var(--ck, 1); width: 100%; }
+  body.typing #viewLive.clean .cd-info, body.typing #viewLive.clean .cd-seam { display: none !important; }
   body.typing #viewLive.clean .stage { flex: 1 1 0; min-height: 0; width: 100%; }
   body.typing #viewLive.clean .clean-deck { width: 100%; flex: none; }
 }
+body.typing #viewLive.clean .stage { min-height: 0; }
+body.typing #viewLive.clean .chat-head { display: none; }
+/* An upright tablet whose keyboard shortens the page keeps its column. */
+body.typing.bar-t #viewLive.clean.view.live:not([hidden]) { padding-inline: calc((100vw - 640px) / 2); }
 /* The call screens never scroll as a whole. */
 #viewLive.clean { overflow: hidden; }
 /* Five cards, narrow enough that none hides its neighbour's name. */

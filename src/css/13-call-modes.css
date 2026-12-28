@@ -141,11 +141,11 @@ body.saver #viewLive .band-bg i, body.saver #viewLive .band-bg b { animation: no
 @keyframes cqOpen { from { opacity: 0; transform: scaleX(0.4); transform-origin: left center; } }
 .chat-head.searching .chat-filter { display: none !important; }
 #viewLive.clean .chat-head { padding: 2px 0 6px; }
-/* The slim strip above the keyboard while typing on the calm screen. */
+/* Typing on the calm screen: the bar stays as it is, its info lines go. */
 
 body.typing #viewLive.clean .cd-info, body.typing #viewLive.clean .cd-seam{ display: none !important; }
 
-body.typing #viewLive.clean .clean-deck { padding-top: 4px; gap: 0; }
+@media (orientation: portrait), (min-height: 561px), (max-width: 480px) { body.typing #viewLive.clean .clean-deck { padding-top: 4px; gap: 0; } }
 /* Music: instruments and a six-note pad, only on the calm screen. */
 .music-insts, .music-pad { display: none; }
 #viewLive.clean .st-pane[data-pane="music"] { gap: 8px; }
@@ -199,7 +199,7 @@ body:has(#viewLive.clean:not([hidden])) .toast { top: calc(env(safe-area-inset-t
 #viewLive.clean.morse-on .cd-info, #viewLive.clean.morse-on .cd-seam { display: none !important; }
 #viewLive.clean.morse-on .stage { min-height: 58px; }
 @media (max-height: 760px) { #viewLive.clean.morse-on .clean-deck { zoom: .82; } }
-@media (max-height: 620px) { #viewLive.clean.morse-on #callKeyer { zoom: .8; } #viewLive.clean.morse-on .people-box { zoom: .8; } }
+@media (max-height: 620px) { #viewLive.clean.morse-on #callKeyer { zoom: .8; } }
 
 /* The call bar on every screen (owner, 2 December): the same End · Share ·
    centre · Settings · TALK bar on the call screen, in every mode and on

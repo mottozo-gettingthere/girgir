@@ -33,9 +33,7 @@ body.typing #viewLive .linkline,
 body.typing #viewLive .replay-row,
 body.typing .callbar,
 body.typing .bar-mini { display: none !important; }
-body.typing #viewLive.view.live { padding-bottom: calc(8px + var(--kb, 0px)); }
-body.typing #viewLive .people-box, body.typing #viewLive .group-row { height: 60px; }
-body.typing #viewLive .group-row .pp { --sz: 34px; }
+body.typing #viewLive.view.live { padding-bottom: calc(12px + var(--kb, 0px)); }
 
 /* Landscape: circles, the link line and the console on the left; Pulse (or
    the Morse key and its message box) on the right. */

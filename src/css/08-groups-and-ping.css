@@ -29,7 +29,7 @@ body[data-view="live"] .bar .bars { display: none; }
 #viewLive .readout .status { display: none; }
 #viewLive .replay-row { position: absolute; z-index: 4; left: 0; right: 0; top: 4px; display: flex; justify-content: center; gap: 6px; pointer-events: none; }
 #viewLive .replay-row .replay-chip { pointer-events: auto; }
-#viewLive:not(.morse-on) .people-box { padding-top: 6px; }
+#viewLive:not(.morse-on) .people-box, #viewLive.clean .people-box { padding-top: 6px; }
 
 /* Ping a little bigger; under it, ⏺ (record) and ♫ (instrument) as two
    proper buttons of their own, apart from Ping and from each other. */

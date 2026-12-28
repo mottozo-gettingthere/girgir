@@ -264,11 +264,11 @@ body.typing .tg-hush { display: none; }
 .tg-c.r { color: #d0182b; }
 .tg-c.j { background: linear-gradient(160deg, #ffe9a8, #ffb35a); color: #7a2b00; }
 .tg-c.back { background: repeating-linear-gradient(45deg, #2a5fb0 0 5px, #3c74c8 5px 10px); box-shadow: 0 0 0 1px #0004, inset 0 0 0 3px #fffdf6, 3px 3px 0 #1c3f75; }
-.tg-bar { padding-left: 4px; }
 @container games (max-width: 340px) { .tg-fan i { width: 13px; height: 19px; border-radius: 3px; } .tg-fan i + i { margin-left: -6px; } .tg-fan em { margin-left: 6px; } }
-@container games (max-width: 340px) { .tg-bar { gap: 5px; padding-left: 0; } .tg-bar .tg-b.tg-b { padding: 0 6px; font-size: var(--fs-13); min-height: 44px; } .tg-top .tg-face { width: 28px; height: 28px; } .tg-top > b { font-size: var(--fs-13); } }
+@container games (max-width: 340px) { .tg-bar { gap: 9px; } .tg-bar .tg-b.tg-b { font-size: var(--fs-13); min-height: 46px; } .tg-top .tg-face { width: 28px; height: 28px; } .tg-top > b { font-size: var(--fs-13); } }
 .tg-c.lit { outline: 3px solid var(--sun); outline-offset: 2px; animation: tgFit2 .7s ease-in-out infinite alternate; }
 @keyframes tgFit2 { to { outline-offset: 4px; } }
+.tg-meld .tg-c { --cw: var(--mw, 26px); }
 .tg-meld .tg-c + .tg-c { margin-left: calc(var(--cw) * -.28); }
 .tg-meld .tg-c { align-items: flex-start; padding-left: calc(var(--cw) * .1); box-sizing: border-box; }
 .tg-hand { flex: none; display: grid; justify-content: center; gap: 5px; padding: 8px 0 2px; }
@@ -294,15 +294,22 @@ body.typing .tg-hush { display: none; }
 .tg-fan i + i { margin-left: -7px; }
 .tg-fan i:nth-of-type(1) { transform: rotate(-10deg); } .tg-fan i:nth-of-type(2) { transform: rotate(-3deg); } .tg-fan i:nth-of-type(3) { transform: rotate(3deg); } .tg-fan i:nth-of-type(4) { transform: rotate(9deg) translateY(1px); } .tg-fan i:nth-of-type(5) { transform: rotate(15deg) translateY(3px); }
 .tg-fan em { margin-left: 8px; font: 800 var(--fs-14)/1 var(--sans); font-variant-numeric: tabular-nums; }
-.tg-bar { flex: none; display: flex; align-items: center; gap: 12px; }
-.tg-bar .tg-b { padding: 0 12px; white-space: nowrap; }
-.tg-bar .grow { flex: 1 1 auto; }
+/* The pack and the open card in the middle, a key either side (owner, 28 December). */
+.tg-bar { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px; padding: 5px 0; }
+.tg-bar .tg-b { width: 100%; max-width: 170px; min-width: 0; padding: 0 6px; min-height: 52px; line-height: 1.15; }
+.tg-bar .tg-b:first-child { justify-self: end; }
+.tg-deck { display: flex; gap: 12px; }
+/* Whose turn: the face glows and beats, no words. */
+.tg-top.cards { padding-top: 7px; }
+.tg-top.cards > .tg-face { margin: 0 8px 0 11px; }
+.tg-face.beat { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--pc), 0 0 10px 4px var(--pc); animation: tgBeat 1.3s ease-in-out infinite; z-index: 2; }
+@keyframes tgBeat { 0%, 55%, 100% { transform: scale(1); } 14% { transform: scale(1.16); } 28% { transform: scale(1.03); } 40% { transform: scale(1.1); } }
 @container games (max-height: 340px) { .tg { gap: 5px; } .tg-how div { padding: 4px 10px; } .tg-pick button { min-height: 44px; } .tg-pick i { font-size: 17px; } .tg-b { min-height: 44px; } .tg-b.wide { min-height: 46px; } .tg-ic { font-size: 32px; } .tg-mid { gap: 7px; } .tg-word { padding: 8px 20px; font-size: var(--fs-24); } }
 @container games (max-height: 340px) { .tg-how { gap: 4px; } .tg-how div { font-size: var(--fs-12); padding: 3px 10px; gap: 8px; } .tg-how i { font-size: 18px; width: 24px; } .tg-list { gap: 4px; } .tg-list div { padding: 2px 12px 2px 6px; font-size: var(--fs-14); } .tg-big { font-size: var(--fs-20); } .tg-list .tg-face { width: 28px; height: 28px; } .tg-say { font-size: var(--fs-13); } button.tg-who { min-height: 44px; padding: 0 12px 0 6px; } .tg-pl { flex-wrap: wrap; } }
 @container games (max-height: 300px) { .tg-side { width: 84px; } .tg-pl { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 9px; } .tg-pl .tg-face { width: 28px; height: 28px; } .tg-die { width: 54px; height: 54px; padding: 7px; } .tg-dsay { min-height: 0; } .tg-top { min-height: 32px; } .tg-x { height: 32px; } .tg-list { width: 100%; grid-template-columns: 1fr 1fr; } .tg-mid { gap: 5px; } .tg-b.wide { flex: 1 1 auto; } .tg-word { padding: 5px 18px; font-size: var(--fs-20); } }
 @container games (max-height: 300px) and (min-width: 400px) { .tg-how { max-width: none; grid-template-columns: repeat(3, minmax(0, 1fr)); } .tg-how div { padding: 4px 8px; line-height: 1.15; } .tg-pick button { flex-direction: row; min-height: 38px; } }
 @container games (min-width: 600px) { .tg-pick button { min-height: 76px; font-size: var(--fs-16); } .tg-pick i { font-size: 30px; } .tg-face { width: 40px; height: 40px; font-size: var(--fs-17); } .tg-top > b { font-size: var(--fs-20); } .tg-how div { font-size: var(--fs-16); padding: 12px 16px; } .tg-say { font-size: var(--fs-17); } }
-@media (prefers-reduced-motion: reduce) { .tg-tk.can i, .tg-die, .tg-die.roll, .tg-meld.fit, .tg-c.lit, .tg-mask.no, .tg-mask.type b.cur { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tg-tk.can i, .tg-face.beat, .tg-die, .tg-die.roll, .tg-meld.fit, .tg-c.lit, .tg-mask.no, .tg-mask.type b.cur { animation: none; } }
 `;
 
   const el = (tag, cls, text, fn) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; if (fn) { n.type = 'button'; n.onclick = fn; } return n; };
@@ -628,7 +635,7 @@ body.typing .tg-hush { display: none; }
     }
 
     /* ================= the pictures ================= */
-    function face(i, badge, on) { const s = S.seats[i], f = el('span', 'tg-face' + (on ? ' on' : '') + (s.away ? ' off' : ''), s.bot ? '\u{1F916}' : [...s.n][0].toUpperCase()); f.style.setProperty('--pc', colour(i)); f.title = nm(i); if (badge != null) f.append(el('i', '', badge)); return f; }
+    function face(i, badge, on) { const s = S.seats[i], f = el('span', 'tg-face' + (on ? ' on' : '') + (on === 'beat' ? ' beat' : '') + (s.away ? ' off' : ''), s.bot ? '\u{1F916}' : [...s.n][0].toUpperCase()); f.style.setProperty('--pc', colour(i)); f.title = nm(i); if (badge != null) f.append(el('i', '', badge)); return f; }
     /* Two taps to leave a game. The first is remembered here, as any player's
        move draws the button again in between. */
     let sureTill = 0;
@@ -808,13 +815,14 @@ body.typing .tg-hush { display: none; }
       return k;
     }
     /* The others: their cards face down, five at most, then the count too. */
-    function opp(i) {
+    function opp(i, most) {
       const n = S.cnt[i], o = el('span', 'tg-opp'), fan = el('span', 'tg-fan');
-      for (let k = 0; k < Math.min(5, n); k++) fan.append(el('i'));
-      if (n > 5) fan.append(el('em', '', n));
-      o.append(face(i, null, S.turn === i && S.st !== 'sum'), fan);
+      for (let k = 0; k < Math.min(most, n); k++) fan.append(el('i'));
+      if (n > most) fan.append(el('em', '', n));
+      const on = S.turn === i && S.st !== 'sum';
+      o.append(face(i, null, on ? 'beat' : ''), fan);
       o.setAttribute('role', 'img');
-      o.setAttribute('aria-label', nm(i) + ', ' + n + (n === 1 ? ' card' : ' cards'));
+      o.setAttribute('aria-label', nm(i) + ', ' + n + (n === 1 ? ' card' : ' cards') + (on ? ', their turn' : ''));
       return o;
     }
     /* Drag a card (owner, 28 December). `o`: c the card, from hand / pack / pile,
@@ -829,7 +837,7 @@ body.typing .tg-hush { display: none; }
           if (ev.pointerId !== e.pointerId) return;
           const dx = ev.clientX - x0, dy = ev.clientY - y0;
           if (!me) {
-            if (Math.hypot(dx, dy) < 7) return;
+            if (Math.hypot(dx, dy) < 9) return;
             if (drag || !k.isConnected || !o.can()) return off();
             const R = r.getBoundingClientRect();
             a = k.getBoundingClientRect();
@@ -849,8 +857,10 @@ body.typing .tg-hush { display: none; }
         };
         const up = ev => {
           if (ev.pointerId !== e.pointerId) return;
+          /* A busy phone tells the last stretch only as the finger lifts. */
+          if (ev.type === 'pointerup') move(ev);
           if (!me) return off();
-          stopEars(); quiet = Date.now() + 80;
+          stopEars(); quiet = Date.now() + 400;
           const t = ev.type === 'pointerup' ? to : null, b = (t && t.el ? t.el : k).getBoundingClientRect();
           if (!t) o.at(-1e4, -1e4, { x: -1e4, y: -1e4 });
           const home = t && t.el ? b : k.getBoundingClientRect();
@@ -865,13 +875,19 @@ body.typing .tg-hush { display: none; }
       });
     }
     function carioca(r) {
+      r.addEventListener('pointerdown', () => { quiet = 0; }, true);
       r.addEventListener('click', e => { if (Date.now() < quiet) { e.stopPropagation(); e.preventDefault(); } }, true);
       const me = mine(), hand = ((S.h && S.h[ctx.id]) || []).filter(c => !gone || c !== gone.c), my = S.turn === me, down = S.down[me];
-      const title = (r.clientWidth > 340 ? 'Round ' : '') + (S.r + 1) + '/' + S.opt.r + ' \u00b7 ' + (down && S.st !== 'sum' ? hand.length + (hand.length === 1 ? ' card to go' : ' cards to go') : cName(S.r));
-      const others = S.seats.map((s, i) => (i === me ? null : opp(i))).filter(Boolean), head = top(title, others);
+      /* A phone on its side: everyone in the one line, with smaller fans. */
+      const low = r.clientHeight < 270 && r.clientWidth > 380 && S.seats.length > 2;
+      const title = (low ? '' : (r.clientWidth > 340 ? 'Round ' : '') + (S.r + 1) + '/' + S.opt.r + ' \u00b7 ') + (down && S.st !== 'sum' ? hand.length + (low ? ' left' : hand.length === 1 ? ' card to go' : ' cards to go') : cName(S.r));
+      const others = S.seats.map((s, i) => (i === me ? null : opp(i, low || (r.clientWidth < 300 && S.seats.length > 3) ? 3 : 5))).filter(Boolean), head = top(title, others);
+      head.classList.add('cards');
+      if (me >= 0) head.prepend(face(me, null, my && S.st !== 'sum' ? 'beat' : ''));
       r.append(head);
       /* No room beside the title: a row of their own. */
-      if (head.firstChild.scrollWidth > head.firstChild.clientWidth) { const w = el('div', 'tg-opps'); w.append(...others); r.append(w); }
+      const ti = head.querySelector('b');
+      if (ti.scrollWidth > ti.clientWidth) { const w = el('div', 'tg-opps'); w.append(...others); r.append(w); }
       if (S.st === 'sum') {
         const m = el('div', 'tg-mid'), l = el('div', 'tg-list');
         S.seats.map((s, i) => i).sort((a, b) => S.seats[a].p - S.seats[b].p).forEach(i => { const d = el('div', i === S.won ? 'w' : ''); d.append(face(i), el('span', '', nm(i)), el('em', '', (S.got[i] ? '+' + S.got[i] : '0') + '  =  ' + S.seats[i].p)); l.append(d); });
@@ -889,36 +905,42 @@ body.typing .tg-hush { display: none; }
       const table = el('div', 'tg-table' + (S.melds.length ? '' : ' say'));
       const plan = my && S.st === 'play' && !down ? cSolve(hand, S.r) : null, canAdd = my && S.st === 'play' && down === 2;
       const fits = c => S.melds.some(m => cFits(m, c)), some = canAdd && hand.some(fits);
-      const say = !my ? turnSay() : S.st === 'draw' ? 'Take a card: the pack or the last one dropped' : plan ? 'You have ' + cName(S.r) + '!' : sel >= 0 ? (canAdd && fits(sel) ? 'Now tap the glowing group' : canAdd ? 'It fits no group. Drop it' : 'Drop it to end your turn') : some ? 'Drag a glowing card to its group' : canAdd ? 'Nothing fits. Drag a card to the pile' : down === 1 && S.st === 'play' ? 'Drop a card. Next turn you can add to any group' : 'Drag the card you don\u2019t need to the pile';
-      if (!S.melds.length) table.append(el('p', '', say));
-      const W = r.clientWidth, H = r.clientHeight || 400, sm = Math.max(24, Math.min(40, W / 15));
+      const say = !my ? '' : S.st === 'draw' ? 'Take a card: the pack or the last one dropped' : plan ? 'You have ' + cName(S.r) + '!' : sel >= 0 ? (canAdd && fits(sel) ? 'Now tap the glowing group' : canAdd ? 'It fits no group. Drop it' : 'Drop it to end your turn') : some ? 'Drag a glowing card to its group' : canAdd ? 'Nothing fits. Drag a card to the pile' : down === 1 && S.st === 'play' ? 'Drop a card. Next turn you can add to any group' : 'Drag the card you don\u2019t need to the pile';
+      if (!S.melds.length && say) table.append(el('p', '', say));
+      /* One card size for the pack, the open card and a full hand. */
+      const W = r.clientWidth, H = r.clientHeight || 400, big = W > 560, rows = W / H > 1.35 || order.length <= 7 ? 1 : 2;
+      /* The table keeps room for a row of groups, whatever sits above it. */
+      const above = [...r.children].reduce((n, x) => n + x.offsetHeight + 8, 0), room = (H - above - 24 - 5 * (rows - 1) - (S.melds.length ? 62 : 44)) / 1.345 / (1 + rows);
+      const base = Math.max(32, Math.min(big ? 96 : 74, (W - 25) / 6, H * 0.155, room));
       S.melds.forEach((m, k) => {
         const fit = canAdd && sel >= 0 && hand.includes(sel) && cFits(m, sel), g = el(fit ? 'button' : 'div', 'tg-meld' + (fit ? ' fit' : ''), null, fit ? () => { const c = sel; sel = -1; ctx.feel(12); act({ a: 'add', c, m: k }); } : null);
         g.style.setProperty('--pc', colour(m.o));
-        m.c.forEach(c => { const x = card(c); x.style.setProperty('--cw', sm + 'px'); g.append(x); });
+        m.c.forEach(c => { g.append(card(c)); });
         table.append(g);
       });
       /* Someone is down: laying down is not winning, so say what is (owner,
          28 December: "both laid down, nobody won"). */
       if (S.melds.length) { const p = el('p', 'tg-goal'); p.append(el('b', '', down ? 'Empty your hand to win the round' : 'Lay down ' + cName(S.r) + ' first'), document.createTextNode(say)); table.append(p); }
-      const bar = el('div', 'tg-bar'), pw = Math.max(W < 340 ? 28 : 34, Math.min(W < 340 ? 32 : 56, H * 0.1));
+      const bar = el('div', 'tg-bar'), pw = base;
       const dk = el('button', 'tg-c back' + (my && S.st === 'draw' ? ' lit' : ''), '', () => { if (my && S.st === 'draw') { ctx.feel(12); act({ a: 'draw', p: 0 }); } });
       dk.setAttribute('aria-label', 'Take from the pack'); dk.style.setProperty('--cw', pw + 'px');
       const tc = S.pile[S.pile.length - 1];
       const pile = tc == null ? el('span', 'tg-c') : card(tc, 'button', () => { if (my && S.st === 'draw') { ctx.feel(12); act({ a: 'draw', p: 1 }); } else drop(); });
       if (tc == null) pile.style.opacity = 0.2;
-      if (my && S.st === 'draw') pile.classList.add('lit');
+      if (my && (S.st === 'draw' || sel >= 0)) pile.classList.add('lit');
       pile.style.setProperty('--cw', pw + 'px');
       const drop = () => { if (!my || S.st !== 'play' || sel < 0) return; const c = sel; sel = -1; ctx.feel(14); act({ a: 'drop', c }); };
       const sort = el('button', 'tg-b', arr ? 'Sort' : byS ? '\u2660\u2665' : '123', () => { if (arr) arr = false; else byS = !byS; fresh = -1; ctx.feel(6); draw(); });
       sort.setAttribute('aria-label', arr ? 'Arranged by you. Sort them' : byS ? 'Sorted by suit. Sort by number' : 'Sorted by number. Sort by suit');
-      const main = plan ? el('button', 'tg-b go grow', (r.clientWidth > 340 ? '\u{1F447} ' : '') + 'Lay down', () => { sel = -1; ctx.feel([20, 40, 20]); act({ a: 'down' }); }) : el('button', 'tg-b grow' + (my && S.st === 'play' && sel >= 0 ? ' go' : ''), S.melds.length && (!my || S.st === 'draw') ? (my ? 'Take a card' : turnSay()) : 'Drop', drop);
-      if (!plan) main.disabled = !(my && S.st === 'play' && sel >= 0);
-      bar.append(dk, pile, sort, main);
-      if (plan && sel >= 0) bar.append(el('button', 'tg-b', 'Drop', drop));
-      const n = order.length, one = W / H > 1.35 || n <= 7, per = one ? n : Math.ceil(n / 2);
+      const main = plan ? el('button', 'tg-b go', 'Lay down', () => { sel = -1; ctx.feel([20, 40, 20]); act({ a: 'down' }); })
+        : my && S.st === 'draw' ? el('button', 'tg-b go', 'Take a card', () => dk.click())
+        : el('button', 'tg-b' + (my && S.st === 'play' && sel >= 0 ? ' go' : ''), 'Drop', drop);
+      if (!plan) main.disabled = !my || (S.st === 'play' && sel < 0);
+      const mid2 = el('div', 'tg-deck'); mid2.append(dk, pile);
+      bar.append(sort, mid2, main);
+      const n = order.length, one = rows === 1, per = one ? n : Math.ceil(n / 2);
       const hd = el('div', 'tg-hand' + (one ? ' one' : ''));
-      const cw = one ? Math.min(60, H * 0.2) : Math.min(74, (W - 5 * (Math.max(6, per) - 1)) / Math.max(6, per), H * 0.155);
+      const cw = one ? Math.min(base * 1.1, H * 0.2) : Math.min(base, (W - 5 * (Math.max(6, per) - 1)) / Math.max(6, per));
       if (!one) hd.style.gridTemplateColumns = 'repeat(' + per + ', ' + cw + 'px)';
       const step = one && n > 1 ? Math.min(cw + 5, (W - cw - 4) / (n - 1)) : 0;
       order.forEach((c, i) => {
@@ -931,6 +953,8 @@ body.typing .tg-hush { display: none; }
         hd.append(k);
       });
       r.append(table, bar, hd);
+      /* The groups on the table as large as they fit. */
+      if (S.melds.length) for (let k = 11; k <= 17; k++) { table.style.setProperty('--mw', Math.max(22, Math.min(base * 0.8, W / k)) + 'px'); if (table.scrollHeight <= table.clientHeight + 1) break; }
       /* ---- dragging ---- */
       const cards = [...hd.children], place = list => {
         const old = cards.map(k => k.getBoundingClientRect());

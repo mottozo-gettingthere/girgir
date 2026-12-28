@@ -197,10 +197,24 @@ function takeLevels(m) {
    never more than the width allows. Taller phones keep full size and give
    Pulse the rest. Measured, not polled: when the view changes size. */
 var CALL_SHARE = 0.355, callFitK = 1;
+/* The two bars keep one size on every screen of a call (owner, 28 December).
+   The size comes from the phone; a keyboard that shortens the page (the
+   Android app) does not change it, so it waits while someone types. */
+var barHold = 0;
+function barSize() {
+  const b = document.body, m = q => matchMedia(q).matches;
+  if (b.classList.contains('typing') || Date.now() < barHold) return;
+  const s = m('(max-width: 379px), (max-height: 700px), (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) and (max-width: 900px)');
+  b.classList.toggle('bar-s', s);
+  b.classList.toggle('bar-t', m('(min-width: 600px) and (max-aspect-ratio: 4/5)'));
+  b.classList.toggle('bar-l', !s && m('(min-width: 600px) and (max-aspect-ratio: 4/5), (orientation: landscape) and (min-width: 900px) and (min-height: 561px)'));
+}
+barSize();
+addEventListener('resize', barSize);
 function callFit() {
   const v = ui.views && ui.views.live, st = $('stage');
   if (!v || v.hidden || !st) return;
-  if (v.classList.contains('morse-on') || v.classList.contains('pulse-big') || document.body.classList.contains('typing')) return;
+  if (v.classList.contains('morse-on') || v.classList.contains('pulse-big') || document.body.classList.contains('typing') || Date.now() < barHold) return;
   const root = document.documentElement;
   if (innerWidth > innerHeight && innerHeight <= 560) {
     if (callFitK !== 1) { callFitK = 1; root.style.removeProperty('--ck'); circleFold(); }

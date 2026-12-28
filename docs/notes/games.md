@@ -77,3 +77,11 @@ its own date: where two disagree, the newer date wins, and the code beats both.
     five at most, with the count beside them only past five. No room beside
     the title: a row of their own (`.tg-opps`).
   - Keys: `girgir-game`, `girgir-tables`, `girgir-words-seen` (kept by `/`).
+  - **Carioca's table (owner, 28 December).** Whose turn: only the face, which
+    glows and beats (`.tg-face.beat`; mine sits before the title); no "Bob's
+    turn" words. The pack and the open card stand in the middle (`.tg-deck`),
+    Sort on the left, and one key on the right: Take a card / Lay down / Drop.
+    `base` is the one card size: by width, by height, and so that the table
+    always keeps a row of groups (`room`). Groups grow to fit (`--mw`). A phone
+    on its side with three or more (`low`): one line, a short title, fans of
+    three; the smallest phone with four also shows fans of three.

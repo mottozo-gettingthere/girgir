@@ -870,3 +870,22 @@ From the owner's list of 1 December:
     invite nobody opened yet.
   - A tap swings the bell (`bellSwing`); one ping per 0.9 s (`lastPingAt`).
     The urgent ping and the alarm have no key on these screens.
+
+## Both bars, one size (owner, 28 December)
+
+"Pill's bar and top avatar bar to be maintained the same ratios at all time on
+all modes." The band on top and the pill bar have the same size and place in
+Call, Text, Games, Music, Morse, effects, and with a keyboard open.
+- `barSize()` (19-circles) puts `bar-s` (small phones), `bar-l` (iPad) and
+  `bar-t` (upright tablet) on `body` from the phone's own size. Never size the
+  bars with a `max-height` media query: a keyboard that shortens the page (the
+  Android app) would change them. It and `callFit` wait during typing and
+  450 ms after (`barHold`), as the page grows back late.
+- Typing has no slim strip and no Done key any more. A tap beside the box puts
+  the keyboard away (`tapBeside`, by where the finger went down: the page
+  moves under it before the click). The search row hides for the messages.
+- iPhone (`chatKb`): Safari slides the page up to show the box, and the band
+  with it, so the page is scrolled back to 0. A second after the keyboard is up
+  Safari stops counting the strip with its tick (visualViewport 384 -> 484),
+  so the least height seen counts (`kbLeast`). Seen in the simulator (iOS 27,
+  Safari tab); not on a phone, nor from the Home Screen icon.

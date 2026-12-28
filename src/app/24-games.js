@@ -1073,13 +1073,28 @@ function openMedia(it) {
 function saveByShare(it) {
   try { navigator.share({ files: [new File([it.blob], it.name, { type: it.mime })] }).catch(() => {}); } catch (e) { openMedia(it); }
 }
-/* Typing a chat message (0.94 / 0.41): the console and the bar step aside so
-   the box and the messages stay in view; when the keyboard covers the page
+/* Typing a chat message: the bars stay as they are (owner, 28 December), the
+   messages between them give the room; when the keyboard covers the page
    instead of shrinking it, the page leaves room for it (--kb). */
+var kbLeast = { w: 0, h: 0 };
 function chatKb() {
   const vv = window.visualViewport;
-  const kb = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
+  const zoomed = vv && vv.scale > 1.02;
+  /* From the screen's own bottom edge: an iPhone changes innerHeight as its
+     keyboard comes, the page keeps its height. */
+  const end = ui.views.live.getBoundingClientRect().bottom + scrollY;
+  /* An iPhone (iOS 26 on) stops counting its strip with the tick a second
+     after the keyboard is up, though it still covers the page: the least
+     height seen in one go of typing is the true one. No jump either. */
+  if (vv && !zoomed) {
+    const w = Math.round(vv.width);
+    if (kbLeast.w !== w || vv.height < kbLeast.h || vv.height > kbLeast.h + 160) kbLeast = { w, h: vv.height };
+  }
+  const kb = vv && !zoomed ? Math.max(0, Math.round(end - kbLeast.h)) : 0;
   document.body.style.setProperty('--kb', kb + 'px');
+  /* An iPhone slides the page up to show the box, and the top bar with it.
+     The box already has its room, so the page goes back where it was. */
+  if (vv && !zoomed && (vv.offsetTop > 1 || scrollY > 0)) scrollTo(0, 0);
 }
 /* The table games' text boxes get the same room (a guess, my own word). */
 const typeBox = t => (!t ? '' : t.id === 'chatIn' ? 'chat' : t.matches && t.matches('.tg-key, .tg-in') ? 'games' : '');
@@ -1088,6 +1103,7 @@ document.addEventListener('focusin', e => {
   if (!tab) return;
   document.body.classList.add('typing');
   stg.pinnedAt = Date.now();
+  kbLeast = { w: 0, h: 0 };
   if (tab === 'chat') stageShow('chat');
   chatKb();
 });
@@ -1095,8 +1111,18 @@ document.addEventListener('focusout', e => {
   if (!typeBox(e.target)) return;
   document.body.classList.remove('typing');
   document.body.style.removeProperty('--kb');
+  /* The page grows back a moment after the keyboard goes. */
+  barHold = Date.now() + 450;
+  setTimeout(() => { barSize(); callFit(); }, 480);
 });
-if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (document.body.classList.contains('typing')) chatKb(); });
+/* A tap beside the box puts the keyboard away. It goes by where the finger
+   went down: the page can move under it as the keyboard comes. */
+let tapBeside = false;
+document.addEventListener('pointerdown', e => {
+  tapBeside = !!typeBox(document.activeElement) && !!e.target.closest('#viewLive .stage, #viewLive .people-box') && !e.target.closest('input, button, a, label, form, .tg-mask');
+}, true);
+document.addEventListener('click', () => { if (tapBeside && typeBox(document.activeElement)) document.activeElement.blur(); tapBeside = false; });
+if (window.visualViewport) ['resize', 'scroll'].forEach(n => window.visualViewport.addEventListener(n, () => { if (document.body.classList.contains('typing')) chatKb(); }));
 if ($('chatForm')) $('chatForm').addEventListener('submit', e => {
   e.preventDefault();
   const s = cleanText($('chatIn').value).slice(0, 500);

@@ -167,7 +167,6 @@ body.typing #viewLive .stage { border-bottom: 1px solid var(--line); border-radi
 }
 #viewLive .people-box.open .group-row .pp.folded { display: flex; }
 #viewLive .people-box.open .pm-face { border-style: solid; }
-body.typing #viewLive .pm-face { width: 34px; height: 34px; font-size: var(--fs-12); }
 @media (prefers-reduced-motion: reduce) { .pm-face { transition: none; } }
 
 /* ---- One picture on every phone, replay history, tidy lists (Wi-Fi 0.99, 5G 0.46) ---- */
