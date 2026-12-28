@@ -247,7 +247,7 @@ function wireExtra(x) {
     else if ((m.t === 'frq' || m.t === 'fra' || m.t === 'frk' || m.t === 'grpgo') && typeof friendMsg === 'function') friendMsg(m, 'x' + x.id);
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
-      nudgeCircle('x' + x.id);
+      nudgeCircle('x' + x.id, false, lvl);
       receivePing(Math.max(0, Math.min(2, lvl)), who);
       pulseEv(lvl >= 2 ? 'alarm' : 'ping', who);
       sendTo(x, { t: 'ack', id: m.id });

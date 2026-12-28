@@ -527,7 +527,7 @@ const PH_IC = {
   more: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><circle cx="16.8" cy="16.8" r="3.3"/>',
   call: '<path class="solid" d="M6.6 3.5h3l1.6 4.4-2.1 1.4a10.5 10.5 0 0 0 5.6 5.6l1.4-2.1 4.4 1.6v3a2 2 0 0 1-2.2 2A15.6 15.6 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/>',
   end: '<path class="solid" d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/>',
-  x: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', edit: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>', bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/>'
+  x: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', edit: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>', siren: SIREN, bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/>'
 };
 function phIcon(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + PH_IC[k] + '</svg>'; }
 function personColor(key, g) { return (g && g.color) || RING_COLORS[[...(key || 'x')].reduce((s, c) => s + c.charCodeAt(0), 0) % RING_COLORS.length]; }
@@ -546,7 +546,7 @@ function phoneEl() {
     '<div class="ph-keys">' + key('phMute', 'mute', 'Mute') + key('phSpk', 'spk', 'Speaker') + key('phMore', 'more', 'More') + '</div>' +
     '<div class="ph-main">' + key('phNo', 'end', 'Decline') + key('phYes', 'call', 'Accept') +
     key('phClose', 'x', 'Close') + key('phLeave', 'text', 'Leave a text') + key('phAgain', 'call', 'Call again') +
-    key('phPing', 'bell', 'Ping') + key('phEnd', 'end', 'End') + key('phPtt', 'ptt', 'Hold to talk') + '</div>';
+    key('phPing', 'siren', 'Ping') + key('phEnd', 'end', 'End') + key('phPtt', 'ptt', 'Hold to talk') + '</div>';
   document.body.append(w);
   /* More is the hand of cards that waits behind it (owner's pick, 28 December). */
   $('phMore').firstChild.innerHTML = ['chat', 'games', 'music'].map(id => '<b style="--c:' + CMODES.find(m => m.id === id).c + '">' + barSvg(id) + '</b>').join('');
@@ -686,7 +686,7 @@ function phonePaint() {
   const vis = { phNo: st === 'in', phYes: st === 'in', phClose: st === 'end', phLeave: st === 'end' && !!g && fr, phAgain: st === 'end' && !!g, phEnd: st === 'talk' || st === 'out', phPing: st === 'talk' && !!(linked || g), phPtt: st === 'talk' };
   Object.keys(vis).forEach(id => { $(id).hidden = !vis[id]; });
   w.querySelector('.ph-keys').hidden = st === 'in' || st === 'end';
-  $('phPing').setAttribute('aria-label', 'Ping ' + (fr ? name : 'everyone') + '. Hold for an urgent ping');
+  $('phPing').setAttribute('aria-label', 'Ping ' + (fr ? name : 'everyone') + '. Hold for urgent, keep holding for SOS');
   const muted = free && openMuted;
   const press = (id, on, label) => { const b = $(id); b.setAttribute('aria-pressed', String(on)); if (label && b.lastChild.textContent !== label) b.lastChild.textContent = label; };
   press('phMute', muted, muted ? 'Unmute' : 'Mute');

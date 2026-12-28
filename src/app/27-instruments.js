@@ -29,7 +29,7 @@ function setPingKind(id) {
 }
 function updatePingBtn() {
   const k = pingKindInfo(pingKind);
-  if ($('pingIc')) $('pingIc').textContent = k.face;
+  if ($('pingIc')) { if (k.id === 'ping') $('pingIc').innerHTML = sirenSvg; else $('pingIc').textContent = k.face; }
   if ($('pingName')) $('pingName').textContent = k.id === 'ping' ? 'PING' : k.name.toUpperCase();
   if ($('pingSub')) $('pingSub').textContent = k.id === 'ping' ? 'hold = !' : '\u2191 higher';
   /* Ping takes the look of what it plays: keys, strings, bars, pads, with
@@ -40,7 +40,7 @@ function updatePingBtn() {
   const zones = k.id === 'ping' ? 0 : k.id === 'drums' ? 3 : 6;
   if (pz.childElementCount !== zones) { pz.innerHTML = ''; for (let i = 0; i < zones; i++) pz.append(document.createElement('i')); }
   ui.ping.classList.toggle('inst', k.id !== 'ping');
-  ui.ping.setAttribute('aria-label', k.id === 'ping' ? 'Ping: tap to get attention, hold for urgent' : k.name + ': tap to play a note on every phone, higher on the button for a higher note');
+  ui.ping.setAttribute('aria-label', k.id === 'ping' ? 'Ping: tap to get attention, hold for urgent, keep holding for SOS' : k.name + ': tap to play a note on every phone, higher on the button for a higher note');
   paintNormal();
 }
 function paintNormal() {

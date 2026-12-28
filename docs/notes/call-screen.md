@@ -1003,3 +1003,9 @@ no need for people tiles". The six tabs are gone (`src/app/23-stage.js`,
   their voice, a ping or fun sound as one hard beat (`eqMark`). It draws only
   while there is sound (and 1.6 s after); 5 pictures a second under the battery
   saver or reduced motion. `pulsePeople` gives the circles' colours, also to the tape.
+- **Ping's sign (owner, 28 December: "change ping icon, because it has some functions
+  and sos"):** a siren (`SIREN` in `12-messages.js`) with three rays, mint / amber /
+  red for ping / urgent / SOS, on the band, Pulse and the simple call. The alarm is
+  called SOS now. Holding shows a word beside the key (`pingTip`): Urgent, SOS in 3,
+  2, 1, SOS sent. A ping grows from the sender's avatar like a reaction (`bandGrow`), in
+  its strength's colour. Contacts and the strip on a circle keep the bell: only a plain ping.

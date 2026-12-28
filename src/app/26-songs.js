@@ -647,11 +647,12 @@ ui.ping.addEventListener('pointerdown', e => {
   clearTimeout(holdTimer);
   clearTimeout(alarmTimer);
   holdTimer = setTimeout(() => { urgentArmed = true; sendPing(1); if (ui.ping.parentNode) ui.ping.parentNode.classList.add('urgent'); pingRipple('urgent'); }, 550);
+  pingHoldOn(ui.ping);
   if (ui.ping.parentNode) { ui.ping.parentNode.classList.remove('urgent'); ui.ping.parentNode.classList.add('holding'); }
   alarmTimer = setTimeout(() => {
     urgentArmed = true;
     ui.ping.classList.remove('arming');
-    sendPing(2);
+    if (sendPing(2)) pingSos(ui.ping);
   }, ALARM_HOLD_MS);
   ui.ping.classList.add('arming');
 });
@@ -664,8 +665,9 @@ ui.ping.addEventListener('pointerdown', e => {
     clearTimeout(holdTimer);
     clearTimeout(alarmTimer);
     ui.ping.classList.remove('arming');
+    if (!ui.ping.classList.contains('sos')) pingTipOff(urgentArmed ? 500 : 0);
     if (type === 'pointerup' && !urgentArmed) {
-      if (countRapidTap()) sendPing(2);
+      if (countRapidTap()) { if (sendPing(2)) pingSos(ui.ping); }
       else sendPing(0);
     }
     urgentArmed = false;

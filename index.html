@@ -347,7 +347,7 @@
       <div class="band-bg" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
       <button class="chan-tab" id="chanTab" type="button" aria-label="Channel card"><span class="ct-dot"></span><span class="ct-name" id="chanName">CHANNEL</span><span class="ct-sub" id="chanSub"></span></button>
       <div class="group-row" id="groupRow" aria-label="Phones in this channel" hidden></div>
-      <button class="band-ping" id="btnBandPing" type="button" aria-label="Ping everyone" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/></svg></button>
+      <button class="band-ping" id="btnBandPing" type="button" aria-label="Ping everyone. Hold for urgent, keep holding for SOS" hidden><svg class="siren" viewBox="0 0 24 24" aria-hidden="true"><path class="sn-top" d="M7 17v-4a5 5 0 0 1 10 0v4"/><path d="M5 17h14v3.5H5z"/><path class="sn-1" d="M5.8 7.7 4 5.9"/><path class="sn-2" d="M12 5V2.5"/><path class="sn-3" d="M18.2 7.7 20 5.9"/></svg></button>
       <button class="people-view" id="btnPeopleView" aria-pressed="false" aria-label="Show people as a list" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.4" class="solid"/><circle cx="4.5" cy="12" r="1.4" class="solid"/><circle cx="4.5" cy="18" r="1.4" class="solid"/></svg></button>
     </div>
 
@@ -391,7 +391,7 @@
       <div class="side right">
         <div class="ping-wrap">
           <button class="ping" id="pingBtn">
-            <span class="ping-ic" id="pingIc" aria-hidden="true">&#128276;</span>
+            <span class="ping-ic" id="pingIc" aria-hidden="true"><svg class="siren" viewBox="0 0 24 24" aria-hidden="true"><path class="sn-top" d="M7 17v-4a5 5 0 0 1 10 0v4"/><path d="M5 17h14v3.5H5z"/><path class="sn-1" d="M5.8 7.7 4 5.9"/><path class="sn-2" d="M12 5V2.5"/><path class="sn-3" d="M18.2 7.7 20 5.9"/></svg></span>
             <span id="pingName">PING</span>
             <small id="pingSub">hold = !</small>
           </button>

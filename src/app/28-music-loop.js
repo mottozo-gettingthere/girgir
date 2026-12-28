@@ -1583,9 +1583,10 @@ function bandGrow(cid, me, face, color, pop, name) {
   e.style.left = (r.left + r.width / 2 - w.left) / w.width * 100 + '%';
   e.style.top = (r.top + r.height / 2 - w.top) / w.height * 100 + '%';
   e.append(musEl('i'));
-  [-1, 1, -2, 2].forEach(n => { const s = musEl('s', '', face); s.style.setProperty('--n', n); e.append(s); });
+  const put = n => { if (face[0] === '<') n.innerHTML = face; else n.textContent = face; return n; };   // our own drawing, or an emoji
+  [-1, 1, -2, 2].forEach(n => { const s = put(musEl('s')); s.style.setProperty('--n', n); e.append(s); });
   const b = musEl('b');
-  b.append(musEl('span', '', face));
+  b.append(put(musEl('span')));
   e.append(b);
   if (name) e.append(musEl('small', '', name));
   fx.append(e);

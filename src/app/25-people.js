@@ -147,7 +147,7 @@ function noteGlow(id, kind, me) {
   clearTimeout(d.notedT);
   d.notedT = setTimeout(() => d.classList.remove('noted'), 420);
 }
-function nudgeCircle(id, me) {
+function nudgeCircle(id, me, level) {
 //#cell
   if (!me) phoneNudge(id);
 //#both
@@ -156,11 +156,8 @@ function nudgeCircle(id, me) {
   d.classList.remove('nudged');
   void d.offsetWidth;
   d.classList.add('nudged');
-  const bell = document.createElement('span');
-  bell.className = 'pp-bell';
-  bell.textContent = '\u{1F514}';
-  d.append(bell);
-  setTimeout(() => { d.classList.remove('nudged'); bell.remove(); }, 900);
+  setTimeout(() => d.classList.remove('nudged'), 900);
+  bandGrow(id, me, sirenSvg, level > 1 ? '#ff6b62' : level ? '#ffb020' : '#3ddcc4', level > 1 ? 'nod' : 'beat', level > 1 ? 'SOS' : '');
 }
 function openProfile(on) {
   const sh = $('profileSheet');

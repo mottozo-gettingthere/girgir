@@ -162,3 +162,27 @@ body.lefty .cd-info { padding: 0 6px 0 84px; }
   #viewLive:not(.clean):not(.morse-on) .people-box { grid-column: 1 / -1; justify-self: center; width: min(100%, 560px); }
   #viewLive:not(.clean) .clean-deck { grid-row: 2; gap: 10px; }
 }
+
+/* ---- Ping's siren: a ray for each strength (owner, 28 December) ---- */
+.siren { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.siren .sn-top { fill: color-mix(in srgb, currentColor 26%, transparent); }
+.siren .sn-1 { stroke: var(--mint); } .siren .sn-2 { stroke: var(--amber); } .siren .sn-3 { stroke: #ff6b62; }
+#phPing svg [class^="sn-"] { stroke: currentColor; }
+#phPing svg .sn-top { fill: color-mix(in srgb, currentColor 26%, transparent); }
+.band-ping.rang svg, .ph-key.rang svg { transform-origin: 50% 84%; }
+#viewLive .console #pingBtn[data-kind="ping"] { color: var(--mint); gap: 5px; }
+#pingBtn .ping-ic .siren { display: block; width: 32px; height: 32px; }
+.holding .siren [class^="sn-"]:not(.sn-top) { animation: sn-blink .5s linear infinite alternate; }
+.holding .siren .sn-2 { animation-delay: .12s; } .holding .siren .sn-3 { animation-delay: .24s; }
+@keyframes sn-blink { to { opacity: .25; } }
+.band-ping.holding { color: var(--mint); box-shadow: 0 0 0 3px var(--mint); }
+.band-ping.urgent { color: var(--amber); box-shadow: 0 0 0 3px var(--amber); }
+#viewLive .console .ping-wrap.urgent #pingBtn { color: var(--amber); border-color: var(--amber); }
+#viewLive .band-ping.sos, #viewLive .console #pingBtn.sos, #phPing.sos i { background: #d9342b; border-color: #ff8a82; color: var(--white); }
+.sos .siren [class^="sn-"], #phPing.sos svg [class^="sn-"] { stroke: var(--white); }
+.ping-tip { position: fixed; z-index: 70; padding: 9px 15px; border-radius: 13px; background: var(--amber); color: var(--deep); font: 700 var(--fs-16)/1 var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; box-shadow: 0 6px 22px #000a; }
+.ping-tip.soon { background: var(--deep); color: #ff8a82; box-shadow: inset 0 0 0 2px #ff6b62, 0 6px 22px #000a; }
+.ping-tip.sos { background: #d9342b; color: var(--white); }
+@media (prefers-reduced-motion: reduce) { .holding .siren [class^="sn-"]:not(.sn-top) { animation: none; } }
+.bf .siren { display: block; width: 44px; height: 44px; color: var(--white); stroke-width: 1.8; } .bf s .siren { width: 20px; height: 20px; color: var(--kc); }
+.bf .siren [class^="sn-"] { stroke: currentColor; }

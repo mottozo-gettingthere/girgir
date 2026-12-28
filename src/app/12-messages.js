@@ -82,7 +82,7 @@ function wireChannel(channel) {
     else if ((m.t === 'frq' || m.t === 'fra' || m.t === 'frk' || m.t === 'grpgo') && typeof friendMsg === 'function') friendMsg(m, primaryCircleId(m));
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
-      nudgeCircle(primaryCircleId(m));
+      nudgeCircle(primaryCircleId(m), false, lvl);
       receivePing(Math.max(0, Math.min(2, lvl)), cleanList(m.from) || (extras.length ? peerName : ''));
       pulseEv(lvl >= 2 ? 'alarm' : 'ping', cleanList(m.from) || peerName);
       sendCtl({ t: 'ack', id: m.id });
@@ -885,7 +885,7 @@ function receivePing(level, who) {
   void ui.flash.offsetWidth;
   ui.flash.hidden = false;
   setTimeout(() => { ui.flash.hidden = true; }, Math.max(level >= 2 ? 1700 : 540, ms));
-  if (level >= 1) toast((who ? who + ': ' : '') + (level >= 2 ? 'ALARM' : 'Urgent ping'), level >= 2 ? 3000 : 2500);
+  if (level >= 1) toast((who ? who + ': ' : '') + (level >= 2 ? 'SOS' : 'Urgent ping'), level >= 2 ? 3000 : 2500);
 }
 
 let lastPingAt = 0;
@@ -908,11 +908,46 @@ function sendPing(level) {
   void ui.ping.offsetWidth;
   ui.ping.classList.add('nudge');
   setTimeout(() => ui.ping.classList.remove('nudge'), 700);
-  nudgeCircle('', true);
+  nudgeCircle('', true, level);
   pulseEv(level >= 2 ? 'alarm' : 'ping', 'You', true);
   return true;
 }
-/* Every bell key (28 December): one tap pings, and the bell swings. */
+/* Ping's own sign (owner, 28 December: "change ping icon, because it has some
+   functions and sos"): a siren with a ray for each strength, mint a ping, amber
+   urgent, red SOS. A bell stays where a tap is all there is (Contacts). */
+const SIREN = '<path class="sn-top" d="M7 17v-4a5 5 0 0 1 10 0v4"/><path d="M5 17h14v3.5H5z"/><path class="sn-1" d="M5.8 7.7 4 5.9"/><path class="sn-2" d="M12 5V2.5"/><path class="sn-3" d="M18.2 7.7 20 5.9"/>';
+const sirenSvg = '<svg class="siren" viewBox="0 0 24 24" aria-hidden="true">' + SIREN + '</svg>';
+/* Held: a word beside the key, where the thumb does not cover it, says what went and
+   counts down to the SOS, so nobody sends one by mistake. */
+var pingTipEl = null, pingTipT = [];
+function pingTip(b, word, cls) {
+  const r = b.getBoundingClientRect();
+  if (!r.width) return;
+  if (!pingTipEl) { pingTipEl = document.createElement('div'); pingTipEl.setAttribute('role', 'status'); document.body.append(pingTipEl); }
+  pingTipEl.className = 'ping-tip ' + cls;
+  pingTipEl.textContent = word;
+  const w = pingTipEl.offsetWidth, h = pingTipEl.offsetHeight, up = r.top > h + 40;
+  pingTipEl.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+  pingTipEl.style.top = (up ? r.top - h - 16 : r.bottom + 16) + 'px';
+}
+function pingTipOff(ms) {
+  pingTipT.forEach(clearTimeout);
+  pingTipT = [setTimeout(() => { if (pingTipEl) pingTipEl.remove(); pingTipEl = null; }, ms)];
+}
+function pingHoldOn(b) {
+  pingTipT.forEach(clearTimeout);
+  if (pingTipEl) { pingTipEl.remove(); pingTipEl = null; }
+  if (!anyLinkOpen()) return;
+  pingTipT = [setTimeout(() => pingTip(b, 'Urgent', 'urgent'), 560)].concat([3, 2, 1].map(n => setTimeout(() => { buzz(8); pingTip(b, 'SOS in ' + n, 'soon'); }, ALARM_HOLD_MS - n * 1000)));
+}
+function pingSos(b) {
+  if (!anyLinkOpen()) return;
+  pingTip(b, 'SOS sent', 'sos');
+  pingTipOff(1600);
+  b.classList.add('sos');
+  setTimeout(() => b.classList.remove('sos'), 1600);
+}
+/* Every ping key (28 December): one tap pings, and its sign swings. */
 function bellSwing(b) {
   b.classList.remove('rang');
   void b.offsetWidth;
@@ -923,7 +958,7 @@ function bellSwing(b) {
    it meanwhile. send(level) answers whether it went. */
 function pingBind(b, send) {
   let id = null, t1 = 0, t2 = 0, sent = false, at = 0;
-  const go = level => { if (b.offsetParent && send(level)) bellSwing(b); };
+  const go = level => { if (b.offsetParent && send(level)) { bellSwing(b); if (level > 1) pingSos(b); } };
   const off = () => { clearTimeout(t1); clearTimeout(t2); b.classList.remove('holding', 'urgent'); };
   b.addEventListener('contextmenu', e => e.preventDefault());
   b.addEventListener('pointerdown', e => {
@@ -934,6 +969,7 @@ function pingBind(b, send) {
     sent = false;
     try { b.setPointerCapture(id); } catch (err) {}
     b.classList.add('holding');
+    pingHoldOn(b);
     t1 = setTimeout(() => { sent = true; b.classList.add('urgent'); go(1); }, 550);
     t2 = setTimeout(() => { off(); go(2); }, ALARM_HOLD_MS);
   });
@@ -942,6 +978,7 @@ function pingBind(b, send) {
     id = null;
     at = Date.now();
     off();
+    if (!b.classList.contains('sos')) pingTipOff(sent ? 500 : 0);
     const r = b.getBoundingClientRect();
     if (t === 'pointerup' && !sent && e.clientX > r.left - 20 && e.clientX < r.right + 20 && e.clientY > r.top - 20 && e.clientY < r.bottom + 20) go(0);
   }));

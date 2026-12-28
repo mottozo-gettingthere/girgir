@@ -133,8 +133,6 @@
 .group-row.as-list .pp-stat { margin: 0; }
 .pp.mine { cursor: pointer; }
 .pp.nudged .pp-face { animation: nudge .6s ease; }
-.pp-bell { position: absolute; z-index: 4; top: -10px; left: 50%; font-size: var(--fs-18); animation: bell-up .9s ease-out forwards; pointer-events: none; }
-@keyframes bell-up { from { transform: translate(-50%, 0) scale(0.6); opacity: 0; } 20% { opacity: 1; transform: translate(-50%, -6px) scale(1.1); } to { transform: translate(-50%, -26px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #pingBtn.nudge, .pp.nudged .pp-face { animation: none; } }
 
 /* Your circle card: moods to pick. */

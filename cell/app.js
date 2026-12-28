@@ -4568,7 +4568,7 @@ function wireChannel(channel) {
     else if ((m.t === 'frq' || m.t === 'fra' || m.t === 'frk' || m.t === 'grpgo') && typeof friendMsg === 'function') friendMsg(m, primaryCircleId(m));
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
-      nudgeCircle(primaryCircleId(m));
+      nudgeCircle(primaryCircleId(m), false, lvl);
       receivePing(Math.max(0, Math.min(2, lvl)), cleanList(m.from) || (extras.length ? peerName : ''));
       pulseEv(lvl >= 2 ? 'alarm' : 'ping', cleanList(m.from) || peerName);
       sendCtl({ t: 'ack', id: m.id });
@@ -5256,7 +5256,7 @@ function receivePing(level, who) {
   void ui.flash.offsetWidth;
   ui.flash.hidden = false;
   setTimeout(() => { ui.flash.hidden = true; }, Math.max(level >= 2 ? 1700 : 540, ms));
-  if (level >= 1) toast((who ? who + ': ' : '') + (level >= 2 ? 'ALARM' : 'Urgent ping'), level >= 2 ? 3000 : 2500);
+  if (level >= 1) toast((who ? who + ': ' : '') + (level >= 2 ? 'SOS' : 'Urgent ping'), level >= 2 ? 3000 : 2500);
 }
 
 let lastPingAt = 0;
@@ -5277,11 +5277,46 @@ function sendPing(level) {
   void ui.ping.offsetWidth;
   ui.ping.classList.add('nudge');
   setTimeout(() => ui.ping.classList.remove('nudge'), 700);
-  nudgeCircle('', true);
+  nudgeCircle('', true, level);
   pulseEv(level >= 2 ? 'alarm' : 'ping', 'You', true);
   return true;
 }
-/* Every bell key (28 December): one tap pings, and the bell swings. */
+/* Ping's own sign (owner, 28 December: "change ping icon, because it has some
+   functions and sos"): a siren with a ray for each strength, mint a ping, amber
+   urgent, red SOS. A bell stays where a tap is all there is (Contacts). */
+const SIREN = '<path class="sn-top" d="M7 17v-4a5 5 0 0 1 10 0v4"/><path d="M5 17h14v3.5H5z"/><path class="sn-1" d="M5.8 7.7 4 5.9"/><path class="sn-2" d="M12 5V2.5"/><path class="sn-3" d="M18.2 7.7 20 5.9"/>';
+const sirenSvg = '<svg class="siren" viewBox="0 0 24 24" aria-hidden="true">' + SIREN + '</svg>';
+/* Held: a word beside the key, where the thumb does not cover it, says what went and
+   counts down to the SOS, so nobody sends one by mistake. */
+var pingTipEl = null, pingTipT = [];
+function pingTip(b, word, cls) {
+  const r = b.getBoundingClientRect();
+  if (!r.width) return;
+  if (!pingTipEl) { pingTipEl = document.createElement('div'); pingTipEl.setAttribute('role', 'status'); document.body.append(pingTipEl); }
+  pingTipEl.className = 'ping-tip ' + cls;
+  pingTipEl.textContent = word;
+  const w = pingTipEl.offsetWidth, h = pingTipEl.offsetHeight, up = r.top > h + 40;
+  pingTipEl.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+  pingTipEl.style.top = (up ? r.top - h - 16 : r.bottom + 16) + 'px';
+}
+function pingTipOff(ms) {
+  pingTipT.forEach(clearTimeout);
+  pingTipT = [setTimeout(() => { if (pingTipEl) pingTipEl.remove(); pingTipEl = null; }, ms)];
+}
+function pingHoldOn(b) {
+  pingTipT.forEach(clearTimeout);
+  if (pingTipEl) { pingTipEl.remove(); pingTipEl = null; }
+  if (!anyLinkOpen()) return;
+  pingTipT = [setTimeout(() => pingTip(b, 'Urgent', 'urgent'), 560)].concat([3, 2, 1].map(n => setTimeout(() => { buzz(8); pingTip(b, 'SOS in ' + n, 'soon'); }, ALARM_HOLD_MS - n * 1000)));
+}
+function pingSos(b) {
+  if (!anyLinkOpen()) return;
+  pingTip(b, 'SOS sent', 'sos');
+  pingTipOff(1600);
+  b.classList.add('sos');
+  setTimeout(() => b.classList.remove('sos'), 1600);
+}
+/* Every ping key (28 December): one tap pings, and its sign swings. */
 function bellSwing(b) {
   b.classList.remove('rang');
   void b.offsetWidth;
@@ -5292,7 +5327,7 @@ function bellSwing(b) {
    it meanwhile. send(level) answers whether it went. */
 function pingBind(b, send) {
   let id = null, t1 = 0, t2 = 0, sent = false, at = 0;
-  const go = level => { if (b.offsetParent && send(level)) bellSwing(b); };
+  const go = level => { if (b.offsetParent && send(level)) { bellSwing(b); if (level > 1) pingSos(b); } };
   const off = () => { clearTimeout(t1); clearTimeout(t2); b.classList.remove('holding', 'urgent'); };
   b.addEventListener('contextmenu', e => e.preventDefault());
   b.addEventListener('pointerdown', e => {
@@ -5303,6 +5338,7 @@ function pingBind(b, send) {
     sent = false;
     try { b.setPointerCapture(id); } catch (err) {}
     b.classList.add('holding');
+    pingHoldOn(b);
     t1 = setTimeout(() => { sent = true; b.classList.add('urgent'); go(1); }, 550);
     t2 = setTimeout(() => { off(); go(2); }, ALARM_HOLD_MS);
   });
@@ -5311,6 +5347,7 @@ function pingBind(b, send) {
     id = null;
     at = Date.now();
     off();
+    if (!b.classList.contains('sos')) pingTipOff(sent ? 500 : 0);
     const r = b.getBoundingClientRect();
     if (t === 'pointerup' && !sent && e.clientX > r.left - 20 && e.clientX < r.right + 20 && e.clientY > r.top - 20 && e.clientY < r.bottom + 20) go(0);
   }));
@@ -5346,8 +5383,8 @@ function tourList() {
   return [
     ['#groupRow', 'People', 'Double-tap someone\u2019s circle to see their card: their mood, status and bio, and their last message. Tap your own circle to set yours.'],
     ['#talkBtn', 'Hold to talk', 'Hold the big button while you speak, and let go when you are done. They hear a short beep when you finish.'],
-    ['#pingBtn', 'Ping 🔔', 'Tap to get their attention. Hold for an urgent ping (a ring fills round it). Hold 5 seconds, or tap 10 times, for the alarm.'],
-    ['#btnBandPing', 'Ping 🔔', 'Tap to get everyone\u2019s attention. Hold for urgent, keep holding for the alarm.'],
+    ['#pingBtn', 'Ping \u{1F6A8}', 'Tap to get their attention. Hold for an urgent ping. Keep holding 5 seconds, or tap 10 times, for SOS: the loudest, to everyone in the call.'],
+    ['#btnBandPing', 'Ping \u{1F6A8}', 'Tap to get everyone\u2019s attention. Hold for urgent, keep holding for SOS: the loudest, to everyone in the call.'],
     ['#cdTalk', 'Talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
     ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Pulse, Call, Games, Music or Morse.'],
     ['#btnSound', 'Sound', 'Turn your microphone or the speaker off, set the levels, earpiece or loudspeaker.'],
@@ -7386,7 +7423,7 @@ function wireExtra(x) {
     else if ((m.t === 'frq' || m.t === 'fra' || m.t === 'frk' || m.t === 'grpgo') && typeof friendMsg === 'function') friendMsg(m, 'x' + x.id);
     else if (m.t === 'ping') {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
-      nudgeCircle('x' + x.id);
+      nudgeCircle('x' + x.id, false, lvl);
       receivePing(Math.max(0, Math.min(2, lvl)), who);
       pulseEv(lvl >= 2 ? 'alarm' : 'ping', who);
       sendTo(x, { t: 'ack', id: m.id });
@@ -9007,7 +9044,7 @@ ui.hangup.onclick = hangUp;
 const CALL_HELP = [
   ['\u{1F5E3}\uFE0F', 'Talk', 'PTT: hold the big button while you speak. Hands-free: always on; tap it to mute.'],
   ['\u{1F610}', 'Voice', 'Tap: the next voice. Hold and slide: pick one. Press the ring round it and slide sideways: how strong. \u21BA: back to normal.'],
-  ['\u{1F514}', 'Ping', 'Tap the bell to get everyone\u2019s attention. Hold it for an urgent one, keep holding for the alarm. For one person, hold their circle and slide to the bell.'],
+  ['\u{1F6A8}', 'Ping', 'Tap it to get everyone\u2019s attention. Hold it for an urgent one, keep holding for SOS: the loudest, to everyone in the call. For one person, hold their circle and slide to the bell.'],
   ['\u{1F4EF}', 'Sound', 'Tap: everyone hears it. Hold: pick another, or one you recorded in Music, Mine.'],
   ['\u270B', 'Reaction', 'Tap: it grows out of your picture on every phone. Hold: pick another.'],
   ['\u23FA', 'REC', 'A voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
@@ -9998,7 +10035,7 @@ const WT_IC = {
   text: '<path d="M4 5h16v11H10l-5 4v-4H4z"/>', media: '<rect x="4" y="5" width="16" height="14" rx="3"/><path d="M4.5 16l4.5-4.5 4 4 3-3 4 4"/>', loc: '<path d="M12 21c4.5-5 6.5-8 6.5-11a6.5 6.5 0 0 0-13 0c0 3 2 6 6.5 11z"/><circle cx="12" cy="10" r="2.2"/>',
   ping: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/>', morse: '<circle class="solid" cx="6" cy="12" r="2.3"/><path d="M12 12h8"/>', music: '<path d="M9 18V5l11-2v13"/><circle class="solid" cx="6.5" cy="18" r="2.5"/><circle class="solid" cx="17.5" cy="16" r="2.5"/>'
 };
-WT_IC.alarm = WT_IC.ping;
+WT_IC.ping = WT_IC.alarm = SIREN;
 const wtSvg = k => '<svg viewBox="0 0 24 24" aria-hidden="true">' + WT_IC[k] + '</svg>';
 const wtMk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
@@ -10078,7 +10115,7 @@ function pulseEv(k, who, me, id) {
   if (stg.tab === 'clips') renderClips();
 }
 function evText(e) {
-  return e.who + (e.k === 'ping' ? ' pinged' : e.k === 'alarm' ? ' sent an alarm' : e.k === 'morse' ? ' sent Morse' : ' played ' + pingKindInfo(e.id).name) +
+  return e.who + (e.k === 'ping' ? ' pinged' : e.k === 'alarm' ? ' sent SOS' : e.k === 'morse' ? ' sent Morse' : ' played ' + pingKindInfo(e.id).name) +
     (e.c > 1 && e.k !== 'music' && e.k !== 'morse' ? ' \u00d7' + e.c : '');
 }
 /* Everything in this call, oldest first. */
@@ -12296,18 +12333,15 @@ function noteGlow(id, kind, me) {
   clearTimeout(d.notedT);
   d.notedT = setTimeout(() => d.classList.remove('noted'), 420);
 }
-function nudgeCircle(id, me) {
+function nudgeCircle(id, me, level) {
   if (!me) phoneNudge(id);
   const d = me ? document.querySelector('#groupRow .pp.me') : document.querySelector('#groupRow .pp[data-id="' + id + '"]');
   if (!d) return;
   d.classList.remove('nudged');
   void d.offsetWidth;
   d.classList.add('nudged');
-  const bell = document.createElement('span');
-  bell.className = 'pp-bell';
-  bell.textContent = '\u{1F514}';
-  d.append(bell);
-  setTimeout(() => { d.classList.remove('nudged'); bell.remove(); }, 900);
+  setTimeout(() => d.classList.remove('nudged'), 900);
+  bandGrow(id, me, sirenSvg, level > 1 ? '#ff6b62' : level ? '#ffb020' : '#3ddcc4', level > 1 ? 'nod' : 'beat', level > 1 ? 'SOS' : '');
 }
 function openProfile(on) {
   const sh = $('profileSheet');
@@ -13084,11 +13118,12 @@ ui.ping.addEventListener('pointerdown', e => {
   clearTimeout(holdTimer);
   clearTimeout(alarmTimer);
   holdTimer = setTimeout(() => { urgentArmed = true; sendPing(1); if (ui.ping.parentNode) ui.ping.parentNode.classList.add('urgent'); pingRipple('urgent'); }, 550);
+  pingHoldOn(ui.ping);
   if (ui.ping.parentNode) { ui.ping.parentNode.classList.remove('urgent'); ui.ping.parentNode.classList.add('holding'); }
   alarmTimer = setTimeout(() => {
     urgentArmed = true;
     ui.ping.classList.remove('arming');
-    sendPing(2);
+    if (sendPing(2)) pingSos(ui.ping);
   }, ALARM_HOLD_MS);
   ui.ping.classList.add('arming');
 });
@@ -13101,8 +13136,9 @@ ui.ping.addEventListener('pointerdown', e => {
     clearTimeout(holdTimer);
     clearTimeout(alarmTimer);
     ui.ping.classList.remove('arming');
+    if (!ui.ping.classList.contains('sos')) pingTipOff(urgentArmed ? 500 : 0);
     if (type === 'pointerup' && !urgentArmed) {
-      if (countRapidTap()) sendPing(2);
+      if (countRapidTap()) { if (sendPing(2)) pingSos(ui.ping); }
       else sendPing(0);
     }
     urgentArmed = false;
@@ -13140,7 +13176,7 @@ function setPingKind(id) {
 }
 function updatePingBtn() {
   const k = pingKindInfo(pingKind);
-  if ($('pingIc')) $('pingIc').textContent = k.face;
+  if ($('pingIc')) { if (k.id === 'ping') $('pingIc').innerHTML = sirenSvg; else $('pingIc').textContent = k.face; }
   if ($('pingName')) $('pingName').textContent = k.id === 'ping' ? 'PING' : k.name.toUpperCase();
   if ($('pingSub')) $('pingSub').textContent = k.id === 'ping' ? 'hold = !' : '\u2191 higher';
   /* Ping takes the look of what it plays: keys, strings, bars, pads, with
@@ -13151,7 +13187,7 @@ function updatePingBtn() {
   const zones = k.id === 'ping' ? 0 : k.id === 'drums' ? 3 : 6;
   if (pz.childElementCount !== zones) { pz.innerHTML = ''; for (let i = 0; i < zones; i++) pz.append(document.createElement('i')); }
   ui.ping.classList.toggle('inst', k.id !== 'ping');
-  ui.ping.setAttribute('aria-label', k.id === 'ping' ? 'Ping: tap to get attention, hold for urgent' : k.name + ': tap to play a note on every phone, higher on the button for a higher note');
+  ui.ping.setAttribute('aria-label', k.id === 'ping' ? 'Ping: tap to get attention, hold for urgent, keep holding for SOS' : k.name + ': tap to play a note on every phone, higher on the button for a higher note');
   paintNormal();
 }
 function paintNormal() {
@@ -15185,9 +15221,10 @@ function bandGrow(cid, me, face, color, pop, name) {
   e.style.left = (r.left + r.width / 2 - w.left) / w.width * 100 + '%';
   e.style.top = (r.top + r.height / 2 - w.top) / w.height * 100 + '%';
   e.append(musEl('i'));
-  [-1, 1, -2, 2].forEach(n => { const s = musEl('s', '', face); s.style.setProperty('--n', n); e.append(s); });
+  const put = n => { if (face[0] === '<') n.innerHTML = face; else n.textContent = face; return n; };   // our own drawing, or an emoji
+  [-1, 1, -2, 2].forEach(n => { const s = put(musEl('s')); s.style.setProperty('--n', n); e.append(s); });
   const b = musEl('b');
-  b.append(musEl('span', '', face));
+  b.append(put(musEl('span')));
   e.append(b);
   if (name) e.append(musEl('small', '', name));
   fx.append(e);
@@ -18711,7 +18748,7 @@ const PH_IC = {
   more: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><circle cx="16.8" cy="16.8" r="3.3"/>',
   call: '<path class="solid" d="M6.6 3.5h3l1.6 4.4-2.1 1.4a10.5 10.5 0 0 0 5.6 5.6l1.4-2.1 4.4 1.6v3a2 2 0 0 1-2.2 2A15.6 15.6 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/>',
   end: '<path class="solid" d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/>',
-  x: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', edit: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>', bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/>'
+  x: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', edit: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>', siren: SIREN, bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/>'
 };
 function phIcon(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + PH_IC[k] + '</svg>'; }
 function personColor(key, g) { return (g && g.color) || RING_COLORS[[...(key || 'x')].reduce((s, c) => s + c.charCodeAt(0), 0) % RING_COLORS.length]; }
@@ -18730,7 +18767,7 @@ function phoneEl() {
     '<div class="ph-keys">' + key('phMute', 'mute', 'Mute') + key('phSpk', 'spk', 'Speaker') + key('phMore', 'more', 'More') + '</div>' +
     '<div class="ph-main">' + key('phNo', 'end', 'Decline') + key('phYes', 'call', 'Accept') +
     key('phClose', 'x', 'Close') + key('phLeave', 'text', 'Leave a text') + key('phAgain', 'call', 'Call again') +
-    key('phPing', 'bell', 'Ping') + key('phEnd', 'end', 'End') + key('phPtt', 'ptt', 'Hold to talk') + '</div>';
+    key('phPing', 'siren', 'Ping') + key('phEnd', 'end', 'End') + key('phPtt', 'ptt', 'Hold to talk') + '</div>';
   document.body.append(w);
   /* More is the hand of cards that waits behind it (owner's pick, 28 December). */
   $('phMore').firstChild.innerHTML = ['chat', 'games', 'music'].map(id => '<b style="--c:' + CMODES.find(m => m.id === id).c + '">' + barSvg(id) + '</b>').join('');
@@ -18870,7 +18907,7 @@ function phonePaint() {
   const vis = { phNo: st === 'in', phYes: st === 'in', phClose: st === 'end', phLeave: st === 'end' && !!g && fr, phAgain: st === 'end' && !!g, phEnd: st === 'talk' || st === 'out', phPing: st === 'talk' && !!(linked || g), phPtt: st === 'talk' };
   Object.keys(vis).forEach(id => { $(id).hidden = !vis[id]; });
   w.querySelector('.ph-keys').hidden = st === 'in' || st === 'end';
-  $('phPing').setAttribute('aria-label', 'Ping ' + (fr ? name : 'everyone') + '. Hold for an urgent ping');
+  $('phPing').setAttribute('aria-label', 'Ping ' + (fr ? name : 'everyone') + '. Hold for urgent, keep holding for SOS');
   const muted = free && openMuted;
   const press = (id, on, label) => { const b = $(id); b.setAttribute('aria-pressed', String(on)); if (label && b.lastChild.textContent !== label) b.lastChild.textContent = label; };
   press('phMute', muted, muted ? 'Unmute' : 'Mute');
