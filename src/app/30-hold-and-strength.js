@@ -141,12 +141,14 @@ holdPick(ui.voice, {
 var funKey = prefGet('girgir-fun-key', 'horn'), reactKey = prefGet('girgir-react-key', '\u270B');
 /* A fun sound by its id, one of the Mine pads as 'm:' and its sound's hash. */
 function soundList() {
-  return FUN_SOUNDS.filter(f => !f.off).map(f => ({ id: f.id, face: f.face, name: f.name.toLowerCase() }))
-    .concat(musPads.map((p, i) => p && { id: 'm:' + p.h, face: '<span class="pd" style="--c:' + MUS_PAD_COLORS[i] + '">\u266A</span>', name: p.name, pad: i }).filter(Boolean));
+  /* People's own recordings first (owner, 28 December: "these should be handy"). */
+  return musPads.map((p, i) => p && { id: 'm:' + p.h, face: '<span class="pd" style="--c:' + MUS_PAD_COLORS[i] + '">\u266A</span>', name: p.name, pad: i }).filter(Boolean)
+    .concat(FUN_SOUNDS.filter(f => !f.off).map(f => ({ id: f.id, face: f.face, name: f.name.toLowerCase() })));
 }
-const soundNow = () => { const l = soundList(); return l.find(f => f.id === funKey) || l[0]; };
+const soundNow = () => { const l = soundList(); return l.find(f => f.id === funKey) || l.find(f => f.pad === undefined); };
 const reactNow = () => Math.max(0, REACTS.findIndex(r => r[0] === reactKey));
 function soundHit(s) { const b = $('btnFunKey'); if (s.pad !== undefined) mineHit(s.pad, b); else funHit(s.id, b); buzz(12); }
+function funKeySet(id) { funKey = id; prefSet('girgir-fun-key', id); paintFunKey(); }
 function paintFunKey() {
   const b = $('btnFunKey'), e = $('btnReact');
   if (!b || !e) return;
@@ -160,11 +162,19 @@ function paintFunKey() {
 }
 holdPick($('btnFunKey'), {
   label: 'Sounds',
-  items: () => soundList().concat({ id: 'go', face: '<span class="pd" style="--c:var(--mint)">+</span>', name: 'your own' }),
+  items: () => [{ id: 'go', face: '\u{1F399}\uFE0F', name: 'record' }]
+    .concat(mineGifts().slice(0, 4).map(g => ({ id: 'g:' + g.h, face: '\u{1F381}', name: g.nm })), soundList()),
   current: () => soundNow().id,
   tap: () => soundHit(soundNow()),
   pick: id => {
-    if (id === 'go') { setCleanMode('music', 'picked'); musTabSet('mine'); return; }
+    const free = musPads.findIndex(p => !p);
+    /* Record one right here; it goes on this key. A sound a friend sent: the same. */
+    if (id === 'go' || id.startsWith('g:')) {
+      if (free < 0) { toast('All 8 pads are full. Remove one in Music, Mine', 3000); return; }
+      if (id === 'go') { mineSheetOpen(free); mineForKey = true; }
+      else mineKeepGift(id.slice(2), free).then(ok => { if (ok) { funKeySet('m:' + id.slice(2)); mineHit(free, $('btnFunKey')); } });
+      return;
+    }
     funKey = id; prefSet('girgir-fun-key', id); paintFunKey(); soundHit(soundNow());
   }
 });

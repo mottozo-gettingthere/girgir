@@ -10,18 +10,18 @@
    3. Mute a person, on this phone only (gdMutes), or for everyone by the admin.
    4. Take someone out: the admin's signed word, or the votes of most people on the channel. */
 var GD_NOW = 0, GD_QUICK = 1, GD_LATER = 2, GD_BULK = 3;
-var GD_CLASS = { prof: 2, loc: 2, loop: 2, snd: 2, sndwant: 2, sndkept: 2, song: 2, avwant: 2, avpic: 2, mword: 2, mbreak: 2, mclear: 2, range: 2, fstart: 3, fchunk: 3, fend: 3,
+var GD_CLASS = { prof: 2, loc: 2, loop: 2, snd: 2, sndwant: 2, sndkept: 2, padgift: 2, song: 2, avwant: 2, avpic: 2, mword: 2, mbreak: 2, mclear: 2, range: 2, fstart: 3, fchunk: 3, fend: 3,
   ping: 1, note: 1, noteoff: 1, nbend: 1, react: 1, reactto: 1, fx: 1, padhit: 1, txt: 1, trep: 1, tg: 1, frq: 1, fra: 1, frk: 1, grpgo: 1 };
 /* [a second, at once]: far above what a person does with their hands. */
 var GD_RATE = { ping: [0.7, 5], sos: [4, 30], sosre: [2, 10], note: [25, 50], noteoff: [60, 200], nbend: [30, 60], fx: [4, 10], padhit: [4, 10], react: [3, 8], reactto: [3, 8],
-  txt: [1.5, 10], trep: [2, 8], fstart: [0.3, 20], loc: [0.5, 5], song: [0.3, 4], songstop: [1, 5], loop: [5, 12], sndkept: [1, 5], sndwant: [3, 20], snd: [60, 420],
+  txt: [1.5, 10], trep: [2, 8], fstart: [0.3, 20], loc: [0.5, 5], song: [0.3, 4], songstop: [1, 5], loop: [5, 12], sndkept: [1, 5], padgift: [0.5, 20], padgot: [3, 40], sndwant: [3, 20], snd: [60, 420],
   prof: [2, 8], name: [0.5, 4], mic: [8, 24], away: [1, 6], back: [1, 6], avwant: [2, 12], avpic: [0.5, 5], range: [0.2, 3], frq: [0.1, 3], grpgo: [0.05, 2],
   reoffer: [0.5, 6], 'ask-reoffer': [0.5, 6], kv: [0.1, 6], gslow: [0.1, 3], roster: [4, 20] };
 var GD_OTHER = [20, 60];
 /* Only the last one counts: too many of these wait for their turn, none is lost. */
 var GD_LAST = new Set(['prof', 'name', 'mic', 'loop', 'roster']);
-var GD_FUN = new Set(['note', 'nbend', 'fx', 'padhit', 'react', 'reactto', 'loop', 'song', 'ping', 'sndkept', 'loc', 'range', 'fstart', 'frq', 'grpgo']);
-var GD_SOUNDS = new Set(['note', 'nbend', 'fx', 'padhit', 'react', 'reactto', 'loop', 'song', 'ping', 'sndkept']);
+var GD_FUN = new Set(['note', 'nbend', 'fx', 'padhit', 'react', 'reactto', 'loop', 'song', 'ping', 'sndkept', 'padgift', 'loc', 'range', 'fstart', 'frq', 'grpgo']);
+var GD_SOUNDS = new Set(['note', 'nbend', 'fx', 'padhit', 'react', 'reactto', 'loop', 'song', 'ping', 'sndkept', 'padgift']);
 var GD_WORDS = new Set(['txt', 'trep', 'loc', 'fstart', 'fchunk', 'fend', 'mword', 'mbreak', 'mclear', 'frq', 'grpgo']);
 /* Decoration that means nothing late, and how late is too late (ms). */
 var GD_STALE = { note: 400, nbend: 250, react: 1500, reactto: 1500, fx: 900, padhit: 900 };

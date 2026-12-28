@@ -546,7 +546,7 @@ function phoneEl() {
     '<p class="ph-state" role="status"></p><p class="ph-note"></p></div>' +
     '<div class="ph-keys">' + key('phMute', 'mute', 'Mute') + key('phSpk', 'spk', 'Speaker') + key('phMore', 'more', 'More') + '</div>' +
     '<div class="ph-main">' + key('phNo', 'end', 'Decline') + key('phYes', 'call', 'Accept') +
-    key('phClose', 'x', 'Close') + key('phLeave', 'text', 'Leave a text') + key('phAgain', 'call', 'Call again') +
+    key('phClose', 'x', 'Close') + key('phLeave', 'text', 'Leave message') + key('phAgain', 'call', 'Call again') +
     key('phPing', 'siren', 'Ping') + key('phEnd', 'end', 'End') + key('phPtt', 'ptt', 'Hold to talk') + '</div>';
   document.body.append(w);
   /* More is the hand of cards that waits behind it (owner's pick, 28 December). */

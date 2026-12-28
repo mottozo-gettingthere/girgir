@@ -1019,6 +1019,13 @@ function chatRow(it) {
       const open = mk('button', 'st-mini', it.kind === 'voice' && it.url ? '▶' : 'Open');
       open.onclick = () => openMedia(it);
       row.append(open);
+      if (it.kind === 'voice' && it.blob) {
+        const pd = mk('button', 'st-mini', '\u{1F3B5}');
+        pd.setAttribute('aria-label', 'Use as a sound in calls');
+        pd.title = 'Use as a sound in calls';
+        pd.onclick = () => soundToPad(it.blob, cleanText(it.who || '').slice(0, 14) || 'Voice');
+        row.append(pd);
+      }
       if (!it.me && it.kind === 'voice' && it.blob) {
         const sv = mk('button', 'st-mini', '\u{1F4BE}');
         sv.setAttribute('aria-label', 'Save this voice note on the phone');

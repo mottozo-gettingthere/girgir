@@ -425,6 +425,7 @@ function removeExtra(x) {
 function extraJoined(x) {
   x.joined = true;
   gdVoiceSync();
+  setTimeout(() => padOutGo(x), 2500);
 //#cell
   /* Who this call has linked with, known at once (callTalk is up to 2 s late). */
   if (house && x.member) { (house.met = house.met || {})[x.member] = true; if (house.gone) house.gone[x.member] = 0; }
