@@ -7187,8 +7187,31 @@ document.addEventListener('girgir:channel', ev => {
 });
 
 /* Called from the meter loop, about sixty times a second. */
+/* The tab behind Talk (owner, 28 December: "appear when needed or active, also make it
+   dynamic to indicate active voice input"): up while this microphone is open or someone
+   talks, amber for you and teal for them, its bars the real level, the newest in the
+   middle. Flat bars with the microphone open: it is not hearing you. */
+var voiceTabS = { who: '', off: 0, at: 0, me: 0, bars: [0, 0, 0] };
+function voiceTab(me, them, theyTalk) {
+  const b = $('cdPulse'), s = voiceTabS, now = performance.now();
+  if (!b) return;
+  /* The louder of the two; it changes hands only after a short quiet. */
+  if (live && me > 0.08) s.me = now;
+  const who = live && (!theyTalk || now - s.me < 900) ? 'me' : theyTalk ? 'them' : '';
+  if (who) s.off = now + (who === 'me' ? 700 : 3500);
+  const show = who || (now < s.off && channelUp ? s.who : '');
+  if (show !== s.who) { s.who = show; b.dataset.who = show; b.classList.toggle('up', !!show); }
+  if (!show || now - s.at < 55) return;
+  s.at = now;
+  const lv = who === 'me' ? me : who ? them : 0;
+  s.bars = [Math.max(lv, s.bars[0] * 0.55), s.bars[0], s.bars[1]];
+  [2, 1, 0, 1, 2].forEach((k, i) => { b.children[i].style.transform = 'scaleY(' + (0.16 + 0.84 * Math.pow(Math.min(1, s.bars[k]), 0.6)).toFixed(2) + ')'; });
+  /* The app's own voice engine keeps the levels to itself: the bars just roll. */
+  b.classList.toggle('roll', !!who && !!window.girgirNativeVoice);
+}
 function updateRings() {
-  if (ui.groupRow.hidden) return;
+  if (ui.groupRow.hidden) { voiceTab(0, 0, false); return; }
+  let meLv = 0, themLv = 0, theyTalk = false;
   const isHub = joinedExtras().length > 0;
   const mine = isHub ? hubLevels() : null;
   ui.groupRow.querySelectorAll('.pp').forEach(d => {
@@ -7210,7 +7233,9 @@ function updateRings() {
     d.style.setProperty('--lv', lv.toFixed(2));
     d.classList.toggle('talking', on);
     if (on) circleTalk(d);
+    if (d.classList.contains('me')) meLv = lv; else if (on) { theyTalk = true; themLv = Math.max(themLv, lv); }
   });
+  voiceTab(meLv, themLv, theyTalk);
 }
 
 /* ----- Circles: the most important in one fixed row, the rest when the
@@ -9131,7 +9156,7 @@ const CALL_HELP = [
   ['\u270B', 'Reaction', 'Tap: it grows out of your picture on every phone. Hold: pick another.'],
   ['\u23FA', 'REC', 'A voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
   ['\u{1F0CF}', 'The middle button', 'Tap it and pick a screen: Text, Pulse, Call, Games, Music or Morse.'],
-  ['\u{1F4FB}', 'Pulse', 'The tab above Talk opens it. Stream: everything said, written and sent, in one list. Tape: who talked when. EQ: the voices as bars, and a line for each person that beats as they talk. Tap a message to hear it, slide it to the right to reply, hold it to save or delete. The key with a number plays what you missed.'],
+  ['\u{1F4FB}', 'Pulse', 'On the middle button, or tap the tab that comes up above Talk with a voice. Stream: everything said, written and sent, in one list. Tape: who talked when. EQ: the voices as bars, and a line for each person that beats as they talk. Tap a message to hear it, slide it to the right to reply, hold it to save or delete. The key with a number plays what you missed.'],
   ['\u{1F399}\uFE0F', 'Hold to talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
   ['\u{1F44F}', 'Reactions', 'Hold someone\u2019s circle and slide to send them a \u2764\uFE0F, \u2B50, \u{1F44F}, \u{1F64C} or \u{1F44D}. Hold the group\u2019s name at the top to send one to everyone. Works in every mode.'],
   ['\u21BB', 'Replay', 'The \u21BB on someone\u2019s circle plays their last message again (a red dot while it is new); on your own circle, yours, voice and all.'],

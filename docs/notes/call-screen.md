@@ -941,8 +941,9 @@ below it". It replaces the Walkie screen and the old order (buttons over Pulse).
 - **The big round talk button is hidden**: Talk is the bar's right key on every
   screen (one job a key), and the panel got its room. Pulse's little back arrow
   is gone too: the phone key goes back.
-- **Ways in:** the tab that looks out from behind the bar's Talk key
-  (`#cdPulse`); the simple call's lower-right button (tap while hands-free;
+- **Ways in:** the tab behind the bar's Talk key (`#cdPulse`, `voiceTab`; since 28 December
+  only up while your microphone is open or someone talks, 3.5 s after them, amber you / teal
+  them, the bars are the real level); the simple call's lower-right button (tap while hands-free;
   held it still talks); the Pulse card on the middle button (the "All tools"
   pill is gone); a swipe up beside the keys. All go through
   `setCleanMode('pulse')` -> `pulseShow`; `pulseOn()` says it is up. Pulse is
