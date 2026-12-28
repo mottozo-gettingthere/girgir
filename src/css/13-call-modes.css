@@ -66,7 +66,7 @@ body[data-view="live"]:has(#viewLive) { grid-template-rows: minmax(0, 1fr); }
 #viewLive .people-box.band-off { border-style: dashed; border-color: #2a3639; box-shadow: none; }
 #viewLive .people-box.band-off .band-bg { filter: saturate(0.15) brightness(0.8); }
 #viewLive .people-box.band-off .band-bg i, #viewLive .people-box.band-off .band-bg b { display: none; }
-#viewLive .people-box.band-off .group-row { opacity: 0.6; }
+#viewLive .people-box.band-off .group-row { opacity: 0.85; }
 body.saver #viewLive .band-bg i, body.saver #viewLive .band-bg b { animation: none; display: none; }
 @media (prefers-reduced-motion: reduce) { #viewLive .band-bg i, #viewLive .band-bg b { animation: none; display: none; } }
 #viewLive .chan-tab { display: none; }
@@ -81,11 +81,6 @@ body.saver #viewLive .band-bg i, body.saver #viewLive .band-bg b { animation: no
 #viewLive .chan-tab .ct-name { overflow: hidden; text-overflow: ellipsis; }
 #viewLive .chan-tab .ct-name { min-width: 2.5em; }
 #viewLive .chan-tab .ct-sub { flex: none; color: var(--fg); letter-spacing: .08em; }
-/* A voice fills it: amber you, the channel's colour someone else. */
-#viewLive .chan-tab:is([data-is="me"], [data-is="them"]) { background: var(--bc1); border-color: var(--bc1); color: var(--deep); }
-#viewLive .chan-tab[data-is="me"] { background: var(--amber); border-color: var(--amber); }
-#viewLive .chan-tab:is([data-is="me"], [data-is="them"]) .ct-sub { color: var(--deep); }
-#viewLive .chan-tab:is([data-is="me"], [data-is="them"]) .ct-dot { background: var(--deep); box-shadow: none; }
 #viewLive .chan-tab[data-is="wait"] .ct-dot { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
 #viewLive .chan-tab .ct-sub:not(:empty)::before { content: '\00b7  '; }
 #viewLive .people-box.band-off .chan-tab { color: #7a8c8a; border-color: #2a3639; }

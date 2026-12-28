@@ -1043,7 +1043,11 @@ no need for people tiles". The six tabs are gone (`src/app/23-stage.js`,
   space). Nothing may hide or cover it while linked, except a card or menu the person opened.
 - **The status line is in the avatar band's name tab (owner, 28 December: "better at top near
   the avatar space"):** `bandSay` in `01-start.js` writes WAITING FOR OTHERS, CONNECTED (+
-  SAME WI-FI / 5G), YOU'RE LIVE (tab filled amber) or BOB TALKING (filled in the channel's
-  colour), in every mode, called by `paintBand` and the meter loop. The old line and seam over
+  SAME WI-FI / 5G) or RELINKING, in every mode, called by `paintBand` and the meter loop.
+  **Who talks shows on the people** (owner: "even inside avatar's box"): `.pp-live`, the name
+  as a pill with three bars that follow `--lv` (amber "Live" for you, teal with their name for
+  others; the bars roll by themselves with the new voice engine). Someone not here yet is a
+  hollow, dashed circle (`.pp.wait`, `waitSeat`); while you are alone its dots move, and a
+  group with nobody else in it gets an empty `.pp.seat` "Waiting". The old line and seam over
   the bar (`.cd-info`, `.cd-seam`, `cleanInfo`) are gone; the room left there (28 px) is the
   voice tab's. The group's head count went (the circles show it), the round trip is on Pulse.

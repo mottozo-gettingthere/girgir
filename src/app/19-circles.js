@@ -281,6 +281,15 @@ function listFold(list, n) {
   list.append(b);
 }
 
+/* Not here yet: a hollow, dashed circle; its three dots move while you are alone. */
+function waitSeat(d, face) {
+  const dots = document.createElement('span');
+  dots.className = 'pp-dots';
+  dots.setAttribute('aria-hidden', 'true');
+  dots.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
+  d.classList.add('wait');
+  face.append(dots);
+}
 function renderGroup() {
   requestAnimationFrame(paintBand);
   const row = ui.groupRow;
@@ -334,7 +343,15 @@ function renderGroup() {
     } else name.textContent = label;
     const st = document.createElement('span');
     st.className = 'pp-st';
-    d.append(ring, face, name, st);
+    /* While they talk, their name turns into a pill with bars that follow the voice
+       (owner, 28 December: "inside avatar's box ... as texts or live shapes"). */
+    const lit = document.createElement('span'), says = document.createElement('bdi');
+    lit.className = 'pp-live';
+    lit.setAttribute('aria-hidden', 'true');
+    says.textContent = p.me ? 'Live' : label;
+    lit.append(document.createElement('i'), document.createElement('i'), document.createElement('i'), says);
+    d.append(ring, face, name, st, lit);
+    if (p.member && !p.x) waitSeat(d, face);
     d.setAttribute('aria-label', label);
     if (typeof circleBadges === 'function') circleBadges(d, p);
     setTimeout(paintReplayBadges, 0);
@@ -357,6 +374,19 @@ function renderGroup() {
     }
     row.append(d);
   });
+  /* Nobody known yet: an empty seat beside yours. */
+  if (n === 1 && list[0].me) {
+    const d = document.createElement('div'), face = document.createElement('span'), name = document.createElement('span');
+    d.className = 'pp seat';
+    d.dataset.id = 'seat';
+    face.className = 'pp-face';
+    name.className = 'pp-name';
+    name.textContent = 'Waiting';
+    d.append(face, name);
+    waitSeat(d, face);
+    row.append(d);
+  }
+  row.classList.toggle('roll', !!window.girgirNativeVoice);
   circleFold();
   requestAnimationFrame(callFit);
 }

@@ -460,22 +460,17 @@ function paintBand() {
   bandSay();
 }
 /* What is going on, beside the channel's name and over the people it is about (owner,
-   28 December: "should be better at top near the avatar space"): waiting, connected,
-   who talks, or your own open microphone. The one line that says it, in every mode;
-   also called from the meter loop, so it only writes a change. */
+   28 December: "should be better at top near the avatar space"): waiting, connected
+   and over what, or relinking, in every mode. Who talks shows on the people themselves
+   (`.pp-live`). Also called from the meter loop, so it only writes a change. */
 var bandName = '', bandFriend = false;
 function bandSay() {
   const tab = document.getElementById('chanTab');
   if (!tab || !bandName) return;
   const g5 = document.querySelector('.brand .g5'), net = g5 && !g5.hidden && g5.textContent.trim();
-  const x = !remoteLive && joinedExtras().find(x => x.live);
-  const who = remoteLive ? peerTalker || peerName || 'Friend' : x ? x.talker || x.name || 'Friend' : '';
   const word = String(ui.pill.textContent || '').replace(/^.*·\s*/, '').replace(/^[^A-Z]+/, '');
   let say = word || 'NOT LINKED', is = '';
-  /* An open hands-free microphone is not news while someone else talks. */
-  if (who && (!live || mode === 'open')) { say = bandFriend ? 'TALKING' : clipText(who.toUpperCase(), 12) + ' TALKING'; is = 'them'; }
-  else if (live) { say = 'YOU\u{2019}RE LIVE'; is = 'me'; }
-  else if (ui.pill.dataset.state === 'linked' && anyLinkOpen()) say = 'CONNECTED' + (net ? ' \u{B7} ' + net.toUpperCase() : '');
+  if (ui.pill.dataset.state === 'linked' && anyLinkOpen()) say = 'CONNECTED' + (net ? ' \u{B7} ' + net.toUpperCase() : '');
   else if (ui.pill.dataset.state === 'linked' || word === 'WAITING' || word === 'ALONE') { say = bandFriend ? 'WAITING' : 'WAITING FOR OTHERS'; is = 'wait'; }
   const all = bandName + '|' + say;
   if (tab.dataset.all === all && (tab.dataset.is || '') === is) return;

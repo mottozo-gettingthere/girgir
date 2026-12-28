@@ -375,22 +375,17 @@ function paintBand() {
   bandSay();
 }
 /* What is going on, beside the channel's name and over the people it is about (owner,
-   28 December: "should be better at top near the avatar space"): waiting, connected,
-   who talks, or your own open microphone. The one line that says it, in every mode;
-   also called from the meter loop, so it only writes a change. */
+   28 December: "should be better at top near the avatar space"): waiting, connected
+   and over what, or relinking, in every mode. Who talks shows on the people themselves
+   (`.pp-live`). Also called from the meter loop, so it only writes a change. */
 var bandName = '', bandFriend = false;
 function bandSay() {
   const tab = document.getElementById('chanTab');
   if (!tab || !bandName) return;
   const g5 = document.querySelector('.brand .g5'), net = g5 && !g5.hidden && g5.textContent.trim();
-  const x = !remoteLive && joinedExtras().find(x => x.live);
-  const who = remoteLive ? peerTalker || peerName || 'Friend' : x ? x.talker || x.name || 'Friend' : '';
   const word = String(ui.pill.textContent || '').replace(/^.*·\s*/, '').replace(/^[^A-Z]+/, '');
   let say = word || 'NOT LINKED', is = '';
-  /* An open hands-free microphone is not news while someone else talks. */
-  if (who && (!live || mode === 'open')) { say = bandFriend ? 'TALKING' : clipText(who.toUpperCase(), 12) + ' TALKING'; is = 'them'; }
-  else if (live) { say = 'YOU\u{2019}RE LIVE'; is = 'me'; }
-  else if (ui.pill.dataset.state === 'linked' && anyLinkOpen()) say = 'CONNECTED' + (net ? ' \u{B7} ' + net.toUpperCase() : '');
+  if (ui.pill.dataset.state === 'linked' && anyLinkOpen()) say = 'CONNECTED' + (net ? ' \u{B7} ' + net.toUpperCase() : '');
   else if (ui.pill.dataset.state === 'linked' || word === 'WAITING' || word === 'ALONE') { say = bandFriend ? 'WAITING' : 'WAITING FOR OTHERS'; is = 'wait'; }
   const all = bandName + '|' + say;
   if (tab.dataset.all === all && (tab.dataset.is || '') === is) return;
@@ -7105,6 +7100,15 @@ function listFold(list, n) {
   list.append(b);
 }
 
+/* Not here yet: a hollow, dashed circle; its three dots move while you are alone. */
+function waitSeat(d, face) {
+  const dots = document.createElement('span');
+  dots.className = 'pp-dots';
+  dots.setAttribute('aria-hidden', 'true');
+  dots.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
+  d.classList.add('wait');
+  face.append(dots);
+}
 function renderGroup() {
   requestAnimationFrame(paintBand);
   const row = ui.groupRow;
@@ -7154,7 +7158,15 @@ function renderGroup() {
     } else name.textContent = label;
     const st = document.createElement('span');
     st.className = 'pp-st';
-    d.append(ring, face, name, st);
+    /* While they talk, their name turns into a pill with bars that follow the voice
+       (owner, 28 December: "inside avatar's box ... as texts or live shapes"). */
+    const lit = document.createElement('span'), says = document.createElement('bdi');
+    lit.className = 'pp-live';
+    lit.setAttribute('aria-hidden', 'true');
+    says.textContent = p.me ? 'Live' : label;
+    lit.append(document.createElement('i'), document.createElement('i'), document.createElement('i'), says);
+    d.append(ring, face, name, st, lit);
+    if (p.member && !p.x) waitSeat(d, face);
     d.setAttribute('aria-label', label);
     if (typeof circleBadges === 'function') circleBadges(d, p);
     setTimeout(paintReplayBadges, 0);
@@ -7168,6 +7180,19 @@ function renderGroup() {
     }
     row.append(d);
   });
+  /* Nobody known yet: an empty seat beside yours. */
+  if (n === 1 && list[0].me) {
+    const d = document.createElement('div'), face = document.createElement('span'), name = document.createElement('span');
+    d.className = 'pp seat';
+    d.dataset.id = 'seat';
+    face.className = 'pp-face';
+    name.className = 'pp-name';
+    name.textContent = 'Waiting';
+    d.append(face, name);
+    waitSeat(d, face);
+    row.append(d);
+  }
+  row.classList.toggle('roll', !!window.girgirNativeVoice);
   circleFold();
   requestAnimationFrame(callFit);
 }

@@ -201,3 +201,32 @@ body.saver .cd-pulse.roll i { animation: none; }
 @media (prefers-reduced-motion: reduce) { .holding .siren [class^="sn-"]:not(.sn-top) { animation: none; } }
 .bf .siren { display: block; width: 44px; height: 44px; color: var(--white); stroke-width: 1.8; } .bf s .siren { width: 20px; height: 20px; color: var(--kc); }
 .bf .siren [class^="sn-"] { stroke: currentColor; }
+
+/* On the people themselves (owner, 28 December): the name of whoever talks becomes a
+   pill with bars that follow the voice (--lv), amber "Live" for you, teal for the others;
+   someone not here yet is a hollow, dashed circle. */
+.pp-live { display: none; }
+#viewLive .pp.talking .pp-live {
+  position: absolute; z-index: 2; top: calc(var(--sz) + 2px); left: 50%; transform: translateX(-50%); box-sizing: border-box; max-width: 66px; height: 19px; padding: 0 8px 0 6px; border-radius: 10px;
+  display: flex; align-items: center; gap: 2px; color: var(--deep); background: var(--mint); font: 700 var(--fs-12)/1 var(--sans); pointer-events: none;
+}
+#viewLive .pp.me.talking .pp-live { background: var(--amber); }
+#viewLive .pp.talking .pp-name { visibility: hidden; }
+.pp-live i { flex: none; width: 3px; height: 13px; border-radius: 2px; background: currentColor; transform: scaleY(min(1, calc(.24 + var(--lv) * var(--k, 1)))); transition: transform .08s linear; }
+.pp-live i:nth-child(1) { --k: 1.1; } .pp-live i:nth-child(2) { --k: 2.2; } .pp-live i:nth-child(3) { --k: 1.5; }
+.pp-live bdi { min-width: 0; margin-inline-start: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.roll .pp.talking .pp-live i { animation: cp-roll .7s ease-in-out infinite alternate; }
+.roll .pp.talking .pp-live i:nth-child(2) { animation-delay: -.35s; }
+#viewLive .pp.wait { opacity: 1; }
+#viewLive .pp.wait .pp-face { color: var(--c, var(--muted)); background: none; box-shadow: none; border: 2px dashed currentColor; box-sizing: border-box; opacity: .8; }
+#viewLive .pp.seat { --c: var(--muted); pointer-events: none; }
+#viewLive .pp.wait .pp-name { color: var(--muted); }
+.pp-dots { display: none; gap: 4px; }
+.pp-dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: pp-dot 1.4s ease-in-out infinite; }
+.pp-dots i:nth-child(2) { animation-delay: .18s; } .pp-dots i:nth-child(3) { animation-delay: .36s; }
+@keyframes pp-dot { 0%, 60%, 100% { transform: none; opacity: .45; } 30% { transform: translateY(-5px); opacity: 1; } }
+/* Alone: the dots take the letter's place, the name under it still says who. */
+#viewLive .people-box:has(.chan-tab[data-is="wait"]) .pp.wait .pp-face { font-size: 0; }
+#viewLive .people-box:has(.chan-tab[data-is="wait"]) .pp-dots, .pp.seat .pp-dots { display: flex; }
+body.saver .pp-dots i, body.saver .roll .pp-live i { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pp-dots i, .roll .pp.talking .pp-live i { animation: none; } }
