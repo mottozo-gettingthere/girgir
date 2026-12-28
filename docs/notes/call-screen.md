@@ -1034,3 +1034,7 @@ no need for people tiles". The six tabs are gone (`src/app/23-stage.js`,
   the voice strength and recording a pad. A new hold action uses it too, never
   a word on or beside its own key. Toasts are at the top on every screen (in a call: under
   the avatar bar). Cards with buttons stay at the bottom, in reach.
+- **SOS is always one hold away (owner, 28 December):** Ping in the simple call window, the
+  siren on the avatar bar in every mode of the full screen (typing, big Pulse, running games
+  and with everyone's avatars open too; `.people-box.open` keeps it on top with its own
+  space). Nothing may hide or cover it while linked, except a card or menu the person opened.

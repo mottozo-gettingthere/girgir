@@ -3276,7 +3276,10 @@ body[data-view="live"]:has(#viewLive) { grid-template-rows: minmax(0, 1fr); }
 #viewLive.clean .people-box { background: none; border: 1px solid color-mix(in srgb, var(--bc1) 34%, transparent); border-radius: 22px; }
 /* Ping everyone: the bell at the end of the band. */
 .band-ping { position: absolute; z-index: 2; right: 8px; top: 50%; width: 46px; height: 46px; margin-top: -27px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--bc1) 22%, var(--deep)); color: var(--bc1); cursor: pointer; touch-action: manipulation; }
-.band-ping[hidden], .people-box.open .band-ping { display: none; }
+.band-ping[hidden] { display: none; }
+/* SOS stays in reach with everyone's avatars open too (owner, 28 December). */
+.people-box.open .band-ping { z-index: 3; }
+#viewLive .people-box.open:has(.band-ping:not([hidden])) .group-row { padding-right: 62px; }
 .band-ping::after { content: ''; position: absolute; inset: -8px; }
 .band-ping:active { transform: scale(.94); }
 .band-ping svg, .pl-ping svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform-origin: 50% 12%; }
