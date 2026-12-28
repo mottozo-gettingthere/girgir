@@ -410,6 +410,7 @@ function voiceTab(me, them, theyTalk) {
   b.classList.toggle('roll', !!who && !!window.girgirNativeVoice);
 }
 function updateRings() {
+  bandSay();
   if (ui.groupRow.hidden) { voiceTab(0, 0, false); return; }
   let meLv = 0, themLv = 0, theyTalk = false;
   const isHub = joinedExtras().length > 0;

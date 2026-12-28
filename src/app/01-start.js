@@ -443,11 +443,6 @@ function paintBand() {
   const h = bandGroup();
   const friend = !!(h && h.kind === 'friend');
   const name = h ? (friend ? (h.peer || h.name || 'Friend') : (h.name || 'Group')) : 'Channel';
-  const count = document.querySelectorAll('#groupRow .pp:not(.pp-more)').length;
-  const g5 = document.querySelector('.brand .g5');
-  const net = g5 && !g5.hidden && g5.textContent.trim() ? ' · ' + g5.textContent.trim().toUpperCase() : '';
-  const sub = linked ? (friend ? '1-ON-1' : (h ? 'GROUP' : 'LINKED') + (count > 1 ? ' · ' + count : '')) + net
-    : String(ui.pill.textContent || '').replace(/^.*·\s*/, '') || 'NOT LINKED';
   const pair = BAND_PAIRS[(h && BAND_OF_COLOR[String(h.color || '').toLowerCase()]) || (friend ? 'amber' : 'teal')];
   box.style.setProperty('--bc1', pair[0]);
   box.style.setProperty('--bc2', pair[1]);
@@ -460,8 +455,34 @@ function paintBand() {
   }
   if (bell) bell.setAttribute('aria-label', friend ? 'Ping ' + name : 'Ping everyone');
   document.getElementById('chanName').textContent = name.toUpperCase();
-  document.getElementById('chanSub').textContent = sub;
-  tab.setAttribute('aria-label', name + ', ' + sub.toLowerCase() + '. Open the channel card');
+  bandName = name;
+  bandFriend = friend;
+  bandSay();
+}
+/* What is going on, beside the channel's name and over the people it is about (owner,
+   28 December: "should be better at top near the avatar space"): waiting, connected,
+   who talks, or your own open microphone. The one line that says it, in every mode;
+   also called from the meter loop, so it only writes a change. */
+var bandName = '', bandFriend = false;
+function bandSay() {
+  const tab = document.getElementById('chanTab');
+  if (!tab || !bandName) return;
+  const g5 = document.querySelector('.brand .g5'), net = g5 && !g5.hidden && g5.textContent.trim();
+  const x = !remoteLive && joinedExtras().find(x => x.live);
+  const who = remoteLive ? peerTalker || peerName || 'Friend' : x ? x.talker || x.name || 'Friend' : '';
+  const word = String(ui.pill.textContent || '').replace(/^.*·\s*/, '').replace(/^[^A-Z]+/, '');
+  let say = word || 'NOT LINKED', is = '';
+  /* An open hands-free microphone is not news while someone else talks. */
+  if (who && (!live || mode === 'open')) { say = bandFriend ? 'TALKING' : clipText(who.toUpperCase(), 12) + ' TALKING'; is = 'them'; }
+  else if (live) { say = 'YOU\u{2019}RE LIVE'; is = 'me'; }
+  else if (ui.pill.dataset.state === 'linked' && anyLinkOpen()) say = 'CONNECTED' + (net ? ' \u{B7} ' + net.toUpperCase() : '');
+  else if (ui.pill.dataset.state === 'linked' || word === 'WAITING' || word === 'ALONE') { say = bandFriend ? 'WAITING' : 'WAITING FOR OTHERS'; is = 'wait'; }
+  const all = bandName + '|' + say;
+  if (tab.dataset.all === all && (tab.dataset.is || '') === is) return;
+  tab.dataset.all = all;
+  tab.dataset.is = is;
+  document.getElementById('chanSub').textContent = say;
+  tab.setAttribute('aria-label', bandName + ', ' + say.toLowerCase() + '. Open the channel card');
 }
 document.addEventListener('click', ev => {
   if (!ev.target.closest || !ev.target.closest('#chanTab')) return;

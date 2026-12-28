@@ -2261,7 +2261,8 @@ body.typing #viewLive .stage { border-bottom: 1px solid var(--line); border-radi
 .st-msg a.st-link { color: #5fe0cf; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 
 /* ----- The clean call screen (Wi-Fi 1.00, 5G 0.47) ----- */
-.clean-deck { flex: none; display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
+/* The room over the bar is for the voice tab behind Talk. */
+.clean-deck { flex: none; display: flex; flex-direction: column; gap: 10px; padding-top: 28px; }
 .clean-deck[hidden] { display: none !important; }
 #viewLive.clean .console, #viewLive.clean .linkline, #viewLive.clean .modes, #viewLive.clean .replay-row,
 #viewLive.clean .stage-tabs, #viewLive.clean #stageTitle, #viewLive.clean #stageWho { display: none !important; }
@@ -2272,9 +2273,6 @@ body:has(#viewLive.clean:not([hidden])) .callbar, body:has(#viewLive.clean:not([
 #viewLive.clean .st-pane { display: none !important; }
 #viewLive.clean .st-pane[data-pane="voice"] { display: block !important; flex: 1 1 0; height: auto !important; min-height: 0; }
 #btnCleanBack svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.cd-info { display: flex; justify-content: space-between; gap: 10px; padding: 0 6px; font: 500 var(--fs-11)/1.2 var(--mono, ui-monospace, monospace); letter-spacing: .12em; text-transform: uppercase; color: #8fb0ad; }
-.cd-info #cdWho { color: var(--mint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cd-seam { height: 2px; background: linear-gradient(90deg, var(--mint), var(--amber)); opacity: .6; }
 
 @keyframes cdDrop { from { transform: translateY(-10px); opacity: 0; } }
 
@@ -2436,14 +2434,22 @@ body.saver #viewLive .band-bg i, body.saver #viewLive .band-bg b { animation: no
 @media (prefers-reduced-motion: reduce) { #viewLive .band-bg i, #viewLive .band-bg b { animation: none; display: none; } }
 #viewLive .chan-tab { display: none; }
 #viewLive .chan-tab {
-  position: absolute; z-index: 3; top: -12px; left: 16px; max-width: calc(100% - 32px); height: 24px; box-sizing: border-box;
-  display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 12px; cursor: pointer;
+  position: absolute; z-index: 3; top: calc(-13px / var(--bk, 1)); left: 14px; max-width: calc(100% - 28px); height: calc(26px / var(--bk, 1)); box-sizing: border-box;
+  display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 99px; cursor: pointer;
   background: var(--bg, #05080a); border: 1px solid color-mix(in srgb, var(--bc1) 47%, transparent); color: var(--bc1);
-  font: 700 var(--fs-11)/1 var(--mono); letter-spacing: 0.14em; white-space: nowrap; overflow: hidden;
+  /* The band shrinks on small phones, its words never do. */
+  font: 700 calc(var(--fs-12) / var(--bk, 1))/1 var(--mono); letter-spacing: 0.08em; white-space: nowrap; overflow: hidden;
 }
 #viewLive .chan-tab .ct-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--bc1); box-shadow: 0 0 8px var(--bc1); animation: bandBeat 1.6s ease-in-out infinite; }
 #viewLive .chan-tab .ct-name { overflow: hidden; text-overflow: ellipsis; }
-#viewLive .chan-tab .ct-sub { opacity: 0.65; flex: none; }
+#viewLive .chan-tab .ct-name { min-width: 2.5em; }
+#viewLive .chan-tab .ct-sub { flex: none; color: var(--fg); letter-spacing: .08em; }
+/* A voice fills it: amber you, the channel's colour someone else. */
+#viewLive .chan-tab:is([data-is="me"], [data-is="them"]) { background: var(--bc1); border-color: var(--bc1); color: var(--deep); }
+#viewLive .chan-tab[data-is="me"] { background: var(--amber); border-color: var(--amber); }
+#viewLive .chan-tab:is([data-is="me"], [data-is="them"]) .ct-sub { color: var(--deep); }
+#viewLive .chan-tab:is([data-is="me"], [data-is="them"]) .ct-dot { background: var(--deep); box-shadow: none; }
+#viewLive .chan-tab[data-is="wait"] .ct-dot { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
 #viewLive .chan-tab .ct-sub:not(:empty)::before { content: '\00b7  '; }
 #viewLive .people-box.band-off .chan-tab { color: #7a8c8a; border-color: #2a3639; }
 #viewLive .people-box.band-off .chan-tab .ct-dot { background: #4a585b; box-shadow: none; animation: none; }
@@ -2510,7 +2516,6 @@ body.saver #viewLive .band-bg i, body.saver #viewLive .band-bg b { animation: no
 #viewLive.clean .chat-head { padding: 2px 0 6px; }
 /* Typing on the calm screen: the bar stays as it is, its info lines go. */
 
-body.typing #viewLive.clean .cd-info, body.typing #viewLive.clean .cd-seam{ display: none !important; }
 
 @media (orientation: portrait), (min-height: 561px), (max-width: 480px) { body.typing #viewLive.clean .clean-deck { padding-top: 4px; gap: 0; } }
 /* Music: instruments and a six-note pad, only on the calm screen. */
@@ -2561,7 +2566,6 @@ body:has(#viewLive:not([hidden])) .toast { top: calc(env(safe-area-inset-top, 0p
    the bottom as on every other mode, without its info lines. */
 #viewLive.clean.morse-on #callKeyer { order: 50; }
 #viewLive.clean.morse-on .clean-deck { order: 51; padding-top: 4px; }
-#viewLive.clean.morse-on .cd-info, #viewLive.clean.morse-on .cd-seam { display: none !important; }
 #viewLive.clean.morse-on .stage { min-height: 58px; }
 @media (max-height: 760px) { #viewLive.clean.morse-on .clean-deck { zoom: .82; } }
 @media (max-height: 620px) { #viewLive.clean.morse-on #callKeyer { zoom: .8; } }
@@ -2570,7 +2574,6 @@ body:has(#viewLive:not([hidden])) .toast { top: calc(env(safe-area-inset-top, 0p
    centre · Settings · TALK bar on the call screen, in every mode and on
    Pulse; the old bar is gone. */
 .callbar, .bar-mini { display: none !important; }
-#viewLive:not(.clean) .cd-info, #viewLive:not(.clean) .cd-seam { display: none; }
 
 /* The open arc: the marks grow into lines, the word above each line's end. */
 
@@ -4406,14 +4409,11 @@ body:has(.pick[data-w="share"]) #cdShare, body:has(.pick[data-w="set"]) #cdSet {
    Morse keeps the bar's size, so the keys are exactly where they are on every
    other screen; the message box, then the key (morseFit), give the room. */
 #viewLive.clean.morse-on .clean-deck { zoom: 1; }
-/* Where the bar is centred beside the screen, the lines above it keep their
-   room too. */
+/* The bar is centred beside the screen. */
 @media (orientation: landscape) and (max-height: 560px), (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) {
   #viewLive.clean .clean-deck, #viewLive.clean.morse-on .clean-deck { padding-top: 0; }
   #viewLive.clean.view.live:not([hidden]) { grid-template-rows: auto minmax(0, 1fr) auto; }
   #viewLive.clean .meters { grid-column: 1; grid-row: 3; }
-  #viewLive.clean.morse-on .cd-info, body.typing #viewLive.clean .cd-info { display: flex !important; visibility: hidden; }
-  #viewLive.clean.morse-on .cd-seam, body.typing #viewLive.clean .cd-seam { display: block !important; visibility: hidden; }
 }
 @media (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) {
   #viewLive.clean .clean-deck { grid-row: 2 / -1; }
@@ -4514,7 +4514,6 @@ body.bar-s .cd-talk .cd-tface { gap: 4px; } body.bar-s .cd-talk #cdTalkText { wi
 @media (orientation: landscape) and (max-width: 480px) {
   body.typing #viewLive.clean.view.live:not([hidden]) { display: flex; flex-direction: column; padding-bottom: calc(12px + var(--kb, 0px)); }
   body.typing #viewLive.clean .people-box { zoom: var(--bk, 1); width: 100%; }
-  body.typing #viewLive.clean .cd-info, body.typing #viewLive.clean .cd-seam { display: none !important; }
   body.typing #viewLive.clean .stage { flex: 1 1 0; min-height: 0; width: 100%; }
   body.typing #viewLive.clean .clean-deck { width: 100%; flex: none; }
 }
@@ -4731,7 +4730,7 @@ body.typing #viewLive:not(.clean) .stage-tabs, body.typing #stageTitle { display
    a tap opens Pulse. */
 .cd-talkwrap { position: relative; flex: none; isolation: isolate; }
 .cd-pulse {
-  position: absolute; z-index: -1; left: 6px; right: 6px; bottom: 50%; height: calc(50% + 38px); padding: 5px 0 0; border: 0; border-radius: 16px 16px 0 0;
+  position: absolute; z-index: -1; left: 6px; right: 6px; bottom: 50%; height: calc(50% + 33px); padding: 4px 0 0; border: 0; border-radius: 16px 16px 0 0;
   display: flex; justify-content: center; align-items: flex-start; gap: 4px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   color: var(--bg); background: var(--mint); box-shadow: 0 0 0 3px var(--bg); transform: translateY(44px); visibility: hidden;
   transition: transform .22s ease-in, visibility 0s .22s, background .2s;
@@ -4739,7 +4738,7 @@ body.typing #viewLive:not(.clean) .stage-tabs, body.typing #stageTitle { display
 .cd-pulse.up { transform: none; visibility: visible; transition: transform .28s cubic-bezier(.3, 1.45, .5, 1), background .2s; }
 .cd-pulse[data-who="me"] { background: var(--amber); }
 .cd-pulse::after { content: ""; position: absolute; inset: -10px -8px 0; }
-.cd-pulse i { width: 4px; height: 28px; border-radius: 2px; background: currentColor; transform: scaleY(.16); transition: transform .07s linear; }
+.cd-pulse i { width: 4px; height: 25px; border-radius: 2px; background: currentColor; transform: scaleY(.16); transition: transform .07s linear; }
 .cd-pulse.roll i { animation: cp-roll .7s ease-in-out infinite alternate; }
 .cd-pulse.roll i:nth-child(even) { animation-delay: -.35s; }
 @keyframes cp-roll { from { transform: scaleY(.3); } to { transform: scaleY(.85); } }
@@ -4747,8 +4746,6 @@ body.typing #viewLive:not(.clean) .stage-tabs, body.typing #stageTitle { display
 .cd-pulse:focus-visible { outline: 3px solid var(--white); }
 /* On Pulse itself the voices are on the screen already. */
 #viewLive:not(.clean):not(.morse-on) .cd-pulse { transform: translateY(44px); visibility: hidden; }
-.cd-info { padding-right: 84px; }
-body.lefty .cd-info { padding: 0 6px 0 84px; }
 body.saver .cd-pulse.roll i { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cd-pulse, .cd-pulse.up { transition: none; } .cd-pulse.roll i { animation: none; } }
 
@@ -4761,7 +4758,6 @@ body.saver .cd-pulse.roll i { animation: none; }
   #viewLive:not(.clean):not(.morse-on) .people-box { grid-column: 1; grid-row: 1; }
   #viewLive:not(.clean):not(.morse-on) .stage { grid-column: 1; grid-row: 2; }
   #viewLive:not(.clean) .clean-deck { grid-column: 2; grid-row: 1 / -1; align-self: center; gap: 8px; padding-top: 0; }
-  #viewLive:not(.clean) .cd-info { display: flex; visibility: hidden; } #viewLive:not(.clean) .cd-seam { display: block; visibility: hidden; }
   #viewLive:not(.clean):not(.morse-on) .console { grid-column: 2; grid-row: 1 / -1; align-self: end; }
 }
 @media (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) {

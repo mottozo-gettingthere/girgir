@@ -5,7 +5,7 @@
    arrow, for every tool (the screen as before); Back, or the chevron in
    Pulse's tabs, comes back. Setting "Start calls with all the tools" skips it.
    Everything here drives the same functions as the full screen. */
-var cleanScreen = false, cleanInfoT = 0;
+var cleanScreen = false;
 function fullCallPref() { return prefGet('girgir-full-call', '0') === '1'; }
 function setClean(on) {
   const view = ui.views.live;
@@ -19,24 +19,11 @@ function setClean(on) {
   /* The call bar stays on every screen, all the tools included (owner). */
   if ($('cleanDeck')) $('cleanDeck').hidden = false;
   holdPickClose();
-  clearInterval(cleanInfoT); cleanInfoT = 0;
-  if (on) {
-    stageShow('voice');
-    cleanInfo();
-    cleanInfoT = setInterval(cleanInfo, 800);
-  }
+  if (on) stageShow('voice');
   paintClean();
   if (typeof paintMode === 'function') paintMode();
   if (typeof glog === 'function') glog('screen', on ? 'clean call screen' : 'all the tools');
   if (typeof callFit === 'function') requestAnimationFrame(callFit);
-}
-function cleanInfo() {
-  if (!cleanScreen) return;
-  /* Straight from who talks: the voice picture stands still off the Call
-     screen, so its own words may be old. */
-  const t = live ? { who: 'You' } : stageTalker();
-  if ($('cdWho')) $('cdWho').textContent = t ? t.who + (live ? ' \u{B7} live' : ' \u{B7} talking') : linkedTold ? 'Quiet' : 'Waiting for someone to join';
-  if ($('cdLink')) $('cdLink').textContent = $('vLink') ? $('vLink').textContent.replace(/\u2014/, '') : '';
 }
 function paintClean() {
   if (!$('cleanDeck')) return;
@@ -49,7 +36,6 @@ function paintClean() {
   const muted = free && !on, say = muted ? 'Tap to unmute' : free ? 'Tap to stop' : live ? 'Talking' : replyTo ? 'Hold to reply' : 'Hold to talk';
   if ($('cdTalkText').textContent !== say) $('cdTalkText').textContent = say;
   talk.classList.toggle('muted', muted);
-  cleanInfo();
   talk.setAttribute('aria-label', muted ? 'Microphone off. Tap to unmute' : free ? 'Your microphone is on. Tap to stop' : 'Talk: hold to talk, or tap to keep the microphone on');
   paintEnd();
 }

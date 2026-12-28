@@ -71,14 +71,22 @@ body.saver #viewLive .band-bg i, body.saver #viewLive .band-bg b { animation: no
 @media (prefers-reduced-motion: reduce) { #viewLive .band-bg i, #viewLive .band-bg b { animation: none; display: none; } }
 #viewLive .chan-tab { display: none; }
 #viewLive .chan-tab {
-  position: absolute; z-index: 3; top: -12px; left: 16px; max-width: calc(100% - 32px); height: 24px; box-sizing: border-box;
-  display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 12px; cursor: pointer;
+  position: absolute; z-index: 3; top: calc(-13px / var(--bk, 1)); left: 14px; max-width: calc(100% - 28px); height: calc(26px / var(--bk, 1)); box-sizing: border-box;
+  display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 99px; cursor: pointer;
   background: var(--bg, #05080a); border: 1px solid color-mix(in srgb, var(--bc1) 47%, transparent); color: var(--bc1);
-  font: 700 var(--fs-11)/1 var(--mono); letter-spacing: 0.14em; white-space: nowrap; overflow: hidden;
+  /* The band shrinks on small phones, its words never do. */
+  font: 700 calc(var(--fs-12) / var(--bk, 1))/1 var(--mono); letter-spacing: 0.08em; white-space: nowrap; overflow: hidden;
 }
 #viewLive .chan-tab .ct-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--bc1); box-shadow: 0 0 8px var(--bc1); animation: bandBeat 1.6s ease-in-out infinite; }
 #viewLive .chan-tab .ct-name { overflow: hidden; text-overflow: ellipsis; }
-#viewLive .chan-tab .ct-sub { opacity: 0.65; flex: none; }
+#viewLive .chan-tab .ct-name { min-width: 2.5em; }
+#viewLive .chan-tab .ct-sub { flex: none; color: var(--fg); letter-spacing: .08em; }
+/* A voice fills it: amber you, the channel's colour someone else. */
+#viewLive .chan-tab:is([data-is="me"], [data-is="them"]) { background: var(--bc1); border-color: var(--bc1); color: var(--deep); }
+#viewLive .chan-tab[data-is="me"] { background: var(--amber); border-color: var(--amber); }
+#viewLive .chan-tab:is([data-is="me"], [data-is="them"]) .ct-sub { color: var(--deep); }
+#viewLive .chan-tab:is([data-is="me"], [data-is="them"]) .ct-dot { background: var(--deep); box-shadow: none; }
+#viewLive .chan-tab[data-is="wait"] .ct-dot { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
 #viewLive .chan-tab .ct-sub:not(:empty)::before { content: '\00b7  '; }
 #viewLive .people-box.band-off .chan-tab { color: #7a8c8a; border-color: #2a3639; }
 #viewLive .people-box.band-off .chan-tab .ct-dot { background: #4a585b; box-shadow: none; animation: none; }
@@ -147,7 +155,6 @@ body.saver #viewLive .band-bg i, body.saver #viewLive .band-bg b { animation: no
 #viewLive.clean .chat-head { padding: 2px 0 6px; }
 /* Typing on the calm screen: the bar stays as it is, its info lines go. */
 
-body.typing #viewLive.clean .cd-info, body.typing #viewLive.clean .cd-seam{ display: none !important; }
 
 @media (orientation: portrait), (min-height: 561px), (max-width: 480px) { body.typing #viewLive.clean .clean-deck { padding-top: 4px; gap: 0; } }
 /* Music: instruments and a six-note pad, only on the calm screen. */
@@ -200,7 +207,6 @@ body:has(#viewLive:not([hidden])) .toast { top: calc(env(safe-area-inset-top, 0p
    the bottom as on every other mode, without its info lines. */
 #viewLive.clean.morse-on #callKeyer { order: 50; }
 #viewLive.clean.morse-on .clean-deck { order: 51; padding-top: 4px; }
-#viewLive.clean.morse-on .cd-info, #viewLive.clean.morse-on .cd-seam { display: none !important; }
 #viewLive.clean.morse-on .stage { min-height: 58px; }
 @media (max-height: 760px) { #viewLive.clean.morse-on .clean-deck { zoom: .82; } }
 @media (max-height: 620px) { #viewLive.clean.morse-on #callKeyer { zoom: .8; } }
@@ -209,7 +215,6 @@ body:has(#viewLive:not([hidden])) .toast { top: calc(env(safe-area-inset-top, 0p
    centre · Settings · TALK bar on the call screen, in every mode and on
    Pulse; the old bar is gone. */
 .callbar, .bar-mini { display: none !important; }
-#viewLive:not(.clean) .cd-info, #viewLive:not(.clean) .cd-seam { display: none; }
 
 /* The open arc: the marks grow into lines, the word above each line's end. */
 

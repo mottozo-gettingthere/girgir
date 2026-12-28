@@ -53,14 +53,11 @@ body:has(.pick[data-w="share"]) #cdShare, body:has(.pick[data-w="set"]) #cdSet {
    Morse keeps the bar's size, so the keys are exactly where they are on every
    other screen; the message box, then the key (morseFit), give the room. */
 #viewLive.clean.morse-on .clean-deck { zoom: 1; }
-/* Where the bar is centred beside the screen, the lines above it keep their
-   room too. */
+/* The bar is centred beside the screen. */
 @media (orientation: landscape) and (max-height: 560px), (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) {
   #viewLive.clean .clean-deck, #viewLive.clean.morse-on .clean-deck { padding-top: 0; }
   #viewLive.clean.view.live:not([hidden]) { grid-template-rows: auto minmax(0, 1fr) auto; }
   #viewLive.clean .meters { grid-column: 1; grid-row: 3; }
-  #viewLive.clean.morse-on .cd-info, body.typing #viewLive.clean .cd-info { display: flex !important; visibility: hidden; }
-  #viewLive.clean.morse-on .cd-seam, body.typing #viewLive.clean .cd-seam { display: block !important; visibility: hidden; }
 }
 @media (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) {
   #viewLive.clean .clean-deck { grid-row: 2 / -1; }
@@ -161,7 +158,6 @@ body.bar-s .cd-talk .cd-tface { gap: 4px; } body.bar-s .cd-talk #cdTalkText { wi
 @media (orientation: landscape) and (max-width: 480px) {
   body.typing #viewLive.clean.view.live:not([hidden]) { display: flex; flex-direction: column; padding-bottom: calc(12px + var(--kb, 0px)); }
   body.typing #viewLive.clean .people-box { zoom: var(--bk, 1); width: 100%; }
-  body.typing #viewLive.clean .cd-info, body.typing #viewLive.clean .cd-seam { display: none !important; }
   body.typing #viewLive.clean .stage { flex: 1 1 0; min-height: 0; width: 100%; }
   body.typing #viewLive.clean .clean-deck { width: 100%; flex: none; }
 }

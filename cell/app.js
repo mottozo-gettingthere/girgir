@@ -358,11 +358,6 @@ function paintBand() {
   const h = bandGroup();
   const friend = !!(h && h.kind === 'friend');
   const name = h ? (friend ? (h.peer || h.name || 'Friend') : (h.name || 'Group')) : 'Channel';
-  const count = document.querySelectorAll('#groupRow .pp:not(.pp-more)').length;
-  const g5 = document.querySelector('.brand .g5');
-  const net = g5 && !g5.hidden && g5.textContent.trim() ? ' · ' + g5.textContent.trim().toUpperCase() : '';
-  const sub = linked ? (friend ? '1-ON-1' : (h ? 'GROUP' : 'LINKED') + (count > 1 ? ' · ' + count : '')) + net
-    : String(ui.pill.textContent || '').replace(/^.*·\s*/, '') || 'NOT LINKED';
   const pair = BAND_PAIRS[(h && BAND_OF_COLOR[String(h.color || '').toLowerCase()]) || (friend ? 'amber' : 'teal')];
   box.style.setProperty('--bc1', pair[0]);
   box.style.setProperty('--bc2', pair[1]);
@@ -375,8 +370,34 @@ function paintBand() {
   }
   if (bell) bell.setAttribute('aria-label', friend ? 'Ping ' + name : 'Ping everyone');
   document.getElementById('chanName').textContent = name.toUpperCase();
-  document.getElementById('chanSub').textContent = sub;
-  tab.setAttribute('aria-label', name + ', ' + sub.toLowerCase() + '. Open the channel card');
+  bandName = name;
+  bandFriend = friend;
+  bandSay();
+}
+/* What is going on, beside the channel's name and over the people it is about (owner,
+   28 December: "should be better at top near the avatar space"): waiting, connected,
+   who talks, or your own open microphone. The one line that says it, in every mode;
+   also called from the meter loop, so it only writes a change. */
+var bandName = '', bandFriend = false;
+function bandSay() {
+  const tab = document.getElementById('chanTab');
+  if (!tab || !bandName) return;
+  const g5 = document.querySelector('.brand .g5'), net = g5 && !g5.hidden && g5.textContent.trim();
+  const x = !remoteLive && joinedExtras().find(x => x.live);
+  const who = remoteLive ? peerTalker || peerName || 'Friend' : x ? x.talker || x.name || 'Friend' : '';
+  const word = String(ui.pill.textContent || '').replace(/^.*·\s*/, '').replace(/^[^A-Z]+/, '');
+  let say = word || 'NOT LINKED', is = '';
+  /* An open hands-free microphone is not news while someone else talks. */
+  if (who && (!live || mode === 'open')) { say = bandFriend ? 'TALKING' : clipText(who.toUpperCase(), 12) + ' TALKING'; is = 'them'; }
+  else if (live) { say = 'YOU\u{2019}RE LIVE'; is = 'me'; }
+  else if (ui.pill.dataset.state === 'linked' && anyLinkOpen()) say = 'CONNECTED' + (net ? ' \u{B7} ' + net.toUpperCase() : '');
+  else if (ui.pill.dataset.state === 'linked' || word === 'WAITING' || word === 'ALONE') { say = bandFriend ? 'WAITING' : 'WAITING FOR OTHERS'; is = 'wait'; }
+  const all = bandName + '|' + say;
+  if (tab.dataset.all === all && (tab.dataset.is || '') === is) return;
+  tab.dataset.all = all;
+  tab.dataset.is = is;
+  document.getElementById('chanSub').textContent = say;
+  tab.setAttribute('aria-label', bandName + ', ' + say.toLowerCase() + '. Open the channel card');
 }
 document.addEventListener('click', ev => {
   if (!ev.target.closest || !ev.target.closest('#chanTab')) return;
@@ -2585,7 +2606,7 @@ document.addEventListener('girgir:channel', ev => {
    arrow, for every tool (the screen as before); Back, or the chevron in
    Pulse's tabs, comes back. Setting "Start calls with all the tools" skips it.
    Everything here drives the same functions as the full screen. */
-var cleanScreen = false, cleanInfoT = 0;
+var cleanScreen = false;
 function fullCallPref() { return prefGet('girgir-full-call', '0') === '1'; }
 function setClean(on) {
   const view = ui.views.live;
@@ -2599,24 +2620,11 @@ function setClean(on) {
   /* The call bar stays on every screen, all the tools included (owner). */
   if ($('cleanDeck')) $('cleanDeck').hidden = false;
   holdPickClose();
-  clearInterval(cleanInfoT); cleanInfoT = 0;
-  if (on) {
-    stageShow('voice');
-    cleanInfo();
-    cleanInfoT = setInterval(cleanInfo, 800);
-  }
+  if (on) stageShow('voice');
   paintClean();
   if (typeof paintMode === 'function') paintMode();
   if (typeof glog === 'function') glog('screen', on ? 'clean call screen' : 'all the tools');
   if (typeof callFit === 'function') requestAnimationFrame(callFit);
-}
-function cleanInfo() {
-  if (!cleanScreen) return;
-  /* Straight from who talks: the voice picture stands still off the Call
-     screen, so its own words may be old. */
-  const t = live ? { who: 'You' } : stageTalker();
-  if ($('cdWho')) $('cdWho').textContent = t ? t.who + (live ? ' \u{B7} live' : ' \u{B7} talking') : linkedTold ? 'Quiet' : 'Waiting for someone to join';
-  if ($('cdLink')) $('cdLink').textContent = $('vLink') ? $('vLink').textContent.replace(/\u2014/, '') : '';
 }
 function paintClean() {
   if (!$('cleanDeck')) return;
@@ -2629,7 +2637,6 @@ function paintClean() {
   const muted = free && !on, say = muted ? 'Tap to unmute' : free ? 'Tap to stop' : live ? 'Talking' : replyTo ? 'Hold to reply' : 'Hold to talk';
   if ($('cdTalkText').textContent !== say) $('cdTalkText').textContent = say;
   talk.classList.toggle('muted', muted);
-  cleanInfo();
   talk.setAttribute('aria-label', muted ? 'Microphone off. Tap to unmute' : free ? 'Your microphone is on. Tap to stop' : 'Talk: hold to talk, or tap to keep the microphone on');
   paintEnd();
 }
@@ -7212,6 +7219,7 @@ function voiceTab(me, them, theyTalk) {
   b.classList.toggle('roll', !!who && !!window.girgirNativeVoice);
 }
 function updateRings() {
+  bandSay();
   if (ui.groupRow.hidden) { voiceTab(0, 0, false); return; }
   let meLv = 0, themLv = 0, theyTalk = false;
   const isHub = joinedExtras().length > 0;
