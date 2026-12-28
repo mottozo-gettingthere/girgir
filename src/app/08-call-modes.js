@@ -228,11 +228,17 @@ function arcOpen(touch) {
   /* The spring in: out of the button, one after another. */
   const inn = els.map((b, i) => barAnim(b, [{ transform: 'translate(' + cx + 'px,' + cy + 'px) scale(.2)', opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: at(place(i)), opacity: 1 }],
     300, { delay: Math.abs(i - (n - 1) / 2) * 22, fill: 'backwards', easing: 'cubic-bezier(.3, 1.45, .5, 1)' }));
+  const cardsBox = { getBoundingClientRect() {
+    const l = els.filter(b => b.style.visibility !== 'hidden').map(b => b.firstChild.getBoundingClientRect()), min = k => Math.min(...l.map(q => q[k])), max = k => Math.max(...l.map(q => q[k]));
+    return { left: min('left'), top: min('top') - 34, right: max('right'), bottom: max('bottom'), height: 1 };
+  } };
   const setHot = i => {
     if (i === hot) return;
     hot = i;
     els.forEach((b, j) => b.classList.toggle('hot', j === i));
     if (i >= 0) buzz(6);
+    /* Under the finger, so its name is said where the hand is not. */
+    if (i >= 0 && g) holdSay(nav, els[i].querySelector('svg') ? els[i].querySelector('svg').outerHTML : '', list[i].name, '', cardsBox); else holdSayOff();
   };
   const turn = v => {
     inn.forEach(a => a && a.cancel());
@@ -243,6 +249,7 @@ function arcOpen(touch) {
   /* Close with a little life; the sheet stays for that moment so the lifting
      finger's click cannot land on what is underneath. */
   const hide = (i = -1) => {
+    holdSayOff();
     if (!wrap.classList.contains('mode-arc')) return;
     wrap.classList.remove('mode-arc');
     wrap.classList.add('out');

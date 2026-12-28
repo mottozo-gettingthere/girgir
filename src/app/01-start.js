@@ -473,6 +473,39 @@ document.addEventListener('click', ev => {
 });
 
 let toastTimer = 0;
+/* What a held key has to say, in big letters and in the half of the screen the
+   hand is not on (owner, 28 December: "make sure all pop ups messages are seen
+   even though the thumb is obstructing the view"). `clear`: a menu that is open,
+   never covered. Only our own faces come in as markup. */
+var holdSayEl = null;
+function holdSay(key, face, text, cls, clear) {
+  if (!key) return;
+  if (!holdSayEl) {
+    holdSayEl = document.createElement('div');
+    holdSayEl.setAttribute('role', 'status');
+    holdSayEl.append(document.createElement('i'), document.createElement('b'));
+    document.body.append(holdSayEl);
+  }
+  const el = holdSayEl, r = key.getBoundingClientRect(), H = innerHeight, W = innerWidth;
+  el.className = 'hold-say ' + (cls || '');
+  if (el.firstChild.dataset.f !== String(face)) { el.firstChild.dataset.f = face; el.firstChild.innerHTML = face; }
+  el.lastChild.textContent = text || '';
+  const w = el.offsetWidth, h = el.offsetHeight, low = r.top + r.height / 2 > H / 2;
+  /* Low key: the upper part. High key: the hand reaches up past the rest, so
+     the far side (for one in the middle, the side the hand does not come from). */
+  const kx = r.left + r.width / 2, right = Math.abs(kx - W / 2) > W * 0.15 ? kx > W / 2 : !document.body.classList.contains('lefty');
+  let y = (low ? 0.27 : 0.45) * H - h / 2, x = low ? W / 2 - w / 2 : right ? 12 : W - w - 12;
+  const c = clear && clear.getBoundingClientRect();
+  if (c && c.height && y < c.bottom + 10 && y + h > c.top - 10) {
+    y = low ? c.top - h - 14 : c.bottom + 14;
+    /* No room over or under it (a phone on its side): beside it. */
+    if (y < 8 || y + h > H - 8) { y = Math.max(8, Math.min(H - h - 8, c.top)); x = c.left > W - c.right ? c.left - w - 14 : c.right + 14; }
+  }
+  el.style.left = Math.round(Math.max(8, Math.min(W - w - 8, x))) + 'px';
+  el.style.top = Math.round(Math.max(8, Math.min(H - h - 8, y))) + 'px';
+}
+function holdSayOff() { if (holdSayEl) holdSayEl.remove(); holdSayEl = null; }
+
 function toast(msg, ms = 2600) {
   ui.toast.textContent = msg;
   ui.toast.hidden = false;

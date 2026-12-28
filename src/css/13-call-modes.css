@@ -176,7 +176,7 @@ body.typing #viewLive.clean .cd-info, body.typing #viewLive.clean .cd-seam{ disp
   box-shadow: 0 10px 30px rgba(255, 95, 162, .35);
 }
 #viewLive.clean .gm-buzz.done { filter: saturate(.4); }
-body:has(#viewLive.clean:not([hidden])) .toast { top: calc(env(safe-area-inset-top, 0px) + 122px); bottom: auto; }
+body:has(#viewLive:not([hidden])) .toast { top: calc(env(safe-area-inset-top, 0px) + 122px); bottom: auto; }
 
 /*#cell*/
 /* The last call's row on the start screen (owner, 2 December). */

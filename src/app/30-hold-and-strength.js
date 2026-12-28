@@ -10,6 +10,7 @@ function holdPickClose() {
   const mix = holdPanel.classList.contains('lp-mixcard'), after = holdPanel.closed;
   holdPanel.remove();
   holdPanel = null;
+  holdSayOff();
   if (after) after();
   if (mix) loopPaint();
   return true;
@@ -78,7 +79,10 @@ function holdPick(btn, opts) {
       c.classList.toggle('hot', inside);
       if (inside) best = c;
     });
-    if (best !== hot) { hot = best; if (hot) buzz(5); }
+    if (best !== hot) {
+      hot = best;
+      if (hot) { buzz(5); holdSay(btn, hot.querySelector('i').innerHTML, hot.querySelector('b').textContent, '', holdPanel); } else holdSayOff();
+    }
   };
   btn.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
@@ -108,10 +112,11 @@ function holdPick(btn, opts) {
       over(e);
       const id = hot && hot.dataset.id;
       if (id) { holdPickClose(); opts.pick(id); }
+      holdSayOff();
       /* Let go without a choice: the strip stays for a tap. */
     } else if (!opened) opts.tap(open);
   });
-  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(timer); btn.classList.remove('hold-charging'); });
+  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(timer); btn.classList.remove('hold-charging'); holdSayOff(); });
   btn.addEventListener('contextmenu', e => e.preventDefault());
   /* A keyboard or screen reader "click" has no pointer: the tap. */
   btn.addEventListener('click', e => { if (e.detail === 0) opts.tap(open); });
@@ -273,10 +278,12 @@ function makeVoiceRing() {
     if (!dragging || !pop) return;
     const w = pop.querySelector('input').getBoundingClientRect().width - 24;
     setK(k0 + (e.clientX - sx) / Math.max(1, w));
+    holdSay(hit, voiceInfo(voice).face, voiceStrengthWord(voiceAmt(voice)), '', pop);
   });
   const end = () => {
     if (!dragging) return;
     dragging = false;
+    holdSayOff();
     commit();
     armClose();
   };

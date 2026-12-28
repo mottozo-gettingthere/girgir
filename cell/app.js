@@ -388,6 +388,39 @@ document.addEventListener('click', ev => {
 });
 
 let toastTimer = 0;
+/* What a held key has to say, in big letters and in the half of the screen the
+   hand is not on (owner, 28 December: "make sure all pop ups messages are seen
+   even though the thumb is obstructing the view"). `clear`: a menu that is open,
+   never covered. Only our own faces come in as markup. */
+var holdSayEl = null;
+function holdSay(key, face, text, cls, clear) {
+  if (!key) return;
+  if (!holdSayEl) {
+    holdSayEl = document.createElement('div');
+    holdSayEl.setAttribute('role', 'status');
+    holdSayEl.append(document.createElement('i'), document.createElement('b'));
+    document.body.append(holdSayEl);
+  }
+  const el = holdSayEl, r = key.getBoundingClientRect(), H = innerHeight, W = innerWidth;
+  el.className = 'hold-say ' + (cls || '');
+  if (el.firstChild.dataset.f !== String(face)) { el.firstChild.dataset.f = face; el.firstChild.innerHTML = face; }
+  el.lastChild.textContent = text || '';
+  const w = el.offsetWidth, h = el.offsetHeight, low = r.top + r.height / 2 > H / 2;
+  /* Low key: the upper part. High key: the hand reaches up past the rest, so
+     the far side (for one in the middle, the side the hand does not come from). */
+  const kx = r.left + r.width / 2, right = Math.abs(kx - W / 2) > W * 0.15 ? kx > W / 2 : !document.body.classList.contains('lefty');
+  let y = (low ? 0.27 : 0.45) * H - h / 2, x = low ? W / 2 - w / 2 : right ? 12 : W - w - 12;
+  const c = clear && clear.getBoundingClientRect();
+  if (c && c.height && y < c.bottom + 10 && y + h > c.top - 10) {
+    y = low ? c.top - h - 14 : c.bottom + 14;
+    /* No room over or under it (a phone on its side): beside it. */
+    if (y < 8 || y + h > H - 8) { y = Math.max(8, Math.min(H - h - 8, c.top)); x = c.left > W - c.right ? c.left - w - 14 : c.right + 14; }
+  }
+  el.style.left = Math.round(Math.max(8, Math.min(W - w - 8, x))) + 'px';
+  el.style.top = Math.round(Math.max(8, Math.min(H - h - 8, y))) + 'px';
+}
+function holdSayOff() { if (holdSayEl) holdSayEl.remove(); holdSayEl = null; }
+
 function toast(msg, ms = 2600) {
   ui.toast.textContent = msg;
   ui.toast.hidden = false;
@@ -3139,11 +3172,17 @@ function arcOpen(touch) {
   /* The spring in: out of the button, one after another. */
   const inn = els.map((b, i) => barAnim(b, [{ transform: 'translate(' + cx + 'px,' + cy + 'px) scale(.2)', opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: at(place(i)), opacity: 1 }],
     300, { delay: Math.abs(i - (n - 1) / 2) * 22, fill: 'backwards', easing: 'cubic-bezier(.3, 1.45, .5, 1)' }));
+  const cardsBox = { getBoundingClientRect() {
+    const l = els.filter(b => b.style.visibility !== 'hidden').map(b => b.firstChild.getBoundingClientRect()), min = k => Math.min(...l.map(q => q[k])), max = k => Math.max(...l.map(q => q[k]));
+    return { left: min('left'), top: min('top') - 34, right: max('right'), bottom: max('bottom'), height: 1 };
+  } };
   const setHot = i => {
     if (i === hot) return;
     hot = i;
     els.forEach((b, j) => b.classList.toggle('hot', j === i));
     if (i >= 0) buzz(6);
+    /* Under the finger, so its name is said where the hand is not. */
+    if (i >= 0 && g) holdSay(nav, els[i].querySelector('svg') ? els[i].querySelector('svg').outerHTML : '', list[i].name, '', cardsBox); else holdSayOff();
   };
   const turn = v => {
     inn.forEach(a => a && a.cancel());
@@ -3154,6 +3193,7 @@ function arcOpen(touch) {
   /* Close with a little life; the sheet stays for that moment so the lifting
      finger's click cannot land on what is underneath. */
   const hide = (i = -1) => {
+    holdSayOff();
     if (!wrap.classList.contains('mode-arc')) return;
     wrap.classList.remove('mode-arc');
     wrap.classList.add('out');
@@ -3562,7 +3602,7 @@ function pickBind(btn, which) {
     if (t === hot) return;
     if (hot) hot.classList.remove('hot');
     hot = t;
-    if (t) { t.classList.add('hot'); buzz(6); }
+    if (t) { t.classList.add('hot'); buzz(6); holdSay(btn, t.querySelector('span').textContent, t.querySelector('b').textContent, '', t.closest('.pk-card')); } else holdSayOff();
   };
   btn.style.touchAction = 'none';
   btn.setAttribute('aria-haspopup', 'dialog');
@@ -5290,32 +5330,37 @@ function sendPing(level) {
    urgent, red SOS. A bell stays where a tap is all there is (Contacts). */
 const SIREN = '<path class="sn-top" d="M7 17v-4a5 5 0 0 1 10 0v4"/><path d="M5 17h14v3.5H5z"/><path class="sn-1" d="M5.8 7.7 4 5.9"/><path class="sn-2" d="M12 5V2.5"/><path class="sn-3" d="M18.2 7.7 20 5.9"/>';
 const sirenSvg = '<svg class="siren" viewBox="0 0 24 24" aria-hidden="true">' + SIREN + '</svg>';
-/* Held: a word beside the key, where the thumb does not cover it, says what went and
-   counts down to the SOS, so nobody sends one by mistake. */
-var pingTipEl = null, pingTipT = [];
-function pingTip(b, word, cls) {
-  const r = b.getBoundingClientRect();
-  if (!r.width) return;
-  if (!pingTipEl) { pingTipEl = document.createElement('div'); pingTipEl.setAttribute('role', 'status'); document.body.append(pingTipEl); }
-  pingTipEl.className = 'ping-tip ' + cls;
-  pingTipEl.textContent = word;
-  const w = pingTipEl.offsetWidth, h = pingTipEl.offsetHeight, up = r.top > h + 40;
-  pingTipEl.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
-  pingTipEl.style.top = (up ? r.top - h - 16 : r.bottom + 16) + 'px';
-}
+/* Held: what went, and the count down to the SOS, said where no thumb is (holdSay),
+   so nobody sends one by mistake. */
+var pingTipT = [];
 function pingTipOff(ms) {
   pingTipT.forEach(clearTimeout);
-  pingTipT = [setTimeout(() => { if (pingTipEl) pingTipEl.remove(); pingTipEl = null; }, ms)];
+  pingTipT = ms ? [setTimeout(holdSayOff, ms)] : [];
+  if (!ms) holdSayOff();
 }
 function pingHoldOn(b) {
   pingTipT.forEach(clearTimeout);
-  if (pingTipEl) { pingTipEl.remove(); pingTipEl = null; }
+  holdSayOff();
   if (!anyLinkOpen()) return;
-  pingTipT = [setTimeout(() => pingTip(b, 'Urgent', 'urgent'), 560)].concat([3, 2, 1].map(n => setTimeout(() => { buzz(8); pingTip(b, 'SOS in ' + n, 'soon'); }, ALARM_HOLD_MS - n * 1000)));
+  pingTipT = [setTimeout(() => holdSay(b, sirenSvg, 'Urgent ping', 'urgent'), 560)].concat([10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(n => setTimeout(() => { buzz(n === 10 ? [0, 60, 60, 60] : 8); holdSay(b, n, 'Sure? Hold for SOS', 'soon'); }, ALARM_HOLD_MS - n * 1000)));
+}
+/* Let go after the "Sure?" (or ten quick taps): asked once, so someone who cannot
+   hold for 15 seconds still can send it, and nobody does by mistake. */
+function pingAskSos(b, send) {
+  if (!anyLinkOpen()) return;
+  /* A moment later, or the finger lifting would answer it. */
+  setTimeout(async () => {
+    const ask = timedCard('Send an SOS?', 'It rings loudly on every phone in the call.', [{ label: 'No', value: false }, { label: 'Yes, send SOS', value: true, primary: true }], 10000, false);
+    /* Still tapping fast: those taps must not answer it either. */
+    const w = document.querySelector('.timed-sheet');
+    if (w) { w.style.pointerEvents = 'none'; setTimeout(() => { w.style.pointerEvents = ''; }, 700); }
+    const yes = await ask;
+    if (yes && send(2)) pingSos(b);
+  }, 250);
 }
 function pingSos(b) {
   if (!anyLinkOpen()) return;
-  pingTip(b, 'SOS sent', 'sos');
+  holdSay(b, sirenSvg, 'SOS sent', 'sos');
   pingTipOff(1600);
   b.classList.add('sos');
   setTimeout(() => b.classList.remove('sos'), 1600);
@@ -5327,7 +5372,7 @@ function bellSwing(b) {
   b.classList.add('rang');
 }
 /* A ping key with all three strengths, as on the old Ping pad: a tap, held for
-   half a second an urgent one, held five seconds the alarm; a ring fills round
+   half a second an urgent one, held fifteen seconds the SOS (from five on it asks "Sure?"); a ring fills round
    it meanwhile. send(level) answers whether it went. */
 function pingBind(b, send) {
   let id = null, t1 = 0, t2 = 0, sent = false, at = 0;
@@ -5349,8 +5394,10 @@ function pingBind(b, send) {
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, e => {
     if (id == null || e.pointerId !== id) return;
     id = null;
+    const held = Date.now() - at;
     at = Date.now();
     off();
+    if (held >= SOS_ASK_MS && held < ALARM_HOLD_MS) pingAskSos(b, send);
     if (!b.classList.contains('sos')) pingTipOff(sent ? 500 : 0);
     const r = b.getBoundingClientRect();
     if (t === 'pointerup' && !sent && e.clientX > r.left - 20 && e.clientX < r.right + 20 && e.clientY > r.top - 20 && e.clientY < r.bottom + 20) go(0);
@@ -5387,7 +5434,7 @@ function tourList() {
   return [
     ['#groupRow', 'People', 'Double-tap someone\u2019s circle to see their card: their mood, status and bio, and their last message. Tap your own circle to set yours.'],
     ['#talkBtn', 'Hold to talk', 'Hold the big button while you speak, and let go when you are done. They hear a short beep when you finish.'],
-    ['#pingBtn', 'Ping \u{1F6A8}', 'Tap to get their attention. Hold for an urgent ping. Keep holding 5 seconds, or tap 10 times, for SOS: the loudest, to everyone in the call.'],
+    ['#pingBtn', 'Ping \u{1F6A8}', 'Tap to get their attention. Hold for an urgent ping. Keep holding for SOS: it asks if you are sure, then goes at 15 seconds, the loudest, to everyone in the call.'],
     ['#btnBandPing', 'Ping \u{1F6A8}', 'Tap to get everyone\u2019s attention. Hold for urgent, keep holding for SOS: the loudest, to everyone in the call.'],
     ['#cdTalk', 'Talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
     ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Pulse, Call, Games, Music or Morse.'],
@@ -9050,7 +9097,7 @@ ui.hangup.onclick = hangUp;
 const CALL_HELP = [
   ['\u{1F5E3}\uFE0F', 'Talk', 'PTT: hold the big button while you speak. Hands-free: always on; tap it to mute.'],
   ['\u{1F610}', 'Voice', 'Tap: the next voice. Hold and slide: pick one. Press the ring round it and slide sideways: how strong. \u21BA: back to normal.'],
-  ['\u{1F6A8}', 'Ping', 'Tap it to get everyone\u2019s attention. Hold it for an urgent one, keep holding for SOS: the loudest, to everyone in the call. For one person, hold their circle and slide to the bell.'],
+  ['\u{1F6A8}', 'Ping', 'Tap it to get everyone\u2019s attention. Hold it for an urgent one, keep holding for SOS: from 5 seconds it asks if you are sure, at 15 it goes, the loudest, to everyone in the call. For one person, hold their circle and slide to the bell.'],
   ['\u{1F198}', 'After an SOS', 'It asks what happened, and you can add photos, your location and your last meal. Blood type, age and the rest: fill them in once in Settings \u203a You \u203a SOS details.'],
   ['\u{1F4EF}', 'Sound', 'Tap: everyone hears it. Hold: pick another, or one you recorded in Music, Mine.'],
   ['\u270B', 'Reaction', 'Tap: it grows out of your picture on every phone. Hold: pick another.'],
@@ -13082,12 +13129,13 @@ ui.talk.addEventListener('pointerdown', e => {
 });
 
 /* Ping has three strengths: a tap, a half-second hold for the urgent triple,
-   and the alarm - which needs either five seconds of holding or ten quick
+   and SOS - which needs either 15 seconds of holding, or a yes after five of them or ten quick
    jabs, so it cannot be set off by accident. */
-const ALARM_HOLD_MS = 5000;
+const ALARM_HOLD_MS = 15000, SOS_ASK_MS = 5000;   // owner, 28 December: 15 s, asking from 5
 const ALARM_TAPS = 10;
 const ALARM_TAP_WINDOW = 5000;
 
+var pingDownAt = 0;
 function countRapidTap() {
   const now = Date.now();
   pingTaps = pingTaps.filter(t => now - t < ALARM_TAP_WINDOW);
@@ -13134,6 +13182,7 @@ ui.ping.addEventListener('pointerdown', e => {
     if (sendPing(2)) pingSos(ui.ping);
   }, ALARM_HOLD_MS);
   ui.ping.classList.add('arming');
+  pingDownAt = Date.now();
 });
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => {
   ui.ping.addEventListener(type, e => {
@@ -13145,8 +13194,11 @@ ui.ping.addEventListener('pointerdown', e => {
     clearTimeout(alarmTimer);
     ui.ping.classList.remove('arming');
     if (!ui.ping.classList.contains('sos')) pingTipOff(urgentArmed ? 500 : 0);
+    const held = pingDownAt ? Date.now() - pingDownAt : 0;
+    pingDownAt = 0;
+    if (held >= SOS_ASK_MS && held < ALARM_HOLD_MS) pingAskSos(ui.ping, sendPing);
     if (type === 'pointerup' && !urgentArmed) {
-      if (countRapidTap()) { if (sendPing(2)) pingSos(ui.ping); }
+      if (countRapidTap()) pingAskSos(ui.ping, sendPing);
       else sendPing(0);
     }
     urgentArmed = false;
@@ -15416,6 +15468,7 @@ async function mineRecDown(e) {
     if (!mineRec || !musMic) return;
     mineRec.secs = ctx.currentTime - mineRec.at;
     mineRec.lvl = musMic.lvl;
+    holdSay(btn, '\u{1F399}\uFE0F', 'Recording ' + mineRec.secs.toFixed(1) + ' s', 'sos');
     if (mineRec.secs >= MUS_MAX_S) { mineRecStop(); return; }
     mineSheetPaint();
   }, 100);
@@ -15431,6 +15484,7 @@ function mineRecStop() {
   const r = mineRec;
   if (!r) return;
   mineRec = null;
+  holdSayOff();
   clearInterval(r.tick);
   musCapStop();
   musHush(false);
@@ -15998,6 +16052,7 @@ function holdPickClose() {
   const mix = holdPanel.classList.contains('lp-mixcard'), after = holdPanel.closed;
   holdPanel.remove();
   holdPanel = null;
+  holdSayOff();
   if (after) after();
   if (mix) loopPaint();
   return true;
@@ -16066,7 +16121,10 @@ function holdPick(btn, opts) {
       c.classList.toggle('hot', inside);
       if (inside) best = c;
     });
-    if (best !== hot) { hot = best; if (hot) buzz(5); }
+    if (best !== hot) {
+      hot = best;
+      if (hot) { buzz(5); holdSay(btn, hot.querySelector('i').innerHTML, hot.querySelector('b').textContent, '', holdPanel); } else holdSayOff();
+    }
   };
   btn.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
@@ -16096,10 +16154,11 @@ function holdPick(btn, opts) {
       over(e);
       const id = hot && hot.dataset.id;
       if (id) { holdPickClose(); opts.pick(id); }
+      holdSayOff();
       /* Let go without a choice: the strip stays for a tap. */
     } else if (!opened) opts.tap(open);
   });
-  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(timer); btn.classList.remove('hold-charging'); });
+  btn.addEventListener('pointercancel', () => { down = false; clearTimeout(timer); btn.classList.remove('hold-charging'); holdSayOff(); });
   btn.addEventListener('contextmenu', e => e.preventDefault());
   /* A keyboard or screen reader "click" has no pointer: the tap. */
   btn.addEventListener('click', e => { if (e.detail === 0) opts.tap(open); });
@@ -16261,10 +16320,12 @@ function makeVoiceRing() {
     if (!dragging || !pop) return;
     const w = pop.querySelector('input').getBoundingClientRect().width - 24;
     setK(k0 + (e.clientX - sx) / Math.max(1, w));
+    holdSay(hit, voiceInfo(voice).face, voiceStrengthWord(voiceAmt(voice)), '', pop);
   });
   const end = () => {
     if (!dragging) return;
     dragging = false;
+    holdSayOff();
     commit();
     armClose();
   };

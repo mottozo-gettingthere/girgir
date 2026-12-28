@@ -512,7 +512,7 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
   mask: radial-gradient(farthest-side, transparent calc(100% - 5px), var(--black) calc(100% - 4px));
   opacity: 0; transition: opacity .15s ease;
 }
-.ping-wrap.holding::before { opacity: 1; animation: ping-hold 5s linear forwards; }
+.ping-wrap.holding::before { opacity: 1; animation: ping-hold 15s linear forwards; }
 .ping-wrap.holding.urgent::before { --ring: var(--tx); }
 @keyframes ping-hold { from { --ping-p: 0; } to { --ping-p: 1; } }
 

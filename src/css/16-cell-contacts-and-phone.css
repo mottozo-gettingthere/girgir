@@ -151,7 +151,7 @@ body.saver #phMore b { animation: none; }
   background: conic-gradient(var(--ring, var(--mint)) calc(var(--ping-p) * 1turn), #ffffff14 0);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), var(--black) calc(100% - 4px)); mask: radial-gradient(farthest-side, transparent calc(100% - 5px), var(--black) calc(100% - 4px));
 }
-#phPing.holding i::before { opacity: 1; animation: ping-hold 5s linear forwards; }
+#phPing.holding i::before { opacity: 1; animation: ping-hold 15s linear forwards; }
 #phPing.urgent { --ring: var(--amber); }
 #phPing.urgent i { background: var(--amber); }
 @media (max-width: 340px) { .ph-keys { grid-template-columns: repeat(3, 80px); } .ph-main { gap: 14px; } .pl-acts { gap: 2px; } }

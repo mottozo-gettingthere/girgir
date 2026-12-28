@@ -603,12 +603,13 @@ ui.talk.addEventListener('pointerdown', e => {
 });
 
 /* Ping has three strengths: a tap, a half-second hold for the urgent triple,
-   and the alarm - which needs either five seconds of holding or ten quick
+   and SOS - which needs either 15 seconds of holding, or a yes after five of them or ten quick
    jabs, so it cannot be set off by accident. */
-const ALARM_HOLD_MS = 5000;
+const ALARM_HOLD_MS = 15000, SOS_ASK_MS = 5000;   // owner, 28 December: 15 s, asking from 5
 const ALARM_TAPS = 10;
 const ALARM_TAP_WINDOW = 5000;
 
+var pingDownAt = 0;
 function countRapidTap() {
   const now = Date.now();
   pingTaps = pingTaps.filter(t => now - t < ALARM_TAP_WINDOW);
@@ -655,6 +656,7 @@ ui.ping.addEventListener('pointerdown', e => {
     if (sendPing(2)) pingSos(ui.ping);
   }, ALARM_HOLD_MS);
   ui.ping.classList.add('arming');
+  pingDownAt = Date.now();
 });
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => {
   ui.ping.addEventListener(type, e => {
@@ -666,8 +668,11 @@ ui.ping.addEventListener('pointerdown', e => {
     clearTimeout(alarmTimer);
     ui.ping.classList.remove('arming');
     if (!ui.ping.classList.contains('sos')) pingTipOff(urgentArmed ? 500 : 0);
+    const held = pingDownAt ? Date.now() - pingDownAt : 0;
+    pingDownAt = 0;
+    if (held >= SOS_ASK_MS && held < ALARM_HOLD_MS) pingAskSos(ui.ping, sendPing);
     if (type === 'pointerup' && !urgentArmed) {
-      if (countRapidTap()) { if (sendPing(2)) pingSos(ui.ping); }
+      if (countRapidTap()) pingAskSos(ui.ping, sendPing);
       else sendPing(0);
     }
     urgentArmed = false;

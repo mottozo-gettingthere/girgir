@@ -920,32 +920,37 @@ function sendPing(level) {
    urgent, red SOS. A bell stays where a tap is all there is (Contacts). */
 const SIREN = '<path class="sn-top" d="M7 17v-4a5 5 0 0 1 10 0v4"/><path d="M5 17h14v3.5H5z"/><path class="sn-1" d="M5.8 7.7 4 5.9"/><path class="sn-2" d="M12 5V2.5"/><path class="sn-3" d="M18.2 7.7 20 5.9"/>';
 const sirenSvg = '<svg class="siren" viewBox="0 0 24 24" aria-hidden="true">' + SIREN + '</svg>';
-/* Held: a word beside the key, where the thumb does not cover it, says what went and
-   counts down to the SOS, so nobody sends one by mistake. */
-var pingTipEl = null, pingTipT = [];
-function pingTip(b, word, cls) {
-  const r = b.getBoundingClientRect();
-  if (!r.width) return;
-  if (!pingTipEl) { pingTipEl = document.createElement('div'); pingTipEl.setAttribute('role', 'status'); document.body.append(pingTipEl); }
-  pingTipEl.className = 'ping-tip ' + cls;
-  pingTipEl.textContent = word;
-  const w = pingTipEl.offsetWidth, h = pingTipEl.offsetHeight, up = r.top > h + 40;
-  pingTipEl.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
-  pingTipEl.style.top = (up ? r.top - h - 16 : r.bottom + 16) + 'px';
-}
+/* Held: what went, and the count down to the SOS, said where no thumb is (holdSay),
+   so nobody sends one by mistake. */
+var pingTipT = [];
 function pingTipOff(ms) {
   pingTipT.forEach(clearTimeout);
-  pingTipT = [setTimeout(() => { if (pingTipEl) pingTipEl.remove(); pingTipEl = null; }, ms)];
+  pingTipT = ms ? [setTimeout(holdSayOff, ms)] : [];
+  if (!ms) holdSayOff();
 }
 function pingHoldOn(b) {
   pingTipT.forEach(clearTimeout);
-  if (pingTipEl) { pingTipEl.remove(); pingTipEl = null; }
+  holdSayOff();
   if (!anyLinkOpen()) return;
-  pingTipT = [setTimeout(() => pingTip(b, 'Urgent', 'urgent'), 560)].concat([3, 2, 1].map(n => setTimeout(() => { buzz(8); pingTip(b, 'SOS in ' + n, 'soon'); }, ALARM_HOLD_MS - n * 1000)));
+  pingTipT = [setTimeout(() => holdSay(b, sirenSvg, 'Urgent ping', 'urgent'), 560)].concat([10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(n => setTimeout(() => { buzz(n === 10 ? [0, 60, 60, 60] : 8); holdSay(b, n, 'Sure? Hold for SOS', 'soon'); }, ALARM_HOLD_MS - n * 1000)));
+}
+/* Let go after the "Sure?" (or ten quick taps): asked once, so someone who cannot
+   hold for 15 seconds still can send it, and nobody does by mistake. */
+function pingAskSos(b, send) {
+  if (!anyLinkOpen()) return;
+  /* A moment later, or the finger lifting would answer it. */
+  setTimeout(async () => {
+    const ask = timedCard('Send an SOS?', 'It rings loudly on every phone in the call.', [{ label: 'No', value: false }, { label: 'Yes, send SOS', value: true, primary: true }], 10000, false);
+    /* Still tapping fast: those taps must not answer it either. */
+    const w = document.querySelector('.timed-sheet');
+    if (w) { w.style.pointerEvents = 'none'; setTimeout(() => { w.style.pointerEvents = ''; }, 700); }
+    const yes = await ask;
+    if (yes && send(2)) pingSos(b);
+  }, 250);
 }
 function pingSos(b) {
   if (!anyLinkOpen()) return;
-  pingTip(b, 'SOS sent', 'sos');
+  holdSay(b, sirenSvg, 'SOS sent', 'sos');
   pingTipOff(1600);
   b.classList.add('sos');
   setTimeout(() => b.classList.remove('sos'), 1600);
@@ -957,7 +962,7 @@ function bellSwing(b) {
   b.classList.add('rang');
 }
 /* A ping key with all three strengths, as on the old Ping pad: a tap, held for
-   half a second an urgent one, held five seconds the alarm; a ring fills round
+   half a second an urgent one, held fifteen seconds the SOS (from five on it asks "Sure?"); a ring fills round
    it meanwhile. send(level) answers whether it went. */
 function pingBind(b, send) {
   let id = null, t1 = 0, t2 = 0, sent = false, at = 0;
@@ -979,8 +984,10 @@ function pingBind(b, send) {
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, e => {
     if (id == null || e.pointerId !== id) return;
     id = null;
+    const held = Date.now() - at;
     at = Date.now();
     off();
+    if (held >= SOS_ASK_MS && held < ALARM_HOLD_MS) pingAskSos(b, send);
     if (!b.classList.contains('sos')) pingTipOff(sent ? 500 : 0);
     const r = b.getBoundingClientRect();
     if (t === 'pointerup' && !sent && e.clientX > r.left - 20 && e.clientX < r.right + 20 && e.clientY > r.top - 20 && e.clientY < r.bottom + 20) go(0);

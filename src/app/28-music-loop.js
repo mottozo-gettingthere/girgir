@@ -1770,6 +1770,7 @@ async function mineRecDown(e) {
     if (!mineRec || !musMic) return;
     mineRec.secs = ctx.currentTime - mineRec.at;
     mineRec.lvl = musMic.lvl;
+    holdSay(btn, '\u{1F399}\uFE0F', 'Recording ' + mineRec.secs.toFixed(1) + ' s', 'sos');
     if (mineRec.secs >= MUS_MAX_S) { mineRecStop(); return; }
     mineSheetPaint();
   }, 100);
@@ -1785,6 +1786,7 @@ function mineRecStop() {
   const r = mineRec;
   if (!r) return;
   mineRec = null;
+  holdSayOff();
   clearInterval(r.tick);
   musCapStop();
   musHush(false);

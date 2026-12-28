@@ -354,7 +354,7 @@ function pickBind(btn, which) {
     if (t === hot) return;
     if (hot) hot.classList.remove('hot');
     hot = t;
-    if (t) { t.classList.add('hot'); buzz(6); }
+    if (t) { t.classList.add('hot'); buzz(6); holdSay(btn, t.querySelector('span').textContent, t.querySelector('b').textContent, '', t.closest('.pk-card')); } else holdSayOff();
   };
   btn.style.touchAction = 'none';
   btn.setAttribute('aria-haspopup', 'dialog');

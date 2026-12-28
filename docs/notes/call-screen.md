@@ -1020,3 +1020,16 @@ no need for people tiles". The six tabs are gone (`src/app/23-stage.js`,
   through `sendMedia` (made 1600 px, tagged `sos`). A late linker gets it (`sosShare`).
   Health details are never logged or stored on the other phones; the sender's SOS ends
   with the call. GirGir does not contact emergency services.
+- **SOS takes 15 seconds (owner, 28 December: "prompt how sure about the sos are you? make
+  it 15 second hold"):** `ALARM_HOLD_MS` 15000, `SOS_ASK_MS` 5000. From 5 s it counts
+  "Sure? Hold for SOS" 10 ... 1. Let go in between, or ten quick taps on the Ping
+  key, opens "Send an SOS?" (No / Yes, send SOS; nothing in 10 s = no): the short way for
+  someone who cannot hold that long. Older lines here saying 5 seconds are out of date.
+- **Nothing to read under the thumb (owner, 28 December: "all pop ups messages are seen
+  even though the thumb is obstructing the view on the same button"):** `holdSay(key, face,
+  text, cls, clear)` in `01-start.js`: one big card in the upper part for a low key, on the
+  far side for a high one, never over the open menu (`clear`). Used by Ping (urgent, count, SOS sent), every
+  hold-and-slide picker (`holdPick`), the middle button's cards, Share and Settings tiles,
+  the voice strength and recording a pad. A new hold action uses it too, never
+  a word on or beside its own key. Toasts are at the top on every screen (in a call: under
+  the avatar bar). Cards with buttons stay at the bottom, in reach.
