@@ -167,7 +167,7 @@
     ludo: { name: 'Ludo', full: 'Ludo', icon: '\u{1F3B2}', c: '#ff6b6b', min: 2, max: 4, bots: true,
       how: [['\u{1F3B2}', 'Roll. A 6 brings a piece out and rolls again'], ['\u{1F4A5}', 'Land on others to send them back'], ['\u2B50', 'Stars are safe. All home first wins']] },
     carioca: { name: 'Carioca', full: 'Carioca', icon: '\u{1F0CF}', c: '#4fd08a', min: 2, max: 4, bots: true,
-      how: [['\u{1F447}', 'Take a card, then drop one'], ['\u{1F0CF}', 'Trio: 3 of a number. Run: 4 in a row, same suit'], ['\u{1F3C1}', 'Lay down, then add your other cards to any group. First with no cards wins the round']] }
+      how: [['\u{1F447}', 'Take a card, then drop one. Drag to move your cards'], ['\u{1F0CF}', 'Trio: 3 of a number. Run: 4 in a row, same suit'], ['\u{1F3C1}', 'Lay down, then add your other cards to any group. First with no cards wins the round']] }
   };
 
   const CSS = `
@@ -265,6 +265,7 @@ body.typing .tg-hush { display: none; }
 .tg-c.j { background: linear-gradient(160deg, #ffe9a8, #ffb35a); color: #7a2b00; }
 .tg-c.back { background: repeating-linear-gradient(45deg, #2a5fb0 0 5px, #3c74c8 5px 10px); box-shadow: 0 0 0 1px #0004, inset 0 0 0 3px #fffdf6, 3px 3px 0 #1c3f75; }
 .tg-bar { padding-left: 4px; }
+@container games (max-width: 340px) { .tg-fan i { width: 13px; height: 19px; border-radius: 3px; } .tg-fan i + i { margin-left: -6px; } .tg-fan em { margin-left: 6px; } }
 @container games (max-width: 340px) { .tg-bar { gap: 5px; padding-left: 0; } .tg-bar .tg-b.tg-b { padding: 0 6px; font-size: var(--fs-13); min-height: 44px; } .tg-top .tg-face { width: 28px; height: 28px; } .tg-top > b { font-size: var(--fs-13); } }
 .tg-c.lit { outline: 3px solid var(--sun); outline-offset: 2px; animation: tgFit2 .7s ease-in-out infinite alternate; }
 @keyframes tgFit2 { to { outline-offset: 4px; } }
@@ -275,6 +276,24 @@ body.typing .tg-hush { display: none; }
 .tg-hand .tg-c.sel { transform: translateY(-9px); box-shadow: 0 0 0 3px var(--mint), 0 6px 12px #000a; z-index: 3; }
 .tg-hand .tg-c.new::after { content: ""; position: absolute; top: 3px; right: 3px; width: 22%; aspect-ratio: 1; border-radius: 50%; background: var(--mint); }
 .tg-hand.one { display: flex; gap: 0; }
+.tg-hand .tg-c, .tg-bar .tg-c { touch-action: none; -webkit-touch-callout: none; }
+.tg-c.held { position: absolute; z-index: 20; pointer-events: none; box-shadow: 0 0 0 1px #0004, 0 14px 26px #000b; }
+.tg-hand .tg-c.lifted { opacity: 0; }
+.tg-bar .tg-c.lifted:not(.back) { opacity: .25; }
+.tg-hand { border-radius: 14px; }
+.tg-hand.over, .tg-table.open { box-shadow: 0 0 0 3px color-mix(in srgb, var(--sun) 55%, transparent); }
+.tg-table.over { box-shadow: 0 0 0 4px var(--sun); }
+.tg-meld.over { background: #fff6; animation: none; box-shadow: 0 0 0 5px var(--sun); }
+.tg-bar .tg-c.over { transform: scale(1.14); }
+.tg-opp { flex: none; display: flex; align-items: center; }
+.tg-opp .tg-face { z-index: 1; }
+.tg-opps { flex: none; display: flex; justify-content: space-around; gap: 6px; }
+/* Held like a hand of cards, tucked behind their circle. */
+.tg-fan { display: flex; align-items: center; margin-left: -7px; min-width: 16px; }
+.tg-fan i { flex: none; width: 16px; height: 23px; box-sizing: border-box; border: 1.5px solid #fffdf6; border-radius: 4px; background: repeating-linear-gradient(45deg, #2a5fb0 0 3px, #3c74c8 3px 6px); box-shadow: -1px 0 2px #0007; }
+.tg-fan i + i { margin-left: -7px; }
+.tg-fan i:nth-of-type(1) { transform: rotate(-10deg); } .tg-fan i:nth-of-type(2) { transform: rotate(-3deg); } .tg-fan i:nth-of-type(3) { transform: rotate(3deg); } .tg-fan i:nth-of-type(4) { transform: rotate(9deg) translateY(1px); } .tg-fan i:nth-of-type(5) { transform: rotate(15deg) translateY(3px); }
+.tg-fan em { margin-left: 8px; font: 800 var(--fs-14)/1 var(--sans); font-variant-numeric: tabular-nums; }
 .tg-bar { flex: none; display: flex; align-items: center; gap: 12px; }
 .tg-bar .tg-b { padding: 0 12px; white-space: nowrap; }
 .tg-bar .grow { flex: 1 1 auto; }
@@ -293,6 +312,10 @@ body.typing .tg-hush { display: none; }
      show, state, pref, set, confetti. */
   function create(ctx) {
     let S = null, host = false, T = 0, beat = 0, heard = 0, lost = false, no = '', endAt = 0, tickT = 0;
+    /* Carioca's hand: `arr` once arranged by hand; `putAt` where a card being
+       taken was dropped; `gone` a card just played, hidden until the host says
+       so; `drag` the card under the finger, `owed` a redraw that waits for it. */
+    let arr = false, putAt = -1, gone = null, drag = null, owed = false, quiet = 0;
     let sel = -1, order = [], byS = false, fresh = -1, own = false, seenEv = -1, anim = 0;
     let guess = null; /* what I am typing: { n: the word's number, t: letters, sent } */
     let secret = null; /* the host's own side: deck, hands, word */
@@ -559,6 +582,8 @@ body.typing .tg-hush { display: none; }
     function stop(quiet) {
       clearTimeout(T); clearInterval(beat); clearInterval(tickT); beat = 0;
       S = null; host = false; secret = null; endAt = 0; lost = false; sel = -1; order = []; fresh = -1; own = false; seenEv = -1; seen.clear();
+      if (drag) drag.off();
+      arr = false; putAt = -1; gone = null;
       if (!quiet) { const b = ctx.box(), r = b && b.querySelector('.tg'); if (r) r.remove(); }
     }
     function leave() {
@@ -592,7 +617,8 @@ body.typing .tg-hush { display: none; }
         if (my && (e.e === 'turn' || e.e === 'drop' || e.e === 'pick' || e.e === 'start')) ctx.feel([18, 60, 18]);
         if (S.g === 'carioca' && S.h && S.h[ctx.id]) {
           const h = S.h[ctx.id];
-          if (e.e === 'deal') { order = []; sel = -1; fresh = -1; }
+          if (e.e === 'deal') { if (drag) drag.off(); order = []; sel = -1; fresh = -1; arr = false; putAt = -1; gone = null; }
+          if (gone && !h.includes(gone.c)) gone = null;
           if (e.e === 'draw' && e.s === me) fresh = h.find(c => !order.includes(c));
           else if (e.e === 'drop' && e.s === me) fresh = -1;
           if (!h.includes(sel)) sel = -1;
@@ -644,6 +670,8 @@ body.typing .tg-hush { display: none; }
     function draw() {
       const box = ctx.box();
       if (!box || !S) return;
+      /* A card is under a finger: the picture waits for it to be let go. */
+      if (drag) { if (drag.r.isConnected && S.g === 'carioca' && S.ph === 'play' && S.st !== 'sum' && !lost) { owed = true; return; } drag.off(); }
       box.dataset.ph = 'tg';
       box.style.setProperty('--gc', G().c);
       let r = box.querySelector(':scope > .tg');
@@ -779,10 +807,71 @@ body.typing .tg-hush { display: none; }
       if (fn) k.setAttribute('aria-label', j ? 'Joker' : RANK[cRank(c)] + ' of ' + ['spades', 'hearts', 'clubs', 'diamonds'][cSuit(c)]);
       return k;
     }
+    /* The others: their cards face down, five at most, then the count too. */
+    function opp(i) {
+      const n = S.cnt[i], o = el('span', 'tg-opp'), fan = el('span', 'tg-fan');
+      for (let k = 0; k < Math.min(5, n); k++) fan.append(el('i'));
+      if (n > 5) fan.append(el('em', '', n));
+      o.append(face(i, null, S.turn === i && S.st !== 'sum'), fan);
+      o.setAttribute('role', 'img');
+      o.setAttribute('aria-label', nm(i) + ', ' + n + (n === 1 ? ' card' : ' cards'));
+      return o;
+    }
+    /* Drag a card (owner, 28 December). `o`: c the card, from hand / pack / pile,
+       can() may it move now, start() lights the places, at(x, y, mid) says
+       where it is, end(where) plays it. A tap stays a tap. */
+    function lift(k, r, o) {
+      k.addEventListener('pointerdown', e => {
+        if (drag || e.button || !e.isPrimary) return;
+        const x0 = e.clientX, y0 = e.clientY, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let me = null, g = null, a = null, to = null;
+        const move = ev => {
+          if (ev.pointerId !== e.pointerId) return;
+          const dx = ev.clientX - x0, dy = ev.clientY - y0;
+          if (!me) {
+            if (Math.hypot(dx, dy) < 7) return;
+            if (drag || !k.isConnected || !o.can()) return off();
+            const R = r.getBoundingClientRect();
+            a = k.getBoundingClientRect();
+            g = k.cloneNode(true);
+            g.className = k.className.replace(/ (sel|lit|new|fits)\b/g, '') + ' held';
+            g.setAttribute('aria-hidden', 'true');
+            g.style.marginLeft = 0; g.style.left = a.left - R.left + 'px'; g.style.top = a.top - R.top + 'px';
+            r.append(g);
+            k.classList.add('lifted');
+            me = drag = { r, off };
+            ctx.feel(8);
+            o.start(a);
+          }
+          ev.preventDefault();
+          g.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.12) rotate(' + Math.max(-7, Math.min(7, dx / 14)) + 'deg)';
+          to = o.at(ev.clientX, ev.clientY, { x: a.left + a.width / 2 + dx, y: a.top + a.height / 2 + dy });
+        };
+        const up = ev => {
+          if (ev.pointerId !== e.pointerId) return;
+          if (!me) return off();
+          stopEars(); quiet = Date.now() + 80;
+          const t = ev.type === 'pointerup' ? to : null, b = (t && t.el ? t.el : k).getBoundingClientRect();
+          if (!t) o.at(-1e4, -1e4, { x: -1e4, y: -1e4 });
+          const home = t && t.el ? b : k.getBoundingClientRect();
+          g.style.transition = calm ? 'none' : 'transform .13s ease-out';
+          g.style.transform = 'translate(' + (home.left + home.width / 2 - a.left - a.width / 2) + 'px,' + (home.top + home.height / 2 - a.top - a.height / 2) + 'px)';
+          setTimeout(() => { if (drag !== me) return; off(); if (t) o.end(t); draw(); }, calm ? 0 : 130);
+        };
+        const stopEars = () => { removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); };
+        const off = () => { stopEars(); if (g) g.remove(); k.classList.remove('lifted'); if (me && drag === me) { drag = null; owed = false; } };
+        addEventListener('pointermove', move, { capture: true, passive: false });
+        addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
+      });
+    }
     function carioca(r) {
-      const me = mine(), hand = (S.h && S.h[ctx.id]) || [], my = S.turn === me, down = S.down[me];
+      r.addEventListener('click', e => { if (Date.now() < quiet) { e.stopPropagation(); e.preventDefault(); } }, true);
+      const me = mine(), hand = ((S.h && S.h[ctx.id]) || []).filter(c => !gone || c !== gone.c), my = S.turn === me, down = S.down[me];
       const title = (r.clientWidth > 340 ? 'Round ' : '') + (S.r + 1) + '/' + S.opt.r + ' \u00b7 ' + (down && S.st !== 'sum' ? hand.length + (hand.length === 1 ? ' card to go' : ' cards to go') : cName(S.r));
-      r.append(top(title, S.seats.map((s, i) => (i === me ? null : face(i, S.cnt[i], S.turn === i && S.st !== 'sum'))).filter(Boolean)));
+      const others = S.seats.map((s, i) => (i === me ? null : opp(i))).filter(Boolean), head = top(title, others);
+      r.append(head);
+      /* No room beside the title: a row of their own. */
+      if (head.firstChild.scrollWidth > head.firstChild.clientWidth) { const w = el('div', 'tg-opps'); w.append(...others); r.append(w); }
       if (S.st === 'sum') {
         const m = el('div', 'tg-mid'), l = el('div', 'tg-list');
         S.seats.map((s, i) => i).sort((a, b) => S.seats[a].p - S.seats[b].p).forEach(i => { const d = el('div', i === S.won ? 'w' : ''); d.append(face(i), el('span', '', nm(i)), el('em', '', (S.got[i] ? '+' + S.got[i] : '0') + '  =  ' + S.seats[i].p)); l.append(d); });
@@ -795,11 +884,12 @@ body.typing .tg-hush { display: none; }
       order = order.filter(c => hand.includes(c)).concat(hand.filter(c => !order.includes(c)));
       const key = c => (cJoker(c) ? 999 : byS ? cSuit(c) * 20 + cRank(c) : cRank(c) * 10 + cSuit(c));
       const keep = fresh >= 0 && order.includes(fresh) ? fresh : -1;
-      order.sort((a, b) => (a === keep) - (b === keep) || key(a) - key(b));
+      if (keep >= 0 && putAt >= 0) { order = order.filter(c => c !== keep); order.splice(putAt, 0, keep); arr = true; putAt = -1; }
+      if (!arr) order.sort((a, b) => (a === keep) - (b === keep) || key(a) - key(b));
       const table = el('div', 'tg-table' + (S.melds.length ? '' : ' say'));
       const plan = my && S.st === 'play' && !down ? cSolve(hand, S.r) : null, canAdd = my && S.st === 'play' && down === 2;
       const fits = c => S.melds.some(m => cFits(m, c)), some = canAdd && hand.some(fits);
-      const say = !my ? turnSay() : S.st === 'draw' ? 'Take a card: the pack or the last one dropped' : plan ? 'You have ' + cName(S.r) + '!' : sel >= 0 ? (canAdd && fits(sel) ? 'Now tap the glowing group' : canAdd ? 'It fits no group. Drop it' : 'Drop it to end your turn') : some ? 'Tap a glowing card, then a glowing group' : canAdd ? 'Nothing fits. Tap a card to drop' : down === 1 && S.st === 'play' ? 'Drop a card. Next turn you can add to any group' : 'Tap the card you don\u2019t need';
+      const say = !my ? turnSay() : S.st === 'draw' ? 'Take a card: the pack or the last one dropped' : plan ? 'You have ' + cName(S.r) + '!' : sel >= 0 ? (canAdd && fits(sel) ? 'Now tap the glowing group' : canAdd ? 'It fits no group. Drop it' : 'Drop it to end your turn') : some ? 'Drag a glowing card to its group' : canAdd ? 'Nothing fits. Drag a card to the pile' : down === 1 && S.st === 'play' ? 'Drop a card. Next turn you can add to any group' : 'Drag the card you don\u2019t need to the pile';
       if (!S.melds.length) table.append(el('p', '', say));
       const W = r.clientWidth, H = r.clientHeight || 400, sm = Math.max(24, Math.min(40, W / 15));
       S.melds.forEach((m, k) => {
@@ -820,8 +910,8 @@ body.typing .tg-hush { display: none; }
       if (my && S.st === 'draw') pile.classList.add('lit');
       pile.style.setProperty('--cw', pw + 'px');
       const drop = () => { if (!my || S.st !== 'play' || sel < 0) return; const c = sel; sel = -1; ctx.feel(14); act({ a: 'drop', c }); };
-      const sort = el('button', 'tg-b', byS ? '\u2660\u2665' : '123', () => { byS = !byS; fresh = -1; ctx.feel(6); draw(); });
-      sort.setAttribute('aria-label', byS ? 'Sorted by suit. Sort by number' : 'Sorted by number. Sort by suit');
+      const sort = el('button', 'tg-b', arr ? 'Sort' : byS ? '\u2660\u2665' : '123', () => { if (arr) arr = false; else byS = !byS; fresh = -1; ctx.feel(6); draw(); });
+      sort.setAttribute('aria-label', arr ? 'Arranged by you. Sort them' : byS ? 'Sorted by suit. Sort by number' : 'Sorted by number. Sort by suit');
       const main = plan ? el('button', 'tg-b go grow', (r.clientWidth > 340 ? '\u{1F447} ' : '') + 'Lay down', () => { sel = -1; ctx.feel([20, 40, 20]); act({ a: 'down' }); }) : el('button', 'tg-b grow' + (my && S.st === 'play' && sel >= 0 ? ' go' : ''), S.melds.length && (!my || S.st === 'draw') ? (my ? 'Take a card' : turnSay()) : 'Drop', drop);
       if (!plan) main.disabled = !(my && S.st === 'play' && sel >= 0);
       bar.append(dk, pile, sort, main);
@@ -841,6 +931,74 @@ body.typing .tg-hush { display: none; }
         hd.append(k);
       });
       r.append(table, bar, hd);
+      /* ---- dragging ---- */
+      const cards = [...hd.children], place = list => {
+        const old = cards.map(k => k.getBoundingClientRect());
+        list.forEach((c, i) => { const k = cards[order.indexOf(c)]; k.style.order = i; if (one) k.style.marginLeft = i ? step - cw + 'px' : 0; });
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        cards.forEach((k, i) => { const b = k.getBoundingClientRect(), x = old[i].left - b.left, y = old[i].top - b.top; if (x || y) k.animate([{ transform: 'translate(' + x + 'px,' + y + 'px)' }, { transform: 'none' }], { duration: 150, easing: 'ease-out' }); });
+      };
+      const inside = (n, x, y, by) => { const b = n.getBoundingClientRect(); return x > b.left - by && x < b.right + by && y > b.top - by && y < b.bottom + by; };
+      const mark = n => { r.querySelectorAll('.over').forEach(x => x !== n && x.classList.remove('over')); if (n && !n.classList.contains('over')) { n.classList.add('over'); ctx.feel(6); } };
+      const near = (slots, p) => { let i = 0, d = 1e9; slots.forEach((q, k) => { const v = Math.hypot(q.x - p.x, (q.y - p.y) * 1.4); if (v < d) { d = v; i = k; } }); return i; };
+      const mid = k => { const b = k.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; };
+      const play = () => S.turn === me && S.st === 'play';
+      /* The host has the last word; until it speaks the card stays off the hand. */
+      const sent = (c, a) => { const x = gone = { c }; setTimeout(() => { if (gone === x) { gone = null; draw(); } }, 1500); ctx.feel(14); act(a); };
+      cards.forEach((k, i0) => {
+        const c = order[i0], rest = order.filter(x => x !== c);
+        let slots = [], at = i0, top0 = 0, groups = [];
+        const go = i => { if (i === at) return; at = i; const l = rest.slice(); l.splice(i, 0, c); place(l); ctx.feel(4); };
+        lift(k, r, {
+          can: () => true,
+          start: b => {
+            sel = -1; cards.forEach(x => x.classList.remove('sel'));
+            slots = cards.map(mid); top0 = hd.getBoundingClientRect().top - b.height * 0.3;
+            groups = canAdd ? [...table.querySelectorAll('.tg-meld')].map((n, m) => ({ n, m })).filter(x => cFits(S.melds[x.m], c)) : [];
+            r.querySelectorAll('.fit').forEach(x => x.classList.remove('fit'));
+            groups.forEach(x => x.n.classList.add('fit'));
+            if (my && S.st === 'play') { pile.classList.add('lit'); if (plan) table.classList.add('open'); }
+          },
+          at: (x, y, p) => {
+            if (play()) {
+              if (inside(pile, x, y, 14) || inside(main, x, y, 0) && !plan) { go(i0); mark(pile); return { a: 'drop', el: pile }; }
+              if (inside(table, x, y, 4)) {
+                go(i0);
+                if (plan) { mark(table); return { a: 'down', el: table }; }
+                const to = groups.length && groups.map(q => ({ q, d: Math.hypot(mid(q.n).x - x, mid(q.n).y - y) })).sort((a, b) => a.d - b.d)[0].q;
+                mark(to ? to.n : null);
+                return to ? { a: 'add', m: to.m, el: to.n } : null;
+              }
+            }
+            mark(null);
+            if (p.y < top0) { go(i0); return null; }
+            go(near(slots, p));
+            return { a: 'put', el: k };
+          },
+          end: t => {
+            if (t.a === 'put') { if (at !== i0) { const h = order.filter(x => x !== c); h.splice(at, 0, c); order = h; arr = true; if (fresh === c) fresh = -1; } return; }
+            if (!play()) return;
+            if (t.a === 'down') { ctx.feel([20, 40, 20]); act({ a: 'down' }); } else sent(c, t.a === 'add' ? { a: 'add', c, m: t.m } : { a: 'drop', c });
+          }
+        });
+      });
+      [[dk, 0], [pile, 1]].forEach(([k, p]) => {
+        if (p && tc == null) return;
+        const can = () => S.turn === me && S.st === 'draw';
+        let slots = [];
+        lift(k, r, {
+          can,
+          start: () => { slots = cards.map(mid); },
+          at: (x, y, q) => {
+            const on = inside(hd, x, y, 12);
+            mark(on ? hd : null);
+            if (!on) return null;
+            const i = near(slots, q);
+            return { i: slots.length ? i + (q.x > slots[i].x ? 1 : 0) : 0, el: cards[i] || hd };
+          },
+          end: t => { if (!can()) return; putAt = t.i; setTimeout(() => { putAt = -1; }, 1500); ctx.feel(12); act({ a: 'draw', p }); }
+        });
+      });
       /* No room on a very small screen: the groups come first. */
       const g = table.querySelector('.tg-goal'), full = () => table.scrollHeight > table.clientHeight + 1;
       if (g && full()) { g.lastChild.remove(); g.firstChild.textContent = say; if (full()) g.remove(); }

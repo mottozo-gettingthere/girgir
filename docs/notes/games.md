@@ -65,4 +65,15 @@ its own date: where two disagree, the newer date wins, and the code beats both.
     table drops the lines, never the groups. Measured with two computers, round
     1: about 13 more turns each after both are down; about 6 if new trios and
     runs could be laid down then too (asked the owner; not built).
+  - **Carioca by drag (owner, 28 December: "manual drag for cards, and manual
+    arrange").** `lift(k, r, o)` drags any card (a copy follows the finger, a
+    tap stays a tap): in the hand = your own order (`arr`, any time, also when
+    it is not your turn; the sort key says Sort and undoes it), to the pile =
+    drop, to a group it fits = add, to the table when the round's cards are
+    there = lay down, from the pack or pile into the hand = take, landing
+    where let go (`putAt`). While a card is held `draw()` waits (`drag`,
+    `owed`); a played card stays hidden until the host answers (`gone`, 1.5 s).
+  - The others' cards show face down behind their circle (`opp`, `.tg-fan`),
+    five at most, with the count beside them only past five. No room beside
+    the title: a row of their own (`.tg-opps`).
   - Keys: `girgir-game`, `girgir-tables`, `girgir-words-seen` (kept by `/`).
