@@ -333,22 +333,20 @@ function renderGroup() {
     face.textContent = initialOf(p.name, p.me ? 'Y' : list.length === 2 ? 'T' : String(i + 1));
     const name = document.createElement('span');
     name.className = 'pp-name';
-    /* The name sits in its own direction, so an Arabic name reads right to
-       left without pulling "(me)" round with it. */
-    if (p.name) {
-      const b = document.createElement('bdi');
-      b.textContent = p.name;
-      name.append(b);
-      if (p.me) name.append(' (me)');
-    } else name.textContent = label;
+    /* In its own font and direction, sized to fit; yours is always the first circle. */
+    const nf = nameFontOf(p), said = p.name || (p.me ? 'You' : label);
+    nameInto(name, said, nf);
     const st = document.createElement('span');
     st.className = 'pp-st';
     /* While they talk, their name turns into a pill with bars that follow the voice
        (owner, 28 December: "inside avatar's box ... as texts or live shapes"). */
-    const lit = document.createElement('span'), says = document.createElement('bdi');
+    const lit = document.createElement('span'), says = document.createElement('span');
     lit.className = 'pp-live';
     lit.setAttribute('aria-hidden', 'true');
-    says.textContent = p.me ? 'Live' : label;
+    says.className = 'nl';
+    /* A long name takes the bars' place; the ring still shows the voice. */
+    if (p.me) nameInto(says, 'Live', 'clean', 36);
+    else if (nameInto(says, said, nf, 36).cut) { nameInto(says, said, nf, 60, 0.9); lit.classList.add('nobars'); }
     lit.append(document.createElement('i'), document.createElement('i'), document.createElement('i'), says);
     d.append(ring, face, name, st, lit);
     if (p.member && !p.x) waitSeat(d, face);
@@ -381,7 +379,7 @@ function renderGroup() {
     d.dataset.id = 'seat';
     face.className = 'pp-face';
     name.className = 'pp-name';
-    name.textContent = 'Waiting';
+    nameInto(name, 'Waiting', 'clean');
     d.append(face, name);
     waitSeat(d, face);
     row.append(d);
@@ -540,7 +538,7 @@ function circleFold() {
   face.textContent = circlesOpen ? '\u25B4' : '+' + (all.length - room);
   const name = document.createElement('span');
   name.className = 'pm-name';
-  name.textContent = circlesOpen ? 'Less' : 'All ' + all.length;
+  nameInto(name, circlesOpen ? 'Less' : 'All ' + all.length, 'clean');
   more.append(face, name);
   more.setAttribute('aria-expanded', String(circlesOpen));
   more.setAttribute('aria-label', circlesOpen ? 'Show fewer people' : 'Show all ' + all.length + ' people');

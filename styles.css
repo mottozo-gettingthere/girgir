@@ -2609,7 +2609,7 @@ body:not([data-view="setup"]) .bar .bars { display: none; }
 }
 #viewLive .group-row[data-size] .pp, #viewLive .group-row.as-list .pp,
 #viewLive.morse-on .group-row[data-size] .pp, #viewLive.morse-on .group-row.as-list .pp {
-  --sz: 46px; width: 62px; flex: none; flex-direction: column; gap: 4px; padding: 0; background: none;
+  --sz: 48px; width: 62px; flex: none; flex-direction: column; gap: 4px; padding: 0; background: none;
 }
 #viewLive .group-row .pp:first-child, #viewLive.morse-on .group-row .pp:first-child { margin-left: auto; margin-right: 0; }
 #viewLive .group-row .pp:last-child, #viewLive.morse-on .group-row .pp:last-child { margin-right: auto; }
@@ -3024,7 +3024,7 @@ body.typing #viewLive .stage { border-bottom: 1px solid var(--line); border-radi
   padding: 0; background: none; border: 0; cursor: pointer; color: var(--rx);
 }
 .pm-face {
-  width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
   border: 1.5px dashed rgba(79, 182, 163, 0.6); background: var(--deep);
   font: 700 var(--fs-15)/1 var(--mono); transition: box-shadow .2s ease;
 }
@@ -3280,8 +3280,6 @@ body[data-view="live"]:has(#viewLive) { grid-template-rows: minmax(0, 1fr); }
   display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; touch-action: manipulation;
   background: color-mix(in srgb, var(--bc1) 16%, var(--deep)); color: var(--bc1); transition: background .2s ease;
 }
-.band-ping b { font: 600 var(--fs-12)/1.25 var(--sans); }
-#viewLive .pm-name { font: var(--fs-12)/1.25 var(--sans); }
 .band-ping[hidden] { display: none; }
 /* SOS stays in reach with everyone's avatars open too (owner, 28 December). */
 .people-box.open .band-ping { z-index: 3; bottom: auto; height: 92px; box-sizing: border-box; padding-top: 10px; border-bottom: 1px solid color-mix(in srgb, var(--bc1) 30%, transparent); border-radius: 0 13px 0 14px; }
@@ -5278,7 +5276,6 @@ body.saver .cd-pulse.roll i { animation: none; }
 #viewLive .pp.talking .pp-name { visibility: hidden; }
 .pp-live i { flex: none; width: 3px; height: 13px; border-radius: 2px; background: currentColor; transform: scaleY(min(1, calc(.24 + var(--lv) * var(--k, 1)))); transition: transform .08s linear; }
 .pp-live i:nth-child(1) { --k: 1.1; } .pp-live i:nth-child(2) { --k: 2.2; } .pp-live i:nth-child(3) { --k: 1.5; }
-.pp-live bdi { min-width: 0; margin-inline-start: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
 .roll .pp.talking .pp-live i { animation: cp-roll .7s ease-in-out infinite alternate; }
 .roll .pp.talking .pp-live i:nth-child(2) { animation-delay: -.35s; }
 #viewLive .pp.wait { opacity: 1; }
@@ -5373,3 +5370,118 @@ body:has(.sos-sheet:not([hidden])) #sosBar { visibility: hidden; }
 @keyframes sc-tick { from { transform: scale(1.25); } }
 /* Less motion: a red frame and the number; nothing travels. */
 @media (prefers-reduced-motion: reduce) { .sos-close:not(.sent) u { display: none; } .sos-close:not(.sent) { box-shadow: inset 0 0 0 16px #c9251c; } .sc-mid i { animation: none; } }
+/* The fonts people can pick for their name on their circle (owner, 28 December): all SIL
+   Open Font License (vendor/OFL-names.txt), each with Arabic letters to match. Kept on the
+   phone; loaded only when someone uses one. The list is NAME_FONTS in 25-people.js. */
+@font-face {
+  font-family: 'Name slim';
+  src: url('vendor/name-slim.woff2') format('woff2');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2018-201D, U+2026;
+}
+@font-face {
+  font-family: 'Name round';
+  src: url('vendor/name-round.woff2') format('woff2');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2018-201D, U+2026;
+}
+@font-face {
+  font-family: 'Name round';
+  src: url('vendor/name-round-ar.woff2') format('woff2');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'Name hand';
+  src: url('vendor/name-hand.woff2') format('woff2');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2018-201D, U+2026;
+}
+@font-face {
+  font-family: 'Name hand';
+  src: url('vendor/name-hand-ar.woff2') format('woff2');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'Name comic';
+  src: url('vendor/name-comic.woff2') format('woff2');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2018-201D, U+2026;
+}
+@font-face {
+  font-family: 'Name comic';
+  src: url('vendor/name-comic-ar.woff2') format('woff2');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'Name tech';
+  src: url('vendor/name-tech.woff2') format('woff2');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2018-201D, U+2026;
+}
+@font-face {
+  font-family: 'Name tech';
+  src: url('vendor/name-tech-ar.woff2') format('woff2');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'Name pixel';
+  src: url('vendor/name-pixel.woff2') format('woff2');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2018-201D, U+2026;
+}
+@font-face {
+  font-family: 'Name pixel';
+  src: url('vendor/name-pixel-ar.woff2') format('woff2');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'Name book';
+  src: url('vendor/name-book.woff2') format('woff2');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2018-201D, U+2026;
+}
+@font-face {
+  font-family: 'Name book';
+  src: url('vendor/name-book-ar.woff2') format('woff2');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+
+/* Names on the circles: each its own font, measured to fit (nameFit), all on one line right
+   under the circles, whatever the font (a fixed strut sets the line, .nt only draws on it). */
+#viewLive .pp-name, #viewLive.morse-on .pp-name, #viewLive .pm-name, .band-ping b, .pp-live .nl, .nf-name {
+  display: block; flex: none; max-width: none; height: 16px; margin: 0; overflow: visible; font: 400 12px/16px 'Plex Mono', monospace; letter-spacing: 0; white-space: nowrap;
+}
+#viewLive .pp-name, #viewLive.morse-on .pp-name, #viewLive .pm-name { margin-top: -4px; }
+#viewLive .pp:not(.me, .wait) .pp-name { color: color-mix(in srgb, var(--fg) 84%, transparent); }
+.nt { font: 600 13px/0 var(--sans); white-space: pre; }
+#viewLive .band-ping { padding-top: 20px; gap: 0; }
+#viewLive .people-box.open .band-ping { padding-top: 11px; }
+#viewLive .band-ping b { margin-top: 1px; }
+#viewLive .pp.talking .pp-live { top: var(--sz); height: 18px; max-width: 68px; border-radius: 9px; }
+.pp-live .nl { margin-inline-start: 3px; height: 18px; line-height: 17px; }
+#viewLive .pp.talking .pp-live.nobars { padding: 0 4px; } .pp-live.nobars i { display: none; } .pp-live.nobars .nl { margin: 0; }
+/* Badges stay on the circle's lower edge, never down on the name. */
+#viewLive .pp-fx, #viewLive.morse-on .pp-fx { top: calc(var(--sz) - 23px); }
+#viewLive .pp-warn { position: absolute; z-index: 3; top: calc(var(--sz) - 20px); left: calc(50% + var(--sz) / 2 - 15px); margin: 0; transform: scale(.85); transform-origin: bottom left; background: #4a201f; }
+
+/* Your circle: the name, as everyone sees it, and its font. */
+.nf-top { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 12px; align-items: center; }
+.nf-see { height: 116px; border-radius: 16px; background: var(--deep); border: 1px solid var(--line); display: grid; place-items: center; }
+.nf-see > span { zoom: 1.45; width: 68px; display: flex; flex-direction: column; align-items: center; }
+.nf-see .nf-face { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #e07a5f; color: var(--bg); font: 700 20px/1 var(--sans); }
+.nf-see .nf-name { margin-top: 1px; color: var(--fg); }
+.nf-say { margin: 8px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font: 600 var(--fs-14)/1.3 var(--sans); color: var(--mint); }
+.nf-say.cut { color: var(--amber); }
+.nf-say button { flex: none; min-height: 34px; padding: 0 12px; border-radius: 99px; border: 0; background: var(--amber); color: var(--deep); font: 700 var(--fs-14)/1 var(--sans); cursor: pointer; }
+.nf-fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin-top: 12px; }
+.nf-pick { min-width: 0; height: 62px; padding: 9px 0 0; border-radius: 14px; border: 1.5px solid var(--line); background: var(--panel-2); color: var(--fg); display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
+.nf-pick .nf-name { height: 20px; line-height: 20px; }
+.nf-pick small { font: 500 var(--fs-12)/1.2 var(--sans); color: var(--muted); }
+.nf-pick[aria-checked="true"] { border-color: var(--mint); background: color-mix(in srgb, var(--mint) 14%, var(--panel-2)); }
+.nf-pick.cut small { color: var(--amber); }

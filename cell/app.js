@@ -7148,22 +7148,20 @@ function renderGroup() {
     face.textContent = initialOf(p.name, p.me ? 'Y' : list.length === 2 ? 'T' : String(i + 1));
     const name = document.createElement('span');
     name.className = 'pp-name';
-    /* The name sits in its own direction, so an Arabic name reads right to
-       left without pulling "(me)" round with it. */
-    if (p.name) {
-      const b = document.createElement('bdi');
-      b.textContent = p.name;
-      name.append(b);
-      if (p.me) name.append(' (me)');
-    } else name.textContent = label;
+    /* In its own font and direction, sized to fit; yours is always the first circle. */
+    const nf = nameFontOf(p), said = p.name || (p.me ? 'You' : label);
+    nameInto(name, said, nf);
     const st = document.createElement('span');
     st.className = 'pp-st';
     /* While they talk, their name turns into a pill with bars that follow the voice
        (owner, 28 December: "inside avatar's box ... as texts or live shapes"). */
-    const lit = document.createElement('span'), says = document.createElement('bdi');
+    const lit = document.createElement('span'), says = document.createElement('span');
     lit.className = 'pp-live';
     lit.setAttribute('aria-hidden', 'true');
-    says.textContent = p.me ? 'Live' : label;
+    says.className = 'nl';
+    /* A long name takes the bars' place; the ring still shows the voice. */
+    if (p.me) nameInto(says, 'Live', 'clean', 36);
+    else if (nameInto(says, said, nf, 36).cut) { nameInto(says, said, nf, 60, 0.9); lit.classList.add('nobars'); }
     lit.append(document.createElement('i'), document.createElement('i'), document.createElement('i'), says);
     d.append(ring, face, name, st, lit);
     if (p.member && !p.x) waitSeat(d, face);
@@ -7187,7 +7185,7 @@ function renderGroup() {
     d.dataset.id = 'seat';
     face.className = 'pp-face';
     name.className = 'pp-name';
-    name.textContent = 'Waiting';
+    nameInto(name, 'Waiting', 'clean');
     d.append(face, name);
     waitSeat(d, face);
     row.append(d);
@@ -7344,7 +7342,7 @@ function circleFold() {
   face.textContent = circlesOpen ? '\u25B4' : '+' + (all.length - room);
   const name = document.createElement('span');
   name.className = 'pm-name';
-  name.textContent = circlesOpen ? 'Less' : 'All ' + all.length;
+  nameInto(name, circlesOpen ? 'Less' : 'All ' + all.length, 'clean');
   more.append(face, name);
   more.setAttribute('aria-expanded', String(circlesOpen));
   more.setAttribute('aria-label', circlesOpen ? 'Show fewer people' : 'Show all ' + all.length + ' people');
@@ -12350,8 +12348,120 @@ function myProfile() {
     fr: prefGet(FRIENDABLE_KEY, '1') === '1' && typeof friendTag === 'function' ? 1 : 0,
     ft: typeof friendTag === 'function' ? friendTag() : '',
     ph: phoneBusy && prefGet('girgir-show-call', '0') === '1' ? 1 : 0,
-    mu: mode === 'open' && openMuted ? 1 : 0
+    mu: mode === 'open' && openMuted ? 1 : 0,
+    nf: nameFontOf({ me: true })
   };
+}
+/* ----- Names in their own font, always fitting (owner, 28 December) -----
+   Everyone picks the font of their own name; it travels in their profile (nf), and each
+   phone remembers it per member for when they are away. A name is measured: the biggest
+   size that fits its place, down to one that still reads; only then is it cut with an
+   ellipsis. cap / min: the height of a capital, in px, at its biggest and smallest. */
+var NAME_SANS = "'Harmattan', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+var NAME_FONTS = [
+  { id: 'clean', name: 'Clean', cap: 9.4, min: 7.9 },
+  { id: 'slim', name: 'Slim', cap: 9.8, min: 8.2 },
+  { id: 'round', name: 'Round', cap: 9.2, min: 7.6 },
+  { id: 'hand', name: 'Hand', cap: 10.6, min: 9 },
+  { id: 'comic', name: 'Comic', cap: 10, min: 8.2 },
+  { id: 'tech', name: 'Tech', cap: 9.6, min: 8 },
+  { id: 'pixel', name: 'Pixel', cap: 10, min: 8.6 },
+  { id: 'book', name: 'Book', cap: 9.8, min: 8.4 }
+];
+var NAME_BOX = 66, nameCtx = null, nameFits = {}, nameLoads = {};
+function nameFontInfo(id) { return NAME_FONTS.find(f => f.id === id) || NAME_FONTS[0]; }
+function nameFace(f) { return f.id === 'clean' ? NAME_SANS : "'Name " + f.id + "', " + NAME_SANS; }
+function nameFontsKept() { try { return JSON.parse(prefGet('girgir-name-fonts', '{}')) || {}; } catch (e) { return {}; } }
+function nameFontOf(p) {
+  if (p.me) return nameFontInfo(prefGet('girgir-name-font', 'clean')).id;
+  const prof = profiles[p.id];
+  return nameFontInfo(prof ? prof.nf : p.member ? nameFontsKept()[p.member] : '').id;
+}
+/* Sizes in px, for a place `box` wide: {text, size, cut, most}; most = about how many
+   letters like these fit. */
+function nameFit(text, id, box = NAME_BOX, squeeze = 1) {
+  const f = nameFontInfo(id), key = id + '|' + box + '|' + squeeze + '|' + text;
+  if (nameFits[key]) return nameFits[key];
+  nameCtx = nameCtx || document.createElement('canvas').getContext('2d');
+  /* Measured at a real size: system fonts space small letters wider. */
+  const face = '600 12px ' + nameFace(f), g = graphemes(text);
+  nameCtx.font = face;
+  const m = s => nameCtx.measureText(s), wide = s => { const x = m(s); return Math.max(x.width, x.actualBoundingBoxRight + Math.max(0, x.actualBoundingBoxLeft)) / 12; };
+  const up = Math.max(m(/[\u0600-\u08ff]/.test(text) ? '\u0644' : 'H').actualBoundingBoxAscent, m(text).actualBoundingBoxAscent) / 12 || 0.7;
+  const low = f.min / up * squeeze, all = wide(text), size = Math.min(f.cap / up, 8.5 / (m(text).actualBoundingBoxDescent / 12 || 0.01), box / (all || 1));
+  const one = g.length > 2 ? all / g.length : wide('Mariana') / 7;
+  const fit = { text, size: Math.max(low, size), cut: size < low - 0.05, most: Math.min(12, Math.floor(box / (one * low))) };
+  if (fit.cut) {
+    let n = g.length - 1;
+    while (n > 1 && wide(g.slice(0, n).join('').trim() + '\u{2026}') * low > box) n--;
+    fit.text = g.slice(0, n).join('').trim() + '\u{2026}';
+  }
+  /* A font not on screen yet: measured again once it is loaded. */
+  if (id !== 'clean' && document.fonts && !document.fonts.check(face, text)) {
+    const k = id + /[\u0600-\u08ff]/.test(text);
+    if (!nameLoads[k]) {
+      nameLoads[k] = 1;
+      document.fonts.load(face, text).then(() => { nameFits = {}; renderGroup(); namePaint(); }).catch(() => {});
+    }
+    return fit;
+  }
+  return nameFits[key] = fit;
+}
+/* Writes a name into its place, on the shared line. */
+function nameInto(el, text, id, box, squeeze) {
+  const fit = nameFit(text, id, box, squeeze), b = document.createElement('bdi');
+  b.className = 'nt';
+  b.textContent = fit.text;
+  b.style.fontFamily = nameFace(nameFontInfo(id));
+  b.style.fontSize = fit.size.toFixed(2) + 'px';
+  el.textContent = '';
+  el.append(b);
+  return fit;
+}
+/* Your circle: the name as everyone sees it, how much fits, and the fonts. */
+function namePaint() {
+  const box = $('nameFonts');
+  if (!box || $('profileSheet').hidden) return;
+  const name = myName || 'You', id = nameFontOf({ me: true }), n = graphemes(name).length;
+  $('nameSeeFace').textContent = initialOf(name, 'Y');
+  const fit = nameInto($('nameSee'), name, id), say = $('nameSay');
+  say.classList.toggle('cut', fit.cut);
+  say.textContent = fit.cut ? 'Cut short: about ' + fit.most + ' letters fit' : n > 1 && myName ? '\u2713 Fits' + (fit.most > n ? ', room for about ' + fit.most : '') : 'About ' + fit.most + ' letters fit';
+  const better = fit.cut && NAME_FONTS.find(f => !nameFit(name, f.id).cut);
+  if (better) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = 'Use ' + better.name;
+    b.onclick = () => nameFontSet(better.id);
+    say.append(b);
+  }
+  box.innerHTML = '';
+  NAME_FONTS.forEach(f => {
+    const b = document.createElement('button'), s = document.createElement('span'), l = document.createElement('small');
+    b.type = 'button';
+    b.className = 'nf-pick';
+    s.className = 'nf-name';
+    const ft = nameInto(s, name, f.id);
+    b.classList.toggle('cut', ft.cut);
+    l.textContent = f.name;
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(f.id === id));
+    b.setAttribute('aria-label', f.name + (ft.cut ? ', your name is cut short' : ', your name fits'));
+    b.onclick = () => nameFontSet(f.id);
+    b.append(s, l);
+    box.append(b);
+  });
+}
+function nameFontSet(id) {
+  prefSet('girgir-name-font', nameFontInfo(id).id);
+  buzz(8);
+  namePaint();
+  renderGroup();
+  sendProfile();
+}
+if ($('nameMine')) {
+  $('nameMine').addEventListener('input', () => { setMyName($('nameMine').value, true); ui.nameIn.value = myName; namePaint(); });
+  $('nameMine').addEventListener('blur', () => { $('nameMine').value = myName; });
 }
 /* Bio: a fixed line about you. Status: what you are up to now; it clears
    itself after three hours (owner, 0.99 / 0.46). */
@@ -12402,8 +12512,14 @@ function takeProfile(m, id) {
     fr: m.fr === 1 ? 1 : 0,
     ft: /^[a-z0-9]{12}$/.test(String(m.ft || '')) ? String(m.ft) : '',
     ph: m.ph === 1 ? 1 : 0,
-    mu: m.mu === 1 ? 1 : 0
+    mu: m.mu === 1 ? 1 : 0,
+    nf: nameFontInfo(m.nf).id
   };
+  const who = (circlePeople() || []).find(p => p.id === id), kept = nameFontsKept();
+  if (who && who.member && (kept[who.member] || 'clean') !== profiles[id].nf) {
+    kept[who.member] = profiles[id].nf;
+    prefSet('girgir-name-fonts', JSON.stringify(Object.fromEntries(Object.entries(kept).slice(-200))));
+  }
   renderGroup();
   if (personOpen() === id) personShow(id);
 }
@@ -12491,6 +12607,8 @@ function openProfile(on) {
   if (!sh) return;
   sh.hidden = !on;
   if (!on) return;
+  if (document.activeElement !== $('nameMine')) $('nameMine').value = myName;
+  namePaint();
   const box = $('moodChips');
   box.innerHTML = '';
   const cur = prefGet('girgir-mood', '');

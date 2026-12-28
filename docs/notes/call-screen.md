@@ -1055,3 +1055,14 @@ no need for people tiles". The six tabs are gone (`src/app/23-stage.js`,
   "awkward relative to avatar's box"):** `.band-ping` runs edge to edge, 64 px wide, inside the
   band's corners, its icon level with the faces and "Ping" level with the names. With everyone
   open it stays in the top right corner. Holding draws its ring inside the key.
+- **Everyone's name in their own font, always fitting (owner, 28 December):** Your circle (tap your
+  avatar) → Name: a live preview, how much fits, and eight fonts (`NAME_FONTS` in `25-people.js`:
+  Clean, Slim, Round, Hand, Comic, Tech, Pixel, Book; files `vendor/name-*.woff2`, SIL licences in
+  `vendor/OFL-names.txt`, each with Arabic letters to match; in both `sw.js` lists). Your pick is
+  `girgir-name-font`, sent as `nf` in the profile, remembered per member (`girgir-name-fonts`).
+  `nameFit` measures a name with a canvas: the biggest size that fits 66 px, down to a size that
+  still reads, then an ellipsis. `nameInto` draws it: the `.pp-name` strut (Plex Mono) sets one
+  baseline for every font, about 2 px under the circle; circles are 48 px. Measure at 12 px,
+  not 100: Apple's system font spaces small letters wider. "(me)" is gone (yours is first).
+  Badges (`.pp-fx`, `.pp-warn`) end on the circle's edge, never on the name. A long name takes
+  the bars' place in the talking pill (`.nobars`).

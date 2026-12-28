@@ -21,8 +21,6 @@ body[data-view="live"]:has(#viewLive) { grid-template-rows: minmax(0, 1fr); }
   display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; touch-action: manipulation;
   background: color-mix(in srgb, var(--bc1) 16%, var(--deep)); color: var(--bc1); transition: background .2s ease;
 }
-.band-ping b { font: 600 var(--fs-12)/1.25 var(--sans); }
-#viewLive .pm-name { font: var(--fs-12)/1.25 var(--sans); }
 .band-ping[hidden] { display: none; }
 /* SOS stays in reach with everyone's avatars open too (owner, 28 December). */
 .people-box.open .band-ping { z-index: 3; bottom: auto; height: 92px; box-sizing: border-box; padding-top: 10px; border-bottom: 1px solid color-mix(in srgb, var(--bc1) 30%, transparent); border-radius: 0 13px 0 14px; }

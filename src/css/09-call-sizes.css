@@ -13,7 +13,7 @@
 }
 #viewLive .group-row[data-size] .pp, #viewLive .group-row.as-list .pp,
 #viewLive.morse-on .group-row[data-size] .pp, #viewLive.morse-on .group-row.as-list .pp {
-  --sz: 46px; width: 62px; flex: none; flex-direction: column; gap: 4px; padding: 0; background: none;
+  --sz: 48px; width: 62px; flex: none; flex-direction: column; gap: 4px; padding: 0; background: none;
 }
 #viewLive .group-row .pp:first-child, #viewLive.morse-on .group-row .pp:first-child { margin-left: auto; margin-right: 0; }
 #viewLive .group-row .pp:last-child, #viewLive.morse-on .group-row .pp:last-child { margin-right: auto; }

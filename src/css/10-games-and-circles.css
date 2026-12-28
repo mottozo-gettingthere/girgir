@@ -150,7 +150,7 @@ body.typing #viewLive .stage { border-bottom: 1px solid var(--line); border-radi
   padding: 0; background: none; border: 0; cursor: pointer; color: var(--rx);
 }
 .pm-face {
-  width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
   border: 1.5px dashed rgba(79, 182, 163, 0.6); background: var(--deep);
   font: 700 var(--fs-15)/1 var(--mono); transition: box-shadow .2s ease;
 }
