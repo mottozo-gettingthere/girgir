@@ -63,6 +63,8 @@
 .clean-deck { position: relative; z-index: 5; }
 .cd-bar {
   --mc: var(--mint); --frame-r: 30px; --frame-inset: 12px;
+  /* The two keys at the ends, End and Talk: always one size. */
+  --kw: 74px; --kh: 80px;
   position: relative; display: flex; align-items: center; justify-content: space-between; gap: 4px;
   padding: 11px var(--frame-inset); border-radius: var(--frame-r); color: var(--bg); background: var(--mc); transition: background .3s;
 }
@@ -81,7 +83,7 @@ body.lefty .cd-bar { flex-direction: row-reverse; }
 .cd-nav svg { width: 26px; height: 26px; }
 .cd-navlbl, .cd-talk span { font: 650 var(--fs-13)/1 var(--sans); letter-spacing: 0; }
 .cd-talk {
-  position: relative; width: 74px; height: 80px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+  position: relative; width: var(--kw); height: var(--kh); flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
   border-radius: max(calc(var(--frame-r) - var(--frame-inset)), var(--r-inner-min)); color: var(--fg); background: var(--bg); user-select: none; -webkit-user-select: none;
 }
 .cd-talk.free { box-shadow: 0 0 0 3px var(--mc), 0 0 0 5px var(--bg); }
@@ -128,8 +130,8 @@ body.lefty .cd-bar { flex-direction: row-reverse; }
    from the phone, never from what a keyboard leaves of the page. */
 body.bar-s .cd-bar { --frame-inset: 9px; padding-block: 8px; }
 body.bar-s .cb2 { width: 44px; height: 44px; } body.bar-s .cb2.end { width: 52px; height: 52px; }
-body.bar-s .cd-nav { width: 72px; height: 72px; } body.bar-s .cd-talk { width: 66px; height: 72px; gap: 6px; }
-@media (max-width: 340px) { body .cd-bar.cd-bar { --frame-inset: 7px; gap: 2px; } body .cd-nav.cd-nav { width: 68px; height: 68px; } body .cd-talk.cd-talk { width: 62px; height: 68px; } }
+body.bar-s .cd-nav { width: 72px; height: 72px; } body.bar-s .cd-bar { --kw: 66px; --kh: 72px; } body.bar-s .cd-talk { gap: 6px; }
+@media (max-width: 340px) { body .cd-bar.cd-bar { --frame-inset: 7px; --kw: 58px; --kh: 68px; gap: 2px; } body .cd-nav.cd-nav { width: 68px; height: 68px; } body .cd-bar #cdShare, body .cd-bar #cdSet { width: 41px; height: 41px; } }
 
 body.saver .cd-talk.live::before { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cd-bar, .cd-bar *, .bp-in { transition: none; } .cd-talk.live::before { animation: none; } }

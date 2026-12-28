@@ -954,14 +954,16 @@ below it". It replaces the Walkie screen and the old order (buttons over Pulse).
   pinned, 6 px wider each side); the band has its own zoom (`--bk`, from the
   phone's width only), so the buttons shrinking no longer shrinks it.
 
-## The phone key, split corner to corner (owner, 28 December: design 6 of six)
+## The phone key with a red tab tucked under it (owner, 28 December: idea 2 of four)
 
-`.cd-endwrap` holds two buttons on one disc: `#cdEnd` (dark, mint phone: back to
-the simple call) and over it `#cdHang` (red, clipped to the lower right half:
-opens the slide). Either half held, or slid along the bar, does what it did
-before. With nothing to go back to, `#cdHang` hides and `#cdEnd` is one red key.
-Left-handed mirrors the disc. The disc is 72 px (62 on small phones, 54 at 320,
-80 on an iPad) so each half is a fair target; the slide's thumb stays 62 at most.
+Replaces the disc split corner to corner. `.cd-endwrap` is exactly the size and shape of
+Hold to talk (`--kw` / `--kh` on `.cd-bar`: 74 x 80, 66 x 72 on small phones, 58 x 68 at
+320; change both keys there, never one). `#cdEnd` on top (dark, mint phone: back to the
+simple call), `#cdHang` under it (red, a hung-up phone and running arrows; its touch area
+reaches the bar's edge). A tap or a hold on the red one opens the slide (`endSlide`), with
+"Slide to hang up" over the bar, not under the thumb. With nothing to go back to, `#cdHang`
+hides and `#cdEnd` is one red key. The tab stays inside the bar on purpose: a swipe at the
+very bottom of the screen belongs to the phone (home, switching apps).
 
 ## Pulse as one stream and a tape (owner, 28 December)
 

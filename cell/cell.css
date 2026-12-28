@@ -4107,6 +4107,8 @@ body:has(#phone:not([hidden])) .toast { top: calc(env(safe-area-inset-top, 0px) 
 .clean-deck { position: relative; z-index: 5; }
 .cd-bar {
   --mc: var(--mint); --frame-r: 30px; --frame-inset: 12px;
+  /* The two keys at the ends, End and Talk: always one size. */
+  --kw: 74px; --kh: 80px;
   position: relative; display: flex; align-items: center; justify-content: space-between; gap: 4px;
   padding: 11px var(--frame-inset); border-radius: var(--frame-r); color: var(--bg); background: var(--mc); transition: background .3s;
 }
@@ -4125,7 +4127,7 @@ body.lefty .cd-bar { flex-direction: row-reverse; }
 .cd-nav svg { width: 26px; height: 26px; }
 .cd-navlbl, .cd-talk span { font: 650 var(--fs-13)/1 var(--sans); letter-spacing: 0; }
 .cd-talk {
-  position: relative; width: 74px; height: 80px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+  position: relative; width: var(--kw); height: var(--kh); flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
   border-radius: max(calc(var(--frame-r) - var(--frame-inset)), var(--r-inner-min)); color: var(--fg); background: var(--bg); user-select: none; -webkit-user-select: none;
 }
 .cd-talk.free { box-shadow: 0 0 0 3px var(--mc), 0 0 0 5px var(--bg); }
@@ -4172,8 +4174,8 @@ body.lefty .cd-bar { flex-direction: row-reverse; }
    from the phone, never from what a keyboard leaves of the page. */
 body.bar-s .cd-bar { --frame-inset: 9px; padding-block: 8px; }
 body.bar-s .cb2 { width: 44px; height: 44px; } body.bar-s .cb2.end { width: 52px; height: 52px; }
-body.bar-s .cd-nav { width: 72px; height: 72px; } body.bar-s .cd-talk { width: 66px; height: 72px; gap: 6px; }
-@media (max-width: 340px) { body .cd-bar.cd-bar { --frame-inset: 7px; gap: 2px; } body .cd-nav.cd-nav { width: 68px; height: 68px; } body .cd-talk.cd-talk { width: 62px; height: 68px; } }
+body.bar-s .cd-nav { width: 72px; height: 72px; } body.bar-s .cd-bar { --kw: 66px; --kh: 72px; } body.bar-s .cd-talk { gap: 6px; }
+@media (max-width: 340px) { body .cd-bar.cd-bar { --frame-inset: 7px; --kw: 58px; --kh: 68px; gap: 2px; } body .cd-nav.cd-nav { width: 68px; height: 68px; } body .cd-bar #cdShare, body .cd-bar #cdSet { width: 41px; height: 41px; } }
 
 body.saver .cd-talk.live::before { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cd-bar, .cd-bar *, .bp-in { transition: none; } .cd-talk.live::before { animation: none; } }
@@ -4427,29 +4429,36 @@ body.bar-l .cb2 { width: 60px; height: 60px; } body.bar-l .cb2.end { width: 70px
 body.bar-l .cd-bar .cb2 svg { width: 28px; height: 28px; }
 
 /* ---- End: back to the call, or hang up (owner, 28 December) ----
-   Split corner to corner: mint goes back, red opens a short pill to slide
-   (endSlide); held, either half does. With nothing to go back to it is all red. */
-.cd-endwrap { position: relative; flex: none; transition: transform .12s; }
-.cd-endwrap .cb2.end { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; width: 72px; height: 72px; overflow: hidden; }
-body.bar-s .cd-endwrap .cb2.end { width: 62px; height: 62px; } body.bar-l .cd-endwrap .cb2.end { width: 80px; height: 80px; }
-@media (max-width: 340px) { body .cd-bar #cdShare, body .cd-bar #cdSet { width: 41px; height: 41px; } body .cd-bar .cd-endwrap .cb2.end { width: 54px; height: 54px; } }
-body .cd-bar .cd-endwrap .cb2.end svg { width: 100%; height: 100%; pointer-events: none; }
-body .cd-bar .cd-endwrap .cb2.end:not(.back):not(#cdHang) svg { width: 80%; height: 80%; }
-.cd-bar .cb2.end:not(.back) { color: var(--white); background: #d6372f; box-shadow: none; }
-.cd-bar .cb2.end.back { color: var(--mint); background: var(--bg); }
-.cd-bar #cdHang { position: absolute; inset: 0; color: var(--white); background: #d6372f; box-shadow: none; clip-path: polygon(100% 4%, 100% 100%, 4% 100%); }
-.cd-bar #cdHang[hidden] { display: none; }
+   One key, the very size and shape of Hold to talk (--kw, --kh): the phone goes back,
+   the red tab tucked under it is held and swiped (endSlide). With nothing to go back
+   to it is all red. */
+.cd-endwrap { position: relative; flex: none; width: var(--kw); height: var(--kh); display: flex; flex-direction: column; gap: 3px; transition: transform .12s; --kr: max(calc(var(--frame-r) - var(--frame-inset)), var(--r-inner-min)); }
+.cd-bar .cd-endwrap .cb2.end { position: relative; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; width: 100%; height: auto; min-height: 0; flex: 1 1 0; border-radius: var(--kr); }
+.cd-bar .cd-endwrap .cb2.end:not(.back) { color: var(--white); background: #d6372f; box-shadow: none; }
+.cd-bar .cd-endwrap .cb2.end.back { color: var(--mint); background: var(--bg); border-radius: var(--kr) var(--kr) 6px 6px; }
+.cd-bar .cd-endwrap #cdHang { flex: 0 0 38%; border-radius: 6px 6px var(--kr) var(--kr); }
+.cd-bar .cd-endwrap #cdHang[hidden] { display: none; }
+/* Easier to hit than it looks: down to the edge of the bar. */
+.cd-bar #cdHang::after { content: ""; position: absolute; inset: 0 -5px -11px; }
+.cd-bar .cd-endwrap .cb2.end svg { width: 30px; height: 30px; pointer-events: none; }
+.cd-bar .cd-endwrap .cb2.end:not(.back) svg { width: 58px; max-width: 86%; height: auto; max-height: 82%; }
+.cd-bar .cd-endwrap #cdEnd:not(.back) svg { width: 44px; }
+.ce-ch { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ce-ch path { animation: ce-run 2.4s ease-in-out infinite; }
+.ce-ch path:nth-child(2) { animation-delay: .16s; } .ce-ch path:nth-child(3) { animation-delay: .32s; }
+@keyframes ce-run { 0%, 45%, 100% { opacity: .5; } 20% { opacity: 1; } }
 .cd-bar[data-look="reel"] .cb2.end.back { box-shadow: inset 0 0 0 2px var(--line); }
-.cb2.end .ce-ch { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-/* The whole disc gives under the finger; the half that is pressed lights up. */
+/* The whole key gives under the finger; the part that is pressed lights up. */
 .cd-endwrap .cb2.end:active { transform: none; }
 .cd-endwrap:active { transform: scale(.94); }
-.cd-bar #cdHang:active, .cd-bar #cdHang:focus-visible { background: #ff5a4e; }
-.cd-bar .cb2.end.back:active { background: #17403b; }
-body.lefty .cd-endwrap { transform: scaleX(-1); } body.lefty .cd-endwrap:active { transform: scale(-.94, .94); }
-.cd-endwrap::before { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
+.cd-bar .cd-endwrap .cb2.end:not(.back):active, .cd-bar .cd-endwrap #cdHang:focus-visible { background: #ff5a4e; }
+.cd-bar .cd-endwrap .cb2.end.back:active { background: #17403b; }
+/* Left-handed: it is swiped the other way. */
+body.lefty .cd-endwrap .cb2.end:not(.back) svg { transform: scaleX(-1); }
+.cd-endwrap::before { content: ""; position: absolute; inset: 0; border-radius: var(--kr); pointer-events: none; }
 .cd-endwrap.charge::before { box-shadow: 0 0 0 4px #ff6b62; transition: box-shadow .2s linear .1s; }
-.cd-endwrap:has(#cdHang:focus-visible)::before { box-shadow: 0 0 0 3px var(--white); }
+body.saver .ce-ch path { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ce-ch path { animation: none; } }
 
 .end-ui {
   position: fixed; inset: 0; z-index: 80; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
@@ -4464,13 +4473,13 @@ body.lefty .cd-endwrap { transform: scaleX(-1); } body.lefty .cd-endwrap:active 
 /* The pill grows out of the key the finger is on. */
 @keyframes euGrow { from { clip-path: inset(0 calc(100% - var(--h)) 0 0 round 99px); } to { clip-path: inset(0 0 0 0 round 99px); } }
 .eu-fill { position: absolute; inset-block: 0; left: 0; width: calc(var(--p) * (var(--w) - var(--h)) + var(--h)); border-radius: inherit; background: #d63a2f; opacity: calc(var(--p) * .55); }
-/* The words lie in the pill, a light runs over them, and they fade as the phone comes. */
-.eu-t {
-  position: absolute; inset: 0 20px 0 calc(var(--d) + var(--pad) * 2); display: grid; place-items: center; white-space: nowrap; pointer-events: none;
-  font: 600 var(--fs-18)/1 var(--sans); opacity: calc(1 - var(--p) * 1.9); color: transparent; -webkit-background-clip: text; background-clip: text;
-  background-image: linear-gradient(100deg, rgba(255, 255, 255, .78) 38%, #fff 50%, rgba(255, 255, 255, .78) 62%); background-size: 260% 100%; animation: euShine 2.2s linear infinite;
+/* Arrows run along the pill and fade as the phone comes; the words stand over the bar. */
+.eu-t { position: absolute; inset: 0 24px 0 calc(var(--d) + var(--pad) * 2); display: grid; place-items: center; pointer-events: none; color: var(--white); opacity: calc(1 - var(--p) * 1.9); }
+.eu-t svg { width: 58px; height: 36px; }
+.eu-say {
+  position: absolute; transform: translateX(-50%); padding: 14px 22px; border-radius: 18px; white-space: nowrap; pointer-events: none;
+  font: 700 var(--fs-20)/1.1 var(--sans); color: var(--fg); background: #0d1417; box-shadow: inset 0 0 0 2px #ff6b62, 0 10px 30px #000a;
 }
-@keyframes euShine { from { background-position: 115% 0; } to { background-position: -15% 0; } }
 .eu-thumb { position: absolute; left: var(--pad); top: var(--pad); width: var(--d); height: var(--d); border-radius: 50%; display: grid; place-items: center; box-sizing: border-box; padding: 0; border: 0; color: var(--white); background: #d63a2f; transform: translateX(var(--tx)); box-shadow: 0 2px 10px rgba(0, 0, 0, .4); cursor: grab; touch-action: none; }
 .eu-thumb svg { width: 30px; height: 30px; fill: currentColor; display: block; }
 .end-ui.ready .eu-thumb { background: #ff4a3d; }
@@ -4484,14 +4493,12 @@ body.lefty .cd-endwrap { transform: scaleX(-1); } body.lefty .cd-endwrap:active 
 .eu-thumb:focus-visible, .eu-stay:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
 .end-ui.rev .eu-fill { left: auto; right: 0; }
 .end-ui.rev .eu-thumb { left: auto; right: var(--pad); }
-.end-ui.rev .eu-t { inset: 0 calc(var(--d) + var(--pad) * 2) 0 20px; }
+.end-ui.rev .eu-t { inset: 0 calc(var(--d) + var(--pad) * 2) 0 24px; transform: scaleX(-1); }
 .end-ui.rev .eu-track { animation-name: euGrowRev; }
 @keyframes euGrowRev { from { clip-path: inset(0 0 0 calc(100% - var(--h)) round 99px); } to { clip-path: inset(0 0 0 0 round 99px); } }
-@media (max-width: 379px) { .eu-t { font-size: var(--fs-16); inset-inline-end: 12px; } }
 /* The battery saver keeps it plain: darker, no blur. */
 body.saver .end-ui { background: rgba(4, 8, 10, .93); -webkit-backdrop-filter: none; backdrop-filter: none; }
-body.saver .eu-t { animation: none; }
-@media (prefers-reduced-motion: reduce) { .end-ui, .eu-track, .eu-t { animation: none; } .end-ui .eu-thumb, .end-ui .eu-fill, .cd-endwrap.charge::before { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .end-ui, .eu-track { animation: none; } .end-ui .eu-thumb, .end-ui .eu-fill, .cd-endwrap.charge::before { transition: none !important; } }
 
 /* ---- Talk says what it does (28 December) ----
    Two short lines on the key itself; the microphone is struck out while a

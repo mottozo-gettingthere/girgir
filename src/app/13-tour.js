@@ -26,7 +26,7 @@ function tourList() {
 //#both
     ['#btnRelink', 'Relink', relinkText],
     ['#btnBarSettings', 'Settings', 'Your name, the ping sound, vibration and the floating talk button.'],
-    ['#cdEnd', 'The phone key', 'The green half goes back to the call. The red half opens the slide to hang up. That is the tour: How to can show it again.']
+    ['#cdEnd', 'The phone key', 'The phone goes back to the call. Hold the red tab under it and swipe to hang up. That is the tour: How to can show it again.']
   ].map(([sel, title, text]) => ({ el: document.querySelector(sel), title, text }))
    .filter(s => s.el && !s.el.hidden && s.el.offsetParent !== null);
 }

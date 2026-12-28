@@ -160,7 +160,7 @@ function talkLetGo(was, type) {
    sliding), everything behind goes out of focus and a pill grows from the key;
    the red phone at its far end hangs up. Let go sooner and it springs back and
    the call goes on; so does the round X beside it. The key shows both ways: a
-   mint phone with an arrow back, a red one with an arrow across. On the call
+   mint phone, and under it a red tab with arrows running across. On the call
    screen itself, where there is nothing to go back to, a tap opens the same track. */
 var endUI = null;   // {el, dir, trav, x0, p, at, t, f, ready, held}
 var endLast = 0;    // when a finger last touched or left either key
@@ -190,8 +190,8 @@ function paintEnd() {
     b.dataset.face = face;
     b.classList.toggle('back', back);
     b.innerHTML = back
-      ? '<svg viewBox="0 0 76 76" aria-hidden="true"><path transform="translate(11.5 12.5) scale(1.12)" d="M6 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3C10 21 3 14 3 7c0-2 1-4 3-4z"/></svg>'
-      : '<svg viewBox="0 0 40 40" aria-hidden="true"><path transform="translate(1.5 3) scale(1.25)" d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/><path class="ce-ch" d="M32 15l5 5.5-5 5.5"/></svg>';
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3C10 21 3 14 3 7c0-2 1-4 3-4z"/></svg>'
+      : '<svg viewBox="0 0 30 44" aria-hidden="true"><path transform="translate(-.6 -1) scale(1.3)" d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/><g class="ce-ch" transform="translate(-28 21)"><path d="M34 9l4 4-4 4"/><path d="M41 9l4 4-4 4"/><path d="M48 9l4 4-4 4"/></g></svg>';
     $('cdHang').hidden = !back;
     b.setAttribute('aria-label', back ? 'Back to the call' : 'Hang up. Opens a slider to confirm');
   }
@@ -250,7 +250,7 @@ function endDrop(ok) {
 function endSlide(x, held) {
   if (endUI) endSlideClose();
   if (typeof holdPickClose === 'function') holdPickClose();
-  const b = $('cdEnd'), k = b.getBoundingClientRect(), bar = $('cdBar').getBoundingClientRect();
+  const k = $('cdEnd').parentNode.getBoundingClientRect(), bar = $('cdBar').getBoundingClientRect();
   /* The way across: right, or left for left-handed people. */
   const dir = k.left + k.width / 2 < bar.left + bar.width / 2 ? 1 : -1;
   const d = Math.max(54, Math.min(62, k.width, k.height)), pad = 8, h = d + pad * 2, w = Math.min(END_W, bar.width - d - 12);
@@ -262,9 +262,11 @@ function endSlide(x, held) {
   el.setAttribute('aria-label', 'Hang up?');
   el.style.cssText = '--p:0;--tx:0px;--d:' + d + 'px;--pad:' + pad + 'px;--l:' + left + 'px;--t:' + top + 'px;--w:' + w + 'px;--h:' + h + 'px;--x:' + (dir > 0 ? bar.left + Math.min(bar.width, 380) - d : bar.right - Math.min(bar.width, 380)) + 'px';
   const down = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg>';
-  el.innerHTML = '<div class="eu-track"><i class="eu-fill"></i><span class="eu-t">Slide to hang up</span>' +
+  el.innerHTML = '<div class="eu-track"><i class="eu-fill"></i><span class="eu-t" aria-hidden="true"><svg viewBox="32 6 22 14"><g class="ce-ch"><path d="M34 9l4 4-4 4"/><path d="M41 9l4 4-4 4"/><path d="M48 9l4 4-4 4"/></g></svg></span>' +
     '<button type="button" class="eu-thumb" aria-label="Hang up">' + down + '</button></div>' +
-    '<button type="button" class="eu-stay" aria-label="Stay in the call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+    '<b class="eu-say" role="status">Slide to hang up</b><button type="button" class="eu-stay" aria-label="Stay in the call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+  /* The words over the bar, where no thumb is. */
+  el.querySelector('.eu-say').style.cssText = 'left:' + (bar.left + bar.width / 2) + 'px;bottom:' + (innerHeight - Math.min(top, bar.top) + 22) + 'px';
   document.body.append(el);
   endUI = { el, dir, trav: w - d - pad * 2, x0: x, p: 0, at: Date.now(), t: 0, f: 0, ready: false, held: !!held };
   const thumb = el.querySelector('.eu-thumb');
@@ -309,8 +311,8 @@ function endSlide(x, held) {
   buzz(18);
   if (!held) endRest(6000);
 }
-/* The key is split corner to corner (owner, 28 December): the mint half goes
-   back to the call, the red one opens the slide. Held or slid, both do the same. */
+/* The phone on top goes back to the call, the red tab tucked under it opens the slide
+   (owner, 28 December). Held or slid, both do the same. */
 [$('cdEnd'), $('cdHang')].forEach((b, hang) => {
   if (!b) return;
   const key = $('cdEnd');
