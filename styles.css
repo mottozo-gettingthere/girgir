@@ -1516,45 +1516,6 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
   box-shadow: 0 0 0 3px var(--bg);
 }
 
-.dial {
-  --rot: -55deg;
-  position: relative; width: min(80px, 21vw); aspect-ratio: 1; border-radius: 50%;
-  padding: 0; cursor: pointer; color: var(--fg);
-  background: radial-gradient(circle at 50% 38%, #1f2e35, var(--deep) 70%);
-  border: 1px solid var(--line);
-  touch-action: manipulation; user-select: none; -webkit-user-select: none;
-}
-.dial[data-mode="latch"] { --rot: 0deg; }
-.dial[data-mode="open"] { --rot: 55deg; }
-.dial-ticks i {
-  --a: -55deg;
-  position: absolute; left: 50%; top: 50%;
-  font: 700 var(--fs-10)/1 var(--mono); font-style: normal; color: var(--dim);
-  transform: translate(-50%, -50%) rotate(var(--a)) translateY(calc(min(80px, 21vw) * -0.39)) rotate(calc(var(--a) * -1));
-  transition: color .15s ease;
-}
-.dial-ticks i[data-m="latch"] { --a: 0deg; }
-.dial-ticks i[data-m="open"] { --a: 55deg; }
-.dial[data-mode="hold"] i[data-m="hold"],
-.dial[data-mode="latch"] i[data-m="latch"] { color: var(--fg); }
-.dial[data-mode="open"] i[data-m="open"] { color: var(--tx); }
-.dial-knob {
-  position: absolute; left: 50%; top: 52%; width: 50%; aspect-ratio: 1; border-radius: 50%;
-  transform: translate(-50%, -50%) rotate(var(--rot));
-  background: radial-gradient(circle at 40% 35%, #2a3a41, var(--panel));
-  border: 1px solid #33464e; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
-  transition: transform .22s cubic-bezier(.3, 1.4, .5, 1);
-}
-.dial-notch {
-  position: absolute; left: 50%; top: 3px; width: 3px; height: 32%; margin-left: -1.5px;
-  border-radius: 2px; background: var(--rx);
-}
-.dial[data-mode="open"] .dial-notch { background: var(--tx); }
-.dial-name {
-  position: absolute; left: 0; right: 0; bottom: 5px;
-  font: 700 var(--fs-9)/1 var(--mono); letter-spacing: 0.08em; color: var(--muted);
-}
-.dial[data-mode="open"] .dial-name { color: var(--tx); }
 @media (prefers-reduced-motion: reduce) { .dial-knob { transition: none; } }
 
 /* People: one box. The circles shrink as people join, so up to 20 fit
@@ -1816,12 +1777,6 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 .linkline .v.bad { color: var(--bad); }
 
 /* The dial has two positions now: PTT and hands-free. */
-.dial { --rot: -45deg; }
-.dial[data-mode="open"] { --rot: 45deg; }
-.dial-ticks i { --a: -45deg; font-size: var(--fs-9); letter-spacing: 0.02em; }
-.dial-ticks i[data-m="open"] { --a: 45deg; }
-.dial[data-mode="hold"] i[data-m="hold"] { color: var(--fg); }
-.dial-name { font-size: var(--fs-9); letter-spacing: 0.04em; }
 
 /* Sound in the call bar, and its card. */
 #btnSound .cross { display: none; }
@@ -2009,29 +1964,6 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 /* The dial: no words under the knob (PTT / FREE above say it), and a knob
    that looks like one - lit from the top left, a rim, a deep shadow - with
    a bold pointer. */
-.dial-name { display: none; }
-.dial {
-  background: radial-gradient(circle at 50% 42%, #1b2a2d 0%, var(--bg) 72%);
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.05);
-}
-.dial-knob {
-  top: 56%; width: 58%;
-  background:
-    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 38%),
-    radial-gradient(circle at 50% 50%, #33464e 0%, #1b2a2d 62%, var(--panel) 100%);
-  border: 1px solid var(--dim);
-  box-shadow:
-    0 6px 12px rgba(0, 0, 0, 0.65),
-    0 2px 3px rgba(0, 0, 0, 0.5),
-    inset 0 2px 1px rgba(255, 255, 255, 0.16),
-    inset 0 -4px 6px rgba(0, 0, 0, 0.55);
-}
-.dial-notch {
-  top: 4px; width: 6px; height: 42%; margin-left: -3px; border-radius: 4px;
-  background: var(--rx); box-shadow: 0 0 6px rgba(79, 182, 163, 0.8);
-}
-.dial[data-mode="open"] .dial-notch { background: var(--tx); box-shadow: 0 0 6px rgba(240, 168, 48, 0.8); }
-.dial-ticks i { font-size: var(--fs-9); }
 
 /* The ? sits low, in the gap between the button and its neighbour: under
    Ping towards the talk button here, as on the Morse screen it sits under
@@ -2086,7 +2018,6 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 
 /* ♫ (sounds for Ping) at Ping's top corner, ↺ (back to normal) at the
    voice button's: small, outside the buttons like the ?. */
-.ping-wrap .kind-q { left: auto; bottom: auto; right: -14px; top: -14px; color: var(--tx); }
 .voice-wrap { position: relative; }
 .voice-wrap .normal-q { right: -12px; top: -10px; left: auto; bottom: auto; color: var(--rx); border-color: rgba(79, 182, 163, 0.6); }
 #voiceSheet .snd-label { margin-top: 4px; }
@@ -2127,7 +2058,6 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 .ping-wrap .corner-q, .kx-keywrap .corner-q, .voice-wrap .corner-q,
 #viewLive.morse-on .kx-keywrap .corner-q { width: 28px; height: 28px; font-size: var(--fs-15); }
 .corner-q:active { transform: scale(0.94); }
-.ping-wrap .kind-q { color: var(--tx); border-color: rgba(240, 168, 48, 0.6); }
 
 /* How to: the "Show me around" button is a button, not a tall box. */
 .tour-again { flex: none !important; height: auto !important; min-height: 52px; padding: 14px 16px; }
@@ -2138,14 +2068,6 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
   border: 1px solid var(--line); border-radius: 14px; background: var(--deep); padding: 6px;
 }
 .stage-tabs { display: flex; align-items: center; gap: 4px; }
-.st-tab {
-  position: relative; width: 40px; height: 32px; border-radius: 10px; padding: 0; cursor: pointer;
-  display: grid; place-items: center; background: transparent; color: var(--dim); border: 1px solid transparent;
-}
-.st-tab svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.st-tab svg .solid { fill: currentColor; stroke: none; }
-.st-tab[aria-selected="true"] { color: var(--rx); background: var(--panel-2); border-color: rgba(79, 182, 163, 0.4); }
-.st-dot { position: absolute; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--tx); }
 .st-share {
   margin-left: auto; height: 32px; padding: 0 12px 0 10px; border-radius: 999px; cursor: pointer;
   display: inline-flex; align-items: center; gap: 6px;
@@ -2413,14 +2335,6 @@ body[data-view="live"] .bar .bars { display: none; }
 .console .side.right { gap: 14px; }
 .console .ping { width: min(84px, 22vw); }
 .ping-wrap { position: relative; display: grid; place-items: center; }
-.ping-tools { display: flex; gap: 14px; justify-content: center; }
-.ping-tools .corner-q {
-  position: relative; inset: auto; margin: 0; width: 38px; height: 38px; font-size: var(--fs-18);
-  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-}
-.ping-tools .rec-q { border-color: rgba(226, 87, 76, 0.6); }
-.ping-tools .rec-q i { width: 14px; height: 14px; }
-.ping-tools .kind-q { color: var(--tx); border-color: rgba(240, 168, 48, 0.6); }
 
 /* The voice button: a tap is the next voice, so it must not scroll or
    select; the ring round it sets how strong the voice is. */
@@ -2574,10 +2488,6 @@ body:not([data-view="setup"]) .bar .bars { display: none; }
 #viewLive .ping-ripple { border-radius: 26px; }
 @keyframes ping-ripple { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.18); opacity: 0; } }
 /* ⏺ and ♫ sit in the free corners beside the talk button, clear of Ping. */
-#viewLive .ping-tools { position: absolute; inset: 0; pointer-events: none; display: block; }
-#viewLive .ping-tools .corner-q { position: absolute; left: -36px; pointer-events: auto; }
-#viewLive .ping-tools .kind-q { top: -4px; }
-#viewLive .ping-tools .rec-q { bottom: -4px; }
 /* A song: Ping glows when one of your notes is due. */
 #pingBtn.songmode { border-color: var(--tx); }
 #pingBtn.cue { box-shadow: 0 0 0 4px var(--tx), 0 0 30px rgba(240, 168, 48, 0.85); transform: scale(1.03); }
@@ -2742,14 +2652,6 @@ body.typing #viewLive.view.live { padding-bottom: calc(12px + var(--kb, 0px)); }
 }
 
 /* The instrument button (0.94 / 0.41): bigger, shows the instrument. */
-#viewLive .ping-tools .kind-q {
-  width: 44px; height: 44px; left: -40px; top: -8px; padding: 0;
-  display: grid; place-items: center; font-size: var(--fs-22); line-height: 1;
-  background: var(--panel-2); border: 2px solid rgba(240, 168, 48, 0.6);
-}
-#viewLive .ping-tools .kind-q i { font-style: normal; }
-#viewLive .ping-tools .kind-q b { position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%); font-size: var(--fs-11); color: var(--tx); background: var(--bg); border-radius: 6px; padding: 0 3px; line-height: 1.2; }
-#viewLive .ping-tools .kind-q.on { border-color: var(--tx); box-shadow: 0 0 10px rgba(240, 168, 48, 0.35); }
 
 /* Voice strength slider (0.94 / 0.41): opened by pressing the ring. */
 .vr-pop {
@@ -5152,31 +5054,119 @@ body.typing.bar-t #viewLive.clean.view.live:not([hidden]) { padding-inline: calc
 #viewLive:not(.clean) .clean-deck { order: 4; padding-top: 12px; gap: 0; }
 /* The phone key is the way back; the arrow that did it is not needed. */
 #btnCleanBack { display: none; }
-@media (max-height: 700px) { #viewLive:not(.clean):not(.morse-on) .linkline { display: none !important; } }
-#viewLive .console {
-  display: grid; grid-template-columns: 82px 82px minmax(0, 1fr); grid-template-rows: 62px 62px; gap: 10px;
-  align-items: stretch; justify-content: stretch; width: 100%; padding: 0;
-}
+/* The link line is for when the microphone has something to say. */
+#viewLive:not(.clean):not(.morse-on) .linkline > :not(#micChip) { display: none !important; }
+#viewLive:not(.clean):not(.morse-on) .linkline:not(:has(#micChip:is([data-state="bad"], [data-state="warn"], [data-state="busy"], [data-state="lent"], [data-state="off"]))) { display: none !important; }
+/* One row: a voice, a fun sound, quick words, a recording, and a wide Ping
+   (owner, 28 December: the tuner and the instrument key are gone). */
+#viewLive .console { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.45fr); grid-template-rows: 66px; gap: 8px; align-items: stretch; justify-content: stretch; width: 100%; padding: 0; }
 #viewLive:not(.morse-on) .console { padding: 4px 0 0; }
 #viewLive .console .side.left, #viewLive .console .side.right { display: contents; }
 #viewLive .console .talk { display: none; }
-/* Four keys of one shape, and Ping as wide as the rest of the row. */
-#viewLive .console .rec-deck, #viewLive .console .dial, #viewLive .console .voice-wrap, #viewLive .console .ping-tools .kind-q {
+.pk, #viewLive .console .rec-deck, #viewLive .console .voice-wrap {
   position: relative; inset: auto; width: 100%; height: 100%; max-width: none; aspect-ratio: auto; margin: 0; padding: 0; box-sizing: border-box;
   border: 1px solid var(--line); border-radius: 18px; background: var(--panel); box-shadow: none; justify-content: center;
 }
-#viewLive .console .rec-deck { grid-area: 1 / 1; flex-direction: column; }
-#viewLive .console .dial { grid-area: 1 / 2; }
-#viewLive .console .voice-wrap { grid-area: 2 / 1; }
-#viewLive .console .ping-tools { position: static; display: contents; }
-#viewLive .console .ping-tools .kind-q { grid-area: 2 / 2; pointer-events: auto; }
-#viewLive .console .side.right .ping-wrap { grid-area: 1 / 3 / 3 / 4; }
-#viewLive .console #pingBtn { border-radius: 22px; }
-#viewLive .console .ping.voice { width: 100%; height: 100%; aspect-ratio: auto; border: 0; border-radius: inherit; background: none; box-shadow: none; padding: 0 0 6px; }
-#viewLive .console .vdots { bottom: 5px; gap: 3px; } #viewLive .console .vdots i { width: 4px; height: 4px; }
-#viewLive .console .vring { width: 58px; height: 58px; }
+.pk { display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--fg); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .12s, background .12s; }
+.pk i { font-style: normal; font-size: var(--fs-24); line-height: 1; height: 26px; display: grid; place-items: center; }
+.pk svg { width: 25px; height: 25px; fill: none; stroke: #9be15d; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pk .hold-mark svg { width: 12px; height: 12px; }
+#btnWords .hold-mark { display: none; }
+.pk small { max-width: 94%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--fs-11)/1.1 var(--sans); color: var(--muted); }
+.pk:active { transform: scale(.94); background: var(--panel-2); }
+.pk.hit i, .pk.rang i { animation: pkPop .42s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes pkPop { 0% { transform: none; } 35% { transform: scale(1.45) rotate(-10deg); } 100% { transform: none; } }
+#viewLive .console .voice-wrap { order: 1; } #btnFunKey { order: 2; } #btnWords { order: 3; }
+#viewLive .console .rec-deck { order: 4; flex-direction: column; gap: 9px; }
+#viewLive .console .side.right .ping-wrap { order: 5; width: 100%; height: 100%; }
+#viewLive .console .rec-deck b, #viewLive .console .ping.voice small { font: 600 var(--fs-11)/1.1 var(--sans); letter-spacing: 0; color: var(--muted); text-transform: none; }
+#viewLive .console #pingBtn { border-radius: 18px; }
+#viewLive .console #pingBtn small { display: none; }
+#viewLive .console .ping.voice { width: 100%; height: 100%; aspect-ratio: auto; border: 0; border-radius: inherit; background: none; box-shadow: none; padding: 0 0 4px; }
+#viewLive .console .vdots { display: none; }
+#viewLive .console .vring { width: 60px; height: 60px; }
+body.bar-l #viewLive .console { grid-template-rows: 80px; gap: 12px; }
+/* Ten quick words need wider places than ten faces. */
+.hold-pick[aria-label="Quick words"] { grid-template-columns: repeat(2, minmax(0, 158px)); }
+.hold-pick[aria-label="Quick words"] .hp-it { flex-direction: row; gap: 10px; padding: 0 12px; min-height: 48px; background: var(--panel-2); color: var(--fg); font: 600 var(--fs-15)/1.15 var(--sans); text-align: start; }
+.hold-pick[aria-label="Quick words"] .hp-it.hot { transform: scale(1.04); }
+.hold-pick[aria-label="Fun sounds"] .hp-it { font: 600 var(--fs-10)/1.1 var(--sans); }
 
-body.bar-l #viewLive .console { grid-template-columns: 110px 110px minmax(0, 1fr); grid-template-rows: 74px 74px; }
+/* ---- Pulse's head: Stream | Tape, what was missed, bigger ---- */
+#viewLive:not(.clean) .stage-tabs { min-height: 40px; gap: 8px; }
+.pl-view { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 14px; background: var(--panel-2); }
+.pl-view::before { content: ""; position: absolute; inset: 3px 50% 3px 3px; border-radius: 11px; background: #9be15d; transition: transform .26s cubic-bezier(.3, 1.3, .5, 1); }
+.pl-view[data-v="tape"]::before { transform: translateX(100%); }
+.pl-view button { position: relative; min-width: 84px; height: 36px; padding: 0 10px; border: 0; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 6px; font: 650 var(--fs-14)/1 var(--sans); cursor: pointer; transition: color .2s; }
+.pl-view button::after { content: ""; position: absolute; inset: -5px 0; }
+.pl-view button[aria-checked="true"] { color: var(--deep); }
+.pl-view svg, .pl-new svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.pl-new { height: 42px; padding: 0 14px 0 10px; border: 0; border-radius: 14px; background: var(--mint); color: var(--deep); display: flex; align-items: center; gap: 4px; font: 650 var(--fs-14)/1 var(--sans); white-space: nowrap; cursor: pointer; }
+.pl-new[hidden] { display: none; }
+.pl-new svg .solid { fill: currentColor; stroke: none; }
+.pl-new:active { transform: scale(.95); }
+.pl-view button:focus-visible, .pl-new:focus-visible, .pk:focus-visible, .tp-seg:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
+@media (max-width: 359px) { .pl-view button { min-width: 0; padding: 0 9px; } .pl-view svg { display: none; } }
+
+/* ---- The stream ---- */
+#viewLive:not(.clean) .st-pane[data-pane="clips"]:not([hidden]) { display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; height: auto; min-height: 0; overflow: hidden; }
+#viewLive:not(.clean) #stageClips { flex: 1 1 0; min-height: 0; height: auto; gap: 8px; padding: 4px 2px; overscroll-behavior: contain; overflow-x: hidden; }
+#stageClips.stream > * { flex: none; }
+#pulseForm[hidden] { display: none; }
+#pulseForm input { height: 42px; font-size: var(--fs-16); } #pulseForm .st-send { width: 42px; height: 42px; }
+#stageClips .wt-msg { position: relative; width: min(82%, 420px); touch-action: pan-y; transition: transform .2s cubic-bezier(.3, 1.3, .5, 1); }
+#stageClips .wt-msg.sliding { transition: none; }
+.wt-play { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#stageClips .wt-play { min-height: 54px; padding-block: 5px; }
+.wt-sw { position: absolute; left: -46px; top: 50%; width: 36px; height: 36px; margin-top: -18px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-2); color: var(--muted); opacity: 0; transition: opacity .15s, background .15s; }
+.wt-msg.sliding .wt-sw { opacity: 1; } .wt-msg.ready .wt-sw { background: var(--mint); color: var(--deep); }
+.wt-msg.live { border-color: var(--w); animation: plIn .22s ease-out; }
+.wt-msg.live .wt-play { grid-template-columns: 44px minmax(0, 1fr); cursor: default; }
+.wt-msg.live .wt-ic { background: var(--w); color: var(--deep); }
+#stageClips .wt-msg.live .st-wave i { background: var(--w); transition: height .12s linear; }
+@keyframes plIn { from { opacity: 0; transform: translateY(10px); } }
+#stageClips .st-msg { display: block; max-width: 82%; padding: 9px 13px; border: 0; border-radius: 18px 18px 18px 6px; background: var(--panel-2); font-size: var(--fs-16); line-height: 1.35; }
+#stageClips .st-msg.me { align-self: flex-end; border-radius: 18px 18px 6px 18px; background: #3a2f16; }
+#stageClips .st-msg b { display: block; font-size: var(--fs-13); color: var(--mint); }
+#stageClips .st-time { font: var(--fs-12)/1 var(--sans); color: var(--muted); }
+#stageClips .st-clip, #stageClips .st-clip.shared, #stageClips .st-clip.file { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: min(82%, 420px); box-sizing: border-box; min-height: 52px; padding: 7px 12px; border: 0; border-radius: 18px; }
+#stageClips .st-clip.me { align-self: flex-end; background: #3a2f16; }
+#stageClips .st-clip b { flex: 0 1 auto; min-width: 0; } #stageClips .st-clip small { flex: 1 1 auto; }
+#stageClips .st-mini { min-height: 36px; border-radius: 12px; }
+.pl-ev { align-self: center; max-width: 92%; min-height: 26px; padding: 2px 10px; border: 0; background: none; display: flex; align-items: center; gap: 6px; color: var(--muted); font: var(--fs-13)/1.2 var(--sans); }
+.pl-ev svg { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pl-ev .solid, .tp-seg .solid { fill: currentColor; stroke: none; }
+.pl-ev.k-alarm { color: #ff8a82; } button.pl-ev { min-height: 40px; color: var(--mint); cursor: pointer; }
+
+/* ---- The tape: a line each, the newest at the right ---- */
+#stageClips.tape { overflow: hidden; }
+#stageClips.tape > :first-child { margin-top: 0; }
+.tp-scroll { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; }
+.tp-scroll::-webkit-scrollbar { display: none; }
+.tp-in { position: relative; flex: none; margin-block: auto; width: max-content; min-width: 100%; }
+.tp-lane { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.tp-who { position: sticky; left: 0; z-index: 2; flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: var(--deep); font: 700 var(--fs-15)/1 var(--sans); box-shadow: 0 0 0 5px var(--deep); }
+.tp-track { position: relative; flex: 1 0 auto; width: var(--tw); height: 56px; border-radius: 14px; background: #ffffff09; }
+.tp-seg { position: absolute; top: 6px; height: 44px; min-width: 44px; box-sizing: border-box; padding: 0 7px; border: 0; border-radius: 12px; display: flex; align-items: center; background: color-mix(in srgb, var(--c) 20%, transparent); color: var(--c); cursor: pointer; }
+.tp-seg .st-wave { gap: 2px; height: 32px; width: 100%; } .tp-seg .st-wave i { flex: 0 0 3px; min-width: 3px; background: color-mix(in srgb, var(--c) 72%, transparent); }
+#stageClips .tp-seg .st-wave i.on { background: var(--white); }
+.tp-seg.mark { width: 40px; min-width: 40px; justify-content: center; padding: 0; background: none; }
+.tp-seg.mark svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tp-seg.mute { opacity: .4; cursor: default; }
+.tp-seg.live { background: var(--c); } #stageClips .tp-seg.live .st-wave i { background: var(--deep); }
+.tp-seg.open, .tp-seg.playing { box-shadow: 0 0 0 2px var(--c); }
+.tp-seg.fresh::after { content: ""; position: absolute; top: -3px; right: -3px; width: 11px; height: 11px; border-radius: 50%; background: #ff6b62; }
+.tp-times { position: relative; height: 16px; margin-left: 42px; }
+.tp-times span { position: absolute; top: 0; font: var(--fs-12)/1.2 var(--sans); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tp-pick { flex: none; max-height: 60%; overflow-y: auto; display: flex; flex-direction: column; }
+#stageClips .tp-pick > * { width: 100%; max-width: none; align-self: stretch; box-sizing: border-box; }
+#stageClips .tp-pick .pl-ev { justify-content: center; min-height: 44px; }
+/* The piece on the tape plays by itself; a short phone keeps only its actions. */
+@media (max-height: 640px) { .tp-pick .open .wt-play { display: none; } .tp-pick .open .wt-acts { padding-top: 8px; } }
+.song-lane { touch-action: none; user-select: none; -webkit-user-select: none; }
+.song-lane.cue { box-shadow: inset 0 0 0 4px var(--amber); border-radius: 14px; }
+body.typing #viewLive:not(.clean) .stage-tabs, body.typing #stageTitle { display: none; }
+@media (prefers-reduced-motion: reduce) { .pl-view::before, #stageClips .wt-msg { transition: none; } .wt-msg.live, .pk.hit i, .pk.rang i { animation: none; } }
 
 /* The way in: a tab that looks out from behind the Talk key. */
 .cd-talkwrap { position: relative; flex: none; isolation: isolate; }

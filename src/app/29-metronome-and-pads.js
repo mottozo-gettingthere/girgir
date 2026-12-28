@@ -358,32 +358,4 @@ function pingRipple(cls) {
   setTimeout(() => r.remove(), 700);
 }
 
-/* The instruments for Ping, as a list (a tap on \u266b). The voices have
-   their own strip: hold the voice button. */
-function openVoices(on, focus) {
-  const sh = $('voiceSheet');
-  if (!sh) return;
-  sh.hidden = !on;
-  if (!on) return;
-  const pbox = $('pingChips');
-  if (pbox) {
-    pbox.innerHTML = '';
-    PING_KINDS.forEach(k => {
-      const b = document.createElement('button');
-      b.className = 'chip voice-chip';
-      b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', String(k.id === pingKind));
-      b.innerHTML = '<span class="chip-ic">' + k.face + '</span><b></b>';
-      b.querySelector('b').textContent = k.name;
-      b.onclick = () => {
-        setPingKind(k.id);
-        if (k.id !== 'ping') playInstrument(k.id, 2);
-        openVoices(false);
-      };
-      pbox.append(b);
-    });
-  }
-}
-if ($('btnVoiceClose')) $('btnVoiceClose').onclick = () => openVoices(false);
-if ($('voiceSheet')) $('voiceSheet').addEventListener('click', e => { if (e.target === $('voiceSheet')) openVoices(false); });
 

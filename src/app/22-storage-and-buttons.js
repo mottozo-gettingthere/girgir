@@ -99,14 +99,13 @@ ui.hangup.onclick = hangUp;
    each, in the same card as the Morse key's ?. More help leads to How to. */
 const CALL_HELP = [
   ['\u{1F5E3}\uFE0F', 'Talk', 'PTT: hold the big button while you speak. Hands-free: always on; tap it to mute.'],
-  ['\u{1F39B}\uFE0F', 'The dial', 'Tap it to switch between PTT and Hands-free.'],
   ['\u{1F610}', 'Voice', 'Tap: the next voice. Hold and slide: pick one. Press the ring round it and slide sideways: how strong. \u21BA: back to normal.'],
   ['\u{1F514}', 'Ping', 'Tap the bell to get everyone\u2019s attention. Hold it for an urgent one, keep holding for the alarm. For one person, hold their circle and slide to the bell.'],
-  ['\u{1F3B9}', 'Ping instruments', 'The round button beside the talk button turns Ping into piano, drums and more, live on every phone. Tap it for the list, or hold and slide to pick. Tap higher for higher notes; hold a note and piano, guitar and trumpet keep sounding, drums, marimba, claps and cowbell roll.'],
-  ['\u{1F3B6}', 'Songs together', 'In the instrument list: Play a song together. Each phone plays its own notes, or everyone sings along.'],
-  ['\u23FA', 'REC', 'Above the dial: a voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
+  ['\u{1F4EF}', 'Fun sound', 'Tap: everyone hears it. Hold and slide: pick another.'],
+  ['\u{1F4AC}', 'Quick words', 'Tap it and pick: On my way, OK, Call me. Everyone gets it at once.'],
+  ['\u23FA', 'REC', 'A voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
   ['\u{1F0CF}', 'The middle button', 'Tap it and pick a screen: Text, Pulse, Call, Games, Music or Morse.'],
-  ['\u{1F4FB}', 'Pulse', 'The tab above Talk opens it. The last ten messages: tap one to hear it, then Reply, Save or Delete. Hold Reply to answer straight away.'],
+  ['\u{1F4FB}', 'Pulse', 'The tab above Talk opens it. Stream: everything said, written and sent, in one list. Tape: who talked when. Tap a message to hear it, slide it to the right to reply, hold it to save or delete. The key with a number plays what you missed.'],
   ['\u{1F399}\uFE0F', 'Hold to talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
   ['\u{1F44F}', 'Reactions', 'Hold someone\u2019s circle and slide to send them a \u2764\uFE0F, \u2B50, \u{1F44F}, \u{1F64C} or \u{1F44D}. Hold the group\u2019s name at the top to send one to everyone. Works in every mode.'],
   ['\u21BB', 'Replay', 'The \u21BB on someone\u2019s circle plays their last message again (a red dot while it is new); on your own circle, yours, voice and all.'],
@@ -185,21 +184,6 @@ document.querySelectorAll('.mode').forEach(b => {
   b.onclick = () => setMode(b.dataset.mode);
 });
 
-/* The talk mode dial, two positions: PTT (talk while held) and Hands-free
-   (always on; the big button mutes). Latch is gone; a saved one is PTT. */
-const DIAL_ORDER = ['hold', 'open'];
-const DIAL_NAMES = { hold: 'PTT', open: 'Hands-free' };
-function updateDial() {
-  const d = $('modeDial');
-  if (!d) return;
-  d.dataset.mode = mode;
-  $('modeDialName').textContent = mode === 'open' ? 'HANDS-FREE' : 'PTT';
-  d.setAttribute('aria-label', 'Talk mode: ' + DIAL_NAMES[mode] + '. Tap to change');
-}
-if ($('modeDial')) $('modeDial').onclick = () => {
-  const next = DIAL_ORDER[(DIAL_ORDER.indexOf(mode) + 1) % DIAL_ORDER.length];
-  setMode(next);
-};
 if ($('btnHelpCall')) $('btnHelpCall').onclick = () => openCallHelp(true);
 
 /* Sound, from the call bar: the microphone and the speaker on or off (for
@@ -588,7 +572,7 @@ function finishRec(drop) {
     if (drop || ms < 500 || !r.chunks.length) return;
     const blob = new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' });
     const old = msgBy.get(r.key);
-    lastMsg = { url: URL.createObjectURL(blob), blob, who: r.who, ms, at: Date.now(), fresh: true, n: ++replaySeq, key: r.key, re: r.re };
+    lastMsg = { url: URL.createObjectURL(blob), blob, who: r.who, ms, at: Date.now(), t0: r.start, fresh: true, miss: !pulseOn() || speakerOff, n: ++replaySeq, key: r.key, re: r.re };
     msgBy.set(r.key, lastMsg);
     replayKeep(lastMsg, old);
     paintReplay();
@@ -618,7 +602,7 @@ function ownRecStop(drop) {
     if (drop || ms < 500 || !r.chunks.length) return;
     const blob = new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' });
     const old = lastOwn;
-    lastOwn = { url: URL.createObjectURL(blob), blob, ms, voice: r.voice, me: true, who: 'You', at: Date.now(), n: ++replaySeq, key: 'me', re: r.re };
+    lastOwn = { url: URL.createObjectURL(blob), blob, ms, voice: r.voice, me: true, who: 'You', at: Date.now(), t0: r.start, n: ++replaySeq, key: 'me', re: r.re };
     replayKeep(lastOwn, old);
     paintReplay();
   };
@@ -720,7 +704,7 @@ function clipPlayBuf(clip, which) {
   const el = { pause() { try { src.stop(); } catch (e) { /* done */ } }, get currentTime() { return ctx.currentTime - t0; } };
   src.onended = () => {
     try { g.disconnect(); } catch (e) { /* gone */ }
-    if (replayEl === el) { replayEl = null; replaying = ''; replayingClip = null; paintReplay(); }
+    if (replayEl === el) { replayEl = null; replaying = ''; replayingClip = null; paintReplay(); playNext(); }
   };
   src.start(0, clip.lead || 0, Math.max(0.1, (clip.end || clip.buf.duration) - (clip.lead || 0)));
   replayEl = el;
@@ -831,6 +815,7 @@ function clearReplay() {
   replyTo = replyNow = replyFrom = null;
   replayLog.forEach(c => URL.revokeObjectURL(c.url));
   replayLog = [];
+  playStop();
   replayingClip = null;
   if (lastOwn) URL.revokeObjectURL(lastOwn.url);
   lastMsg = null;
@@ -838,10 +823,11 @@ function clearReplay() {
   paintReplay();
 }
 /* which: 'me', 'them' (the latest message), or a circle's id. */
-function playClip(which) {
+function playClip(which, next) {
+  if (!next) playStop();
   const clip = which === 'me' ? lastOwn : which === 'them' ? lastMsg
     : /^n\d+$/.test(which) ? replayLog.find(c => 'n' + c.n === which) : msgBy.get(which);
-  if (clip && which !== 'me') clip.fresh = false;
+  if (clip && which !== 'me') clip.fresh = clip.miss = false;
   if (replayEl) {
     replayEl.pause();
     replayEl = null;
@@ -856,7 +842,7 @@ function playClip(which) {
   replayingClip = clip;
   const a = new Audio(clip.url);
   replayEl = a;
-  a.onended = a.onerror = () => { if (replayEl === a) { replayEl = null; replaying = ''; replayingClip = null; paintReplay(); } };
+  a.onended = a.onerror = () => { if (replayEl === a) { replayEl = null; replaying = ''; replayingClip = null; paintReplay(); playNext(); } };
   outputLike(a);
   a.play().then(() => {
     replaying = which;

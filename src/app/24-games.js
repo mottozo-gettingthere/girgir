@@ -931,8 +931,7 @@ function chatAdd(item) {
   item.at = item.at || Date.now();
   stg.chat.push(item);
   if (stg.chat.length > 80) stg.chat.shift();
-  if (stg.tab === 'chat') renderChat();
-  else if (!item.me && $('chatDot')) $('chatDot').hidden = false;
+  if (stg.tab === 'chat' || stg.tab === 'clips') renderChat();
 }
 function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
 const MEDIA_ICON = { photo: '\u{1F5BC}️', video: '\u{1F3AC}', voice: '\u{1F399}️' };
@@ -986,74 +985,77 @@ function paintChatFilter() {
     bar.append(b);
   });
 }
+/* One text, place, photo, video or voice note as a row (Text and Pulse).
+   Compact (0.98 / 0.45): name, text and a small time at the end. */
+function chatRow(it) {
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const tm = it => mk('time', 'st-time', chatClock(it.at));
+  if (it.type === 'text') {
+    const row = mk('div', 'st-msg' + (it.me ? ' me' : ''));
+    if (!it.me) row.append(mk('b', null, it.who));
+    row.append(chatTextNode(it.s), tm(it));
+    return row;
+  } else if (it.type === 'loc') {
+    const a = mk('a', 'st-clip shared');
+    a.href = 'https://maps.google.com/?q=' + it.lat.toFixed(6) + ',' + it.lng.toFixed(6);
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.append(mk('span', 'st-clip-ic', '\u{1F4CD}'), mk('b', null, it.me ? 'Your location' : it.who + '’s location'), mk('small', null, 'Open in Maps'), tm(it));
+    return a;
+  } else if (it.type === 'media') {
+    const row = mk('div', 'st-clip shared file');
+    const pct = it.size ? Math.min(100, Math.round(it.got / it.size * 100)) : 0;
+    const what = (it.me ? 'You' : it.who) + ' · ' + it.kind;
+    const state = it.state === 'sending' ? 'Sending ' + pct + '%'
+      : it.state === 'receiving' ? 'Getting ' + pct + '% of ' + fmtSize(it.size)
+      : it.state === 'sent' ? 'Sent · ' + fmtSize(it.size)
+      : it.state === 'saved' ? 'Saved' + (it.where ? ' in ' + it.where : '')
+      : it.state === 'ready' ? fmtSize(it.size)
+      : it.state === 'saving' ? 'Saving\u2026'
+      : it.state === 'notsaved' ? 'Not saved'
+      : 'Did not arrive';
+    row.append(mk('span', 'st-clip-ic', MEDIA_ICON[it.kind] || '\u{1F4CE}'), mk('b', null, what), mk('small', null, state), tm(it));
+    if ((it.state === 'saved' || it.state === 'ready' || it.state === 'sent' || it.state === 'notsaved') && (it.uri || it.url)) {
+      const open = mk('button', 'st-mini', it.kind === 'voice' && it.url ? '▶' : 'Open');
+      open.onclick = () => openMedia(it);
+      row.append(open);
+      if (!it.me && it.kind === 'voice' && it.blob) {
+        const sv = mk('button', 'st-mini', '\u{1F4BE}');
+        sv.setAttribute('aria-label', 'Save this voice note on the phone');
+        sv.onclick = () => saveBlob(it.blob, it.name);
+        row.append(sv);
+      } else if (!it.me && !it.uri && it.blob && navigator.canShare) {
+        const sv = mk('button', 'st-mini', 'Save');
+        sv.onclick = () => saveByShare(it);
+        row.append(sv);
+      }
+    }
+    if (it.state === 'notsaved' && it.blob) {
+      const again = mk('button', 'st-mini', 'Retry');
+      again.title = it.err || '';
+      again.onclick = () => mediaSaveAgain(it);
+      row.append(again);
+    }
+    if (it.state === 'sending' || it.state === 'receiving') {
+      const bar = mk('i', 'st-prog');
+      bar.style.width = pct + '%';
+      row.append(bar);
+    }
+    return row;
+  }
+}
 function renderChat() {
   const box = $('stageChat');
   if (!box) return;
+  if (stg.tab === 'clips') { renderClips(); return; }
   paintChatFilter();
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
   box.innerHTML = '';
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-  /* Compact (0.98 / 0.45): one line per message where it fits - name, text
-     and a small time at the end, never a line of its own. */
-  const tm = it => mk('time', 'st-time', chatClock(it.at));
   const shown = chatFilter === 'all' ? stg.chat : stg.chat.filter(it => chatKinds(it).includes(chatFilter));
   const qy = typeof chatQuery === 'string' ? chatQuery : '';
   const found = qy ? shown.filter(it => [it.s, it.who, it.kind, it.name].some(v => v && String(v).toLowerCase().includes(qy))) : shown;
-  found.forEach(it => {
-    if (it.type === 'text') {
-      const row = mk('div', 'st-msg' + (it.me ? ' me' : ''));
-      if (!it.me) row.append(mk('b', null, it.who));
-      row.append(chatTextNode(it.s), tm(it));
-      box.append(row);
-    } else if (it.type === 'loc') {
-      const a = mk('a', 'st-clip shared');
-      a.href = 'https://maps.google.com/?q=' + it.lat.toFixed(6) + ',' + it.lng.toFixed(6);
-      a.target = '_blank';
-      a.rel = 'noopener';
-      a.append(mk('span', 'st-clip-ic', '\u{1F4CD}'), mk('b', null, it.me ? 'Your location' : it.who + '’s location'), mk('small', null, 'Open in Maps'), tm(it));
-      box.append(a);
-    } else if (it.type === 'media') {
-      const row = mk('div', 'st-clip shared file');
-      const pct = it.size ? Math.min(100, Math.round(it.got / it.size * 100)) : 0;
-      const what = (it.me ? 'You' : it.who) + ' · ' + it.kind;
-      const state = it.state === 'sending' ? 'Sending ' + pct + '%'
-        : it.state === 'receiving' ? 'Getting ' + pct + '% of ' + fmtSize(it.size)
-        : it.state === 'sent' ? 'Sent · ' + fmtSize(it.size)
-        : it.state === 'saved' ? 'Saved' + (it.where ? ' in ' + it.where : '')
-        : it.state === 'ready' ? fmtSize(it.size)
-        : it.state === 'saving' ? 'Saving\u2026'
-        : it.state === 'notsaved' ? 'Not saved'
-        : 'Did not arrive';
-      row.append(mk('span', 'st-clip-ic', MEDIA_ICON[it.kind] || '\u{1F4CE}'), mk('b', null, what), mk('small', null, state), tm(it));
-      if ((it.state === 'saved' || it.state === 'ready' || it.state === 'sent' || it.state === 'notsaved') && (it.uri || it.url)) {
-        const open = mk('button', 'st-mini', it.kind === 'voice' && it.url ? '▶' : 'Open');
-        open.onclick = () => openMedia(it);
-        row.append(open);
-        if (!it.me && it.kind === 'voice' && it.blob) {
-          const sv = mk('button', 'st-mini', '\u{1F4BE}');
-          sv.setAttribute('aria-label', 'Save this voice note on the phone');
-          sv.onclick = () => saveBlob(it.blob, it.name);
-          row.append(sv);
-        } else if (!it.me && !it.uri && it.blob && navigator.canShare) {
-          const sv = mk('button', 'st-mini', 'Save');
-          sv.onclick = () => saveByShare(it);
-          row.append(sv);
-        }
-      }
-      if (it.state === 'notsaved' && it.blob) {
-        const again = mk('button', 'st-mini', 'Retry');
-        again.title = it.err || '';
-        again.onclick = () => mediaSaveAgain(it);
-        row.append(again);
-      }
-      if (it.state === 'sending' || it.state === 'receiving') {
-        const bar = mk('i', 'st-prog');
-        bar.style.width = pct + '%';
-        row.append(bar);
-      }
-      box.append(row);
-    }
-  });
+  found.forEach(it => { const row = chatRow(it); if (row) box.append(row); });
   if (!stg.chat.length) box.append(mk('p', 'st-empty', 'Write to everyone below, or Share a photo, video, voice note or your location.'));
   else if (!shown.length) box.append(mk('p', 'st-empty', 'Nothing of that kind yet.'));
   if (atEnd || stg.chat.length < 4) box.scrollTop = box.scrollHeight;
@@ -1097,14 +1099,14 @@ function chatKb() {
   if (vv && !zoomed && (vv.offsetTop > 1 || scrollY > 0)) scrollTo(0, 0);
 }
 /* The table games' text boxes get the same room (a guess, my own word). */
-const typeBox = t => (!t ? '' : t.id === 'chatIn' ? 'chat' : t.matches && t.matches('.tg-key, .tg-in') ? 'games' : '');
+const typeBox = t => (!t ? '' : t.id === 'chatIn' ? 'chat' : t.id === 'pulseIn' ? 'clips' : t.matches && t.matches('.tg-key, .tg-in') ? 'games' : '');
 document.addEventListener('focusin', e => {
   const tab = typeBox(e.target);
   if (!tab) return;
   document.body.classList.add('typing');
   stg.pinnedAt = Date.now();
   kbLeast = { w: 0, h: 0 };
-  if (tab === 'chat') stageShow('chat');
+  if (tab !== 'games') stageShow(tab);
   chatKb();
 });
 document.addEventListener('focusout', e => {
@@ -1123,11 +1125,14 @@ document.addEventListener('pointerdown', e => {
 }, true);
 document.addEventListener('click', () => { if (tapBeside && typeBox(document.activeElement)) document.activeElement.blur(); tapBeside = false; });
 if (window.visualViewport) ['resize', 'scroll'].forEach(n => window.visualViewport.addEventListener(n, () => { if (document.body.classList.contains('typing')) chatKb(); }));
-if ($('chatForm')) $('chatForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const s = cleanText($('chatIn').value).slice(0, 500);
-  if (!s) return;
-  if (!anyLinkOpen()) { toast('Not linked'); return; }
+[['chatForm', 'chatIn'], ['pulseForm', 'pulseIn']].forEach(([form, box]) => {
+  if ($(form)) $(form).addEventListener('submit', e => { e.preventDefault(); if (chatSay($(box).value)) $(box).value = ''; });
+});
+/* Text to everyone; true when it went. */
+function chatSay(v) {
+  const s = cleanText(v).slice(0, 500);
+  if (!s) return false;
+  if (!anyLinkOpen()) { toast('Not linked'); return false; }
 //#wifi
   sendAll({ t: 'txt', s });
 //#cell
@@ -1138,9 +1143,9 @@ if ($('chatForm')) $('chatForm').addEventListener('submit', e => {
     if (sendAll({ t: 'txt', s, id: x.id, at: x.at })) dmMark(fh.key, [x.id], 'd');
   } else sendAll({ t: 'txt', s });
 //#both
-  $('chatIn').value = '';
   chatAdd({ type: 'text', me: true, who: 'You', s });
-});
+  return true;
+}
 function takeText(m, who) {
   const s = cleanText(m.s).slice(0, 500);
   if (!s) return;
@@ -1151,7 +1156,7 @@ function takeText(m, who) {
   chatAdd({ type: 'text', who, s });
   buzz(20);
   stageShow('chat', true);
-  if (stg.tab !== 'chat') toast('\u{1F4AC} ' + who + ': ' + clipText(s, 40), 3500);
+  if (stg.tab !== 'chat' && stg.tab !== 'clips') toast('\u{1F4AC} ' + who + ': ' + clipText(s, 40), 3500);
 }
 
 /* Sending: in pieces over the call (phone to phone, Wi-Fi or not), waiting
@@ -1481,8 +1486,6 @@ function recDeckShow(on) {
   }
   if (d) d.hidden = !on;
   stage.classList.toggle('recording', !!on);
-  const tab = document.querySelector('.st-tab[data-tab="clips"]');
-  if (tab) tab.classList.toggle('rec-on', !!on);
   cancelAnimationFrame(recRaf);
   if (on) { recDeckPaint(); recRaf = requestAnimationFrame(recDeckFrame); }
 }
@@ -1529,7 +1532,7 @@ function recStop() {
     if (r.built) r.built.nodes.forEach(n => { try { if (n.stop) n.stop(); } catch (e) {} try { n.disconnect(); } catch (e) {} });
     if (ms < 500 || !r.chunks.length) { renderClips(); return; }
     const blob = new Blob(r.chunks, { type: (r.mr.mimeType || 'audio/webm').split(';')[0] });
-    stg.recs.unshift({ blob, url: URL.createObjectURL(blob), ms, voice: r.voice, n: (stg.recN = (stg.recN || 0) + 1) });
+    stg.recs.unshift({ blob, url: URL.createObjectURL(blob), ms, voice: r.voice, at: Date.now(), n: (stg.recN = (stg.recN || 0) + 1) });
     if (stg.recs.length > 8) { const old = stg.recs.pop(); URL.revokeObjectURL(old.url); }
     renderClips();
   };
@@ -1538,30 +1541,17 @@ function recStop() {
   if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', 'Record a voice note'); }
 }
 if ($('btnRec')) $('btnRec').onclick = () => recToggle();
-function recRows(box) {
+function recRow(r) {
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const mmss = ms => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
-  if (recSession) {
-    const row = mk('div', 'st-clip rec live');
-    row.append(mk('span', 'st-clip-ic rec-dot', ''), mk('b', null, (recSession.paused ? 'Paused ' : 'Recording ') + mmss(recElapsed(recSession))), mk('small', null, 'tap ⏺ to stop'));
-    box.append(row);
-  }
-  stg.recs.forEach(r => {
-    const row = mk('div', 'st-clip rec');
-    const play = mk('button', 'st-mini', '▶');
-    play.setAttribute('aria-label', 'Play recording ' + r.n);
-    play.onclick = () => { new Audio(r.url).play().catch(() => {}); };
-    const send = mk('button', 'st-mini', 'Send');
-    send.onclick = () => sendMedia(new File([r.blob], 'voice-note-' + r.n + '.' + (/mp4/.test(r.blob.type) ? 'm4a' : 'webm'), { type: r.blob.type }), 'voice note ' + r.n);
-    const keep = mk('button', 'st-mini', '\u{1F4BE}');
-    keep.setAttribute('aria-label', 'Save recording ' + r.n + ' on this phone');
-    keep.onclick = () => saveBlob(r.blob, 'recording-' + r.n + '.' + (/mp4/.test(r.blob.type) ? 'm4a' : 'webm'));
-    const del = mk('button', 'st-mini', '✕');
-    del.setAttribute('aria-label', 'Delete recording ' + r.n);
-    del.onclick = () => { stg.recs = stg.recs.filter(x => x !== r); URL.revokeObjectURL(r.url); renderClips(); };
-    const face = r.voice && r.voice !== 'off' ? ' ' + voiceInfo(r.voice).face : '';
-    row.append(mk('span', 'st-clip-ic', '\u{1F399}️'), mk('b', null, 'Recording ' + r.n + face + ' · ' + mmss(r.ms)), play, send, keep, del);
-    box.append(row);
-  });
+  const ext = /mp4/.test(r.blob.type) ? 'm4a' : 'webm', row = mk('div', 'st-clip rec');
+  const key = (t, label, fn) => { const b = mk('button', 'st-mini', t); b.setAttribute('aria-label', label); b.onclick = fn; return b; };
+  const face = r.voice && r.voice !== 'off' ? ' ' + voiceInfo(r.voice).face : '';
+  row.append(mk('b', null, 'Recording' + face + ' \u00b7 ' + mmss(r.ms)),
+    key('\u25B6', 'Play recording ' + r.n, () => { new Audio(r.url).play().catch(() => {}); }),
+    key('Send', 'Send recording ' + r.n, () => sendMedia(new File([r.blob], 'voice-note-' + r.n + '.' + ext, { type: r.blob.type }), 'voice note ' + r.n)),
+    key('\u{1F4BE}', 'Save recording ' + r.n + ' on this phone', () => saveBlob(r.blob, 'recording-' + r.n + '.' + ext)),
+    key('\u2715', 'Delete recording ' + r.n, () => { stg.recs = stg.recs.filter(x => x !== r); URL.revokeObjectURL(r.url); renderClips(); }));
+  return row;
 }
 

@@ -280,7 +280,6 @@ document.addEventListener('girgir:channel', ev => {
       mode = answerPrev;
       answerPrev = null;
       save();
-      updateDial();
     }
   }
 });

@@ -134,7 +134,7 @@ var chatQuery = '';
         if (over && over.closest('.tp-mute')) { tpMuteSet(!tpMute); return; }
         const z = zoneAt(p.x, p.y);
         if (!z) return;
-        if (pingKind === 'ping') { setPingKind('piano'); musicInsts(); }
+        if (pingKind === 'ping') { setPingKind(lastInst); musicInsts(); }
         p.z = z; p.bx = p.x; p.by = p.y;
         strike(z, { pointerId: p.id, clientX: p.x, clientY: p.y, vel: p.vel });
       },

@@ -290,7 +290,6 @@ function setMode(m) {
   save();
   document.querySelectorAll('.mode').forEach(b =>
     b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
-  updateDial();
   if (typeof sendProfile === 'function' && channelUp) { sendProfile(); renderGroup(); }
   if (m === 'open') { openMuted = false; setLive(true); }
   else setLive(false);
@@ -311,7 +310,7 @@ function updateTalk() {
 }
 
 function updateStatus() {
-  if (typeof replayWatch === 'function') replayWatch();
+  if (typeof replayWatch === 'function') { replayWatch(); segWatch(); }
   if (typeof stageTalk === 'function') stageTalk();
   const s = ui.statusText;
   s.classList.remove('tx', 'rx');

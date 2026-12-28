@@ -36,14 +36,6 @@ body[data-view="live"] .bar .bars { display: none; }
 .console .side.right { gap: 14px; }
 .console .ping { width: min(84px, 22vw); }
 .ping-wrap { position: relative; display: grid; place-items: center; }
-.ping-tools { display: flex; gap: 14px; justify-content: center; }
-.ping-tools .corner-q {
-  position: relative; inset: auto; margin: 0; width: 38px; height: 38px; font-size: var(--fs-18);
-  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-}
-.ping-tools .rec-q { border-color: rgba(226, 87, 76, 0.6); }
-.ping-tools .rec-q i { width: 14px; height: 14px; }
-.ping-tools .kind-q { color: var(--tx); border-color: rgba(240, 168, 48, 0.6); }
 
 /* The voice button: a tap is the next voice, so it must not scroll or
    select; the ring round it sets how strong the voice is. */
@@ -197,10 +189,6 @@ body:not([data-view="setup"]) .bar .bars { display: none; }
 #viewLive .ping-ripple { border-radius: 26px; }
 @keyframes ping-ripple { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.18); opacity: 0; } }
 /* ⏺ and ♫ sit in the free corners beside the talk button, clear of Ping. */
-#viewLive .ping-tools { position: absolute; inset: 0; pointer-events: none; display: block; }
-#viewLive .ping-tools .corner-q { position: absolute; left: -36px; pointer-events: auto; }
-#viewLive .ping-tools .kind-q { top: -4px; }
-#viewLive .ping-tools .rec-q { bottom: -4px; }
 /* A song: Ping glows when one of your notes is due. */
 #pingBtn.songmode { border-color: var(--tx); }
 #pingBtn.cue { box-shadow: 0 0 0 4px var(--tx), 0 0 30px rgba(240, 168, 48, 0.85); transform: scale(1.03); }

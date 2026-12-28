@@ -13,6 +13,7 @@ function setClean(on) {
   if (on && typeof pulseBig !== 'undefined' && pulseBig) setPulseBig(false);
   if (on === cleanScreen && view.classList.contains('clean') === on) { paintClean(); return; }
   cleanScreen = on;
+  if (on) replayLog.forEach(c => { c.miss = false; });
   if (on && cleanMode === 'pulse') { cleanMode = 'call'; walkieMode(false); }
   view.classList.toggle('clean', on);
   /* The call bar stays on every screen, all the tools included (owner). */

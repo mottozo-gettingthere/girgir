@@ -961,3 +961,30 @@ opens the slide). Either half held, or slid along the bar, does what it did
 before. With nothing to go back to, `#cdHang` hides and `#cdEnd` is one red key.
 Left-handed mirrors the disc. The disc is 72 px (62 on small phones, 54 at 320,
 80 on an iPad) so each half is a fair target; the slide's thumb stays 62 at most.
+
+## Pulse as one stream and a tape (owner, 28 December)
+
+"One stream and one live tape together, to switch between them with toggle button,
+remove tuner button ... remove tuner, instrument button, let's add different ideas,
+no need for people tiles". The six tabs are gone (`src/app/23-stage.js`,
+`src/css/22-pulse-screen.css`).
+- **Stream:** voice messages, texts, photos, places, recordings, pings, fun
+  sounds, Morse and played instruments in one list by time (`pulseItems`,
+  `renderStream`). Who talks now grows as a live piece (`talkSegs`, `segWatch`
+  from `updateStatus`; `segTick` reads levels 4 times a second, only while
+  Pulse is up and someone talks) and becomes the message when they stop.
+- **Tape** (`renderTape`): a lane a person, silences cut, the clock written after
+  a minute's gap. A piece finds its message by who and when it began
+  (`segClip`, `clip.t0`); one without a message (too short, spoken over) is dim.
+- **A message:** tap = play, and its Reply / Save / Delete open; hold = those
+  without playing; slide right = reply (`clipTouch`).
+- **"2 new"** (`playNew`): messages that came while Pulse was not up or the speaker
+  was off (`clip.miss`), one after the other, waiting while anyone talks. Leaving
+  Pulse clears them. Messages are still only kept while GirGir is on screen.
+- **On Pulse everything lands in the stream:** `stageShow` maps to 'clips'; only
+  Games and a song leave it, to their own screens.
+- **Keys:** voice, fun sound (`#btnFunKey`: tap = the last one again, hold = pick),
+  quick words (`#btnWords`, `QUICK_WORDS`), record, Ping. PTT / hands-free is a tap
+  on Talk. Pulse's Ping is always the bell; Music gets its instrument back
+  (`lastInst`). In a group song a tap on the song itself plays your note.
+- The link line shows on Pulse only when the microphone needs a word.

@@ -413,7 +413,7 @@ function musMsg(m, cid) {
   if (m.t === 'fx') {
     if (!FUN_SOUNDS.some(f => f.id === m.id)) return;
     funPlay(m.id);
-    if (cid) noteGlow(cid, 'fx');
+    if (cid) { noteGlow(cid, 'fx'); pulseEv('fx', (circlePeople() || []).filter(p => p.id === cid).map(p => p.name)[0] || peerName, false, m.id); }
   } else if (m.t === 'padhit') {
     const h = String(m.h || '');
     if (!/^[0-9a-f]{16}$/.test(h)) return;
@@ -1125,6 +1125,7 @@ function funHit(id, el) {
   if (anyLinkOpen()) sendAll({ t: 'fx', id });
   loopRecEv({ k: 'f', id });
   noteGlow('', 'fx', true);
+  pulseEv('fx', 'You', true, id);
   if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
 }
 
@@ -1645,6 +1646,7 @@ function loopTourOffer(retry) {
   const card = $('loopCard');
   retry = typeof retry === 'number' ? retry : 0;
   if (!card || !card.offsetParent || prefGet(LOOP_TOUR_KEY, '') || tourBox) return;
+  if (songRun) return;   // never over a song; the next time Music opens
   if (timedNow || loopRec || holdPanel || (ui.pop && !ui.pop.hidden)) {
     if (retry < 3) setTimeout(() => loopTourOffer(retry + 1), 4000);
     return;

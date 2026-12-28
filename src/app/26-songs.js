@@ -272,7 +272,7 @@ function songBegin(song, o) {
   if ($('songPart')) {
     $('songPart').textContent = o.mode === 'sing'
       ? '\u{1F3A4} Sing along' + (mode === 'hold' ? ': hold talk to sing' : '')
-      : pitches.length ? 'Your notes: ' + pitches.map(songNoteName).join(' ') + ' · tap Ping when lit' : '\u{1F3A4} No notes for you: sing!';
+      : pitches.length ? 'Tap when lit: ' + pitches.map(songNoteName).join(' ') : '\u{1F3A4} No notes for you: sing!';
   }
   ui.ping.classList.toggle('songmode', o.mode === 'play' && mine.size > 0);
   stg.pinnedAt = Date.now();
@@ -298,6 +298,7 @@ function songEnd(show, why) {
   r.timers.forEach(clearTimeout);
   cancelAnimationFrame(r.raf);
   ui.ping.classList.remove('songmode', 'cue');
+  if ($('songLane')) $('songLane').classList.remove('cue');
   updatePingBtn();
   const lane = $('songLane');
   if (!lane) return;
@@ -309,7 +310,13 @@ function songEnd(show, why) {
     if (why) toast(why, 2200);
   }
 }
-/* A tap on Ping during a song plays this phone's note nearest the beat. */
+/* A tap on the song (or Ping) plays this phone's note nearest the beat. */
+if ($('songLane')) $('songLane').addEventListener('pointerdown', e => {
+  if (!songRun || songRun.mode !== 'play' || !songRun.mine.size || e.target.closest('button')) return;
+  e.preventDefault();
+  audio();
+  songTap();
+});
 function songTap() {
   const r = songRun;
   if (!r) return;
@@ -396,6 +403,7 @@ function songFrame() {
   let cue = false;
   r.mine.forEach(i => { if (!r.played.has(i) && b - r.starts[i] > -0.3 && b - r.starts[i] < 0.3) cue = true; });
   ui.ping.classList.toggle('cue', cue);
+  $('songLane').classList.toggle('cue', cue);
   /* The words: the line being sung, the syllable now in bright. */
   let cur = -1;
   r.song.notes.forEach((x, i) => { if (r.starts[i] <= b + 0.05) cur = i; });
@@ -428,7 +436,6 @@ function songFrame() {
     });
   }
 }
-if ($('btnSongsFromPing')) $('btnSongsFromPing').onclick = () => { openVoices(false); openSongs(true); };
 if ($('btnSongStop')) $('btnSongStop').onclick = () => {
   const r = songRun;
   if (!r) { if ($('songLane')) $('songLane').hidden = true; return; }

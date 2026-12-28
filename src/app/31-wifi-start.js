@@ -7,7 +7,6 @@ if (mode !== 'open') mode = 'hold';
 ui.verFoot.textContent = 'v' + verText(APP_VERSION);
 document.querySelectorAll('.mode').forEach(b =>
   b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
-updateDial();
 setMicGain(micGain);
 updateVoiceBtn();
 autoUpLook(true);

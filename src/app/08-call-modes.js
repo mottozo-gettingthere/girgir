@@ -82,6 +82,7 @@ function pulseShow(why) {
   if (ui.views.live.classList.contains('morse-on')) openCallKeyer(false, true);
   cleanMode = 'pulse';
   setClean(false);
+  if (pingKind !== 'ping') setPingKind('ping');
   stg.pinnedAt = Date.now();
   stageShow('clips');
   paintMode();
@@ -104,7 +105,6 @@ document.addEventListener('girgir:channel', ev => {
   walkieWas = false;
   mode = 'open';
   save();
-  updateDial();
 });
 var fxOpen = false, fxForce = false;
 /* Effects under Call: open or close the effects over the call picture. */

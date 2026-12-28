@@ -249,6 +249,7 @@ function wireExtra(x) {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
       nudgeCircle('x' + x.id);
       receivePing(Math.max(0, Math.min(2, lvl)), who);
+      pulseEv(lvl >= 2 ? 'alarm' : 'ping', who);
       sendTo(x, { t: 'ack', id: m.id });
     }
     else if (m.t === 'ack') { /* the sender's circle shows it */ }
@@ -276,6 +277,7 @@ function showShared(m, who) {
   if (m.t === 'mword') {
     const w = cleanWord(m.w);
     if (!w) return;
+    pulseEv('morse', who);
     stageShow('morse', true);
     /* The tones themselves announce it; the toast, for when the keyer is
        closed, waits until the word is whole so it does not give it away. */

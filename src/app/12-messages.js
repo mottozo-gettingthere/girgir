@@ -84,6 +84,7 @@ function wireChannel(channel) {
       const lvl = typeof m.level === 'number' ? m.level : (m.urgent ? 1 : 0);
       nudgeCircle(primaryCircleId(m));
       receivePing(Math.max(0, Math.min(2, lvl)), cleanList(m.from) || (extras.length ? peerName : ''));
+      pulseEv(lvl >= 2 ? 'alarm' : 'ping', cleanList(m.from) || peerName);
       sendCtl({ t: 'ack', id: m.id });
     }
     else if (m.t === 'name') {
@@ -908,6 +909,7 @@ function sendPing(level) {
   ui.ping.classList.add('nudge');
   setTimeout(() => ui.ping.classList.remove('nudge'), 700);
   nudgeCircle('', true);
+  pulseEv(level >= 2 ? 'alarm' : 'ping', 'You', true);
   return true;
 }
 /* Every bell key (28 December): one tap pings, and the bell swings. */

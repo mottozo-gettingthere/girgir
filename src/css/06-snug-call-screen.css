@@ -23,45 +23,6 @@
   box-shadow: 0 0 0 3px var(--bg);
 }
 
-.dial {
-  --rot: -55deg;
-  position: relative; width: min(80px, 21vw); aspect-ratio: 1; border-radius: 50%;
-  padding: 0; cursor: pointer; color: var(--fg);
-  background: radial-gradient(circle at 50% 38%, #1f2e35, var(--deep) 70%);
-  border: 1px solid var(--line);
-  touch-action: manipulation; user-select: none; -webkit-user-select: none;
-}
-.dial[data-mode="latch"] { --rot: 0deg; }
-.dial[data-mode="open"] { --rot: 55deg; }
-.dial-ticks i {
-  --a: -55deg;
-  position: absolute; left: 50%; top: 50%;
-  font: 700 var(--fs-10)/1 var(--mono); font-style: normal; color: var(--dim);
-  transform: translate(-50%, -50%) rotate(var(--a)) translateY(calc(min(80px, 21vw) * -0.39)) rotate(calc(var(--a) * -1));
-  transition: color .15s ease;
-}
-.dial-ticks i[data-m="latch"] { --a: 0deg; }
-.dial-ticks i[data-m="open"] { --a: 55deg; }
-.dial[data-mode="hold"] i[data-m="hold"],
-.dial[data-mode="latch"] i[data-m="latch"] { color: var(--fg); }
-.dial[data-mode="open"] i[data-m="open"] { color: var(--tx); }
-.dial-knob {
-  position: absolute; left: 50%; top: 52%; width: 50%; aspect-ratio: 1; border-radius: 50%;
-  transform: translate(-50%, -50%) rotate(var(--rot));
-  background: radial-gradient(circle at 40% 35%, #2a3a41, var(--panel));
-  border: 1px solid #33464e; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
-  transition: transform .22s cubic-bezier(.3, 1.4, .5, 1);
-}
-.dial-notch {
-  position: absolute; left: 50%; top: 3px; width: 3px; height: 32%; margin-left: -1.5px;
-  border-radius: 2px; background: var(--rx);
-}
-.dial[data-mode="open"] .dial-notch { background: var(--tx); }
-.dial-name {
-  position: absolute; left: 0; right: 0; bottom: 5px;
-  font: 700 var(--fs-9)/1 var(--mono); letter-spacing: 0.08em; color: var(--muted);
-}
-.dial[data-mode="open"] .dial-name { color: var(--tx); }
 @media (prefers-reduced-motion: reduce) { .dial-knob { transition: none; } }
 
 /* People: one box. The circles shrink as people join, so up to 20 fit
@@ -329,12 +290,6 @@
 .linkline .v.bad { color: var(--bad); }
 
 /* The dial has two positions now: PTT and hands-free. */
-.dial { --rot: -45deg; }
-.dial[data-mode="open"] { --rot: 45deg; }
-.dial-ticks i { --a: -45deg; font-size: var(--fs-9); letter-spacing: 0.02em; }
-.dial-ticks i[data-m="open"] { --a: 45deg; }
-.dial[data-mode="hold"] i[data-m="hold"] { color: var(--fg); }
-.dial-name { font-size: var(--fs-9); letter-spacing: 0.04em; }
 
 /* Sound in the call bar, and its card. */
 #btnSound .cross { display: none; }
@@ -522,29 +477,6 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 /* The dial: no words under the knob (PTT / FREE above say it), and a knob
    that looks like one - lit from the top left, a rim, a deep shadow - with
    a bold pointer. */
-.dial-name { display: none; }
-.dial {
-  background: radial-gradient(circle at 50% 42%, #1b2a2d 0%, var(--bg) 72%);
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.05);
-}
-.dial-knob {
-  top: 56%; width: 58%;
-  background:
-    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 38%),
-    radial-gradient(circle at 50% 50%, #33464e 0%, #1b2a2d 62%, var(--panel) 100%);
-  border: 1px solid var(--dim);
-  box-shadow:
-    0 6px 12px rgba(0, 0, 0, 0.65),
-    0 2px 3px rgba(0, 0, 0, 0.5),
-    inset 0 2px 1px rgba(255, 255, 255, 0.16),
-    inset 0 -4px 6px rgba(0, 0, 0, 0.55);
-}
-.dial-notch {
-  top: 4px; width: 6px; height: 42%; margin-left: -3px; border-radius: 4px;
-  background: var(--rx); box-shadow: 0 0 6px rgba(79, 182, 163, 0.8);
-}
-.dial[data-mode="open"] .dial-notch { background: var(--tx); box-shadow: 0 0 6px rgba(240, 168, 48, 0.8); }
-.dial-ticks i { font-size: var(--fs-9); }
 
 /* The ? sits low, in the gap between the button and its neighbour: under
    Ping towards the talk button here, as on the Morse screen it sits under
@@ -599,7 +531,6 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 
 /* ♫ (sounds for Ping) at Ping's top corner, ↺ (back to normal) at the
    voice button's: small, outside the buttons like the ?. */
-.ping-wrap .kind-q { left: auto; bottom: auto; right: -14px; top: -14px; color: var(--tx); }
 .voice-wrap { position: relative; }
 .voice-wrap .normal-q { right: -12px; top: -10px; left: auto; bottom: auto; color: var(--rx); border-color: rgba(79, 182, 163, 0.6); }
 #voiceSheet .snd-label { margin-top: 4px; }
@@ -640,7 +571,6 @@ input.slick::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; b
 .ping-wrap .corner-q, .kx-keywrap .corner-q, .voice-wrap .corner-q,
 #viewLive.morse-on .kx-keywrap .corner-q { width: 28px; height: 28px; font-size: var(--fs-15); }
 .corner-q:active { transform: scale(0.94); }
-.ping-wrap .kind-q { color: var(--tx); border-color: rgba(240, 168, 48, 0.6); }
 
 /* How to: the "Show me around" button is a button, not a tall box. */
 .tour-again { flex: none !important; height: auto !important; min-height: 52px; padding: 14px 16px; }

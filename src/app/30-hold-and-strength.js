@@ -109,12 +109,12 @@ function holdPick(btn, opts) {
       const id = hot && hot.dataset.id;
       if (id) { holdPickClose(); opts.pick(id); }
       /* Let go without a choice: the strip stays for a tap. */
-    } else if (!opened) opts.tap();
+    } else if (!opened) opts.tap(open);
   });
   btn.addEventListener('pointercancel', () => { down = false; clearTimeout(timer); btn.classList.remove('hold-charging'); });
   btn.addEventListener('contextmenu', e => e.preventDefault());
   /* A keyboard or screen reader "click" has no pointer: the tap. */
-  btn.addEventListener('click', e => { if (e.detail === 0) opts.tap(); });
+  btn.addEventListener('click', e => { if (e.detail === 0) opts.tap(open); });
 }
 document.addEventListener('pointerdown', e => {
   /* A panel may name what else it listens to (keepFor): the loop lanes pick
@@ -129,12 +129,33 @@ holdPick(ui.voice, {
   tap: cycleVoice,
   pick: id => setVoice(id)
 });
-holdPick($('btnPingKinds'), {
-  label: 'Ping instruments',
-  items: () => PING_KINDS.map(k => ({ id: k.id, face: k.face, name: k.name })),
-  current: () => pingKind,
-  tap: () => openVoices(true, 'ping'),
-  pick: id => { setPingKind(id); if (id !== 'ping') playInstrument(id, 2); }
+/* Two more keys of Pulse (owner, 28 December: "remove tuner, instrument
+   button, let's add different ideas"). A fun sound everyone hears: a tap plays
+   the last one again. Quick words: a tap opens them, one more sends. */
+var funKey = prefGet('girgir-fun-key', 'horn');
+const funKeyNow = () => { const l = FUN_SOUNDS.filter(f => !f.off); return l.find(f => f.id === funKey) || l[0]; };
+function paintFunKey() {
+  const b = $('btnFunKey'), f = funKeyNow();
+  if (!b) return;
+  b.querySelector('i').textContent = f.face;
+  b.querySelector('small').textContent = f.name.toLowerCase();
+  b.setAttribute('aria-label', 'Fun sound: ' + f.name.toLowerCase() + '. Tap: everyone hears it. Hold and slide to pick another');
+}
+holdPick($('btnFunKey'), {
+  label: 'Fun sounds',
+  items: () => FUN_SOUNDS.filter(f => !f.off).map(f => ({ id: f.id, face: f.face, name: f.name.toLowerCase() })),
+  current: () => funKeyNow().id,
+  tap: () => funHit(funKeyNow().id, $('btnFunKey')),
+  pick: id => { funKey = id; prefSet('girgir-fun-key', id); paintFunKey(); funHit(id, $('btnFunKey')); }
+});
+setTimeout(paintFunKey, 0);
+const QUICK_WORDS = [['\u{1F44D}', 'OK'], ['\u{1F697}', 'On my way'], ['\u270B', 'Wait a minute'], ['\u{1F4CD}', 'Where are you?'], ['\u{1F4DE}', 'Call me'], ['\u{1F3E0}', 'I\u2019m home'], ['\u{1F37D}\uFE0F', 'Food is ready'], ['\u{1F64F}', 'Thank you'], ['\u2764\uFE0F', 'Love you'], ['\u{1F319}', 'Good night']];
+holdPick($('btnWords'), {
+  label: 'Quick words',
+  items: () => QUICK_WORDS.map(([face, name], i) => ({ id: String(i), face, name })),
+  current: () => '',
+  tap: open => open(),
+  pick: id => { const w = QUICK_WORDS[id]; if (w && chatSay(w[1] + ' ' + w[0])) { buzz(12); bellSwing($('btnWords')); } }
 });
 
 /* ----- How strong the voice is: a ring around the voice button -----

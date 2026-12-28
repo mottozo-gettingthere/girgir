@@ -18,7 +18,11 @@ const PING_KINDS = [
 const PENTA = [0, 2, 4, 7, 9, 12];
 var pingKind = 'ping';
 function pingKindInfo(id) { return PING_KINDS.find(k => k.id === id) || PING_KINDS[0]; }
+/* The instrument last played on the Music screen: Pulse's Ping is always the
+   bell, and Music has it back (stageShow). */
+var lastInst = 'piano';
 function setPingKind(id) {
+  if (id !== 'ping') lastInst = pingKindInfo(id).id;
   pingKind = pingKindInfo(id).id;
   updatePingBtn();
   if (typeof sendProfile === 'function') { sendProfile(); renderGroup(); }
@@ -28,14 +32,6 @@ function updatePingBtn() {
   if ($('pingIc')) $('pingIc').textContent = k.face;
   if ($('pingName')) $('pingName').textContent = k.id === 'ping' ? 'PING' : k.name.toUpperCase();
   if ($('pingSub')) $('pingSub').textContent = k.id === 'ping' ? 'hold = !' : '\u2191 higher';
-  /* The instrument button shows what Ping plays (0.94 / 0.41): tap for the
-     list, hold and slide to pick. */
-  const kb = $('btnPingKinds');
-  if (kb) {
-    kb.innerHTML = '<i>' + (k.id === 'ping' ? '\u{1F3B5}' : k.face) + '</i><b aria-hidden="true">\u25BE</b>';
-    kb.setAttribute('aria-label', 'Instrument: ' + (k.id === 'ping' ? 'none (Ping)' : k.name) + '. Tap for the list, hold and slide to pick');
-    kb.classList.toggle('on', k.id !== 'ping');
-  }
   /* Ping takes the look of what it plays: keys, strings, bars, pads, with
      a zone per note (top = highest), so where to tap is plain to see. */
   ui.ping.dataset.kind = k.id;
