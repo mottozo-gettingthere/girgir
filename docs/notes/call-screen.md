@@ -983,10 +983,18 @@ no need for people tiles". The six tabs are gone (`src/app/23-stage.js`,
   Pulse clears them. Messages are still only kept while GirGir is on screen.
 - **On Pulse everything lands in the stream:** `stageShow` maps to 'clips'; only
   Games and a song leave it, to their own screens.
-- **Keys:** voice, fun sound (`#btnFunKey`: tap = the last one again, hold = pick),
-  quick words (`#btnWords`, `QUICK_WORDS`), record, Ping. PTT / hands-free is a tap
-  on Talk. Pulse's Ping is always the bell; Music gets its instrument back
-  (`lastInst`). In a group song a tap on the song itself plays your note.
+- **Keys:** voice, sound, reaction, record, Ping (owner, 28 December: "interaction
+  buttons, one visual and one sounds ... appear on the avatars bar only ... grow from the
+  avatar who pressed"). `#btnFunKey`: tap = the sound on the key, hold = the fun sounds,
+  this phone's Mine pads and "your own" (opens Music, Mine). `#btnReact`: tap = ✋ by
+  default, hold = 15 emoji (`REACTS`; the first five keep their places, the place
+  travels). `bandGrow` draws both in `.band-fx` over the row, clipped to the band; they
+  are not in the stream or on the tape, only a beat on the EQ line. Holding the
+  group's name opens the same emoji. PTT / hands-free is a tap on Talk. Pulse's
+  Ping is always the bell; Music gets its instrument back (`lastInst`). In a group
+  song a tap on the song itself plays your note.
+- **The band:** faces and the bell share one centre line (65 of 22-116 px), below
+  the name tab, with the names close under the faces.
 - The link line shows on Pulse only when the microphone needs a word.
 - **EQ, the third view (owner, 28 December: "equalizer view on pulse, and rhythm
   lines"):** `renderEq`, `eqFrame`, `eqDraw`, one canvas. 24 bars (90 Hz to 6 kHz)

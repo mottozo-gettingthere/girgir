@@ -61,7 +61,7 @@ body[data-view="live"] .bar .bars { display: none; }
 /* Hold and slide: every choice in a strip above the button. */
 .hold-pick {
   position: fixed; z-index: 60; display: grid; grid-template-columns: repeat(5, 54px); gap: 4px;
-  padding: 8px; border-radius: 18px; background: rgba(13, 20, 23, 0.97);
+  padding: 8px; border-radius: 18px; background: #0d1417;
   border: 1px solid var(--line); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
   animation: hp-in .14s ease-out;
 }

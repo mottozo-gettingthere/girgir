@@ -146,7 +146,7 @@ body.typing #viewLive .stage { border-bottom: 1px solid var(--line); border-radi
 #viewLive .group-row .pp:last-child, #viewLive.morse-on .group-row .pp:last-child { margin-left: 0; margin-right: 0; }
 #viewLive .group-row .pp.folded { display: none; }
 .pp-more {
-  order: 99; width: 62px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  order: 99; width: 62px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px;
   padding: 0; background: none; border: 0; cursor: pointer; color: var(--rx);
 }
 .pm-face {

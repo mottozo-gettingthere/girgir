@@ -25,12 +25,11 @@
 .pk i { font-style: normal; font-size: var(--fs-24); line-height: 1; height: 26px; display: grid; place-items: center; }
 .pk svg { width: 25px; height: 25px; fill: none; stroke: #9be15d; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .pk .hold-mark svg { width: 12px; height: 12px; }
-#btnWords .hold-mark { display: none; }
 .pk small { max-width: 94%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--fs-11)/1.1 var(--sans); color: var(--muted); }
 .pk:active { transform: scale(.94); background: var(--panel-2); }
 .pk.hit i, .pk.rang i { animation: pkPop .42s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes pkPop { 0% { transform: none; } 35% { transform: scale(1.45) rotate(-10deg); } 100% { transform: none; } }
-#viewLive .console .voice-wrap { order: 1; } #btnFunKey { order: 2; } #btnWords { order: 3; }
+#viewLive .console .voice-wrap { order: 1; } #btnFunKey { order: 2; } #btnReact { order: 3; }
 #viewLive .console .rec-deck { order: 4; flex-direction: column; gap: 9px; }
 #viewLive .console .side.right .ping-wrap { order: 5; width: 100%; height: 100%; }
 #viewLive .console .rec-deck b, #viewLive .console .ping.voice small { font: 600 var(--fs-11)/1.1 var(--sans); letter-spacing: 0; color: var(--muted); text-transform: none; }
@@ -40,11 +39,11 @@
 #viewLive .console .vdots { display: none; }
 #viewLive .console .vring { width: 60px; height: 60px; }
 body.bar-l #viewLive .console { grid-template-rows: 80px; gap: 12px; }
-/* Ten quick words need wider places than ten faces. */
-.hold-pick[aria-label="Quick words"] { grid-template-columns: repeat(2, minmax(0, 158px)); }
-.hold-pick[aria-label="Quick words"] .hp-it { flex-direction: row; gap: 10px; padding: 0 12px; min-height: 48px; background: var(--panel-2); color: var(--fg); font: 600 var(--fs-15)/1.15 var(--sans); text-align: start; }
-.hold-pick[aria-label="Quick words"] .hp-it.hot { transform: scale(1.04); }
-.hold-pick[aria-label="Fun sounds"] .hp-it { font: 600 var(--fs-10)/1.1 var(--sans); }
+/* A sound of your own (Music, Mine), in the colour of its pad. */
+.pd { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--c); color: var(--deep); font: 800 18px/1 var(--sans); }
+.hold-pick:is([aria-label="Sounds"], [aria-label="Reactions"]) .hp-it { font: 600 var(--fs-11)/1.1 var(--sans); }
+.hold-pick[aria-label="Sounds"] .hp-it { font-size: var(--fs-10); }
+.hold-pick:is([aria-label="Sounds"], [aria-label="Reactions"]) .hp-it b { max-width: calc(100% + 8px); margin-inline: -4px; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---- Pulse's head: Stream | Tape, what was missed, bigger ---- */
 #viewLive:not(.clean) .stage-tabs { min-height: 40px; gap: 8px; }

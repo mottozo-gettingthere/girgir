@@ -758,17 +758,22 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
   font: 700 var(--fs-10)/1 var(--mono); letter-spacing: .1em; color: var(--muted);
 }
 #groupRow .pp:not(.me):not(.pp-more), #chanTab { touch-action: none; -webkit-touch-callout: none; }
-.band-react {
-  position: absolute; z-index: 6; right: 7%; top: 50%; min-width: 64px; pointer-events: none; display: grid; justify-items: center; gap: 2px;
-  transform: translateY(-50%); animation: br-life 1.8s ease-out both;
-}
-.band-react i { font-style: normal; font-size: 44px; line-height: 1; filter: drop-shadow(0 0 14px var(--kc, #ff6b9a)); }
-.band-react small { font: 700 var(--fs-11)/1 var(--mono); letter-spacing: .06em; color: var(--white); text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
-.band-react[data-pop="beat"] i { animation: kp-beat 1.1s ease-out both; }
-.band-react[data-pop="spin"] i { animation: kp-spin 1s cubic-bezier(.3, 1.4, .5, 1) both; }
-.band-react[data-pop="clap"] i { animation: kp-clap 1.1s ease-out both; }
-.band-react[data-pop="raise"] i { animation: kp-raise 1.1s ease-out both; }
-.band-react[data-pop="nod"] i { animation: kp-nod 1s ease-out both; }
-@keyframes br-life { 0% { opacity: 0; } 8% { opacity: 1; } 70% { opacity: 1; transform: translateY(-50%); } 100% { opacity: 0; transform: translateY(-84%); } }
-@media (prefers-reduced-motion: reduce) { .band-react, .band-react i { animation: none; } }
+/* What someone sends everyone: out of their avatar, over the band, never outside it. */
+.band-fx { position: absolute; inset: 0; z-index: 6; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.bf { position: absolute; width: 0; height: 0; display: grid; place-items: center; }
+.bf > * { position: absolute; }
+.bf i { width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle, transparent 35%, var(--kc) 68%, transparent 72%); animation: bf-wave 1.1s ease-out both; }
+.bf b { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle, color-mix(in srgb, var(--kc) 55%, var(--deep)) 30%, color-mix(in srgb, var(--kc) 26%, var(--deep))); box-shadow: 0 0 26px color-mix(in srgb, var(--kc) 60%, transparent); animation: bf-grow 2.2s both; }
+.bf b span { font: 400 46px/1 var(--sans); animation: kp-beat 1.1s .16s ease-out both; }
+.bf[data-pop="spin"] b span { animation-name: kp-spin; } .bf[data-pop="clap"] b span { animation-name: kp-clap; }
+.bf[data-pop="raise"] b span { animation-name: kp-raise; } .bf[data-pop="nod"] b span { animation-name: kp-nod; }
+.bf[data-pop="wave"] b span { animation: kp-wave 1.4s .16s ease-in-out both; transform-origin: 50% 90%; }
+.bf s { text-decoration: none; font-size: 22px; line-height: 1; animation: bf-fly 1.5s .12s ease-out both; }
+.bf small { bottom: -44px; padding: 3px 8px; border-radius: 9px; background: var(--deep); color: var(--white); font: 650 var(--fs-11)/1 var(--sans); white-space: nowrap; animation: bf-name 2.2s both; }
+@keyframes bf-grow { 0% { transform: scale(.3); opacity: 0; } 14% { transform: scale(1.12); opacity: 1; animation-timing-function: ease-in-out; } 24%, 78% { transform: scale(1); opacity: 1; } 100% { transform: scale(.35); opacity: 0; } }
+@keyframes bf-wave { 0% { transform: scale(.7); opacity: .8; } 100% { transform: scale(6); opacity: 0; } }
+@keyframes bf-fly { 0% { transform: translate(0, 0) scale(.3); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(calc(var(--n) * 58px), calc(-12px + var(--n) * var(--n) * 5px)) rotate(calc(var(--n) * 18deg)) scale(1); opacity: 0; } }
+@keyframes bf-name { 0%, 10% { opacity: 0; } 20%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes kp-wave { 0% { transform: scale(.4); } 18% { transform: scale(1.1) rotate(-16deg); } 36% { transform: rotate(16deg); } 54% { transform: rotate(-13deg); } 72% { transform: rotate(9deg); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bf i, .bf s { display: none; } .bf b, .bf[data-pop] b span { animation: none; } }
 

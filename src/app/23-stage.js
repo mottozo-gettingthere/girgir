@@ -25,6 +25,7 @@ function stageShow(tab, auto) {
   if (ui.views.live.classList.contains('morse-on')) tab = 'morse';
   if (auto && stg.tab && stg.tab !== tab && Date.now() - stg.pinnedAt < STAGE_PIN_MS) return;
   stg.tab = tab;
+  if (tab !== 'music') loopTourGone();
   document.querySelectorAll('.st-pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
   if (tab === 'voice') stageVoiceKick();
   if (tab === 'clips') { renderClips(); }
@@ -227,7 +228,7 @@ const WT_IC = {
   text: '<path d="M4 5h16v11H10l-5 4v-4H4z"/>', media: '<rect x="4" y="5" width="16" height="14" rx="3"/><path d="M4.5 16l4.5-4.5 4 4 3-3 4 4"/>', loc: '<path d="M12 21c4.5-5 6.5-8 6.5-11a6.5 6.5 0 0 0-13 0c0 3 2 6 6.5 11z"/><circle cx="12" cy="10" r="2.2"/>',
   ping: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/>', morse: '<circle class="solid" cx="6" cy="12" r="2.3"/><path d="M12 12h8"/>', music: '<path d="M9 18V5l11-2v13"/><circle class="solid" cx="6.5" cy="18" r="2.5"/><circle class="solid" cx="17.5" cy="16" r="2.5"/>'
 };
-WT_IC.alarm = WT_IC.ping; WT_IC.fx = WT_IC.music;
+WT_IC.alarm = WT_IC.ping;
 const wtSvg = k => '<svg viewBox="0 0 24 24" aria-hidden="true">' + WT_IC[k] + '</svg>';
 const wtMk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
@@ -293,7 +294,7 @@ function segWave(w, s) {
 /* The message kept from this go, if there is one. */
 function segClip(s) { return replayLog.find(c => c.key === s.key && c.t0 && Math.abs(c.t0 - s.t0) < 900); }
 
-/* Pings, fun sounds, Morse and played instruments: a small line in the middle. The same
+/* Pings, Morse and played instruments: a small line in the middle. The same
    again within ten seconds only counts up. */
 function pulseEv(k, who, me, id) {
   if (!channelUp || !who) return;
@@ -307,8 +308,7 @@ function pulseEv(k, who, me, id) {
   if (stg.tab === 'clips') renderClips();
 }
 function evText(e) {
-  const f = e.k === 'fx' && FUN_SOUNDS.find(x => x.id === e.id);
-  return e.who + (e.k === 'ping' ? ' pinged' : e.k === 'alarm' ? ' sent an alarm' : e.k === 'morse' ? ' sent Morse' : e.k === 'music' ? ' played ' + pingKindInfo(e.id).name : ' \u00b7 ' + (f ? f.face + ' ' + f.name.toLowerCase() : 'sound')) +
+  return e.who + (e.k === 'ping' ? ' pinged' : e.k === 'alarm' ? ' sent an alarm' : e.k === 'morse' ? ' sent Morse' : ' played ' + pingKindInfo(e.id).name) +
     (e.c > 1 && e.k !== 'music' && e.k !== 'morse' ? ' \u00d7' + e.c : '');
 }
 /* Everything in this call, oldest first. */

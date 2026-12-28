@@ -220,7 +220,7 @@ its top edge ("PULSE · CHAT", `#stageTitle`).
   - **Hold the group's name** (`#chanTab`, `reactInit`): "TO EVERYONE";
     `react` {r, by} (in `RELAY_TYPES`) to everyone: the pop on the sender's
     circle and a big burst of the same emoji with their name at the right of
-    the band (`reactBand`, `.band-react`, 1.8 s).
+    the band (28 December: it grows out of the sender's avatar, `bandGrow`).
   - A quick tap on the name still opens the group card and a double tap on a
     circle their card: after a hold the click that follows is ignored for
     0.7 s (`dataset.heldAt`, set in `holdPick`, read by the chanTab handler

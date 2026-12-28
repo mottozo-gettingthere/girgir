@@ -129,34 +129,53 @@ holdPick(ui.voice, {
   tap: cycleVoice,
   pick: id => setVoice(id)
 });
-/* Two more keys of Pulse (owner, 28 December: "remove tuner, instrument
-   button, let's add different ideas"). A fun sound everyone hears: a tap plays
-   the last one again. Quick words: a tap opens them, one more sends. */
-var funKey = prefGet('girgir-fun-key', 'horn');
-const funKeyNow = () => { const l = FUN_SOUNDS.filter(f => !f.off); return l.find(f => f.id === funKey) || l[0]; };
+/* Two keys that everyone sees and hears (owner, 28 December: "interaction
+   buttons, one visual and one sounds that can be picked from music, even recorded
+   under Mine"). A tap sends the one on the key; holding opens the picker. What
+   is sent grows out of the avatar that sent it, in the band (bandGrow). */
+var funKey = prefGet('girgir-fun-key', 'horn'), reactKey = prefGet('girgir-react-key', '\u270B');
+/* A fun sound by its id, one of the Mine pads as 'm:' and its sound's hash. */
+function soundList() {
+  return FUN_SOUNDS.filter(f => !f.off).map(f => ({ id: f.id, face: f.face, name: f.name.toLowerCase() }))
+    .concat(musPads.map((p, i) => p && { id: 'm:' + p.h, face: '<span class="pd" style="--c:' + MUS_PAD_COLORS[i] + '">\u266A</span>', name: p.name, pad: i }).filter(Boolean));
+}
+const soundNow = () => { const l = soundList(); return l.find(f => f.id === funKey) || l[0]; };
+const reactNow = () => Math.max(0, REACTS.findIndex(r => r[0] === reactKey));
+function soundHit(s) { const b = $('btnFunKey'); if (s.pad !== undefined) mineHit(s.pad, b); else funHit(s.id, b); buzz(12); }
 function paintFunKey() {
-  const b = $('btnFunKey'), f = funKeyNow();
-  if (!b) return;
-  b.querySelector('i').textContent = f.face;
-  b.querySelector('small').textContent = f.name.toLowerCase();
-  b.setAttribute('aria-label', 'Fun sound: ' + f.name.toLowerCase() + '. Tap: everyone hears it. Hold and slide to pick another');
+  const b = $('btnFunKey'), e = $('btnReact');
+  if (!b || !e) return;
+  const f = soundNow(), r = REACTS[reactNow()];
+  b.querySelector('i').innerHTML = f.face;
+  b.querySelector('small').textContent = f.name;
+  b.setAttribute('aria-label', 'Sound: ' + f.name + '. Tap: everyone hears it. Hold to pick another');
+  e.querySelector('i').textContent = r[0];
+  e.querySelector('small').textContent = r[3].toLowerCase();
+  e.setAttribute('aria-label', 'Reaction: ' + r[3].toLowerCase() + '. Tap: everyone sees it. Hold to pick another');
 }
 holdPick($('btnFunKey'), {
-  label: 'Fun sounds',
-  items: () => FUN_SOUNDS.filter(f => !f.off).map(f => ({ id: f.id, face: f.face, name: f.name.toLowerCase() })),
-  current: () => funKeyNow().id,
-  tap: () => funHit(funKeyNow().id, $('btnFunKey')),
-  pick: id => { funKey = id; prefSet('girgir-fun-key', id); paintFunKey(); funHit(id, $('btnFunKey')); }
+  label: 'Sounds',
+  items: () => soundList().concat({ id: 'go', face: '<span class="pd" style="--c:var(--mint)">+</span>', name: 'your own' }),
+  current: () => soundNow().id,
+  tap: () => soundHit(soundNow()),
+  pick: id => {
+    if (id === 'go') { setCleanMode('music', 'picked'); musTabSet('mine'); return; }
+    funKey = id; prefSet('girgir-fun-key', id); paintFunKey(); soundHit(soundNow());
+  }
 });
+holdPick($('btnReact'), {
+  label: 'Reactions',
+  items: () => reactItems(true),
+  current: () => String(reactNow()),
+  tap: () => reactKeyHit(),
+  pick: id => { reactKey = REACTS[Number(id)][0]; prefSet('girgir-react-key', reactKey); paintFunKey(); reactKeyHit(); }
+});
+function reactKeyHit() {
+  const b = $('btnReact');
+  reactSend('*', reactNow());
+  b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+}
 setTimeout(paintFunKey, 0);
-const QUICK_WORDS = [['\u{1F44D}', 'OK'], ['\u{1F697}', 'On my way'], ['\u270B', 'Wait a minute'], ['\u{1F4CD}', 'Where are you?'], ['\u{1F4DE}', 'Call me'], ['\u{1F3E0}', 'I\u2019m home'], ['\u{1F37D}\uFE0F', 'Food is ready'], ['\u{1F64F}', 'Thank you'], ['\u2764\uFE0F', 'Love you'], ['\u{1F319}', 'Good night']];
-holdPick($('btnWords'), {
-  label: 'Quick words',
-  items: () => QUICK_WORDS.map(([face, name], i) => ({ id: String(i), face, name })),
-  current: () => '',
-  tap: open => open(),
-  pick: id => { const w = QUICK_WORDS[id]; if (w && chatSay(w[1] + ' ' + w[0])) { buzz(12); bellSwing($('btnWords')); } }
-});
 
 /* ----- How strong the voice is: a ring around the voice button -----
    Drag along the ring (clockwise is stronger). Kept per voice on this

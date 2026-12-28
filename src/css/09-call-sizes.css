@@ -8,12 +8,12 @@
 #viewLive .group-row, #viewLive .group-row.as-list,
 #viewLive.morse-on .group-row, #viewLive.morse-on .group-row.as-list {
   flex-direction: row; flex-wrap: nowrap; align-items: flex-start; justify-content: flex-start;
-  overflow-x: auto; overflow-y: hidden; max-height: none; height: 78px;
-  gap: 0 8px; padding: 8px 12px 0;
+  overflow-x: auto; overflow-y: hidden; max-height: none; height: 82px;
+  gap: 0 8px; padding: 13px 12px 0;
 }
 #viewLive .group-row[data-size] .pp, #viewLive .group-row.as-list .pp,
 #viewLive.morse-on .group-row[data-size] .pp, #viewLive.morse-on .group-row.as-list .pp {
-  --sz: 46px; width: 62px; flex: none; flex-direction: column; gap: 6px; padding: 0; background: none;
+  --sz: 46px; width: 62px; flex: none; flex-direction: column; gap: 4px; padding: 0; background: none;
 }
 #viewLive .group-row .pp:first-child, #viewLive.morse-on .group-row .pp:first-child { margin-left: auto; margin-right: 0; }
 #viewLive .group-row .pp:last-child, #viewLive.morse-on .group-row .pp:last-child { margin-right: auto; }
