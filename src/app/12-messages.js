@@ -925,18 +925,46 @@ const sirenSvg = '<svg class="siren" viewBox="0 0 24 24" aria-hidden="true">' + 
 var pingTipT = [];
 function pingTipOff(ms) {
   pingTipT.forEach(clearTimeout);
-  pingTipT = ms ? [setTimeout(holdSayOff, ms)] : [];
-  if (!ms) holdSayOff();
+  pingTipT = ms ? [setTimeout(() => { holdSayOff(); sosCloseOff(); }, ms)] : [];
+  if (!ms) { holdSayOff(); sosCloseOff(); }
+}
+/* The last ten seconds take the whole screen (owner, 28 December: "edges closes in to
+   center with sos on center"): red comes in from all four edges and meets in the
+   middle as the SOS goes. Let go, and it draws back. */
+var sosCloseEl = null;
+function sosClose(big, small) {
+  let el = sosCloseEl;
+  if (!el) {
+    el = sosCloseEl = document.createElement('div');
+    el.className = 'sos-close';
+    el.innerHTML = '<u></u><u></u><u></u><u></u><div class="sc-mid"><b>SOS</b><i></i><span role="status"></span></div>';
+    document.body.append(el);
+    void el.offsetWidth;
+    el.classList.add('in');
+  }
+  const n = el.querySelector('i'), t = el.querySelector('span');
+  n.innerHTML = big;
+  n.style.animation = 'none'; void n.offsetWidth; n.style.animation = '';
+  if (t.textContent !== small) t.textContent = small;
+  return el;
+}
+function sosCloseOff() {
+  const el = sosCloseEl;
+  if (!el) return;
+  sosCloseEl = null;
+  el.classList.remove('in');
+  setTimeout(() => el.remove(), 300);
 }
 function pingHoldOn(b) {
   pingTipT.forEach(clearTimeout);
   holdSayOff();
   if (!anyLinkOpen()) return;
-  pingTipT = [setTimeout(() => holdSay(b, sirenSvg, 'Urgent ping', 'urgent'), 560)].concat([10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(n => setTimeout(() => { buzz(n === 10 ? [0, 60, 60, 60] : 8); holdSay(b, n, 'Sure? Hold for SOS', 'soon'); }, ALARM_HOLD_MS - n * 1000)));
+  pingTipT = [setTimeout(() => holdSay(b, sirenSvg, 'Urgent ping', 'urgent'), 560)].concat([10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(n => setTimeout(() => { buzz(n === 10 ? [0, 60, 60, 60] : 8); if (n === 10) holdSayOff(); sosClose(n, 'Sure? Keep holding'); }, ALARM_HOLD_MS - n * 1000)));
 }
 /* Let go after the "Sure?" (or ten quick taps): asked once, so someone who cannot
    hold for 15 seconds still can send it, and nobody does by mistake. */
 function pingAskSos(b, send) {
+  sosCloseOff();
   if (!anyLinkOpen()) return;
   /* A moment later, or the finger lifting would answer it. */
   setTimeout(async () => {
@@ -950,8 +978,8 @@ function pingAskSos(b, send) {
 }
 function pingSos(b) {
   if (!anyLinkOpen()) return;
-  holdSay(b, sirenSvg, 'SOS sent', 'sos');
-  pingTipOff(1600);
+  sosClose(sirenSvg, 'Sent').classList.add('sent');
+  pingTipOff(1200);
   b.classList.add('sos');
   setTimeout(() => b.classList.remove('sos'), 1600);
 }

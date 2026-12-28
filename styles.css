@@ -5241,11 +5241,9 @@ body.lefty .cd-info { padding: 0 6px 0 84px; }
 .hold-say i svg:not(.siren) { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .hold-say b { font: 700 var(--fs-24)/1.2 var(--sans); }
 .hold-say.urgent { background: var(--amber); color: var(--deep); box-shadow: 0 14px 44px #000c; }
-.hold-say.soon { color: #ff8a82; box-shadow: inset 0 0 0 3px #ff6b62, 0 14px 44px #000c; }
-.hold-say.soon i { font-size: 84px; }
 .hold-say.sos { background: #d9342b; color: var(--white); box-shadow: 0 14px 44px #000c; }
 .hold-say:is(.urgent, .sos) .siren [class^="sn-"] { stroke: currentColor; }
-@media (max-height: 480px) { .hold-say { padding: 10px 18px; gap: 4px; } .hold-say i, .hold-say.soon i { font-size: 44px; } .hold-say i svg { width: 38px; height: 38px; } }
+@media (max-height: 480px) { .hold-say { padding: 10px 18px; gap: 4px; } .hold-say i { font-size: 44px; } .hold-say i svg { width: 38px; height: 38px; } }
 @media (prefers-reduced-motion: reduce) { .holding .siren [class^="sn-"]:not(.sn-top) { animation: none; } }
 .bf .siren { display: block; width: 44px; height: 44px; color: var(--white); stroke-width: 1.8; } .bf s .siren { width: 20px; height: 20px; color: var(--kc); }
 .bf .siren [class^="sn-"] { stroke: currentColor; }
@@ -5303,3 +5301,28 @@ body.lefty .cd-info { padding: 0 6px 0 84px; }
 #sosBar:has(.sos-x:not([hidden])) .sos-go { padding-right: 0; }
 body:has(.sos-sheet:not([hidden])) #sosBar { visibility: hidden; }
 @media (max-height: 480px) { .sos-foot { position: static; } }
+
+/* The count down: red edges closing in on SOS. Only transforms move, so it stays smooth. */
+.sos-close { position: fixed; inset: 0; z-index: 95; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .25s; }
+.sos-close.in { opacity: 1; }
+.sos-close u { position: absolute; background: #c9251c; transition: transform .25s ease-out; }
+.sos-close u:nth-child(1) { inset: 0 0 50%; transform: translateY(-100%); }
+.sos-close u:nth-child(2) { inset: 50% 0 0; transform: translateY(100%); }
+.sos-close u:nth-child(3) { inset: 0 50% 0 0; transform: translateX(-100%); }
+.sos-close u:nth-child(4) { inset: 0 0 0 50%; transform: translateX(100%); }
+.sos-close.in u:nth-child(n) { transform: none; transition: transform 10s linear; }
+.sos-close.in.sent u:nth-child(n) { transition-duration: .2s; }
+.sc-mid {
+  --d: min(250px, 72vw, 74vh); position: absolute; left: 50%; top: 50%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--d) * .03); border-radius: 50%; color: var(--white);
+  background: #0d1417; box-shadow: 0 0 0 5px #ff6b62, 0 0 60px #000c;
+}
+.sc-mid b { font: 900 calc(var(--d) * .2)/1 var(--sans); letter-spacing: .06em; margin-right: -.06em; color: #ff8a82; }
+.sc-mid i { font: 800 calc(var(--d) * .4)/1 var(--sans); font-variant-numeric: tabular-nums; animation: sc-tick .3s ease-out; }
+.sc-mid i svg { display: block; width: calc(var(--d) * .34); height: calc(var(--d) * .34); }
+.sc-mid span { font: 700 var(--fs-18)/1.1 var(--sans); }
+.sos-close.sent .sc-mid { background: #c9251c; box-shadow: 0 0 0 5px var(--white); }
+.sos-close.sent .sc-mid b, .sos-close.sent .sc-mid .siren [class^="sn-"] { color: var(--white); stroke: var(--white); }
+@keyframes sc-tick { from { transform: scale(1.25); } }
+/* Less motion: a red frame and the number; nothing travels. */
+@media (prefers-reduced-motion: reduce) { .sos-close:not(.sent) u { display: none; } .sos-close:not(.sent) { box-shadow: inset 0 0 0 16px #c9251c; } .sc-mid i { animation: none; } }

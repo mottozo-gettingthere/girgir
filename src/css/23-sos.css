@@ -52,3 +52,28 @@
 #sosBar:has(.sos-x:not([hidden])) .sos-go { padding-right: 0; }
 body:has(.sos-sheet:not([hidden])) #sosBar { visibility: hidden; }
 @media (max-height: 480px) { .sos-foot { position: static; } }
+
+/* The count down: red edges closing in on SOS. Only transforms move, so it stays smooth. */
+.sos-close { position: fixed; inset: 0; z-index: 95; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .25s; }
+.sos-close.in { opacity: 1; }
+.sos-close u { position: absolute; background: #c9251c; transition: transform .25s ease-out; }
+.sos-close u:nth-child(1) { inset: 0 0 50%; transform: translateY(-100%); }
+.sos-close u:nth-child(2) { inset: 50% 0 0; transform: translateY(100%); }
+.sos-close u:nth-child(3) { inset: 0 50% 0 0; transform: translateX(-100%); }
+.sos-close u:nth-child(4) { inset: 0 0 0 50%; transform: translateX(100%); }
+.sos-close.in u:nth-child(n) { transform: none; transition: transform 10s linear; }
+.sos-close.in.sent u:nth-child(n) { transition-duration: .2s; }
+.sc-mid {
+  --d: min(250px, 72vw, 74vh); position: absolute; left: 50%; top: 50%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--d) * .03); border-radius: 50%; color: var(--white);
+  background: #0d1417; box-shadow: 0 0 0 5px #ff6b62, 0 0 60px #000c;
+}
+.sc-mid b { font: 900 calc(var(--d) * .2)/1 var(--sans); letter-spacing: .06em; margin-right: -.06em; color: #ff8a82; }
+.sc-mid i { font: 800 calc(var(--d) * .4)/1 var(--sans); font-variant-numeric: tabular-nums; animation: sc-tick .3s ease-out; }
+.sc-mid i svg { display: block; width: calc(var(--d) * .34); height: calc(var(--d) * .34); }
+.sc-mid span { font: 700 var(--fs-18)/1.1 var(--sans); }
+.sos-close.sent .sc-mid { background: #c9251c; box-shadow: 0 0 0 5px var(--white); }
+.sos-close.sent .sc-mid b, .sos-close.sent .sc-mid .siren [class^="sn-"] { color: var(--white); stroke: var(--white); }
+@keyframes sc-tick { from { transform: scale(1.25); } }
+/* Less motion: a red frame and the number; nothing travels. */
+@media (prefers-reduced-motion: reduce) { .sos-close:not(.sent) u { display: none; } .sos-close:not(.sent) { box-shadow: inset 0 0 0 16px #c9251c; } .sc-mid i { animation: none; } }
