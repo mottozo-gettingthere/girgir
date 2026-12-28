@@ -12,6 +12,8 @@ function stageShow(tab, auto) {
   if (!$('stage')) return;
   if (typeof cleanScreen !== 'undefined' && cleanScreen) {
     if (auto && !followOn()) return;
+    /* Walkie is for talking: it stays while people do. */
+    if (auto && tab === 'voice' && cleanMode === 'talk') return;
     if ((!cmodeOfTab(tab) && !(tab === 'fx' && !auto)) || tab === 'morse') tab = auto ? null : 'voice';
     if (!tab) return;
   }
@@ -211,62 +213,126 @@ function clipPeaks(clip) {
     renderClips();
   }).catch(() => { clip.peaks = []; });
 }
+/* The Walkie screen (owner, 28 December; Clips among all the tools): the last ten
+   messages like a chat, the newest by the thumb. A tap plays one and opens it:
+   Reply, Save, Delete. The newest is open until another is picked. Hold Reply and
+   it talks at once; tap it, and the Talk key says "Hold to reply". */
+var clipOpen = 0, clipSig = '', clipHold = false;
+const WT_IC = {
+  play: '<path class="solid" d="M8 5.5v13l11-6.5z"/>', stop: '<rect class="solid" x="7" y="7" width="10" height="10" rx="2"/>',
+  re: '<path d="M10 6L4 12l6 6M4 12h9a7 7 0 0 1 7 7"/>', save: '<path d="M12 4v11M7.5 11l4.5 4.5L16.5 11M5 20h14"/>', del: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>'
+};
 function renderClips() {
   const box = $('stageClips');
-  if (!box) return;
-  box.innerHTML = '';
-  const rows = replayLog.map(c => ({
-    kind: c.me ? 'me' : 'them', k: 'n' + c.n, clip: c,
-    label: (c.me ? 'Mine' + (c.voice && c.voice !== 'off' ? ' ' + voiceInfo(c.voice).face : '') : (c.who || 'Them')) +
-      ' \u00b7 ' + replayAge(c.at) + (c.fresh ? ' \u00b7 NEW' : '')
-  }));
-  rows.forEach(r => {
-    const on = replayingClip === r.clip;
-    const line = document.createElement('div');
-    line.className = 'st-clip-line';
-    const row = document.createElement('button');
-    row.className = 'st-clip ' + r.kind + (on ? ' playing' : '');
-    row.dataset.k = r.k;
-    row.setAttribute('aria-label', (on ? 'Stop ' : 'Play ') + r.label);
-    const ic = document.createElement('span');
-    ic.className = 'st-clip-ic';
-    ic.textContent = on ? '■' : '▶';
-    const name = document.createElement('b');
-    name.textContent = r.label;
-    const wave = document.createElement('span');
-    wave.className = 'st-wave';
-    (r.clip.peaks || []).forEach((v, i) => {
-      const bar = document.createElement('i');
-      bar.style.height = Math.max(8, Math.round(v * 100)) + '%';
-      bar.dataset.i = i;
-      wave.append(bar);
-    });
-    if (!r.clip.peaks) clipPeaks(r.clip);
-    const secs = document.createElement('small');
-    secs.textContent = Math.max(1, Math.round(r.clip.ms / 1000)) + ' s';
-    row.append(ic, name, wave, secs);
-    row.onclick = () => playClip(r.k);
-    const sv = document.createElement('button');
-    sv.className = 'st-save';
-    sv.textContent = '\u{1F4BE}';
-    sv.setAttribute('aria-label', 'Save ' + r.label);
-    sv.onclick = () => { const f = clipFile(r.clip); saveBlob(f.blob, f.name); };
-    line.append(row, sv);
-    box.append(line);
-  });
-  recRows(box);
-  if (!box.children.length) {
-    const p = document.createElement('p');
-    p.className = 'st-empty';
-    p.textContent = 'Replays of the last messages, and your recordings (REC above the dial), show here.';
-    box.append(p);
+  /* Never pull a key out from under the finger that holds it. */
+  if (!box || clipHold) return;
+  const list = replayLog.slice().reverse(), here = list.filter(c => !c.gone);
+  const open = here.find(c => c.n === clipOpen) || here[here.length - 1];
+  const sig = JSON.stringify([replayOn(), recSession ? Date.now() : 0, stg.recs.map(r => r.n), list.map(c => [c.n, c.ms, !!c.gone, !!c.fresh, !!c.peaks, c === open, replayingClip === c, replyTo === c])]);
+  if (sig === clipSig && box.children.length) {
+    box.querySelectorAll('.wt-msg time').forEach(t => { t.textContent = replayAge(Number(t.dataset.at)); });
+    return;
   }
+  const newest = here.length ? here[here.length - 1].n : 0, low = box.scrollHeight - box.scrollTop - box.clientHeight < 60 || box.dataset.last !== String(newest);
+  const top = box.scrollTop, had = box.contains(document.activeElement) ? document.activeElement.dataset.f : '';
+  box.dataset.last = newest;
+  clipSig = sig;
+  box.innerHTML = '';
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const svg = k => '<svg viewBox="0 0 24 24" aria-hidden="true">' + WT_IC[k] + '</svg>';
+  recRows(box);
+  list.forEach(c => {
+    const on = replayingClip === c, me = !!c.me, name = me ? 'You' : (c.who || 'Them');
+    const m = mk('div', 'wt-msg ' + (me ? 'me' : 'them') + (on ? ' playing' : '') + (c === open ? ' open' : '') + (replyTo === c ? ' picked' : ''));
+    m.dataset.k = 'n' + c.n;
+    if (c.gone) {
+      m.classList.add('gone');
+      const u = mk('button', 'wt-undo', 'Undo');
+      u.onclick = () => clipKeep(c);
+      m.append(mk('span', null, 'Deleted'), u);
+      box.append(m);
+      return;
+    }
+    const p = mk('button', 'wt-play');
+    p.dataset.f = 'p' + c.n;
+    p.setAttribute('aria-label', (on ? 'Stop ' : 'Play ') + name + ', ' + Math.max(1, Math.round(c.ms / 1000)) + ' seconds' + (c.fresh ? ', new' : ''));
+    const ic = mk('span', 'wt-ic' + (c.fresh ? ' fresh' : ''));
+    ic.innerHTML = svg(on ? 'stop' : 'play');
+    const body = mk('span', 'wt-body'), head = mk('span', 'wt-head');
+    if (c.re) body.append(mk('span', 'wt-re', '\u21a9 ' + c.re.who + ' \u00b7 ' + c.re.s + ' s'));
+    const age = mk('time', null, replayAge(c.at)), nm = mk('b', null, name + (c.voice && c.voice !== 'off' ? ' ' + voiceInfo(c.voice).face : ''));
+    nm.dir = 'auto';
+    age.dataset.at = c.at;
+    head.append(nm, age);
+    const wave = mk('span', 'st-wave');
+    (c.peaks || []).forEach((v, i) => { const bar = mk('i'); bar.style.height = Math.max(8, Math.round(v * 100)) + '%'; bar.dataset.i = i; wave.append(bar); });
+    if (!c.peaks) clipPeaks(c);
+    body.append(head, wave);
+    p.append(ic, body, mk('small', null, Math.max(1, Math.round(c.ms / 1000)) + ' s'));
+    p.onclick = () => { clipOpen = c.n; playClip('n' + c.n); renderClips(); };
+    m.append(p);
+    if (c === open) {
+      const acts = mk('div', 'wt-acts');
+      const act = (k, label, fn) => { const b = mk('button', 'wt-act ' + k); b.dataset.f = k + c.n; b.innerHTML = svg(k); b.append(mk('span', null, label)); if (fn) b.onclick = fn; acts.append(b); return b; };
+      if (!me) replyBind(act('re', 'Reply'), c);
+      act('save', 'Save', () => { const f = clipFile(c); saveBlob(f.blob, f.name); });
+      act('del', 'Delete', () => { buzz(10); clipDelete(c); });
+      m.append(acts);
+    }
+    box.append(m);
+  });
+  if (!box.children.length) {
+    const e = mk('div', 'wt-none');
+    e.innerHTML = barSvg('talk');
+    e.append(mk('p', null, replayOn() ? 'The last ten messages wait here.' : 'Keeping messages is off.'));
+    if (!replayOn()) { const b = mk('button', 'wt-undo', 'Turn on'); b.onclick = () => { $('togReplay').click(); renderClips(); }; e.append(b); }
+    box.append(e);
+  }
+  box.scrollTop = low ? box.scrollHeight : top;
+  if (had) { const f = box.querySelector('[data-f="' + had + '"]'); if (f) f.focus({ preventScroll: true }); }
+}
+/* Turned round or made smaller: still at the newest, if it was. */
+if (window.ResizeObserver && $('stageClips')) {
+  let low = true;
+  const box = $('stageClips');
+  box.addEventListener('scroll', () => { low = box.scrollHeight - box.scrollTop - box.clientHeight < 60; }, { passive: true });
+  new ResizeObserver(() => { if (low) box.scrollTop = box.scrollHeight; }).observe(box);
+}
+function replyBind(b, c) {
+  let at = 0;
+  const tap = was => { buzz(10); replyPick(was ? null : c); };
+  b.setAttribute('aria-pressed', String(replyTo === c));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.addEventListener('pointerdown', e => {
+    if (clipHold || e.button > 0) return;
+    e.preventDefault();
+    const was = replyTo === c, id = e.pointerId, x = e.clientX, y = e.clientY;
+    let talking = '', far = false;
+    clipHold = true;
+    if (replayingClip) playClip('n' + replayingClip.n);
+    const t = setTimeout(() => { if (far) return; replyTo = c; talking = talkHeld(); b.classList.add('on'); if (feelKeys()) buzz(22); }, 180);
+    const move = v => { if (v.pointerId === id && !talking && Math.hypot(v.clientX - x, v.clientY - y) > 14) far = true; };
+    /* On the page, not the key: nothing may leave the microphone open. */
+    const up = v => {
+      if (v.pointerId !== undefined && v.pointerId !== id) return;
+      clearTimeout(t);
+      removeEventListener('pointermove', move, true);
+      ['pointerup', 'pointercancel', 'blur'].forEach(n => removeEventListener(n, up, true));
+      clipHold = false;
+      at = Date.now();
+      if (talking) { talkLetGo(talking, v.type); replyPick(null); } else if (!far && v.type === 'pointerup') tap(was);
+      paintReplay();
+    };
+    addEventListener('pointermove', move, true);
+    ['pointerup', 'pointercancel', 'blur'].forEach(n => addEventListener(n, up, true));
+  });
+  b.addEventListener('click', () => { if (Date.now() - at > 700) tap(replyTo === c); });
 }
 /* While a replay plays, its sound wave lights up as it goes. */
 function clipProgress() {
   if (!replayEl || !replaying) return;
   const clip = replayingClip || (replaying === 'me' ? lastOwn : replaying === 'them' ? lastMsg : (msgBy.get(replaying) || lastMsg));
-  const row = clip && document.querySelector('.st-clip[data-k="n' + clip.n + '"] .st-wave');
+  const row = clip && document.querySelector('.wt-msg[data-k="n' + clip.n + '"] .st-wave');
   if (clip && row) {
     const done = Math.min(1, (replayEl.currentTime * 1000) / clip.ms);
     row.querySelectorAll('i').forEach(b => b.classList.toggle('on', Number(b.dataset.i) / 48 <= done));
@@ -328,5 +394,5 @@ document.addEventListener('girgir:channel', ev => {
 });
 
 /* ----- Pulse: chat, photos / videos / voice notes, recording ----- */
-const STAGE_TITLES = { voice: 'Voices', morse: 'Morse', chat: 'Chat', clips: 'Clips', music: 'Music', games: 'Games', fx: 'Effects', interp: 'Interpreter' };
+const STAGE_TITLES = { voice: 'Voices', morse: 'Morse', chat: 'Chat', clips: 'Walkie', music: 'Music', games: 'Games', fx: 'Effects', interp: 'Interpreter' };
 

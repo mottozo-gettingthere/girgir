@@ -72,6 +72,7 @@ function wireChannel(channel) {
     else if (GAME_TYPES.has(m.t)) gameMsg(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'loc') takeShared(m, cleanList(m.from) || peerName || 'They');
+    else if (m.t === 'trep') replyIn('p', m);
     else if (m.t === 'txt') takeText(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'prof') takeProfile(m, primaryCircleId(m));
@@ -911,6 +912,36 @@ function bellSwing(b) {
   b.classList.remove('rang');
   void b.offsetWidth;
   b.classList.add('rang');
+}
+/* A ping key with all three strengths, as on the old Ping pad: a tap, held for
+   half a second an urgent one, held five seconds the alarm; a ring fills round
+   it meanwhile. send(level) answers whether it went. */
+function pingBind(b, send) {
+  let id = null, t1 = 0, t2 = 0, sent = false, at = 0;
+  const go = level => { if (b.offsetParent && send(level)) bellSwing(b); };
+  const off = () => { clearTimeout(t1); clearTimeout(t2); b.classList.remove('holding', 'urgent'); };
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.addEventListener('pointerdown', e => {
+    if (id != null || e.button > 0) return;
+    e.preventDefault();
+    id = e.pointerId;
+    at = Date.now();
+    sent = false;
+    try { b.setPointerCapture(id); } catch (err) {}
+    b.classList.add('holding');
+    t1 = setTimeout(() => { sent = true; b.classList.add('urgent'); go(1); }, 550);
+    t2 = setTimeout(() => { off(); go(2); }, ALARM_HOLD_MS);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, e => {
+    if (id == null || e.pointerId !== id) return;
+    id = null;
+    at = Date.now();
+    off();
+    const r = b.getBoundingClientRect();
+    if (t === 'pointerup' && !sent && e.clientX > r.left - 20 && e.clientX < r.right + 20 && e.clientY > r.top - 20 && e.clientY < r.bottom + 20) go(0);
+  }));
+  /* A keyboard or a screen reader: no finger came with it. */
+  b.addEventListener('click', () => { if (Date.now() - at > 700) go(0); });
 }
 /* One person in the call, from the strip on their circle. `one`: a phone
    that passes messages on keeps this one to itself. */

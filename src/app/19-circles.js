@@ -10,7 +10,7 @@
    A phone that is a member of one hub can be a hub for others; the links
    form a tree, so nothing loops. */
 const GROUP_MAX = 5;
-const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'gset', 'ghi', 'gro', 'gpick', 'gtile', 'gpz', 'gover', 'tg', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof', 'fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react']);
+const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'gset', 'ghi', 'gro', 'gpick', 'gtile', 'gpz', 'gover', 'tg', 'loc', 'txt', 'trep', 'fstart', 'fchunk', 'fend', 'prof', 'fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react']);
 
 function cleanList(v) {
   return clipText(cleanText(v), 40, 160).trim();

@@ -2480,7 +2480,8 @@ body[data-view="live"]:has(#viewLive) { grid-template-rows: minmax(0, 1fr); }
 .band-ping[hidden], .people-box.open .band-ping { display: none; }
 .band-ping::after { content: ''; position: absolute; inset: -8px; }
 .band-ping:active { transform: scale(.94); }
-.band-ping svg, .ph-bell svg, .pl-ping svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform-origin: 50% 12%; }
+.band-ping svg, .pl-ping svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform-origin: 50% 12%; }
+.ph-key.rang svg { transform-origin: 50% 12%; }
 .rang svg { animation: bellSwing .7s ease-out; }
 @keyframes bellSwing { 0%, 100% { transform: none; } 15% { transform: rotate(22deg); } 35% { transform: rotate(-18deg); } 55% { transform: rotate(11deg); } 75% { transform: rotate(-6deg); } }
 #viewLive .people-box:has(.band-ping:not([hidden])):not(.open) .group-row { padding-right: 58px; }
@@ -3742,12 +3743,6 @@ summary { min-height: 44px; align-content: center; }
 .ph-face.speaking b { box-shadow: 0 0 0 5px var(--bg), 0 0 0 10px var(--mint); }
 .phone[data-st="out"] .ph-face b::after, .phone[data-st="in"] .ph-face b::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--c); opacity: 0; animation: phWave 2s ease-out infinite; }
 @keyframes phWave { 0% { opacity: .8; transform: scale(1); } 100% { opacity: 0; transform: scale(1.5); } }
-/* Ping: a bell on the face's shoulder, or after everyone's faces in a group. */
-.ph-faces { position: relative; }
-.ph-bell { width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--mint); color: var(--deep); cursor: pointer; touch-action: manipulation; }
-.ph-faces[data-n="1"] .ph-bell { position: absolute; right: -14px; bottom: -8px; box-shadow: 0 0 0 5px var(--bg); }
-.ph-faces:not([data-n="1"]) .ph-bell { margin-top: calc((clamp(56px, 10vh, 80px) - 56px) / 2); }
-.ph-bell:active { transform: scale(.94); }
 .ph-face.pinged b { animation: nudge .6s ease; }
 .ph-name { margin: 0; font: 700 var(--fs-30)/1.15 var(--sans); overflow-wrap: anywhere; }
 .ph-state { margin: 8px 0 0; font: var(--fs-18)/1.3 var(--sans); color: #d3dfe2; font-variant-numeric: tabular-nums; }
@@ -3772,8 +3767,42 @@ summary { min-height: 44px; align-content: center; }
 #phYes i, #phAgain i, .pl-acts .go i { background: var(--mint); color: var(--deep); }
 .phone[data-st="in"] #phYes i { animation: phNudge 1.6s ease-in-out infinite; }
 @keyframes phNudge { 0%, 60%, 100% { transform: none; } 70% { transform: translateY(-7px) rotate(-7deg); } 80% { transform: translateY(-3px) rotate(6deg); } }
-.ph-ptt { width: min(100%, 340px); height: clamp(60px, 10vh, 84px); flex: none; border: 2px solid var(--amber); border-radius: 22px; background: #ffb0201c; color: var(--sun); font: 700 var(--fs-18)/1 var(--sans); touch-action: none; }
-.ph-ptt.live { background: var(--amber); color: var(--deep); }
+/* In a call the lowest row is for the thumbs (owner, 28 December): Talk at the
+   lower right, Ping across from it, End between them. Left-handed swaps them. */
+.phone[data-st="talk"] .ph-main { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; max-width: 460px; }
+.phone[data-st="talk"] #phPing { grid-area: 1 / 1; justify-self: start; }
+.phone[data-st="talk"] #phEnd { grid-area: 1 / 2; }
+.phone[data-st="talk"] #phPtt { grid-area: 1 / 3; justify-self: end; }
+body.lefty .phone[data-st="talk"] #phPing { grid-column: 3; justify-self: end; }
+body.lefty .phone[data-st="talk"] #phPtt { grid-column: 1; justify-self: start; }
+/* More: three cards that open and close like a hand of them. */
+#phMore i { position: relative; background: none; }
+#phMore b { position: absolute; left: 27%; top: 6%; width: 46%; height: 76%; box-sizing: border-box; border-radius: 9px; border: 1.5px solid var(--bg); background: var(--c); color: var(--deep); display: grid; place-items: center; transform-origin: 50% 120%; animation: phFan2 2.6s cubic-bezier(.3, 1.4, .5, 1) infinite; }
+#phMore b:nth-child(2) { z-index: 1; }
+#phMore b svg { width: 68%; height: auto; stroke-width: 2.4; }
+#phMore b:nth-child(1) { transform: rotate(-30deg); animation-name: phFan1; }
+#phMore b:nth-child(3) { transform: rotate(30deg); animation-name: phFan3; }
+@keyframes phFan1 { 0%, 100% { transform: rotate(-8deg); } 45% { transform: rotate(-33deg); } }
+@keyframes phFan2 { 0%, 100% { transform: none; } 45% { transform: translateY(-5px); } }
+@keyframes phFan3 { 0%, 100% { transform: rotate(8deg); } 45% { transform: rotate(33deg); } }
+body.saver #phMore b { animation: none; }
+#phPing, #phPtt { touch-action: none; -webkit-touch-callout: none; min-width: 100px; }
+#phPing i { background: var(--mint); color: var(--deep); }
+#phPtt i { width: clamp(80px, 13vh, 100px); height: clamp(80px, 13vh, 100px); background: #ffb0201c; color: var(--sun); box-shadow: inset 0 0 0 3px var(--amber); }
+#phPtt svg { width: 40px; height: 40px; }
+#phPtt span { font-weight: 700; }
+#phPtt.free i { background: #ffffff1c; color: var(--fg); box-shadow: none; }
+#phPtt[aria-pressed="true"] i { background: var(--amber); color: var(--deep); box-shadow: 0 0 0 7px #ffb02040; }
+/* Held: the ring fills, mint to the urgent ping, amber on to the alarm. */
+#phPing i { position: relative; }
+#phPing i::before {
+  content: ''; position: absolute; inset: -9px; border-radius: 50%; --ping-p: 0; opacity: 0; transition: opacity .15s;
+  background: conic-gradient(var(--ring, var(--mint)) calc(var(--ping-p) * 1turn), #ffffff14 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), var(--black) calc(100% - 4px)); mask: radial-gradient(farthest-side, transparent calc(100% - 5px), var(--black) calc(100% - 4px));
+}
+#phPing.holding i::before { opacity: 1; animation: ping-hold 5s linear forwards; }
+#phPing.urgent { --ring: var(--amber); }
+#phPing.urgent i { background: var(--amber); }
 @media (max-width: 340px) { .ph-keys { grid-template-columns: repeat(3, 80px); } .ph-main { gap: 14px; } .pl-acts { gap: 2px; } }
 @media (orientation: landscape) and (max-height: 560px) {
   .phone { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto; align-content: center; column-gap: 24px; }
@@ -3781,7 +3810,7 @@ summary { min-height: 44px; align-content: center; }
   .ph-main { align-self: center; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .phone .ph-face b::after, .phone #phYes i { animation: none !important; }
+  .phone .ph-face b::after, .phone #phYes i, .phone #phMore b { animation: none !important; }
   .phone[data-st="out"] .ph-face b::after, .phone[data-st="in"] .ph-face b::after { opacity: .6; transform: scale(1.1); }
 }
 /* The offer to install the offline mode waits in More; "no internet" advice still shows. */
@@ -4410,7 +4439,6 @@ body.saver .cd-talk.live::before { animation: none; }
 /* The smallest phones: a long name takes two lines, so the picture gives way. */
 @media (max-height: 620px) {
   .phone[data-st="talk"] .ph-face, .phone[data-st="out"] .ph-face { --fz: 68px; }
-  .phone .ph-faces[data-n="1"] .ph-bell { width: 48px; height: 48px; right: -34px; bottom: -4px; }
   .phone[data-st="talk"] .ph-faces, .phone[data-st="out"] .ph-faces { margin-bottom: 10px; }
   .phone[data-st="talk"] .ph-name, .phone[data-st="out"] .ph-name { font-size: var(--fs-24, 24px); }
 }
@@ -4498,18 +4526,18 @@ body:has(.pick[data-w="share"]) #cdShare, body:has(.pick[data-w="set"]) #cdSet {
 }
 /* An iPad: the side keys grow with the bar. */
 body.bar-l .cb2 { width: 60px; height: 60px; } body.bar-l .cb2.end { width: 70px; height: 70px; }
-body.bar-l .cd-bar .cb2 svg { width: 28px; height: 28px; } body.bar-l .cd-bar .cb2.end svg { width: 32px; height: 32px; }
+body.bar-l .cd-bar .cb2 svg { width: 28px; height: 28px; } body.bar-l .cd-bar .cb2.end svg { width: 86%; height: 86%; }
 
 /* ---- End: back to the call, or hang up (owner, 28 December) ----
-   Off the call screen the key is mint and goes back (with the call's time);
-   held, a short pill to slide grows from it over a blurred screen (endSlide). */
+   Off the call screen the key shows two ways: mint with an arrow goes back, red
+   with an arrow hangs up. Held (or slid along the red arrow), a short pill to slide grows from it over a blurred screen (endSlide). */
 .cb2.end { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .cd-bar .cb2.end.back { color: var(--mint); }
-.cd-bar[data-look="reel"] .cb2.end.back { color: var(--mint); box-shadow: inset 0 0 0 2px var(--mint); }
-.ce-in { display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
-.cd-bar .cb2.end.back svg { width: 32px; height: 24px; }
-.ce-in .ce-ch { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.ce-in small { font: 700 var(--fs-11)/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--fg); }
+.cd-bar[data-look="reel"] .cb2.end.back { box-shadow: inset 0 0 0 2px var(--line); }
+.cd-bar .cb2.end svg { width: 86%; height: 86%; pointer-events: none; }
+.cb2.end .ce-hang { color: #ff6b62; fill: currentColor; }
+.cb2.end .ce-ch { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+body.lefty .cb2.end svg { transform: scaleX(-1); }
 .cb2.end.charge { box-shadow: 0 0 0 4px #ff6b62; transition: box-shadow .2s linear .1s, transform .12s; }
 .cd-bar[data-look="reel"] .cb2.end.charge { box-shadow: inset 0 0 0 4px #ff6b62; }
 
@@ -4604,3 +4632,38 @@ body.typing.bar-t #viewLive.clean.view.live:not([hidden]) { padding-inline: calc
 @media (display-mode: standalone) {
   @supports (-webkit-touch-callout: none) { html, body { height: 100vh; } }
 }
+
+/* ---- Walkie: the last ten messages (owner, 28 December) ---- */
+#viewLive.clean .st-pane[data-pane="clips"] { overflow: hidden; }
+#viewLive.clean #stageClips { flex: 1 1 0; min-height: 0; height: auto; gap: 8px; padding: 4px 2px; overscroll-behavior: contain; }
+#stageClips > :first-child { margin-top: auto; }
+.wt-msg { --w: var(--mint); flex: none; box-sizing: border-box; width: min(88%, 460px); align-self: flex-start; border-radius: 20px; background: var(--panel-2); color: var(--fg); border: 1px solid transparent; }
+.wt-msg.me { --w: var(--amber); align-self: flex-end; }
+.wt-msg.picked { border-color: var(--w); }
+.wt-play { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 7px 12px 7px 8px; border: 0; border-radius: 20px; background: none; color: inherit; font-family: var(--sans); text-align: start; cursor: pointer; }
+.wt-ic { position: relative; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--w) 18%, transparent); color: var(--w); }
+.wt-msg.playing .wt-ic { background: var(--w); color: var(--deep); }
+.wt-ic.fresh::after { content: ''; position: absolute; top: 0; right: 0; width: 11px; height: 11px; border-radius: 50%; background: #ff6b62; box-shadow: 0 0 0 2px var(--panel-2); }
+.wt-msg svg, .wt-none svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wt-msg svg .solid { fill: currentColor; stroke: none; }
+.wt-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wt-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.wt-head b { font: 650 var(--fs-15)/1.25 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-head time, .wt-play small { flex: none; font: var(--fs-13)/1.25 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
+.wt-re { font: var(--fs-13)/1.25 var(--sans); color: var(--w); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-body .st-wave { height: 24px; }
+.wt-body .st-wave i { background: color-mix(in srgb, var(--w) 38%, transparent); }
+.wt-body .st-wave i.on { background: var(--w); }
+.wt-acts { display: flex; gap: 6px; padding: 0 8px 8px; }
+.wt-act, .wt-undo { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 6px; border: 0; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; background: #ffffff14; color: var(--fg); font: 650 var(--fs-14)/1 var(--sans); cursor: pointer; }
+.wt-act:active, .wt-undo:active { transform: scale(.96); }
+.wt-act svg { flex: none; width: 19px; height: 19px; }
+.wt-act.re { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: var(--mint); color: var(--deep); }
+.wt-act.re[aria-pressed="true"], .wt-act.re.on { background: var(--amber); }
+.wt-act.del { color: #ff8a82; }
+.wt-msg.gone { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 4px 16px; color: var(--muted); font: var(--fs-14)/1 var(--sans); }
+.wt-undo { flex: none; padding: 0 20px; }
+.wt-none { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px; text-align: center; color: var(--muted); }
+.wt-none svg { width: 56px; height: 56px; stroke-width: 1.4; }
+.wt-none p { margin: 0; font: var(--fs-16)/1.4 var(--sans); }
+@media (max-width: 340px) { .wt-act span { font-size: var(--fs-13); } .wt-act svg { display: none; } }

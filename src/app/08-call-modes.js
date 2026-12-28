@@ -9,6 +9,7 @@ var CMODES = [
   /* The interpreter is out until it comes back through Jisr (owner, 27 December). Its pane stays hidden:
      { id: 'interp', tab: 'interp', c: '#9be15d', label: 'INTERP', name: 'Interpreter', rank: 3 } */
   { id: 'chat', tab: 'chat', c: '#6aa8ff', label: 'TEXT', name: 'Text', rank: 2 },
+  { id: 'talk', tab: 'clips', c: '#9be15d', label: 'WALKIE', name: 'Walkie', rank: 1 },
   { id: 'call', tab: 'voice', c: '#3ddcc4', label: 'CALL', name: 'Call', rank: 0 },
   { id: 'games', tab: 'games', c: '#ff5fa2', label: 'GAMES', name: 'Games', rank: 1 },
   { id: 'music', tab: 'music', c: '#b68cff', label: 'MUSIC', name: 'Music', rank: 2 },
@@ -33,7 +34,7 @@ function paintMode() {
     if (ic.dataset.id) barAnim(ic.parentNode, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 240, { easing: 'cubic-bezier(.3, 1.45, .5, 1)' });
     ic.dataset.id = face;
   }
-  nav.setAttribute('aria-label', (tools ? 'All the tools' : 'Screen: ' + m.name) + '. Opens Text, Games, Call, Music and Morse');
+  nav.setAttribute('aria-label', (tools ? 'All the tools' : 'Screen: ' + m.name) + '. Opens Text, Walkie, Call, Games, Music and Morse');
   ui.views.live.dataset.cmode = m.id;
   paintEnd();
   if (cleanScreen) paintClean();
@@ -42,6 +43,7 @@ function setCleanMode(id, why) {
   const m = CMODES.find(x => x.id === id);
   if (!m) return;
   fxOpen = false;
+  if (why !== 'auto') walkieMode(id === 'talk');
   /* From all the tools, picking a mode goes back to the call screen. */
   if (!cleanScreen && why !== 'auto' && typeof setClean === 'function') setClean(true);
   if (id === 'morse') {
@@ -65,6 +67,23 @@ function setCleanMode(id, why) {
   if (why !== 'auto') { buzz(14); modeEnter(id); }
   glog('mode', id + (why ? ' (' + why + ')' : ''));
 }
+/* The Walkie screen is push-to-talk: a live hands-free microphone waits while
+   it is up, and is on again when this person leaves it (never because of
+   something that came in). A muted one is left as it is. */
+var walkieWas = false;
+function walkieMode(on) {
+  if (on) { if (channelUp && mode === 'open' && !openMuted) { walkieWas = true; setMode('hold'); } return; }
+  if (!walkieWas) return;
+  walkieWas = false;
+  if (channelUp && mode === 'hold') setMode('open');
+}
+document.addEventListener('girgir:channel', ev => {
+  if ((ev.detail && ev.detail.up) || !walkieWas) return;
+  walkieWas = false;
+  mode = 'open';
+  save();
+  updateDial();
+});
 var fxOpen = false, fxForce = false;
 /* Effects under Call: open or close the effects over the call picture. */
 function fxToggle(on) {
@@ -121,10 +140,11 @@ function arcClose() {
    Two looks, one choice in Settings: a hand of cards (the bar in the mode's
    own colour) or a reel (a dark bar with a thin light line). Hold and slide,
    then let go; or tap, then tap one. Every screen is here, Call in the middle. */
-var BAR_CENTRE = ['chat', 'games', 'call', 'music', 'morse'];
+var BAR_CENTRE = ['chat', 'talk', 'call', 'games', 'music', 'morse'];
 var BAR_ICONS = {
   call: '<path d="M6 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3C10 21 3 14 3 7c0-2 1-4 3-4z"/>',
   chat: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
+  talk: '<rect x="6.5" y="7.5" width="11" height="14" rx="2.5"/><path d="M9.5 7.5V2.5M10 11.5h4M10 14.5h4"/>',
   games: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 13.5h.01"/>',
   music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   morse: '<path d="M3 9h7M15 9h6M3 15h.01M8 15h6M20 15h.01"/>',
@@ -153,14 +173,14 @@ function arcOpen(touch) {
   wrap.setAttribute('aria-label', 'Screens');
   wrap.style.setProperty('--bt', bar.top + 'px');
   /* A flat hand that fits between the edges, however narrow the phone. */
-  const step = Math.min(reel ? 0 : 74, (Math.min(innerWidth, 480) - 112) / (n - 1)), half = step * (n - 1) / 2 + 50;
+  const step = Math.min(reel ? 0 : 74, (Math.min(innerWidth, 480) - 84) / (n - 1)), half = step * (n - 1) / 2 + 40;
   const hx = Math.max(half + 2, Math.min(innerWidth - half - 2, cx)), hy = Math.max(92, cy - 132);
-  if (!reel) wrap.style.setProperty('--cw', Math.min(72, step + 10) + 'px');
+  if (!reel) wrap.style.setProperty('--cw', Math.min(72, step + 2) + 'px');
   let off = Math.max(0, BAR_CENTRE.indexOf(cleanMode)), hot = -1;
   const place = i => {
     if (!reel) {
       const d = i - (n - 1) / 2;
-      return { x: hx + d * step, y: hy + d * d * 5, r: d * 6, k: 1, o: 1 };
+      return { x: hx + d * step, y: hy + d * d * 4, r: d * 5, k: 1, o: 1 };
     }
     const t = (i - off) * 0.56, k = Math.max(0, Math.cos(t));
     return { x: cx + Math.sin(t) * (Math.min(bar.width, 412) / 2 - 24), y: Math.max(48, cy - 122) + (1 - Math.cos(t)) * 36, r: 0, k: 0.45 + 0.6 * k, o: k < 0.1 ? 0 : 1 };

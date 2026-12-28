@@ -195,6 +195,7 @@ function setLive(on) {
     if (pc && pc.connectionState === 'connected') scheduleMicRelease();
   }
   syncDuck();
+  if (typeof replySend === 'function') replySend(on);
   sendMicState();
   paintMicChip();
   if (on) buzz(12);

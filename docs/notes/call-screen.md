@@ -863,13 +863,14 @@ From the owner's list of 1 December:
     keeps its place free.
   - One person: hold their circle, 🔔 is first in the strip (`pingOne`; the
     message carries `one`, so `relay` does not pass it on).
-  - Phone screen (`.ph-bell`, `phoneBellEl`): on the face's shoulder, after
-    the faces in a group. Over the call when linked, else `pingFriend`. The
-    face a ping came from shakes (`phoneNudge`).
+  - Phone screen (`#phPing`, `pingBind`): the lowest row, across from Talk
+    (see "The simple call by the thumb"). Over the call when linked, else
+    `pingFriend`. The face a ping came from shakes (`phoneNudge`).
   - Contacts and groups: `.pl-ping` beside or under the call key, not for an
     invite nobody opened yet.
   - A tap swings the bell (`bellSwing`); one ping per 0.9 s (`lastPingAt`).
-    The urgent ping and the alarm have no key on these screens.
+    The urgent ping and the alarm are on the phone screen's Ping key only:
+    held half a second, and five seconds.
 
 ## Both bars, one size (owner, 28 December)
 
@@ -889,3 +890,29 @@ Call, Text, Games, Music, Morse, effects, and with a keyboard open.
   Safari stops counting the strip with its tick (visualViewport 384 -> 484),
   so the least height seen counts (`kbLeast`). Seen in the simulator (iOS 27,
   Safari tab); not on a phone, nor from the Home Screen icon.
+
+## The simple call by the thumb, Walkie, and the phone key (owner, 28 December)
+
+- **Phone screen (`#phone`, Internet page).** Text and Share are gone (both are
+  under More). The lowest row while linked: Ping left, End, Talk lower right;
+  Settings, Left-handed swaps Ping and Talk. Talk (`#phPtt`) is `talkBind`, the
+  same as the bar's: held it talks, tapped it swaps hands-free ("Walkie") and
+  push-to-talk. Holding it in a live hands-free call goes to push-to-talk.
+- **More is a fan of three cards** (the owner's pick of six designs); still with
+  the battery saver or reduced motion.
+- **Phone key (`#cdEnd`).** Off the call it shows a mint phone with an arrow back
+  and a red one with an arrow across. Tap, or slide slightly along the mint
+  arrow: back (`endBack`). Slide along the red one, or hold: the hang-up slider.
+  Left-handed mirrors both. The call's time is on the phone screen only.
+- **Walkie (`CMODES` 'talk', the `clips` pane).** The last ten messages
+  (`replayLog`) like a chat, newest by the thumb; a tap plays one and opens it:
+  Reply, Save, Delete (Undo for six seconds). Hold Reply to talk at once; tap it
+  and the Talk key says "Hold to reply" (`replyTo`). The others get `trep`
+  {who, s} just before the voice, so their phone marks the message; old versions
+  ignore it. Rows are never redrawn under a held Reply (`clipHold`).
+  - Messages are only kept from push-to-talk: a hands-free stretch over 60 s is
+    dropped. So entering Walkie stops a live hands-free microphone and leaving it
+    puts it back (`walkieMode`); a muted one is left alone, and nothing that
+    comes in by itself may switch the microphone on.
+  - The list is cleared when the call ends.
+  - The picker has six cards: `step` shares the width so no name is covered at 320.

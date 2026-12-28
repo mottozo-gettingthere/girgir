@@ -229,6 +229,7 @@ function wireExtra(x) {
     else if (GAME_TYPES.has(m.t)) gameMsg(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, who);
     else if (m.t === 'loc') takeShared(m, who);
+    else if (m.t === 'trep') replyIn('x' + x.id, m);
     else if (m.t === 'txt') takeText(m, who);
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, who);
     else if (m.t === 'prof') takeProfile(m, 'x' + x.id);

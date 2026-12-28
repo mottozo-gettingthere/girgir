@@ -2318,6 +2318,7 @@ function setLive(on) {
     if (pc && pc.connectionState === 'connected') scheduleMicRelease();
   }
   syncDuck();
+  if (typeof replySend === 'function') replySend(on);
   sendMicState();
   paintMicChip();
   if (on) buzz(12);
@@ -2555,7 +2556,7 @@ function paintClean() {
   talk.classList.toggle('live', on);
   talk.classList.toggle('free', free);
   /* The key says what a finger does next, so nothing has to explain it. */
-  const muted = free && !on, say = muted ? 'Tap to unmute' : free ? 'Tap to stop' : live ? 'Talking' : 'Hold to talk';
+  const muted = free && !on, say = muted ? 'Tap to unmute' : free ? 'Tap to stop' : live ? 'Talking' : replyTo ? 'Hold to reply' : 'Hold to talk';
   if ($('cdTalkText').textContent !== say) $('cdTalkText').textContent = say;
   talk.classList.toggle('muted', muted);
   cleanInfo();
@@ -2569,20 +2570,17 @@ function paintClean() {
 const LEFTY_KEY = 'girgir-lefty';
 function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); }
 paintLefty();
-(function bindClean() {
-  if (!$('cleanDeck')) return;
-  const talk = $('cdTalk');
-  /* Talk only talks (owner, 28 December: hold, tap and swipe on one key was
-     confusing, and so was the line under the bar that explained it). The key
-     says what to do next: "Hold to talk"; held, "Talking"; a quick tap keeps
-     the microphone on, and it says "Tap to stop". A muted hands-free call says
-     "Tap to unmute", and holding talks for as long as it is held. */
+/* A talk key (the bar's and the phone screen's). Talk only talks (owner, 28
+   December): held, it talks, whatever the mode; a quick tap keeps the
+   microphone on, or stops it again. A muted hands-free call is unmuted by a tap
+   and talks for as long as the key is held. */
+function talkBind(talk, paint) {
   let holdT = 0, holding = '', t0 = null, talkAt = 0;
   const tapTalk = () => {
     buzz(12);
     if (mode === 'open' && openMuted) talkRelease('pointerup');
     else setMode(mode === 'open' ? 'hold' : 'open');
-    paintClean();
+    paint();
   };
   talk.addEventListener('contextmenu', e => e.preventDefault());
   talk.addEventListener('pointerdown', e => {
@@ -2593,13 +2591,11 @@ paintLefty();
     talkAt = Date.now();
     holding = '';
     clearTimeout(holdT);
-    if (mode === 'open' && !openMuted) return;
     holdT = setTimeout(() => {
       if (t0 !== me || me.far) return;
-      holding = mode === 'open' ? 'open' : 'hold';
-      if (holding === 'open') talkRelease('pointerup'); else talkDown();
+      holding = talkHeld();
       if (feelKeys()) buzz(22);
-      paintClean();
+      paint();
     }, 180);
   });
   /* A finger that only brushes past, on its way somewhere else, is not a tap:
@@ -2615,9 +2611,9 @@ paintLefty();
     holding = '';
     talkAt = Date.now();
     if (was) {
-      if (was === 'open') { if (mode === 'open' && !openMuted) talkRelease('pointerup'); } else talkRelease(e.type);
+      talkLetGo(was, e.type);
       if (feelKeys()) buzz([8, 60, 8]);
-      paintClean();
+      paint();
       return;
     }
     if (!q.far && e.type === 'pointerup') tapTalk();
@@ -2625,6 +2621,20 @@ paintLefty();
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => talk.addEventListener(type, up));
   /* A keyboard or a screen reader: no finger came with it. */
   talk.addEventListener('click', () => { if (Date.now() - talkAt > 700) tapTalk(); });
+}
+/* Talk while something is held; talkLetGo gets back what this answered. */
+function talkHeld() {
+  if (mode === 'open' && openMuted) { talkRelease('pointerup'); return 'open'; }
+  if (mode === 'open') setMode('hold');
+  talkDown();
+  return 'hold';
+}
+function talkLetGo(was, type) {
+  if (was === 'open') { if (mode === 'open' && !openMuted) talkRelease('pointerup'); } else talkRelease(type);
+}
+(function bindClean() {
+  if (!$('cleanDeck')) return;
+  talkBind($('cdTalk'), paintClean);
   pickBind($('cdShare'), 'share');
   pickBind($('cdSet'), 'set');
   /* A swipe up on the bar (not on its keys): every tool. The centre button's
@@ -2657,8 +2667,9 @@ paintLefty();
    slide, a short one like the phone's own (owner): hold the key (or start
    sliding), everything behind goes out of focus and a pill grows from the key;
    the red phone at its far end hangs up. Let go sooner and it springs back and
-   the call goes on; so does the round X beside it. On the call screen
-   itself, where there is nothing to go back to, a tap opens the same track. */
+   the call goes on; so does the round X beside it. The key shows both ways: a
+   mint phone with an arrow back, a red one with an arrow across. On the call
+   screen itself, where there is nothing to go back to, a tap opens the same track. */
 var endUI = null;   // {el, dir, trav, x0, p, at, t, f, ready, held}
 var endLast = 0;    // when a finger last touched or left either key
 const END_HOLD_MS = 320, END_AT = 0.92, END_W = 264;
@@ -2687,13 +2698,11 @@ function paintEnd() {
     b.dataset.face = face;
     b.classList.toggle('back', back);
     b.innerHTML = back
-      ? '<span class="ce-in"><svg viewBox="0 0 32 24" aria-hidden="true"><path class="ce-ch" d="M8 6l-6 6 6 6"/><path d="M15 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3-7 0-14-7-14-14 0-2 1-4 3-4z"/></svg><small></small></span>'
-      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg>';
+      ? '<svg viewBox="0 0 40 40" aria-hidden="true"><path class="ce-ch" d="M9 6.5L4.5 11.5 9 16.5"/><path transform="translate(5.2 1) scale(.86)" d="M15 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3-7 0-14-7-14-14 0-2 1-4 3-4z"/>' +
+        '<g class="ce-hang"><path transform="translate(2 15) scale(1.06)" d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/><path class="ce-ch" d="M31 25.5l4.5 5-4.5 5"/></g></svg>'
+      : '<svg viewBox="0 0 40 40" aria-hidden="true"><path transform="translate(1.5 3) scale(1.25)" d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/><path class="ce-ch" d="M32 15l5 5.5-5 5.5"/></svg>';
     b.setAttribute('aria-label', back ? 'Back to the call. To hang up, hold it and slide across' : 'Hang up. Opens a slider to confirm');
   }
-  if (!back) return;
-  const t = typeof phone !== 'undefined' && phone && phone.on && phone.since ? phoneClock(Date.now() - phone.since) : 'Call', s = b.querySelector('small');
-  if (s.textContent !== t) s.textContent = t;
 }
 function endSlideClose() {
   const u = endUI;
@@ -2837,9 +2846,12 @@ function endSlide(x, held) {
     const dx = e.clientX - q.x, dy = e.clientY - q.y;
     if (Math.hypot(dx, dy) < 14) return;
     off();
-    /* Sliding at once, without the hold, starts it too. Any other way: nothing. */
-    if (Math.abs(dx) > Math.abs(dy) && (dx > 0) !== document.body.classList.contains('lefty')) { q.slid = true; endSlide(q.x, true); endAt(e.clientX); }
-    else q.off = true;
+    /* Each arrow is a way to slide: the red one hangs up (as the hold does),
+       the other, a slight one, goes back to the call (owner, 28 December). */
+    if (Math.abs(dx) <= Math.abs(dy)) { q.off = true; return; }
+    q.slid = true;
+    if ((dx > 0) !== document.body.classList.contains('lefty')) { endSlide(q.x, true); endAt(e.clientX); }
+    else if (endBack()) buzz(10);
   };
   b.addEventListener('pointermove', move);
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, e => {
@@ -2869,6 +2881,7 @@ var CMODES = [
   /* The interpreter is out until it comes back through Jisr (owner, 27 December). Its pane stays hidden:
      { id: 'interp', tab: 'interp', c: '#9be15d', label: 'INTERP', name: 'Interpreter', rank: 3 } */
   { id: 'chat', tab: 'chat', c: '#6aa8ff', label: 'TEXT', name: 'Text', rank: 2 },
+  { id: 'talk', tab: 'clips', c: '#9be15d', label: 'WALKIE', name: 'Walkie', rank: 1 },
   { id: 'call', tab: 'voice', c: '#3ddcc4', label: 'CALL', name: 'Call', rank: 0 },
   { id: 'games', tab: 'games', c: '#ff5fa2', label: 'GAMES', name: 'Games', rank: 1 },
   { id: 'music', tab: 'music', c: '#b68cff', label: 'MUSIC', name: 'Music', rank: 2 },
@@ -2893,7 +2906,7 @@ function paintMode() {
     if (ic.dataset.id) barAnim(ic.parentNode, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 240, { easing: 'cubic-bezier(.3, 1.45, .5, 1)' });
     ic.dataset.id = face;
   }
-  nav.setAttribute('aria-label', (tools ? 'All the tools' : 'Screen: ' + m.name) + '. Opens Text, Games, Call, Music and Morse');
+  nav.setAttribute('aria-label', (tools ? 'All the tools' : 'Screen: ' + m.name) + '. Opens Text, Walkie, Call, Games, Music and Morse');
   ui.views.live.dataset.cmode = m.id;
   paintEnd();
   if (cleanScreen) paintClean();
@@ -2902,6 +2915,7 @@ function setCleanMode(id, why) {
   const m = CMODES.find(x => x.id === id);
   if (!m) return;
   fxOpen = false;
+  if (why !== 'auto') walkieMode(id === 'talk');
   /* From all the tools, picking a mode goes back to the call screen. */
   if (!cleanScreen && why !== 'auto' && typeof setClean === 'function') setClean(true);
   if (id === 'morse') {
@@ -2923,6 +2937,23 @@ function setCleanMode(id, why) {
   if (why !== 'auto') { buzz(14); modeEnter(id); }
   glog('mode', id + (why ? ' (' + why + ')' : ''));
 }
+/* The Walkie screen is push-to-talk: a live hands-free microphone waits while
+   it is up, and is on again when this person leaves it (never because of
+   something that came in). A muted one is left as it is. */
+var walkieWas = false;
+function walkieMode(on) {
+  if (on) { if (channelUp && mode === 'open' && !openMuted) { walkieWas = true; setMode('hold'); } return; }
+  if (!walkieWas) return;
+  walkieWas = false;
+  if (channelUp && mode === 'hold') setMode('open');
+}
+document.addEventListener('girgir:channel', ev => {
+  if ((ev.detail && ev.detail.up) || !walkieWas) return;
+  walkieWas = false;
+  mode = 'open';
+  save();
+  updateDial();
+});
 var fxOpen = false, fxForce = false;
 /* Effects under Call: open or close the effects over the call picture. */
 function fxToggle(on) {
@@ -2979,10 +3010,11 @@ function arcClose() {
    Two looks, one choice in Settings: a hand of cards (the bar in the mode's
    own colour) or a reel (a dark bar with a thin light line). Hold and slide,
    then let go; or tap, then tap one. Every screen is here, Call in the middle. */
-var BAR_CENTRE = ['chat', 'games', 'call', 'music', 'morse'];
+var BAR_CENTRE = ['chat', 'talk', 'call', 'games', 'music', 'morse'];
 var BAR_ICONS = {
   call: '<path d="M6 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3C10 21 3 14 3 7c0-2 1-4 3-4z"/>',
   chat: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
+  talk: '<rect x="6.5" y="7.5" width="11" height="14" rx="2.5"/><path d="M9.5 7.5V2.5M10 11.5h4M10 14.5h4"/>',
   games: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 13.5h.01"/>',
   music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   morse: '<path d="M3 9h7M15 9h6M3 15h.01M8 15h6M20 15h.01"/>',
@@ -3011,14 +3043,14 @@ function arcOpen(touch) {
   wrap.setAttribute('aria-label', 'Screens');
   wrap.style.setProperty('--bt', bar.top + 'px');
   /* A flat hand that fits between the edges, however narrow the phone. */
-  const step = Math.min(reel ? 0 : 74, (Math.min(innerWidth, 480) - 112) / (n - 1)), half = step * (n - 1) / 2 + 50;
+  const step = Math.min(reel ? 0 : 74, (Math.min(innerWidth, 480) - 84) / (n - 1)), half = step * (n - 1) / 2 + 40;
   const hx = Math.max(half + 2, Math.min(innerWidth - half - 2, cx)), hy = Math.max(92, cy - 132);
-  if (!reel) wrap.style.setProperty('--cw', Math.min(72, step + 10) + 'px');
+  if (!reel) wrap.style.setProperty('--cw', Math.min(72, step + 2) + 'px');
   let off = Math.max(0, BAR_CENTRE.indexOf(cleanMode)), hot = -1;
   const place = i => {
     if (!reel) {
       const d = i - (n - 1) / 2;
-      return { x: hx + d * step, y: hy + d * d * 5, r: d * 6, k: 1, o: 1 };
+      return { x: hx + d * step, y: hy + d * d * 4, r: d * 5, k: 1, o: 1 };
     }
     const t = (i - off) * 0.56, k = Math.max(0, Math.cos(t));
     return { x: cx + Math.sin(t) * (Math.min(bar.width, 412) / 2 - 24), y: Math.max(48, cy - 122) + (1 - Math.cos(t)) * 36, r: 0, k: 0.45 + 0.6 * k, o: k < 0.1 ? 0 : 1 };
@@ -4478,6 +4510,7 @@ function wireChannel(channel) {
     else if (GAME_TYPES.has(m.t)) gameMsg(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'loc') takeShared(m, cleanList(m.from) || peerName || 'They');
+    else if (m.t === 'trep') replyIn('p', m);
     else if (m.t === 'txt') takeText(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'prof') takeProfile(m, primaryCircleId(m));
@@ -5201,6 +5234,36 @@ function bellSwing(b) {
   void b.offsetWidth;
   b.classList.add('rang');
 }
+/* A ping key with all three strengths, as on the old Ping pad: a tap, held for
+   half a second an urgent one, held five seconds the alarm; a ring fills round
+   it meanwhile. send(level) answers whether it went. */
+function pingBind(b, send) {
+  let id = null, t1 = 0, t2 = 0, sent = false, at = 0;
+  const go = level => { if (b.offsetParent && send(level)) bellSwing(b); };
+  const off = () => { clearTimeout(t1); clearTimeout(t2); b.classList.remove('holding', 'urgent'); };
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.addEventListener('pointerdown', e => {
+    if (id != null || e.button > 0) return;
+    e.preventDefault();
+    id = e.pointerId;
+    at = Date.now();
+    sent = false;
+    try { b.setPointerCapture(id); } catch (err) {}
+    b.classList.add('holding');
+    t1 = setTimeout(() => { sent = true; b.classList.add('urgent'); go(1); }, 550);
+    t2 = setTimeout(() => { off(); go(2); }, ALARM_HOLD_MS);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, e => {
+    if (id == null || e.pointerId !== id) return;
+    id = null;
+    at = Date.now();
+    off();
+    const r = b.getBoundingClientRect();
+    if (t === 'pointerup' && !sent && e.clientX > r.left - 20 && e.clientX < r.right + 20 && e.clientY > r.top - 20 && e.clientY < r.bottom + 20) go(0);
+  }));
+  /* A keyboard or a screen reader: no finger came with it. */
+  b.addEventListener('click', () => { if (Date.now() - at > 700) go(0); });
+}
 /* One person in the call, from the strip on their circle. `one`: a phone
    that passes messages on keeps this one to itself. */
 function pingOne(id) {
@@ -5234,12 +5297,12 @@ function tourList() {
     ['#pingBtn', 'Ping 🔔', 'Tap to get their attention. Hold for an urgent ping (a ring fills round it). Hold 5 seconds, or tap 10 times, for the alarm. ♫ turns it into an instrument.'],
     ['#btnBandPing', 'Ping 🔔', 'Tap to get everyone\u2019s attention.'],
     ['#cdTalk', 'Talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
-    ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Games, Call, Music or Morse.'],
+    ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Walkie, Call, Games, Music or Morse.'],
     ['#btnSound', 'Sound', 'Turn your microphone or the speaker off, set the levels, earpiece or loudspeaker.'],
     ['#btnAdd', 'Share', house ? 'Invite someone to the group, or send a photo, video or your location.' : 'Bring someone into this call, or send a photo, video or your location.'],
     ['#btnRelink', 'Relink', relinkText],
     ['#btnBarSettings', 'Settings', 'Your name, the ping sound, vibration and the floating talk button.'],
-    ['#cdEnd', 'The phone key', 'A tap goes back to the call. To hang up, hold it and slide. That is the tour: How to can show it again.']
+    ['#cdEnd', 'The phone key', 'A tap goes back to the call. To hang up, slide it along the red arrow. That is the tour: How to can show it again.']
   ].map(([sel, title, text]) => ({ el: document.querySelector(sel), title, text }))
    .filter(s => s.el && !s.el.hidden && s.el.offsetParent !== null);
 }
@@ -6606,7 +6669,7 @@ function hangUp(byThem) {
    A phone that is a member of one hub can be a hub for others; the links
    form a tree, so nothing loops. */
 const GROUP_MAX = 5;
-const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'gset', 'ghi', 'gro', 'gpick', 'gtile', 'gpz', 'gover', 'tg', 'loc', 'txt', 'fstart', 'fchunk', 'fend', 'prof', 'fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react']);
+const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'gset', 'ghi', 'gro', 'gpick', 'gtile', 'gpz', 'gover', 'tg', 'loc', 'txt', 'trep', 'fstart', 'fchunk', 'fend', 'prof', 'fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react']);
 
 function cleanList(v) {
   return clipText(cleanText(v), 40, 160).trim();
@@ -7254,6 +7317,7 @@ function wireExtra(x) {
     else if (GAME_TYPES.has(m.t)) gameMsg(m);
     else if (m.t === 'song' || m.t === 'songstop') songMsg(m, who);
     else if (m.t === 'loc') takeShared(m, who);
+    else if (m.t === 'trep') replyIn('x' + x.id, m);
     else if (m.t === 'txt') takeText(m, who);
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, who);
     else if (m.t === 'prof') takeProfile(m, 'x' + x.id);
@@ -8885,14 +8949,15 @@ const CALL_HELP = [
   ['\u{1F3B9}', 'Ping instruments', 'The round button beside the talk button turns Ping into piano, drums and more, live on every phone. Tap it for the list, or hold and slide to pick. Tap higher for higher notes; hold a note and piano, guitar and trumpet keep sounding, drums, marimba, claps and cowbell roll.'],
   ['\u{1F3B6}', 'Songs together', 'In the instrument list: Play a song together. Each phone plays its own notes, or everyone sings along.'],
   ['\u23FA', 'REC', 'Above the dial: a voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
-  ['\u{1F0CF}', 'The middle button', 'Tap it and pick a screen: Text, Games, Call, Music or Morse.'],
+  ['\u{1F0CF}', 'The middle button', 'Tap it and pick a screen: Text, Walkie, Call, Games, Music or Morse.'],
+  ['\u{1F4FB}', 'Walkie', 'The last ten messages: tap one to hear it, then Reply, Save or Delete. Hold Reply to answer straight away.'],
   ['\u{1F399}\uFE0F', 'Hold to talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
   ['\u{1F44F}', 'Reactions', 'Hold someone\u2019s circle and slide to send them a \u2764\uFE0F, \u2B50, \u{1F44F}, \u{1F64C} or \u{1F44D}. Hold the group\u2019s name at the top to send one to everyone. Works in every mode.'],
   ['\u21BB', 'Replay', 'The \u21BB on someone\u2019s circle plays their last message again (a red dot while it is new); on your own circle, yours, voice and all.'],
   ['\u{1F50A}', 'Sound', 'Microphone and speaker on or off, levels, tests, and where it plays.'],
   ['\u{1F504}', 'Relink', 'Top right: a QR code or link that brings someone back.'],
   ['\u{1F465}', 'Share', 'Invite someone, or send a photo, video or your location.'],
-  ['\u{1F4DE}', 'The phone key', 'Tap: back to the call. Hang up: hold it and slide.']
+  ['\u{1F4DE}', 'The phone key', 'Mint arrow: tap, or slide a little that way, to go back to the call. Red arrow: slide that way to hang up.']
 ];
 let callHelpEl = null;
 function openCallHelp(on) {
@@ -9342,6 +9407,8 @@ function startRec(src) {
   mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
   r.cap = setTimeout(() => { if (rec === r) { recSkip = r.key; finishRec(true); } }, REPLAY_MAX_MS);
   try { mr.start(); } catch (e) { return; }
+  if (replyFrom && replyFrom.key === src.key && Date.now() - replyFrom.at < 4000) r.re = replyFrom;
+  replyFrom = null;
   rec = r;
 }
 function finishRec(drop) {
@@ -9354,7 +9421,7 @@ function finishRec(drop) {
     if (drop || ms < 500 || !r.chunks.length) return;
     const blob = new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' });
     const old = msgBy.get(r.key);
-    lastMsg = { url: URL.createObjectURL(blob), blob, who: r.who, ms, at: Date.now(), fresh: true, n: ++replaySeq, key: r.key };
+    lastMsg = { url: URL.createObjectURL(blob), blob, who: r.who, ms, at: Date.now(), fresh: true, n: ++replaySeq, key: r.key, re: r.re };
     msgBy.set(r.key, lastMsg);
     replayKeep(lastMsg, old);
     paintReplay();
@@ -9368,7 +9435,7 @@ function ownRecStart() {
   if (!replayRecOk() || ownRec || !live || typeof MediaRecorder === 'undefined' || !micTrack) return;
   let mr;
   try { mr = new MediaRecorder(new MediaStream([micTrack])); } catch (e) { return; }
-  const r = { mr, chunks: [], start: Date.now(), voice: voice };
+  const r = { mr, chunks: [], start: Date.now(), voice: voice, re: replyNow };
   mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
   r.cap = setTimeout(() => { if (ownRec === r) ownRecStop(true); }, REPLAY_MAX_MS);
   try { mr.start(); } catch (e) { return; }
@@ -9384,7 +9451,7 @@ function ownRecStop(drop) {
     if (drop || ms < 500 || !r.chunks.length) return;
     const blob = new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' });
     const old = lastOwn;
-    lastOwn = { url: URL.createObjectURL(blob), blob, ms, voice: r.voice, me: true, who: 'You', at: Date.now(), n: ++replaySeq, key: 'me' };
+    lastOwn = { url: URL.createObjectURL(blob), blob, ms, voice: r.voice, me: true, who: 'You', at: Date.now(), n: ++replaySeq, key: 'me', re: r.re };
     replayKeep(lastOwn, old);
     paintReplay();
   };
@@ -9397,6 +9464,43 @@ function ownRecStop(drop) {
    start of every replay. A replay then starts on the first word at once
    (Web Audio from the decoded clip, no media element to wait for). */
 var REPLAY_LOG_MAX = 10, replayLog = [], replayingClip = null;
+/* A reply (Walkie): replyTo is the message picked, replyNow what the words being
+   said now answer. The others hear about it just before the voice comes, so their
+   phone writes it on that message. */
+var replyTo = null, replyNow = null, replyFrom = null;
+function replyPick(c) {
+  replyTo = c || null;
+  paintClean();
+  if (stg.tab === 'clips') renderClips();
+}
+function replySend(on) {
+  if (!on) { replyNow = null; if (replyTo && replyTo.said) { delete replyTo.said; replyPick(null); } return; }
+  if (!replyTo) return;
+  replyTo.said = true;
+  replyNow = { who: replyTo.who || 'Them', s: Math.max(1, Math.round(replyTo.ms / 1000)) };
+  sendAll({ t: 'trep', who: replyNow.who, s: replyNow.s });
+}
+function replyIn(key, m) {
+  const who = cleanList(m.who), s = Math.max(1, Math.min(60, Number(m.s) | 0));
+  if (who) replyFrom = { key, who: who === myName ? 'you' : who, s, at: Date.now() };
+}
+/* Deleting waits six seconds for an Undo, then the message is gone. */
+function clipDelete(c) {
+  if (replayingClip === c) playClip('n' + c.n);
+  if (replyTo === c) replyPick(null);
+  c.gone = setTimeout(() => clipDrop(c), 6000);
+  paintReplay();
+}
+function clipKeep(c) { clearTimeout(c.gone); c.gone = 0; paintReplay(); }
+function clipDrop(c) {
+  if (!c.gone) return;
+  replayLog = replayLog.filter(x => x !== c);
+  msgBy.forEach((v, k) => { if (v === c) msgBy.delete(k); });
+  if (lastOwn === c) lastOwn = null;
+  if (lastMsg === c) lastMsg = null;
+  URL.revokeObjectURL(c.url);
+  paintReplay();
+}
 function clipInUse(c) { return replayLog.includes(c) || lastOwn === c || [...msgBy.values()].includes(c); }
 function replayKeep(clip, old) {
   replayLog.unshift(clip);
@@ -9456,8 +9560,8 @@ function clipPlayBuf(clip, which) {
   replaying = which;
   replayingClip = clip;
   paintReplay();
-  stg.pinnedAt = Date.now();
-  stageShow('clips');
+  /* On the call screen a replay plays where you are. */
+  if (!cleanScreen) { stg.pinnedAt = Date.now(); stageShow('clips'); }
   requestAnimationFrame(clipProgress);
   return true;
 }
@@ -9484,7 +9588,8 @@ function paintReplayBadges() {
   if (!ui.groupRow) return;
   ui.groupRow.querySelectorAll('.pp').forEach(d => {
     const key = d.classList.contains('me') ? 'me' : d.dataset.id;
-    const clip = replayOn() ? (key === 'me' ? lastOwn : msgBy.get(key)) : null;
+    let clip = replayOn() ? (key === 'me' ? lastOwn : msgBy.get(key)) : null;
+    if (clip && clip.gone) clip = null;
     let b = d.querySelector('.pp-rp');
     if (!clip) { if (b) b.remove(); return; }
     if (!b) {
@@ -9555,6 +9660,8 @@ function clearReplay() {
   replaying = '';
   msgBy.forEach(c => URL.revokeObjectURL(c.url));
   msgBy.clear();
+  replayLog.forEach(c => clearTimeout(c.gone));
+  replyTo = replyNow = replyFrom = null;
   replayLog.forEach(c => URL.revokeObjectURL(c.url));
   replayLog = [];
   replayingClip = null;
@@ -9587,8 +9694,7 @@ function playClip(which) {
   a.play().then(() => {
     replaying = which;
     paintReplay();
-    stg.pinnedAt = Date.now();
-    stageShow('clips');
+    if (!cleanScreen) { stg.pinnedAt = Date.now(); stageShow('clips'); }
     requestAnimationFrame(clipProgress);
   }).catch(() => { replayEl = null; replaying = ''; replayingClip = null; paintReplay(); });
 }
@@ -9624,6 +9730,8 @@ function stageShow(tab, auto) {
   if (!$('stage')) return;
   if (typeof cleanScreen !== 'undefined' && cleanScreen) {
     if (auto && !followOn()) return;
+    /* Walkie is for talking: it stays while people do. */
+    if (auto && tab === 'voice' && cleanMode === 'talk') return;
     if ((!cmodeOfTab(tab) && !(tab === 'fx' && !auto)) || tab === 'morse') tab = auto ? null : 'voice';
     if (!tab) return;
   }
@@ -9823,62 +9931,126 @@ function clipPeaks(clip) {
     renderClips();
   }).catch(() => { clip.peaks = []; });
 }
+/* The Walkie screen (owner, 28 December; Clips among all the tools): the last ten
+   messages like a chat, the newest by the thumb. A tap plays one and opens it:
+   Reply, Save, Delete. The newest is open until another is picked. Hold Reply and
+   it talks at once; tap it, and the Talk key says "Hold to reply". */
+var clipOpen = 0, clipSig = '', clipHold = false;
+const WT_IC = {
+  play: '<path class="solid" d="M8 5.5v13l11-6.5z"/>', stop: '<rect class="solid" x="7" y="7" width="10" height="10" rx="2"/>',
+  re: '<path d="M10 6L4 12l6 6M4 12h9a7 7 0 0 1 7 7"/>', save: '<path d="M12 4v11M7.5 11l4.5 4.5L16.5 11M5 20h14"/>', del: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>'
+};
 function renderClips() {
   const box = $('stageClips');
-  if (!box) return;
-  box.innerHTML = '';
-  const rows = replayLog.map(c => ({
-    kind: c.me ? 'me' : 'them', k: 'n' + c.n, clip: c,
-    label: (c.me ? 'Mine' + (c.voice && c.voice !== 'off' ? ' ' + voiceInfo(c.voice).face : '') : (c.who || 'Them')) +
-      ' \u00b7 ' + replayAge(c.at) + (c.fresh ? ' \u00b7 NEW' : '')
-  }));
-  rows.forEach(r => {
-    const on = replayingClip === r.clip;
-    const line = document.createElement('div');
-    line.className = 'st-clip-line';
-    const row = document.createElement('button');
-    row.className = 'st-clip ' + r.kind + (on ? ' playing' : '');
-    row.dataset.k = r.k;
-    row.setAttribute('aria-label', (on ? 'Stop ' : 'Play ') + r.label);
-    const ic = document.createElement('span');
-    ic.className = 'st-clip-ic';
-    ic.textContent = on ? '■' : '▶';
-    const name = document.createElement('b');
-    name.textContent = r.label;
-    const wave = document.createElement('span');
-    wave.className = 'st-wave';
-    (r.clip.peaks || []).forEach((v, i) => {
-      const bar = document.createElement('i');
-      bar.style.height = Math.max(8, Math.round(v * 100)) + '%';
-      bar.dataset.i = i;
-      wave.append(bar);
-    });
-    if (!r.clip.peaks) clipPeaks(r.clip);
-    const secs = document.createElement('small');
-    secs.textContent = Math.max(1, Math.round(r.clip.ms / 1000)) + ' s';
-    row.append(ic, name, wave, secs);
-    row.onclick = () => playClip(r.k);
-    const sv = document.createElement('button');
-    sv.className = 'st-save';
-    sv.textContent = '\u{1F4BE}';
-    sv.setAttribute('aria-label', 'Save ' + r.label);
-    sv.onclick = () => { const f = clipFile(r.clip); saveBlob(f.blob, f.name); };
-    line.append(row, sv);
-    box.append(line);
-  });
-  recRows(box);
-  if (!box.children.length) {
-    const p = document.createElement('p');
-    p.className = 'st-empty';
-    p.textContent = 'Replays of the last messages, and your recordings (REC above the dial), show here.';
-    box.append(p);
+  /* Never pull a key out from under the finger that holds it. */
+  if (!box || clipHold) return;
+  const list = replayLog.slice().reverse(), here = list.filter(c => !c.gone);
+  const open = here.find(c => c.n === clipOpen) || here[here.length - 1];
+  const sig = JSON.stringify([replayOn(), recSession ? Date.now() : 0, stg.recs.map(r => r.n), list.map(c => [c.n, c.ms, !!c.gone, !!c.fresh, !!c.peaks, c === open, replayingClip === c, replyTo === c])]);
+  if (sig === clipSig && box.children.length) {
+    box.querySelectorAll('.wt-msg time').forEach(t => { t.textContent = replayAge(Number(t.dataset.at)); });
+    return;
   }
+  const newest = here.length ? here[here.length - 1].n : 0, low = box.scrollHeight - box.scrollTop - box.clientHeight < 60 || box.dataset.last !== String(newest);
+  const top = box.scrollTop, had = box.contains(document.activeElement) ? document.activeElement.dataset.f : '';
+  box.dataset.last = newest;
+  clipSig = sig;
+  box.innerHTML = '';
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const svg = k => '<svg viewBox="0 0 24 24" aria-hidden="true">' + WT_IC[k] + '</svg>';
+  recRows(box);
+  list.forEach(c => {
+    const on = replayingClip === c, me = !!c.me, name = me ? 'You' : (c.who || 'Them');
+    const m = mk('div', 'wt-msg ' + (me ? 'me' : 'them') + (on ? ' playing' : '') + (c === open ? ' open' : '') + (replyTo === c ? ' picked' : ''));
+    m.dataset.k = 'n' + c.n;
+    if (c.gone) {
+      m.classList.add('gone');
+      const u = mk('button', 'wt-undo', 'Undo');
+      u.onclick = () => clipKeep(c);
+      m.append(mk('span', null, 'Deleted'), u);
+      box.append(m);
+      return;
+    }
+    const p = mk('button', 'wt-play');
+    p.dataset.f = 'p' + c.n;
+    p.setAttribute('aria-label', (on ? 'Stop ' : 'Play ') + name + ', ' + Math.max(1, Math.round(c.ms / 1000)) + ' seconds' + (c.fresh ? ', new' : ''));
+    const ic = mk('span', 'wt-ic' + (c.fresh ? ' fresh' : ''));
+    ic.innerHTML = svg(on ? 'stop' : 'play');
+    const body = mk('span', 'wt-body'), head = mk('span', 'wt-head');
+    if (c.re) body.append(mk('span', 'wt-re', '\u21a9 ' + c.re.who + ' \u00b7 ' + c.re.s + ' s'));
+    const age = mk('time', null, replayAge(c.at)), nm = mk('b', null, name + (c.voice && c.voice !== 'off' ? ' ' + voiceInfo(c.voice).face : ''));
+    nm.dir = 'auto';
+    age.dataset.at = c.at;
+    head.append(nm, age);
+    const wave = mk('span', 'st-wave');
+    (c.peaks || []).forEach((v, i) => { const bar = mk('i'); bar.style.height = Math.max(8, Math.round(v * 100)) + '%'; bar.dataset.i = i; wave.append(bar); });
+    if (!c.peaks) clipPeaks(c);
+    body.append(head, wave);
+    p.append(ic, body, mk('small', null, Math.max(1, Math.round(c.ms / 1000)) + ' s'));
+    p.onclick = () => { clipOpen = c.n; playClip('n' + c.n); renderClips(); };
+    m.append(p);
+    if (c === open) {
+      const acts = mk('div', 'wt-acts');
+      const act = (k, label, fn) => { const b = mk('button', 'wt-act ' + k); b.dataset.f = k + c.n; b.innerHTML = svg(k); b.append(mk('span', null, label)); if (fn) b.onclick = fn; acts.append(b); return b; };
+      if (!me) replyBind(act('re', 'Reply'), c);
+      act('save', 'Save', () => { const f = clipFile(c); saveBlob(f.blob, f.name); });
+      act('del', 'Delete', () => { buzz(10); clipDelete(c); });
+      m.append(acts);
+    }
+    box.append(m);
+  });
+  if (!box.children.length) {
+    const e = mk('div', 'wt-none');
+    e.innerHTML = barSvg('talk');
+    e.append(mk('p', null, replayOn() ? 'The last ten messages wait here.' : 'Keeping messages is off.'));
+    if (!replayOn()) { const b = mk('button', 'wt-undo', 'Turn on'); b.onclick = () => { $('togReplay').click(); renderClips(); }; e.append(b); }
+    box.append(e);
+  }
+  box.scrollTop = low ? box.scrollHeight : top;
+  if (had) { const f = box.querySelector('[data-f="' + had + '"]'); if (f) f.focus({ preventScroll: true }); }
+}
+/* Turned round or made smaller: still at the newest, if it was. */
+if (window.ResizeObserver && $('stageClips')) {
+  let low = true;
+  const box = $('stageClips');
+  box.addEventListener('scroll', () => { low = box.scrollHeight - box.scrollTop - box.clientHeight < 60; }, { passive: true });
+  new ResizeObserver(() => { if (low) box.scrollTop = box.scrollHeight; }).observe(box);
+}
+function replyBind(b, c) {
+  let at = 0;
+  const tap = was => { buzz(10); replyPick(was ? null : c); };
+  b.setAttribute('aria-pressed', String(replyTo === c));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.addEventListener('pointerdown', e => {
+    if (clipHold || e.button > 0) return;
+    e.preventDefault();
+    const was = replyTo === c, id = e.pointerId, x = e.clientX, y = e.clientY;
+    let talking = '', far = false;
+    clipHold = true;
+    if (replayingClip) playClip('n' + replayingClip.n);
+    const t = setTimeout(() => { if (far) return; replyTo = c; talking = talkHeld(); b.classList.add('on'); if (feelKeys()) buzz(22); }, 180);
+    const move = v => { if (v.pointerId === id && !talking && Math.hypot(v.clientX - x, v.clientY - y) > 14) far = true; };
+    /* On the page, not the key: nothing may leave the microphone open. */
+    const up = v => {
+      if (v.pointerId !== undefined && v.pointerId !== id) return;
+      clearTimeout(t);
+      removeEventListener('pointermove', move, true);
+      ['pointerup', 'pointercancel', 'blur'].forEach(n => removeEventListener(n, up, true));
+      clipHold = false;
+      at = Date.now();
+      if (talking) { talkLetGo(talking, v.type); replyPick(null); } else if (!far && v.type === 'pointerup') tap(was);
+      paintReplay();
+    };
+    addEventListener('pointermove', move, true);
+    ['pointerup', 'pointercancel', 'blur'].forEach(n => addEventListener(n, up, true));
+  });
+  b.addEventListener('click', () => { if (Date.now() - at > 700) tap(replyTo === c); });
 }
 /* While a replay plays, its sound wave lights up as it goes. */
 function clipProgress() {
   if (!replayEl || !replaying) return;
   const clip = replayingClip || (replaying === 'me' ? lastOwn : replaying === 'them' ? lastMsg : (msgBy.get(replaying) || lastMsg));
-  const row = clip && document.querySelector('.st-clip[data-k="n' + clip.n + '"] .st-wave');
+  const row = clip && document.querySelector('.wt-msg[data-k="n' + clip.n + '"] .st-wave');
   if (clip && row) {
     const done = Math.min(1, (replayEl.currentTime * 1000) / clip.ms);
     row.querySelectorAll('i').forEach(b => b.classList.toggle('on', Number(b.dataset.i) / 48 <= done));
@@ -9932,7 +10104,7 @@ document.addEventListener('girgir:channel', ev => {
 });
 
 /* ----- Pulse: chat, photos / videos / voice notes, recording ----- */
-const STAGE_TITLES = { voice: 'Voices', morse: 'Morse', chat: 'Chat', clips: 'Clips', music: 'Music', games: 'Games', fx: 'Effects', interp: 'Interpreter' };
+const STAGE_TITLES = { voice: 'Voices', morse: 'Morse', chat: 'Chat', clips: 'Walkie', music: 'Music', games: 'Games', fx: 'Effects', interp: 'Interpreter' };
 
 /* ----- Games in Pulse -----
    Whoever starts a game is its host: their phone asks, keeps the time and
@@ -17954,12 +18126,13 @@ function phoneEl() {
   const key = (id, ic, label) => '<button class="ph-key" id="' + id + '"><i>' + phIcon(ic) + '</i><span>' + label + '</span></button>';
   w.innerHTML = '<div class="ph-mid"><div class="ph-faces" aria-hidden="true"></div><h2 class="ph-name"></h2>' +
     '<p class="ph-state" role="status"></p><p class="ph-note"></p></div>' +
-    '<button class="ph-ptt" id="phPtt" hidden>Hold to talk</button>' +
-    '<div class="ph-keys">' + key('phMute', 'mute', 'Mute') + key('phSpk', 'spk', 'Speaker') + key('phText', 'text', 'Text') +
-    key('phMode', 'ptt', 'Walkie') + key('phShare', 'share', 'Share') + key('phMore', 'more', 'More') + '</div>' +
+    '<div class="ph-keys">' + key('phMute', 'mute', 'Mute') + key('phSpk', 'spk', 'Speaker') + key('phMore', 'more', 'More') + '</div>' +
     '<div class="ph-main">' + key('phNo', 'end', 'Decline') + key('phYes', 'call', 'Accept') +
-    key('phClose', 'x', 'Close') + key('phLeave', 'text', 'Leave a text') + key('phAgain', 'call', 'Call again') + key('phEnd', 'end', 'End') + '</div>';
+    key('phClose', 'x', 'Close') + key('phLeave', 'text', 'Leave a text') + key('phAgain', 'call', 'Call again') +
+    key('phPing', 'bell', 'Ping') + key('phEnd', 'end', 'End') + key('phPtt', 'ptt', 'Hold to talk') + '</div>';
   document.body.append(w);
+  /* More is the hand of cards that waits behind it (owner's pick, 28 December). */
+  $('phMore').firstChild.innerHTML = ['chat', 'games', 'music'].map(id => '<b style="--c:' + CMODES.find(m => m.id === id).c + '">' + barSvg(id) + '</b>').join('');
   const on = (id, fn) => { $(id).onclick = () => { buzz(10); fn(); }; };
   on('phEnd', () => { if (ringOut) ringOutEnd('cancelled'); hangUp(); if (phone && phone.st === 'out') phoneClose(); });
   on('phNo', () => ringInDone('no'));
@@ -17976,14 +18149,16 @@ function phoneEl() {
     callRoute(routeLoud() ? 'earpiece' : 'speaker');
     setTimeout(phonePaint, 250);
   });
-  on('phText', () => { const g = phone && ringByKey(phone.key); if (g && g.kind === 'friend') dmOpen(g.key); else { phoneMin(true); setCleanMode('chat', 'picked'); } });
-  on('phMode', () => { setMode(mode === 'open' ? 'hold' : 'open'); phonePaint(); });
-  on('phShare', () => openShare(true));
   on('phMore', () => phoneMin(true));
-  const ptt = $('phPtt');
-  ptt.addEventListener('pointerdown', e => { e.preventDefault(); try { ptt.setPointerCapture(e.pointerId); } catch (x) {} talkDown(); phonePaint(); });
-  ['pointerup', 'pointercancel'].forEach(t => ptt.addEventListener(t, () => { talkRelease(t); phonePaint(); }));
-  ptt.addEventListener('contextmenu', e => e.preventDefault());
+  pingBind($('phPing'), level => {
+    if (!phone) return false;
+    audio();
+    if (anyLinkOpen()) return sendPing(level);
+    if (level || !phone.key) return false;
+    pingFriend(phone.key);
+    return true;
+  });
+  talkBind($('phPtt'), phonePaint);
   return w;
 }
 function phoneSet(st, key, line, note) {
@@ -18007,6 +18182,8 @@ function phoneClose() {
 function phoneMin(on) {
   if (!phone || (phone.st !== 'talk' && phone.st !== 'out')) return false;
   phone.min = !!on;
+  /* The screen left for the call is there again on More. */
+  walkieMode(!!on && cleanScreen && cleanMode === 'talk');
   if (on && !cleanScreen && !fullCallPref()) setClean(true);
   phonePaint();
   return true;
@@ -18014,21 +18191,6 @@ function phoneMin(on) {
 function phoneClock(ms) {
   const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), p = n => String(n).padStart(2, '0');
   return (h ? h + ':' + p(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + p(s % 60);
-}
-/* The bell by the face: over the call, or a wake-up while they are away. */
-let phoneBell = null;
-function phoneBellEl() {
-  if (phoneBell) return phoneBell;
-  const b = phoneBell = document.createElement('button');
-  b.type = 'button';
-  b.className = 'ph-bell';
-  b.innerHTML = phIcon('bell');
-  b.onclick = () => {
-    if (!phone) return;
-    audio();
-    if (anyLinkOpen()) { if (sendPing(0)) bellSwing(b); } else if (phone.key) { bellSwing(b); pingFriend(phone.key); }
-  };
-  return b;
 }
 /* Their ping: the face it came from shakes. */
 function phoneNudge(id) {
@@ -18070,10 +18232,7 @@ function phonePaint() {
       if (who.length > 1) { const s = document.createElement('small'); s.textContent = x.n; f.append(s); }
       faces.append(f);
     });
-    faces.append(phoneBellEl());
   }
-  phoneBell.hidden = p.st !== 'talk' || !(linked || g);
-  phoneBell.setAttribute('aria-label', 'Ping ' + (fr ? name : 'everyone'));
   [...faces.children].forEach((f, i) => f.classList.toggle('speaking', !!(who[i] && who[i].talk)));
   w.style.setProperty('--pc', personColor(p.key || name, g));
   w.dataset.st = p.st;
@@ -18098,21 +18257,19 @@ function phonePaint() {
   set('.ph-state', line);
   set('.ph-note', note);
   const st = p.st, free = mode === 'open';
-  const vis = { phNo: st === 'in', phYes: st === 'in', phClose: st === 'end', phLeave: st === 'end' && !!g && fr, phAgain: st === 'end' && !!g, phEnd: st === 'talk' || st === 'out' };
+  const vis = { phNo: st === 'in', phYes: st === 'in', phClose: st === 'end', phLeave: st === 'end' && !!g && fr, phAgain: st === 'end' && !!g, phEnd: st === 'talk' || st === 'out', phPing: st === 'talk' && !!(linked || g), phPtt: st === 'talk' };
   Object.keys(vis).forEach(id => { $(id).hidden = !vis[id]; });
   w.querySelector('.ph-keys').hidden = st === 'in' || st === 'end';
-  $('phPtt').hidden = st !== 'talk' || free;
-  $('phPtt').classList.toggle('live', live);
-  $('phPtt').textContent = live ? 'Talking\u2026 let go to listen' : 'Hold to talk';
+  $('phPing').setAttribute('aria-label', 'Ping ' + (fr ? name : 'everyone') + '. Hold for an urgent ping');
   const muted = free && openMuted;
   const press = (id, on, label) => { const b = $(id); b.setAttribute('aria-pressed', String(on)); if (label && b.lastChild.textContent !== label) b.lastChild.textContent = label; };
   press('phMute', muted, muted ? 'Unmute' : 'Mute');
   $('phMute').disabled = !free;
   const chips = [...document.querySelectorAll('#outChips .chip')];
   press('phSpk', chips.length ? routeLoud() : !speakerOff, chips.length > 3 ? 'Sound' : 'Speaker');
-  press('phMode', !free);
-  const un = g && fr ? dmUnread(g.key) : 0;
-  $('phText').dataset.n = un ? (un > 9 ? '9+' : String(un)) : '';
+  /* By the thumb: held, it talks; tapped, hands-free and walkie-talkie swap. */
+  press('phPtt', live && !free, free ? 'Walkie' : live ? 'Talking' : replyTo ? 'Hold to reply' : 'Hold to talk');
+  $('phPtt').classList.toggle('free', free);
   w.hidden = p.min;
   /* The way back from the tools is the call bar's first key. */
   p.on = linked;

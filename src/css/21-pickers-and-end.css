@@ -73,18 +73,18 @@ body:has(.pick[data-w="share"]) #cdShare, body:has(.pick[data-w="set"]) #cdSet {
 }
 /* An iPad: the side keys grow with the bar. */
 body.bar-l .cb2 { width: 60px; height: 60px; } body.bar-l .cb2.end { width: 70px; height: 70px; }
-body.bar-l .cd-bar .cb2 svg { width: 28px; height: 28px; } body.bar-l .cd-bar .cb2.end svg { width: 32px; height: 32px; }
+body.bar-l .cd-bar .cb2 svg { width: 28px; height: 28px; } body.bar-l .cd-bar .cb2.end svg { width: 86%; height: 86%; }
 
 /* ---- End: back to the call, or hang up (owner, 28 December) ----
-   Off the call screen the key is mint and goes back (with the call's time);
-   held, a short pill to slide grows from it over a blurred screen (endSlide). */
+   Off the call screen the key shows two ways: mint with an arrow goes back, red
+   with an arrow hangs up. Held (or slid along the red arrow), a short pill to slide grows from it over a blurred screen (endSlide). */
 .cb2.end { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .cd-bar .cb2.end.back { color: var(--mint); }
-.cd-bar[data-look="reel"] .cb2.end.back { color: var(--mint); box-shadow: inset 0 0 0 2px var(--mint); }
-.ce-in { display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
-.cd-bar .cb2.end.back svg { width: 32px; height: 24px; }
-.ce-in .ce-ch { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.ce-in small { font: 700 var(--fs-11)/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--fg); }
+.cd-bar[data-look="reel"] .cb2.end.back { box-shadow: inset 0 0 0 2px var(--line); }
+.cd-bar .cb2.end svg { width: 86%; height: 86%; pointer-events: none; }
+.cb2.end .ce-hang { color: #ff6b62; fill: currentColor; }
+.cb2.end .ce-ch { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+body.lefty .cb2.end svg { transform: scaleX(-1); }
 .cb2.end.charge { box-shadow: 0 0 0 4px #ff6b62; transition: box-shadow .2s linear .1s, transform .12s; }
 .cd-bar[data-look="reel"] .cb2.end.charge { box-shadow: inset 0 0 0 4px #ff6b62; }
 
@@ -181,3 +181,38 @@ body.typing.bar-t #viewLive.clean.view.live:not([hidden]) { padding-inline: calc
 @media (display-mode: standalone) {
   @supports (-webkit-touch-callout: none) { html, body { height: 100vh; } }
 }
+
+/* ---- Walkie: the last ten messages (owner, 28 December) ---- */
+#viewLive.clean .st-pane[data-pane="clips"] { overflow: hidden; }
+#viewLive.clean #stageClips { flex: 1 1 0; min-height: 0; height: auto; gap: 8px; padding: 4px 2px; overscroll-behavior: contain; }
+#stageClips > :first-child { margin-top: auto; }
+.wt-msg { --w: var(--mint); flex: none; box-sizing: border-box; width: min(88%, 460px); align-self: flex-start; border-radius: 20px; background: var(--panel-2); color: var(--fg); border: 1px solid transparent; }
+.wt-msg.me { --w: var(--amber); align-self: flex-end; }
+.wt-msg.picked { border-color: var(--w); }
+.wt-play { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 7px 12px 7px 8px; border: 0; border-radius: 20px; background: none; color: inherit; font-family: var(--sans); text-align: start; cursor: pointer; }
+.wt-ic { position: relative; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--w) 18%, transparent); color: var(--w); }
+.wt-msg.playing .wt-ic { background: var(--w); color: var(--deep); }
+.wt-ic.fresh::after { content: ''; position: absolute; top: 0; right: 0; width: 11px; height: 11px; border-radius: 50%; background: #ff6b62; box-shadow: 0 0 0 2px var(--panel-2); }
+.wt-msg svg, .wt-none svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wt-msg svg .solid { fill: currentColor; stroke: none; }
+.wt-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wt-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.wt-head b { font: 650 var(--fs-15)/1.25 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-head time, .wt-play small { flex: none; font: var(--fs-13)/1.25 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
+.wt-re { font: var(--fs-13)/1.25 var(--sans); color: var(--w); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-body .st-wave { height: 24px; }
+.wt-body .st-wave i { background: color-mix(in srgb, var(--w) 38%, transparent); }
+.wt-body .st-wave i.on { background: var(--w); }
+.wt-acts { display: flex; gap: 6px; padding: 0 8px 8px; }
+.wt-act, .wt-undo { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 6px; border: 0; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; background: #ffffff14; color: var(--fg); font: 650 var(--fs-14)/1 var(--sans); cursor: pointer; }
+.wt-act:active, .wt-undo:active { transform: scale(.96); }
+.wt-act svg { flex: none; width: 19px; height: 19px; }
+.wt-act.re { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: var(--mint); color: var(--deep); }
+.wt-act.re[aria-pressed="true"], .wt-act.re.on { background: var(--amber); }
+.wt-act.del { color: #ff8a82; }
+.wt-msg.gone { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 4px 16px; color: var(--muted); font: var(--fs-14)/1 var(--sans); }
+.wt-undo { flex: none; padding: 0 20px; }
+.wt-none { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px; text-align: center; color: var(--muted); }
+.wt-none svg { width: 56px; height: 56px; stroke-width: 1.4; }
+.wt-none p { margin: 0; font: var(--fs-16)/1.4 var(--sans); }
+@media (max-width: 340px) { .wt-act span { font-size: var(--fs-13); } .wt-act svg { display: none; } }

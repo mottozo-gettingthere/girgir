@@ -18,7 +18,8 @@ body[data-view="live"]:has(#viewLive) { grid-template-rows: minmax(0, 1fr); }
 .band-ping[hidden], .people-box.open .band-ping { display: none; }
 .band-ping::after { content: ''; position: absolute; inset: -8px; }
 .band-ping:active { transform: scale(.94); }
-.band-ping svg, .ph-bell svg, .pl-ping svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform-origin: 50% 12%; }
+.band-ping svg, .pl-ping svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform-origin: 50% 12%; }
+.ph-key.rang svg { transform-origin: 50% 12%; }
 .rang svg { animation: bellSwing .7s ease-out; }
 @keyframes bellSwing { 0%, 100% { transform: none; } 15% { transform: rotate(22deg); } 35% { transform: rotate(-18deg); } 55% { transform: rotate(11deg); } 75% { transform: rotate(-6deg); } }
 #viewLive .people-box:has(.band-ping:not([hidden])):not(.open) .group-row { padding-right: 58px; }

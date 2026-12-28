@@ -18,7 +18,7 @@ function tourList() {
     ['#pingBtn', 'Ping 🔔', 'Tap to get their attention. Hold for an urgent ping (a ring fills round it). Hold 5 seconds, or tap 10 times, for the alarm. ♫ turns it into an instrument.'],
     ['#btnBandPing', 'Ping 🔔', 'Tap to get everyone\u2019s attention.'],
     ['#cdTalk', 'Talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
-    ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Games, Call, Music or Morse.'],
+    ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Walkie, Call, Games, Music or Morse.'],
     ['#btnSound', 'Sound', 'Turn your microphone or the speaker off, set the levels, earpiece or loudspeaker.'],
 //#wifi
     ['#btnAdd', 'Share', 'Bring someone into this call, or send a photo, video or your location.'],
@@ -27,7 +27,7 @@ function tourList() {
 //#both
     ['#btnRelink', 'Relink', relinkText],
     ['#btnBarSettings', 'Settings', 'Your name, the ping sound, vibration and the floating talk button.'],
-    ['#cdEnd', 'The phone key', 'A tap goes back to the call. To hang up, hold it and slide. That is the tour: How to can show it again.']
+    ['#cdEnd', 'The phone key', 'A tap goes back to the call. To hang up, slide it along the red arrow. That is the tour: How to can show it again.']
   ].map(([sel, title, text]) => ({ el: document.querySelector(sel), title, text }))
    .filter(s => s.el && !s.el.hidden && s.el.offsetParent !== null);
 }

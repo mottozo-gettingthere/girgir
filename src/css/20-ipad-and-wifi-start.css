@@ -104,7 +104,6 @@
 /* The smallest phones: a long name takes two lines, so the picture gives way. */
 @media (max-height: 620px) {
   .phone[data-st="talk"] .ph-face, .phone[data-st="out"] .ph-face { --fz: 68px; }
-  .phone .ph-faces[data-n="1"] .ph-bell { width: 48px; height: 48px; right: -34px; bottom: -4px; }
   .phone[data-st="talk"] .ph-faces, .phone[data-st="out"] .ph-faces { margin-bottom: 10px; }
   .phone[data-st="talk"] .ph-name, .phone[data-st="out"] .ph-name { font-size: var(--fs-24, 24px); }
 /*#both*/

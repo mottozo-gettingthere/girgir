@@ -44,7 +44,7 @@ function paintClean() {
   talk.classList.toggle('live', on);
   talk.classList.toggle('free', free);
   /* The key says what a finger does next, so nothing has to explain it. */
-  const muted = free && !on, say = muted ? 'Tap to unmute' : free ? 'Tap to stop' : live ? 'Talking' : 'Hold to talk';
+  const muted = free && !on, say = muted ? 'Tap to unmute' : free ? 'Tap to stop' : live ? 'Talking' : replyTo ? 'Hold to reply' : 'Hold to talk';
   if ($('cdTalkText').textContent !== say) $('cdTalkText').textContent = say;
   talk.classList.toggle('muted', muted);
   cleanInfo();
@@ -58,20 +58,17 @@ function paintClean() {
 const LEFTY_KEY = 'girgir-lefty';
 function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); }
 paintLefty();
-(function bindClean() {
-  if (!$('cleanDeck')) return;
-  const talk = $('cdTalk');
-  /* Talk only talks (owner, 28 December: hold, tap and swipe on one key was
-     confusing, and so was the line under the bar that explained it). The key
-     says what to do next: "Hold to talk"; held, "Talking"; a quick tap keeps
-     the microphone on, and it says "Tap to stop". A muted hands-free call says
-     "Tap to unmute", and holding talks for as long as it is held. */
+/* A talk key (the bar's and the phone screen's). Talk only talks (owner, 28
+   December): held, it talks, whatever the mode; a quick tap keeps the
+   microphone on, or stops it again. A muted hands-free call is unmuted by a tap
+   and talks for as long as the key is held. */
+function talkBind(talk, paint) {
   let holdT = 0, holding = '', t0 = null, talkAt = 0;
   const tapTalk = () => {
     buzz(12);
     if (mode === 'open' && openMuted) talkRelease('pointerup');
     else setMode(mode === 'open' ? 'hold' : 'open');
-    paintClean();
+    paint();
   };
   talk.addEventListener('contextmenu', e => e.preventDefault());
   talk.addEventListener('pointerdown', e => {
@@ -82,13 +79,11 @@ paintLefty();
     talkAt = Date.now();
     holding = '';
     clearTimeout(holdT);
-    if (mode === 'open' && !openMuted) return;
     holdT = setTimeout(() => {
       if (t0 !== me || me.far) return;
-      holding = mode === 'open' ? 'open' : 'hold';
-      if (holding === 'open') talkRelease('pointerup'); else talkDown();
+      holding = talkHeld();
       if (feelKeys()) buzz(22);
-      paintClean();
+      paint();
     }, 180);
   });
   /* A finger that only brushes past, on its way somewhere else, is not a tap:
@@ -104,9 +99,9 @@ paintLefty();
     holding = '';
     talkAt = Date.now();
     if (was) {
-      if (was === 'open') { if (mode === 'open' && !openMuted) talkRelease('pointerup'); } else talkRelease(e.type);
+      talkLetGo(was, e.type);
       if (feelKeys()) buzz([8, 60, 8]);
-      paintClean();
+      paint();
       return;
     }
     if (!q.far && e.type === 'pointerup') tapTalk();
@@ -114,6 +109,20 @@ paintLefty();
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => talk.addEventListener(type, up));
   /* A keyboard or a screen reader: no finger came with it. */
   talk.addEventListener('click', () => { if (Date.now() - talkAt > 700) tapTalk(); });
+}
+/* Talk while something is held; talkLetGo gets back what this answered. */
+function talkHeld() {
+  if (mode === 'open' && openMuted) { talkRelease('pointerup'); return 'open'; }
+  if (mode === 'open') setMode('hold');
+  talkDown();
+  return 'hold';
+}
+function talkLetGo(was, type) {
+  if (was === 'open') { if (mode === 'open' && !openMuted) talkRelease('pointerup'); } else talkRelease(type);
+}
+(function bindClean() {
+  if (!$('cleanDeck')) return;
+  talkBind($('cdTalk'), paintClean);
   pickBind($('cdShare'), 'share');
   pickBind($('cdSet'), 'set');
   /* A swipe up on the bar (not on its keys): every tool. The centre button's
@@ -146,8 +155,9 @@ paintLefty();
    slide, a short one like the phone's own (owner): hold the key (or start
    sliding), everything behind goes out of focus and a pill grows from the key;
    the red phone at its far end hangs up. Let go sooner and it springs back and
-   the call goes on; so does the round X beside it. On the call screen
-   itself, where there is nothing to go back to, a tap opens the same track. */
+   the call goes on; so does the round X beside it. The key shows both ways: a
+   mint phone with an arrow back, a red one with an arrow across. On the call
+   screen itself, where there is nothing to go back to, a tap opens the same track. */
 var endUI = null;   // {el, dir, trav, x0, p, at, t, f, ready, held}
 var endLast = 0;    // when a finger last touched or left either key
 const END_HOLD_MS = 320, END_AT = 0.92, END_W = 264;
@@ -176,13 +186,11 @@ function paintEnd() {
     b.dataset.face = face;
     b.classList.toggle('back', back);
     b.innerHTML = back
-      ? '<span class="ce-in"><svg viewBox="0 0 32 24" aria-hidden="true"><path class="ce-ch" d="M8 6l-6 6 6 6"/><path d="M15 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3-7 0-14-7-14-14 0-2 1-4 3-4z"/></svg><small></small></span>'
-      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg>';
+      ? '<svg viewBox="0 0 40 40" aria-hidden="true"><path class="ce-ch" d="M9 6.5L4.5 11.5 9 16.5"/><path transform="translate(5.2 1) scale(.86)" d="M15 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3-7 0-14-7-14-14 0-2 1-4 3-4z"/>' +
+        '<g class="ce-hang"><path transform="translate(2 15) scale(1.06)" d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/><path class="ce-ch" d="M31 25.5l4.5 5-4.5 5"/></g></svg>'
+      : '<svg viewBox="0 0 40 40" aria-hidden="true"><path transform="translate(1.5 3) scale(1.25)" d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/><path class="ce-ch" d="M32 15l5 5.5-5 5.5"/></svg>';
     b.setAttribute('aria-label', back ? 'Back to the call. To hang up, hold it and slide across' : 'Hang up. Opens a slider to confirm');
   }
-  if (!back) return;
-  const t = typeof phone !== 'undefined' && phone && phone.on && phone.since ? phoneClock(Date.now() - phone.since) : 'Call', s = b.querySelector('small');
-  if (s.textContent !== t) s.textContent = t;
 }
 function endSlideClose() {
   const u = endUI;
@@ -326,9 +334,12 @@ function endSlide(x, held) {
     const dx = e.clientX - q.x, dy = e.clientY - q.y;
     if (Math.hypot(dx, dy) < 14) return;
     off();
-    /* Sliding at once, without the hold, starts it too. Any other way: nothing. */
-    if (Math.abs(dx) > Math.abs(dy) && (dx > 0) !== document.body.classList.contains('lefty')) { q.slid = true; endSlide(q.x, true); endAt(e.clientX); }
-    else q.off = true;
+    /* Each arrow is a way to slide: the red one hangs up (as the hold does),
+       the other, a slight one, goes back to the call (owner, 28 December). */
+    if (Math.abs(dx) <= Math.abs(dy)) { q.off = true; return; }
+    q.slid = true;
+    if ((dx > 0) !== document.body.classList.contains('lefty')) { endSlide(q.x, true); endAt(e.clientX); }
+    else if (endBack()) buzz(10);
   };
   b.addEventListener('pointermove', move);
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, e => {

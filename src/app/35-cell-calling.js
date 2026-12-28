@@ -538,12 +538,13 @@ function phoneEl() {
   const key = (id, ic, label) => '<button class="ph-key" id="' + id + '"><i>' + phIcon(ic) + '</i><span>' + label + '</span></button>';
   w.innerHTML = '<div class="ph-mid"><div class="ph-faces" aria-hidden="true"></div><h2 class="ph-name"></h2>' +
     '<p class="ph-state" role="status"></p><p class="ph-note"></p></div>' +
-    '<button class="ph-ptt" id="phPtt" hidden>Hold to talk</button>' +
-    '<div class="ph-keys">' + key('phMute', 'mute', 'Mute') + key('phSpk', 'spk', 'Speaker') + key('phText', 'text', 'Text') +
-    key('phMode', 'ptt', 'Walkie') + key('phShare', 'share', 'Share') + key('phMore', 'more', 'More') + '</div>' +
+    '<div class="ph-keys">' + key('phMute', 'mute', 'Mute') + key('phSpk', 'spk', 'Speaker') + key('phMore', 'more', 'More') + '</div>' +
     '<div class="ph-main">' + key('phNo', 'end', 'Decline') + key('phYes', 'call', 'Accept') +
-    key('phClose', 'x', 'Close') + key('phLeave', 'text', 'Leave a text') + key('phAgain', 'call', 'Call again') + key('phEnd', 'end', 'End') + '</div>';
+    key('phClose', 'x', 'Close') + key('phLeave', 'text', 'Leave a text') + key('phAgain', 'call', 'Call again') +
+    key('phPing', 'bell', 'Ping') + key('phEnd', 'end', 'End') + key('phPtt', 'ptt', 'Hold to talk') + '</div>';
   document.body.append(w);
+  /* More is the hand of cards that waits behind it (owner's pick, 28 December). */
+  $('phMore').firstChild.innerHTML = ['chat', 'games', 'music'].map(id => '<b style="--c:' + CMODES.find(m => m.id === id).c + '">' + barSvg(id) + '</b>').join('');
   const on = (id, fn) => { $(id).onclick = () => { buzz(10); fn(); }; };
   on('phEnd', () => { if (ringOut) ringOutEnd('cancelled'); hangUp(); if (phone && phone.st === 'out') phoneClose(); });
   on('phNo', () => ringInDone('no'));
@@ -560,14 +561,16 @@ function phoneEl() {
     callRoute(routeLoud() ? 'earpiece' : 'speaker');
     setTimeout(phonePaint, 250);
   });
-  on('phText', () => { const g = phone && ringByKey(phone.key); if (g && g.kind === 'friend') dmOpen(g.key); else { phoneMin(true); setCleanMode('chat', 'picked'); } });
-  on('phMode', () => { setMode(mode === 'open' ? 'hold' : 'open'); phonePaint(); });
-  on('phShare', () => openShare(true));
   on('phMore', () => phoneMin(true));
-  const ptt = $('phPtt');
-  ptt.addEventListener('pointerdown', e => { e.preventDefault(); try { ptt.setPointerCapture(e.pointerId); } catch (x) {} talkDown(); phonePaint(); });
-  ['pointerup', 'pointercancel'].forEach(t => ptt.addEventListener(t, () => { talkRelease(t); phonePaint(); }));
-  ptt.addEventListener('contextmenu', e => e.preventDefault());
+  pingBind($('phPing'), level => {
+    if (!phone) return false;
+    audio();
+    if (anyLinkOpen()) return sendPing(level);
+    if (level || !phone.key) return false;
+    pingFriend(phone.key);
+    return true;
+  });
+  talkBind($('phPtt'), phonePaint);
   return w;
 }
 function phoneSet(st, key, line, note) {
@@ -591,6 +594,8 @@ function phoneClose() {
 function phoneMin(on) {
   if (!phone || (phone.st !== 'talk' && phone.st !== 'out')) return false;
   phone.min = !!on;
+  /* The screen left for the call is there again on More. */
+  walkieMode(!!on && cleanScreen && cleanMode === 'talk');
   if (on && !cleanScreen && !fullCallPref()) setClean(true);
   phonePaint();
   return true;
@@ -598,21 +603,6 @@ function phoneMin(on) {
 function phoneClock(ms) {
   const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), p = n => String(n).padStart(2, '0');
   return (h ? h + ':' + p(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + p(s % 60);
-}
-/* The bell by the face: over the call, or a wake-up while they are away. */
-let phoneBell = null;
-function phoneBellEl() {
-  if (phoneBell) return phoneBell;
-  const b = phoneBell = document.createElement('button');
-  b.type = 'button';
-  b.className = 'ph-bell';
-  b.innerHTML = phIcon('bell');
-  b.onclick = () => {
-    if (!phone) return;
-    audio();
-    if (anyLinkOpen()) { if (sendPing(0)) bellSwing(b); } else if (phone.key) { bellSwing(b); pingFriend(phone.key); }
-  };
-  return b;
 }
 /* Their ping: the face it came from shakes. */
 function phoneNudge(id) {
@@ -654,10 +644,7 @@ function phonePaint() {
       if (who.length > 1) { const s = document.createElement('small'); s.textContent = x.n; f.append(s); }
       faces.append(f);
     });
-    faces.append(phoneBellEl());
   }
-  phoneBell.hidden = p.st !== 'talk' || !(linked || g);
-  phoneBell.setAttribute('aria-label', 'Ping ' + (fr ? name : 'everyone'));
   [...faces.children].forEach((f, i) => f.classList.toggle('speaking', !!(who[i] && who[i].talk)));
   w.style.setProperty('--pc', personColor(p.key || name, g));
   w.dataset.st = p.st;
@@ -682,21 +669,19 @@ function phonePaint() {
   set('.ph-state', line);
   set('.ph-note', note);
   const st = p.st, free = mode === 'open';
-  const vis = { phNo: st === 'in', phYes: st === 'in', phClose: st === 'end', phLeave: st === 'end' && !!g && fr, phAgain: st === 'end' && !!g, phEnd: st === 'talk' || st === 'out' };
+  const vis = { phNo: st === 'in', phYes: st === 'in', phClose: st === 'end', phLeave: st === 'end' && !!g && fr, phAgain: st === 'end' && !!g, phEnd: st === 'talk' || st === 'out', phPing: st === 'talk' && !!(linked || g), phPtt: st === 'talk' };
   Object.keys(vis).forEach(id => { $(id).hidden = !vis[id]; });
   w.querySelector('.ph-keys').hidden = st === 'in' || st === 'end';
-  $('phPtt').hidden = st !== 'talk' || free;
-  $('phPtt').classList.toggle('live', live);
-  $('phPtt').textContent = live ? 'Talking\u2026 let go to listen' : 'Hold to talk';
+  $('phPing').setAttribute('aria-label', 'Ping ' + (fr ? name : 'everyone') + '. Hold for an urgent ping');
   const muted = free && openMuted;
   const press = (id, on, label) => { const b = $(id); b.setAttribute('aria-pressed', String(on)); if (label && b.lastChild.textContent !== label) b.lastChild.textContent = label; };
   press('phMute', muted, muted ? 'Unmute' : 'Mute');
   $('phMute').disabled = !free;
   const chips = [...document.querySelectorAll('#outChips .chip')];
   press('phSpk', chips.length ? routeLoud() : !speakerOff, chips.length > 3 ? 'Sound' : 'Speaker');
-  press('phMode', !free);
-  const un = g && fr ? dmUnread(g.key) : 0;
-  $('phText').dataset.n = un ? (un > 9 ? '9+' : String(un)) : '';
+  /* By the thumb: held, it talks; tapped, hands-free and walkie-talkie swap. */
+  press('phPtt', live && !free, free ? 'Walkie' : live ? 'Talking' : replyTo ? 'Hold to reply' : 'Hold to talk');
+  $('phPtt').classList.toggle('free', free);
   w.hidden = p.min;
   /* The way back from the tools is the call bar's first key. */
   p.on = linked;
