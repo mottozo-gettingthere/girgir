@@ -7286,7 +7286,7 @@ function circleSlots(row) {
   const w = row.clientWidth || (row.parentNode && row.parentNode.clientWidth) || 360;
   /* The bell keeps its own place at the end of the row. */
   const bell = $('btnBandPing');
-  return Math.max(3, Math.floor((w - (bell && !bell.hidden ? 70 : 24) + 8) / 70));
+  return Math.max(3, Math.floor((w - (bell && !bell.hidden ? 78 : 24) + 8) / 70));
 }
 function circlesClose() {
   circlesOpen = false;

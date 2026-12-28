@@ -1051,3 +1051,7 @@ no need for people tiles". The six tabs are gone (`src/app/23-stage.js`,
   group with nobody else in it gets an empty `.pp.seat` "Waiting". The old line and seam over
   the bar (`.cd-info`, `.cd-seam`, `cleanInfo`) are gone; the room left there (28 px) is the
   voice tab's. The group's head count went (the circles show it), the round trip is on Pulse.
+- **Ping is the avatar band's own right end (owner, 28 December: its place and size were
+  "awkward relative to avatar's box"):** `.band-ping` runs edge to edge, 64 px wide, inside the
+  band's corners, its icon level with the faces and "Ping" level with the names. With everyone
+  open it stays in the top right corner. Holding draws its ring inside the key.
