@@ -200,6 +200,7 @@ function callsRow(e) {
   else {
     face.textContent = (g && g.icon) || String(name).trim().charAt(0).toUpperCase() || '?';
     face.style.setProperty('--c', (g && g.color) || RING_COLORS[[...(e.key || name)].reduce((s, c) => s + c.charCodeAt(0), 0) % RING_COLORS.length]);
+    avFriend(face, g);
   }
   const txt = document.createElement('span');
   txt.className = 'cl-txt';

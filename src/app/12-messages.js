@@ -78,6 +78,7 @@ function wireChannel(channel) {
     else if (m.t === 'txt') takeText(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'prof') takeProfile(m, primaryCircleId(m));
+    else if (m.t === 'avwant' || m.t === 'avpic') avMsg(m);
 //#cell
     else if (m.t === 'sig') sigIn('p', !!m.w, peerName || 'the other');
 //#both

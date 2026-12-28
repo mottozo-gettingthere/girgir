@@ -243,6 +243,7 @@ function wireExtra(x) {
     else if (m.t === 'txt') takeText(m, who);
     else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, who);
     else if (m.t === 'prof') takeProfile(m, 'x' + x.id);
+    else if (m.t === 'avwant' || m.t === 'avpic') avMsg(m);
 //#cell
     else if (m.t === 'sig') sigIn('x' + x.id, !!m.w, who);
 //#both

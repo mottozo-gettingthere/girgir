@@ -22,7 +22,8 @@ function myProfile() {
     ft: typeof friendTag === 'function' ? friendTag() : '',
     ph: phoneBusy && prefGet('girgir-show-call', '0') === '1' ? 1 : 0,
     mu: mode === 'open' && openMuted ? 1 : 0,
-    nf: nameFontOf({ me: true })
+    nf: nameFontOf({ me: true }),
+    av: avMine()
   };
 }
 /* ----- Names in their own font, always fitting (owner, 28 December) -----
@@ -61,20 +62,22 @@ function nameFit(text, id, box = NAME_BOX, squeeze = 1) {
   nameCtx.font = face;
   const m = s => nameCtx.measureText(s), wide = s => { const x = m(s); return Math.max(x.width, x.actualBoundingBoxRight + Math.max(0, x.actualBoundingBoxLeft)) / 12; };
   const up = Math.max(m(/[\u0600-\u08ff]/.test(text) ? '\u0644' : 'H').actualBoundingBoxAscent, m(text).actualBoundingBoxAscent) / 12 || 0.7;
-  const low = f.min / up * squeeze, all = wide(text), size = Math.min(f.cap / up, 8.5 / (m(text).actualBoundingBoxDescent / 12 || 0.01), box / (all || 1));
+  /* A deep tail makes a name smaller, but only its width can cut it short. */
+  const low = Math.max(f.min / up, /[\u0600-\u08ff]/.test(text) ? 13 : 0) * squeeze, all = wide(text), deep = Math.max(low, 8.5 / (m(text).actualBoundingBoxDescent / 12 || 0.01)), size = Math.min(Math.max(f.cap / up, low), deep, box / (all || 1));
   const one = g.length > 2 ? all / g.length : wide('Mariana') / 7;
-  const fit = { text, size: Math.max(low, size), cut: size < low - 0.05, most: Math.min(12, Math.floor(box / (one * low))) };
+  const fit = { text, up, size: Math.max(low, size), cut: size < low - 0.05, most: Math.min(12, Math.floor(box / (one * low))) };
   if (fit.cut) {
     let n = g.length - 1;
     while (n > 1 && wide(g.slice(0, n).join('').trim() + '\u{2026}') * low > box) n--;
     fit.text = g.slice(0, n).join('').trim() + '\u{2026}';
   }
-  /* A font not on screen yet: measured again once it is loaded. */
-  if (id !== 'clean' && document.fonts && !document.fonts.check(face, text)) {
-    const k = id + /[\u0600-\u08ff]/.test(text);
+  /* A font's first reading can be of the font it replaces, even when the browser calls it
+     ready: always measured again once it is loaded. */
+  const ar = /[\u0600-\u08ff]/.test(text), k = id + ar;
+  if ((id !== 'clean' || ar) && document.fonts && nameLoads[k] !== 2) {
     if (!nameLoads[k]) {
       nameLoads[k] = 1;
-      document.fonts.load(face, text).then(() => { nameFits = {}; renderGroup(); namePaint(); }).catch(() => {});
+      document.fonts.load(face, text).then(() => { nameLoads[k] = 2; nameFits = {}; renderGroup(); namePaint(); }).catch(() => {});
     }
     return fit;
   }
@@ -87,6 +90,9 @@ function nameInto(el, text, id, box, squeeze) {
   b.textContent = fit.text;
   b.style.fontFamily = nameFace(nameFontInfo(id));
   b.style.fontSize = fit.size.toFixed(2) + 'px';
+  /* Tall Arabic names sit lower, clear of the avatar. */
+  const over = squeeze ? 0 : fit.up * fit.size - 10.8;
+  if (over > 0) { b.style.position = 'relative'; b.style.top = over.toFixed(1) + 'px'; }
   el.textContent = '';
   el.append(b);
   return fit;
@@ -96,7 +102,7 @@ function namePaint() {
   const box = $('nameFonts');
   if (!box || $('profileSheet').hidden) return;
   const name = myName || 'You', id = nameFontOf({ me: true }), n = graphemes(name).length;
-  $('nameSeeFace').textContent = initialOf(name, 'Y');
+  avPicker();
   const fit = nameInto($('nameSee'), name, id), say = $('nameSay');
   say.classList.toggle('cut', fit.cut);
   say.textContent = fit.cut ? 'Cut short: about ' + fit.most + ' letters fit' : n > 1 && myName ? '\u2713 Fits' + (fit.most > n ? ', room for about ' + fit.most : '') : 'About ' + fit.most + ' letters fit';
@@ -186,8 +192,10 @@ function takeProfile(m, id) {
     ft: /^[a-z0-9]{12}$/.test(String(m.ft || '')) ? String(m.ft) : '',
     ph: m.ph === 1 ? 1 : 0,
     mu: m.mu === 1 ? 1 : 0,
-    nf: nameFontInfo(m.nf).id
+    nf: nameFontInfo(m.nf).id,
+    av: avClean(m.av)
   };
+  avKeep(id, profiles[id].av);
   const who = (circlePeople() || []).find(p => p.id === id), kept = nameFontsKept();
   if (who && who.member && (kept[who.member] || 'clean') !== profiles[id].nf) {
     kept[who.member] = profiles[id].nf;
@@ -234,7 +242,8 @@ function circleBadges(d, p) {
   /* Sound trouble shows plainly, so a silent person is easy to explain:
      their microphone off or not opening, or their speaker off. */
   const warn = [];
-  if (prof.mic === 'off') warn.push(['\u{1F399}\uFE0F', 'Microphone off']);
+  d.classList.toggle('shh', !!prof.mu || prof.mic === 'off');
+  if (prof.mic === 'off' || prof.mu) warn.push(['\u{1F399}\uFE0F', 'Microphone off']);
   if (prof.mic === 'err') warn.push(['\u26A0\uFE0F', 'Microphone not opening']);
   if (prof.spk === 'off') warn.push(['\u{1F507}', 'Speaker off']);
   if (warn.length) {
@@ -368,7 +377,9 @@ function personShow(id) {
   const body = $('personBody');
   body.innerHTML = '';
   const top = mk('div', 'pc-top');
-  const face = mk('span', 'pc-face', (d.querySelector('.pp-face') || {}).textContent || '?');
+  const face = mk('span', 'pc-face');
+  const avp = (circlePeople() || []).find(p => p.id === id) || { id, name: d.dataset.name };
+  avInto(face, avOf(avp), avp.name || '', nameFontOf(avp));
   face.style.setProperty('--c', d.style.getPropertyValue('--c') || '#4fb6a3');
   if (prof.mood) face.append(mk('i', 'pc-mood', prof.mood));
   const talking = d.classList.contains('talking'), away = d.classList.contains('away');

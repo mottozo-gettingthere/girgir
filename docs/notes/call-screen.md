@@ -1066,3 +1066,20 @@ no need for people tiles". The six tabs are gone (`src/app/23-stage.js`,
   not 100: Apple's system font spaces small letters wider. "(me)" is gone (yours is first).
   Badges (`.pp-fx`, `.pp-warn`) end on the circle's edge, never on the name. A long name takes
   the bars' place in the talking pill (`.nobars`).
+
+## Avatars people make (owner, 28 December: "all six styles")
+
+`src/app/25b-avatars.js`, `src/css/25-avatars.css`. Your circle → Avatar: Face, Radio, Emoji,
+Letter, Morse, Photo (`AV_KINDS`), a colour, and eyes / wear / shape / pattern. Everybody
+starts with a plain face in their old colour.
+- One SVG holds four looks: `.q` quiet, `.t` talking, `.m` muted, `.z` not here; `.qtm` = all
+  but away. The circle's classes pick one (`talking`, `shh`, `away`), `--lv` moves it. With no
+  level (new voice engine, call window) they move by themselves.
+- The choice is `av` in `prof` (`avClean` checks it), kept per member in `girgir-avs`, so
+  contacts, the call window, the call history and a person's card show it out of a call
+  (`avFriend`). A picture chosen for a friend on this phone (`g.icon`) wins.
+- A photo is cut to 144 px, a JPEG under 15 KB (`girgir-av-pic`). It is not in `prof`, only
+  its hash: a phone without it asks (`avwant`), the owner sends it once to all (`avpic`,
+  checked against the hash). The last 30 are kept (`girgir-av-pics`).
+- Text in an avatar is always set with `textContent`, never put in the SVG string.
+- Muted people are no longer greyed out: 55 % avatar, stitched mouth and the microphone badge.

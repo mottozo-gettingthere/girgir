@@ -595,9 +595,12 @@
     </div>
     <span class="snd-label">Name</span>
     <div class="nf-top">
-      <div class="nf-see" aria-hidden="true"><span><b class="nf-face" id="nameSeeFace"></b><span class="nf-name" id="nameSee"></span></span></div>
+      <div class="nf-see" aria-hidden="true"><span class="av-on"><b class="nf-face" id="nameSeeFace"></b><span class="nf-name" id="nameSee"></span></span></div>
       <div><input class="status-in" id="nameMine" maxlength="64" dir="auto" placeholder="Your name" autocomplete="off" enterkeyhint="done" aria-label="Your name"><p class="nf-say" id="nameSay" role="status"></p></div>
     </div>
+    <div class="nf-tabs" role="tablist"><button type="button" role="tab" data-t="av" aria-selected="true">Avatar</button><button type="button" role="tab" data-t="font" aria-selected="false">Name font</button></div>
+    <div id="avPanel"></div>
+    <input type="file" id="avPick" accept="image/*" hidden>
     <div class="nf-fonts" id="nameFonts" role="radiogroup" aria-label="Font of your name"></div>
     <span class="snd-label">Mood</span>
     <div class="chips mood-chips" id="moodChips" role="radiogroup" aria-label="Mood"></div>

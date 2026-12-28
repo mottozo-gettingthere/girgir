@@ -638,9 +638,10 @@ function phonePaint() {
   if (p.st === 'talk' && linked) p.was = true;
   /* Faces: the person, or everyone linked in a group. */
   const xs = joinedExtras();
-  const who = fr || !xs.length ? [{ n: name, i: (g && g.icon) || '', c: personColor(p.key || name, g), talk: linked && !!(remoteLive || remoteTalkers().any) }]
-    : xs.slice(0, 6).map(x => ({ n: x.name || 'Friend', i: '', c: personColor(x.member || x.name || 'x'), talk: !!x.live }));
-  const faces = w.querySelector('.ph-faces'), sig = JSON.stringify(who.map(x => [x.n, x.i, x.c]));
+  const who = fr || !xs.length ? [{ n: name, i: (g && g.icon) || '', c: personColor(p.key || name, g), talk: linked && !!(remoteLive || remoteTalkers().any), m: g && fr && !g.icon ? houseOthers(g)[0] : '' }]
+    : xs.slice(0, 6).map(x => ({ n: x.name || 'Friend', i: '', c: personColor(x.member || x.name || 'x'), talk: !!x.live, m: x.member || '' }));
+  who.forEach(x => { x.v = avOfMember(x.m); if (x.v && x.v.k === 'photo') x.p = avPic(x.v.h).length; });
+  const faces = w.querySelector('.ph-faces'), sig = JSON.stringify(who.map(x => [x.n, x.i, x.c, x.m, x.v, x.p, nameFontsKept()[x.m]]));
   if (p.sig !== sig) {
     p.sig = sig;
     faces.innerHTML = '';
@@ -650,13 +651,13 @@ function phonePaint() {
       f.className = 'ph-face';
       f.style.setProperty('--c', x.c);
       const b = document.createElement('b');
-      b.textContent = x.i || personInitial(x.n);
+      if (x.v) avMember(b, x.m, x.v, x.n, true); else b.textContent = x.i || personInitial(x.n);
       f.append(b);
       if (who.length > 1) { const s = document.createElement('small'); s.textContent = x.n; f.append(s); }
       faces.append(f);
     });
   }
-  [...faces.children].forEach((f, i) => f.classList.toggle('speaking', !!(who[i] && who[i].talk)));
+  [...faces.children].forEach((f, i) => { const on = !!(who[i] && who[i].talk); f.classList.toggle('speaking', on); f.classList.toggle('talking', on); });
   w.style.setProperty('--pc', personColor(p.key || name, g));
   w.dataset.st = p.st;
   w.setAttribute('aria-label', name);

@@ -10,7 +10,7 @@
    A phone that is a member of one hub can be a hub for others; the links
    form a tree, so nothing loops. */
 const GROUP_MAX = 5;
-const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'gset', 'ghi', 'gro', 'gpick', 'gtile', 'gpz', 'gover', 'tg', 'loc', 'txt', 'trep', 'fstart', 'fchunk', 'fend', 'prof', 'fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react', 'sos', 'sosre']);
+const RELAY_TYPES = new Set(['mword', 'mbreak', 'mclear', 'ping', 'note', 'noteoff', 'nbend', 'gbuzz', 'gbz', 'gbzwin', 'gq', 'gans', 'gres', 'gend', 'gset', 'ghi', 'gro', 'gpick', 'gtile', 'gpz', 'gover', 'tg', 'loc', 'txt', 'trep', 'fstart', 'fchunk', 'fend', 'prof', 'avwant', 'avpic', 'fx', 'loop', 'snd', 'sndwant', 'padhit', 'sndkept', 'react', 'sos', 'sosre']);
 
 function cleanList(v) {
   return clipText(cleanText(v), 40, 160).trim();
@@ -330,7 +330,7 @@ function renderGroup() {
     ring.className = 'pp-ring';
     const face = document.createElement('span');
     face.className = 'pp-face';
-    face.textContent = initialOf(p.name, p.me ? 'Y' : list.length === 2 ? 'T' : String(i + 1));
+    avPaint(d, face, p, initialOf(p.name, p.me ? 'Y' : list.length === 2 ? 'T' : String(i + 1)));
     const name = document.createElement('span');
     name.className = 'pp-name';
     /* In its own font and direction, sized to fit; yours is always the first circle. */

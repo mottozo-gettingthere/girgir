@@ -5485,3 +5485,73 @@ body:has(.sos-sheet:not([hidden])) #sosBar { visibility: hidden; }
 .nf-pick small { font: 500 var(--fs-12)/1.2 var(--sans); color: var(--muted); }
 .nf-pick[aria-checked="true"] { border-color: var(--mint); background: color-mix(in srgb, var(--mint) 14%, var(--panel-2)); }
 .nf-pick.cut small { color: var(--amber); }
+/* Avatars people make (25b-avatars.js). One drawing holds its four looks; the classes of the
+   circle round it (talking, shh, away) show one. */
+.av { display: block; width: 100%; height: 100%; overflow: visible; }
+.av .bd { fill: var(--c); } .av .ln { fill: none; stroke: var(--c); stroke-linecap: round; }
+.av text { fill: #0a1113; } .av .z text, .av text.bd { fill: var(--c); }
+.av .t, .av .m, .av .z { display: none; }
+.talking > * > .av .t, .shh:not(.talking) > * > .av .m, .away:not(.talking) > * > .av .z { display: inline; }
+.talking > * > .av .q, .shh > * > .av .q, .away:not(.talking) > * > .av :is(.q, .m, .qtm) { display: none; }
+#viewLive .av-on .pp-face, .ph-face b.av-face, .pl .pl-face.av-face, .pl-face.xl.av-face, .cl-row .cl-face.av-face, .pc-face.pc-face { background: none; }
+.pc-face.pc-face { box-shadow: none; }
+.ph-face.speaking b:is([data-av="radio"], [data-av="morse"]) { box-shadow: none; }
+#viewLive .av-on .pp-face { opacity: 1; }
+#viewLive .av-on.talking:is([data-av="radio"], [data-av="morse"]) :is(.pp-ring) { display: none; }
+#viewLive .av-on.talking:is([data-av="radio"], [data-av="morse"]) .pp-face { box-shadow: none; }
+.pp.hf-muted { opacity: 1; filter: none; }
+#viewLive .pp.shh:not(.talking) .pp-face .av, #viewLive .pp.away:not(.wait) .pp-face .av { opacity: .55; }
+#viewLive .pp.away:not(.wait) { opacity: .8; }
+/* Away: only the outline is left. */
+#viewLive .av-on.away:not(.talking) .pp-face { border: 2px dashed var(--c); box-sizing: border-box; }
+#viewLive .av-on.away:not(.talking)[data-av="radio"] .pp-face { border-color: transparent; }
+#viewLive .av-on.away:not(.talking) .pp-face .av-pic, #viewLive .av-on.away:not(.talking) .pp-face .av-em { opacity: .35; filter: grayscale(1); }
+#viewLive .people-box:has(.chan-tab[data-is="wait"]) .pp.wait .pp-face { border-color: currentColor; }
+#viewLive .people-box:has(.chan-tab[data-is="wait"]) .pp.wait .av { display: none; }
+/* The voice moves them. */
+.av-jaw { transform-origin: 24px 30px; transform: scaleY(min(1.15, calc(.3 + var(--lv, 0) * 2.6))); transition: transform .08s linear; }
+.av-pop { transform-origin: 24px 24px; transition: transform .1s ease-out; }
+.talking > * > .av .av-pop { transform: scale(min(1.3, calc(1.06 + var(--lv, 0) * .55))) rotate(calc(var(--lv, 0) * -16deg)); }
+.talking > * > .av .av-pic { transform: scale(min(1.2, calc(1 + var(--lv, 0) * .35))); }
+.av-lcd { fill: #10211f; } .av text.av-ch { fill: #8ff5e2; }
+.talking > * > .av .av-lcd { fill: #ffe28a; } .talking > * > .av text.av-ch { fill: #0a1113; }
+.shh:not(.talking) > * > .av .av-lcd { fill: #3a1512; }
+.av-wave { opacity: min(1, calc(.35 + var(--lv, 0) * 2.4)); }
+.av-code { fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: round; transform-origin: 24px 24px; }
+.talking > * > .av .av-code { stroke: var(--amber); stroke-width: 4; transform: scale(calc(1.08 + min(.1, var(--lv, 0) * .2))); filter: drop-shadow(0 0 3px var(--amber)); }
+.talking > * > .av .av-code path { animation: av-key 1.4s linear infinite; animation-delay: calc(var(--i) * .1s - 1.4s); }
+@keyframes av-key { 0%, 45% { opacity: 1; } 60%, 90% { opacity: .35; } }
+.av-zz { animation: av-zz 2.6s ease-in-out infinite; }
+@keyframes av-zz { 0%, 100% { transform: none; opacity: .5; } 50% { transform: translate(2px, -3px); opacity: 1; } }
+/* No level to follow (the new voice engine, the call window): they move by themselves. */
+:is(.roll .pp, .ph-face).talking > * > .av .av-jaw { animation: av-jaw .42s ease-in-out infinite alternate; }
+:is(.roll .pp, .ph-face).talking > * > .av .av-pop { animation: av-pop .5s ease-in-out infinite alternate; }
+@keyframes av-jaw { from { transform: scaleY(.35); } 60% { transform: scaleY(1); } to { transform: scaleY(.6); } }
+@keyframes av-pop { from { transform: scale(1.02); } to { transform: scale(1.14) rotate(-5deg); } }
+:is(.ph-face, .roll .pp).talking > * > .av .av-wave { opacity: 1; animation: av-key .9s linear infinite; }
+body.saver .av * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .av * { animation: none !important; } .av-jaw, .talking > * > .av .av-pop { transform: none; } }
+.pc-face .av { width: 100%; height: 100%; }
+
+/* The picker. */
+.nf-see .nf-face { background: none; }
+.nf-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 14px; padding: 4px; border-radius: 14px; background: var(--deep); }
+.nf-tabs button { height: 42px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: 600 var(--fs-15)/1 var(--sans); cursor: pointer; }
+.nf-tabs button[aria-selected="true"] { background: var(--panel-2); color: var(--fg); }
+#avPanel button:not(.btn) { padding: 0; border: 1.5px solid var(--line); background: var(--panel-2); color: var(--fg); cursor: pointer; }
+#avPanel button[aria-checked="true"]:not(.btn) { border-color: var(--mint); background: color-mix(in srgb, var(--mint) 14%, var(--panel-2)); }
+.av-row { margin-top: 12px; }
+.av-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.av-kinds button { height: 88px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; }
+.av-kinds small { font: 500 var(--fs-13)/1 var(--sans); }
+.av-mini { width: 44px; height: 44px; display: block; flex: none; }
+.av-add { display: grid; place-items: center; border-radius: 50%; border: 2px dashed var(--muted); font-size: 20px; }
+.av-cols { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; justify-items: center; }
+#avPanel .av-cols button { width: 100%; max-width: 38px; aspect-ratio: 1; border-radius: 50%; border: 3px solid transparent; background-clip: padding-box !important; }
+#avPanel .av-cols button[aria-checked="true"] { border-color: var(--fg); }
+.av-opts { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.av-opts button { flex: none; width: 62px; height: 64px; border-radius: 14px; display: grid; place-items: center; }
+.av-opts .av-mini { width: 40px; height: 40px; margin-top: 3px; }
+.av-emos { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.av-emos button { height: 46px; border-radius: 12px; font-size: 24px; }
+.av-any { margin-top: 8px; } .av-new { width: 100%; margin-top: 12px; }

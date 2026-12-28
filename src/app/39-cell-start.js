@@ -253,7 +253,9 @@ function peopleRender() {
     txt.append(mk('b', null, d.name), mk('small', m.n ? 'new' : '', sub));
     if (m.last) end.append(mk('time', null, callWhen(m.last.at)));
     if (m.n) end.append(mk('i', null, m.n > 9 ? '9+' : String(m.n)));
-    b.append(mk('span', 'pl-face', d.icon || personInitial(d.name)), txt, end);
+    const face = mk('span', 'pl-face', d.icon || personInitial(d.name));
+    avFriend(face, ringByKey(d.key));
+    b.append(face, txt, end);
     b.setAttribute('aria-label', d.name + '. ' + (m.n ? m.n + ' new. ' : '') + sub);
     b.onclick = () => { if (m.wait) personCard(d.key); else dmOpen(d.key); };
     list.append(b);
@@ -263,6 +265,7 @@ function peopleRender() {
     el.style.setProperty('--pc', d.c);
     const who = mk('button', 'pl-who');
     const face = mk('span', 'pl-face', d.icon || personInitial(d.name));
+    avFriend(face, ringByKey(d.key));
     if (d.l.n) face.append(mk('i', 'pl-n', d.l.n > 9 ? '9+' : String(d.l.n)));
     const txt = mk('span', 'pl-txt');
     txt.append(mk('b', null, d.name), mk('small', d.l.c, d.l.t));
@@ -364,7 +367,9 @@ function personCard(key) {
   const x = mk('button', 'icon-btn pl-x', '\u00d7');
   x.setAttribute('aria-label', 'Close');
   x.onclick = () => { w.hidden = true; };
-  card.append(x, mk('span', 'pl-face xl', g.icon || personInitial(name)), mk('h2', 'pl-name', name), mk('p', 'pl-sub ' + l.c, l.t));
+  const face = mk('span', 'pl-face xl', g.icon || personInitial(name));
+  avFriend(face, g);
+  card.append(x, face, mk('h2', 'pl-name', name), mk('p', 'pl-sub ' + l.c, l.t));
   const row = mk('div', 'pl-acts');
   const act = (ic, label, cls, fn) => {
     const b = mk('button', 'ph-key ' + cls);
