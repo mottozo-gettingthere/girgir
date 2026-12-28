@@ -225,3 +225,22 @@ Create / Join channel. Name clash learnt: `localOnly(sdp)` already exists.
   (`host(…, secret)` → `startPair('O', secret)`), the other joins it
   (`joinWith`), or reopens the old link. Tested with two phones and a local
   Worker: inviter first, guest first (6 s later) and the old link all link.
+
+## An iPhone that goes to another app in a call (owner, 28 December: "wife's phone suffers from app's call when she uses multitasking")
+
+iOS stops a Home Screen web app a moment after it leaves the screen: sound,
+microphone and link (WebKit's own bug reports; no web page can prevent it, only
+an app from the App Store / TestFlight could). What GirGir does about it:
+- Leaving says `away` with `z: 1` (`sleepsAway`); `house.gone[member]` = 2 keeps
+  it after the link is given up. The phone screen says "Bob is in another app",
+  and "On hold" instead of "Reconnecting" once the link is gone. Their circle
+  dims (`x.away`; friend and group calls ignored `away` before).
+- Coming back starts everything at once (`soundBack`): the others' sound
+  (nothing ever restarted a stopped one before), the engine, the microphone,
+  and the room (`houseProbe`, which now also asks for a new way when the room
+  answers but a link does not).
+- `nolink`: a phone still holding a link the other gave up is told so, or
+  offered a new one; before, it sat in silence until its own timers ran out.
+  Two phones in Chrome: talking again 1.8 s after coming back.
+- A ping to someone who sleeps like this also goes as a notification
+  (`pingAsleep`), which brings them back with a tap.

@@ -447,7 +447,7 @@
         <div class="st-chat" id="stageChat"></div>
         <form class="st-say" id="chatForm" autocomplete="off"><input type="text" id="chatIn" maxlength="500" dir="auto" placeholder="Write to everyone" aria-label="Write a message to everyone"><button type="submit" class="st-send" aria-label="Send">&#10148;</button></form>
       </div>
-      <div class="st-pane" data-pane="clips"><div class="st-clips" id="stageClips"></div></div>
+      <div class="st-pane" data-pane="clips"><div class="st-clips" id="stageClips"></div><button class="wt-ping" id="wtPing" type="button" aria-label="Ping everyone. Hold for urgent, keep holding for the alarm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/></svg><span>Ping</span></button></div>
       <div class="st-pane" data-pane="games"><div class="gm" id="gameBox"></div></div>
       <div class="st-pane" data-pane="fx" hidden><div class="fx-pane" id="fxPane"></div></div>
       <div class="st-pane" data-pane="interp" hidden><div class="interp-pane">
@@ -484,6 +484,7 @@
         <button class="cb2 end" id="cdEnd" aria-label="End the call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg></button>
         <button class="cb2" id="cdShare" aria-label="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
         <div class="cd-navwrap">
+          <span class="cd-peek" aria-hidden="true"><i></i><i></i><i></i></span>
           <button class="cd-nav" id="cdNav" aria-label="Opens Text, Games, Call, Music and Morse" aria-haspopup="listbox" aria-expanded="false"><span class="cd-face"><span class="cd-ic"></span><span class="cd-navlbl">Call</span></span></button>
         </div>
         <button class="cb2" id="cdSet" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>

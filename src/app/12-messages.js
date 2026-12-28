@@ -123,7 +123,7 @@ function wireChannel(channel) {
     else if (m.t === 'mword' || m.t === 'mbreak' || m.t === 'mclear') {
       showShared(m, cleanList(m.from) || peerName || 'They');
     }
-    else if (m.t === 'away' || m.t === 'back') { peerAway = m.t === 'away'; updateStatus(); }
+    else if (m.t === 'away' || m.t === 'back') { peerAway = m.t === 'away'; peerSleeps = peerAway && !!m.z; updateStatus(); }
     else if (m.t === 'hb') { sendCtl({ t: 'hbr', ts: m.ts }); }
     else if (m.t === 'hbr') { rtt = Math.round(performance.now() - m.ts); }
     else if (m.t === 'stat' && m.batt) {
@@ -150,7 +150,7 @@ const PEER_GONE_MS = 12000;
    usual twelve seconds. A phone that says it is going into another app
    ("away") is shown as such meanwhile. */
 const AWAY_GRACE_MS = 120000;
-let peerAway = false;
+let peerAway = false, peerSleeps = false;
 function stillThere(p, heard) {
   return !!(p && p.connectionState === 'connected' && Date.now() - heard < AWAY_GRACE_MS);
 }
@@ -895,6 +895,9 @@ function sendPing(level) {
   lastPingAt = now;
   if (!anyLinkOpen()) { toast('Not linked'); return false; }
   sendAll({ t: 'ping', level: level, urgent: level >= 1, id: ++pingSeq });
+//#cell
+  pingAsleep();
+//#both
   playSent();
   buzz(level >= 2 ? [0, 90, 60, 90, 60, 90, 60, 300] : level === 1 ? [0, 60, 50, 60] : 25);
   ui.ping.classList.add('sent');
@@ -954,5 +957,18 @@ function pingOne(id) {
   buzz(25);
   nudgeCircle(id);
 }
-if ($('btnBandPing')) $('btnBandPing').onclick = e => { audio(); if (sendPing(0)) bellSwing(e.currentTarget); };
+if ($('btnBandPing')) pingBind($('btnBandPing'), level => { audio(); return sendPing(level); });
+/* Walkie's own: wide, by the thumb, and it says what it just did. */
+if ($('wtPing')) {
+  let t = 0;
+  pingBind($('wtPing'), level => {
+    audio();
+    if (!sendPing(level)) return false;
+    const s = $('wtPing').lastElementChild;
+    s.textContent = ['Pinged', 'Urgent ping sent', 'Alarm sent'][level];
+    clearTimeout(t);
+    t = setTimeout(() => { s.textContent = 'Ping'; }, level ? 2200 : 1200);
+    return true;
+  });
+}
 

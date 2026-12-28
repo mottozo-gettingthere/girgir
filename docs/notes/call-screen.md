@@ -916,3 +916,13 @@ Call, Text, Games, Music, Morse, effects, and with a keyboard open.
     comes in by itself may switch the microphone on.
   - The list is cleared when the call ends.
   - The picker has six cards: `step` shares the width so no name is covered at 320.
+
+## Ping in Walkie, and the cards behind the middle key (owner, 28 December)
+
+- Walkie has its own wide Ping under the messages (`#wtPing`, `pingBind`): tap,
+  held for urgent, on to the alarm while it fills; it says what it sent. The
+  band's bell hides there (its place stays, so the circles do not move), and
+  elsewhere that bell now has the same three strengths.
+- Three of the other screens' cards look out from behind the middle key
+  (`.cd-peek`, colours set in `paintMode`): the sign that it opens a menu. They
+  are not part of the bar's size and take no touches; they go in when it opens.

@@ -28,6 +28,10 @@ function paintMode() {
   const face = tools ? 'tools' : fx ? 'fx' : m.id;
   bar.style.setProperty('--mc', fx ? 'var(--orange)' : m.c);
   bar.dataset.look = barReel() ? 'reel' : 'cards';
+  /* Three of the other screens' cards look out from behind the key: there is
+     more in there. They are the ones that fan out when it opens. */
+  const at = BAR_CENTRE.indexOf(m.id), n = BAR_CENTRE.length;
+  document.querySelectorAll('.cd-peek i').forEach((c, i) => c.style.setProperty('--c', CMODES.find(x => x.id === BAR_CENTRE[(at + [n - 1, 1, 2][i]) % n]).c));
   if (lbl) lbl.textContent = tools ? 'Tools' : fx ? 'Effects' : m.name;
   if (ic && ic.dataset.id !== face) {
     ic.innerHTML = barSvg(face);

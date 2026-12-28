@@ -119,7 +119,7 @@ function circlePeople() {
   if (joinedExtras().length) {
     const list = [{ id: 'h', name: myName, me: true }];
     if (primaryUp()) list.push({ id: 'p', name: peerName });
-    joinedExtras().forEach(x => list.push({ id: 'x' + x.id, name: x.name, x }));
+    joinedExtras().forEach(x => list.push({ id: 'x' + x.id, name: x.name, x, away: !!x.away }));
     return list;
   }
   if (roster && roster.people.length >= 3) {

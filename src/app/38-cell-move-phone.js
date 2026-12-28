@@ -638,7 +638,7 @@ function houseCircles() {
   houseOthers(h).forEach(id => {
     const x = houseExtra(id);
     const name = (x && x.name) || (h.members[id] && h.members[id].name) || '';
-    if (x && x.joined) list.push({ id: 'x' + x.id, name, x, member: id });
+    if (x && x.joined) list.push({ id: 'x' + x.id, name, x, member: id, away: !!x.away });
     else list.push({ id: 'm' + id, name, away: true, member: id });
   });
   return list;

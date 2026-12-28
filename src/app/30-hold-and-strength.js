@@ -642,10 +642,42 @@ ui.togRoger.onclick = () => {
 
 /* Safety releases. */
 window.addEventListener('blur', releaseHold);
+/* ----- back in a call after another app (28 December, an iPhone) -----
+   iOS stops a Home Screen app a moment after it leaves the screen: its sound,
+   its microphone and its link. Nothing a web page does can prevent that, so
+   the others are told (z), and on coming back everything is started again at
+   once instead of waiting for each part to be found broken: the others'
+   sound, the engine, the microphone (micPolicy, on this same event) and the
+   way to the room, whose socket often looks open and is dead. */
+let awayFrom = 0;
+function sleepsAway() { return looksLikeIOS() && !window.GIRGIR_NATIVE; }
+function voiceEls() { return [ui.remoteAudio].concat(extras.map(x => x.el)).filter(e => e && e.srcObject); }
+function voicesPlay(again) {
+  voiceEls().forEach(e => {
+    if (again) { const s = e.srcObject; e.srcObject = null; e.srcObject = s; }
+    else if (!e.paused) return;
+    e.play().catch(() => {
+      /* The phone wants a finger first: the next touch does it. */
+      window.addEventListener('pointerdown', () => { audio(); voicesPlay(); }, { once: true, capture: true });
+    });
+  });
+}
+function soundBack(gone) {
+  if (!channelUp) return;
+  const long = gone > 3000;
+  audio();
+  voicesPlay(long && looksLikeIOS());
+//#cell
+  if (long && house) houseProbe();
+//#both
+  [700, 2500].forEach(ms => setTimeout(() => { if (channelUp && !document.hidden) { audio(); voicesPlay(); micPolicy(); } }, ms));
+  if (long) glog('screen', 'back after ' + Math.round(gone / 1000) + ' s: sound ' + voiceEls().map(e => (e.paused ? 'was stopped' : 'playing')).join(', ') + ', microphone ' + (micRawTrack ? micRawTrack.readyState + (micRawTrack.muted ? ' paused' : '') : 'closed'));
+}
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     releaseHold();
-    if (channelUp) sendAll({ t: 'away' });
+    awayFrom = Date.now();
+    if (channelUp) sendAll({ t: 'away', z: sleepsAway() ? 1 : 0 });
     /* Without "stay linked", switching to another app frees the microphone
        for it straight away - unless this phone is live in Open mode, which
        is meant to carry on from a pocket. */
@@ -654,6 +686,7 @@ document.addEventListener('visibilitychange', () => {
     requestWakeLock();
     if (channelUp) {
       sendAll({ t: 'back' });
+      soundBack(awayFrom ? Date.now() - awayFrom : 0);
       /* Back on screen: the rule makes it Ready again (micPolicy). */
     }
   }

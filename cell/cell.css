@@ -4667,3 +4667,32 @@ body.typing.bar-t #viewLive.clean.view.live:not([hidden]) { padding-inline: calc
 .wt-none svg { width: 56px; height: 56px; stroke-width: 1.4; }
 .wt-none p { margin: 0; font: var(--fs-16)/1.4 var(--sans); }
 @media (max-width: 340px) { .wt-act span { font-size: var(--fs-13); } .wt-act svg { display: none; } }
+
+/* Walkie's Ping, under the messages: a tap, held for urgent, on to the alarm. */
+.wt-ping { display: none; }
+#viewLive.clean .wt-ping {
+  --ring: var(--mint); position: relative; flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; overflow: hidden; isolation: isolate;
+  width: 100%; height: 54px; margin-top: 8px; padding: 0; border: 0; border-radius: 20px; cursor: pointer; touch-action: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  color: var(--ring); background: color-mix(in srgb, var(--ring) 15%, var(--panel)); font: 650 var(--fs-16)/1 var(--sans); transition: background .2s, color .2s;
+}
+.wt-ping svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform-origin: 50% 12%; }
+.wt-ping::before { content: ''; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--ring) 42%, transparent); transform: scaleX(0); transform-origin: 0 50%; }
+.wt-ping.holding::before { animation: wtFill 5s linear forwards; }
+#viewLive.clean .wt-ping.urgent { --ring: var(--amber); }
+@keyframes wtFill { to { transform: none; } }
+@media (max-height: 640px) { #viewLive.clean .wt-ping { height: 46px; margin-top: 6px; } }
+/* One bell at a time; its place in the band stays, so the circles do not move. */
+#viewLive.clean[data-cmode="talk"] .band-ping { visibility: hidden; }
+
+/* The middle key opens a hand of cards: three of them look out behind it. */
+.cd-navwrap { position: relative; isolation: isolate; }
+.cd-peek { position: absolute; left: 50%; top: 0; z-index: -1; pointer-events: none; transition: transform .22s cubic-bezier(.3, 1.45, .5, 1), opacity .16s; }
+.cd-peek i { position: absolute; left: -13px; top: -15px; width: 26px; height: 44px; border-radius: 7px; background: var(--c); box-shadow: 0 0 0 2px var(--bg); transform-origin: 50% 100%; }
+.cd-peek i:nth-child(1) { transform: rotate(-34deg); }
+.cd-peek i:nth-child(2) { transform: rotate(34deg); }
+.cd-navwrap:has(.cd-nav:active) .cd-peek { transform: translateY(-7px); }
+.cd-navwrap:has(.cd-nav[aria-expanded="true"]) .cd-peek { transform: translateY(16px); opacity: 0; }
+#cleanDeck:not([hidden]) .cd-peek i { animation: cdPeek .5s cubic-bezier(.3, 1.45, .5, 1) backwards .5s; }
+@keyframes cdPeek { from { transform: translateY(18px); } }
+@media (prefers-reduced-motion: reduce) { .cd-peek, #cleanDeck:not([hidden]) .cd-peek i { animation: none; transition: none; } }

@@ -16,7 +16,7 @@ function tourList() {
     ['#talkBtn', 'Hold to talk', 'Hold the big button while you speak, and let go when you are done. They hear a short beep when you finish.'],
     ['#modeDial', 'PTT or hands-free', 'Tap the dial to turn it. PTT: talk while you hold the big button. Hands-free: always on (tap to mute), best with earphones.'],
     ['#pingBtn', 'Ping 🔔', 'Tap to get their attention. Hold for an urgent ping (a ring fills round it). Hold 5 seconds, or tap 10 times, for the alarm. ♫ turns it into an instrument.'],
-    ['#btnBandPing', 'Ping 🔔', 'Tap to get everyone\u2019s attention.'],
+    ['#btnBandPing', 'Ping 🔔', 'Tap to get everyone\u2019s attention. Hold for urgent, keep holding for the alarm.'],
     ['#cdTalk', 'Talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
     ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Walkie, Call, Games, Music or Morse.'],
     ['#btnSound', 'Sound', 'Turn your microphone or the speaker off, set the levels, earpiece or loudspeaker.'],

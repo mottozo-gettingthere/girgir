@@ -579,10 +579,27 @@ async function houseNote(raw) {
   if (n.t === 'offer') houseAnswer(from, n);
   else if (n.t === 'move' || n.t === 'reoffer' || n.t === 'reanswer') {
     const x = houseExtra(from);
+    /* They still hold a link this phone gave up while theirs was asleep: say
+       so (or offer a new one) instead of leaving them in silence. */
+    const stale = x && !x.joined && x.offerer && Date.now() - x.lastHeard > 3000;
+    if ((!x || stale) && n.to_sess === hs.sess && n.t !== 'reanswer') {
+      if (stale) closeExtra(x);
+      hs.seen[from] = n.sess;
+      if (h.me < from) houseOffer(from, n.sess);
+      else houseSend(from, { t: 'nolink', sess: hs.sess, to_sess: n.sess });
+      return;
+    }
     if (!x || !x.joined || n.to_sess !== hs.sess || n.sess !== x.memberSess) return;
     if (n.t === 'move') { if (x.offerer) houseReroute(x, !!n.same); }
     else if (n.t === 'reoffer') houseRerouted(x, n);
     else if (x.offerer && (n.gen | 0) === x.gen) x.pc.setRemoteDescription({ type: 'answer', sdp: localOnly(n.sdp) }).catch(() => {});
+  }
+  else if (n.t === 'nolink') {
+    const x = houseExtra(from);
+    if (!x || !x.joined || n.to_sess !== hs.sess || n.sess !== x.memberSess || h.me > from) return;
+    closeExtra(x);
+    afterGroupChange();
+    houseOffer(from, n.sess);
   }
   else if (n.t === 'answer') {
     const x = houseExtra(from);
@@ -723,7 +740,10 @@ function houseProbe() {
   try { ws.send('ping'); } catch (e) {}
   setTimeout(() => {
     hs.probing = false;
-    if (house === hs && hs.ws === ws && !((hs.heard || 0) >= at)) houseMoved();
+    if (house !== hs || hs.ws !== ws) return;
+    if (!((hs.heard || 0) >= at)) houseMoved();
+    /* The room answers but a link does not: ask for a new way now. */
+    else extras.forEach(x => { if (x.joined && x.pc.connectionState !== 'connected') houseReroute(x); });
   }, 1500);
 }
 /* same: the route is fine, only what is sent changes (askTwice). */

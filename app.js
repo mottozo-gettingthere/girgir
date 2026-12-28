@@ -2700,6 +2700,10 @@ function paintMode() {
   const face = tools ? 'tools' : fx ? 'fx' : m.id;
   bar.style.setProperty('--mc', fx ? 'var(--orange)' : m.c);
   bar.dataset.look = barReel() ? 'reel' : 'cards';
+  /* Three of the other screens' cards look out from behind the key: there is
+     more in there. They are the ones that fan out when it opens. */
+  const at = BAR_CENTRE.indexOf(m.id), n = BAR_CENTRE.length;
+  document.querySelectorAll('.cd-peek i').forEach((c, i) => c.style.setProperty('--c', CMODES.find(x => x.id === BAR_CENTRE[(at + [n - 1, 1, 2][i]) % n]).c));
   if (lbl) lbl.textContent = tools ? 'Tools' : fx ? 'Effects' : m.name;
   if (ic && ic.dataset.id !== face) {
     ic.innerHTML = barSvg(face);
@@ -4012,6 +4016,8 @@ if ($('togClean')) {
 function healthCheck() {
   if (!channelUp || rebuilding) return;
   paintMicChip();
+  /* Someone's sound stopped by the phone (another app, a phone call). */
+  if (!document.hidden) voicesPlay();
   saverCheck();
   loadCheck();
   fxCheck();
@@ -4240,7 +4246,7 @@ function wireChannel(channel) {
     else if (m.t === 'mword' || m.t === 'mbreak' || m.t === 'mclear') {
       showShared(m, cleanList(m.from) || peerName || 'They');
     }
-    else if (m.t === 'away' || m.t === 'back') { peerAway = m.t === 'away'; updateStatus(); }
+    else if (m.t === 'away' || m.t === 'back') { peerAway = m.t === 'away'; peerSleeps = peerAway && !!m.z; updateStatus(); }
     else if (m.t === 'hb') { sendCtl({ t: 'hbr', ts: m.ts }); }
     else if (m.t === 'hbr') { rtt = Math.round(performance.now() - m.ts); }
     else if (m.t === 'stat' && m.batt) {
@@ -4267,7 +4273,7 @@ const PEER_GONE_MS = 12000;
    usual twelve seconds. A phone that says it is going into another app
    ("away") is shown as such meanwhile. */
 const AWAY_GRACE_MS = 120000;
-let peerAway = false;
+let peerAway = false, peerSleeps = false;
 function stillThere(p, heard) {
   return !!(p && p.connectionState === 'connected' && Date.now() - heard < AWAY_GRACE_MS);
 }
@@ -4959,7 +4965,20 @@ function pingOne(id) {
   buzz(25);
   nudgeCircle(id);
 }
-if ($('btnBandPing')) $('btnBandPing').onclick = e => { audio(); if (sendPing(0)) bellSwing(e.currentTarget); };
+if ($('btnBandPing')) pingBind($('btnBandPing'), level => { audio(); return sendPing(level); });
+/* Walkie's own: wide, by the thumb, and it says what it just did. */
+if ($('wtPing')) {
+  let t = 0;
+  pingBind($('wtPing'), level => {
+    audio();
+    if (!sendPing(level)) return false;
+    const s = $('wtPing').lastElementChild;
+    s.textContent = ['Pinged', 'Urgent ping sent', 'Alarm sent'][level];
+    clearTimeout(t);
+    t = setTimeout(() => { s.textContent = 'Ping'; }, level ? 2200 : 1200);
+    return true;
+  });
+}
 
 /* ---------------- the tour ---------------- */
 
@@ -4979,7 +4998,7 @@ function tourList() {
     ['#talkBtn', 'Hold to talk', 'Hold the big button while you speak, and let go when you are done. They hear a short beep when you finish.'],
     ['#modeDial', 'PTT or hands-free', 'Tap the dial to turn it. PTT: talk while you hold the big button. Hands-free: always on (tap to mute), best with earphones.'],
     ['#pingBtn', 'Ping 🔔', 'Tap to get their attention. Hold for an urgent ping (a ring fills round it). Hold 5 seconds, or tap 10 times, for the alarm. ♫ turns it into an instrument.'],
-    ['#btnBandPing', 'Ping 🔔', 'Tap to get everyone\u2019s attention.'],
+    ['#btnBandPing', 'Ping 🔔', 'Tap to get everyone\u2019s attention. Hold for urgent, keep holding for the alarm.'],
     ['#cdTalk', 'Talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
     ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Walkie, Call, Games, Music or Morse.'],
     ['#btnSound', 'Sound', 'Turn your microphone or the speaker off, set the levels, earpiece or loudspeaker.'],
@@ -5862,7 +5881,7 @@ function circlePeople() {
   if (joinedExtras().length) {
     const list = [{ id: 'h', name: myName, me: true }];
     if (primaryUp()) list.push({ id: 'p', name: peerName });
-    joinedExtras().forEach(x => list.push({ id: 'x' + x.id, name: x.name, x }));
+    joinedExtras().forEach(x => list.push({ id: 'x' + x.id, name: x.name, x, away: !!x.away }));
     return list;
   }
   if (roster && roster.people.length >= 3) {
@@ -6407,6 +6426,10 @@ function wireExtra(x) {
     }
     else if (m.t === 'name') { x.name = cleanName(m.name); renderGroup(); sendRoster(); }
     else if (m.t === 'hb') sendTo(x, { t: 'hbr', ts: m.ts });
+    else if (m.t === 'away' || m.t === 'back') {
+      x.away = m.t === 'away';
+      renderGroup();
+    }
     else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); noteIn(m, who); songHeard(m.s); }
     else if (m.t === 'noteoff') noteOff(m);
     else if (m.t === 'nbend') noteBend(m);
@@ -8026,7 +8049,7 @@ const CALL_HELP = [
   ['\u{1F5E3}\uFE0F', 'Talk', 'PTT: hold the big button while you speak. Hands-free: always on; tap it to mute.'],
   ['\u{1F39B}\uFE0F', 'The dial', 'Tap it to switch between PTT and Hands-free.'],
   ['\u{1F610}', 'Voice', 'Tap: the next voice. Hold and slide: pick one. Press the ring round it and slide sideways: how strong. \u21BA: back to normal.'],
-  ['\u{1F514}', 'Ping', 'The bell at the top gets everyone\u2019s attention. For one person, hold their circle and slide to the bell.'],
+  ['\u{1F514}', 'Ping', 'Tap the bell to get everyone\u2019s attention. Hold it for an urgent one, keep holding for the alarm. For one person, hold their circle and slide to the bell.'],
   ['\u{1F3B9}', 'Ping instruments', 'The round button beside the talk button turns Ping into piano, drums and more, live on every phone. Tap it for the list, or hold and slide to pick. Tap higher for higher notes; hold a note and piano, guitar and trumpet keep sounding, drums, marimba, claps and cowbell roll.'],
   ['\u{1F3B6}', 'Songs together', 'In the instrument list: Play a song together. Each phone plays its own notes, or everyone sings along.'],
   ['\u23FA', 'REC', 'Above the dial: a voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
@@ -14976,10 +14999,39 @@ ui.togRoger.onclick = () => {
 
 /* Safety releases. */
 window.addEventListener('blur', releaseHold);
+/* ----- back in a call after another app (28 December, an iPhone) -----
+   iOS stops a Home Screen app a moment after it leaves the screen: its sound,
+   its microphone and its link. Nothing a web page does can prevent that, so
+   the others are told (z), and on coming back everything is started again at
+   once instead of waiting for each part to be found broken: the others'
+   sound, the engine, the microphone (micPolicy, on this same event) and the
+   way to the room, whose socket often looks open and is dead. */
+let awayFrom = 0;
+function sleepsAway() { return looksLikeIOS() && !window.GIRGIR_NATIVE; }
+function voiceEls() { return [ui.remoteAudio].concat(extras.map(x => x.el)).filter(e => e && e.srcObject); }
+function voicesPlay(again) {
+  voiceEls().forEach(e => {
+    if (again) { const s = e.srcObject; e.srcObject = null; e.srcObject = s; }
+    else if (!e.paused) return;
+    e.play().catch(() => {
+      /* The phone wants a finger first: the next touch does it. */
+      window.addEventListener('pointerdown', () => { audio(); voicesPlay(); }, { once: true, capture: true });
+    });
+  });
+}
+function soundBack(gone) {
+  if (!channelUp) return;
+  const long = gone > 3000;
+  audio();
+  voicesPlay(long && looksLikeIOS());
+  [700, 2500].forEach(ms => setTimeout(() => { if (channelUp && !document.hidden) { audio(); voicesPlay(); micPolicy(); } }, ms));
+  if (long) glog('screen', 'back after ' + Math.round(gone / 1000) + ' s: sound ' + voiceEls().map(e => (e.paused ? 'was stopped' : 'playing')).join(', ') + ', microphone ' + (micRawTrack ? micRawTrack.readyState + (micRawTrack.muted ? ' paused' : '') : 'closed'));
+}
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     releaseHold();
-    if (channelUp) sendAll({ t: 'away' });
+    awayFrom = Date.now();
+    if (channelUp) sendAll({ t: 'away', z: sleepsAway() ? 1 : 0 });
     /* Without "stay linked", switching to another app frees the microphone
        for it straight away - unless this phone is live in Open mode, which
        is meant to carry on from a pocket. */
@@ -14988,6 +15040,7 @@ document.addEventListener('visibilitychange', () => {
     requestWakeLock();
     if (channelUp) {
       sendAll({ t: 'back' });
+      soundBack(awayFrom ? Date.now() - awayFrom : 0);
       /* Back on screen: the rule makes it Ready again (micPolicy). */
     }
   }

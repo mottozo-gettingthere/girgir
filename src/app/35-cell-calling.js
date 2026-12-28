@@ -213,8 +213,8 @@ function wakeTargets(g) {
   const w = g && g.wakes && typeof g.wakes === 'object' ? g.wakes : {};
   return Object.keys(w).filter(id => id !== g.me && wakeOk(w[id])).map(id => ({ id, to: w[id] }));
 }
-async function wakeSend(g, k, id, b) {
-  const tos = wakeTargets(g);
+async function wakeSend(g, k, id, b, only) {
+  const tos = wakeTargets(g).filter(x => !only || only.includes(x.id));
   if (!tos.length || !RELAY_ENDPOINT) return 0;
   const t = await wakeTag(g.key);
   let ok = 0;
@@ -385,6 +385,12 @@ function noAnswer(r) {
   phoneSet('end', r.key, r.heard || r.sent ? 'No answer' : 'Couldn\u2019t ring their phone',
     r.heard || r.sent ? '' : 'They will see your call when they open GirGir.');
   hangUp();
+}
+/* A ping in a call to someone whose iPhone sleeps in another app: their page
+   cannot hear it, a notification can (a tap brings them back to the call). */
+function pingAsleep() {
+  const h = house && houseLoad(), far = h ? Object.keys(house.gone || {}).filter(id => house.gone[id] === 2) : [];
+  if (far.length) wakeSend(h, 'ping', Math.random().toString(36).slice(2, 12), null, far);
 }
 async function pingFriend(key) {
   const g = ringByKey(key);
@@ -660,7 +666,10 @@ function phonePaint() {
   if (p.st === 'talk') {
     line = linked ? phoneClock(Date.now() - p.since) : p.was ? 'Reconnecting\u2026' : phoneRung ? 'Connecting\u2026' : fr && g ? 'Waiting for ' + name : 'Waiting for someone to join';
     if (linked && fr && g && profiles && Object.values(profiles).some(x => x && x.mu)) note = name + ' is muted';
-    if (linked && sigNote()) note = sigNote();
+    const gone = fr && g ? house && house.gone && Object.values(house.gone).find(v => v) : fr && peerAway ? (peerSleeps ? 2 : 1) : 0;
+    /* An iPhone hears nothing from another app; other phones carry on. */
+    if (gone === 2) { note = name + ' is in another app'; if (!linked && p.was) line = 'On hold'; }
+    else if (linked && sigNote()) note = sigNote();
     else if (!fr && xs.length > 6) note = '+' + (xs.length - 6) + ' more';
   }
   const set = (q, v) => { const e = w.querySelector(q); if (e.textContent !== v) e.textContent = v; };

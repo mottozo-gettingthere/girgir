@@ -222,6 +222,14 @@ function wireExtra(x) {
     }
     else if (m.t === 'name') { x.name = cleanName(m.name); renderGroup(); sendRoster(); }
     else if (m.t === 'hb') sendTo(x, { t: 'hbr', ts: m.ts });
+    else if (m.t === 'away' || m.t === 'back') {
+      x.away = m.t === 'away';
+//#cell
+      /* Kept by person: the link itself may not outlive their absence. */
+      if (house && x.member) (house.gone = house.gone || {})[x.member] = x.away ? (m.z ? 2 : 1) : 0;
+//#both
+      renderGroup();
+    }
     else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); noteIn(m, who); songHeard(m.s); }
     else if (m.t === 'noteoff') noteOff(m);
     else if (m.t === 'nbend') noteBend(m);
@@ -407,7 +415,7 @@ function extraJoined(x) {
   x.joined = true;
 //#cell
   /* Who this call has linked with, known at once (callTalk is up to 2 s late). */
-  if (house && x.member) (house.met = house.met || {})[x.member] = true;
+  if (house && x.member) { (house.met = house.met || {})[x.member] = true; if (house.gone) house.gone[x.member] = 0; }
 //#both
   x.lastHeard = Date.now();
   if (adding === x) finishAdd();
