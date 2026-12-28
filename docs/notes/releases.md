@@ -5,6 +5,13 @@ What went out and when.
 Notes moved word for word from `CLAUDE.md` on 27 December 2026. Each was true on
 its own date: where two disagree, the newer date wins, and the code beats both.
 
+## 1.21 / 0.68 (28 December)
+
+- Pulse mode takes in Call mode (Wave), one React key (emoji, sound, both), only React and the
+  message box at Pulse's bottom, hands-free stays on in Pulse (`call-screen.md`).
+- Carioca's cards in motion, with sounds (`games.md`); drums on stands (`music.md`).
+- SOS red past every edge. The strip on the owner's iPad was never reproduced: ask after this one.
+
 ## 1.20 / 0.67 (28 December)
 
 - Own avatars and name fonts, Pulse (stream, tape, equalizer) with a picture key and a

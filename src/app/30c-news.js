@@ -10,6 +10,14 @@
    check asks for it). Kinds: new, rework, fix, patch. `tour` only for big ones, 2 to 4
    slides: [drawing, title, one or two short sentences]. */
 var NEWS = [
+  { n: 121, c: 68, d: '2026-12-28', name: 'Pulse mode', items: [
+    ['rework', 'Call mode is now part of Pulse: its moving picture is called Wave'],
+    ['new', 'One React button: send an emoji, a sound, or both together'],
+    ['new', 'Carioca cards move: see them dealt, drawn, dropped and laid down'],
+    ['rework', 'The drums stand on real stands'],
+    ['rework', 'Pulse is cleaner. Voice notes are in Share, voice effects in Settings, Mic'],
+    ['fix', 'The red SOS frame reaches past every edge of the screen']
+  ] },
   { n: 120, c: 67, d: '2026-12-28', name: 'Make it yours', items: [
     ['new', 'Your own avatar: a face, radio, emoji, letter, Morse ring or photo, and a font for your name'],
     ['new', 'Pulse shows the call as a stream, a live tape or an equalizer'],
@@ -24,7 +32,7 @@ var NEWS = [
     ['fix', 'What\u{2019}s my word: typing works again']
   ], tour: [
     ['avatar', 'Make your avatar', 'A face, a radio, an emoji or your photo. In a call, tap your own circle.'],
-    ['react', 'React in one tap', 'Pulse has a picture key and a sound key. Hold one to choose what it sends.'],
+    ['react', 'React in one tap', 'Tap React in Pulse and send an emoji, a sound or both.'],
     ['sound', 'Share your sounds', 'Record up to 3 seconds in Music, then share it. It can wait for your next call.'],
     ['sos', 'A safer SOS', 'Hold Ping for 15 seconds. Red closes in from the edges. Let go to stop.']
   ] },

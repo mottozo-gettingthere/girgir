@@ -514,8 +514,8 @@ document.addEventListener('girgir:channel', ev => {
 /* ---------- The phone screens: calling, incoming, in a call, ended ----------
    One full screen (#phone) over the call screen, in the person's colour, with
    the keys any phone has. Everything else (Morse, music, games, effects, the
-   talk bar) is the call screen underneath, one key away (More) and back again
-   (a tap on the bar's phone key, the Call mode, Android's Back). Group and invite calls use
+   talk bar) is the call screen underneath, one key away (Pulse) and back again
+   (a tap on the bar's phone key, Android's Back). Group and invite calls use
    it too. Cards, the text thread and Share open above it. */
 var phone = null;   // {st: out|in|talk|end, key, min, since, line, note, t}
 var phoneToneT = 0, phoneTickT = 0;
@@ -544,13 +544,14 @@ function phoneEl() {
   const key = (id, ic, label) => '<button class="ph-key" id="' + id + '"><i>' + phIcon(ic) + '</i><span>' + label + '</span></button>';
   w.innerHTML = '<div class="ph-mid"><div class="ph-faces" aria-hidden="true"></div><h2 class="ph-name"></h2>' +
     '<p class="ph-state" role="status"></p><p class="ph-note"></p></div>' +
-    '<div class="ph-keys">' + key('phMute', 'mute', 'Mute') + key('phSpk', 'spk', 'Speaker') + key('phMore', 'more', 'More') + '</div>' +
+    '<div class="ph-keys">' + key('phMute', 'mute', 'Mute') + key('phSpk', 'spk', 'Speaker') + key('phPulse', 'more', 'Pulse') + '</div>' +
     '<div class="ph-main">' + key('phNo', 'end', 'Decline') + key('phYes', 'call', 'Accept') +
     key('phClose', 'x', 'Close') + key('phLeave', 'text', 'Leave message') + key('phAgain', 'call', 'Call again') +
     key('phPing', 'siren', 'Ping') + key('phEnd', 'end', 'End') + key('phPtt', 'ptt', 'Hold to talk') + '</div>';
   document.body.append(w);
-  /* More is the hand of cards that waits behind it (owner's pick, 28 December). */
-  $('phMore').firstChild.innerHTML = ['chat', 'games', 'music'].map(id => '<b style="--c:' + CMODES.find(m => m.id === id).c + '">' + barSvg(id) + '</b>').join('');
+  /* The one way to Pulse and the other screens (owner, 28 December): the hand of
+     cards that waits behind it, Pulse in front. */
+  $('phPulse').firstChild.innerHTML = ['games', 'pulse', 'music'].map(id => '<b style="--c:' + CMODES.find(m => m.id === id).c + '">' + barSvg(id) + '</b>').join('');
   const on = (id, fn) => { $(id).onclick = () => { buzz(10); fn(); }; };
   on('phEnd', () => { if (ringOut) ringOutEnd('cancelled'); hangUp(); if (phone && phone.st === 'out') phoneClose(); });
   on('phNo', () => ringInDone('no'));
@@ -567,7 +568,8 @@ function phoneEl() {
     callRoute(routeLoud() ? 'earpiece' : 'speaker');
     setTimeout(phonePaint, 250);
   });
-  on('phMore', () => phoneMin(true));
+  $('phPulse').setAttribute('aria-label', 'Pulse: messages, games, music and the rest');
+  on('phPulse', () => { phoneMin(true); if (!pulseOn()) setCleanMode('pulse', 'phone'); });
   pingBind($('phPing'), level => {
     if (!phone) return false;
     audio();
@@ -576,13 +578,7 @@ function phoneEl() {
     pingFriend(phone.key);
     return true;
   });
-  /* Tapped while hands-free: Pulse, which is push-to-talk. Held, it talks. */
-  talkBind($('phPtt'), phonePaint, () => {
-    if (mode !== 'open') return false;
-    phoneMin(true);
-    setCleanMode('pulse', 'picked');
-    return true;
-  });
+  talkBind($('phPtt'), phonePaint);
   return w;
 }
 function phoneSet(st, key, line, note) {
@@ -602,16 +598,16 @@ function phoneClose() {
   clearInterval(phoneTickT);
   phoneTone(false);
   if ($('phone')) $('phone').hidden = true;
+  pulseWake();
   paintEnd();
   agreePaint();
 }
 function phoneMin(on) {
   if (!phone || (phone.st !== 'talk' && phone.st !== 'out')) return false;
+  if (!on && pulseSeen()) pulseLeft();
   phone.min = !!on;
-  /* The screen left for the call is there again on More. */
-  walkieMode(!!on && cleanMode === 'pulse');
-  if (on && !cleanScreen && cleanMode !== 'pulse' && !fullCallPref()) setClean(true);
   phonePaint();
+  pulseWake();
   return true;
 }
 function phoneClock(ms) {
@@ -699,11 +695,8 @@ function phonePaint() {
   $('phMute').disabled = !free;
   const chips = [...document.querySelectorAll('#outChips .chip')];
   press('phSpk', chips.length ? routeLoud() : !speakerOff, chips.length > 3 ? 'Sound' : 'Speaker');
-  /* By the thumb: held, it talks; tapped, Pulse opens. */
-  press('phPtt', live && !free, free ? 'Pulse' : live ? 'Talking' : replyTo ? 'Hold to reply' : 'Hold to talk');
-  const pt = $('phPtt');
-  if (pt.dataset.free !== String(free)) { pt.dataset.free = String(free); pt.firstChild.innerHTML = barSvg(free ? 'pulse' : 'talk'); }
-  pt.classList.toggle('free', free);
+  /* The same key as the bar's: held, it talks; tapped, the microphone stays on. */
+  press('phPtt', live, muted ? 'Tap to unmute' : free ? 'Tap to stop' : live ? 'Talking' : replyTo ? 'Hold to reply' : 'Hold to talk');
   w.hidden = p.min;
   /* The way back from the tools is the call bar's first key. */
   p.on = linked;

@@ -382,8 +382,6 @@
           </button>
           <button class="corner-q normal-q" id="btnNormal" aria-label="Back to the normal voice and ping" hidden>&#8634;</button>
         </div>
-        <button class="pk" id="btnFunKey"><i></i><small></small></button>
-        <button class="pk" id="btnReact"><i></i><small></small></button>
       </div>
       <button class="talk" id="talkBtn">
         <span class="talk-label" id="talkLabel">HOLD TO TALK</span>
@@ -426,11 +424,10 @@
           <button data-v="stream" role="radio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 12h7M9 18h11"/></svg>Stream</button>
           <button data-v="tape" role="radio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h6M12 8h9M3 16h3M9 16h8"/></svg>Tape</button>
           <button data-v="eq" role="radio" aria-label="Equalizer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-6M10 19V5M15 19v-9M20 19v-4"/></svg>EQ</button>
+          <button data-v="wave" role="radio" aria-label="Voice picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 19l5-3 4-7 4 7 6 3M5 13l4-3 3-5.5 3 5.5 4 3"/></svg>Wave</button>
         </div>
         <button class="pl-new" id="btnPlayNew" hidden></button>
-        <button class="st-size" id="btnCleanBack" aria-label="Back to the clean call screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button class="st-size" id="btnPulseSize" aria-pressed="false" aria-label="Make Pulse bigger"></button>
       </div>
-      <div class="st-pane" data-pane="voice"><canvas id="stageVoice" aria-hidden="true"></canvas><span class="st-who" id="stageWho">Voices show here as people talk</span></div>
       <div class="st-pane" data-pane="morse"><div class="kx-phrase" id="callPhrase" aria-live="polite" hidden></div></div>
       <div class="st-pane" data-pane="chat">
         <div class="chat-head" id="chatHead">
@@ -443,10 +440,9 @@
       </div>
       <div class="st-pane" data-pane="clips">
         <div class="st-clips" id="stageClips"></div>
-        <form class="st-say" id="pulseForm" autocomplete="off"><input type="text" id="pulseIn" maxlength="500" dir="auto" placeholder="Write to everyone" aria-label="Write a message to everyone"><button type="submit" class="st-send" aria-label="Send">&#10148;</button></form>
+        <div class="pl-foot"><button type="button" class="rx-key" id="btnReact" aria-expanded="false" aria-controls="rxBox"></button><form class="st-say" id="pulseForm" autocomplete="off"><input type="text" id="pulseIn" maxlength="500" dir="auto" placeholder="Write to everyone" aria-label="Write a message to everyone"><button type="submit" class="st-send" aria-label="Send">&#10148;</button></form></div>
       </div>
       <div class="st-pane" data-pane="games"><div class="gm" id="gameBox"></div></div>
-      <div class="st-pane" data-pane="fx" hidden><div class="fx-pane" id="fxPane"></div></div>
       <div class="st-pane" data-pane="interp" hidden><div class="interp-pane">
         <div class="ip-langs"><span>Heard</span><b>&rarr;</b><span>Shown</span></div>
         <p class="ip-soon"><b>Live interpreter</b> is coming soon: what someone says, shown and read aloud in your language, worked out on this phone.</p>
@@ -471,10 +467,14 @@
         </div>
         <div class="st-music-bar"><span id="musicCount">Tap Ping on an instrument (&#9835;) and the notes land here</span><button class="st-mini" id="btnMusicPlay" hidden aria-label="Play back">&#9654;</button><button class="st-mini" id="btnMusicSave" hidden aria-label="Save as a song">&#128190; Save</button><button class="st-mini" id="btnSongs" aria-label="Your songs">&#128214;</button><button class="st-mini" id="btnMusicClear" hidden aria-label="Clear">&#10005;</button></div>
       </div>
+      <!-- React: emoji, a sound, or both (30-hold-and-strength.js). -->
+      <div class="rx-box" id="rxBox" role="group" aria-label="React" hidden>
+          <div class="rx-tabs" role="radiogroup" aria-label="React with"><button data-v="see" role="radio">Emoji</button><button data-v="hear" role="radio">Sound</button><button data-v="both" role="radio">Both</button></div>
+          <div class="rx-body"></div>
+      </div>
     </section>
-    <!-- The clean call screen (1.00 / 0.47): the voice picture above, this
-         under it. Swipe up (or tap the arrow) for all of Girgir's tools. -->
-    <div class="clean-deck" id="cleanDeck" hidden>
+    <!-- The call bar, on every screen of a call. -->
+    <div class="clean-deck" id="cleanDeck">
       <div class="cd-bar" id="cdBar">
         <div class="cd-endwrap">
           <button class="cb2 end" id="cdEnd" aria-label="End the call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z"/></svg></button>
@@ -483,7 +483,7 @@
         <button class="cb2" id="cdShare" aria-label="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
         <div class="cd-navwrap">
           <span class="cd-peek" aria-hidden="true"><i></i><i></i><i></i></span>
-          <button class="cd-nav" id="cdNav" aria-label="Opens Text, Games, Call, Music and Morse" aria-haspopup="listbox" aria-expanded="false"><span class="cd-face"><span class="cd-ic"></span><span class="cd-navlbl">Call</span></span></button>
+          <button class="cd-nav" id="cdNav" aria-label="Opens Text, Games, Pulse, Music and Morse" aria-haspopup="listbox" aria-expanded="false"><span class="cd-face"><span class="cd-ic"></span><span class="cd-navlbl">Pulse</span></span></button>
         </div>
         <button class="cb2" id="cdSet" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
         <div class="cd-talkwrap">
@@ -755,10 +755,6 @@
       </button>
       <button class="sw" id="togFeelKeys" aria-pressed="false">
         <span class="sw-text"><b>&#128243; Feel TALK and the Morse key</b><span>A buzz when talking starts and stops; the Morse key buzzes while held.</span></span>
-        <span class="sw-knob" aria-hidden="true"></span>
-      </button>
-      <button class="sw" id="togFullCall" aria-pressed="false">
-        <span class="sw-text"><b>&#128377;&#65039; Start calls in Pulse</b><span>Off: calls open on the calm screen (circles, voice picture and the bar). On: on Pulse, with every button.</span></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togData" aria-pressed="false">

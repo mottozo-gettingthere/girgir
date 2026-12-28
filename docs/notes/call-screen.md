@@ -1083,3 +1083,31 @@ starts with a plain face in their old colour.
   checked against the hash). The last 30 are kept (`girgir-av-pics`).
 - Text in an avatar is always set with `textContent`, never put in the SVG string.
 - Muted people are no longer greyed out: 55 % avatar, stitched mouth and the microphone badge.
+
+## Pulse mode: Call mode is part of it, and one React key (owner, 28 December, after 1.20)
+
+"Merge call mode inside pulse mode to one of effects of pulse screen ... make only 1 react
+button ... visual / sound and both together ... no ping, no tuner". Where older lines here
+disagree (Call mode, effects by swipe, `walkieMode`, big Pulse, `#btnFunKey`, the console's
+keys on Pulse), this section wins.
+- **Modes** (`CMODES`): Text, Games, Pulse (middle), Music, Morse. Pulse is the call's own full
+  screen: `cleanMode` starts as 'pulse', every Back and the phone key go mode -> Pulse -> the
+  simple call. The simple call has one way in, `#phPulse` (the fan of cards); its Talk key only talks.
+- **`pulseOn()` is also true under the simple call.** Anything that draws, or decides what was
+  missed, asks `pulseSeen()`.
+- **Wave**, the fourth view (Stream | Tape | EQ | Wave), is the old Call picture (`renderWave`,
+  `waveFrame`), in the colour of whoever talks or whose message plays. Writing from any view
+  shows the stream.
+- **The bottom is React and the message box, nothing else.** Voice notes are in Share, voice
+  effects in Settings held > Mic (with "Use anyway" when paused), Ping and SOS on the avatar band.
+- **Hands-free stays on in Pulse** (it used to wait). A hands-free stretch over 60 s is still not kept
+  as a message.
+- **React** (`rxOpen`, `#rxBox`, `30-hold-and-strength.js`): Emoji | Sound | Both, the last tab
+  is kept (`girgir-react-tab`). Sound: your pads and record, one note of each instrument, the fun
+  sounds. Both: pick one of each, Send. It stays open for more; a tap elsewhere, the key or Back closes it. With
+  Both the sound goes quiet (`q: 1`, `rx: 2`) so one thing grows from the avatar, not two;
+  `rx: 1` shows an instrument's face there. The window's class is `.rx-box`: `.rx` is a level meter's.
+- **SOS red reaches past every edge:** the four edges start 160 px outside the screen and the
+  page's ground and the browser bar turn red too (`sosRed`). The owner saw a dark strip at the top on their
+  iPad; it did not show in the iPad simulator (app and Safari, keyboard up and after), so the
+  cause is unproven: check on the real iPad.

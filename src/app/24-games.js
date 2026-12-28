@@ -146,7 +146,27 @@ function gameSound(kind, n) {
     g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(amp, t + at + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
     s.connect(f).connect(g).connect(ctx.destination); s.start(t + at); s.stop(t + at + dur + 0.02);
   };
-  if (kind === 'buzz') { tone('triangle', 196, 0, 0.28, 0.32); tone('triangle', 147, 0.05, 0.26, 0.28); }
+  /* Paper: a burst of noise with a hard start. `body` is the table under it. */
+  const paper = (at, f0, dur, amp, body) => {
+    if (musNoiseBuf) {
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = musNoiseBuf; f.type = 'bandpass'; f.frequency.value = f0; f.Q.value = 0.8;
+      g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(amp, t + at + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+      s.connect(f).connect(g).connect(ctx.destination); s.start(t + at, Math.random()); s.stop(t + at + dur + 0.02);
+    }
+    if (body) tone('sine', 170, at, 0.07, body, 80);
+  };
+  const vary = 0.9 + Math.random() * 0.2;
+  /* The cards of vendor/tablegames.js. */
+  if (kind === 'slide') swish(0, 0.17, 0.42, 1500 * vary, 4200 * vary);
+  else if (kind === 'flip') { paper(0, 3400 * vary, 0.035, 0.34); paper(0.045, 2100 * vary, 0.05, 0.22); }
+  else if (kind === 'slap') { paper(0, 2300 * vary, 0.06, n ? 0.2 : 0.4, n ? 0.12 : 0.26); }
+  else if (kind === 'tap') paper(0, 1700 * vary, 0.04, 0.24, 0.12);
+  else if (kind === 'deal1') { swish(0, 0.09, 0.2, 2400 * vary, 5200 * vary); paper(0.3, 2600 * vary, 0.035, 0.26, 0.07); }
+  else if (kind === 'fan') for (let i = 0; i < Math.min(12, n || 6); i++) paper(i * 0.045, (2400 + i * 160) * vary, 0.03, 0.15);
+  else if (kind === 'riffle') { for (let i = 0; i < 20; i++) paper(0.36 * Math.pow(i / 20, 0.8), 2500 + (i % 2) * 900 + i * 40, 0.022, 0.06 + i * 0.005); paper(0.4, 1500, 0.07, 0.26, 0.18); }
+  else if (kind === 'turn') { tone('triangle', 587, 0.16, 0.12, 0.13); tone('triangle', 880, 0.28, 0.22, 0.13); }
+  else if (kind === 'buzz') { tone('triangle', 196, 0, 0.28, 0.32); tone('triangle', 147, 0.05, 0.26, 0.28); }
   else if (kind === 'win') { tone('triangle', 784, 0, 0.12, 0.2); tone('triangle', 1047, 0.12, 0.2, 0.2); }
   else if (kind === 'go') tone('triangle', 660, 0, 0.08, 0.15);
   else if (kind === 'join') tone('sine', 520 + 90 * (n || 0), 0, 0.12, 0.14, 780 + 90 * (n || 0));
@@ -1133,7 +1153,7 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('click', () => { if (tapBeside && typeBox(document.activeElement)) document.activeElement.blur(); tapBeside = false; });
 if (window.visualViewport) ['resize', 'scroll'].forEach(n => window.visualViewport.addEventListener(n, () => { if (document.body.classList.contains('typing')) chatKb(); }));
 [['chatForm', 'chatIn'], ['pulseForm', 'pulseIn']].forEach(([form, box]) => {
-  if ($(form)) $(form).addEventListener('submit', e => { e.preventDefault(); if (chatSay($(box).value)) $(box).value = ''; });
+  if ($(form)) $(form).addEventListener('submit', e => { e.preventDefault(); if (!chatSay($(box).value)) return; $(box).value = ''; if (box === 'pulseIn') pulseSet('stream'); });
 });
 /* Text to everyone; true when it went. */
 function chatSay(v) {

@@ -1,40 +1,33 @@
 /* ---------------- the stage ----------------
-   One panel under the buttons that follows what is going on: the voice of
-   whoever talks as a 3D ridge of pitches, the Morse messages, the replays
-   (as sound waves) and shared locations, and the notes of Ping instruments
-   as a little music book that can be played back. It switches by itself;
-   a tab tapped by hand stays put for 15 s. Drawing runs only while there is
-   something moving, to spare the battery. */
+   One panel under the circles that shows what is going on: Pulse, the chat, a
+   game, the music, the Morse messages. It switches by itself; a tab tapped by
+   hand stays put for 15 s. Drawing runs only while there is something moving,
+   to spare the battery. */
 const STAGE_PIN_MS = 15000;
-const stg = { tab: '', pinnedAt: 0, frames: [], voiceRaf: 0, quietSince: 0, notes: [], musicRaf: 0, shared: [], playT0: 0 };
+const stg = { tab: '', pinnedAt: 0, frames: [], notes: [], musicRaf: 0, shared: [], playT0: 0 };
 function stageEl(q) { return document.querySelector(q); }
 function stageShow(tab, auto) {
   if (!$('stage')) return;
   /* Pulse is one screen: all that is said, written and sent lands in it. A game
-     or a song has its own screen, and leaves it (a waiting hands-free microphone
-     stays off: walkieMode). */
+     or a song has its own screen, and leaves it. */
   if (channelUp && pulseOn()) {
     if (!auto && (tab === 'games' || tab === 'music')) { cleanMode = tab; setClean(true); }
     else { if (auto && stg.tab === 'clips') return; tab = 'clips'; }
   }
   if (typeof cleanScreen !== 'undefined' && cleanScreen) {
     if (auto && !followOn()) return;
-    if ((!cmodeOfTab(tab) && !(tab === 'fx' && !auto)) || tab === 'morse') tab = auto ? null : 'voice';
-    if (!tab) return;
+    if (!cmodeOfTab(tab) || tab === 'morse') return;
   }
   if (ui.views.live.classList.contains('morse-on')) tab = 'morse';
   if (auto && stg.tab && stg.tab !== tab && Date.now() - stg.pinnedAt < STAGE_PIN_MS) return;
   stg.tab = tab;
   if (tab !== 'music') loopTourGone();
   document.querySelectorAll('.st-pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
-  if (tab === 'voice') stageVoiceKick();
   if (tab === 'clips') { renderClips(); }
   if (tab === 'chat') { renderChat(); }
   if (tab === 'games' && typeof gameRender === 'function') gameRender();
   if ($('stageTitle')) $('stageTitle').textContent = 'PULSE' + (saverOn ? ' \u00b7 SAVER' : '');
   if (tab === 'music') stageMusicKick();
-  if (tab === 'fx') fxPaint();
-  else if (typeof fxOpen !== 'undefined' && fxOpen) { fxOpen = false; paintMode(); }
   if (tab === 'music' && typeof musicInsts === 'function') { if (pingKind === 'ping' && lastInst !== 'piano') setPingKind(lastInst); musicInsts(); }
   if (tab === 'music' && typeof loopTourOffer === 'function' && !songRun) setTimeout(() => loopTourOffer(), 700);
   if (typeof cleanScreen !== 'undefined' && cleanScreen && cmodeOfTab(tab) && cleanMode !== cmodeOfTab(tab)) { cleanMode = cmodeOfTab(tab); paintMode(); }
@@ -46,41 +39,33 @@ function fitCanvas(c) {
   return { w, h, d };
 }
 
-/* Voices: who is talking, and their sound as a ridge of 32 pitch bands that
-   steps back in time (newest at the front). */
-function stageTalker() {
-  if (live && micAnalyser) return { an: micAnalyser, who: 'You', color: '#f0a830' };
-  if (remoteLive && remoteAnalyser) return { an: remoteAnalyser, who: peerTalker || peerName || 'They', color: '#4fb6a3' };
-  const x = joinedExtras().find(x => x.live && x.an);
-  if (x) return { an: x.an, who: x.talker || x.name || 'Someone', color: '#4fb6a3' };
-  return null;
-}
-function stageTalk() {
-  if (live || remoteTalkers().any) stageShow('voice', true);
-  stageVoiceKick();
-}
-function stageVoiceKick() {
-  if (stg.voiceRaf || stg.tab !== 'voice') return;
-  stg.quietSince = 0;
-  stg.voiceRaf = requestAnimationFrame(stageVoiceFrame);
-}
+/* ----- Wave: the voice picture (it was the Call screen) -----
+   Whoever talks, or the message that plays, as a ridge of 32 pitch bands that
+   steps back in time, the newest at the front, in that person's colour. */
 const STAGE_BANDS = 32, STAGE_DEPTH = 22;
-let stageBuf = null;
-function stageVoiceFrame() {
-  stg.voiceRaf = 0;
-  const c = $('stageVoice');
-  if (!c || stg.tab !== 'voice' || ui.views.live.hidden) return;
-  if (saverOn) {
-    const g = c.getContext('2d');
-    if (g) g.clearRect(0, 0, c.width, c.height);
-    if ($('stageWho')) $('stageWho').textContent = 'Battery saver: pictures paused, sound is on';
-    return;
-  }
-  const t = stageTalker();
-  const band = new Array(STAGE_BANDS).fill(0);
-  if (t) {
-    if (!stageBuf || stageBuf.length !== t.an.frequencyBinCount) stageBuf = new Uint8Array(t.an.frequencyBinCount);
-    t.an.getByteFrequencyData(stageBuf);
+let stageBuf = null, waveRaf = 0, waveAt = 0, waveQuiet = 0;
+function stageTalk() { waveKick(); }
+function waveKick() {
+  if (waveRaf || pulseView !== 'wave' || stg.tab !== 'clips' || !pulseSeen() || document.hidden) return;
+  waveQuiet = 0;
+  waveAt = 0;
+  waveRaf = requestAnimationFrame(waveFrame);
+}
+function renderWave(box) { pulseCanvas(box, 'The voice of whoever talks, as hills'); waveKick(); }
+function waveFrame(t) {
+  waveRaf = 0;
+  const box = $('stageClips'), c = box && box.querySelector('canvas');
+  if (!c || pulseView !== 'wave' || stg.tab !== 'clips' || !pulseSeen() || document.hidden) return;
+  /* The battery saver, or a wish for less movement: a few steps a second. */
+  const slow = saverOn || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (waveAt && t - waveAt < (slow ? 200 : 15)) { waveRaf = requestAnimationFrame(waveFrame); return; }
+  waveAt = t;
+  const who = eqTalkers()[0], band = new Array(STAGE_BANDS).fill(0);
+  let color = '';
+  if (who) {
+    const an = who[1];
+    if (!stageBuf || stageBuf.length !== an.frequencyBinCount) stageBuf = new Uint8Array(an.frequencyBinCount);
+    try { an.getByteFrequencyData(stageBuf); } catch (e) { stageBuf.fill(0); }
     /* 80 Hz to about 5 kHz, on a curve so the voice's own range fills it. */
     const hz = (actx && actx.sampleRate || 48000) / 2 / stageBuf.length;
     for (let i = 0; i < STAGE_BANDS; i++) {
@@ -89,24 +74,19 @@ function stageVoiceFrame() {
       for (let k = Math.floor(f0 / hz); k <= Math.ceil(f1 / hz) && k < stageBuf.length; k++) m = Math.max(m, stageBuf[k]);
       band[i] = m / 255;
     }
-    stg.quietSince = 0;
-    $('stageWho').textContent = t.who + (t.who === 'You' ? ' · live' : ' · talking');
-    $('stageWho').style.color = t.color;
-  } else if (!stg.quietSince) stg.quietSince = Date.now();
-  stg.frames.unshift({ v: band, color: t ? t.color : (stg.frames[0] && stg.frames[0].color) || '#4fb6a3' });
-  if (stg.frames.length > STAGE_DEPTH) stg.frames.length = STAGE_DEPTH;
-  const { w, h } = fitCanvas(c);
-  const g = c.getContext('2d');
+    color = (pulsePeople().find(p => p.who === who[0]) || { c: '#4fb6a3' }).c;
+    waveQuiet = 0;
+  } else if (!waveQuiet) waveQuiet = Date.now();
+  stg.frames.unshift({ v: band, color: color || (stg.frames[0] && stg.frames[0].color) || '#4fb6a3' });
+  stg.frames.length = STAGE_DEPTH;
+  const { w, h } = fitCanvas(c), g = c.getContext('2d');
   g.clearRect(0, 0, w, h);
-  for (let j = stg.frames.length - 1; j >= 0; j--) {
-    const fr = stg.frames[j], depth = j / STAGE_DEPTH;
+  for (let j = STAGE_DEPTH - 1; j >= 0; j--) {
+    const fr = stg.frames[j] || { v: new Array(STAGE_BANDS).fill(0), color: '#4fb6a3' }, depth = j / STAGE_DEPTH;
     const scale = 1 - depth * 0.45, x0 = w * (1 - scale) / 2, base = h * (0.94 - depth * 0.62);
     g.beginPath();
     g.moveTo(x0, base);
-    for (let i = 0; i < STAGE_BANDS; i++) {
-      const x = x0 + (i + 0.5) / STAGE_BANDS * w * scale;
-      g.lineTo(x, base - fr.v[i] * h * 0.55 * scale);
-    }
+    for (let i = 0; i < STAGE_BANDS; i++) g.lineTo(x0 + (i + 0.5) / STAGE_BANDS * w * scale, base - fr.v[i] * h * 0.55 * scale);
     g.lineTo(x0 + w * scale, base);
     g.closePath();
     g.fillStyle = '#0d1417';
@@ -117,12 +97,8 @@ function stageVoiceFrame() {
     g.stroke();
     g.globalAlpha = 1;
   }
-  if (!t && stg.quietSince && Date.now() - stg.quietSince > 1500) {
-    $('stageWho').textContent = stg.frames.length ? 'Quiet' : 'Voices show here as people talk';
-    $('stageWho').style.color = '';
-    return;
-  }
-  stg.voiceRaf = requestAnimationFrame(stageVoiceFrame);
+  if (waveQuiet && Date.now() - waveQuiet > 1500) return;
+  waveRaf = requestAnimationFrame(waveFrame);
 }
 
 /* Music: each note as a dot, higher notes higher, scrolling left over 8 s;
@@ -220,7 +196,7 @@ function clipPeaks(clip) {
    A tap plays a message and opens Reply, Save, Delete under it; holding opens
    them without a sound; sliding it to the right answers it. */
 var PULSE_VIEW_KEY = 'girgir-pulse-view', pulseView = prefGet(PULSE_VIEW_KEY, 'stream');
-if (pulseView !== 'tape' && pulseView !== 'eq') pulseView = 'stream';
+if (!['tape', 'eq', 'wave'].includes(pulseView)) pulseView = 'stream';
 var clipOpen = 0, clipSig = '', clipHold = false;
 const WT_IC = {
   play: '<path class="solid" d="M8 5.5v13l11-6.5z"/>', stop: '<rect class="solid" x="7" y="7" width="10" height="10" rx="2"/>',
@@ -258,7 +234,7 @@ function segWatch() {
   segRun();
 }
 function segRun() {
-  const need = stg.tab === 'clips' && pulseOn() && !document.hidden && talkSegs.some(s => !s.t1);
+  const need = stg.tab === 'clips' && pulseSeen() && !document.hidden && talkSegs.some(s => !s.t1);
   if (need && !segTimer) segTimer = setInterval(segTick, SEG_MS / 2);
   if (!need && segTimer) { clearInterval(segTimer); segTimer = 0; }
 }
@@ -433,7 +409,6 @@ function playNext() {
 function pulseHead() {
   document.querySelectorAll('#pulseView button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === pulseView)));
   $('pulseView').dataset.v = pulseView;
-  $('pulseForm').hidden = pulseView !== 'stream';
   const b = $('btnPlayNew'), n = replayLog.filter(c => c.miss && !c.gone && !c.me).length, say = playQOn ? 'Stop' : n + ' new';
   b.hidden = !n && !playQOn;
   if (b.dataset.say === say) return;
@@ -446,9 +421,11 @@ function renderClips() {
   const box = $('stageClips');
   /* Never pull a key out from under the finger that holds it. */
   if (!box || clipHold) return;
-  pulseHead();
   segRun();
+  if (!pulseSeen()) return;
+  pulseHead();
   if (pulseView === 'eq') { renderEq(box); return; }
+  if (pulseView === 'wave') { renderWave(box); return; }
   const items = pulseItems(), going = talkSegs.filter(s => !s.t1);
   const sig = JSON.stringify([pulseView, clipOpen, replayOn(), going.map(s => s.t0 + s.key), talkSegs.length, pulseView === 'tape' ? (circlePeople() || []).map(p => [p.name, !!p.away]) : 0,
     items.map(({ c, it, r, e }) => c ? [c.n, c.ms, !!c.gone, !!c.miss, !!c.peaks, replayingClip === c, replyTo === c] : it ? [it.at, it.state, it.size ? Math.round(it.got / it.size * 100) : 0] : r ? 'r' + r.n : [e.n, e.c])]);
@@ -514,26 +491,27 @@ function pulsePeople() {
 const EQ_BANDS = 24, EQ_STEP = 55;
 var eqLines = new Map(), eqBand = [], eqRaf = 0, eqLast = 0, eqAcc = 0, eqEnd = 0;
 const eqTime = new Uint8Array(512), eqFreq = new Uint8Array(256);
-function renderEq(box) {
-  if (!box.querySelector('canvas')) {
-    box.dataset.last = '';
-    box.className = 'st-clips eq';
-    box.innerHTML = '';
-    const c = document.createElement('canvas');
-    c.setAttribute('role', 'img');
-    c.setAttribute('aria-label', 'Equalizer, and a line for each person that beats as they talk');
-    box.append(c);
-  }
-  eqKick();
+function pulseCanvas(box, label) {
+  const old = box.querySelector('canvas');
+  if (old && old.dataset.v === pulseView) return;
+  box.dataset.last = '';
+  box.className = 'st-clips eq';
+  box.innerHTML = '';
+  const c = document.createElement('canvas');
+  c.dataset.v = pulseView;
+  c.setAttribute('role', 'img');
+  c.setAttribute('aria-label', label);
+  box.append(c);
 }
+function renderEq(box) { pulseCanvas(box, 'Equalizer, and a line for each person that beats as they talk'); eqKick(); }
 function eqKick() {
-  if (eqRaf || pulseView !== 'eq' || stg.tab !== 'clips' || !pulseOn() || document.hidden) return;
+  if (eqRaf || pulseView !== 'eq' || stg.tab !== 'clips' || !pulseSeen() || document.hidden) return;
   eqLast = 0;
   eqRaf = requestAnimationFrame(eqFrame);
 }
 /* A ping or a fun sound: a heartbeat on that person's line. */
 function eqMark(who) {
-  if (pulseView !== 'eq' || stg.tab !== 'clips') return;
+  if (pulseView !== 'eq' || stg.tab !== 'clips' || !pulseSeen()) return;
   eqLine(who || 'You').q.push(0.25, -0.35, 1, -0.9, 0.45, -0.15);
   eqEnd = Date.now() + 1600;
   eqKick();
@@ -554,7 +532,7 @@ function eqTalkers() {
 function eqFrame(t) {
   eqRaf = 0;
   const box = $('stageClips'), c = box && box.querySelector('canvas');
-  if (!c || pulseView !== 'eq' || stg.tab !== 'clips' || !pulseOn() || document.hidden) return;
+  if (!c || pulseView !== 'eq' || stg.tab !== 'clips' || !pulseSeen() || document.hidden) return;
   const slow = saverOn || matchMedia('(prefers-reduced-motion: reduce)').matches, gap = eqLast ? t - eqLast : 33;
   if (eqLast && gap < (slow ? 180 : 28)) { eqRaf = requestAnimationFrame(eqFrame); return; }
   eqLast = t;
@@ -747,14 +725,16 @@ function renderTape(box, items) {
 var tapePick = null;
 document.querySelectorAll('#pulseView button').forEach(b => { b.onclick = () => pulseSet(b.dataset.v); });
 if ($('btnPlayNew')) $('btnPlayNew').onclick = playNew;
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { segRun(); eqKick(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { segRun(); pulseWake(); } });
+/* Pulse came into view (the phone screen went, or the app is back). */
+function pulseWake() { if (stg.tab === 'clips' && pulseSeen()) renderClips(); else segRun(); }
 document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) { talkSegs = []; pulseEvs = []; tapePick = null; clipOpen = 0; eqLines.clear(); eqBand = []; segRun(); } });
 /* Turned round or made smaller: still at the newest, if it was. */
 if (window.ResizeObserver && $('stageClips')) {
   let low = true;
   const box = $('stageClips');
   box.addEventListener('scroll', () => { low = box.scrollHeight - box.scrollTop - box.clientHeight < 60; }, { passive: true });
-  new ResizeObserver(() => { eqKick(); if (low && pulseView === 'stream') box.scrollTop = box.scrollHeight; const t = box.querySelector('.tp-scroll'); if (t && t.dataset.end === '1') t.scrollLeft = t.scrollWidth; }).observe(box);
+  new ResizeObserver(() => { eqKick(); waveKick(); if (low && pulseView === 'stream') box.scrollTop = box.scrollHeight; const t = box.querySelector('.tp-scroll'); if (t && t.dataset.end === '1') t.scrollLeft = t.scrollWidth; }).observe(box);
 }
 function replyBind(b, c) {
   let at = 0;
@@ -841,10 +821,9 @@ function takeShared(m, who, me) {
   chatAdd({ type: 'loc', lat, lng, who: who || 'Someone', me: !!me });
   stageShow('chat', true);
 }
-if ($('btnPulseSize')) { $('btnPulseSize').onclick = () => setPulseBig(!pulseBig); setTimeout(() => setPulseBig(false), 0); }
 document.addEventListener('girgir:channel', ev => {
-  if (ev.detail && ev.detail.up) { if (!stg.tab) stageShow('voice'); return; }
-  if (pulseBig) setPulseBig(false);
+  if (ev.detail && ev.detail.up) { if (!stg.tab) stageShow('clips'); return; }
+  rxOpen(false);
   stg.notes = []; stg.shared = []; stg.frames = []; stg.tab = ''; stg.pinnedAt = 0;
   stg.chat = []; stg.incoming = {};
   if (typeof recSession !== 'undefined' && recSession) recStop();

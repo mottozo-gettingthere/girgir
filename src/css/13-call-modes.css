@@ -118,16 +118,10 @@ body.saver #viewLive .band-bg i, body.saver #viewLive .band-bg b { animation: no
 /* ---- The centre button's modes (step 3) ---- */
 #viewLive.clean .st-pane { display: none !important; }
 #viewLive.clean .st-pane:not([hidden]) { display: flex !important; flex-direction: column; flex: 1 1 0; height: auto !important; min-height: 0; overflow: auto; }
-#viewLive.clean .st-pane[data-pane="voice"]:not([hidden]) { display: block !important; }
 
 .mode-arc { position: fixed; inset: 0; z-index: 60; background: radial-gradient(70% 45% at 50% 92%, rgba(61, 220, 196, .10), rgba(3, 5, 7, .45) 70%); animation: maIn .16s ease-out; }
 @keyframes maIn { from { opacity: 0; } }
 
-.fx-pane { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 6px 2px; }
-.fx-chip { height: 56px; border-radius: 14px; border: 1px solid #3a2416; background: #120f09; color: #f0c9ad; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
-.fx-chip i { font-style: normal; font-size: var(--fs-20); }
-.fx-chip b { font: 600 var(--fs-12)/1 var(--sans); text-transform: capitalize; }
-.fx-chip.on { background: var(--orange); color: #1f0d03; border-color: var(--orange); }
 .interp-pane { display: flex; flex-direction: column; gap: 14px; padding: 10px 4px; }
 .ip-langs { display: flex; align-items: center; gap: 10px; }
 .ip-langs span { flex: 1 1 0; height: 42px; border-radius: 12px; display: grid; place-items: center; background: #0f1810; border: 1px solid #2c4a2a; color: #c8f19f; font: 600 var(--fs-14)/1 var(--sans); }
@@ -135,7 +129,6 @@ body.saver #viewLive .band-bg i, body.saver #viewLive .band-bg b { animation: no
 .ip-soon { margin: 0; color: #a9c0bd; font: var(--fs-14)/1.45 var(--sans); }
 .ip-soon b { color: #c8f19f; }
 @media (prefers-reduced-motion: reduce) { .mode-arc { animation: none; } }
-#viewLive.clean .st-pane[data-pane="voice"][hidden] { display: none !important; }
 
 /* ---- Each mode's own screen (step 4) ---- */
 .chat-head { display: flex; align-items: center; gap: 6px; min-height: 0; }
@@ -179,8 +172,6 @@ body.saver #viewLive .band-bg i, body.saver #viewLive .band-bg b { animation: no
 .music-pad[data-kind="guitar"] i, .music-pad[data-kind="marimba"] i { background: linear-gradient(90deg, #f6d7b5, #c98a52); }
 .music-pad i.down { transform: scale(0.97); filter: brightness(1.25); }
 /* Effects: strength under the voices. */
-.fx-amt { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 8px 4px 0; color: #f0c9ad; font: 600 var(--fs-12)/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
-.fx-amt input { flex: 1 1 auto; accent-color: var(--orange); }
 /* Games: the action as one big square pad under the game screen. */
 #viewLive.clean .gm-buzz {
   align-self: center; width: min(100%, 260px, 38vh); aspect-ratio: 1; border-radius: 28px; border: 0; cursor: pointer;
@@ -222,17 +213,9 @@ body:has(#viewLive:not([hidden])) .toast { top: calc(env(safe-area-inset-top, 0p
 
 .mode-arc { background: radial-gradient(80% 50% at 50% 95%, rgba(10, 18, 20, .86), rgba(3, 5, 7, .9) 75%); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 
-/* Effects live under Call (owner, 2 December): swipe down on the centre
-   button or the call picture; the centre says FX in the effects' colour. */
-
-.fx-note { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: #1a1206; border: 1px solid #4a2e18; color: #f0c9ad; font: 500 var(--fs-12)/1.3 var(--sans); }
-.fx-note span { flex: 1 1 auto; }
-.fx-note button { flex: none; height: 30px; padding: 0 12px; border-radius: 16px; border: 0; background: var(--orange); color: #1f0d03; font: 700 var(--fs-11)/1 var(--mono); letter-spacing: .06em; cursor: pointer; }
-
 /* Each line turns flat under its word: the word sits on a short bar whose
    middle the line meets (owner). */
 
-#viewLive.clean[data-cmode="call"] .stage, #viewLive.clean[data-cmode="call"] .stage * { touch-action: none; }
 
 /*#cell*/
 /* A friend's circle: 📞 when their phone can be rung, grey until they have

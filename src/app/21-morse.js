@@ -1212,7 +1212,7 @@ function openCallKeyer(on, switching) {
      the key, so all three are in view at once. */
   ui.views.live.classList.toggle('morse-on', on);
   if (on && typeof cleanMode !== 'undefined' && cleanMode !== 'morse') { cleanMode = 'morse'; if (typeof paintMode === 'function') paintMode(); }
-  if (!on && typeof cleanMode !== 'undefined' && cleanMode === 'morse') { cleanMode = 'call'; if (typeof cleanScreen !== 'undefined' && cleanScreen) { stageShow('voice'); paintMode(); } }
+  if (!on && typeof cleanMode !== 'undefined' && cleanMode === 'morse') { cleanMode = 'pulse'; setClean(false); }
   if (typeof stageShow === 'function') stageShow('morse');
   ui.btnMorse.setAttribute('aria-pressed', String(on));
   updateBarMain();

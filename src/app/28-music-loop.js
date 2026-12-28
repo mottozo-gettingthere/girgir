@@ -426,12 +426,12 @@ function musMsg(m, cid) {
   if (m.t === 'fx') {
     if (!FUN_SOUNDS.some(f => f.id === m.id)) return;
     funPlay(m.id);
-    if (cid) { noteGlow(cid, 'fx'); bandGrow(cid, false, FUN_SOUNDS.find(f => f.id === m.id).face, NOTE_COLORS.fx); eqMark(circleName(cid)); }
+    if (cid) { noteGlow(cid, 'fx'); if (!m.q) bandGrow(cid, false, FUN_SOUNDS.find(f => f.id === m.id).face, NOTE_COLORS.fx); eqMark(circleName(cid)); }
   } else if (m.t === 'padhit') {
     const h = String(m.h || '');
     if (!/^[0-9a-f]{16}$/.test(h)) return;
     musPlaySnd(h);
-    if (cid) { noteGlow(cid, 'mine'); bandGrow(cid, false, '\u{1F3B5}', '#b68cff', 'beat', (musSnd.get(h) || {}).nm); eqMark(circleName(cid)); }
+    if (cid) { noteGlow(cid, 'mine'); if (!m.q) bandGrow(cid, false, '\u{1F3B5}', '#b68cff', 'beat', (musSnd.get(h) || {}).nm); eqMark(circleName(cid)); }
   } else if (m.t === 'sndwant') {
     const h = String(m.h || '');
     if (!/^[0-9a-f]{16}$/.test(h)) return;
@@ -1105,17 +1105,18 @@ function mineSet(i, tr, name) {
   minePaint();
   mineSheetPaint();
 }
-function mineHit(i, el) {
+/* `q`: with an emoji (React, Both), which grows in the band instead. */
+function mineHit(i, el, q) {
   const p = musPads[i];
   if (!p) return;
   musPlaySnd(p.h);
   if (anyLinkOpen()) {
     if (!musSent.has(p.h)) musPush(p.h);
-    if (gdMay('padhit')) sendAll({ t: 'padhit', h: p.h });
+    if (gdMay('padhit')) sendAll(q ? { t: 'padhit', h: p.h, q: 1 } : { t: 'padhit', h: p.h });
   }
   loopRecEv({ k: 'm', h: p.h });
   noteGlow('', 'mine', true);
-  bandGrow('', true, '\u{1F3B5}', MUS_PAD_COLORS[i], 'beat', p.name);
+  if (!q) bandGrow('', true, '\u{1F3B5}', MUS_PAD_COLORS[i], 'beat', p.name);
   eqMark('');
   if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
 }
@@ -1134,7 +1135,7 @@ async function soundToPad(blob, name) {
     if (!tr) { toast('That one is silent', 2500); return; }
     mineSet(i, tr, name);
     funKeySet('m:' + musPads[i].h);
-    toast('\u{1F3B5} ' + name + ' is on your sound key and pad ' + (i + 1), 3500);
+    toast('\u{1F3B5} ' + name + ' is on pad ' + (i + 1) + ', and in React', 3500);
   } catch (e) { toast('It will not play here', 2500); }
 }
 function mineGifts() {
@@ -1171,12 +1172,12 @@ async function mineKeepGift(h, slot) {
   musPlaySnd(h);
   $('padSay').textContent = 'Kept ' + (g.by ? g.by + '\u2019s ' : '') + g.nm + ' on ' + (i === mineSlot ? 'this pad.' : 'pad ' + (i + 1) + '.');
 }
-function funHit(id, el) {
+function funHit(id, el, q) {
   funPlay(id);
-  if (anyLinkOpen() && gdMay('fx')) sendAll({ t: 'fx', id });
+  if (anyLinkOpen() && gdMay('fx')) sendAll(q ? { t: 'fx', id, q: 1 } : { t: 'fx', id });
   loopRecEv({ k: 'f', id });
   noteGlow('', 'fx', true);
-  bandGrow('', true, FUN_SOUNDS.find(f => f.id === id).face, NOTE_COLORS.fx);
+  if (!q) bandGrow('', true, FUN_SOUNDS.find(f => f.id === id).face, NOTE_COLORS.fx);
   eqMark('');
   if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
 }
@@ -1644,7 +1645,7 @@ function reactTo(id, obj) {
 function reactSend(to, r) {
   r = Math.max(0, Math.min(REACTS.length - 1, r | 0));
   const now = Date.now();
-  if (now - reactAt < 220 || !gdMay('react')) return;
+  if (now - reactAt < 220 || !gdMay('react')) return false;
   reactAt = now;
   const by = String(myName || '').slice(0, 24);
   if (to === '*') {
@@ -1652,8 +1653,9 @@ function reactSend(to, r) {
     bandGrow('', true, REACTS[r][0], REACTS[r][2], REACTS[r][1]);
     eqMark('');
   } else if (reactTo(to, { t: 'reactto', r, by })) reactShow(to, false, r);
-  else { toast('Could not reach them just now'); return; }
+  else { toast('Could not reach them just now'); return false; }
   buzz(12);
+  return true;
 }
 /* Hold someone else's circle (called for each circle as it is drawn). */
 function reactBindCircle(d, p) {
@@ -1730,7 +1732,7 @@ function loopTourGone() {
   if (a && timedNow === a) { prefSet(LOOP_TOUR_KEY, ''); a.done('later'); }
 }
 function minePaint() {
-  if (typeof paintFunKey === 'function' && funKey) paintFunKey();
+  if (typeof rxPaint === 'function' && rxOn()) rxPaint();
   const box = $('musMine');
   if (!box) return;
   const gifts = mineGifts();
@@ -1849,7 +1851,7 @@ function mineRecStop() {
   const tr = mineTrim(buf);
   if (!tr) { $('padSay').textContent = 'Nothing heard. Try again closer to the mic.'; return; }
   mineSet(mineSlot, tr, 'Take ' + (++mineTakes));
-  if (mineForKey) { funKeySet('m:' + musPads[mineSlot].h); $('padSay').textContent = 'Saved, and on your sound key.'; }
+  if (mineForKey) { funKeySet('m:' + musPads[mineSlot].h); $('padSay').textContent = 'Saved. It is in React too.'; }
   else $('padSay').textContent = 'Saved. Tap the pad to play it.';
 }
 async function minePickFile(e) {

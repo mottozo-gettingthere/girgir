@@ -492,26 +492,7 @@ if ($('btnSongSave')) $('btnSongSave').onclick = () => {
 /* The middle of the call bar: the Morse key on the voice screen, the talk
    button on the Morse screen. Swiping it up switches screens; the lever
    beside it shows that, and tapping the lever switches too. */
-function morseScreen() { return !ui.callKeyer.hidden || pulseBig; }
-/* Pulse big (0.98 / 0.45): Pulse takes the console's place; the middle
-   button talks meanwhile (as on the Morse screen). ⤢ / ⤡ on Pulse's tab
-   row, or a swipe up on the middle button, switch back. Not kept between
-   calls. */
-var pulseBig = false;
-function setPulseBig(on) {
-  pulseBig = !!on && ui.callKeyer.hidden;
-  ui.views.live.classList.toggle('pulse-big', pulseBig);
-  const b = $('btnPulseSize');
-  if (b) {
-    b.innerHTML = pulseBig
-      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
-      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
-    b.setAttribute('aria-pressed', String(pulseBig));
-    b.setAttribute('aria-label', pulseBig ? 'Make Pulse smaller' : 'Make Pulse bigger');
-  }
-  updateBarMain();
-  if (typeof stageShow === 'function' && stg.tab) stageShow(stg.tab);
-}
+function morseScreen() { return !ui.callKeyer.hidden; }
 var barFaceKey = '';
 function updateBarMain() {
   const b = $('barMain');
@@ -537,7 +518,6 @@ function updateBarMain() {
     : 'Switch to the Morse screen (or swipe the middle button up)');
 }
 function switchCallScreen() {
-  if (pulseBig) setPulseBig(false);
   openCallKeyer(ui.callKeyer.hidden, true);
   ui.btnMorse.classList.remove('shift');
   void ui.btnMorse.offsetWidth;
@@ -566,7 +546,7 @@ function switchCallScreen() {
     b.classList.remove('pressed');
     if (asTalk) talkRelease('swipe');
     else if (callKeyer) callKeyer.keyCancel();
-    if (pulseBig) setPulseBig(false); else switchCallScreen();
+    switchCallScreen();
   });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => b.addEventListener(type, () => {
     if (!active) return;

@@ -229,6 +229,7 @@ function pickBody(id, again) {
       n.className = 'fz-note';
       n.textContent = 'Paused (' + fxBlock + '): your voice goes out plain.';
       box.append(n);
+      if (fxBlock !== 'new voice engine') chip('Use anyway', false, () => { fxForce = true; fxBlock = ''; fxBad = fxGood = 0; document.body.classList.remove('fx-block'); glog('effects', 'used anyway'); setVoice(voice); again(); }, row());
     }
     const v = row();
     VOICES.forEach(x => chip(x.face + ' ' + x.name.charAt(0).toUpperCase() + x.name.slice(1), x.id === voice, () => { setVoice(x.id); again(); }, v));
@@ -420,7 +421,7 @@ addEventListener('resize', () => { if (document.querySelector('.mode-arc.pick'))
     if (Math.abs(dx) > Math.abs(dy)) {
       const i = BAR_CENTRE.indexOf(pulseOn() ? 'pulse' : cleanMode), n = BAR_CENTRE.length;
       setCleanMode(BAR_CENTRE[i < 0 ? 0 : (i + (dx < 0 ? 1 : -1) + n) % n], 'swipe');
-    } else if (dy > 0) { if (cleanMode === 'call' && cleanScreen) fxToggle(); else setCleanMode('call', 'swipe'); }
+    } else if (dy > 0) setCleanMode('pulse', 'swipe');
     else arcOpen(true);
   });
   nav.addEventListener('pointercancel', () => { id = null; clearTimeout(t); });
@@ -448,21 +449,7 @@ addEventListener('resize', () => { if (document.querySelector('.mode-arc.pick'))
       $('togFollow').setAttribute('aria-pressed', String(now));
     };
   }
-  document.addEventListener('girgir:channel', ev => { if (ev.detail && ev.detail.up) { cleanMode = 'call'; fxOpen = false; paintMode(); } else arcClose(); });
-  /* Effects live under Call (owner): a swipe down on the call picture opens
-     them, a swipe up closes them. */
-  const st = $('stage');
-  if (st) {
-    let y0 = null, x0 = 0;
-    st.addEventListener('pointerdown', e => { y0 = cleanScreen && cleanMode === 'call' ? e.clientY : null; x0 = e.clientX; });
-    st.addEventListener('pointerup', e => {
-      if (y0 === null) return;
-      const dy = e.clientY - y0, dx = e.clientX - x0; y0 = null;
-      if (Math.abs(dy) < 50 || Math.abs(dx) > Math.abs(dy)) return;
-      if (dy > 0 && !fxOpen) fxToggle(true);
-      else if (dy < 0 && fxOpen) fxToggle(false);
-    });
-  }
+  document.addEventListener('girgir:channel', ev => { if (ev.detail && ev.detail.up) { cleanMode = 'pulse'; paintMode(); } else arcClose(); });
   paintMode();
 })();
 

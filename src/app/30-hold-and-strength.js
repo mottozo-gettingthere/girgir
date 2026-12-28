@@ -134,63 +134,117 @@ holdPick(ui.voice, {
   tap: cycleVoice,
   pick: id => setVoice(id)
 });
-/* Two keys that everyone sees and hears (owner, 28 December: "interaction
-   buttons, one visual and one sounds that can be picked from music, even recorded
-   under Mine"). A tap sends the one on the key; holding opens the picker. What
-   is sent grows out of the avatar that sent it, in the band (bandGrow). */
-var funKey = prefGet('girgir-fun-key', 'horn'), reactKey = prefGet('girgir-react-key', '\u270B');
-/* A fun sound by its id, one of the Mine pads as 'm:' and its sound's hash. */
+/* ----- React: one key, one window (owner, 28 December) -----
+   "Only one react button, that pops up a window for visual, sound and both
+   together". Emoji grow out of the avatar that sent them, in the band; sounds
+   are this phone's recordings (Music, Mine), an instrument's few notes or a fun
+   one. Both keeps a pair, ready to go again. The window stays for the next one:
+   the key, a tap on the list behind it or Back closes it. */
+var rxTab = prefGet('girgir-react-tab', 'see'), funKey = prefGet('girgir-fun-key', 'horn'), reactKey = prefGet('girgir-react-key', '\u{1F602}');
+/* [note, when (ms)] for each instrument. */
+const RX_TONES = {
+  piano: [[0, 0], [2, 110], [3, 220], [5, 330]], guitar: [[0, 0], [1, 45], [2, 90], [3, 135], [5, 180]], marimba: [[5, 0], [3, 110], [2, 220], [5, 360]], trumpet: [[0, 0], [2, 160], [5, 320]],
+  drums: [[0, 0], [5, 130], [3, 260], [3, 350], [0, 470]], clap: [[4, 0], [4, 170], [4, 340]], cowbell: [[3, 0], [3, 160], [5, 320]]
+};
 function soundList() {
   /* People's own recordings first (owner, 28 December: "these should be handy"). */
-  return musPads.map((p, i) => p && { id: 'm:' + p.h, face: '<span class="pd" style="--c:' + MUS_PAD_COLORS[i] + '">\u266A</span>', name: p.name, pad: i }).filter(Boolean)
-    .concat(FUN_SOUNDS.filter(f => !f.off).map(f => ({ id: f.id, face: f.face, name: f.name.toLowerCase() })));
+  return musPads.map((p, i) => p && { id: 'm:' + p.h, face: '<span class="pd" style="--c:' + MUS_PAD_COLORS[i] + '">\u266A</span>', name: p.name, pad: i, k: 'mine' }).filter(Boolean)
+    .concat(Object.keys(RX_TONES).map(id => ({ id: 'i:' + id, face: pingKindInfo(id).face, name: pingKindInfo(id).name, k: 'inst' })),
+      FUN_SOUNDS.filter(f => !f.off).map(f => ({ id: f.id, face: f.face, name: f.name.toLowerCase(), k: 'fun' })));
 }
-const soundNow = () => { const l = soundList(); return l.find(f => f.id === funKey) || l.find(f => f.pad === undefined); };
+const soundNow = () => { const l = soundList(); return l.find(f => f.id === funKey) || l.find(f => f.id === 'horn'); };
 const reactNow = () => Math.max(0, REACTS.findIndex(r => r[0] === reactKey));
-function soundHit(s) { const b = $('btnFunKey'); if (s.pad !== undefined) mineHit(s.pad, b); else funHit(s.id, b); buzz(12); }
-function funKeySet(id) { funKey = id; prefSet('girgir-fun-key', id); paintFunKey(); }
-function paintFunKey() {
-  const b = $('btnFunKey'), e = $('btnReact');
-  if (!b || !e) return;
-  const f = soundNow(), r = REACTS[reactNow()];
-  b.querySelector('i').innerHTML = f.face;
-  b.querySelector('small').textContent = f.name;
-  b.setAttribute('aria-label', 'Sound: ' + f.name + '. Tap: everyone hears it. Hold to pick another');
-  e.querySelector('i').textContent = r[0];
-  e.querySelector('small').textContent = r[3].toLowerCase();
-  e.setAttribute('aria-label', 'Reaction: ' + r[3].toLowerCase() + '. Tap: everyone sees it. Hold to pick another');
+/* To everyone; `q`: an emoji goes with it. `here`: only to try it. */
+function soundHit(s, q, here) {
+  buzz(12);
+  if (s.pad !== undefined) { if (here) musPlaySnd(musPads[s.pad].h); else mineHit(s.pad, null, q); return; }
+  if (s.k !== 'inst') { if (here) funPlay(s.id); else funHit(s.id, null, q); return; }
+  const kind = s.id.slice(2), ctx = musAudio(), t0 = ctx ? ctx.currentTime : 0, go = !here && anyLinkOpen() && gdMay('fx');
+  RX_TONES[kind].forEach(([n, ms], i) => {
+    if (ctx) playInstrument(kind, n, undefined, false, undefined, { at: t0 + ms / 1000 + 0.01, by: 'me' });
+    if (go) setTimeout(() => sendAll({ t: 'note', k: kind, n, rx: i || q ? 2 : 1 }), ms);
+  });
+  if (here) return;
+  noteGlow('', kind, true);
+  if (!q) bandGrow('', true, s.face, NOTE_COLORS[kind]);
+  eqMark('');
 }
-holdPick($('btnFunKey'), {
-  label: 'Sounds',
-  items: () => [{ id: 'go', face: '\u{1F399}\uFE0F', name: 'record' }]
-    .concat(mineGifts().slice(0, 4).map(g => ({ id: 'g:' + g.h, face: '\u{1F381}', name: g.nm })), soundList()),
-  current: () => soundNow().id,
-  tap: () => soundHit(soundNow()),
-  pick: id => {
-    const free = musPads.findIndex(p => !p);
-    /* Record one right here; it goes on this key. A sound a friend sent: the same. */
-    if (id === 'go' || id.startsWith('g:')) {
-      if (free < 0) { toast('All 8 pads are full. Remove one in Music, Mine', 3000); return; }
-      if (id === 'go') { mineSheetOpen(free); mineForKey = true; }
-      else mineKeepGift(id.slice(2), free).then(ok => { if (ok) { funKeySet('m:' + id.slice(2)); mineHit(free, $('btnFunKey')); } });
-      return;
-    }
-    funKey = id; prefSet('girgir-fun-key', id); paintFunKey(); soundHit(soundNow());
+function rxOn() { const w = $('rxBox'); return !!w && !w.hidden; }
+function rxOpen(on) {
+  const w = $('rxBox'), b = $('btnReact');
+  if (!w || !b || on === rxOn()) return;
+  w.hidden = !on;
+  b.setAttribute('aria-expanded', String(on));
+  if (!on) { w.querySelector('.rx-body').innerHTML = ''; return; }
+  buzz(10);
+  if (document.activeElement === $('pulseIn')) $('pulseIn').blur();
+  rxPaint(true);
+  barAnim(w, [{ transform: 'translateY(16px) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], 220);
+}
+function rxTile(face, name, label, fn, cls) {
+  const b = wtMk('button', 'rx-t' + (cls || ''));
+  b.type = 'button';
+  const i = wtMk('i');
+  i.setAttribute('aria-hidden', 'true');
+  if (face[0] === '<') i.innerHTML = face; else i.textContent = face;
+  b.append(i);
+  if (name) b.append(wtMk('small', null, name));
+  b.setAttribute('aria-label', label || name);
+  b.onclick = () => { b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); fn(); };
+  return b;
+}
+/* Record one right here, or keep one a friend sent: both end on a free pad. */
+function rxNew(h) {
+  const free = musPads.findIndex(p => !p);
+  if (free < 0) { toast('All 8 pads are full. Remove one in Music, Mine', 3000); return; }
+  if (!h) { mineSheetOpen(free); mineForKey = true; return; }
+  mineKeepGift(h, free).then(ok => { if (ok) { funKeySet('m:' + h); mineHit(free); } });
+}
+function funKeySet(id) { funKey = id; prefSet('girgir-fun-key', id); if (rxOn()) rxPaint(); }
+function rxPaint(fresh) {
+  const w = $('rxBox'), box = w.querySelector('.rx-body'), was = fresh ? {} : { t: box.scrollTop, l: [...box.querySelectorAll('.rx-strip')].map(s => s.scrollLeft) };
+  if (!['see', 'hear', 'both'].includes(rxTab)) rxTab = 'see';
+  w.dataset.tab = rxTab;
+  w.querySelectorAll('.rx-tabs button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === rxTab)));
+  box.innerHTML = '';
+  const grid = (label, tiles) => { const g = wtMk('div', 'rx-grid'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', label); g.append(...tiles); return g; };
+  if (rxTab === 'see') box.append(grid('Emoji', reactItems(true).map(r => rxTile(r.face, '', r.name, () => reactSend('*', Number(r.id)), ' big'))));
+  else if (rxTab === 'hear') {
+    const l = soundList(), of = k => l.filter(s => s.k === k).map(s => rxTile(s.face, s.name, '', () => soundHit(s)));
+    [['Yours', [rxTile('\u{1F399}\uFE0F', 'record', 'Record a sound', () => rxNew(), ' new')].concat(of('mine'), mineGifts().slice(0, 4).map(g => rxTile('\u{1F381}', g.nm, 'Keep ' + g.nm + (g.by ? ' from ' + g.by : ''), () => rxNew(g.h), ' new')))], ['Instruments', of('inst')], ['Fun', of('fun')]]
+      .forEach(([name, tiles]) => box.append(wtMk('b', 'rx-h', name), grid(name, tiles)));
+  } else {
+    const s = soundNow(), r = REACTS[reactNow()];
+    const strip = (label, tiles) => { const g = wtMk('div', 'rx-strip'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', label); g.append(...tiles); return g; };
+    const pick = (b, on) => { b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); return b; };
+    const go = wtMk('button', 'rx-go');
+    go.type = 'button';
+    go.setAttribute('aria-label', 'Send ' + r[3] + ' with ' + s.name);
+    const a = wtMk('i', null, r[0]), b = wtMk('i');
+    if (s.face[0] === '<') b.innerHTML = s.face; else b.textContent = s.face;
+    go.append(wtMk('span', null, 'Send'), a, b);
+    go.onclick = () => { if (!reactSend('*', reactNow())) return; soundHit(soundNow(), true); [a, b].forEach(e => barAnim(e, [{ transform: 'none' }, { transform: 'translateY(-14px) scale(1.35)' }, { transform: 'none' }], 420)); };
+    box.append(strip('Emoji', reactItems(true).map(x => pick(rxTile(x.face, '', x.name, () => { reactKey = x.face; prefSet('girgir-react-key', reactKey); buzz(8); rxPaint(); }, ' big'), x.face === r[0]))),
+      strip('Sound', soundList().map(x => pick(rxTile(x.face, x.name, '', () => { funKeySet(x.id); soundHit(x, false, true); }), x.id === s.id))), go);
+    box.querySelectorAll('.rx-strip').forEach((g, i) => {
+      if (was.l && was.l[i] !== undefined) { g.scrollLeft = was.l[i]; return; }
+      const on = g.querySelector('[aria-checked="true"]');
+      if (on) g.scrollLeft = on.offsetLeft - g.offsetLeft - g.clientWidth / 2 + on.offsetWidth / 2;
+    });
   }
-});
-holdPick($('btnReact'), {
-  label: 'Reactions',
-  items: () => reactItems(true),
-  current: () => String(reactNow()),
-  tap: () => reactKeyHit(),
-  pick: id => { reactKey = REACTS[Number(id)][0]; prefSet('girgir-react-key', reactKey); paintFunKey(); reactKeyHit(); }
-});
-function reactKeyHit() {
-  const b = $('btnReact');
-  reactSend('*', reactNow());
-  b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+  box.scrollTop = was.t || 0;
 }
-setTimeout(paintFunKey, 0);
+(function rxInit() {
+  const b = $('btnReact'), w = $('rxBox');
+  if (!b || !w) return;
+  b.innerHTML = barSvg('react') + '<span>React</span>';
+  b.onclick = () => rxOpen(!rxOn());
+  w.querySelectorAll('.rx-tabs button').forEach(t => { t.onclick = () => { rxTab = t.dataset.v; prefSet('girgir-react-tab', rxTab); buzz(8); rxPaint(true); }; });
+  /* A tap on Pulse behind it closes it; the bar and the avatars keep working. */
+  document.addEventListener('pointerdown', e => { if (rxOn() && e.target.closest && e.target.closest('#stage') && !e.target.closest('#rxBox, #btnReact')) rxOpen(false); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && rxOn() && (!$('padSheet') || $('padSheet').hidden)) { rxOpen(false); b.focus(); } });
+  document.addEventListener('focusin', e => { if (e.target === $('pulseIn')) rxOpen(false); });
+})();
 
 /* ----- How strong the voice is: a ring around the voice button -----
    Drag along the ring (clockwise is stronger). Kept per voice on this

@@ -285,7 +285,6 @@ async function fxCheck() {
   if (why === fxBlock) return;
   glog('effects', why ? 'voice effect paused: ' + why : 'voice effect back');
   fxBlock = why;
-  if (typeof fxOpen !== 'undefined' && fxOpen) fxPaint();
   document.body.classList.toggle('fx-block', !!why);
   setVoice(voice);
   if (typeof sendProfileSoon === 'function') sendProfileSoon();

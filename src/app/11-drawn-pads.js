@@ -14,14 +14,47 @@ function padKind() { return pingKind === 'ping' ? 'piano' : pingKind; }
 function drumSvg(n) {
   const cym = (y, c) => '<g class="' + c + '"><ellipse cx="50" cy="' + y + '" rx="48" ry="15" fill="url(#pdGold)" stroke="#7a5a17"/><path d="M50 ' + y + 'L14 ' + (y - 9) + 'L32 ' + (y - 13) + 'ZM50 ' + y + 'L86 ' + (y + 9) + 'L68 ' + (y + 13) + 'Z" fill="#fff6cf" opacity=".5"/>' +
     [40, 32, 24].map(r => '<ellipse cx="50" cy="' + y + '" rx="' + r + '" ry="' + r * 0.31 + '" fill="none" stroke="#6b4c10" stroke-opacity=".4"/>').join('') + '<ellipse cx="50" cy="' + (y - 3) + '" rx="11" ry="5" fill="url(#pdBell)"/><circle cx="50" cy="' + (y - 7) + '" r="2.4" fill="#dfe4e8"/></g>';
-  const pole = '<path d="M50 22V60" stroke="#868e96" stroke-width="2.6"/>';
-  if (n === 6 || n === 4) return '<svg viewBox="0 0 100 60">' + pole + cym(22, 'cy') + '</svg>';
-  if (n === 5) return '<svg viewBox="0 0 100 60">' + pole + cym(31, 'lo') + cym(23, 'cy') + '</svg>';
+  if (n === 6 || n === 4) return '<svg viewBox="0 0 100 60">' + cym(22, 'cy') + '</svg>';
+  if (n === 5) return '<svg viewBox="0 0 100 60">' + cym(31, 'lo') + cym(23, 'cy') + '</svg>';
   if (n === 1) return '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="url(#pdShell)"/><circle cx="50" cy="50" r="42.5" fill="#d8dde2"/><g class="skin"><circle cx="50" cy="50" r="40" fill="url(#pdKick)"/><circle cx="50" cy="50" r="31" fill="none" stroke="#3ddfc6" stroke-width="1.6"/><text x="50" y="55" text-anchor="middle" font-size="15" font-weight="800" font-family="system-ui, sans-serif" fill="#f4f7f8">GirGir</text></g>' +
     [22, 67, 113, 158, 202, 247, 293, 338].map(a => '<rect x="47.5" y="1" width="5" height="10" rx="2" fill="#eef1f3" stroke="#6b737a" stroke-width=".6" transform="rotate(' + a + ' 50 50)"/>').join('') + '</svg>';
   return '<svg viewBox="0 0 100 84"><path d="M4 26V58A46 22 0 0 0 96 58V26Z" fill="url(#' + (n === 3 ? 'pdSteel' : 'pdShell') + ')"/><path d="M4 57A46 22 0 0 0 96 57" fill="none" stroke="#e6eaed" stroke-width="4"/>' +
     [[18, 44], [50, 50], [82, 44]].map(p => '<rect x="' + (p[0] - 2.5) + '" y="' + p[1] + '" width="5" height="17" rx="2" fill="#f4f6f7" stroke="#59616a" stroke-width=".7"/>').join('') +
     '<ellipse cx="50" cy="26" rx="47.5" ry="23" fill="url(#pdSteel)" stroke="#59616a" stroke-width=".8"/><g class="skin"><ellipse cx="50" cy="25" rx="42" ry="19" fill="url(#pdHead)"/><ellipse cx="50" cy="25" rx="17" ry="7.5" fill="#cfcac0" opacity=".35"/></g></svg>';
+}
+/* What the kit stands on (owner, 28 December: "proper stands instead of
+   hovering"), in the kit's own unit, the middle of the pad at 0 0: booms for the
+   two cymbals, the hi-hat's stand and pedal, a snare stand, the tom on the kick,
+   legs, spurs and a rug. One drawing for the full kit, one for the single row
+   of a short pad; the places are the ones in 19-drawn-pads.css. */
+function drumStands() {
+  const rod = (d, w) => '<path d="' + d + '" stroke="#2b3138" stroke-width="' + (w + 0.4) + '"/><path d="' + d + '" stroke="#aab3bb" stroke-width="' + w + '"/><path d="' + d + '" stroke="#f3f6f8" stroke-width="' + w * 0.32 + '" transform="translate(-' + w * 0.2 + ' 0)"/>';
+  const foot = (x, y, k) => '<ellipse cx="' + x + '" cy="' + y + '" rx="' + 1.1 * k + '" ry="' + 0.6 * k + '" fill="#0a0c0f" stroke="#4a525a" stroke-width=".15"/>';
+  const knob = (x, y, k) => '<rect x="' + (x - 0.9 * k) + '" y="' + (y - 0.75 * k) + '" width="' + 1.8 * k + '" height="' + 1.5 * k + '" rx=".4" fill="#d9dfe4" stroke="#2b3138" stroke-width=".25"/>';
+  const tripod = (x, y, s, F, k) => rod('M' + x + ' ' + y + 'L' + (x - s) + ' ' + F + 'M' + x + ' ' + y + 'L' + (x + s) + ' ' + F + 'M' + (x - s * 0.55) + ' ' + (y + (F - y) * 0.55) + 'L' + x + ' ' + (F - 0.6) + 'L' + (x + s * 0.55) + ' ' + (y + (F - y) * 0.55), 0.6 * k) + knob(x, y, k) + foot(x - s, F, k) + foot(x + s, F, k);
+  const legs = (xs, F, k) => xs.map(p => rod('M' + p[0] + ' ' + p[1] + 'V' + (F - 0.8 * k) + 'l' + p[2] + ' ' + 0.8 * k, 0.7 * k) + foot(p[0] + p[2], F, k)).join('');
+  const rug = (y, rx, ry) => '<ellipse cx="0" cy="' + y + '" rx="' + rx + '" ry="' + ry + '" fill="#5a2230"/><ellipse cx="0" cy="' + y + '" rx="' + rx * 0.965 + '" ry="' + ry * 0.86 + '" fill="none" stroke="#d1a03a" stroke-width=".35" stroke-dasharray="1.6 .9"/><ellipse cx="0" cy="' + y + '" rx="' + rx * 0.9 + '" ry="' + ry * 0.68 + '" fill="#6d2c3b"/>';
+  const wrap = (cls, box, inner) => '<svg class="' + cls + '" viewBox="' + box + '"><g fill="none" stroke-linecap="round" stroke-linejoin="round">' + inner + '</g></svg>';
+  const F = 25, f = 7;
+  return wrap('dr-full', '-50 -27 100 54',
+    rug(24.2, 49, 3.4) +
+    /* The crash on its boom, behind the kick; the ride on its own stand. */
+    rod('M-11 -7V14', 1.1) + rod('M-8.6 -5.4L-23 -16.4', 0.8) + knob(-11, -7.2, 1) +
+    rod('M44 -6V19', 1.1) + rod('M47.4 -4.2L29 -15.6', 0.8) + knob(44, -6.2, 1) + tripod(44, 17, 5, F, 1) +
+    /* Hi-hat: the rod through both plates, the pedal at its foot. */
+    rod('M-39 -2.2V21', 0.9) + tripod(-39, 16, 6.4, F, 1) + '<path d="M-40.6 20.6h3.2l1.3 5.2h-5.8z" fill="#c4ccd3" stroke="#2b3138" stroke-width=".3"/><path d="M-40.6 22.2h3.2M-41 23.7h4" stroke="#59616a" stroke-width=".3"/>' +
+    /* Snare: three arms that hold it, and its own three feet. */
+    rod('M-23 21V16M-23 20.4L-32 14.6V12.4M-23 20.4L-14 14.6V12.4', 0.9) + tripod(-23, 20.4, 7, F, 1) +
+    /* Floor tom's legs, the kick's spurs, the tom's holder on the kick. */
+    legs([[14.4, 7, -0.7], [27, 17, 0], [39.6, 7, 0.7]], F, 1.15) +
+    rod('M-9 17L-15 ' + F + 'M11 17L17 ' + F, 0.9) + foot(-15, F, 1) + foot(17, F, 1) +
+    rod('M1 -8V-1', 1.7) + '<rect x="-2.4" y="-5" width="6.8" height="1.7" rx=".5" fill="#d9dfe4" stroke="#2b3138" stroke-width=".25"/>') +
+  wrap('dr-row', '-50 -8 100 16',
+    rug(6.7, 49.6, 1.25) +
+    rod('M-42 -4.2V6', 0.5) + tripod(-42, 3.6, 3.4, f, 0.6) + rod('M-28.5 -4.6V6', 0.5) + tripod(-28.5, 3.6, 3.4, f, 0.6) + rod('M42 -4.6V6', 0.5) + tripod(42, 3.6, 3.4, f, 0.6) +
+    rod('M-14 5.2V3M-14 5L-18.6 2.4M-14 5L-9.4 2.4', 0.5) + tripod(-14, 5, 4, f, 0.6) +
+    legs([[8, 0, -0.3], [14, 3, 0], [20, 0, 0.3]], f, 0.65) + legs([[21.6, 0, -0.3], [28, 3, 0], [34.4, 0, 0.3]], f, 0.65) +
+    rod('M-3.6 3L-6 ' + f + 'M3.6 3L6 ' + f, 0.5) + foot(-6, f, 0.6) + foot(6, f, 0.6));
 }
 const PAD_DEFS = '<svg width="0" height="0" class="pd-defs"><defs>' +
   '<linearGradient id="pdGold" x1="0" x2="1" y1="0" y2=".4"><stop stop-color="#a8791f"/><stop offset=".35" stop-color="#f7dd86"/><stop offset=".6" stop-color="#d1a03a"/><stop offset="1" stop-color="#8a6118"/></linearGradient>' +
@@ -50,7 +83,7 @@ function padArt(kind) {
   zones.forEach(z => { z.innerHTML = ''; z.classList.remove('down', 'hit', 'open'); });
   const each = f => zones.forEach(z => { z.innerHTML = f(Number(z.dataset.n)); });
   const extra = html => { const d = document.createElement('div'); d.className = 'pd-x'; d.innerHTML = html; pad.append(d); return d; };
-  if (kind === 'drums') { extra(PAD_DEFS); each(drumSvg); }
+  if (kind === 'drums') { extra(PAD_DEFS); extra(drumStands()).classList.add('dr-hw'); each(drumSvg); }
   else if (kind === 'marimba') each(() => '<b class="mb-tube"></b><b class="mb-bar"></b>');
   else if (kind === 'trumpet') {
     extra(PAD_DEFS + trumpetSvg());

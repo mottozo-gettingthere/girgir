@@ -214,7 +214,7 @@ addEventListener('resize', barSize);
 function callFit() {
   const v = ui.views && ui.views.live, st = $('stage');
   if (!v || v.hidden || !st) return;
-  if (v.classList.contains('morse-on') || v.classList.contains('pulse-big') || document.body.classList.contains('typing') || Date.now() < barHold) return;
+  if (v.classList.contains('morse-on') || document.body.classList.contains('typing') || Date.now() < barHold) return;
   const root = document.documentElement;
   /* The band follows the phone's width only: one size on every screen. */
   const bk = Math.floor(Math.min(1, innerWidth / 411) * 50) / 50;

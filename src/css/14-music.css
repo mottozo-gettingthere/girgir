@@ -1,5 +1,4 @@
 /* ----- Smooth sliders (owner, 2 December): volume, mic, effect strength ----- */
-.fx-amt { --c: var(--orange); }
 .fz-row i { width: 46px; }
 input.fz-range {
   --pct: 50%;

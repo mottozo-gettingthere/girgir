@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 120;
+const APP_VERSION = 121;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -29,7 +29,7 @@ const LAST_KEY = 'girgir-last';
 /* Also kept: choices the person made that both modes share (ping sound,
    vibration, the floating talk button) and the app's update notes. They
    hold no call data. Without them every launch in this mode forgot them. */
-const SHARED_KEEP_KEYS = ['girgir-news', 'girgir-agreed', 'girgir-mutes', 'girgir-av', 'girgir-avs', 'girgir-av-pic', 'girgir-av-pics', 'girgir-name-font', 'girgir-name-fonts', 'girgir-ping-tone', 'girgir-sos', 'girgir-pulse-view', 'girgir-fun-key', 'girgir-react-key', 'girgir-log', 'girgir-full-call', 'girgir-bar-reel', 'girgir-call-ear', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
+const SHARED_KEEP_KEYS = ['girgir-news', 'girgir-agreed', 'girgir-mutes', 'girgir-av', 'girgir-avs', 'girgir-av-pic', 'girgir-av-pics', 'girgir-name-font', 'girgir-name-fonts', 'girgir-ping-tone', 'girgir-sos', 'girgir-pulse-view', 'girgir-fun-key', 'girgir-react-key', 'girgir-react-tab', 'girgir-log', 'girgir-full-call', 'girgir-bar-reel', 'girgir-call-ear', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
   'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
   'girgir-game', 'girgir-tables', 'girgir-words-seen', 'girgir-update-checked', 'girgir-update-auto', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-guitar-tune', 'girgir-touch-strength', 'girgir-feel-keys', 'girgir-metro', 'girgir-ringtone', 'girgir-loop-mixok', 'girgir-loop-tour', 'girgir-trivia', 'girgir-trivia-seen'];
 const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
@@ -295,11 +295,9 @@ function goBack() {
   if (v === 'scan') { ui.cancel2.click(); return true; }
   if (v === 'landing' && ui.btnLandHome) { ui.btnLandHome.click(); return true; }
   if (v === 'live' && adding) { cancelAdd(); return true; }
-  /* Back from Morse on the clean screen: the Call mode. */
-  if (v === 'live' && typeof fxOpen !== 'undefined' && fxOpen) { fxToggle(false); return true; }
-  if (v === 'live' && typeof cleanScreen !== 'undefined' && cleanScreen && ui.views.live.classList.contains('morse-on')) { setCleanMode('call'); return true; }
-  /* In a call, Back from the full tools goes to the clean screen first. */
-  if (v === 'live' && channelUp && typeof cleanScreen !== 'undefined' && !cleanScreen && !ui.views.live.classList.contains('morse-on') && !fullCallPref()) { setClean(true); return true; }
+  if (v === 'live' && rxOn()) { rxOpen(false); return true; }
+  /* From any other screen of the call, Pulse first. */
+  if (v === 'live' && channelUp && !pulseOn()) { setCleanMode('pulse', 'back'); return true; }
   return false;
 }
 window.girgirBack = goBack;
@@ -1995,7 +1993,6 @@ async function fxCheck() {
   if (why === fxBlock) return;
   glog('effects', why ? 'voice effect paused: ' + why : 'voice effect back');
   fxBlock = why;
-  if (typeof fxOpen !== 'undefined' && fxOpen) fxPaint();
   document.body.classList.toggle('fx-block', !!why);
   setVoice(voice);
   if (typeof sendProfileSoon === 'function') sendProfileSoon();
@@ -2403,32 +2400,29 @@ document.addEventListener('girgir:channel', ev => {
   callStartedAt = ev.detail && ev.detail.up ? Date.now() : 0;
   saverCheck();
 });
-/* ----- The clean call screen (owner's design, 1 December; 1.00 / 0.47) -----
-   A call opens on a calm screen: the circles, the voice picture, who is
-   talking and the round trip, a PTT | HANDS-FREE toggle, a full-width talk
-   bar in PTT, and Mute · End · Speaker (End in the middle). Swipe up, or the
-   arrow, for every tool (the screen as before); Back, or the chevron in
-   Pulse's tabs, comes back. Setting "Start calls with all the tools" skips it.
-   Everything here drives the same functions as the full screen. */
+/* ----- One pane to a screen: Text, Games, Music, Morse -----
+   `cleanScreen` is off on Pulse, the call's own screen (08-call-modes.js), and
+   on for the others. In the app and on the Internet page a call opens on the
+   phone screen, with Pulse one key away; Settings, "Start calls in Pulse",
+   skips it. */
 var cleanScreen = false;
-function fullCallPref() { return prefGet('girgir-full-call', '0') === '1'; }
 function setClean(on) {
   const view = ui.views.live;
   on = !!on;
-  if (on && typeof pulseBig !== 'undefined' && pulseBig) setPulseBig(false);
   if (on === cleanScreen && view.classList.contains('clean') === on) { paintClean(); return; }
   cleanScreen = on;
-  if (on) replayLog.forEach(c => { c.miss = false; });
-  if (on && cleanMode === 'pulse') { cleanMode = 'call'; walkieMode(false); }
+  if (on) pulseLeft();
   view.classList.toggle('clean', on);
-  /* The call bar stays on every screen, all the tools included (owner). */
-  if ($('cleanDeck')) $('cleanDeck').hidden = false;
   holdPickClose();
-  if (on) stageShow('voice');
   paintClean();
   if (typeof paintMode === 'function') paintMode();
-  if (typeof glog === 'function') glog('screen', on ? 'clean call screen' : 'all the tools');
+  if (typeof glog === 'function') glog('screen', on ? 'one pane' : 'pulse');
   if (typeof callFit === 'function') requestAnimationFrame(callFit);
+}
+/* Leaving Pulse: what was there has been seen, and its window goes. */
+function pulseLeft() {
+  replayLog.forEach(c => { c.miss = false; });
+  rxOpen(false);
 }
 function paintClean() {
   if (!$('cleanDeck')) return;
@@ -2527,7 +2521,6 @@ function talkLetGo(was, type) {
   deck.addEventListener('pointerdown', e => { sy = e.target.closest('.cd-talk, .cb2, .cd-nav') ? null : e.clientY; });
   deck.addEventListener('pointermove', e => { if (sy != null && sy - e.clientY > 40) { sy = null; setCleanMode('pulse', 'swipe'); } });
   ['pointerup', 'pointercancel'].forEach(t => deck.addEventListener(t, () => { sy = null; }));
-  if ($('btnCleanBack')) $('btnCleanBack').onclick = () => setClean(true);
   if ($('togLefty')) {
     $('togLefty').setAttribute('aria-pressed', String(prefGet(LEFTY_KEY, '0') === '1'));
     $('togLefty').onclick = () => {
@@ -2538,8 +2531,8 @@ function talkLetGo(was, type) {
     };
   }
   document.addEventListener('girgir:channel', ev => {
-    if (ev.detail && ev.detail.up) setClean(!fullCallPref());
-    else { cleanMode = 'call'; setClean(false); }
+    cleanMode = 'pulse';
+    setClean(false);
   });
 })();
 
@@ -2558,18 +2551,13 @@ var endLast = 0;    // when a finger last touched or left either key
 const END_HOLD_MS = 320, END_AT = 0.92, END_W = 264;
 function endHome() {
   if (typeof phone !== 'undefined' && phone && phone.min) return 'phone';
-  const morse = ui.views.live.classList.contains('morse-on');
-  if (morse || (cleanScreen && (cleanMode !== 'call' || fxOpen))) return 'call';
-  return !cleanScreen && !fullCallPref() ? 'call' : '';
+  return pulseOn() ? '' : 'pulse';
 }
 function endBack() {
   const to = endHome();
   if (!to) return false;
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-  const morse = ui.views.live.classList.contains('morse-on');
-  if (to === 'call' && morse && !cleanScreen && fullCallPref()) openCallKeyer(false, true);
-  else if (to === 'call' || morse) setCleanMode('call', 'back');
-  if (to === 'phone') phoneMin(false);
+  if (!pulseOn()) setCleanMode('pulse', 'back');
   paintEnd();
   return true;
 }
@@ -2758,49 +2746,50 @@ document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail
 paintEnd();
 
 /* ----- The call screen's modes -----
-   Each mode shows one of Pulse's panes on the calm screen, in its own
-   colour: Call (the voice picture), Text, Games, Music; Morse opens the
-   Morse screen, keyed on its own key. The middle button has them all
-   (arcOpen); on it a swipe left or right is the next one, down is the effects
-   (in Call) or back to Call. "Follow what I do" (Settings, on by default) lets
-   messages, games and notes move the screen by themselves. */
+   Pulse is the call's own screen (owner, 28 December: "merge call mode inside
+   pulse mode"): what is said and sent, as a stream, a tape, an equalizer or
+   the voice picture that Call used to be. Text, Games and Music show one pane
+   each in their own colour; Morse opens the Morse screen, keyed on its own
+   key. The middle button has them all (arcOpen); on it a swipe left or right
+   is the next one, down is back to Pulse. "Follow what I do" (Settings, on by
+   default) lets messages, games and notes move the screen by themselves. */
 var CMODES = [
   /* The interpreter is out until it comes back through Jisr (owner, 27 December). Its pane stays hidden:
      { id: 'interp', tab: 'interp', c: '#9be15d', label: 'INTERP', name: 'Interpreter', rank: 3 } */
   { id: 'chat', tab: 'chat', c: '#6aa8ff', label: 'TEXT', name: 'Text', rank: 2 },
-  /* Pulse has its own screen: messages, chat and the rest over the buttons. */
-  { id: 'pulse', tab: '', c: '#9be15d', label: 'PULSE', name: 'Pulse', rank: 1 },
-  { id: 'call', tab: 'voice', c: '#3ddcc4', label: 'CALL', name: 'Call', rank: 0 },
+  { id: 'pulse', tab: '', c: '#9be15d', label: 'PULSE', name: 'Pulse', rank: 0 },
   { id: 'games', tab: 'games', c: '#ff5fa2', label: 'GAMES', name: 'Games', rank: 1 },
   { id: 'music', tab: 'music', c: '#b68cff', label: 'MUSIC', name: 'Music', rank: 2 },
   { id: 'morse', tab: 'morse', c: '#f2a93b', label: 'MORSE', name: 'Morse', rank: 3 }
 ];
-var cleanMode = 'call';
+var cleanMode = 'pulse';
 function followOn() { return prefGet('girgir-follow', '1') === '1'; }
 function cmodeOfTab(tab) { const m = CMODES.find(x => x.tab === tab); return m ? m.id : null; }
 /* Pulse is on screen (Morse has a screen of its own). */
 function pulseOn() { return !cleanScreen && !ui.views.live.classList.contains('morse-on'); }
+/* ... and not under the phone screen: nothing is drawn there. */
+function pulseSeen() {
+  return pulseOn();
+}
 function paintMode() {
   const pulse = pulseOn();
-  const m = CMODES.find(x => x.id === (pulse ? 'pulse' : cleanMode)) || CMODES.find(x => x.id === 'call');
+  const m = CMODES.find(x => x.id === (pulse ? 'pulse' : cleanMode)) || CMODES.find(x => x.id === 'pulse');
   const nav = $('cdNav');
   if (!nav) return;
   const bar = $('cdBar'), lbl = nav.querySelector('.cd-navlbl'), ic = nav.querySelector('.cd-ic');
-  const fx = fxOpen && m.id === 'call';
-  const face = fx ? 'fx' : m.id;
-  bar.style.setProperty('--mc', fx ? 'var(--orange)' : m.c);
+  bar.style.setProperty('--mc', m.c);
   bar.dataset.look = barReel() ? 'reel' : 'cards';
   /* Three of the other screens' cards look out from behind the key: there is
      more in there. They are the ones that fan out when it opens. */
   const at = BAR_CENTRE.indexOf(m.id), n = BAR_CENTRE.length;
   document.querySelectorAll('.cd-peek i').forEach((c, i) => c.style.setProperty('--c', CMODES.find(x => x.id === BAR_CENTRE[(at + [n - 1, 1, 2][i]) % n]).c));
-  if (lbl) lbl.textContent = fx ? 'Effects' : m.name;
-  if (ic && ic.dataset.id !== face) {
-    ic.innerHTML = barSvg(face);
+  if (lbl) lbl.textContent = m.name;
+  if (ic && ic.dataset.id !== m.id) {
+    ic.innerHTML = barSvg(m.id);
     if (ic.dataset.id) barAnim(ic.parentNode, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 240, { easing: 'cubic-bezier(.3, 1.45, .5, 1)' });
-    ic.dataset.id = face;
+    ic.dataset.id = m.id;
   }
-  nav.setAttribute('aria-label', 'Screen: ' + m.name + '. Opens Text, Pulse, Call, Games, Music and Morse');
+  nav.setAttribute('aria-label', 'Screen: ' + m.name + '. Opens Text, Games, Pulse, Music and Morse');
   ui.views.live.dataset.cmode = m.id;
   paintEnd();
   if (cleanScreen) paintClean();
@@ -2808,16 +2797,12 @@ function paintMode() {
 function setCleanMode(id, why) {
   const m = CMODES.find(x => x.id === id);
   if (!m) return;
-  fxOpen = false;
-  if (id === 'pulse' && why === 'auto') return;
-  if (why !== 'auto') walkieMode(id === 'pulse');
-  if (id === 'pulse') { pulseShow(why); return; }
-  /* From Pulse, picking another screen leaves it. */
-  if (!cleanScreen && why !== 'auto' && typeof setClean === 'function') setClean(true);
+  if (id === 'pulse') { if (why !== 'auto') pulseShow(why); return; }
   if (id === 'morse') {
     /* Morse has its own screen with the key; the call bar stays, so the
        centre button leads back to every other mode (owner, 2 December). */
     if (typeof openCallKeyer === 'function' && ui.callKeyer && ui.callKeyer.hidden) openCallKeyer(true, true);
+    if (why !== 'auto') setClean(true);
     cleanMode = 'morse';
     paintMode();
     if (why !== 'auto') { buzz(14); modeEnter('morse'); }
@@ -2825,6 +2810,8 @@ function setCleanMode(id, why) {
     return;
   }
   if (ui.views.live.classList.contains('morse-on') && typeof openCallKeyer === 'function') openCallKeyer(false, true);
+  /* From Pulse, picking another screen leaves it. */
+  if (why !== 'auto') setClean(true);
   cleanMode = id;
   stg.pinnedAt = Date.now();
   stageShow(m.tab);
@@ -2846,67 +2833,7 @@ function pulseShow(why) {
   modeEnter('pulse');
   glog('mode', 'pulse' + (why ? ' (' + why + ')' : ''));
 }
-/* Pulse is push-to-talk: a live hands-free microphone waits while
-   it is up, and is on again when this person leaves it (never because of
-   something that came in). A muted one is left as it is. */
-var walkieWas = false;
-function walkieMode(on) {
-  if (on) { if (channelUp && mode === 'open' && !openMuted) { walkieWas = true; setMode('hold'); } return; }
-  if (!walkieWas) return;
-  walkieWas = false;
-  if (channelUp && mode === 'hold') setMode('open');
-}
-document.addEventListener('girgir:channel', ev => {
-  if ((ev.detail && ev.detail.up) || !walkieWas) return;
-  walkieWas = false;
-  mode = 'open';
-  save();
-});
-var fxOpen = false, fxForce = false;
-/* Effects under Call: open or close the effects over the call picture. */
-function fxToggle(on) {
-  on = on === undefined ? !fxOpen : !!on;
-  if (on === fxOpen) return;
-  fxOpen = on;
-  stg.pinnedAt = Date.now();
-  stageShow(on ? 'fx' : 'voice');
-  paintMode();
-  buzz(12);
-  glog('mode', on ? 'effects opened' : 'effects closed');
-}
-function fxPaint() {
-  const box = $('fxPane');
-  if (!box) return;
-  box.innerHTML = '';
-  /* Say why an effect is not heard, instead of chips that seem dead. */
-  if (fxBlock && voice && voice !== 'off') {
-    const n = document.createElement('div');
-    n.className = 'fx-note';
-    n.innerHTML = '<span></span>';
-    n.querySelector('span').textContent = 'Paused (' + fxBlock + '): your voice goes out plain.';
-    if (fxBlock !== 'new voice engine') {
-      const go = document.createElement('button');
-      go.textContent = 'Use anyway';
-      go.onclick = () => { fxForce = true; fxBlock = ''; fxBad = fxGood = 0; document.body.classList.remove('fx-block'); glog('effects', 'used anyway'); setVoice(voice); fxPaint(); };
-      n.append(go);
-    }
-    box.append(n);
-  }
-  VOICES.forEach(v => {
-    const b = document.createElement('button');
-    b.className = 'fx-chip' + (v.id === voice ? ' on' : '');
-    b.innerHTML = '<i></i><b></b>';
-    b.querySelector('i').textContent = v.face;
-    b.querySelector('b').textContent = v.name;
-    b.onclick = () => { setVoice(v.id); fxPaint(); };
-    box.append(b);
-  });
-  if (voice && voice !== 'off') {
-    const row = strengthSlider('STRENGTH');
-    row.classList.add('fx-amt');
-    box.append(row);
-  }
-}
+var fxForce = false;   // effects on a weak link, asked for in Settings, MIC
 function arcClose() {
   const a = document.querySelector('.mode-arc');
   if (!a) return false;
@@ -2917,17 +2844,18 @@ function arcClose() {
 /* ----- The middle button's picker (owner, 27 December) -----
    Two looks, one choice in Settings: a hand of cards (the bar in the mode's
    own colour) or a reel (a dark bar with a thin light line). Hold and slide,
-   then let go; or tap, then tap one. Every screen is here, Call in the middle. */
-var BAR_CENTRE = ['chat', 'pulse', 'call', 'games', 'music', 'morse'];
+   then let go; or tap, then tap one. Every screen is here, Pulse in the middle. */
+var BAR_CENTRE = ['chat', 'games', 'pulse', 'music', 'morse'];
 var BAR_ICONS = {
-  call: '<path d="M6 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3C10 21 3 14 3 7c0-2 1-4 3-4z"/>',
   chat: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
   pulse: '<path d="M3 10v4M7.5 7v10M12 3.5v17M16.5 7v10M21 10v4"/>',
   talk: '<rect x="6.5" y="7.5" width="11" height="14" rx="2.5"/><path d="M9.5 7.5V2.5M10 11.5h4M10 14.5h4"/>',
   games: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 13.5h.01"/>',
   music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   morse: '<path d="M3 9h7M15 9h6M3 15h.01M8 15h6M20 15h.01"/>',
-  fx: '<path d="M4 12h2l2-6 4 13 3-9 2 2h3"/>'
+  /* Pulse's voice picture, and the key that reacts. */
+  wave: '<path d="M2.5 19l5-3 4-7 4 7 6 3M5 13l4-3 3-5.5 3 5.5 4 3"/>',
+  react: '<circle cx="10.5" cy="13.5" r="8"/><path d="M7 15.2a4 4 0 0 0 7 0M7.9 11.2h.01M13.1 11.2h.01M19.5 2.5v6M16.5 5.5h6"/>'
 };
 function barSvg(id) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + BAR_ICONS[id] + '</svg>'; }
 function barReel() { return prefGet('girgir-bar-reel', '0') === '1'; }
@@ -3275,6 +3203,7 @@ function pickBody(id, again) {
       n.className = 'fz-note';
       n.textContent = 'Paused (' + fxBlock + '): your voice goes out plain.';
       box.append(n);
+      if (fxBlock !== 'new voice engine') chip('Use anyway', false, () => { fxForce = true; fxBlock = ''; fxBad = fxGood = 0; document.body.classList.remove('fx-block'); glog('effects', 'used anyway'); setVoice(voice); again(); }, row());
     }
     const v = row();
     VOICES.forEach(x => chip(x.face + ' ' + x.name.charAt(0).toUpperCase() + x.name.slice(1), x.id === voice, () => { setVoice(x.id); again(); }, v));
@@ -3388,7 +3317,7 @@ addEventListener('resize', () => { if (document.querySelector('.mode-arc.pick'))
     if (Math.abs(dx) > Math.abs(dy)) {
       const i = BAR_CENTRE.indexOf(pulseOn() ? 'pulse' : cleanMode), n = BAR_CENTRE.length;
       setCleanMode(BAR_CENTRE[i < 0 ? 0 : (i + (dx < 0 ? 1 : -1) + n) % n], 'swipe');
-    } else if (dy > 0) { if (cleanMode === 'call' && cleanScreen) fxToggle(); else setCleanMode('call', 'swipe'); }
+    } else if (dy > 0) setCleanMode('pulse', 'swipe');
     else arcOpen(true);
   });
   nav.addEventListener('pointercancel', () => { id = null; clearTimeout(t); });
@@ -3416,21 +3345,7 @@ addEventListener('resize', () => { if (document.querySelector('.mode-arc.pick'))
       $('togFollow').setAttribute('aria-pressed', String(now));
     };
   }
-  document.addEventListener('girgir:channel', ev => { if (ev.detail && ev.detail.up) { cleanMode = 'call'; fxOpen = false; paintMode(); } else arcClose(); });
-  /* Effects live under Call (owner): a swipe down on the call picture opens
-     them, a swipe up closes them. */
-  const st = $('stage');
-  if (st) {
-    let y0 = null, x0 = 0;
-    st.addEventListener('pointerdown', e => { y0 = cleanScreen && cleanMode === 'call' ? e.clientY : null; x0 = e.clientX; });
-    st.addEventListener('pointerup', e => {
-      if (y0 === null) return;
-      const dy = e.clientY - y0, dx = e.clientX - x0; y0 = null;
-      if (Math.abs(dy) < 50 || Math.abs(dx) > Math.abs(dy)) return;
-      if (dy > 0 && !fxOpen) fxToggle(true);
-      else if (dy < 0 && fxOpen) fxToggle(false);
-    });
-  }
+  document.addEventListener('girgir:channel', ev => { if (ev.detail && ev.detail.up) { cleanMode = 'pulse'; paintMode(); } else arcClose(); });
   paintMode();
 })();
 
@@ -3927,14 +3842,47 @@ function padKind() { return pingKind === 'ping' ? 'piano' : pingKind; }
 function drumSvg(n) {
   const cym = (y, c) => '<g class="' + c + '"><ellipse cx="50" cy="' + y + '" rx="48" ry="15" fill="url(#pdGold)" stroke="#7a5a17"/><path d="M50 ' + y + 'L14 ' + (y - 9) + 'L32 ' + (y - 13) + 'ZM50 ' + y + 'L86 ' + (y + 9) + 'L68 ' + (y + 13) + 'Z" fill="#fff6cf" opacity=".5"/>' +
     [40, 32, 24].map(r => '<ellipse cx="50" cy="' + y + '" rx="' + r + '" ry="' + r * 0.31 + '" fill="none" stroke="#6b4c10" stroke-opacity=".4"/>').join('') + '<ellipse cx="50" cy="' + (y - 3) + '" rx="11" ry="5" fill="url(#pdBell)"/><circle cx="50" cy="' + (y - 7) + '" r="2.4" fill="#dfe4e8"/></g>';
-  const pole = '<path d="M50 22V60" stroke="#868e96" stroke-width="2.6"/>';
-  if (n === 6 || n === 4) return '<svg viewBox="0 0 100 60">' + pole + cym(22, 'cy') + '</svg>';
-  if (n === 5) return '<svg viewBox="0 0 100 60">' + pole + cym(31, 'lo') + cym(23, 'cy') + '</svg>';
+  if (n === 6 || n === 4) return '<svg viewBox="0 0 100 60">' + cym(22, 'cy') + '</svg>';
+  if (n === 5) return '<svg viewBox="0 0 100 60">' + cym(31, 'lo') + cym(23, 'cy') + '</svg>';
   if (n === 1) return '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="url(#pdShell)"/><circle cx="50" cy="50" r="42.5" fill="#d8dde2"/><g class="skin"><circle cx="50" cy="50" r="40" fill="url(#pdKick)"/><circle cx="50" cy="50" r="31" fill="none" stroke="#3ddfc6" stroke-width="1.6"/><text x="50" y="55" text-anchor="middle" font-size="15" font-weight="800" font-family="system-ui, sans-serif" fill="#f4f7f8">GirGir</text></g>' +
     [22, 67, 113, 158, 202, 247, 293, 338].map(a => '<rect x="47.5" y="1" width="5" height="10" rx="2" fill="#eef1f3" stroke="#6b737a" stroke-width=".6" transform="rotate(' + a + ' 50 50)"/>').join('') + '</svg>';
   return '<svg viewBox="0 0 100 84"><path d="M4 26V58A46 22 0 0 0 96 58V26Z" fill="url(#' + (n === 3 ? 'pdSteel' : 'pdShell') + ')"/><path d="M4 57A46 22 0 0 0 96 57" fill="none" stroke="#e6eaed" stroke-width="4"/>' +
     [[18, 44], [50, 50], [82, 44]].map(p => '<rect x="' + (p[0] - 2.5) + '" y="' + p[1] + '" width="5" height="17" rx="2" fill="#f4f6f7" stroke="#59616a" stroke-width=".7"/>').join('') +
     '<ellipse cx="50" cy="26" rx="47.5" ry="23" fill="url(#pdSteel)" stroke="#59616a" stroke-width=".8"/><g class="skin"><ellipse cx="50" cy="25" rx="42" ry="19" fill="url(#pdHead)"/><ellipse cx="50" cy="25" rx="17" ry="7.5" fill="#cfcac0" opacity=".35"/></g></svg>';
+}
+/* What the kit stands on (owner, 28 December: "proper stands instead of
+   hovering"), in the kit's own unit, the middle of the pad at 0 0: booms for the
+   two cymbals, the hi-hat's stand and pedal, a snare stand, the tom on the kick,
+   legs, spurs and a rug. One drawing for the full kit, one for the single row
+   of a short pad; the places are the ones in 19-drawn-pads.css. */
+function drumStands() {
+  const rod = (d, w) => '<path d="' + d + '" stroke="#2b3138" stroke-width="' + (w + 0.4) + '"/><path d="' + d + '" stroke="#aab3bb" stroke-width="' + w + '"/><path d="' + d + '" stroke="#f3f6f8" stroke-width="' + w * 0.32 + '" transform="translate(-' + w * 0.2 + ' 0)"/>';
+  const foot = (x, y, k) => '<ellipse cx="' + x + '" cy="' + y + '" rx="' + 1.1 * k + '" ry="' + 0.6 * k + '" fill="#0a0c0f" stroke="#4a525a" stroke-width=".15"/>';
+  const knob = (x, y, k) => '<rect x="' + (x - 0.9 * k) + '" y="' + (y - 0.75 * k) + '" width="' + 1.8 * k + '" height="' + 1.5 * k + '" rx=".4" fill="#d9dfe4" stroke="#2b3138" stroke-width=".25"/>';
+  const tripod = (x, y, s, F, k) => rod('M' + x + ' ' + y + 'L' + (x - s) + ' ' + F + 'M' + x + ' ' + y + 'L' + (x + s) + ' ' + F + 'M' + (x - s * 0.55) + ' ' + (y + (F - y) * 0.55) + 'L' + x + ' ' + (F - 0.6) + 'L' + (x + s * 0.55) + ' ' + (y + (F - y) * 0.55), 0.6 * k) + knob(x, y, k) + foot(x - s, F, k) + foot(x + s, F, k);
+  const legs = (xs, F, k) => xs.map(p => rod('M' + p[0] + ' ' + p[1] + 'V' + (F - 0.8 * k) + 'l' + p[2] + ' ' + 0.8 * k, 0.7 * k) + foot(p[0] + p[2], F, k)).join('');
+  const rug = (y, rx, ry) => '<ellipse cx="0" cy="' + y + '" rx="' + rx + '" ry="' + ry + '" fill="#5a2230"/><ellipse cx="0" cy="' + y + '" rx="' + rx * 0.965 + '" ry="' + ry * 0.86 + '" fill="none" stroke="#d1a03a" stroke-width=".35" stroke-dasharray="1.6 .9"/><ellipse cx="0" cy="' + y + '" rx="' + rx * 0.9 + '" ry="' + ry * 0.68 + '" fill="#6d2c3b"/>';
+  const wrap = (cls, box, inner) => '<svg class="' + cls + '" viewBox="' + box + '"><g fill="none" stroke-linecap="round" stroke-linejoin="round">' + inner + '</g></svg>';
+  const F = 25, f = 7;
+  return wrap('dr-full', '-50 -27 100 54',
+    rug(24.2, 49, 3.4) +
+    /* The crash on its boom, behind the kick; the ride on its own stand. */
+    rod('M-11 -7V14', 1.1) + rod('M-8.6 -5.4L-23 -16.4', 0.8) + knob(-11, -7.2, 1) +
+    rod('M44 -6V19', 1.1) + rod('M47.4 -4.2L29 -15.6', 0.8) + knob(44, -6.2, 1) + tripod(44, 17, 5, F, 1) +
+    /* Hi-hat: the rod through both plates, the pedal at its foot. */
+    rod('M-39 -2.2V21', 0.9) + tripod(-39, 16, 6.4, F, 1) + '<path d="M-40.6 20.6h3.2l1.3 5.2h-5.8z" fill="#c4ccd3" stroke="#2b3138" stroke-width=".3"/><path d="M-40.6 22.2h3.2M-41 23.7h4" stroke="#59616a" stroke-width=".3"/>' +
+    /* Snare: three arms that hold it, and its own three feet. */
+    rod('M-23 21V16M-23 20.4L-32 14.6V12.4M-23 20.4L-14 14.6V12.4', 0.9) + tripod(-23, 20.4, 7, F, 1) +
+    /* Floor tom's legs, the kick's spurs, the tom's holder on the kick. */
+    legs([[14.4, 7, -0.7], [27, 17, 0], [39.6, 7, 0.7]], F, 1.15) +
+    rod('M-9 17L-15 ' + F + 'M11 17L17 ' + F, 0.9) + foot(-15, F, 1) + foot(17, F, 1) +
+    rod('M1 -8V-1', 1.7) + '<rect x="-2.4" y="-5" width="6.8" height="1.7" rx=".5" fill="#d9dfe4" stroke="#2b3138" stroke-width=".25"/>') +
+  wrap('dr-row', '-50 -8 100 16',
+    rug(6.7, 49.6, 1.25) +
+    rod('M-42 -4.2V6', 0.5) + tripod(-42, 3.6, 3.4, f, 0.6) + rod('M-28.5 -4.6V6', 0.5) + tripod(-28.5, 3.6, 3.4, f, 0.6) + rod('M42 -4.6V6', 0.5) + tripod(42, 3.6, 3.4, f, 0.6) +
+    rod('M-14 5.2V3M-14 5L-18.6 2.4M-14 5L-9.4 2.4', 0.5) + tripod(-14, 5, 4, f, 0.6) +
+    legs([[8, 0, -0.3], [14, 3, 0], [20, 0, 0.3]], f, 0.65) + legs([[21.6, 0, -0.3], [28, 3, 0], [34.4, 0, 0.3]], f, 0.65) +
+    rod('M-3.6 3L-6 ' + f + 'M3.6 3L6 ' + f, 0.5) + foot(-6, f, 0.6) + foot(6, f, 0.6));
 }
 const PAD_DEFS = '<svg width="0" height="0" class="pd-defs"><defs>' +
   '<linearGradient id="pdGold" x1="0" x2="1" y1="0" y2=".4"><stop stop-color="#a8791f"/><stop offset=".35" stop-color="#f7dd86"/><stop offset=".6" stop-color="#d1a03a"/><stop offset="1" stop-color="#8a6118"/></linearGradient>' +
@@ -3963,7 +3911,7 @@ function padArt(kind) {
   zones.forEach(z => { z.innerHTML = ''; z.classList.remove('down', 'hit', 'open'); });
   const each = f => zones.forEach(z => { z.innerHTML = f(Number(z.dataset.n)); });
   const extra = html => { const d = document.createElement('div'); d.className = 'pd-x'; d.innerHTML = html; pad.append(d); return d; };
-  if (kind === 'drums') { extra(PAD_DEFS); each(drumSvg); }
+  if (kind === 'drums') { extra(PAD_DEFS); extra(drumStands()).classList.add('dr-hw'); each(drumSvg); }
   else if (kind === 'marimba') each(() => '<b class="mb-tube"></b><b class="mb-bar"></b>');
   else if (kind === 'trumpet') {
     extra(PAD_DEFS + trumpetSvg());
@@ -4304,7 +4252,7 @@ function primaryMsg(m) {
       updateStatus();
       if (extras.length) { sendMicState(); renderGroup(); }
     }
-    else if (m.t === 'note') { noteGlow(primaryCircleId(m), String(m.k || '')); noteIn(m, cleanList(m.from) || peerName || 'They'); songHeard(m.s); }
+    else if (m.t === 'note') { noteGlow(primaryCircleId(m), String(m.k || '')); noteIn(m, cleanList(m.from) || peerName || 'They', primaryCircleId(m)); songHeard(m.s); }
     else if (m.t === 'noteoff') noteOff(m);
     else if (m.t === 'nbend') noteBend(m);
     else if (MUS_TYPES.has(m.t)) musMsg(m, primaryCircleId(m));
@@ -5043,6 +4991,12 @@ function pingTipOff(ms) {
    center with sos on center"): red comes in from all four edges and meets in the
    middle as the SOS goes. Let go, and it draws back. */
 var sosCloseEl = null;
+/* The page's own ground and the browser's bar go red with it, so no strip stays dark. */
+function sosRed(on) {
+  document.documentElement.classList.toggle('sos-red', on);
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = on ? '#c9251c' : '#0a0e10';
+}
 function sosClose(big, small) {
   let el = sosCloseEl;
   if (!el) {
@@ -5050,6 +5004,7 @@ function sosClose(big, small) {
     el.className = 'sos-close';
     el.innerHTML = '<u></u><u></u><u></u><u></u><div class="sc-mid"><b>SOS</b><i></i><span role="status"></span></div>';
     document.body.append(el);
+    sosRed(true);
     void el.offsetWidth;
     el.classList.add('in');
   }
@@ -5063,6 +5018,7 @@ function sosCloseOff() {
   const el = sosCloseEl;
   if (!el) return;
   sosCloseEl = null;
+  sosRed(false);
   el.classList.remove('in');
   setTimeout(() => el.remove(), 300);
 }
@@ -5477,12 +5433,13 @@ function tourList() {
     ['#pingBtn', 'Ping \u{1F6A8}', 'Tap to get their attention. Hold for an urgent ping. Keep holding for SOS: it asks if you are sure, then goes at 15 seconds, the loudest, to everyone in the call.'],
     ['#btnBandPing', 'Ping \u{1F6A8}', 'Tap to get everyone\u2019s attention. Hold for urgent, keep holding for SOS: the loudest, to everyone in the call.'],
     ['#cdTalk', 'Talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
-    ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Pulse, Call, Games, Music or Morse.'],
+    ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Games, Pulse, Music or Morse.'],
+    ['#btnReact', 'React', 'An emoji, a sound, or both at once. Everyone sees and hears it.'],
     ['#btnSound', 'Sound', 'Turn your microphone or the speaker off, set the levels, earpiece or loudspeaker.'],
     ['#btnAdd', 'Share', 'Bring someone into this call, or send a photo, video or your location.'],
     ['#btnRelink', 'Relink', relinkText],
     ['#btnBarSettings', 'Settings', 'Your name, the ping sound, vibration and the floating talk button.'],
-    ['#cdEnd', 'The phone key', 'The phone goes back to the call. Hold the red tab under it and swipe to hang up. That is the tour: How to can show it again.']
+    ['#cdEnd', 'The phone key', 'The phone goes back to the call screen. Hold the red tab under it and swipe to hang up. That is the tour: How to can show it again.']
   ].map(([sel, title, text]) => ({ el: document.querySelector(sel), title, text }))
    .filter(s => s.el && !s.el.hidden && s.el.offsetParent !== null);
 }
@@ -6450,7 +6407,7 @@ addEventListener('resize', barSize);
 function callFit() {
   const v = ui.views && ui.views.live, st = $('stage');
   if (!v || v.hidden || !st) return;
-  if (v.classList.contains('morse-on') || v.classList.contains('pulse-big') || document.body.classList.contains('typing') || Date.now() < barHold) return;
+  if (v.classList.contains('morse-on') || document.body.classList.contains('typing') || Date.now() < barHold) return;
   const root = document.documentElement;
   /* The band follows the phone's width only: one size on every screen. */
   const bk = Math.floor(Math.min(1, innerWidth / 411) * 50) / 50;
@@ -6973,7 +6930,7 @@ function extraMsg(x, m) {
       x.away = m.t === 'away';
       renderGroup();
     }
-    else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); noteIn(m, who); songHeard(m.s); }
+    else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); noteIn(m, who, 'x' + x.id); songHeard(m.s); }
     else if (m.t === 'noteoff') noteOff(m);
     else if (m.t === 'nbend') noteBend(m);
     else if (MUS_TYPES.has(m.t)) musMsg(m, 'x' + x.id);
@@ -8519,7 +8476,7 @@ function openCallKeyer(on, switching) {
      the key, so all three are in view at once. */
   ui.views.live.classList.toggle('morse-on', on);
   if (on && typeof cleanMode !== 'undefined' && cleanMode !== 'morse') { cleanMode = 'morse'; if (typeof paintMode === 'function') paintMode(); }
-  if (!on && typeof cleanMode !== 'undefined' && cleanMode === 'morse') { cleanMode = 'call'; if (typeof cleanScreen !== 'undefined' && cleanScreen) { stageShow('voice'); paintMode(); } }
+  if (!on && typeof cleanMode !== 'undefined' && cleanMode === 'morse') { cleanMode = 'pulse'; setClean(false); }
   if (typeof stageShow === 'function') stageShow('morse');
   ui.btnMorse.setAttribute('aria-pressed', String(on));
   updateBarMain();
@@ -8595,15 +8552,13 @@ ui.hangup.onclick = hangUp;
 /* The ? on the call screen: what each control does, a picture and a line
    each, in the same card as the Morse key's ?. More help leads to How to. */
 const CALL_HELP = [
-  ['\u{1F5E3}\uFE0F', 'Talk', 'PTT: hold the big button while you speak. Hands-free: always on; tap it to mute.'],
-  ['\u{1F610}', 'Voice', 'Tap: the next voice. Hold and slide: pick one. Press the ring round it and slide sideways: how strong. \u21BA: back to normal.'],
+  ['\u{1F610}', 'Voice effects', 'Hold Settings and slide to Mic: a robot, a giant and the rest, and how strong.'],
   ['\u{1F6A8}', 'Ping', 'Tap it to get everyone\u2019s attention. Hold it for an urgent one, keep holding for SOS: from 5 seconds it asks if you are sure, at 15 it goes, the loudest, to everyone in the call. For one person, hold their circle and slide to the bell.'],
   ['\u{1F198}', 'After an SOS', 'It asks what happened, and you can add photos, your location and your last meal. Blood type, age and the rest: fill them in once in Settings \u203a You \u203a SOS details.'],
-  ['\u{1F4EF}', 'Sound', 'Tap: everyone hears it. Hold: pick another, or one you recorded in Music, Mine.'],
-  ['\u270B', 'Reaction', 'Tap: it grows out of your picture on every phone. Hold: pick another.'],
-  ['\u23FA', 'REC', 'A voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
-  ['\u{1F0CF}', 'The middle button', 'Tap it and pick a screen: Text, Pulse, Call, Games, Music or Morse.'],
-  ['\u{1F4FB}', 'Pulse', 'On the middle button, or tap the tab that comes up above Talk with a voice. Stream: everything said, written and sent, in one list. Tape: who talked when. EQ: the voices as bars, and a line for each person that beats as they talk. Tap a message to hear it, slide it to the right to reply, hold it to save or delete. The key with a number plays what you missed.'],
+  ['\u{1F602}', 'React', 'Emoji, sound, or both at once: it grows out of your picture and everyone hears it. Sounds: your own recordings, an instrument, or a fun one.'],
+  ['\u23FA', 'Voice note', 'In Share. While it records, Pulse becomes the recorder, with Pause and Stop.'],
+  ['\u{1F0CF}', 'The middle button', 'Tap it and pick a screen: Text, Games, Pulse, Music or Morse.'],
+  ['\u{1F4FB}', 'Pulse', 'The call\u2019s own screen: the Pulse key on the phone screen, the middle button, or the tab that comes up above Talk with a voice. Stream: everything said, written and sent, in one list. Tape: who talked when. EQ: the voices as bars, and a line for each person that beats as they talk. Wave: the voice as hills. Tap a message to hear it, slide it to the right to reply, hold it to save or delete. The key with a number plays what you missed.'],
   ['\u{1F399}\uFE0F', 'Hold to talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
   ['\u{1F44F}', 'Reactions', 'Hold someone\u2019s circle and slide to send them a \u2764\uFE0F, \u2B50, \u{1F44F}, \u{1F64C} or \u{1F44D}. Hold the group\u2019s name at the top to send one to everyone. Works in every mode.'],
   ['\u21BB', 'Replay', 'The \u21BB on someone\u2019s circle plays their last message again (a red dot while it is new); on your own circle, yours, voice and all.'],
@@ -8967,7 +8922,7 @@ function finishRec(drop) {
     if (drop || ms < 500 || !r.chunks.length) return;
     const blob = new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' });
     const old = msgBy.get(r.key);
-    lastMsg = { url: URL.createObjectURL(blob), blob, who: r.who, ms, at: Date.now(), t0: r.start, fresh: true, miss: !pulseOn() || speakerOff, n: ++replaySeq, key: r.key, re: r.re };
+    lastMsg = { url: URL.createObjectURL(blob), blob, who: r.who, ms, at: Date.now(), t0: r.start, fresh: true, miss: !pulseSeen() || speakerOff, n: ++replaySeq, key: r.key, re: r.re };
     msgBy.set(r.key, lastMsg);
     replayKeep(lastMsg, old);
     paintReplay();
@@ -9268,42 +9223,35 @@ if ($('togReplay')) {
 document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) clearReplay(); });
 
 /* ---------------- the stage ----------------
-   One panel under the buttons that follows what is going on: the voice of
-   whoever talks as a 3D ridge of pitches, the Morse messages, the replays
-   (as sound waves) and shared locations, and the notes of Ping instruments
-   as a little music book that can be played back. It switches by itself;
-   a tab tapped by hand stays put for 15 s. Drawing runs only while there is
-   something moving, to spare the battery. */
+   One panel under the circles that shows what is going on: Pulse, the chat, a
+   game, the music, the Morse messages. It switches by itself; a tab tapped by
+   hand stays put for 15 s. Drawing runs only while there is something moving,
+   to spare the battery. */
 const STAGE_PIN_MS = 15000;
-const stg = { tab: '', pinnedAt: 0, frames: [], voiceRaf: 0, quietSince: 0, notes: [], musicRaf: 0, shared: [], playT0: 0 };
+const stg = { tab: '', pinnedAt: 0, frames: [], notes: [], musicRaf: 0, shared: [], playT0: 0 };
 function stageEl(q) { return document.querySelector(q); }
 function stageShow(tab, auto) {
   if (!$('stage')) return;
   /* Pulse is one screen: all that is said, written and sent lands in it. A game
-     or a song has its own screen, and leaves it (a waiting hands-free microphone
-     stays off: walkieMode). */
+     or a song has its own screen, and leaves it. */
   if (channelUp && pulseOn()) {
     if (!auto && (tab === 'games' || tab === 'music')) { cleanMode = tab; setClean(true); }
     else { if (auto && stg.tab === 'clips') return; tab = 'clips'; }
   }
   if (typeof cleanScreen !== 'undefined' && cleanScreen) {
     if (auto && !followOn()) return;
-    if ((!cmodeOfTab(tab) && !(tab === 'fx' && !auto)) || tab === 'morse') tab = auto ? null : 'voice';
-    if (!tab) return;
+    if (!cmodeOfTab(tab) || tab === 'morse') return;
   }
   if (ui.views.live.classList.contains('morse-on')) tab = 'morse';
   if (auto && stg.tab && stg.tab !== tab && Date.now() - stg.pinnedAt < STAGE_PIN_MS) return;
   stg.tab = tab;
   if (tab !== 'music') loopTourGone();
   document.querySelectorAll('.st-pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
-  if (tab === 'voice') stageVoiceKick();
   if (tab === 'clips') { renderClips(); }
   if (tab === 'chat') { renderChat(); }
   if (tab === 'games' && typeof gameRender === 'function') gameRender();
   if ($('stageTitle')) $('stageTitle').textContent = 'PULSE' + (saverOn ? ' \u00b7 SAVER' : '');
   if (tab === 'music') stageMusicKick();
-  if (tab === 'fx') fxPaint();
-  else if (typeof fxOpen !== 'undefined' && fxOpen) { fxOpen = false; paintMode(); }
   if (tab === 'music' && typeof musicInsts === 'function') { if (pingKind === 'ping' && lastInst !== 'piano') setPingKind(lastInst); musicInsts(); }
   if (tab === 'music' && typeof loopTourOffer === 'function' && !songRun) setTimeout(() => loopTourOffer(), 700);
   if (typeof cleanScreen !== 'undefined' && cleanScreen && cmodeOfTab(tab) && cleanMode !== cmodeOfTab(tab)) { cleanMode = cmodeOfTab(tab); paintMode(); }
@@ -9315,41 +9263,33 @@ function fitCanvas(c) {
   return { w, h, d };
 }
 
-/* Voices: who is talking, and their sound as a ridge of 32 pitch bands that
-   steps back in time (newest at the front). */
-function stageTalker() {
-  if (live && micAnalyser) return { an: micAnalyser, who: 'You', color: '#f0a830' };
-  if (remoteLive && remoteAnalyser) return { an: remoteAnalyser, who: peerTalker || peerName || 'They', color: '#4fb6a3' };
-  const x = joinedExtras().find(x => x.live && x.an);
-  if (x) return { an: x.an, who: x.talker || x.name || 'Someone', color: '#4fb6a3' };
-  return null;
-}
-function stageTalk() {
-  if (live || remoteTalkers().any) stageShow('voice', true);
-  stageVoiceKick();
-}
-function stageVoiceKick() {
-  if (stg.voiceRaf || stg.tab !== 'voice') return;
-  stg.quietSince = 0;
-  stg.voiceRaf = requestAnimationFrame(stageVoiceFrame);
-}
+/* ----- Wave: the voice picture (it was the Call screen) -----
+   Whoever talks, or the message that plays, as a ridge of 32 pitch bands that
+   steps back in time, the newest at the front, in that person's colour. */
 const STAGE_BANDS = 32, STAGE_DEPTH = 22;
-let stageBuf = null;
-function stageVoiceFrame() {
-  stg.voiceRaf = 0;
-  const c = $('stageVoice');
-  if (!c || stg.tab !== 'voice' || ui.views.live.hidden) return;
-  if (saverOn) {
-    const g = c.getContext('2d');
-    if (g) g.clearRect(0, 0, c.width, c.height);
-    if ($('stageWho')) $('stageWho').textContent = 'Battery saver: pictures paused, sound is on';
-    return;
-  }
-  const t = stageTalker();
-  const band = new Array(STAGE_BANDS).fill(0);
-  if (t) {
-    if (!stageBuf || stageBuf.length !== t.an.frequencyBinCount) stageBuf = new Uint8Array(t.an.frequencyBinCount);
-    t.an.getByteFrequencyData(stageBuf);
+let stageBuf = null, waveRaf = 0, waveAt = 0, waveQuiet = 0;
+function stageTalk() { waveKick(); }
+function waveKick() {
+  if (waveRaf || pulseView !== 'wave' || stg.tab !== 'clips' || !pulseSeen() || document.hidden) return;
+  waveQuiet = 0;
+  waveAt = 0;
+  waveRaf = requestAnimationFrame(waveFrame);
+}
+function renderWave(box) { pulseCanvas(box, 'The voice of whoever talks, as hills'); waveKick(); }
+function waveFrame(t) {
+  waveRaf = 0;
+  const box = $('stageClips'), c = box && box.querySelector('canvas');
+  if (!c || pulseView !== 'wave' || stg.tab !== 'clips' || !pulseSeen() || document.hidden) return;
+  /* The battery saver, or a wish for less movement: a few steps a second. */
+  const slow = saverOn || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (waveAt && t - waveAt < (slow ? 200 : 15)) { waveRaf = requestAnimationFrame(waveFrame); return; }
+  waveAt = t;
+  const who = eqTalkers()[0], band = new Array(STAGE_BANDS).fill(0);
+  let color = '';
+  if (who) {
+    const an = who[1];
+    if (!stageBuf || stageBuf.length !== an.frequencyBinCount) stageBuf = new Uint8Array(an.frequencyBinCount);
+    try { an.getByteFrequencyData(stageBuf); } catch (e) { stageBuf.fill(0); }
     /* 80 Hz to about 5 kHz, on a curve so the voice's own range fills it. */
     const hz = (actx && actx.sampleRate || 48000) / 2 / stageBuf.length;
     for (let i = 0; i < STAGE_BANDS; i++) {
@@ -9358,24 +9298,19 @@ function stageVoiceFrame() {
       for (let k = Math.floor(f0 / hz); k <= Math.ceil(f1 / hz) && k < stageBuf.length; k++) m = Math.max(m, stageBuf[k]);
       band[i] = m / 255;
     }
-    stg.quietSince = 0;
-    $('stageWho').textContent = t.who + (t.who === 'You' ? ' · live' : ' · talking');
-    $('stageWho').style.color = t.color;
-  } else if (!stg.quietSince) stg.quietSince = Date.now();
-  stg.frames.unshift({ v: band, color: t ? t.color : (stg.frames[0] && stg.frames[0].color) || '#4fb6a3' });
-  if (stg.frames.length > STAGE_DEPTH) stg.frames.length = STAGE_DEPTH;
-  const { w, h } = fitCanvas(c);
-  const g = c.getContext('2d');
+    color = (pulsePeople().find(p => p.who === who[0]) || { c: '#4fb6a3' }).c;
+    waveQuiet = 0;
+  } else if (!waveQuiet) waveQuiet = Date.now();
+  stg.frames.unshift({ v: band, color: color || (stg.frames[0] && stg.frames[0].color) || '#4fb6a3' });
+  stg.frames.length = STAGE_DEPTH;
+  const { w, h } = fitCanvas(c), g = c.getContext('2d');
   g.clearRect(0, 0, w, h);
-  for (let j = stg.frames.length - 1; j >= 0; j--) {
-    const fr = stg.frames[j], depth = j / STAGE_DEPTH;
+  for (let j = STAGE_DEPTH - 1; j >= 0; j--) {
+    const fr = stg.frames[j] || { v: new Array(STAGE_BANDS).fill(0), color: '#4fb6a3' }, depth = j / STAGE_DEPTH;
     const scale = 1 - depth * 0.45, x0 = w * (1 - scale) / 2, base = h * (0.94 - depth * 0.62);
     g.beginPath();
     g.moveTo(x0, base);
-    for (let i = 0; i < STAGE_BANDS; i++) {
-      const x = x0 + (i + 0.5) / STAGE_BANDS * w * scale;
-      g.lineTo(x, base - fr.v[i] * h * 0.55 * scale);
-    }
+    for (let i = 0; i < STAGE_BANDS; i++) g.lineTo(x0 + (i + 0.5) / STAGE_BANDS * w * scale, base - fr.v[i] * h * 0.55 * scale);
     g.lineTo(x0 + w * scale, base);
     g.closePath();
     g.fillStyle = '#0d1417';
@@ -9386,12 +9321,8 @@ function stageVoiceFrame() {
     g.stroke();
     g.globalAlpha = 1;
   }
-  if (!t && stg.quietSince && Date.now() - stg.quietSince > 1500) {
-    $('stageWho').textContent = stg.frames.length ? 'Quiet' : 'Voices show here as people talk';
-    $('stageWho').style.color = '';
-    return;
-  }
-  stg.voiceRaf = requestAnimationFrame(stageVoiceFrame);
+  if (waveQuiet && Date.now() - waveQuiet > 1500) return;
+  waveRaf = requestAnimationFrame(waveFrame);
 }
 
 /* Music: each note as a dot, higher notes higher, scrolling left over 8 s;
@@ -9489,7 +9420,7 @@ function clipPeaks(clip) {
    A tap plays a message and opens Reply, Save, Delete under it; holding opens
    them without a sound; sliding it to the right answers it. */
 var PULSE_VIEW_KEY = 'girgir-pulse-view', pulseView = prefGet(PULSE_VIEW_KEY, 'stream');
-if (pulseView !== 'tape' && pulseView !== 'eq') pulseView = 'stream';
+if (!['tape', 'eq', 'wave'].includes(pulseView)) pulseView = 'stream';
 var clipOpen = 0, clipSig = '', clipHold = false;
 const WT_IC = {
   play: '<path class="solid" d="M8 5.5v13l11-6.5z"/>', stop: '<rect class="solid" x="7" y="7" width="10" height="10" rx="2"/>',
@@ -9527,7 +9458,7 @@ function segWatch() {
   segRun();
 }
 function segRun() {
-  const need = stg.tab === 'clips' && pulseOn() && !document.hidden && talkSegs.some(s => !s.t1);
+  const need = stg.tab === 'clips' && pulseSeen() && !document.hidden && talkSegs.some(s => !s.t1);
   if (need && !segTimer) segTimer = setInterval(segTick, SEG_MS / 2);
   if (!need && segTimer) { clearInterval(segTimer); segTimer = 0; }
 }
@@ -9702,7 +9633,6 @@ function playNext() {
 function pulseHead() {
   document.querySelectorAll('#pulseView button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === pulseView)));
   $('pulseView').dataset.v = pulseView;
-  $('pulseForm').hidden = pulseView !== 'stream';
   const b = $('btnPlayNew'), n = replayLog.filter(c => c.miss && !c.gone && !c.me).length, say = playQOn ? 'Stop' : n + ' new';
   b.hidden = !n && !playQOn;
   if (b.dataset.say === say) return;
@@ -9715,9 +9645,11 @@ function renderClips() {
   const box = $('stageClips');
   /* Never pull a key out from under the finger that holds it. */
   if (!box || clipHold) return;
-  pulseHead();
   segRun();
+  if (!pulseSeen()) return;
+  pulseHead();
   if (pulseView === 'eq') { renderEq(box); return; }
+  if (pulseView === 'wave') { renderWave(box); return; }
   const items = pulseItems(), going = talkSegs.filter(s => !s.t1);
   const sig = JSON.stringify([pulseView, clipOpen, replayOn(), going.map(s => s.t0 + s.key), talkSegs.length, pulseView === 'tape' ? (circlePeople() || []).map(p => [p.name, !!p.away]) : 0,
     items.map(({ c, it, r, e }) => c ? [c.n, c.ms, !!c.gone, !!c.miss, !!c.peaks, replayingClip === c, replyTo === c] : it ? [it.at, it.state, it.size ? Math.round(it.got / it.size * 100) : 0] : r ? 'r' + r.n : [e.n, e.c])]);
@@ -9783,26 +9715,27 @@ function pulsePeople() {
 const EQ_BANDS = 24, EQ_STEP = 55;
 var eqLines = new Map(), eqBand = [], eqRaf = 0, eqLast = 0, eqAcc = 0, eqEnd = 0;
 const eqTime = new Uint8Array(512), eqFreq = new Uint8Array(256);
-function renderEq(box) {
-  if (!box.querySelector('canvas')) {
-    box.dataset.last = '';
-    box.className = 'st-clips eq';
-    box.innerHTML = '';
-    const c = document.createElement('canvas');
-    c.setAttribute('role', 'img');
-    c.setAttribute('aria-label', 'Equalizer, and a line for each person that beats as they talk');
-    box.append(c);
-  }
-  eqKick();
+function pulseCanvas(box, label) {
+  const old = box.querySelector('canvas');
+  if (old && old.dataset.v === pulseView) return;
+  box.dataset.last = '';
+  box.className = 'st-clips eq';
+  box.innerHTML = '';
+  const c = document.createElement('canvas');
+  c.dataset.v = pulseView;
+  c.setAttribute('role', 'img');
+  c.setAttribute('aria-label', label);
+  box.append(c);
 }
+function renderEq(box) { pulseCanvas(box, 'Equalizer, and a line for each person that beats as they talk'); eqKick(); }
 function eqKick() {
-  if (eqRaf || pulseView !== 'eq' || stg.tab !== 'clips' || !pulseOn() || document.hidden) return;
+  if (eqRaf || pulseView !== 'eq' || stg.tab !== 'clips' || !pulseSeen() || document.hidden) return;
   eqLast = 0;
   eqRaf = requestAnimationFrame(eqFrame);
 }
 /* A ping or a fun sound: a heartbeat on that person's line. */
 function eqMark(who) {
-  if (pulseView !== 'eq' || stg.tab !== 'clips') return;
+  if (pulseView !== 'eq' || stg.tab !== 'clips' || !pulseSeen()) return;
   eqLine(who || 'You').q.push(0.25, -0.35, 1, -0.9, 0.45, -0.15);
   eqEnd = Date.now() + 1600;
   eqKick();
@@ -9823,7 +9756,7 @@ function eqTalkers() {
 function eqFrame(t) {
   eqRaf = 0;
   const box = $('stageClips'), c = box && box.querySelector('canvas');
-  if (!c || pulseView !== 'eq' || stg.tab !== 'clips' || !pulseOn() || document.hidden) return;
+  if (!c || pulseView !== 'eq' || stg.tab !== 'clips' || !pulseSeen() || document.hidden) return;
   const slow = saverOn || matchMedia('(prefers-reduced-motion: reduce)').matches, gap = eqLast ? t - eqLast : 33;
   if (eqLast && gap < (slow ? 180 : 28)) { eqRaf = requestAnimationFrame(eqFrame); return; }
   eqLast = t;
@@ -10016,14 +9949,16 @@ function renderTape(box, items) {
 var tapePick = null;
 document.querySelectorAll('#pulseView button').forEach(b => { b.onclick = () => pulseSet(b.dataset.v); });
 if ($('btnPlayNew')) $('btnPlayNew').onclick = playNew;
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { segRun(); eqKick(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { segRun(); pulseWake(); } });
+/* Pulse came into view (the phone screen went, or the app is back). */
+function pulseWake() { if (stg.tab === 'clips' && pulseSeen()) renderClips(); else segRun(); }
 document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) { talkSegs = []; pulseEvs = []; tapePick = null; clipOpen = 0; eqLines.clear(); eqBand = []; segRun(); } });
 /* Turned round or made smaller: still at the newest, if it was. */
 if (window.ResizeObserver && $('stageClips')) {
   let low = true;
   const box = $('stageClips');
   box.addEventListener('scroll', () => { low = box.scrollHeight - box.scrollTop - box.clientHeight < 60; }, { passive: true });
-  new ResizeObserver(() => { eqKick(); if (low && pulseView === 'stream') box.scrollTop = box.scrollHeight; const t = box.querySelector('.tp-scroll'); if (t && t.dataset.end === '1') t.scrollLeft = t.scrollWidth; }).observe(box);
+  new ResizeObserver(() => { eqKick(); waveKick(); if (low && pulseView === 'stream') box.scrollTop = box.scrollHeight; const t = box.querySelector('.tp-scroll'); if (t && t.dataset.end === '1') t.scrollLeft = t.scrollWidth; }).observe(box);
 }
 function replyBind(b, c) {
   let at = 0;
@@ -10102,10 +10037,9 @@ function takeShared(m, who, me) {
   chatAdd({ type: 'loc', lat, lng, who: who || 'Someone', me: !!me });
   stageShow('chat', true);
 }
-if ($('btnPulseSize')) { $('btnPulseSize').onclick = () => setPulseBig(!pulseBig); setTimeout(() => setPulseBig(false), 0); }
 document.addEventListener('girgir:channel', ev => {
-  if (ev.detail && ev.detail.up) { if (!stg.tab) stageShow('voice'); return; }
-  if (pulseBig) setPulseBig(false);
+  if (ev.detail && ev.detail.up) { if (!stg.tab) stageShow('clips'); return; }
+  rxOpen(false);
   stg.notes = []; stg.shared = []; stg.frames = []; stg.tab = ''; stg.pinnedAt = 0;
   stg.chat = []; stg.incoming = {};
   if (typeof recSession !== 'undefined' && recSession) recStop();
@@ -10261,7 +10195,27 @@ function gameSound(kind, n) {
     g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(amp, t + at + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
     s.connect(f).connect(g).connect(ctx.destination); s.start(t + at); s.stop(t + at + dur + 0.02);
   };
-  if (kind === 'buzz') { tone('triangle', 196, 0, 0.28, 0.32); tone('triangle', 147, 0.05, 0.26, 0.28); }
+  /* Paper: a burst of noise with a hard start. `body` is the table under it. */
+  const paper = (at, f0, dur, amp, body) => {
+    if (musNoiseBuf) {
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = musNoiseBuf; f.type = 'bandpass'; f.frequency.value = f0; f.Q.value = 0.8;
+      g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(amp, t + at + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+      s.connect(f).connect(g).connect(ctx.destination); s.start(t + at, Math.random()); s.stop(t + at + dur + 0.02);
+    }
+    if (body) tone('sine', 170, at, 0.07, body, 80);
+  };
+  const vary = 0.9 + Math.random() * 0.2;
+  /* The cards of vendor/tablegames.js. */
+  if (kind === 'slide') swish(0, 0.17, 0.42, 1500 * vary, 4200 * vary);
+  else if (kind === 'flip') { paper(0, 3400 * vary, 0.035, 0.34); paper(0.045, 2100 * vary, 0.05, 0.22); }
+  else if (kind === 'slap') { paper(0, 2300 * vary, 0.06, n ? 0.2 : 0.4, n ? 0.12 : 0.26); }
+  else if (kind === 'tap') paper(0, 1700 * vary, 0.04, 0.24, 0.12);
+  else if (kind === 'deal1') { swish(0, 0.09, 0.2, 2400 * vary, 5200 * vary); paper(0.3, 2600 * vary, 0.035, 0.26, 0.07); }
+  else if (kind === 'fan') for (let i = 0; i < Math.min(12, n || 6); i++) paper(i * 0.045, (2400 + i * 160) * vary, 0.03, 0.15);
+  else if (kind === 'riffle') { for (let i = 0; i < 20; i++) paper(0.36 * Math.pow(i / 20, 0.8), 2500 + (i % 2) * 900 + i * 40, 0.022, 0.06 + i * 0.005); paper(0.4, 1500, 0.07, 0.26, 0.18); }
+  else if (kind === 'turn') { tone('triangle', 587, 0.16, 0.12, 0.13); tone('triangle', 880, 0.28, 0.22, 0.13); }
+  else if (kind === 'buzz') { tone('triangle', 196, 0, 0.28, 0.32); tone('triangle', 147, 0.05, 0.26, 0.28); }
   else if (kind === 'win') { tone('triangle', 784, 0, 0.12, 0.2); tone('triangle', 1047, 0.12, 0.2, 0.2); }
   else if (kind === 'go') tone('triangle', 660, 0, 0.08, 0.15);
   else if (kind === 'join') tone('sine', 520 + 90 * (n || 0), 0, 0.12, 0.14, 780 + 90 * (n || 0));
@@ -11248,7 +11202,7 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('click', () => { if (tapBeside && typeBox(document.activeElement)) document.activeElement.blur(); tapBeside = false; });
 if (window.visualViewport) ['resize', 'scroll'].forEach(n => window.visualViewport.addEventListener(n, () => { if (document.body.classList.contains('typing')) chatKb(); }));
 [['chatForm', 'chatIn'], ['pulseForm', 'pulseIn']].forEach(([form, box]) => {
-  if ($(form)) $(form).addEventListener('submit', e => { e.preventDefault(); if (chatSay($(box).value)) $(box).value = ''; });
+  if ($(form)) $(form).addEventListener('submit', e => { e.preventDefault(); if (!chatSay($(box).value)) return; $(box).value = ''; if (box === 'pulseIn') pulseSet('stream'); });
 });
 /* Text to everyone; true when it went. */
 function chatSay(v) {
@@ -12809,26 +12763,7 @@ if ($('btnSongSave')) $('btnSongSave').onclick = () => {
 /* The middle of the call bar: the Morse key on the voice screen, the talk
    button on the Morse screen. Swiping it up switches screens; the lever
    beside it shows that, and tapping the lever switches too. */
-function morseScreen() { return !ui.callKeyer.hidden || pulseBig; }
-/* Pulse big (0.98 / 0.45): Pulse takes the console's place; the middle
-   button talks meanwhile (as on the Morse screen). ⤢ / ⤡ on Pulse's tab
-   row, or a swipe up on the middle button, switch back. Not kept between
-   calls. */
-var pulseBig = false;
-function setPulseBig(on) {
-  pulseBig = !!on && ui.callKeyer.hidden;
-  ui.views.live.classList.toggle('pulse-big', pulseBig);
-  const b = $('btnPulseSize');
-  if (b) {
-    b.innerHTML = pulseBig
-      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
-      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
-    b.setAttribute('aria-pressed', String(pulseBig));
-    b.setAttribute('aria-label', pulseBig ? 'Make Pulse smaller' : 'Make Pulse bigger');
-  }
-  updateBarMain();
-  if (typeof stageShow === 'function' && stg.tab) stageShow(stg.tab);
-}
+function morseScreen() { return !ui.callKeyer.hidden; }
 var barFaceKey = '';
 function updateBarMain() {
   const b = $('barMain');
@@ -12854,7 +12789,6 @@ function updateBarMain() {
     : 'Switch to the Morse screen (or swipe the middle button up)');
 }
 function switchCallScreen() {
-  if (pulseBig) setPulseBig(false);
   openCallKeyer(ui.callKeyer.hidden, true);
   ui.btnMorse.classList.remove('shift');
   void ui.btnMorse.offsetWidth;
@@ -12883,7 +12817,7 @@ function switchCallScreen() {
     b.classList.remove('pressed');
     if (asTalk) talkRelease('swipe');
     else if (callKeyer) callKeyer.keyCancel();
-    if (pulseBig) setPulseBig(false); else switchCallScreen();
+    switchCallScreen();
   });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => b.addEventListener(type, () => {
     if (!active) return;
@@ -13915,12 +13849,12 @@ function musMsg(m, cid) {
   if (m.t === 'fx') {
     if (!FUN_SOUNDS.some(f => f.id === m.id)) return;
     funPlay(m.id);
-    if (cid) { noteGlow(cid, 'fx'); bandGrow(cid, false, FUN_SOUNDS.find(f => f.id === m.id).face, NOTE_COLORS.fx); eqMark(circleName(cid)); }
+    if (cid) { noteGlow(cid, 'fx'); if (!m.q) bandGrow(cid, false, FUN_SOUNDS.find(f => f.id === m.id).face, NOTE_COLORS.fx); eqMark(circleName(cid)); }
   } else if (m.t === 'padhit') {
     const h = String(m.h || '');
     if (!/^[0-9a-f]{16}$/.test(h)) return;
     musPlaySnd(h);
-    if (cid) { noteGlow(cid, 'mine'); bandGrow(cid, false, '\u{1F3B5}', '#b68cff', 'beat', (musSnd.get(h) || {}).nm); eqMark(circleName(cid)); }
+    if (cid) { noteGlow(cid, 'mine'); if (!m.q) bandGrow(cid, false, '\u{1F3B5}', '#b68cff', 'beat', (musSnd.get(h) || {}).nm); eqMark(circleName(cid)); }
   } else if (m.t === 'sndwant') {
     const h = String(m.h || '');
     if (!/^[0-9a-f]{16}$/.test(h)) return;
@@ -14594,17 +14528,18 @@ function mineSet(i, tr, name) {
   minePaint();
   mineSheetPaint();
 }
-function mineHit(i, el) {
+/* `q`: with an emoji (React, Both), which grows in the band instead. */
+function mineHit(i, el, q) {
   const p = musPads[i];
   if (!p) return;
   musPlaySnd(p.h);
   if (anyLinkOpen()) {
     if (!musSent.has(p.h)) musPush(p.h);
-    if (gdMay('padhit')) sendAll({ t: 'padhit', h: p.h });
+    if (gdMay('padhit')) sendAll(q ? { t: 'padhit', h: p.h, q: 1 } : { t: 'padhit', h: p.h });
   }
   loopRecEv({ k: 'm', h: p.h });
   noteGlow('', 'mine', true);
-  bandGrow('', true, '\u{1F3B5}', MUS_PAD_COLORS[i], 'beat', p.name);
+  if (!q) bandGrow('', true, '\u{1F3B5}', MUS_PAD_COLORS[i], 'beat', p.name);
   eqMark('');
   if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
 }
@@ -14623,7 +14558,7 @@ async function soundToPad(blob, name) {
     if (!tr) { toast('That one is silent', 2500); return; }
     mineSet(i, tr, name);
     funKeySet('m:' + musPads[i].h);
-    toast('\u{1F3B5} ' + name + ' is on your sound key and pad ' + (i + 1), 3500);
+    toast('\u{1F3B5} ' + name + ' is on pad ' + (i + 1) + ', and in React', 3500);
   } catch (e) { toast('It will not play here', 2500); }
 }
 function mineGifts() {
@@ -14660,12 +14595,12 @@ async function mineKeepGift(h, slot) {
   musPlaySnd(h);
   $('padSay').textContent = 'Kept ' + (g.by ? g.by + '\u2019s ' : '') + g.nm + ' on ' + (i === mineSlot ? 'this pad.' : 'pad ' + (i + 1) + '.');
 }
-function funHit(id, el) {
+function funHit(id, el, q) {
   funPlay(id);
-  if (anyLinkOpen() && gdMay('fx')) sendAll({ t: 'fx', id });
+  if (anyLinkOpen() && gdMay('fx')) sendAll(q ? { t: 'fx', id, q: 1 } : { t: 'fx', id });
   loopRecEv({ k: 'f', id });
   noteGlow('', 'fx', true);
-  bandGrow('', true, FUN_SOUNDS.find(f => f.id === id).face, NOTE_COLORS.fx);
+  if (!q) bandGrow('', true, FUN_SOUNDS.find(f => f.id === id).face, NOTE_COLORS.fx);
   eqMark('');
   if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
 }
@@ -15133,7 +15068,7 @@ function reactTo(id, obj) {
 function reactSend(to, r) {
   r = Math.max(0, Math.min(REACTS.length - 1, r | 0));
   const now = Date.now();
-  if (now - reactAt < 220 || !gdMay('react')) return;
+  if (now - reactAt < 220 || !gdMay('react')) return false;
   reactAt = now;
   const by = String(myName || '').slice(0, 24);
   if (to === '*') {
@@ -15141,8 +15076,9 @@ function reactSend(to, r) {
     bandGrow('', true, REACTS[r][0], REACTS[r][2], REACTS[r][1]);
     eqMark('');
   } else if (reactTo(to, { t: 'reactto', r, by })) reactShow(to, false, r);
-  else { toast('Could not reach them just now'); return; }
+  else { toast('Could not reach them just now'); return false; }
   buzz(12);
+  return true;
 }
 /* Hold someone else's circle (called for each circle as it is drawn). */
 function reactBindCircle(d, p) {
@@ -15219,7 +15155,7 @@ function loopTourGone() {
   if (a && timedNow === a) { prefSet(LOOP_TOUR_KEY, ''); a.done('later'); }
 }
 function minePaint() {
-  if (typeof paintFunKey === 'function' && funKey) paintFunKey();
+  if (typeof rxPaint === 'function' && rxOn()) rxPaint();
   const box = $('musMine');
   if (!box) return;
   const gifts = mineGifts();
@@ -15338,7 +15274,7 @@ function mineRecStop() {
   const tr = mineTrim(buf);
   if (!tr) { $('padSay').textContent = 'Nothing heard. Try again closer to the mic.'; return; }
   mineSet(mineSlot, tr, 'Take ' + (++mineTakes));
-  if (mineForKey) { funKeySet('m:' + musPads[mineSlot].h); $('padSay').textContent = 'Saved, and on your sound key.'; }
+  if (mineForKey) { funKeySet('m:' + musPads[mineSlot].h); $('padSay').textContent = 'Saved. It is in React too.'; }
   else $('padSay').textContent = 'Saved. Tap the pad to play it.';
 }
 async function minePickFile(e) {
@@ -16048,11 +15984,13 @@ function noteBend(m) {
 }
 /* Held notes from the others, until their release (or 8 s). */
 const heldIn = new Map();
-function noteIn(m, who) {
+function noteIn(m, who, cid) {
   const kind = String(m.k || '');
   const semi = typeof m.s === 'number' ? m.s : undefined;
   const hold = !!m.hold && typeof m.id === 'string' && !!INST_SUSTAIN[kind];
   const vel = Math.max(0.25, Math.min(1.5, Number(m.v) || 1));
+  /* From React (`rx`): only heard, it is no playing along; the first one shows. */
+  if (m.rx) { who = undefined; if (m.rx === 1 && cid) bandGrow(cid, false, pingKindInfo(kind).face, NOTE_COLORS[kind]); }
   const hd = playInstrument(kind, Number(m.n) || 0, who, false, semi, { hold, mute: !!m.pm, vel, tone: m.g, by: 'f' + who });
   if (!hold || !hd) return;
   const id = m.id.slice(0, 24);
@@ -16214,63 +16152,117 @@ holdPick(ui.voice, {
   tap: cycleVoice,
   pick: id => setVoice(id)
 });
-/* Two keys that everyone sees and hears (owner, 28 December: "interaction
-   buttons, one visual and one sounds that can be picked from music, even recorded
-   under Mine"). A tap sends the one on the key; holding opens the picker. What
-   is sent grows out of the avatar that sent it, in the band (bandGrow). */
-var funKey = prefGet('girgir-fun-key', 'horn'), reactKey = prefGet('girgir-react-key', '\u270B');
-/* A fun sound by its id, one of the Mine pads as 'm:' and its sound's hash. */
+/* ----- React: one key, one window (owner, 28 December) -----
+   "Only one react button, that pops up a window for visual, sound and both
+   together". Emoji grow out of the avatar that sent them, in the band; sounds
+   are this phone's recordings (Music, Mine), an instrument's few notes or a fun
+   one. Both keeps a pair, ready to go again. The window stays for the next one:
+   the key, a tap on the list behind it or Back closes it. */
+var rxTab = prefGet('girgir-react-tab', 'see'), funKey = prefGet('girgir-fun-key', 'horn'), reactKey = prefGet('girgir-react-key', '\u{1F602}');
+/* [note, when (ms)] for each instrument. */
+const RX_TONES = {
+  piano: [[0, 0], [2, 110], [3, 220], [5, 330]], guitar: [[0, 0], [1, 45], [2, 90], [3, 135], [5, 180]], marimba: [[5, 0], [3, 110], [2, 220], [5, 360]], trumpet: [[0, 0], [2, 160], [5, 320]],
+  drums: [[0, 0], [5, 130], [3, 260], [3, 350], [0, 470]], clap: [[4, 0], [4, 170], [4, 340]], cowbell: [[3, 0], [3, 160], [5, 320]]
+};
 function soundList() {
   /* People's own recordings first (owner, 28 December: "these should be handy"). */
-  return musPads.map((p, i) => p && { id: 'm:' + p.h, face: '<span class="pd" style="--c:' + MUS_PAD_COLORS[i] + '">\u266A</span>', name: p.name, pad: i }).filter(Boolean)
-    .concat(FUN_SOUNDS.filter(f => !f.off).map(f => ({ id: f.id, face: f.face, name: f.name.toLowerCase() })));
+  return musPads.map((p, i) => p && { id: 'm:' + p.h, face: '<span class="pd" style="--c:' + MUS_PAD_COLORS[i] + '">\u266A</span>', name: p.name, pad: i, k: 'mine' }).filter(Boolean)
+    .concat(Object.keys(RX_TONES).map(id => ({ id: 'i:' + id, face: pingKindInfo(id).face, name: pingKindInfo(id).name, k: 'inst' })),
+      FUN_SOUNDS.filter(f => !f.off).map(f => ({ id: f.id, face: f.face, name: f.name.toLowerCase(), k: 'fun' })));
 }
-const soundNow = () => { const l = soundList(); return l.find(f => f.id === funKey) || l.find(f => f.pad === undefined); };
+const soundNow = () => { const l = soundList(); return l.find(f => f.id === funKey) || l.find(f => f.id === 'horn'); };
 const reactNow = () => Math.max(0, REACTS.findIndex(r => r[0] === reactKey));
-function soundHit(s) { const b = $('btnFunKey'); if (s.pad !== undefined) mineHit(s.pad, b); else funHit(s.id, b); buzz(12); }
-function funKeySet(id) { funKey = id; prefSet('girgir-fun-key', id); paintFunKey(); }
-function paintFunKey() {
-  const b = $('btnFunKey'), e = $('btnReact');
-  if (!b || !e) return;
-  const f = soundNow(), r = REACTS[reactNow()];
-  b.querySelector('i').innerHTML = f.face;
-  b.querySelector('small').textContent = f.name;
-  b.setAttribute('aria-label', 'Sound: ' + f.name + '. Tap: everyone hears it. Hold to pick another');
-  e.querySelector('i').textContent = r[0];
-  e.querySelector('small').textContent = r[3].toLowerCase();
-  e.setAttribute('aria-label', 'Reaction: ' + r[3].toLowerCase() + '. Tap: everyone sees it. Hold to pick another');
+/* To everyone; `q`: an emoji goes with it. `here`: only to try it. */
+function soundHit(s, q, here) {
+  buzz(12);
+  if (s.pad !== undefined) { if (here) musPlaySnd(musPads[s.pad].h); else mineHit(s.pad, null, q); return; }
+  if (s.k !== 'inst') { if (here) funPlay(s.id); else funHit(s.id, null, q); return; }
+  const kind = s.id.slice(2), ctx = musAudio(), t0 = ctx ? ctx.currentTime : 0, go = !here && anyLinkOpen() && gdMay('fx');
+  RX_TONES[kind].forEach(([n, ms], i) => {
+    if (ctx) playInstrument(kind, n, undefined, false, undefined, { at: t0 + ms / 1000 + 0.01, by: 'me' });
+    if (go) setTimeout(() => sendAll({ t: 'note', k: kind, n, rx: i || q ? 2 : 1 }), ms);
+  });
+  if (here) return;
+  noteGlow('', kind, true);
+  if (!q) bandGrow('', true, s.face, NOTE_COLORS[kind]);
+  eqMark('');
 }
-holdPick($('btnFunKey'), {
-  label: 'Sounds',
-  items: () => [{ id: 'go', face: '\u{1F399}\uFE0F', name: 'record' }]
-    .concat(mineGifts().slice(0, 4).map(g => ({ id: 'g:' + g.h, face: '\u{1F381}', name: g.nm })), soundList()),
-  current: () => soundNow().id,
-  tap: () => soundHit(soundNow()),
-  pick: id => {
-    const free = musPads.findIndex(p => !p);
-    /* Record one right here; it goes on this key. A sound a friend sent: the same. */
-    if (id === 'go' || id.startsWith('g:')) {
-      if (free < 0) { toast('All 8 pads are full. Remove one in Music, Mine', 3000); return; }
-      if (id === 'go') { mineSheetOpen(free); mineForKey = true; }
-      else mineKeepGift(id.slice(2), free).then(ok => { if (ok) { funKeySet('m:' + id.slice(2)); mineHit(free, $('btnFunKey')); } });
-      return;
-    }
-    funKey = id; prefSet('girgir-fun-key', id); paintFunKey(); soundHit(soundNow());
+function rxOn() { const w = $('rxBox'); return !!w && !w.hidden; }
+function rxOpen(on) {
+  const w = $('rxBox'), b = $('btnReact');
+  if (!w || !b || on === rxOn()) return;
+  w.hidden = !on;
+  b.setAttribute('aria-expanded', String(on));
+  if (!on) { w.querySelector('.rx-body').innerHTML = ''; return; }
+  buzz(10);
+  if (document.activeElement === $('pulseIn')) $('pulseIn').blur();
+  rxPaint(true);
+  barAnim(w, [{ transform: 'translateY(16px) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], 220);
+}
+function rxTile(face, name, label, fn, cls) {
+  const b = wtMk('button', 'rx-t' + (cls || ''));
+  b.type = 'button';
+  const i = wtMk('i');
+  i.setAttribute('aria-hidden', 'true');
+  if (face[0] === '<') i.innerHTML = face; else i.textContent = face;
+  b.append(i);
+  if (name) b.append(wtMk('small', null, name));
+  b.setAttribute('aria-label', label || name);
+  b.onclick = () => { b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); fn(); };
+  return b;
+}
+/* Record one right here, or keep one a friend sent: both end on a free pad. */
+function rxNew(h) {
+  const free = musPads.findIndex(p => !p);
+  if (free < 0) { toast('All 8 pads are full. Remove one in Music, Mine', 3000); return; }
+  if (!h) { mineSheetOpen(free); mineForKey = true; return; }
+  mineKeepGift(h, free).then(ok => { if (ok) { funKeySet('m:' + h); mineHit(free); } });
+}
+function funKeySet(id) { funKey = id; prefSet('girgir-fun-key', id); if (rxOn()) rxPaint(); }
+function rxPaint(fresh) {
+  const w = $('rxBox'), box = w.querySelector('.rx-body'), was = fresh ? {} : { t: box.scrollTop, l: [...box.querySelectorAll('.rx-strip')].map(s => s.scrollLeft) };
+  if (!['see', 'hear', 'both'].includes(rxTab)) rxTab = 'see';
+  w.dataset.tab = rxTab;
+  w.querySelectorAll('.rx-tabs button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === rxTab)));
+  box.innerHTML = '';
+  const grid = (label, tiles) => { const g = wtMk('div', 'rx-grid'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', label); g.append(...tiles); return g; };
+  if (rxTab === 'see') box.append(grid('Emoji', reactItems(true).map(r => rxTile(r.face, '', r.name, () => reactSend('*', Number(r.id)), ' big'))));
+  else if (rxTab === 'hear') {
+    const l = soundList(), of = k => l.filter(s => s.k === k).map(s => rxTile(s.face, s.name, '', () => soundHit(s)));
+    [['Yours', [rxTile('\u{1F399}\uFE0F', 'record', 'Record a sound', () => rxNew(), ' new')].concat(of('mine'), mineGifts().slice(0, 4).map(g => rxTile('\u{1F381}', g.nm, 'Keep ' + g.nm + (g.by ? ' from ' + g.by : ''), () => rxNew(g.h), ' new')))], ['Instruments', of('inst')], ['Fun', of('fun')]]
+      .forEach(([name, tiles]) => box.append(wtMk('b', 'rx-h', name), grid(name, tiles)));
+  } else {
+    const s = soundNow(), r = REACTS[reactNow()];
+    const strip = (label, tiles) => { const g = wtMk('div', 'rx-strip'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', label); g.append(...tiles); return g; };
+    const pick = (b, on) => { b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); return b; };
+    const go = wtMk('button', 'rx-go');
+    go.type = 'button';
+    go.setAttribute('aria-label', 'Send ' + r[3] + ' with ' + s.name);
+    const a = wtMk('i', null, r[0]), b = wtMk('i');
+    if (s.face[0] === '<') b.innerHTML = s.face; else b.textContent = s.face;
+    go.append(wtMk('span', null, 'Send'), a, b);
+    go.onclick = () => { if (!reactSend('*', reactNow())) return; soundHit(soundNow(), true); [a, b].forEach(e => barAnim(e, [{ transform: 'none' }, { transform: 'translateY(-14px) scale(1.35)' }, { transform: 'none' }], 420)); };
+    box.append(strip('Emoji', reactItems(true).map(x => pick(rxTile(x.face, '', x.name, () => { reactKey = x.face; prefSet('girgir-react-key', reactKey); buzz(8); rxPaint(); }, ' big'), x.face === r[0]))),
+      strip('Sound', soundList().map(x => pick(rxTile(x.face, x.name, '', () => { funKeySet(x.id); soundHit(x, false, true); }), x.id === s.id))), go);
+    box.querySelectorAll('.rx-strip').forEach((g, i) => {
+      if (was.l && was.l[i] !== undefined) { g.scrollLeft = was.l[i]; return; }
+      const on = g.querySelector('[aria-checked="true"]');
+      if (on) g.scrollLeft = on.offsetLeft - g.offsetLeft - g.clientWidth / 2 + on.offsetWidth / 2;
+    });
   }
-});
-holdPick($('btnReact'), {
-  label: 'Reactions',
-  items: () => reactItems(true),
-  current: () => String(reactNow()),
-  tap: () => reactKeyHit(),
-  pick: id => { reactKey = REACTS[Number(id)][0]; prefSet('girgir-react-key', reactKey); paintFunKey(); reactKeyHit(); }
-});
-function reactKeyHit() {
-  const b = $('btnReact');
-  reactSend('*', reactNow());
-  b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+  box.scrollTop = was.t || 0;
 }
-setTimeout(paintFunKey, 0);
+(function rxInit() {
+  const b = $('btnReact'), w = $('rxBox');
+  if (!b || !w) return;
+  b.innerHTML = barSvg('react') + '<span>React</span>';
+  b.onclick = () => rxOpen(!rxOn());
+  w.querySelectorAll('.rx-tabs button').forEach(t => { t.onclick = () => { rxTab = t.dataset.v; prefSet('girgir-react-tab', rxTab); buzz(8); rxPaint(true); }; });
+  /* A tap on Pulse behind it closes it; the bar and the avatars keep working. */
+  document.addEventListener('pointerdown', e => { if (rxOn() && e.target.closest && e.target.closest('#stage') && !e.target.closest('#rxBox, #btnReact')) rxOpen(false); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && rxOn() && (!$('padSheet') || $('padSheet').hidden)) { rxOpen(false); b.focus(); } });
+  document.addEventListener('focusin', e => { if (e.target === $('pulseIn')) rxOpen(false); });
+})();
 
 /* ----- How strong the voice is: a ring around the voice button -----
    Drag along the ring (clockwise is stronger). Kept per voice on this
@@ -17186,6 +17178,14 @@ setTimeout(agreeAsk, 0);
    check asks for it). Kinds: new, rework, fix, patch. `tour` only for big ones, 2 to 4
    slides: [drawing, title, one or two short sentences]. */
 var NEWS = [
+  { n: 121, c: 68, d: '2026-12-28', name: 'Pulse mode', items: [
+    ['rework', 'Call mode is now part of Pulse: its moving picture is called Wave'],
+    ['new', 'One React button: send an emoji, a sound, or both together'],
+    ['new', 'Carioca cards move: see them dealt, drawn, dropped and laid down'],
+    ['rework', 'The drums stand on real stands'],
+    ['rework', 'Pulse is cleaner. Voice notes are in Share, voice effects in Settings, Mic'],
+    ['fix', 'The red SOS frame reaches past every edge of the screen']
+  ] },
   { n: 120, c: 67, d: '2026-12-28', name: 'Make it yours', items: [
     ['new', 'Your own avatar: a face, radio, emoji, letter, Morse ring or photo, and a font for your name'],
     ['new', 'Pulse shows the call as a stream, a live tape or an equalizer'],
@@ -17200,7 +17200,7 @@ var NEWS = [
     ['fix', 'What\u{2019}s my word: typing works again']
   ], tour: [
     ['avatar', 'Make your avatar', 'A face, a radio, an emoji or your photo. In a call, tap your own circle.'],
-    ['react', 'React in one tap', 'Pulse has a picture key and a sound key. Hold one to choose what it sends.'],
+    ['react', 'React in one tap', 'Tap React in Pulse and send an emoji, a sound or both.'],
     ['sound', 'Share your sounds', 'Record up to 3 seconds in Music, then share it. It can wait for your next call.'],
     ['sos', 'A safer SOS', 'Hold Ping for 15 seconds. Red closes in from the edges. Let go to stop.']
   ] },

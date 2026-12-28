@@ -329,11 +329,13 @@ function noteBend(m) {
 }
 /* Held notes from the others, until their release (or 8 s). */
 const heldIn = new Map();
-function noteIn(m, who) {
+function noteIn(m, who, cid) {
   const kind = String(m.k || '');
   const semi = typeof m.s === 'number' ? m.s : undefined;
   const hold = !!m.hold && typeof m.id === 'string' && !!INST_SUSTAIN[kind];
   const vel = Math.max(0.25, Math.min(1.5, Number(m.v) || 1));
+  /* From React (`rx`): only heard, it is no playing along; the first one shows. */
+  if (m.rx) { who = undefined; if (m.rx === 1 && cid) bandGrow(cid, false, pingKindInfo(kind).face, NOTE_COLORS[kind]); }
   const hd = playInstrument(kind, Number(m.n) || 0, who, false, semi, { hold, mute: !!m.pm, vel, tone: m.g, by: 'f' + who });
   if (!hold || !hd) return;
   const id = m.id.slice(0, 24);
