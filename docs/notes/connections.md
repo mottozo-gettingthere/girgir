@@ -244,3 +244,32 @@ an app from the App Store / TestFlight could). What GirGir does about it:
   Two phones in Chrome: talking again 1.8 s after coming back.
 - A ping to someone who sleeps like this also goes as a notification
   (`pingAsleep`), which brings them back with a tap.
+
+## The guard (owner, 28 December: "like a traffic light for priorities")
+
+`src/app/12b-guard.js` (both pages), `src/app/38b-group-admin.js` (Internet), `src/css/26-guard.css`.
+- **Way in:** both data channels hand their text to `gdIn(link, raw, run)`; what they say is in
+  `primaryMsg(m)` / `extraMsg(x, m)`. Never handle a message before `gdIn`. A new message type:
+  give it a class (`GD_CLASS`, none = at once) and a limit (`GD_RATE`, none = 20 a second).
+- **Traffic light:** control and SOS at once; 1 fun and texts, 2 profiles and loops, 3 files
+  share 6-7 ms a frame. With room in the frame a message runs at once. Late decoration is
+  dropped (`GD_STALE`), texts and files never. While messages run, `renderGroup` draws once a
+  frame. Red (`gdHot`, measured: over 200 ms late, or 700 ms behind) lasts 8 s: battery-saver
+  looks, no effects, no replay recording.
+- **Limits:** a bucket per person and kind. `GD_LAST` (mic, prof, loop...) keep the newest
+  instead of dropping. 25 too many = their fun rests 30 s, 2 min, 10 min (`gslow` tells them).
+  Voice, texts and SOS never rest. Own reactions and sounds: `gdMay`.
+- **Mute a person** (their card; tap a face in the call window, double tap a circle):
+  voice, reactions, messages, on this phone only (`gdMutes`, kept per member). SOS comes through.
+- **Votes** (`kv`, `kvs`): more than half of everyone on the channel, at least 3 people. In a
+  group each phone counts votes straight from the voters; on a No internet channel the host
+  counts. Out of a group for a day.
+- **Admin:** the maker of a group; an older group has none until someone taps Be the admin.
+  Orders are signed (ECDSA, `h.admKey` on the admin's phone only) and travel in `here`:
+  kick, back, hush (10 min), pass. A leaving admin passes it on; one gone 30 days can be
+  replaced. The old `remove` note, which let anyone remove anyone, now counts as one vote.
+- **Not covered:** a removed person still has the group's key and is refused by member id and
+  phone tag; someone who wipes GirGir's data and still has the invite can come back as new.
+  Closing that needs a new key for the group after each removal.
+- Measured (`tools/phones.mjs`, 3 phones, 4x slowed CPU, 1600 messages a second): longest
+  pause 72 ms; without the guard the page died, and at 320 a second a press took 9 s.

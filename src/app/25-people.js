@@ -245,6 +245,7 @@ function circleBadges(d, p) {
   d.classList.toggle('shh', !!prof.mu || prof.mic === 'off');
   if (prof.mic === 'off' || prof.mu) warn.push(['\u{1F399}\uFE0F', 'Microphone off']);
   if (prof.mic === 'err') warn.push(['\u26A0\uFE0F', 'Microphone not opening']);
+  if (!p.me && ['v', 's', 'w'].some(k => gdMuted(gdKey(p), k))) warn.push(['\u{1F515}', 'Muted on your phone']);
   if (prof.spk === 'off') warn.push(['\u{1F507}', 'Speaker off']);
   if (warn.length) {
     const w = mk('pp-warn', '');
@@ -408,6 +409,7 @@ function personShow(id) {
     body.append(b);
   }
   if (typeof friendButton === 'function') friendButton(body, id, prof);
+  gdPersonUi(body, id);
   sh.hidden = false;
 }
 if ($('profileSheet')) $('profileSheet').addEventListener('click', e => { if (e.target === $('profileSheet')) openProfile(false); });

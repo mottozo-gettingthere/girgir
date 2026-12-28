@@ -360,7 +360,7 @@ function musWant(h) {
   musAsked.set(h, Date.now());
   sendAll({ t: 'sndwant', h });
 }
-function musPush(h) {
+async function musPush(h) {
   const e = musSnd.get(h);
   if (!e || !e.own || !e.b64 || !anyLinkOpen()) return;
   if (Date.now() - (musSent.get(h) || 0) < 10000) return;
@@ -371,6 +371,8 @@ function musPush(h) {
     /* A pad's sound carries its name and who made it: a friend can keep it. */
     if (i === 0 && pad) { o.nm = pad.name; o.by = String(myName || '').slice(0, 24); }
     sendAll(o);
+    /* A long sound leaves in steps, so a ping or a word is not stuck behind it. */
+    if (i % 8 === 7 && openLinks().some(c => c.bufferedAmount > 512 * 1024)) await drainLinks();
   }
   if (typeof glog === 'function') glog('music', 'sent a sound (' + Math.round(e.b64.length / 1024) + ' KB)');
 }
@@ -1098,7 +1100,7 @@ function mineHit(i, el) {
   musPlaySnd(p.h);
   if (anyLinkOpen()) {
     if (!musSent.has(p.h)) musPush(p.h);
-    sendAll({ t: 'padhit', h: p.h });
+    if (gdMay('padhit')) sendAll({ t: 'padhit', h: p.h });
   }
   loopRecEv({ k: 'm', h: p.h });
   noteGlow('', 'mine', true);
@@ -1130,7 +1132,7 @@ function mineKeepGift(h) {
 }
 function funHit(id, el) {
   funPlay(id);
-  if (anyLinkOpen()) sendAll({ t: 'fx', id });
+  if (anyLinkOpen() && gdMay('fx')) sendAll({ t: 'fx', id });
   loopRecEv({ k: 'f', id });
   noteGlow('', 'fx', true);
   bandGrow('', true, FUN_SOUNDS.find(f => f.id === id).face, NOTE_COLORS.fx);
@@ -1601,7 +1603,7 @@ function reactTo(id, obj) {
 function reactSend(to, r) {
   r = Math.max(0, Math.min(REACTS.length - 1, r | 0));
   const now = Date.now();
-  if (now - reactAt < 220) return;
+  if (now - reactAt < 220 || !gdMay('react')) return;
   reactAt = now;
   const by = String(myName || '').slice(0, 24);
   if (to === '*') {

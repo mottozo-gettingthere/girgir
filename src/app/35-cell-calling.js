@@ -159,7 +159,7 @@ function lineLearn(key, mid, n) {
 async function lineNote(l, raw) {
   let env;
   try { env = JSON.parse(raw); } catch (e) { return; }
-  if (!env || typeof env.from !== 'string' || typeof env.body !== 'string') return;
+  if (!env || typeof env.from !== 'string' || typeof env.body !== 'string' || !gdTake('ln#' + l.key + env.from, [3, 60])) return;
   const n = await unseal(l.keys, env.body);
   const g = ringByKey(l.key);
   if (!n || !g || l.closed || env.from === g.me) return;
@@ -463,7 +463,8 @@ async function takeWake(g, m) {
     return;
   }
   if (m.k === 'ping') {
-    if (id && ringSeen(id, true)) return;
+    /* One friend can ping a closed or idle GirGir a few times, not all day. */
+    if ((id && ringSeen(id, true)) || !gdTake('wp#' + g.key, [0.05, 4])) return;
     playPing(1);
     if (!m.opened) toast('\u{1F514} ' + name + ' pinged you', 3000);
     return;
@@ -481,7 +482,7 @@ async function takeWake(g, m) {
   if (ringSeen(id, true) || friendLinked(g.key)) return;
   /* Both rang each other at once: that is a call. */
   if (ringOut && ringOut.key === g.key) { lineSend(g.key, 'answer', id); return; }
-  if (ringIn) { callRing(g, 'in', 'missed', id, at); return; }
+  if (ringIn || !gdTake('wr#' + g.key, [0.03, 5])) { callRing(g, 'in', 'missed', id, at); return; }
   const cur = channelUp && houseLoad();
   const me = ringIn = { key: g.key, id, name, at, back: phone && phone.st === 'talk' ? phone.key : cur && house ? cur.key : '',
     /* The chosen ringtone, repeating; just once if a call is already up. */
@@ -653,6 +654,8 @@ function phonePaint() {
       const b = document.createElement('b');
       if (x.v) avMember(b, x.m, x.v, x.n, true); else b.textContent = x.i || personInitial(x.n);
       f.append(b);
+      /* A tap opens their card: mute, vote, friend. */
+      f.onclick = () => { const c = (circlePeople() || []).find(e => !e.me && (x.m ? e.member === x.m : who.length === 1)); if (c) personShow(c.id); };
       if (who.length > 1) { const s = document.createElement('small'); s.textContent = x.n; f.append(s); }
       faces.append(f);
     });

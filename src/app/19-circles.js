@@ -291,6 +291,8 @@ function waitSeat(d, face) {
   face.append(dots);
 }
 function renderGroup() {
+  if (gdDrawLater()) return;
+  gdDrawT = 0;
   requestAnimationFrame(paintBand);
   const row = ui.groupRow;
   const list = circlePeople();

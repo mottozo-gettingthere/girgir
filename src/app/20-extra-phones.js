@@ -95,10 +95,13 @@ function extraBitrate(x) {
 //#both
 }
 
+/* All incoming sound off for a moment (a tone, half duplex, the speaker key); one muted
+   person is apart from that. */
+var incomingOff = false;
 function syncExtrasOutput() {
   extras.forEach(x => {
     if (!x.el) return;
-    x.el.muted = ui.remoteAudio.muted;
+    x.el.muted = incomingOff || gdVoiceOff(x);
     if (volumeWorks) x.el.volume = volume / 100;
     if (ui.outSel.value && typeof x.el.setSinkId === 'function' && !ui.outSel.hidden) {
       x.el.setSinkId(ui.outSel.value).catch(() => {});
@@ -200,8 +203,11 @@ function wireExtra(x) {
   x.dc.onclose = () => { if (x.joined) dropExtra(x, 'left the channel'); };
   x.dc.onmessage = ev => {
     x.lastHeard = Date.now();
-    let m;
-    try { m = JSON.parse(ev.data); } catch (e) { return; }
+    gdIn(x, ev.data, m => extraMsg(x, m));
+  };
+}
+/* What another link says, once the guard lets it through. */
+function extraMsg(x, m) {
     const who = cleanList(m.from) || x.name || 'Someone';
     if (m.t === 'mic') {
       const was = x.live;
@@ -269,9 +275,9 @@ function wireExtra(x) {
       x.pc.setRemoteDescription({ type: 'answer', sdp: localOnly(m.sdp) }).catch(() => {});
       x.restarting = false;
     }
+    else if (GD_TYPES.has(m.t)) gdMsg(x, m);
     else showShared(m, who);
     if (RELAY_TYPES.has(m.t)) relay(x, m);
-  };
 }
 
 /* Morse words, breaks and clears look the same wherever they came from. */
@@ -418,6 +424,7 @@ function removeExtra(x) {
 
 function extraJoined(x) {
   x.joined = true;
+  gdVoiceSync();
 //#cell
   /* Who this call has linked with, known at once (callTalk is up to 2 s late). */
   if (house && x.member) { (house.met = house.met || {})[x.member] = true; if (house.gone) house.gone[x.member] = 0; }

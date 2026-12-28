@@ -241,6 +241,7 @@ so iPhone checks are done on the Mac (simulator or the iPad).
   which Gradle 8.14 cannot run on, so Java 21 (Temurin 21.0.13.1, same as
   GitHub's) lives in the owner's Google Drive:
   `~/Library/CloudStorage/GoogleDrive-mottozo@gmail.com/My Drive/Girgir/Tools/jdk-21.0.13.1+2/Contents/Home`.
+  (28 December: that folder is gone; only Java 27 is on the Mac, too new for Gradle 8.14.)
   Build: `cd android-app && npm ci && npm run sync`, then in `android/`:
   `JAVA_HOME=<that path> ANDROID_HOME=~/Library/Android/sdk ./gradlew --no-daemon assembleDebug`
   (about 4 minutes the first time). The Gradle cache stays local (`~/.gradle`,

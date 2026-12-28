@@ -53,8 +53,11 @@ function wireChannel(channel) {
       settlePill();
     }
 //#both
-    let m;
-    try { m = JSON.parse(ev.data); } catch (e) { return; }
+    gdIn('p', ev.data, primaryMsg);
+  };
+}
+/* What the first link says, once the guard (12b-guard.js) lets it through. */
+function primaryMsg(m) {
     if (m.t === 'mic') {
       const spoke = remoteLive;
       remoteLive = !!m.live;
@@ -135,8 +138,8 @@ function wireChannel(channel) {
       ui.vBattThem.classList.toggle('bad', m.batt.lvl <= 15 && !m.batt.chg);
       ui.vBattThem.classList.toggle('warn', m.batt.lvl > 15 && m.batt.lvl <= 30 && !m.batt.chg);
     }
+    else if (GD_TYPES.has(m.t)) gdMsg('p', m);
     if (RELAY_TYPES.has(m.t)) relay('p', m);
-  };
 }
 
 /* A page that closes without saying goodbye leaves the data channel looking
@@ -201,8 +204,8 @@ function micBlockedText() {
 }
 function setIncomingMuted(on) {
   if (window.girgirNativeVoice) window.girgirNativeVoice.incoming(on);
-  ui.remoteAudio.muted = on || speakerOff;
-  extras.forEach(x => { if (x.el) x.el.muted = on || speakerOff; });
+  ui.remoteAudio.muted = on || speakerOff || gdVoiceOff('p');
+  extras.forEach(x => { if (x.el) x.el.muted = on || speakerOff || gdVoiceOff(x); });
   /* The sound engine is not suspended (a phone may refuse to start it
      again, and then the voices and the circles stop): it is only muted. */
   if (!on) audio();

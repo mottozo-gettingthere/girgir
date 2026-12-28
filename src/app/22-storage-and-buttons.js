@@ -533,7 +533,7 @@ function replayOn() { return prefGet(REPLAY_KEY, '1') === '1'; }
 function replayRecOk() {
   if (!replayOn() || document.hidden) return false;
   if (myBattery && myBattery.lvl <= 20 && !myBattery.chg) return false;
-  return loadLevel < 2;
+  return loadLevel < 2 && !gdHot();
 }
 /* The last message of each person, kept on their circle (0.97 / 0.44): a
    ↻ badge on the circle plays it; a dot while it is new. */
@@ -542,9 +542,9 @@ function replayWatch() {
   if (typeof MediaRecorder === 'undefined') return;
   let src = null;
   if (replayRecOk()) {
-    if (remoteLive && remoteStream) src = { key: 'p', who: peerTalker || peerName, stream: remoteStream };
+    if (remoteLive && remoteStream && !gdVoiceOff('p')) src = { key: 'p', who: peerTalker || peerName, stream: remoteStream };
     else {
-      const x = joinedExtras().find(x => x.live && x.stream);
+      const x = joinedExtras().find(x => x.live && x.stream && !gdVoiceOff(x));
       if (x) src = { key: 'x' + x.id, who: x.talker || x.name, stream: x.stream };
     }
   }

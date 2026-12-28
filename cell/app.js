@@ -1147,7 +1147,7 @@ function playSent() {
 
 /* Mute incoming audio briefly so a tone is not buried under speech. */
 function duck(ms) {
-  ui.remoteAudio.muted = true;
+  incomingOff = ui.remoteAudio.muted = true;
   syncExtrasOutput();
   clearTimeout(duckTimer);
   duckTimer = setTimeout(syncDuck, ms);
@@ -1156,7 +1156,8 @@ function syncDuck() {
   /* In open channel both sides transmit continuously, so ducking on `live`
      would mute the other person for the whole call. It only means anything
      while a press-to-talk gate is what opens the mic. */
-  ui.remoteAudio.muted = speakerOff || musQuiet || (halfDuplex && live && mode !== 'open');
+  incomingOff = speakerOff || musQuiet || (halfDuplex && live && mode !== 'open');
+  ui.remoteAudio.muted = incomingOff || gdVoiceOff('p');
   syncExtrasOutput();
 }
 
@@ -2230,7 +2231,9 @@ function loadCheck() {
   if (typeof recSession !== 'undefined' && recSession) { s += 1; parts.push('recording'); }
   if (document.hidden) { s += 2; parts.push('in the background'); }
   let lv = s >= 16 ? 2 : s >= 10 ? 1 : 0;
-  const lagLv = loadLag > 200 ? 2 : loadLag > 80 ? 1 : 0;
+  if (loadLag > 200 && !document.hidden) gdHotAt = Date.now();
+  if (gdHot()) parts.push('a lot at once');
+  const lagLv = gdHot() ? 2 : loadLag > 80 ? 1 : 0;
   if (lagLv) parts.push('phone slow (' + Math.round(loadLag) + ' ms late)');
   lv = Math.max(lv, lagLv);
   loadScore = s; loadParts = parts;
@@ -2370,6 +2373,7 @@ function gateOut(on) {
 }
 function setLive(on) {
   on = !!on;
+  if (on && !live && house) { const h = houseLoad(), s = h ? gdHushed('m:' + h.me) : 0; if (s) { toast('\u{1F507} The admin muted you for ' + gdFor(s), 2200); on = false; } }
   if (on && micOff) { if (!live) toast('Your microphone is off (Sound)', 1800); on = false; }
   if (on === live) return;
   const wasLive = live;
@@ -2584,7 +2588,8 @@ var saverPref = prefGet('girgir-saver', '1') === '1', saverOn = false, callStart
 function saverCheck() {
   const low = myBattery && myBattery.lvl <= 30 && !myBattery.chg;
   if (channelUp && !callStartedAt) callStartedAt = Date.now();
-  const on = saverPref && channelUp && ((callStartedAt && Date.now() - callStartedAt > 600000) || !!low);
+  /* Red light: the decoration rests too, whatever the setting, until the phone keeps up. */
+  const on = channelUp && (gdHot() || (saverPref && ((callStartedAt && Date.now() - callStartedAt > 600000) || !!low)));
   if (on === saverOn) return;
   saverOn = on;
   document.body.classList.toggle('saver', on);
@@ -4586,8 +4591,11 @@ function wireChannel(channel) {
       clearTimeout(referTimer);
       settlePill();
     }
-    let m;
-    try { m = JSON.parse(ev.data); } catch (e) { return; }
+    gdIn('p', ev.data, primaryMsg);
+  };
+}
+/* What the first link says, once the guard (12b-guard.js) lets it through. */
+function primaryMsg(m) {
     if (m.t === 'mic') {
       const spoke = remoteLive;
       remoteLive = !!m.live;
@@ -4658,8 +4666,8 @@ function wireChannel(channel) {
       ui.vBattThem.classList.toggle('bad', m.batt.lvl <= 15 && !m.batt.chg);
       ui.vBattThem.classList.toggle('warn', m.batt.lvl > 15 && m.batt.lvl <= 30 && !m.batt.chg);
     }
+    else if (GD_TYPES.has(m.t)) gdMsg('p', m);
     if (RELAY_TYPES.has(m.t)) relay('p', m);
-  };
 }
 
 /* A page that closes without saying goodbye leaves the data channel looking
@@ -4724,8 +4732,8 @@ function micBlockedText() {
 }
 function setIncomingMuted(on) {
   if (window.girgirNativeVoice) window.girgirNativeVoice.incoming(on);
-  ui.remoteAudio.muted = on || speakerOff;
-  extras.forEach(x => { if (x.el) x.el.muted = on || speakerOff; });
+  ui.remoteAudio.muted = on || speakerOff || gdVoiceOff('p');
+  extras.forEach(x => { if (x.el) x.el.muted = on || speakerOff || gdVoiceOff(x); });
   /* The sound engine is not suspended (a phone may refuse to start it
      again, and then the voices and the circles stop): it is only muted. */
   if (!on) audio();
@@ -5451,6 +5459,337 @@ function pingOne(id) {
 }
 if ($('btnBandPing')) pingBind($('btnBandPing'), level => { audio(); return sendPing(level); });
 
+/* ----- The guard (owner, 28 December) -----
+   "Save the phone when many users spam a lot of things at the same instant, like a traffic
+   light for priorities, never hang or freeze; block abusers; a majority or the admin can
+   kick; mute a person's voice, reactions..."
+   1. Traffic light: every message from the others passes gdIn(). Voice (its own channel),
+      call control and SOS go at once; the rest shares a few ms per frame, in order of
+      importance (GD_CLASS), and what is late and only decoration is dropped.
+   2. Limits: each person has a bucket per kind (GD_RATE). Too much for long = their fun
+      stops for 30 s, then 2 min, then 10 min. Never their voice, never SOS.
+   3. Mute a person, on this phone only (gdMutes), or for everyone by the admin.
+   4. Take someone out: the admin's signed word, or the votes of most people on the channel. */
+var GD_NOW = 0, GD_QUICK = 1, GD_LATER = 2, GD_BULK = 3;
+var GD_CLASS = { prof: 2, loc: 2, loop: 2, snd: 2, sndwant: 2, sndkept: 2, song: 2, avwant: 2, avpic: 2, mword: 2, mbreak: 2, mclear: 2, range: 2, fstart: 3, fchunk: 3, fend: 3,
+  ping: 1, note: 1, noteoff: 1, nbend: 1, react: 1, reactto: 1, fx: 1, padhit: 1, txt: 1, trep: 1, tg: 1, frq: 1, fra: 1, frk: 1, grpgo: 1 };
+/* [a second, at once]: far above what a person does with their hands. */
+var GD_RATE = { ping: [0.7, 5], sos: [4, 30], sosre: [2, 10], note: [25, 50], noteoff: [60, 200], nbend: [30, 60], fx: [4, 10], padhit: [4, 10], react: [3, 8], reactto: [3, 8],
+  txt: [1.5, 10], trep: [2, 8], fstart: [0.3, 20], loc: [0.5, 5], song: [0.3, 4], songstop: [1, 5], loop: [5, 12], sndkept: [1, 5], sndwant: [3, 20], snd: [60, 420],
+  prof: [2, 8], name: [0.5, 4], mic: [8, 24], away: [1, 6], back: [1, 6], avwant: [2, 12], avpic: [0.5, 5], range: [0.2, 3], frq: [0.1, 3], grpgo: [0.05, 2],
+  reoffer: [0.5, 6], 'ask-reoffer': [0.5, 6], kv: [0.1, 6], gslow: [0.1, 3], roster: [4, 20] };
+var GD_OTHER = [20, 60];
+/* Only the last one counts: too many of these wait for their turn, none is lost. */
+var GD_LAST = new Set(['prof', 'name', 'mic', 'loop', 'roster']);
+var GD_FUN = new Set(['note', 'nbend', 'fx', 'padhit', 'react', 'reactto', 'loop', 'song', 'ping', 'sndkept', 'loc', 'range', 'fstart', 'frq', 'grpgo']);
+var GD_SOUNDS = new Set(['note', 'nbend', 'fx', 'padhit', 'react', 'reactto', 'loop', 'song', 'ping', 'sndkept']);
+var GD_WORDS = new Set(['txt', 'trep', 'loc', 'fstart', 'fchunk', 'fend', 'mword', 'mbreak', 'mclear', 'frq', 'grpgo']);
+/* Decoration that means nothing late, and how late is too late (ms). */
+var GD_STALE = { note: 400, nbend: 250, react: 1500, reactto: 1500, fx: 900, padhit: 900 };
+/* Everybody together: what one phone can draw and play. */
+var GD_ALL = { sound: [60, 90], show: [14, 24] };
+var GD_KEEP = new Set(['txt', 'trep', 'loc', 'fstart', 'fchunk', 'fend']);
+var gdQ = [[], [], [], []], gdOn = 0, gdWinAt = 0, gdSpent = 0, gdWait = 0, gdHotAt = 0, gdIn1 = 0, gdDrawT = 0;
+var gdBuckets = new Map(), gdLate = new Map(), gdPeople = new Map(), gdDropped = 0, gdMutes = {}, gdToldAt = 0;
+
+/* One bucket: true when there is room for one more. */
+function gdTake(key, rate, ease) {
+  const now = performance.now();
+  let b = gdBuckets.get(key);
+  if (!b) {
+    if (gdBuckets.size > 1500) gdBuckets.clear();
+    gdBuckets.set(key, b = { n: rate[1], at: now });
+  }
+  b.n = Math.min(rate[1], b.n + (now - b.at) / 1000 * rate[0] * (ease || 1));
+  b.at = now;
+  if (b.n < 1) return false;
+  b.n--;
+  return true;
+}
+function gdLinkId(link) { return link === 'p' ? 'p' : link.member ? 'm:' + link.member : 'x' + link.id; }
+/* Red: the phone itself is late, measured, not guessed. It stays red 8 s, so nothing flickers. */
+function gdHot() { return Date.now() - gdHotAt < 8000; }
+function gdLight() { return gdHot() ? 2 : gdWait > 120 || loadLevel > 0 ? 1 : 0; }
+
+/* Everything the others send comes in here. */
+function gdIn(link, raw, run) {
+  if (typeof raw !== 'string' || raw.length > 200000) return;
+  let m;
+  try { m = JSON.parse(raw); } catch (e) { return; }
+  if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+  const id = gdLinkId(link);
+  if (link !== 'p' && link.out && m.t !== 'sos') return;
+  /* In a group everyone is linked directly, so nobody speaks in another's name. */
+  if (link !== 'p' && link.member && m.from && m.t !== 'sos') delete m.from;
+  const who = m.from ? id + '|' + cleanList(m.from) : id;
+  const rate = GD_RATE[m.t] || GD_OTHER;
+  if (m.t !== 'fchunk' && m.t !== 'fend' && m.t !== 'hb' && m.t !== 'hbr' && m.t !== 'end' && m.t !== 'bye' && m.t !== 'removed') {
+    /* Names can be made up on a passed-on message: the link as a whole has a limit too. */
+    if (!gdTake(who + '#' + m.t, rate) || (m.from && !gdTake(id + '##' + m.t, [rate[0] * 4, rate[1] * 4]))) {
+      if (GD_LAST.has(m.t)) { gdHold(link, who, m, run, rate); return; }
+      gdDropped++;
+      gdStrike(link, who, m);
+      return;
+    }
+  }
+  if (GD_LAST.has(m.t)) gdLate.delete(who + '#' + m.t);
+  const p = gdPeople.get(who);
+  if (p && p.until > Date.now() && GD_FUN.has(m.t) && !(m.t === 'ping' && m.level >= 2)) { gdDropped++; return; }
+  gdGo(link, m, run);
+}
+/* The newest of its kind, a little later. */
+function gdHold(link, who, m, run, rate) {
+  const k = who + '#' + m.t, had = gdLate.has(k);
+  gdLate.set(k, { link, m, run });
+  if (had) return;
+  const wake = () => {
+    const l = gdLate.get(k);
+    if (!l) return;
+    if (!gdTake(k, rate)) { setTimeout(wake, 250); return; }
+    gdLate.delete(k);
+    gdGo(l.link, l.m, l.run);
+  };
+  setTimeout(wake, Math.min(1000, 1000 / rate[0]));
+}
+function gdGo(link, m, run) {
+  if (gdMutedMsg(link, m)) {
+    /* Quiet here, but the phones behind this one still get it. */
+    if (RELAY_TYPES.has(m.t)) relay(link, m);
+    return;
+  }
+  const all = m.t === 'react' || m.t === 'reactto' ? 'show' : m.t === 'note' || m.t === 'fx' || m.t === 'padhit' ? 'sound' : '';
+  if (all && !gdTake('all#' + all, GD_ALL[all], [1, 0.8, 0.3][gdLight()])) { gdDropped++; if (RELAY_TYPES.has(m.t)) relay(link, m); return; }
+  const c = m.t[0] === 'g' && GAME_TYPES.has(m.t) ? GD_QUICK : GD_CLASS[m.t] || GD_NOW;
+  if (c === GD_NOW) { gdRun(m, run); return; }
+  const now = performance.now();
+  if (now - gdWinAt > 16) { gdWinAt = now; gdSpent = 0; }
+  /* Room in this frame and nothing waiting before it: at once, as if there were no guard. */
+  if (gdSpent < 7 && !gdQ[1].length && !gdQ[2].length && (c < 3 || !gdQ[3].length)) { gdRun(m, run); return; }
+  gdQ[c].push({ link, m, run, at: now });
+  if (!gdOn) gdOn = setTimeout(gdDrain, 8);
+}
+function gdRun(m, run) {
+  const t0 = performance.now();
+  gdIn1++;
+  try { run(m); } catch (e) { setTimeout(() => { throw e; }); }
+  gdIn1--;
+  gdSpent += performance.now() - t0;
+}
+/* A few ms of what waits, then the screen gets its turn. */
+function gdDrain() {
+  gdOn = 0;
+  const t0 = performance.now(), max = document.hidden ? 150 : 6;
+  gdWinAt = t0; gdSpent = 0;
+  let worst = 0;
+  for (const c of [1, 2, 3]) {
+    const q = gdQ[c];
+    let i = 0, did = 0;
+    /* Each kind moves a little every time, so a photo never waits for ever. */
+    while (i < q.length && (performance.now() - t0 < max || !did)) {
+      const e = q[i++], late = t0 - e.at;
+      if (c < 3) worst = Math.max(worst, late);
+      if (GD_STALE[e.m.t] && late > GD_STALE[e.m.t] || !channelUp && !GD_KEEP.has(e.m.t)) { gdDropped++; continue; }
+      gdRun(e.m, e.run);
+      did++;
+    }
+    if (i) q.splice(0, i);
+  }
+  gdWait = Math.max(worst, gdWait * 0.8);
+  if (gdWait > 700 && !document.hidden) { const was = gdHot(); gdHotAt = Date.now(); if (!was) { glog('load', 'heavy: ' + Math.round(gdWait) + ' ms behind on messages'); loadCheck(); saverCheck(); } }
+  if (gdQ[1].length || gdQ[2].length || gdQ[3].length) gdOn = setTimeout(gdDrain, 8);
+  else gdWait = 0;
+}
+/* While messages run, the circles are redrawn once a frame however many ask for it. */
+function gdDrawLater() {
+  if (!gdIn1) return false;
+  if (!gdDrawT) {
+    gdDrawT = 1;
+    const go = () => { if (!gdDrawT) return; gdDrawT = 0; renderGroup(); };
+    if (document.hidden) setTimeout(go, 250); else requestAnimationFrame(go);
+  }
+  return true;
+}
+
+/* ----- Too much, for too long ----- */
+function gdStrike(link, who, m) {
+  const now = Date.now();
+  let p = gdPeople.get(who);
+  if (!p) { if (gdPeople.size > 200) gdPeople.clear(); gdPeople.set(who, p = { n: 0, at: now, lvl: 0, until: 0 }); }
+  p.n = Math.max(0, p.n - (now - p.at) / 1000 * 2) + 1;
+  p.at = now;
+  if (p.n < 25 || p.until > now) return;
+  const s = [30, 120, 600][Math.min(2, p.lvl++)];
+  p.until = now + s * 1000;
+  p.n = 0;
+  const name = cleanList(m.from) || (link === 'p' ? peerName : link.name) || 'Someone';
+  glog('guard', 'too much (' + m.t + ') from one person: quiet ' + s + ' s');
+  toast('\u{1F6A6} ' + name + ' is sending too much. Their sounds and reactions rest for ' + gdFor(s * 1000), 4000);
+  if (!m.from) { if (link === 'p') sendCtl({ t: 'gslow', s }); else sendTo(link, { t: 'gslow', s }); }
+}
+function gdFor(ms) { const s = Math.max(1, Math.round(ms / 1000)); return s < 91 ? s + ' s' : Math.round(s / 60) + ' min'; }
+/* This phone's own fun, before it leaves: a gentle stop, not a punishment. */
+var GD_OUT = { fx: [3, 8], padhit: [3, 8], react: [2.5, 7] };
+function gdMay(t) {
+  const r = GD_OUT[t];
+  if (!r || gdTake('me#' + t, r)) return true;
+  if (Date.now() - gdToldAt > 4000) { gdToldAt = Date.now(); toast('\u{1F6A6} Easy! A little slower and everyone gets it', 2000); }
+  return false;
+}
+
+/* ----- Mute a person, on this phone only -----
+   v = voice, s = sounds, pings and reactions, w = messages and photos. In a group it is kept
+   with the person; elsewhere it lasts for the call. SOS always comes through. */
+function gdKey(p) { return p.member ? 'm:' + p.member : p.x ? 'x' + p.x.id : 'c:' + p.id; }
+try { gdMutes = JSON.parse(prefGet('girgir-mutes', '{}')) || {}; } catch (e) { gdMutes = {}; }
+function gdMuted(key, what) { const o = gdMutes[key]; return !!(o && o[what]) || gdHushed(key) > 0; }
+function gdHushed(key) {
+  if (key.startsWith('m:') && house) { const u = ((gdHushes || {})[key.slice(2)] || 0) - Date.now(); return u > 0 ? u : 0; }
+  return 0;
+}
+function gdMutedMsg(link, m) {
+  const what = GD_SOUNDS.has(m.t) ? 's' : GD_WORDS.has(m.t) ? 'w' : '';
+  if (!what || (m.t === 'ping' && m.level >= 2)) return false;
+  if (m.from) return gdMuted('c:' + primaryCircleId(m), what);
+  if (link !== 'p') return gdMuted(gdLinkId(link), what);
+  return gdMuted('c:' + primaryCircleId(m), what);
+}
+/* Whose voice is shut here: read wherever incoming sound is switched. */
+function gdVoiceOff(link) { return link === 'p' ? gdMuted('c:p', 'v') || gdMuted('c:them', 'v') : gdMuted(gdLinkId(link), 'v'); }
+function gdVoiceSync() {
+  syncDuck();
+  const nv = window.girgirNativeVoice;
+  if (nv && nv.mute) { if (pc) nv.mute(pc, gdVoiceOff('p')); extras.forEach(x => nv.mute(x.pc, gdVoiceOff(x))); }
+}
+function gdMuteSet(key, what, on) {
+  const o = Object.assign({}, gdMutes[key]);
+  if (on) o[what] = 1; else delete o[what];
+  delete gdMutes[key];
+  if (Object.keys(o).length) gdMutes[key] = o;
+  prefSet('girgir-mutes', JSON.stringify(Object.fromEntries(Object.entries(gdMutes).filter(e => e[0].startsWith('m:')).slice(-100))));
+  gdVoiceSync();
+  renderGroup();
+}
+document.addEventListener('girgir:channel', ev => {
+  if (ev.detail && ev.detail.up) return;
+  Object.keys(gdMutes).forEach(k => { if (!k.startsWith('m:')) delete gdMutes[k]; });
+  gdBuckets.clear(); gdLate.clear(); gdPeople.clear();
+  gdVotes = {};
+  if (gdDropped) glog('guard', gdDropped + ' messages held back in this call');
+  gdDropped = 0;
+});
+
+/* ----- Votes -----
+   Most of the people on the channel, the person themselves counted among them. In a group
+   every phone counts for itself, each vote coming straight from its voter; on a channel with
+   a host (No internet) the host's phone counts. */
+var gdVotes = {}, gdAskedAt = {};
+function gdNeed() { return Math.floor(gdOnline() / 2) + 1; }
+function gdOnline() { return (circlePeople() || []).filter(p => !p.away || p.x).length; }
+function gdHost() { return joinedExtras().length > 0; }
+function gdInGroup() {
+  if (house) return true;
+  return false;
+}
+function gdVoteName(id) { const p = (circlePeople() || []).find(p => (gdInGroup() ? p.member : p.id) === id); return p ? p.name || 'Someone' : ''; }
+function gdVoteCan(p) {
+  if (!p || p.me || gdOnline() < 3) return false;
+  if (house) { const h = houseLoad(); return !!(h && h.kind !== 'friend' && p.member && p.x && !gdIsAdmin(h, p.member)); }
+  return p.id !== 'h';
+}
+/* My vote. */
+function gdVote(id) {
+  const name = gdVoteName(id);
+  if (!name) return;
+  if (!gdInGroup() && !gdHost()) { sendCtl({ t: 'kv', id }); toast('\u{1F5F3}\uFE0F Your vote is in', 2000); return; }
+  if (gdInGroup()) joinedExtras().forEach(x => { if (x.member !== id) sendTo(x, { t: 'kv', id }); });
+  gdCount(id, 'me', true);
+}
+function gdCount(id, voter, mine) {
+  const name = gdVoteName(id), now = Date.now();
+  if (!name) return;
+  let v = gdVotes[id];
+  if (!v || now - v.at > 90000) v = gdVotes[id] = { at: now, by: {}, name };
+  if (v.by[voter]) return;
+  v.by[voter] = now;
+  const n = Object.keys(v.by).length, need = gdNeed();
+  if (n >= need) { delete gdVotes[id]; gdVotedOut(id, name, !!v.by.me); return; }
+  if (mine) toast('\u{1F5F3}\uFE0F ' + n + ' of ' + need + ' votes to remove ' + name, 3000);
+  if (!gdInGroup()) {
+    /* The host tells everybody but the person it is about. */
+    const o = { t: 'kvs', id, name, n, need };
+    if (id !== 'p' && voter !== 'p') sendCtl(o);
+    joinedExtras().forEach(x => { if ('x' + x.id !== id && 'x' + x.id !== voter) sendTo(x, o); });
+  }
+  if (!v.by.me) gdAskVote(id, name, n, need);
+}
+/* One short card; silence is a no. It waits for any other card: a vote never hides a call. */
+function gdAskVote(id, name, n, need, tries) {
+  if (Date.now() - (gdAskedAt[id] || 0) < 90000 && !tries) return;
+  gdAskedAt[id] = Date.now();
+  if (timedNow) { if ((tries || 0) < 5) setTimeout(() => gdAskVote(id, name, n, need, (tries || 0) + 1), 4000); return; }
+  timedCard('\u{1F5F3}\uFE0F Remove ' + name + '?', n + ' of ' + need + ' votes so far', [{ label: 'Keep', value: '' }, { label: 'Remove', value: 'yes' }], 20000, '', true)
+    .then(v => { if (v === 'yes') gdVote(id); });
+}
+function gdVotedOut(id, name, mine) {
+  glog('guard', 'voted out');
+  if (house) { gdOutOfGroup(id, name, 'vote', mine); return; }
+  const x = joinedExtras().find(e => 'x' + e.id === id);
+  toast('\u{1F5F3}\uFE0F ' + name + ' was voted out', 4000);
+  if (x) removeExtra(x);
+  else if (id === 'p') { sendCtl({ t: 'removed' }); gdMutes['c:p'] = { v: 1, s: 1, w: 1 }; gdVoiceSync(); }
+}
+/* kv = a vote, kvs = the host's count, gslow = someone's phone asks for less. */
+function gdMsg(link, m) {
+  if (m.t === 'gslow') { toast('\u{1F6A6} Too much at once: your sounds and reactions rest for ' + gdFor(Math.max(1, Math.min(600, m.s | 0)) * 1000), 4000); return; }
+  if (m.t === 'act') { gdActIn(m); return; }
+  if (m.t === 'kick') { gdKickIn(link); return; }
+  if (house) { if (m.t === 'kv' && link !== 'p' && link.member) { const id = String(m.id || ''), h = houseLoad(); if (h && id !== h.me && id !== link.member && !gdIsAdmin(h, id)) gdCount(id, link.member); } return; }
+  if (m.t === 'kv' && gdHost()) { const id = String(m.id || ''), by = link === 'p' ? 'p' : 'x' + link.id; if (id !== 'h' && id !== by) gdCount(id, by); }
+  else if (m.t === 'kvs' && link === 'p' && !gdHost()) {
+    const name = cleanName(m.name), n = Math.max(1, Math.min(99, m.n | 0)), need = Math.max(2, Math.min(99, m.need | 0));
+    if (name && gdVoteName(String(m.id || ''))) gdAskVote(String(m.id), name, n, need);
+  }
+}
+var GD_TYPES = new Set(['kv', 'kvs', 'gslow', 'act', 'kick']);
+
+/* ----- On someone's card ----- */
+function gdPersonUi(body, id) {
+  const p = (circlePeople() || []).find(e => e.id === id);
+  if (!p || p.me) return;
+  const key = gdKey(p), mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const box = mk('div', 'gd-box'), direct = p.x || id === 'p' || id === 'them';
+  let pair = false;
+  const h = house && houseLoad();
+  pair = !!(h && h.kind === 'friend');
+  box.append(mk('b', 'gd-h', 'Mute, only on your phone'));
+  const row = mk('div', 'gd-row');
+  [['v', '\u{1F5E3}\uFE0F', 'Voice', direct], ['s', '\u{1F389}', 'Reactions', true], ['w', '\u{1F4AC}', 'Messages', !pair]].forEach(([k, ic, label, show]) => {
+    if (!show) return;
+    const on = !!(gdMutes[key] && gdMutes[key][k]), b = mk('button', 'gd-m');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', 'Mute ' + (p.name || 'their') + ' ' + label.toLowerCase());
+    b.append(mk('span', 'gd-ic', ic), mk('span', null, label), mk('small', null, on ? 'Muted' : 'On'));
+    b.onclick = () => { gdMuteSet(key, k, !on); buzz(10); personShow(id); };
+    row.append(b);
+  });
+  box.append(row);
+  const act = (label, go, red) => { const b = mk('button', 'btn gd-act' + (red ? ' red' : ''), label); b.type = 'button'; b.onclick = go; box.append(b); return b; };
+  if (h && h.kind !== 'friend' && p.member) {
+    if (gdIsAdmin(h, p.member)) box.append(mk('p', 'gd-note', '\u{1F451} Admin of ' + (h.name || 'the group')));
+    if (gdIsAdmin(h, h.me)) {
+      const left = gdHushed(key);
+      act(left ? '\u{1F50A} Let them be heard again (' + gdFor(left) + ' left)' : '\u{1F507} Mute for everyone \u00b7 10 min', () => { gdAct({ do: 'hush', id: p.member, until: left ? 0 : Date.now() + 600000 }).then(() => personShow(id)); });
+      if (p.x) act('\u{1F451} Make them the admin', () => gdPassAsk(p));
+      act('Remove from the group', () => houseRemoveAsk(p.member, p.name), true);
+      body.append(box);
+      return;
+    }
+  }
+  if (gdHost() && !gdInGroup() && p.x) act('Remove from the channel', () => { personClose(); removeExtra(p.x); }, true);
+  else if (gdVoteCan(p)) act('\u{1F5F3}\uFE0F Vote to remove', () => { personClose(); gdVote(gdInGroup() ? p.member : p.id); }, true);
+  body.append(box);
+}
 /* ---------------- the tour ---------------- */
 
 /* The first time a call links up, Girgir offers a short tour of the call
@@ -7111,6 +7450,8 @@ function waitSeat(d, face) {
   face.append(dots);
 }
 function renderGroup() {
+  if (gdDrawLater()) return;
+  gdDrawT = 0;
   requestAnimationFrame(paintBand);
   const row = ui.groupRow;
   const list = circlePeople();
@@ -7446,10 +7787,13 @@ function extraBitrate(x) {
   linkRate(x.pc, x.pc.getSenders().find(s => s.track && s.track.kind === 'audio'));
 }
 
+/* All incoming sound off for a moment (a tone, half duplex, the speaker key); one muted
+   person is apart from that. */
+var incomingOff = false;
 function syncExtrasOutput() {
   extras.forEach(x => {
     if (!x.el) return;
-    x.el.muted = ui.remoteAudio.muted;
+    x.el.muted = incomingOff || gdVoiceOff(x);
     if (volumeWorks) x.el.volume = volume / 100;
     if (ui.outSel.value && typeof x.el.setSinkId === 'function' && !ui.outSel.hidden) {
       x.el.setSinkId(ui.outSel.value).catch(() => {});
@@ -7524,8 +7868,11 @@ function wireExtra(x) {
   x.dc.onclose = () => { if (x.joined) dropExtra(x, 'left the channel'); };
   x.dc.onmessage = ev => {
     x.lastHeard = Date.now();
-    let m;
-    try { m = JSON.parse(ev.data); } catch (e) { return; }
+    gdIn(x, ev.data, m => extraMsg(x, m));
+  };
+}
+/* What another link says, once the guard lets it through. */
+function extraMsg(x, m) {
     const who = cleanList(m.from) || x.name || 'Someone';
     if (m.t === 'mic') {
       const was = x.live;
@@ -7583,9 +7930,9 @@ function wireExtra(x) {
       x.pc.setRemoteDescription({ type: 'answer', sdp: localOnly(m.sdp) }).catch(() => {});
       x.restarting = false;
     }
+    else if (GD_TYPES.has(m.t)) gdMsg(x, m);
     else showShared(m, who);
     if (RELAY_TYPES.has(m.t)) relay(x, m);
-  };
 }
 
 /* Morse words, breaks and clears look the same wherever they came from. */
@@ -7703,6 +8050,7 @@ function removeExtra(x) {
 
 function extraJoined(x) {
   x.joined = true;
+  gdVoiceSync();
   /* Who this call has linked with, known at once (callTalk is up to 2 s late). */
   if (house && x.member) { (house.met = house.met || {})[x.member] = true; if (house.gone) house.gone[x.member] = 0; }
   x.lastHeard = Date.now();
@@ -9607,7 +9955,7 @@ function replayOn() { return prefGet(REPLAY_KEY, '1') === '1'; }
 function replayRecOk() {
   if (!replayOn() || document.hidden) return false;
   if (myBattery && myBattery.lvl <= 20 && !myBattery.chg) return false;
-  return loadLevel < 2;
+  return loadLevel < 2 && !gdHot();
 }
 /* The last message of each person, kept on their circle (0.97 / 0.44): a
    ↻ badge on the circle plays it; a dot while it is new. */
@@ -9616,9 +9964,9 @@ function replayWatch() {
   if (typeof MediaRecorder === 'undefined') return;
   let src = null;
   if (replayRecOk()) {
-    if (remoteLive && remoteStream) src = { key: 'p', who: peerTalker || peerName, stream: remoteStream };
+    if (remoteLive && remoteStream && !gdVoiceOff('p')) src = { key: 'p', who: peerTalker || peerName, stream: remoteStream };
     else {
-      const x = joinedExtras().find(x => x.live && x.stream);
+      const x = joinedExtras().find(x => x.live && x.stream && !gdVoiceOff(x));
       if (x) src = { key: 'x' + x.id, who: x.talker || x.name, stream: x.stream };
     }
   }
@@ -12574,6 +12922,7 @@ function circleBadges(d, p) {
   d.classList.toggle('shh', !!prof.mu || prof.mic === 'off');
   if (prof.mic === 'off' || prof.mu) warn.push(['\u{1F399}\uFE0F', 'Microphone off']);
   if (prof.mic === 'err') warn.push(['\u26A0\uFE0F', 'Microphone not opening']);
+  if (!p.me && ['v', 's', 'w'].some(k => gdMuted(gdKey(p), k))) warn.push(['\u{1F515}', 'Muted on your phone']);
   if (prof.spk === 'off') warn.push(['\u{1F507}', 'Speaker off']);
   if (warn.length) {
     const w = mk('pp-warn', '');
@@ -12735,6 +13084,7 @@ function personShow(id) {
     body.append(b);
   }
   if (typeof friendButton === 'function') friendButton(body, id, prof);
+  gdPersonUi(body, id);
   sh.hidden = false;
 }
 if ($('profileSheet')) $('profileSheet').addEventListener('click', e => { if (e.target === $('profileSheet')) openProfile(false); });
@@ -14546,7 +14896,7 @@ function musWant(h) {
   musAsked.set(h, Date.now());
   sendAll({ t: 'sndwant', h });
 }
-function musPush(h) {
+async function musPush(h) {
   const e = musSnd.get(h);
   if (!e || !e.own || !e.b64 || !anyLinkOpen()) return;
   if (Date.now() - (musSent.get(h) || 0) < 10000) return;
@@ -14557,6 +14907,8 @@ function musPush(h) {
     /* A pad's sound carries its name and who made it: a friend can keep it. */
     if (i === 0 && pad) { o.nm = pad.name; o.by = String(myName || '').slice(0, 24); }
     sendAll(o);
+    /* A long sound leaves in steps, so a ping or a word is not stuck behind it. */
+    if (i % 8 === 7 && openLinks().some(c => c.bufferedAmount > 512 * 1024)) await drainLinks();
   }
   if (typeof glog === 'function') glog('music', 'sent a sound (' + Math.round(e.b64.length / 1024) + ' KB)');
 }
@@ -15284,7 +15636,7 @@ function mineHit(i, el) {
   musPlaySnd(p.h);
   if (anyLinkOpen()) {
     if (!musSent.has(p.h)) musPush(p.h);
-    sendAll({ t: 'padhit', h: p.h });
+    if (gdMay('padhit')) sendAll({ t: 'padhit', h: p.h });
   }
   loopRecEv({ k: 'm', h: p.h });
   noteGlow('', 'mine', true);
@@ -15316,7 +15668,7 @@ function mineKeepGift(h) {
 }
 function funHit(id, el) {
   funPlay(id);
-  if (anyLinkOpen()) sendAll({ t: 'fx', id });
+  if (anyLinkOpen() && gdMay('fx')) sendAll({ t: 'fx', id });
   loopRecEv({ k: 'f', id });
   noteGlow('', 'fx', true);
   bandGrow('', true, FUN_SOUNDS.find(f => f.id === id).face, NOTE_COLORS.fx);
@@ -15787,7 +16139,7 @@ function reactTo(id, obj) {
 function reactSend(to, r) {
   r = Math.max(0, Math.min(REACTS.length - 1, r | 0));
   const now = Date.now();
-  if (now - reactAt < 220) return;
+  if (now - reactAt < 220 || !gdMay('react')) return;
   reactAt = now;
   const by = String(myName || '').slice(0, 24);
   if (to === '*') {
@@ -18078,6 +18430,9 @@ async function groupLeave(key) {
   if (!ok) return;
   const cur = houseLoad();
   if (cur && cur.key === key) {
+    /* The admin leaves: whoever is on the channel takes over. */
+    const next = gdIsAdmin(cur, cur.me) && house && joinedExtras().find(x => x.member);
+    if (next) { await gdAct({ do: 'pass', id: next.member }).catch(() => {}); await new Promise(r => setTimeout(r, 300)); }
     if (house) hangUp();
     houseSave(null);
   } else groupsKeep(groupsLoad().filter(x => x.key !== key));
@@ -18180,6 +18535,7 @@ function openGroupSheet(key) {
     rl.hidden = !(house && cur && cur.key === key);
     rl.onclick = () => { sh.hidden = true; if (typeof houseRelink === 'function') houseRelink(); };
   }
+  gdGroupUi(g);
   $('grpNameIn').oninput = paint;
   paint();
   /* The note everyone sees, and the invite: a QR code to scan, Send and
@@ -18285,7 +18641,7 @@ function houseHere(to, lanOnly) {
   const h = houseLoad();
   if (!h || !house) return;
   houseSend(to || '*', { t: 'here', sess: house.sess, name: myName, house: h.name, houseAt: h.nameAt || 0, desc: h.desc || '', descAt: h.descAt || 0,
-    kind: h.kind === 'friend' ? 'friend' : '', ft: friendTag(), wk: wakeAddr(), dm: dmAway() ? 1 : 0 }, lanOnly);
+    kind: h.kind === 'friend' ? 'friend' : '', ft: friendTag(), wk: wakeAddr(), dm: dmAway() ? 1 : 0, ...gdHereOut(h) }, lanOnly);
 }
 
 /* The wake-up to ring (Android app, Firebase through the Worker). A friend
@@ -18483,7 +18839,7 @@ function houseRetry(hs) {
 async function houseNote(raw) {
   let env;
   try { env = JSON.parse(raw); } catch (e) { return; }
-  if (!env || typeof env.from !== 'string' || typeof env.body !== 'string') return;
+  if (!env || typeof env.from !== 'string' || typeof env.body !== 'string' || !gdTake('hn#' + env.from, [6, 80])) return;
   const hs = house;
   const n = await unseal(hs.keys, env.body);
   if (!n || house !== hs) return;
@@ -18493,10 +18849,19 @@ async function houseNote(raw) {
     hs.nids.add(n.nid);
     if (hs.nids.size > 400) hs.nids = new Set([...hs.nids].slice(-200));
   }
-  const h = houseLoad();
+  let h = houseLoad();
   if (!h) return;
   const from = env.from;
   if (from === h.me || h.removed.includes(from)) return;
+  if (n.t === 'notin') {
+    if (!hs.notin && !extras.length) { hs.notin = true; pop('Not in this group now', 'This phone was taken out of ' + (h.name || 'the group') + '. Its admin can let you back in.', 'err'); }
+    return;
+  }
+  if (n.t === 'here') {
+    if (!await gdHereIn(from, n) || house !== hs) return;
+    h = houseLoad();
+    if (!h) return;
+  }
   if (n.t === 'remove') { houseTakeRemove(h, String(n.id || ''), from); return; }
   const fresh = Date.now() - (Number(n.at) || 0) < HOUSE_FRESH_MS;
   if (n.t === 'here') {
@@ -19277,7 +19642,7 @@ function lineLearn(key, mid, n) {
 async function lineNote(l, raw) {
   let env;
   try { env = JSON.parse(raw); } catch (e) { return; }
-  if (!env || typeof env.from !== 'string' || typeof env.body !== 'string') return;
+  if (!env || typeof env.from !== 'string' || typeof env.body !== 'string' || !gdTake('ln#' + l.key + env.from, [3, 60])) return;
   const n = await unseal(l.keys, env.body);
   const g = ringByKey(l.key);
   if (!n || !g || l.closed || env.from === g.me) return;
@@ -19581,7 +19946,8 @@ async function takeWake(g, m) {
     return;
   }
   if (m.k === 'ping') {
-    if (id && ringSeen(id, true)) return;
+    /* One friend can ping a closed or idle GirGir a few times, not all day. */
+    if ((id && ringSeen(id, true)) || !gdTake('wp#' + g.key, [0.05, 4])) return;
     playPing(1);
     if (!m.opened) toast('\u{1F514} ' + name + ' pinged you', 3000);
     return;
@@ -19599,7 +19965,7 @@ async function takeWake(g, m) {
   if (ringSeen(id, true) || friendLinked(g.key)) return;
   /* Both rang each other at once: that is a call. */
   if (ringOut && ringOut.key === g.key) { lineSend(g.key, 'answer', id); return; }
-  if (ringIn) { callRing(g, 'in', 'missed', id, at); return; }
+  if (ringIn || !gdTake('wr#' + g.key, [0.03, 5])) { callRing(g, 'in', 'missed', id, at); return; }
   const cur = channelUp && houseLoad();
   const me = ringIn = { key: g.key, id, name, at, back: phone && phone.st === 'talk' ? phone.key : cur && house ? cur.key : '',
     /* The chosen ringtone, repeating; just once if a call is already up. */
@@ -19771,6 +20137,8 @@ function phonePaint() {
       const b = document.createElement('b');
       if (x.v) avMember(b, x.m, x.v, x.n, true); else b.textContent = x.i || personInitial(x.n);
       f.append(b);
+      /* A tap opens their card: mute, vote, friend. */
+      f.onclick = () => { const c = (circlePeople() || []).find(e => !e.me && (x.m ? e.member === x.m : who.length === 1)); if (c) personShow(c.id); };
       if (who.length > 1) { const s = document.createElement('small'); s.textContent = x.n; f.append(s); }
       faces.append(f);
     });
@@ -21519,40 +21887,7 @@ async function shareHouseInvite() {
   } catch (e) { window.prompt('Copy this invite', url); }
 }
 
-/* Anyone in the household can take someone out of it. */
-function houseRemoveAsk(id, label) {
-  const h = houseLoad();
-  if (!h) return;
-  if (!window.confirm('Remove ' + (label || 'this phone') + ' from ' + (h.name || 'the group') +
-      '? They will need a new invite to come back.')) return;
-  if (!h.removed.includes(id)) h.removed.push(id);
-  delete h.members[id];
-  houseSave(h);
-  houseSend('*', { t: 'remove', id });
-  const x = houseExtra(id);
-  if (x) { sendTo(x, { t: 'removed' }); setTimeout(() => dropExtra(x, 'was removed'), 200); }
-  renderGroup();
-  updateHouseUi();
-}
-
-function houseTakeRemove(h, id, by) {
-  if (!id) return;
-  if (id === h.me) {
-    const name = h.name || 'the group';
-    houseSave(null);
-    if (house) hangUp(true);
-    pop('Removed from ' + name, 'Someone in it took this phone out. A new invite brings you back.', 'err');
-    updateHouseUi();
-    return;
-  }
-  if (!h.removed.includes(id)) h.removed.push(id);
-  delete h.members[id];
-  houseSave(h);
-  const x = houseExtra(id);
-  if (x) dropExtra(x, 'was removed');
-  renderGroup();
-  updateHouseUi();
-}
+/* Taking someone out of a group: 38b-group-admin.js. */
 
 /* People in the call screen: everyone in the household, lit when linked. */
 function houseCircles() {
@@ -21639,6 +21974,229 @@ function renderLastCall() {
 function renderGroups() {
   renderLastCall();
   peopleRender();
+}
+/* ----- The group's admin (owner, 28 December: "kicked by admin") -----
+   Whoever makes a group is its admin; a group from before has none until someone takes it
+   on. The admin's phone holds a key pair (h.admKey); the others know its public half (h.adm)
+   from the first time they hear it, and believe only what it signs. A signed act
+   {b: JSON text, s: signature} can be passed on by anyone, so a phone that was away learns
+   of it from whoever it meets (they travel in "here").
+     kick {id, ft, name}   back {id, ft}   hush {id, until}   pass {id}
+   Taken out by votes: every phone that counted enough of them refuses the person for a day;
+   a phone that was away believes it once two people say so. */
+var gdHushes = {}, gdKicks = new Set(), gdKickN = 0, gdRmSaid = {}, gdTurn = Promise.resolve();
+var GD_DAY = 86400000, GD_ALG = { name: 'ECDSA', namedCurve: 'P-256' }, GD_SIG = { name: 'ECDSA', hash: 'SHA-256' };
+function gdBytes(s) { return Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); }
+function gdIsAdmin(h, id) { return !!(h && h.adm && h.adm.id === id && (id !== h.me || h.admKey)); }
+function gdAdmOk(a) { return !!(a && /^[a-z0-9]{8,16}$/.test(String(a.id || '')) && /^[A-Za-z0-9_-]{86,88}$/.test(String(a.pub || ''))); }
+async function gdBeAdmin(key) {
+  const kp = await crypto.subtle.generateKey(GD_ALG, true, ['sign', 'verify']);
+  const pub = b64u(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey))), jwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
+  gdEdit(key, h => {
+    const passed = h.admNext === h.me, bans = (h.bans || []).filter(b => b.by === 'admin');
+    h.adm = { id: h.me, pub, name: myName || '', at: Date.now(), got: Date.now() };
+    h.admKey = jwk;
+    h.admNext = '';
+    h.acts = [];
+    if (passed) setTimeout(async () => { for (const b of bans) await gdAct({ do: 'kick', id: b.id, ft: b.ft, name: b.name }, key); }, 0);
+  });
+  glog('guard', 'this phone is the group\u{2019}s admin');
+  const cur = houseLoad();
+  if (house && cur && cur.key === key) houseHere();
+  updateHouseUi();
+}
+/* The saved group, changed in one go (never across a wait). */
+function gdEdit(key, fn) {
+  const cur = houseLoad();
+  if (cur && cur.key === key) { fn(cur); houseSave(cur); return cur; }
+  const l = groupsLoad(), g = l.find(x => x.key === key);
+  if (g) { fn(g); groupsKeep(l); }
+  return g;
+}
+async function gdAct(o, key) {
+  const cur = houseLoad(), h = key ? (cur && cur.key === key ? cur : groupsLoad().find(g => g.key === key)) : cur;
+  if (!h || !h.admKey) return false;
+  o.at = Date.now();
+  const b = JSON.stringify(Object.assign({ g: h.key.slice(0, 6) }, o));
+  const k = await crypto.subtle.importKey('jwk', h.admKey, GD_ALG, false, ['sign']);
+  const s = b64u(new Uint8Array(await crypto.subtle.sign(GD_SIG, k, new TextEncoder().encode(b))));
+  gdDo(h.key, o, { b, s });
+  if (house && cur && cur.key === h.key) { joinedExtras().forEach(x => sendTo(x, { t: 'act', b, s })); houseHere(); }
+  return true;
+}
+/* One at a time, in the order they came. */
+function gdActIn(m) { gdTurn = gdTurn.then(() => gdActOne(m)).catch(() => {}); return gdTurn; }
+async function gdActOne(m) {
+  const h = houseLoad();
+  if (!h || !h.adm || h.kind === 'friend' || typeof m.b !== 'string' || typeof m.s !== 'string' || m.b.length > 600 || m.s.length > 120) return;
+  if ((h.acts || []).some(a => a.b === m.b)) return;
+  const k = await crypto.subtle.importKey('raw', gdBytes(h.adm.pub), GD_ALG, false, ['verify']);
+  if (!await crypto.subtle.verify(GD_SIG, k, gdBytes(m.s), new TextEncoder().encode(m.b))) { glog('guard', 'an admin act with a wrong signature was refused'); return; }
+  const o = JSON.parse(m.b);
+  /* An older word about the same person never undoes a newer one. */
+  if (o.g !== h.key.slice(0, 6) || (h.acts || []).some(a => { const q = JSON.parse(a.b); return q.id === o.id && (q.do === 'hush') === (o.do === 'hush') && q.at >= o.at; })) return;
+  gdDo(h.key, o, { b: m.b, s: m.s });
+}
+function gdDo(key, o, act) {
+  const id = String(o.id || ''), ft = /^[a-z0-9]{12}$/.test(String(o.ft || '')) ? o.ft : '';
+  let me = '', left = '';
+  gdEdit(key, h => {
+    me = h.me;
+    h.acts = (h.acts || []).filter(a => { const q = JSON.parse(a.b); return !(q.id === id && (q.do === 'hush') === (o.do === 'hush')); }).concat(act).slice(-12);
+    if (o.do === 'kick' && id !== h.me) gdBan(h, { id, ft, name: cleanName(o.name), by: 'admin', at: o.at, until: 0 });
+    if (o.do === 'back') { h.bans = (h.bans || []).filter(b => b.id !== id && !(ft && b.ft === ft)); h.removed = h.removed.filter(r => r !== id); }
+    if (o.do === 'pass') h.admNext = id;
+    if (o.do === 'pass' && h.admKey && id !== h.me) { delete h.admKey; left = 'pass'; }
+  });
+  const cur = houseLoad(), here = house && cur && cur.key === key;
+  if (o.do === 'hush') {
+    gdHushes[id] = Math.min(Number(o.until) || 0, Date.now() + 3600000);
+    const s = gdHushes[id] - Date.now();
+    if (id === me && here) toast(s > 0 ? '\u{1F507} The admin muted you for ' + gdFor(s) : '\u{1F50A} You can be heard again', 4000);
+    gdVoiceSync();
+    if (s > 0) setTimeout(() => { gdVoiceSync(); renderGroup(); }, s + 200);
+  }
+  if (o.do === 'pass' && id === me) { gdBeAdmin(key); pop('\u{1F451} You are the admin', 'You can mute or remove people in ' + ((cur && cur.name) || 'the group') + '.', 'ok'); }
+  if (o.do === 'kick') {
+    if (id === me) { gdMeOut('Its admin took this phone out.'); return; }
+    if (here) { const x = houseExtra(id); if (x) { x.out = true; setTimeout(() => dropExtra(x, 'was removed'), 400); } }
+  }
+  renderGroup();
+  updateHouseUi();
+}
+function gdBan(h, b) {
+  h.bans = (h.bans || []).filter(e => e.id !== b.id).concat(b).slice(-30);
+  if (!h.removed.includes(b.id)) h.removed.push(b.id);
+  delete h.members[b.id];
+  if (h.wakes) delete h.wakes[b.id];
+}
+function gdBanned(h, ft) { return !!ft && (h.bans || []).some(b => b.ft === ft && (!b.until || b.until > Date.now())); }
+function gdMeOut(why) {
+  const h = houseLoad(), name = (h && h.name) || 'the group';
+  houseSave(null);
+  if (house) hangUp(true);
+  pop('Out of ' + name, why + ' A new invite can bring you back when they agree.', 'err');
+  updateHouseUi();
+}
+/* Voted out here: this phone lets go of them; whoever voted says so to their phone. */
+function gdOutOfGroup(id, name, by, mine) {
+  const x = houseExtra(id), h = houseLoad();
+  if (!h) return;
+  const prof = x && profiles['x' + x.id];
+  gdEdit(h.key, g => gdBan(g, { id, ft: (prof && prof.ft) || '', name, by, at: Date.now(), until: Date.now() + GD_DAY }));
+  if (x) {
+    if (mine) sendTo(x, { t: 'kick' });
+    x.out = true;
+    setTimeout(() => dropExtra(x, 'was voted out'), 600);
+  }
+  houseHere();
+  renderGroup();
+  updateHouseUi();
+}
+/* This phone is being voted out: it leaves when most of the channel has said so. */
+function gdKickIn(link) {
+  if (!house || link === 'p' || !link.member) return;
+  if (!gdKicks.size) { gdKickN = gdOnline(); setTimeout(() => gdKicks.clear(), 90000); }
+  gdKicks.add(link.member);
+  if (gdKickN >= 3 && gdKicks.size >= Math.floor(gdKickN / 2) + 1) { gdKicks.clear(); gdMeOut('Most people on the channel voted for it.'); }
+}
+/* What travels in "here", and what is read from it. False = not welcome. */
+function gdHereOut(h) {
+  if (h.kind === 'friend') return {};
+  const now = Date.now();
+  return { adm: h.adm ? { id: h.adm.id, pub: h.adm.pub, name: h.adm.name, at: h.adm.at } : undefined, acts: (h.acts || []).slice(-8),
+    rm: (h.bans || []).filter(b => b.by === 'vote' && b.until > now).slice(-6).map(b => ({ id: b.id, ft: b.ft, name: b.name })) };
+}
+async function gdHereIn(from, n) {
+  let h = houseLoad();
+  if (!h || h.kind === 'friend' || n.kind === 'friend') return true;
+  const ft = /^[a-z0-9]{12}$/.test(String(n.ft || '')) ? n.ft : '';
+  if (gdBanned(h, ft)) {
+    houseSend(from, { t: 'notin' });
+    return false;
+  }
+  const a = n.adm;
+  if (gdAdmOk(a) && (!h.adm || a.pub !== h.adm.pub)) {
+    const now = Date.now(), at = Number(a.at) || now, seen = h.adm && h.members[h.adm.id] && h.members[h.adm.id].seen;
+    const takes = !h.adm || (from === a.id && (h.admNext === a.id ||
+      /* Two took it on at the same moment: the first. An admin gone for a month: whoever takes over. */
+      (at < h.adm.at && now - (h.adm.got || 0) < 600000) || (h.adm.id !== h.me && now - (seen || h.adm.got || now) > 30 * GD_DAY)));
+    if (takes) {
+      gdEdit(h.key, g => { g.adm = { id: a.id, pub: a.pub, name: cleanName(a.name), at, got: now }; g.admNext = ''; g.acts = []; if (a.id !== g.me) delete g.admKey; });
+      updateHouseUi();
+    }
+  }
+  if (Array.isArray(n.acts)) for (const m of n.acts.slice(0, 8)) if (m && typeof m === 'object') await gdActIn(m);
+  h = houseLoad();
+  if (!h) return false;
+  if (Array.isArray(n.rm)) n.rm.slice(0, 6).forEach(r => {
+    const id = r && String(r.id || '');
+    if (!/^[a-z0-9]{8,16}$/.test(id) || id === h.me || id === from || gdIsAdmin(h, id) || h.removed.includes(id)) return;
+    const by = gdRmSaid[id] = gdRmSaid[id] || new Set();
+    by.add(from);
+    if (by.size >= 2) gdOutOfGroup(id, cleanName(r.name) || 'Someone', 'vote', false);
+  });
+  h = houseLoad();
+  return !!h && !h.removed.includes(from);
+}
+async function gdPassAsk(p) {
+  personClose();
+  if (await askCard('\u{1F451} Make ' + (p.name || 'them') + ' the admin?', 'Only they can mute or remove people then. You stop being the admin.', 'Yes', 'Keep it')) gdAct({ do: 'pass', id: p.member });
+}
+/* Taking someone out: the admin's word, or a vote. */
+async function houseRemoveAsk(id, label) {
+  const h = houseLoad();
+  if (!h) return;
+  const who = label || (h.members[id] && h.members[id].name) || 'this phone';
+  personClose();
+  if (gdIsAdmin(h, h.me)) {
+    if (!await askCard('Remove ' + who + '?', 'They leave ' + (h.name || 'the group') + ' and cannot come back until you let them.', 'Remove', 'Keep')) return;
+    const x = houseExtra(id), prof = x && profiles['x' + x.id];
+    gdAct({ do: 'kick', id, ft: (prof && prof.ft) || '', name: who });
+    return;
+  }
+  const p = houseCircles().find(e => e.member === id);
+  if (gdVoteCan(p)) gdVote(id);
+  else toast(h.adm ? 'Only the admin can remove people here' : 'A vote needs three people on the channel', 3500);
+}
+/* A version before the guard says "remove" on its own: here it is one vote. */
+function houseTakeRemove(h, id, by) {
+  const x = houseExtra(by);
+  if (!id || !x || !x.joined) return;
+  if (id === h.me) gdKickIn(x);
+  else if (id !== by && !gdIsAdmin(h, id)) gdCount(id, by);
+}
+/* The group card: who the admin is, and who was taken out. */
+function gdGroupUi(g) {
+  let box = $('grpAdmin');
+  if (!box) return;
+  box.innerHTML = '';
+  box.hidden = g.kind === 'friend';
+  if (box.hidden) return;
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const again = () => { const now = groupsLoad().find(x => x.key === g.key); if (now) gdGroupUi(now); };
+  const mine = gdIsAdmin(g, g.me);
+  const line = mk('div', 'gd-line');
+  line.append(mk('span', 'gd-ic', '\u{1F451}'), mk('b', null, mine ? 'You are the admin' : g.adm ? 'Admin: ' + ((g.members[g.adm.id] || {}).name || g.adm.name || 'someone') : 'No admin yet'));
+  const gone = g.adm && !mine && Date.now() - ((g.members[g.adm.id] || {}).seen || g.adm.got || 0) > 30 * GD_DAY;
+  if (!g.adm || gone) {
+    const b = mk('button', 'btn', 'Be the admin');
+    b.type = 'button';
+    b.onclick = () => { b.disabled = true; gdBeAdmin(g.key).then(again); };
+    line.append(b);
+  }
+  box.append(line);
+  (g.bans || []).filter(b => !b.until || b.until > Date.now()).forEach(b => {
+    const r = mk('div', 'gd-line');
+    r.append(mk('span', 'gd-ic', '\u{1F6AB}'), mk('b', null, (b.name || 'Someone') + (b.by === 'vote' ? ' \u00b7 voted out, a day' : ' \u00b7 removed')));
+    if (mine) {
+      const u = mk('button', 'btn', 'Let back in');
+      u.type = 'button';
+      u.onclick = () => { u.disabled = true; gdAct({ do: 'back', id: b.id, ft: b.ft }, g.key).then(again); };
+      r.append(u);
+    }
+    box.append(r);
+  });
 }
 /* ---------- Contacts: the start screen ----------
    The people you talk to, biggest first: the four used last as coloured
@@ -22183,7 +22741,9 @@ function openHouseSheet(joinKey, from) {
       houseSave(saved || newHouseRecord(joinKey, ''));
     } else {
       const name = cleanHouseName($('houseNameIn').value) || 'Home';
-      houseSave(newHouseRecord(b64u(crypto.getRandomValues(new Uint8Array(16))), name));
+      const made = newHouseRecord(b64u(crypto.getRandomValues(new Uint8Array(16))), name);
+      houseSave(made);
+      gdBeAdmin(made.key).catch(() => {});
     }
     sheet.hidden = true;
     updateHouseUi();

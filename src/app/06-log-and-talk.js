@@ -32,7 +32,9 @@ function loadCheck() {
   if (typeof recSession !== 'undefined' && recSession) { s += 1; parts.push('recording'); }
   if (document.hidden) { s += 2; parts.push('in the background'); }
   let lv = s >= 16 ? 2 : s >= 10 ? 1 : 0;
-  const lagLv = loadLag > 200 ? 2 : loadLag > 80 ? 1 : 0;
+  if (loadLag > 200 && !document.hidden) gdHotAt = Date.now();
+  if (gdHot()) parts.push('a lot at once');
+  const lagLv = gdHot() ? 2 : loadLag > 80 ? 1 : 0;
   if (lagLv) parts.push('phone slow (' + Math.round(loadLag) + ' ms late)');
   lv = Math.max(lv, lagLv);
   loadScore = s; loadParts = parts;
@@ -172,6 +174,9 @@ function gateOut(on) {
 }
 function setLive(on) {
   on = !!on;
+//#cell
+  if (on && !live && house) { const h = houseLoad(), s = h ? gdHushed('m:' + h.me) : 0; if (s) { toast('\u{1F507} The admin muted you for ' + gdFor(s), 2200); on = false; } }
+//#both
   if (on && micOff) { if (!live) toast('Your microphone is off (Sound)', 1800); on = false; }
   if (on === live) return;
   const wasLive = live;
@@ -386,7 +391,8 @@ var saverPref = prefGet('girgir-saver', '1') === '1', saverOn = false, callStart
 function saverCheck() {
   const low = myBattery && myBattery.lvl <= 30 && !myBattery.chg;
   if (channelUp && !callStartedAt) callStartedAt = Date.now();
-  const on = saverPref && channelUp && ((callStartedAt && Date.now() - callStartedAt > 600000) || !!low);
+  /* Red light: the decoration rests too, whatever the setting, until the phone keeps up. */
+  const on = channelUp && (gdHot() || (saverPref && ((callStartedAt && Date.now() - callStartedAt > 600000) || !!low)));
   if (on === saverOn) return;
   saverOn = on;
   document.body.classList.toggle('saver', on);

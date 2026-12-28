@@ -595,40 +595,7 @@ async function shareHouseInvite() {
   } catch (e) { window.prompt('Copy this invite', url); }
 }
 
-/* Anyone in the household can take someone out of it. */
-function houseRemoveAsk(id, label) {
-  const h = houseLoad();
-  if (!h) return;
-  if (!window.confirm('Remove ' + (label || 'this phone') + ' from ' + (h.name || 'the group') +
-      '? They will need a new invite to come back.')) return;
-  if (!h.removed.includes(id)) h.removed.push(id);
-  delete h.members[id];
-  houseSave(h);
-  houseSend('*', { t: 'remove', id });
-  const x = houseExtra(id);
-  if (x) { sendTo(x, { t: 'removed' }); setTimeout(() => dropExtra(x, 'was removed'), 200); }
-  renderGroup();
-  updateHouseUi();
-}
-
-function houseTakeRemove(h, id, by) {
-  if (!id) return;
-  if (id === h.me) {
-    const name = h.name || 'the group';
-    houseSave(null);
-    if (house) hangUp(true);
-    pop('Removed from ' + name, 'Someone in it took this phone out. A new invite brings you back.', 'err');
-    updateHouseUi();
-    return;
-  }
-  if (!h.removed.includes(id)) h.removed.push(id);
-  delete h.members[id];
-  houseSave(h);
-  const x = houseExtra(id);
-  if (x) dropExtra(x, 'was removed');
-  renderGroup();
-  updateHouseUi();
-}
+/* Taking someone out of a group: 38b-group-admin.js. */
 
 /* People in the call screen: everyone in the household, lit when linked. */
 function houseCircles() {

@@ -507,7 +507,7 @@ function playSent() {
 
 /* Mute incoming audio briefly so a tone is not buried under speech. */
 function duck(ms) {
-  ui.remoteAudio.muted = true;
+  incomingOff = ui.remoteAudio.muted = true;
   syncExtrasOutput();
   clearTimeout(duckTimer);
   duckTimer = setTimeout(syncDuck, ms);
@@ -516,7 +516,8 @@ function syncDuck() {
   /* In open channel both sides transmit continuously, so ducking on `live`
      would mute the other person for the whole call. It only means anything
      while a press-to-talk gate is what opens the mic. */
-  ui.remoteAudio.muted = speakerOff || musQuiet || (halfDuplex && live && mode !== 'open');
+  incomingOff = speakerOff || musQuiet || (halfDuplex && live && mode !== 'open');
+  ui.remoteAudio.muted = incomingOff || gdVoiceOff('p');
   syncExtrasOutput();
 }
 

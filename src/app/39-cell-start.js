@@ -696,7 +696,9 @@ function openHouseSheet(joinKey, from) {
       houseSave(saved || newHouseRecord(joinKey, ''));
     } else {
       const name = cleanHouseName($('houseNameIn').value) || 'Home';
-      houseSave(newHouseRecord(b64u(crypto.getRandomValues(new Uint8Array(16))), name));
+      const made = newHouseRecord(b64u(crypto.getRandomValues(new Uint8Array(16))), name);
+      houseSave(made);
+      gdBeAdmin(made.key).catch(() => {});
     }
     sheet.hidden = true;
     updateHouseUi();

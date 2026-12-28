@@ -1,0 +1,18 @@
+/* The guard: muting and removing on a person's card, the admin on the group card. */
+.gd-box { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.gd-h { display: block; margin-bottom: 10px; color: var(--muted); font: 600 var(--fs-13)/1.2 var(--sans); }
+.gd-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.gd-m { min-height: 84px; padding: 10px 4px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--panel-2); color: var(--fg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 600 var(--fs-13)/1 var(--sans); cursor: pointer; }
+.gd-m small { color: var(--muted); font: 500 var(--fs-12)/1 var(--sans); }
+.gd-ic { font-size: 22px; line-height: 1; }
+.gd-m[aria-pressed="true"] { border-color: #ff6b62; background: color-mix(in srgb, #ff6b62 12%, var(--panel-2)); }
+.gd-m[aria-pressed="true"] small { color: #ff9a93; }
+.gd-m[aria-pressed="true"] .gd-ic { filter: grayscale(1); opacity: .5; }
+.gd-act { width: 100%; margin-top: 10px; }
+.gd-act.red { color: #ff9a93; border-color: color-mix(in srgb, #ff6b62 45%, var(--line)); }
+.gd-note { margin: 12px 0 0; font: 600 var(--fs-15)/1.3 var(--sans); }
+.gd-group { margin: 14px 0; }
+.gd-line { display: flex; align-items: center; gap: 12px; min-height: 52px; font: var(--fs-15)/1.3 var(--sans); }
+.gd-line b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.gd-line .btn { flex: none; width: auto; min-height: 42px; padding: 0 14px; }
+.phone[data-st="talk"] .ph-face { cursor: pointer; }
