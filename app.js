@@ -340,6 +340,12 @@ function paintBand() {
   box.style.setProperty('--bc2', pair[1]);
   box.dataset.tex = (h && h.tex) || 'grid';
   box.classList.toggle('band-off', !linked);
+  const bell = $('btnBandPing');
+  if (bell && bell.hidden === linked) {
+    bell.hidden = !linked;
+    circleFold();
+  }
+  if (bell) bell.setAttribute('aria-label', friend ? 'Ping ' + name : 'Ping everyone');
   document.getElementById('chanName').textContent = name.toUpperCase();
   document.getElementById('chanSub').textContent = sub;
   tab.setAttribute('aria-label', name + ', ' + sub.toLowerCase() + '. Open the channel card');
@@ -4858,9 +4864,9 @@ let lastPingAt = 0;
 function sendPing(level) {
   const now = Date.now();
   /* The alarm is deliberate, so it is allowed to jump the rate limit. */
-  if (level < 2 && now - lastPingAt < 900) return;
+  if (level < 2 && now - lastPingAt < 900) return false;
   lastPingAt = now;
-  if (!anyLinkOpen()) { toast('Not linked'); return; }
+  if (!anyLinkOpen()) { toast('Not linked'); return false; }
   sendAll({ t: 'ping', level: level, urgent: level >= 1, id: ++pingSeq });
   playSent();
   buzz(level >= 2 ? [0, 90, 60, 90, 60, 90, 60, 300] : level === 1 ? [0, 60, 50, 60] : 25);
@@ -4872,7 +4878,26 @@ function sendPing(level) {
   ui.ping.classList.add('nudge');
   setTimeout(() => ui.ping.classList.remove('nudge'), 700);
   nudgeCircle('', true);
+  return true;
 }
+/* Every bell key (28 December): one tap pings, and the bell swings. */
+function bellSwing(b) {
+  b.classList.remove('rang');
+  void b.offsetWidth;
+  b.classList.add('rang');
+}
+/* One person in the call, from the strip on their circle. `one`: a phone
+   that passes messages on keeps this one to itself. */
+function pingOne(id) {
+  const now = Date.now();
+  if (now - lastPingAt < 900) return;
+  lastPingAt = now;
+  if (!reactTo(id, { t: 'ping', level: 0, urgent: false, one: 1, id: ++pingSeq })) { toast('Could not reach them just now'); return; }
+  playSent();
+  buzz(25);
+  nudgeCircle(id);
+}
+if ($('btnBandPing')) $('btnBandPing').onclick = e => { audio(); if (sendPing(0)) bellSwing(e.currentTarget); };
 
 /* ---------------- the tour ---------------- */
 
@@ -4892,6 +4917,7 @@ function tourList() {
     ['#talkBtn', 'Hold to talk', 'Hold the big button while you speak, and let go when you are done. They hear a short beep when you finish.'],
     ['#modeDial', 'PTT or hands-free', 'Tap the dial to turn it. PTT: talk while you hold the big button. Hands-free: always on (tap to mute), best with earphones.'],
     ['#pingBtn', 'Ping 🔔', 'Tap to get their attention. Hold for an urgent ping (a ring fills round it). Hold 5 seconds, or tap 10 times, for the alarm. ♫ turns it into an instrument.'],
+    ['#btnBandPing', 'Ping 🔔', 'Tap to get everyone\u2019s attention.'],
     ['#cdTalk', 'Talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
     ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Games, Call, Music or Morse.'],
     ['#btnSound', 'Sound', 'Turn your microphone or the speaker off, set the levels, earpiece or loudspeaker.'],
@@ -5707,6 +5733,7 @@ function sendAll(obj) {
    sent it. A relayed ping gets its own id, so the acks it draws are not
    mistaken for replies to this phone's own pings. */
 function relay(from, m) {
+  if (m.one) return;
   if (!extras.length) return;
   const out = Object.assign({}, m);
   out.from = cleanList(m.from) || (from === 'p' ? peerName : from.name) || '';
@@ -6042,7 +6069,9 @@ var circleAt = {};
 var circleShown = [], circlesOpen = false;
 function circleSlots(row) {
   const w = row.clientWidth || (row.parentNode && row.parentNode.clientWidth) || 360;
-  return Math.max(3, Math.floor((w - 24 + 8) / 70));
+  /* The bell keeps its own place at the end of the row. */
+  const bell = $('btnBandPing');
+  return Math.max(3, Math.floor((w - (bell && !bell.hidden ? 70 : 24) + 8) / 70));
 }
 function circlesClose() {
   circlesOpen = false;
@@ -7920,13 +7949,13 @@ const CALL_HELP = [
   ['\u{1F5E3}\uFE0F', 'Talk', 'PTT: hold the big button while you speak. Hands-free: always on; tap it to mute.'],
   ['\u{1F39B}\uFE0F', 'The dial', 'Tap it to switch between PTT and Hands-free.'],
   ['\u{1F610}', 'Voice', 'Tap: the next voice. Hold and slide: pick one. Press the ring round it and slide sideways: how strong. \u21BA: back to normal.'],
-  ['\u{1F514}', 'Ping', 'Tap to call them. Hold: urgent (the ring fills). Hold 5 s: the alarm.'],
+  ['\u{1F514}', 'Ping', 'The bell at the top gets everyone\u2019s attention. For one person, hold their circle and slide to the bell.'],
   ['\u{1F3B9}', 'Ping instruments', 'The round button beside the talk button turns Ping into piano, drums and more, live on every phone. Tap it for the list, or hold and slide to pick. Tap higher for higher notes; hold a note and piano, guitar and trumpet keep sounding, drums, marimba, claps and cowbell roll.'],
   ['\u{1F3B6}', 'Songs together', 'In the instrument list: Play a song together. Each phone plays its own notes, or everyone sings along.'],
   ['\u23FA', 'REC', 'Above the dial: a voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
   ['\u{1F0CF}', 'The middle button', 'Tap it and pick a screen: Text, Games, Call, Music or Morse.'],
   ['\u{1F399}\uFE0F', 'Hold to talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
-  ['\u{1F44F}', 'Reactions', 'Hold someone\u2019s circle to send them a \u2764\uFE0F, \u2B50, \u{1F44F}, \u{1F64C} or \u{1F44D}. Hold the group\u2019s name at the top to send one to everyone. Works in every mode.'],
+  ['\u{1F44F}', 'Reactions', 'Hold someone\u2019s circle and slide to send them a \u2764\uFE0F, \u2B50, \u{1F44F}, \u{1F64C} or \u{1F44D}. Hold the group\u2019s name at the top to send one to everyone. Works in every mode.'],
   ['\u21BB', 'Replay', 'The \u21BB on someone\u2019s circle plays their last message again (a red dot while it is new); on your own circle, yours, voice and all.'],
   ['\u{1F50A}', 'Sound', 'Microphone and speaker on or off, levels, tests, and where it plays.'],
   ['\u{1F504}', 'Relink', 'Top right: a QR code or link that brings someone back.'],
@@ -13432,10 +13461,10 @@ function reactBindCircle(d, p) {
     title: 'TO ' + String(p.name || 'THEM').toUpperCase().slice(0, 14),
     plain: true,
     skip: '.pp-x, .pp-rp, .pp-edit',
-    items: reactItems,
+    items: () => [{ id: 'ping', face: '\u{1F514}', name: 'Ping' }].concat(reactItems()),
     current: () => '',
     tap: () => {},
-    pick: id => reactSend(p.id, Number(id))
+    pick: id => id === 'ping' ? pingOne(p.id) : reactSend(p.id, Number(id))
   });
 }
 /* Hold the group's name: one for everyone. */

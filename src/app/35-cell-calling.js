@@ -392,6 +392,8 @@ async function pingFriend(key) {
   const name = ringName(g);
   const id = Math.random().toString(36).slice(2, 12);
   const on = lineOn(key);
+  if (Date.now() - lastPingAt < 900) return;
+  lastPingAt = Date.now();
   if (!wakeTargets(g).length && !on) { toast(name + ' isn\u2019t on GirGir right now', 3000); return; }
   if (on) lineSend(key, 'ping', id);
   const n = await wakeSend(g, 'ping', id);
@@ -597,6 +599,32 @@ function phoneClock(ms) {
   const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), p = n => String(n).padStart(2, '0');
   return (h ? h + ':' + p(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + p(s % 60);
 }
+/* The bell by the face: over the call, or a wake-up while they are away. */
+let phoneBell = null;
+function phoneBellEl() {
+  if (phoneBell) return phoneBell;
+  const b = phoneBell = document.createElement('button');
+  b.type = 'button';
+  b.className = 'ph-bell';
+  b.innerHTML = phIcon('bell');
+  b.onclick = () => {
+    if (!phone) return;
+    audio();
+    if (anyLinkOpen()) { if (sendPing(0)) bellSwing(b); } else if (phone.key) { bellSwing(b); pingFriend(phone.key); }
+  };
+  return b;
+}
+/* Their ping: the face it came from shakes. */
+function phoneNudge(id) {
+  const w = $('phone');
+  if (!w || w.hidden || !phone) return;
+  const all = [...w.querySelectorAll('.ph-face')];
+  const f = all[Math.max(0, joinedExtras().findIndex(x => 'x' + x.id === id))];
+  if (!f) return;
+  f.classList.remove('pinged');
+  void f.offsetWidth;
+  f.classList.add('pinged');
+}
 function phonePaint() {
   if (!phone) return;
   const w = phoneEl(), p = phone, g = p.key ? ringByKey(p.key) : null, fr = !g || g.kind === 'friend';
@@ -626,7 +654,10 @@ function phonePaint() {
       if (who.length > 1) { const s = document.createElement('small'); s.textContent = x.n; f.append(s); }
       faces.append(f);
     });
+    faces.append(phoneBellEl());
   }
+  phoneBell.hidden = p.st !== 'talk' || !(linked || g);
+  phoneBell.setAttribute('aria-label', 'Ping ' + (fr ? name : 'everyone'));
   [...faces.children].forEach((f, i) => f.classList.toggle('speaking', !!(who[i] && who[i].talk)));
   w.style.setProperty('--pc', personColor(p.key || name, g));
   w.dataset.st = p.st;

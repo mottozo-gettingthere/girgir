@@ -1595,10 +1595,10 @@ function reactBindCircle(d, p) {
     title: 'TO ' + String(p.name || 'THEM').toUpperCase().slice(0, 14),
     plain: true,
     skip: '.pp-x, .pp-rp, .pp-edit',
-    items: reactItems,
+    items: () => [{ id: 'ping', face: '\u{1F514}', name: 'Ping' }].concat(reactItems()),
     current: () => '',
     tap: () => {},
-    pick: id => reactSend(p.id, Number(id))
+    pick: id => id === 'ping' ? pingOne(p.id) : reactSend(p.id, Number(id))
   });
 }
 /* Hold the group's name: one for everyone. */

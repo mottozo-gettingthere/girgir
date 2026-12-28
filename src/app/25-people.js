@@ -148,6 +148,9 @@ function noteGlow(id, kind, me) {
   d.notedT = setTimeout(() => d.classList.remove('noted'), 420);
 }
 function nudgeCircle(id, me) {
+//#cell
+  if (!me) phoneNudge(id);
+//#both
   const d = me ? document.querySelector('#groupRow .pp.me') : document.querySelector('#groupRow .pp[data-id="' + id + '"]');
   if (!d) return;
   d.classList.remove('nudged');

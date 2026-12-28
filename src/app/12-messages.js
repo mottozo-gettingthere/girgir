@@ -890,9 +890,9 @@ let lastPingAt = 0;
 function sendPing(level) {
   const now = Date.now();
   /* The alarm is deliberate, so it is allowed to jump the rate limit. */
-  if (level < 2 && now - lastPingAt < 900) return;
+  if (level < 2 && now - lastPingAt < 900) return false;
   lastPingAt = now;
-  if (!anyLinkOpen()) { toast('Not linked'); return; }
+  if (!anyLinkOpen()) { toast('Not linked'); return false; }
   sendAll({ t: 'ping', level: level, urgent: level >= 1, id: ++pingSeq });
   playSent();
   buzz(level >= 2 ? [0, 90, 60, 90, 60, 90, 60, 300] : level === 1 ? [0, 60, 50, 60] : 25);
@@ -904,5 +904,24 @@ function sendPing(level) {
   ui.ping.classList.add('nudge');
   setTimeout(() => ui.ping.classList.remove('nudge'), 700);
   nudgeCircle('', true);
+  return true;
 }
+/* Every bell key (28 December): one tap pings, and the bell swings. */
+function bellSwing(b) {
+  b.classList.remove('rang');
+  void b.offsetWidth;
+  b.classList.add('rang');
+}
+/* One person in the call, from the strip on their circle. `one`: a phone
+   that passes messages on keeps this one to itself. */
+function pingOne(id) {
+  const now = Date.now();
+  if (now - lastPingAt < 900) return;
+  lastPingAt = now;
+  if (!reactTo(id, { t: 'ping', level: 0, urgent: false, one: 1, id: ++pingSeq })) { toast('Could not reach them just now'); return; }
+  playSent();
+  buzz(25);
+  nudgeCircle(id);
+}
+if ($('btnBandPing')) $('btnBandPing').onclick = e => { audio(); if (sendPing(0)) bellSwing(e.currentTarget); };
 

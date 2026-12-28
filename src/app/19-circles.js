@@ -39,6 +39,7 @@ function sendAll(obj) {
    sent it. A relayed ping gets its own id, so the acks it draws are not
    mistaken for replies to this phone's own pings. */
 function relay(from, m) {
+  if (m.one) return;
 //#wifi
   if (!extras.length) return;
 //#cell
@@ -406,7 +407,9 @@ var circleAt = {};
 var circleShown = [], circlesOpen = false;
 function circleSlots(row) {
   const w = row.clientWidth || (row.parentNode && row.parentNode.clientWidth) || 360;
-  return Math.max(3, Math.floor((w - 24 + 8) / 70));
+  /* The bell keeps its own place at the end of the row. */
+  const bell = $('btnBandPing');
+  return Math.max(3, Math.floor((w - (bell && !bell.hidden ? 70 : 24) + 8) / 70));
 }
 function circlesClose() {
   circlesOpen = false;

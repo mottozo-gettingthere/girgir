@@ -748,6 +748,8 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 .pp.me .pp-kept { right: auto; left: -10px; }
 
 /* Reactions: hold a circle or the group's name. */
+/* Six for one person: two even rows. */
+.hold-pick[data-title]:has(.hp-it[data-id="ping"]) { grid-template-columns: repeat(3, 62px); }
 .hold-pick[data-title]::before {
   content: attr(data-title); grid-column: 1 / -1; text-align: center; padding: 0 0 4px;
   font: 700 var(--fs-10)/1 var(--mono); letter-spacing: .1em; color: var(--muted);

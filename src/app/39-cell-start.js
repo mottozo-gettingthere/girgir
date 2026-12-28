@@ -188,7 +188,7 @@ function peopleRender() {
   box.hidden = false;
   const q = peopleFind.trim().toLowerCase();
   const page = homeTab === 'msgs' ? homeMsgs().map(x => x.g) : all.filter(g => (g.kind === 'friend') === (homeTab === 'calls'));
-  const data = page.map(g => ({ key: g.key, fr: g.kind === 'friend', name: ringName(g), icon: g.icon || '', c: personColor(g.key, g), l: personLine(g), on: lineOn(g.key) || lineInCall(g.key) > 0 }))
+  const data = page.map(g => ({ key: g.key, fr: g.kind === 'friend', wait: !houseOthers(g).length, name: ringName(g), icon: g.icon || '', c: personColor(g.key, g), l: personLine(g), on: lineOn(g.key) || lineInCall(g.key) > 0 }))
     .filter(d => !q || d.name.toLowerCase().includes(q));
   const ask = window.girgirPush && (ringOkState === 'prompt' || ringOkState === 'denied') ? ringOkState : '';
   const msgs = homeTab === 'msgs' ? homeMsgs() : null;
@@ -275,7 +275,15 @@ function peopleRender() {
     go.innerHTML = phIcon('call');
     go.setAttribute('aria-label', d.fr ? 'Call ' + d.name : 'Join ' + d.name);
     go.onclick = () => { buzz(10); if (d.fr) callFriend(d.key); else groupUse(d.key); };
-    el.append(who, go);
+    el.append(who);
+    if (!d.wait) {
+      const bell = mk('button', 'pl-ping');
+      bell.innerHTML = phIcon('bell');
+      bell.setAttribute('aria-label', 'Ping ' + d.name);
+      bell.onclick = () => { bellSwing(bell); pingFriend(d.key); };
+      el.append(bell);
+    }
+    el.append(go);
     list.append(el);
   });
   if (q && !data.length) list.append(mk('p', 'pl-none', 'Nobody called \u201C' + peopleFind.trim() + '\u201D'));

@@ -3374,6 +3374,17 @@ body[data-view="live"]:has(#viewLive) { grid-template-rows: minmax(0, 1fr); }
   transition: box-shadow .5s, border-color .5s;
 }
 #viewLive.clean .people-box { background: none; border: 1px solid color-mix(in srgb, var(--bc1) 34%, transparent); border-radius: 22px; }
+/* Ping everyone: the bell at the end of the band. */
+.band-ping { position: absolute; z-index: 2; right: 8px; top: 50%; width: 46px; height: 46px; margin-top: -21px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--bc1) 22%, var(--deep)); color: var(--bc1); cursor: pointer; touch-action: manipulation; }
+.band-ping[hidden], .people-box.open .band-ping { display: none; }
+.band-ping::after { content: ''; position: absolute; inset: -8px; }
+.band-ping:active { transform: scale(.94); }
+.band-ping svg, .ph-bell svg, .pl-ping svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform-origin: 50% 12%; }
+.rang svg { animation: bellSwing .7s ease-out; }
+@keyframes bellSwing { 0%, 100% { transform: none; } 15% { transform: rotate(22deg); } 35% { transform: rotate(-18deg); } 55% { transform: rotate(11deg); } 75% { transform: rotate(-6deg); } }
+#viewLive .people-box:has(.band-ping:not([hidden])):not(.open) .group-row { padding-right: 58px; }
+#viewLive .people-box:has(.band-ping:not([hidden])):not(.open) .group-row:not(:has(> .pp:nth-child(4))) { padding-left: 58px; }
+@media (prefers-reduced-motion: reduce) { .rang svg, .ph-face.pinged b { animation: none; } }
 #viewLive .band-bg { display: none; }
 #viewLive .band-bg {
   display: block; position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; pointer-events: none;
@@ -4129,6 +4140,8 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 .pp.me .pp-kept { right: auto; left: -10px; }
 
 /* Reactions: hold a circle or the group's name. */
+/* Six for one person: two even rows. */
+.hold-pick[data-title]:has(.hp-it[data-id="ping"]) { grid-template-columns: repeat(3, 62px); }
 .hold-pick[data-title]::before {
   content: attr(data-title); grid-column: 1 / -1; text-align: center; padding: 0 0 4px;
   font: 700 var(--fs-10)/1 var(--mono); letter-spacing: .1em; color: var(--muted);

@@ -852,3 +852,21 @@ From the owner's list of 1 December:
   way (the half-ring `ringOpen` / `dialPick`, and Share and Settings as
   fusen hold menus). Building them means deciding which of the two
   survives. The board's iOS haptic column is marked unverified.
+
+## Ping, one tap (28 December)
+
+- **Ping, one tap (owner: "how to ping now? can we make it intuitive?").** The
+  clean call screen had hidden the old Ping pad, so a ping took three steps.
+  Now a bell is where the people are:
+  - Call screen (`#btnBandPing`, both pages): at the end of the band while
+    linked; everyone. It is on every screen of the call, and `circleSlots`
+    keeps its place free.
+  - One person: hold their circle, 🔔 is first in the strip (`pingOne`; the
+    message carries `one`, so `relay` does not pass it on).
+  - Phone screen (`.ph-bell`, `phoneBellEl`): on the face's shoulder, after
+    the faces in a group. Over the call when linked, else `pingFriend`. The
+    face a ping came from shakes (`phoneNudge`).
+  - Contacts and groups: `.pl-ping` beside or under the call key, not for an
+    invite nobody opened yet.
+  - A tap swings the bell (`bellSwing`); one ping per 0.9 s (`lastPingAt`).
+    The urgent ping and the alarm have no key on these screens.

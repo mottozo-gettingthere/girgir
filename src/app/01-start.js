@@ -452,6 +452,12 @@ function paintBand() {
   box.style.setProperty('--bc2', pair[1]);
   box.dataset.tex = (h && h.tex) || 'grid';
   box.classList.toggle('band-off', !linked);
+  const bell = $('btnBandPing');
+  if (bell && bell.hidden === linked) {
+    bell.hidden = !linked;
+    circleFold();
+  }
+  if (bell) bell.setAttribute('aria-label', friend ? 'Ping ' + name : 'Ping everyone');
   document.getElementById('chanName').textContent = name.toUpperCase();
   document.getElementById('chanSub').textContent = sub;
   tab.setAttribute('aria-label', name + ', ' + sub.toLowerCase() + '. Open the channel card');
