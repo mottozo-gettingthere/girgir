@@ -9012,7 +9012,7 @@ const CALL_HELP = [
   ['\u{1F4AC}', 'Quick words', 'Tap it and pick: On my way, OK, Call me. Everyone gets it at once.'],
   ['\u23FA', 'REC', 'A voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
   ['\u{1F0CF}', 'The middle button', 'Tap it and pick a screen: Text, Pulse, Call, Games, Music or Morse.'],
-  ['\u{1F4FB}', 'Pulse', 'The tab above Talk opens it. Stream: everything said, written and sent, in one list. Tape: who talked when. Tap a message to hear it, slide it to the right to reply, hold it to save or delete. The key with a number plays what you missed.'],
+  ['\u{1F4FB}', 'Pulse', 'The tab above Talk opens it. Stream: everything said, written and sent, in one list. Tape: who talked when. EQ: the voices as bars, and a line for each person that beats as they talk. Tap a message to hear it, slide it to the right to reply, hold it to save or delete. The key with a number plays what you missed.'],
   ['\u{1F399}\uFE0F', 'Hold to talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
   ['\u{1F44F}', 'Reactions', 'Hold someone\u2019s circle and slide to send them a \u2764\uFE0F, \u2B50, \u{1F44F}, \u{1F64C} or \u{1F44D}. Hold the group\u2019s name at the top to send one to everyone. Works in every mode.'],
   ['\u21BB', 'Replay', 'The \u21BB on someone\u2019s circle plays their last message again (a red dot while it is new); on your own circle, yours, voice and all.'],
@@ -9596,8 +9596,11 @@ function clipPlayBuf(clip, which) {
   g.gain.value = typeof volume === 'number' ? volume / 100 : 1;
   src.connect(g);
   g.connect(ctx.destination);
+  const an = ctx.createAnalyser();   // for the equalizer
+  an.fftSize = 512;
+  src.connect(an);
   const t0 = ctx.currentTime;
-  const el = { pause() { try { src.stop(); } catch (e) { /* done */ } }, get currentTime() { return ctx.currentTime - t0; } };
+  const el = { an, pause() { try { src.stop(); } catch (e) { /* done */ } }, get currentTime() { return ctx.currentTime - t0; } };
   src.onended = () => {
     try { g.disconnect(); } catch (e) { /* gone */ }
     if (replayEl === el) { replayEl = null; replaying = ''; replayingClip = null; paintReplay(); playNext(); }
@@ -9985,7 +9988,8 @@ function clipPeaks(clip) {
    person, their voice drawn along it, the silences cut out; a tap plays a piece.
    A tap plays a message and opens Reply, Save, Delete under it; holding opens
    them without a sound; sliding it to the right answers it. */
-var PULSE_VIEW_KEY = 'girgir-pulse-view', pulseView = prefGet(PULSE_VIEW_KEY, 'stream') === 'tape' ? 'tape' : 'stream';
+var PULSE_VIEW_KEY = 'girgir-pulse-view', pulseView = prefGet(PULSE_VIEW_KEY, 'stream');
+if (pulseView !== 'tape' && pulseView !== 'eq') pulseView = 'stream';
 var clipOpen = 0, clipSig = '', clipHold = false;
 const WT_IC = {
   play: '<path class="solid" d="M8 5.5v13l11-6.5z"/>', stop: '<rect class="solid" x="7" y="7" width="10" height="10" rx="2"/>',
@@ -10063,6 +10067,7 @@ function segClip(s) { return replayLog.find(c => c.key === s.key && c.t0 && Math
    again within ten seconds only counts up. */
 function pulseEv(k, who, me, id) {
   if (!channelUp || !who) return;
+  eqMark(me ? '' : who);
   const last = pulseEvs[pulseEvs.length - 1], t = Date.now();
   if (last && last.k === k && last.who === who && last.id === id && t - last.at < 10000) {
     last.at = t; last.c++;
@@ -10198,13 +10203,13 @@ function playNext() {
 function pulseHead() {
   document.querySelectorAll('#pulseView button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === pulseView)));
   $('pulseView').dataset.v = pulseView;
-  $('pulseForm').hidden = pulseView === 'tape';
+  $('pulseForm').hidden = pulseView !== 'stream';
   const b = $('btnPlayNew'), n = replayLog.filter(c => c.miss && !c.gone && !c.me).length, say = playQOn ? 'Stop' : n + ' new';
   b.hidden = !n && !playQOn;
   if (b.dataset.say === say) return;
   b.dataset.say = say;
   b.innerHTML = wtSvg(playQOn ? 'stop' : 'play');
-  b.append(say);
+  if (playQOn) b.append(wtMk('span', null, 'Stop')); else b.append(String(n), wtMk('span', null, 'new'));
   b.setAttribute('aria-label', playQOn ? 'Stop' : 'Play the ' + n + ' new message' + (n > 1 ? 's' : ''));
 }
 function renderClips() {
@@ -10213,6 +10218,7 @@ function renderClips() {
   if (!box || clipHold) return;
   pulseHead();
   segRun();
+  if (pulseView === 'eq') { renderEq(box); return; }
   const items = pulseItems(), going = talkSegs.filter(s => !s.t1);
   const sig = JSON.stringify([pulseView, clipOpen, replayOn(), going.map(s => s.t0 + s.key), talkSegs.length, pulseView === 'tape' ? (circlePeople() || []).map(p => [p.name, !!p.away]) : 0,
     items.map(({ c, it, r, e }) => c ? [c.n, c.ms, !!c.gone, !!c.miss, !!c.peaks, replayingClip === c, replyTo === c] : it ? [it.at, it.state, it.size ? Math.round(it.got / it.size * 100) : 0] : r ? 'r' + r.n : [e.n, e.c])]);
@@ -10265,6 +10271,161 @@ function renderStream(box, items, going) {
   }
   box.scrollTop = low ? box.scrollHeight : top;
 }
+/* Who is here, in the colours of their circles. */
+function pulsePeople() {
+  return (circlePeople() || [{ name: myName, me: true }, { name: peerName }]).map((p, i) => ({ me: !!p.me, away: !!p.away, who: p.me ? 'You' : p.name || peerName || 'Them', c: RING_COLORS[(p.ci != null ? p.ci : i) % RING_COLORS.length] })).filter(p => !p.away);
+}
+
+/* ---------- The equalizer and the rhythm lines (owner, 28 December) ----------
+   Above, the sound of whoever talks (or of the message that plays) as bars,
+   low voices left, high ones right, in that person's colour. Below, a line for
+   each person that beats as they talk; a ping or a fun sound is one hard beat.
+   It draws only while there is something to see, then stands still. */
+const EQ_BANDS = 24, EQ_STEP = 55;
+var eqLines = new Map(), eqBand = [], eqRaf = 0, eqLast = 0, eqAcc = 0, eqEnd = 0;
+const eqTime = new Uint8Array(512), eqFreq = new Uint8Array(256);
+function renderEq(box) {
+  if (!box.querySelector('canvas')) {
+    box.dataset.last = '';
+    box.className = 'st-clips eq';
+    box.innerHTML = '';
+    const c = document.createElement('canvas');
+    c.setAttribute('role', 'img');
+    c.setAttribute('aria-label', 'Equalizer, and a line for each person that beats as they talk');
+    box.append(c);
+  }
+  eqKick();
+}
+function eqKick() {
+  if (eqRaf || pulseView !== 'eq' || stg.tab !== 'clips' || !pulseOn() || document.hidden) return;
+  eqLast = 0;
+  eqRaf = requestAnimationFrame(eqFrame);
+}
+/* A ping or a fun sound: a heartbeat on that person's line. */
+function eqMark(who) {
+  if (pulseView !== 'eq' || stg.tab !== 'clips') return;
+  eqLine(who || 'You').q.push(0.25, -0.35, 1, -0.9, 0.45, -0.15);
+  eqEnd = Date.now() + 1600;
+  eqKick();
+}
+function eqLine(who) {
+  if (!eqLines.has(who)) eqLines.set(who, { v: [], q: [], up: 1, lv: 0 });
+  return eqLines.get(who);
+}
+/* Who makes a sound now, by name, with the reader of their sound. */
+function eqTalkers() {
+  const l = [];
+  if (live && micAnalyser) l.push(['You', micAnalyser]);
+  if (remoteLive && remoteAnalyser) l.push([peerTalker || peerName || 'Them', remoteAnalyser]);
+  joinedExtras().forEach(x => { if (x.live && x.an) l.push([x.talker || x.name || 'Someone', x.an]); });
+  if (replayingClip && replayEl && replayEl.an) l.push([replayingClip.me ? 'You' : replayingClip.who || 'Them', replayEl.an]);
+  return l;
+}
+function eqFrame(t) {
+  eqRaf = 0;
+  const box = $('stageClips'), c = box && box.querySelector('canvas');
+  if (!c || pulseView !== 'eq' || stg.tab !== 'clips' || !pulseOn() || document.hidden) return;
+  const slow = saverOn || matchMedia('(prefers-reduced-motion: reduce)').matches, gap = eqLast ? t - eqLast : 33;
+  if (eqLast && gap < (slow ? 180 : 28)) { eqRaf = requestAnimationFrame(eqFrame); return; }
+  eqLast = t;
+  const dt = Math.min(250, gap), people = pulsePeople(), color = who => (people.find(p => p.who === who) || { c: '#4fb6a3' }).c;
+  const now = eqTalkers(), hot = new Set(now.map(n => n[0])), next = Array.from({ length: EQ_BANDS }, () => ({ v: 0, c: '' }));
+  people.forEach(p => { eqLine(p.who).lv = 0; });
+  now.forEach(([who, an]) => {
+    let lv = 0;
+    try {
+      lv = levelOf(an, eqTime);
+      lv = lv < 0.006 ? 0 : Math.min(1, Math.sqrt(lv) * 1.7);   // a quiet voice beats too
+      an.getByteFrequencyData(eqFreq);
+    } catch (e) { return; /* rebuilt a moment ago */ }
+    eqLine(who).lv = Math.max(eqLine(who).lv, lv);
+    /* 90 Hz to 6 kHz on a curve; the low bands fall between two readings. */
+    const hz = (actx && actx.sampleRate || 48000) / 2 / eqFreq.length;
+    next.forEach((b, i) => {
+      const f0 = 90 * Math.pow(66, i / EQ_BANDS) / hz, f1 = 90 * Math.pow(66, (i + 1) / EQ_BANDS) / hz, k0 = Math.floor(f0), m = f0 - k0;
+      let v = eqFreq[k0] * (1 - m) + eqFreq[k0 + 1] * m;
+      for (let k = k0 + 1; k <= f1 && k < eqFreq.length; k++) v = Math.max(v, eqFreq[k]);
+      v = Math.max(0, Math.min(1, (v / 255 - 0.22) / 0.62));
+      if (v > b.v) { b.v = v; b.c = color(who); }
+    });
+  });
+  let moving = false;
+  const fall = Math.pow(0.86, dt / 33);
+  next.forEach((n, i) => {
+    const b = eqBand[i] || (eqBand[i] = { v: 0, c: '#4fb6a3', cap: 0 });
+    if (n.v >= b.v) { b.v = n.v; if (n.c) b.c = n.c; } else b.v = Math.max(n.v, b.v * fall - 0.004);
+    b.cap = Math.max(b.v, b.cap - dt / 1500);
+    if (b.cap > 0.01) moving = true;
+  });
+  if (hot.size) eqEnd = Date.now() + 1600;
+  const run = hot.size || Date.now() < eqEnd;
+  if (run) eqAcc += dt;
+  while (eqAcc >= EQ_STEP) {
+    eqAcc -= EQ_STEP;
+    eqLines.forEach((l, who) => {
+      l.up = -l.up;
+      l.v.push(l.q.length ? l.q.shift() : hot.has(who) ? l.lv * l.up : 0);
+      if (l.v.length > 400) l.v.shift();
+    });
+  }
+  eqDraw(c, people, hot);
+  if (run || moving) eqRaf = requestAnimationFrame(eqFrame);
+}
+function eqDraw(c, people, hot) {
+  const { w, h, d } = fitCanvas(c), g = c.getContext('2d');
+  g.clearRect(0, 0, w, h);
+  const each = Math.min(52 * d, h * 0.52 / Math.max(1, people.length)), low = h - each * people.length, top = low - 12 * d;
+  /* The bars, in small blocks; the unlit ones show faintly. */
+  const bw = w / EQ_BANDS, gapX = Math.max(2 * d, bw * 0.22), rows = Math.max(6, Math.min(24, Math.floor(top / (9 * d)))), rh = top / rows;
+  eqBand.forEach((b, i) => {
+    const lit = Math.round(b.v * rows), cap = Math.round(b.cap * rows), x = i * bw + gapX / 2;
+    for (let r = 0; r < rows; r++) {
+      const on = r < lit, top1 = !on && cap > 0 && r === cap - 1;
+      g.globalAlpha = on ? 0.5 + 0.4 * r / rows : top1 ? 1 : 0.06;
+      g.fillStyle = on || top1 ? b.c : '#ffffff';
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x, top - (r + 1) * rh + 1.5 * d, bw - gapX, rh - 3 * d, 1.5 * d); else g.rect(x, top - (r + 1) * rh + 1.5 * d, bw - gapX, rh - 3 * d);
+      g.fill();
+    }
+  });
+  /* The lines: the newest at the right. */
+  const rad = Math.min(17 * d, each * 0.4), x0 = rad * 2 + 8 * d, end = w - 8 * d, step = 5 * d, off = eqAcc / EQ_STEP * step;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineJoin = g.lineCap = 'round';
+  people.forEach((p, n) => {
+    const l = eqLine(p.who), y = low + each * (n + 0.5), amp = each * 0.44, on = hot.has(p.who);
+    g.globalAlpha = 0.12;
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = d;
+    g.beginPath(); g.moveTo(x0, y); g.lineTo(end, y); g.stroke();
+    g.save();
+    g.beginPath(); g.rect(x0, y - each / 2, w - x0, each); g.clip();
+    g.globalAlpha = on ? 1 : 0.6;
+    g.strokeStyle = p.c;
+    g.lineWidth = (on ? 2.5 : 2) * d;
+    g.beginPath();
+    let px = end, py = y;
+    g.moveTo(px, py);
+    for (let i = l.v.length - 1; i >= 0 && px > x0 - step; i--) {
+      const nx = end - off - (l.v.length - 1 - i) * step, ny = y - l.v[i] * amp;
+      g.quadraticCurveTo(px, py, (px + nx) / 2, (py + ny) / 2);
+      px = nx; py = ny;
+    }
+    g.lineTo(Math.min(px, x0), y);
+    g.stroke();
+    g.restore();
+    if (on) { g.globalAlpha = 1; g.fillStyle = p.c; g.beginPath(); g.arc(end, y, 4 * d, 0, 7); g.fill(); }
+    g.globalAlpha = on ? 1 : 0.75;
+    g.fillStyle = p.c;
+    g.beginPath(); g.arc(rad, y, rad, 0, 7); g.fill();
+    g.globalAlpha = 1;
+    g.fillStyle = '#0d1417';
+    g.font = '700 ' + Math.round(rad * 0.9) + 'px ' + getComputedStyle(c).fontFamily;
+    g.fillText(p.me ? initialOf(myName, 'Y') : initialOf(p.who, 'T'), rad, y + d);
+  });
+}
+
 /* The tape. Places come from who began when, with the silences cut; two who
    talk at once lie over each other. */
 const TAPE_BAR = 5;
@@ -10279,7 +10440,7 @@ function renderTape(box, items) {
     return lanes.get(k);
   };
   lane('', true);
-  (circlePeople() || [{ name: peerName }]).forEach((p, i) => { if (!p.me && !p.away) lane(p.name || peerName).c = RING_COLORS[(p.ci != null ? p.ci : i) % RING_COLORS.length]; });
+  pulsePeople().forEach(p => { lane(p.who, p.me).c = p.c; });
   const oldest = replayLog.length >= REPLAY_LOG_MAX ? replayLog[replayLog.length - 1].t0 || 0 : 0;
   const all = [];
   talkSegs.forEach(s => {
@@ -10356,14 +10517,14 @@ function renderTape(box, items) {
 var tapePick = null;
 document.querySelectorAll('#pulseView button').forEach(b => { b.onclick = () => pulseSet(b.dataset.v); });
 if ($('btnPlayNew')) $('btnPlayNew').onclick = playNew;
-document.addEventListener('visibilitychange', () => { if (!document.hidden) segRun(); });
-document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) { talkSegs = []; pulseEvs = []; tapePick = null; clipOpen = 0; segRun(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { segRun(); eqKick(); } });
+document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) { talkSegs = []; pulseEvs = []; tapePick = null; clipOpen = 0; eqLines.clear(); eqBand = []; segRun(); } });
 /* Turned round or made smaller: still at the newest, if it was. */
 if (window.ResizeObserver && $('stageClips')) {
   let low = true;
   const box = $('stageClips');
   box.addEventListener('scroll', () => { low = box.scrollHeight - box.scrollTop - box.clientHeight < 60; }, { passive: true });
-  new ResizeObserver(() => { if (low && pulseView === 'stream') box.scrollTop = box.scrollHeight; const t = box.querySelector('.tp-scroll'); if (t && t.dataset.end === '1') t.scrollLeft = t.scrollWidth; }).observe(box);
+  new ResizeObserver(() => { eqKick(); if (low && pulseView === 'stream') box.scrollTop = box.scrollHeight; const t = box.querySelector('.tp-scroll'); if (t && t.dataset.end === '1') t.scrollLeft = t.scrollWidth; }).observe(box);
 }
 function replyBind(b, c) {
   let at = 0;

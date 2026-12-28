@@ -105,7 +105,7 @@ const CALL_HELP = [
   ['\u{1F4AC}', 'Quick words', 'Tap it and pick: On my way, OK, Call me. Everyone gets it at once.'],
   ['\u23FA', 'REC', 'A voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
   ['\u{1F0CF}', 'The middle button', 'Tap it and pick a screen: Text, Pulse, Call, Games, Music or Morse.'],
-  ['\u{1F4FB}', 'Pulse', 'The tab above Talk opens it. Stream: everything said, written and sent, in one list. Tape: who talked when. Tap a message to hear it, slide it to the right to reply, hold it to save or delete. The key with a number plays what you missed.'],
+  ['\u{1F4FB}', 'Pulse', 'The tab above Talk opens it. Stream: everything said, written and sent, in one list. Tape: who talked when. EQ: the voices as bars, and a line for each person that beats as they talk. Tap a message to hear it, slide it to the right to reply, hold it to save or delete. The key with a number plays what you missed.'],
   ['\u{1F399}\uFE0F', 'Hold to talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
   ['\u{1F44F}', 'Reactions', 'Hold someone\u2019s circle and slide to send them a \u2764\uFE0F, \u2B50, \u{1F44F}, \u{1F64C} or \u{1F44D}. Hold the group\u2019s name at the top to send one to everyone. Works in every mode.'],
   ['\u21BB', 'Replay', 'The \u21BB on someone\u2019s circle plays their last message again (a red dot while it is new); on your own circle, yours, voice and all.'],
@@ -700,8 +700,11 @@ function clipPlayBuf(clip, which) {
   g.gain.value = typeof volume === 'number' ? volume / 100 : 1;
   src.connect(g);
   g.connect(ctx.destination);
+  const an = ctx.createAnalyser();   // for the equalizer
+  an.fftSize = 512;
+  src.connect(an);
   const t0 = ctx.currentTime;
-  const el = { pause() { try { src.stop(); } catch (e) { /* done */ } }, get currentTime() { return ctx.currentTime - t0; } };
+  const el = { an, pause() { try { src.stop(); } catch (e) { /* done */ } }, get currentTime() { return ctx.currentTime - t0; } };
   src.onended = () => {
     try { g.disconnect(); } catch (e) { /* gone */ }
     if (replayEl === el) { replayEl = null; replaying = ''; replayingClip = null; paintReplay(); playNext(); }

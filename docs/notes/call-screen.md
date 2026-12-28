@@ -988,3 +988,10 @@ no need for people tiles". The six tabs are gone (`src/app/23-stage.js`,
   on Talk. Pulse's Ping is always the bell; Music gets its instrument back
   (`lastInst`). In a group song a tap on the song itself plays your note.
 - The link line shows on Pulse only when the microphone needs a word.
+- **EQ, the third view (owner, 28 December: "equalizer view on pulse, and rhythm
+  lines"):** `renderEq`, `eqFrame`, `eqDraw`, one canvas. 24 bars (90 Hz to 6 kHz)
+  of whoever talks or of the message that plays (`replayEl.an`), each bar in the
+  colour of the loudest person there; under them a line per person that beats with
+  their voice, a ping or fun sound as one hard beat (`eqMark`). It draws only
+  while there is sound (and 1.6 s after); 5 pictures a second under the battery
+  saver or reduced motion. `pulsePeople` gives the circles' colours, also to the tape.

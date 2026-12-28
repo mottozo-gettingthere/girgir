@@ -4632,19 +4632,25 @@ body.bar-l #viewLive .console { grid-template-rows: 80px; gap: 12px; }
 
 /* ---- Pulse's head: Stream | Tape, what was missed, bigger ---- */
 #viewLive:not(.clean) .stage-tabs { min-height: 40px; gap: 8px; }
-.pl-view { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 14px; background: var(--panel-2); }
-.pl-view::before { content: ""; position: absolute; inset: 3px 50% 3px 3px; border-radius: 11px; background: #9be15d; transition: transform .26s cubic-bezier(.3, 1.3, .5, 1); }
+.pl-view { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 14px; background: var(--panel-2); }
+.pl-view::before { content: ""; position: absolute; inset: 3px auto 3px 3px; width: calc((100% - 6px) / 3); border-radius: 11px; background: #9be15d; transition: transform .26s cubic-bezier(.3, 1.3, .5, 1); }
 .pl-view[data-v="tape"]::before { transform: translateX(100%); }
-.pl-view button { position: relative; min-width: 84px; height: 36px; padding: 0 10px; border: 0; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 6px; font: 650 var(--fs-14)/1 var(--sans); cursor: pointer; transition: color .2s; }
+.pl-view[data-v="eq"]::before { transform: translateX(200%); }
+.pl-view button { position: relative; min-width: 88px; height: 36px; padding: 0 10px; border: 0; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 6px; font: 650 var(--fs-14)/1 var(--sans); cursor: pointer; transition: color .2s; }
 .pl-view button::after { content: ""; position: absolute; inset: -5px 0; }
 .pl-view button[aria-checked="true"] { color: var(--deep); }
 .pl-view svg, .pl-new svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.pl-new { height: 42px; padding: 0 14px 0 10px; border: 0; border-radius: 14px; background: var(--mint); color: var(--deep); display: flex; align-items: center; gap: 4px; font: 650 var(--fs-14)/1 var(--sans); white-space: nowrap; cursor: pointer; }
+.pl-new { height: 42px; padding: 0 14px 0 10px; border: 0; border-radius: 14px; background: var(--mint); color: var(--deep); display: flex; align-items: center; gap: 4px; font: 650 var(--fs-14)/1 var(--sans); cursor: pointer; }
 .pl-new[hidden] { display: none; }
 .pl-new svg .solid { fill: currentColor; stroke: none; }
 .pl-new:active { transform: scale(.95); }
 .pl-view button:focus-visible, .pl-new:focus-visible, .pk:focus-visible, .tp-seg:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
-@media (max-width: 359px) { .pl-view button { min-width: 0; padding: 0 9px; } .pl-view svg { display: none; } }
+/* By the room this row has, not the screen's: on a foldable Pulse is half of it. */
+#viewLive:not(.clean) .stage-tabs { container-type: inline-size; }
+.pl-new { white-space: nowrap; }
+@container (max-width: 430px) { .pl-view button { min-width: 64px; padding: 0 6px; } .pl-view svg { display: none; } }
+@container (max-width: 350px) { .pl-view button { min-width: 56px; padding: 0 4px; } .pl-new { padding: 0 11px 0 6px; } }
+@container (max-width: 300px) { .pl-view button { min-width: 54px; } .pl-new span { display: none; } }
 
 /* ---- The stream ---- */
 #viewLive:not(.clean) .st-pane[data-pane="clips"]:not([hidden]) { display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; height: auto; min-height: 0; overflow: hidden; }
@@ -4677,7 +4683,8 @@ body.bar-l #viewLive .console { grid-template-rows: 80px; gap: 12px; }
 .pl-ev.k-alarm { color: #ff8a82; } button.pl-ev { min-height: 40px; color: var(--mint); cursor: pointer; }
 
 /* ---- The tape: a line each, the newest at the right ---- */
-#stageClips.tape { overflow: hidden; }
+#stageClips.tape, #stageClips.eq { overflow: hidden; }
+#stageClips.eq canvas { display: block; width: 100%; height: 100%; margin: 0; flex: 1 1 0; min-height: 0; }
 #stageClips.tape > :first-child { margin-top: 0; }
 .tp-scroll { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; }
 .tp-scroll::-webkit-scrollbar { display: none; }
