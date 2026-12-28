@@ -58,14 +58,12 @@
 .clean-deck { flex: none; display: flex; flex-direction: column; gap: 10px; padding-top: 28px; }
 .clean-deck[hidden] { display: none !important; }
 #viewLive.clean .console, #viewLive.clean .linkline, #viewLive.clean .modes, #viewLive.clean .replay-row,
-#viewLive.clean .stage-tabs, #viewLive.clean #stageTitle, #viewLive.clean #stageWho { display: none !important; }
+#viewLive.clean .stage-tabs, #viewLive.clean #stageTitle { display: none !important; }
 body:has(#viewLive.clean:not([hidden])) .callbar, body:has(#viewLive.clean:not([hidden])) .bar-mini { display: none !important; }
 #viewLive.clean.view.live { padding-bottom: 12px; }
 #viewLive.clean .people-box { background: var(--deep); border: 1px solid #1b2a2d; border-radius: 16px; }
 #viewLive.clean .stage { flex: 1 1 0; min-height: 110px; display: flex; flex-direction: column; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; margin: 4px 0 0 !important; border-radius: 0 !important; }
 #viewLive.clean .st-pane { display: none !important; }
-#viewLive.clean .st-pane[data-pane="voice"] { display: block !important; flex: 1 1 0; height: auto !important; min-height: 0; }
-#btnCleanBack svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 @keyframes cdDrop { from { transform: translateY(-10px); opacity: 0; } }
 

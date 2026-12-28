@@ -17,7 +17,8 @@ function tourList() {
     ['#pingBtn', 'Ping \u{1F6A8}', 'Tap to get their attention. Hold for an urgent ping. Keep holding for SOS: it asks if you are sure, then goes at 15 seconds, the loudest, to everyone in the call.'],
     ['#btnBandPing', 'Ping \u{1F6A8}', 'Tap to get everyone\u2019s attention. Hold for urgent, keep holding for SOS: the loudest, to everyone in the call.'],
     ['#cdTalk', 'Talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
-    ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Pulse, Call, Games, Music or Morse.'],
+    ['#cdNav', 'The middle button', 'Tap it and pick a screen: Text, Games, Pulse, Music or Morse.'],
+    ['#btnReact', 'React', 'An emoji, a sound, or both at once. Everyone sees and hears it.'],
     ['#btnSound', 'Sound', 'Turn your microphone or the speaker off, set the levels, earpiece or loudspeaker.'],
 //#wifi
     ['#btnAdd', 'Share', 'Bring someone into this call, or send a photo, video or your location.'],
@@ -26,7 +27,7 @@ function tourList() {
 //#both
     ['#btnRelink', 'Relink', relinkText],
     ['#btnBarSettings', 'Settings', 'Your name, the ping sound, vibration and the floating talk button.'],
-    ['#cdEnd', 'The phone key', 'The phone goes back to the call. Hold the red tab under it and swipe to hang up. That is the tour: How to can show it again.']
+    ['#cdEnd', 'The phone key', 'The phone goes back to the call screen. Hold the red tab under it and swipe to hang up. That is the tour: How to can show it again.']
   ].map(([sel, title, text]) => ({ el: document.querySelector(sel), title, text }))
    .filter(s => s.el && !s.el.hidden && s.el.offsetParent !== null);
 }

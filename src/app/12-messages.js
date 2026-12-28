@@ -69,7 +69,7 @@ function primaryMsg(m) {
       updateStatus();
       if (extras.length) { sendMicState(); renderGroup(); }
     }
-    else if (m.t === 'note') { noteGlow(primaryCircleId(m), String(m.k || '')); noteIn(m, cleanList(m.from) || peerName || 'They'); songHeard(m.s); }
+    else if (m.t === 'note') { noteGlow(primaryCircleId(m), String(m.k || '')); noteIn(m, cleanList(m.from) || peerName || 'They', primaryCircleId(m)); songHeard(m.s); }
     else if (m.t === 'noteoff') noteOff(m);
     else if (m.t === 'nbend') noteBend(m);
     else if (MUS_TYPES.has(m.t)) musMsg(m, primaryCircleId(m));
@@ -937,6 +937,12 @@ function pingTipOff(ms) {
    center with sos on center"): red comes in from all four edges and meets in the
    middle as the SOS goes. Let go, and it draws back. */
 var sosCloseEl = null;
+/* The page's own ground and the browser's bar go red with it, so no strip stays dark. */
+function sosRed(on) {
+  document.documentElement.classList.toggle('sos-red', on);
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = on ? '#c9251c' : '#0a0e10';
+}
 function sosClose(big, small) {
   let el = sosCloseEl;
   if (!el) {
@@ -944,6 +950,7 @@ function sosClose(big, small) {
     el.className = 'sos-close';
     el.innerHTML = '<u></u><u></u><u></u><u></u><div class="sc-mid"><b>SOS</b><i></i><span role="status"></span></div>';
     document.body.append(el);
+    sosRed(true);
     void el.offsetWidth;
     el.classList.add('in');
   }
@@ -957,6 +964,7 @@ function sosCloseOff() {
   const el = sosCloseEl;
   if (!el) return;
   sosCloseEl = null;
+  sosRed(false);
   el.classList.remove('in');
   setTimeout(() => el.remove(), 300);
 }

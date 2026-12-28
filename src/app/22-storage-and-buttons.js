@@ -98,15 +98,13 @@ ui.hangup.onclick = hangUp;
 /* The ? on the call screen: what each control does, a picture and a line
    each, in the same card as the Morse key's ?. More help leads to How to. */
 const CALL_HELP = [
-  ['\u{1F5E3}\uFE0F', 'Talk', 'PTT: hold the big button while you speak. Hands-free: always on; tap it to mute.'],
-  ['\u{1F610}', 'Voice', 'Tap: the next voice. Hold and slide: pick one. Press the ring round it and slide sideways: how strong. \u21BA: back to normal.'],
+  ['\u{1F610}', 'Voice effects', 'Hold Settings and slide to Mic: a robot, a giant and the rest, and how strong.'],
   ['\u{1F6A8}', 'Ping', 'Tap it to get everyone\u2019s attention. Hold it for an urgent one, keep holding for SOS: from 5 seconds it asks if you are sure, at 15 it goes, the loudest, to everyone in the call. For one person, hold their circle and slide to the bell.'],
   ['\u{1F198}', 'After an SOS', 'It asks what happened, and you can add photos, your location and your last meal. Blood type, age and the rest: fill them in once in Settings \u203a You \u203a SOS details.'],
-  ['\u{1F4EF}', 'Sound', 'Tap: everyone hears it. Hold: pick another, or one you recorded in Music, Mine.'],
-  ['\u270B', 'Reaction', 'Tap: it grows out of your picture on every phone. Hold: pick another.'],
-  ['\u23FA', 'REC', 'A voice note with your voice effect. While it records, Pulse becomes the recorder, with Pause and Stop.'],
-  ['\u{1F0CF}', 'The middle button', 'Tap it and pick a screen: Text, Pulse, Call, Games, Music or Morse.'],
-  ['\u{1F4FB}', 'Pulse', 'On the middle button, or tap the tab that comes up above Talk with a voice. Stream: everything said, written and sent, in one list. Tape: who talked when. EQ: the voices as bars, and a line for each person that beats as they talk. Tap a message to hear it, slide it to the right to reply, hold it to save or delete. The key with a number plays what you missed.'],
+  ['\u{1F602}', 'React', 'Emoji, sound, or both at once: it grows out of your picture and everyone hears it. Sounds: your own recordings, an instrument, or a fun one.'],
+  ['\u23FA', 'Voice note', 'In Share. While it records, Pulse becomes the recorder, with Pause and Stop.'],
+  ['\u{1F0CF}', 'The middle button', 'Tap it and pick a screen: Text, Games, Pulse, Music or Morse.'],
+  ['\u{1F4FB}', 'Pulse', 'The call\u2019s own screen: the Pulse key on the phone screen, the middle button, or the tab that comes up above Talk with a voice. Stream: everything said, written and sent, in one list. Tape: who talked when. EQ: the voices as bars, and a line for each person that beats as they talk. Wave: the voice as hills. Tap a message to hear it, slide it to the right to reply, hold it to save or delete. The key with a number plays what you missed.'],
   ['\u{1F399}\uFE0F', 'Hold to talk', 'Hold it while you speak. A quick tap keeps your microphone on; tap again to stop.'],
   ['\u{1F44F}', 'Reactions', 'Hold someone\u2019s circle and slide to send them a \u2764\uFE0F, \u2B50, \u{1F44F}, \u{1F64C} or \u{1F44D}. Hold the group\u2019s name at the top to send one to everyone. Works in every mode.'],
   ['\u21BB', 'Replay', 'The \u21BB on someone\u2019s circle plays their last message again (a red dot while it is new); on your own circle, yours, voice and all.'],
@@ -573,7 +571,7 @@ function finishRec(drop) {
     if (drop || ms < 500 || !r.chunks.length) return;
     const blob = new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' });
     const old = msgBy.get(r.key);
-    lastMsg = { url: URL.createObjectURL(blob), blob, who: r.who, ms, at: Date.now(), t0: r.start, fresh: true, miss: !pulseOn() || speakerOff, n: ++replaySeq, key: r.key, re: r.re };
+    lastMsg = { url: URL.createObjectURL(blob), blob, who: r.who, ms, at: Date.now(), t0: r.start, fresh: true, miss: !pulseSeen() || speakerOff, n: ++replaySeq, key: r.key, re: r.re };
     msgBy.set(r.key, lastMsg);
     replayKeep(lastMsg, old);
     paintReplay();

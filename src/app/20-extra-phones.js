@@ -237,7 +237,7 @@ function extraMsg(x, m) {
 //#both
       renderGroup();
     }
-    else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); noteIn(m, who); songHeard(m.s); }
+    else if (m.t === 'note') { noteGlow('x' + x.id, String(m.k || '')); noteIn(m, who, 'x' + x.id); songHeard(m.s); }
     else if (m.t === 'noteoff') noteOff(m);
     else if (m.t === 'nbend') noteBend(m);
     else if (MUS_TYPES.has(m.t)) musMsg(m, 'x' + x.id);

@@ -1,57 +1,67 @@
-/* ---------- Pulse: the circles, the panel, the buttons, the bar (owner, 28 December) ----------
-   Walkie and "all the tools" in one screen. The big talk button is gone from
-   it: Talk is the bar's right key on every screen. */
+/* ---------- Pulse: the circles, the panel, the bar (owner, 28 December) ----------
+   The call's own screen. Under the list one row: React and the message box.
+   Voice effects, Ping and voice notes have their places elsewhere (Settings,
+   the band, Share). */
 #viewLive:not(.clean).view.live { padding-bottom: 12px !important; overflow: hidden; }
 #viewLive:not(.clean):not(.morse-on) .stage { order: 1; margin-top: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); border-radius: 18px; }
 #viewLive:not(.clean):not(.morse-on) .linkline { order: 2; }
-#viewLive:not(.clean):not(.morse-on) .console { order: 3; }
 #viewLive:not(.clean) .clean-deck { order: 4; padding-top: 12px; gap: 0; }
-/* The phone key is the way back; the arrow that did it is not needed. */
-#btnCleanBack { display: none; }
 /* The link line is for when the microphone has something to say. */
 #viewLive:not(.clean):not(.morse-on) .linkline > :not(#micChip) { display: none !important; }
 #viewLive:not(.clean):not(.morse-on) .linkline:not(:has(#micChip:is([data-state="bad"], [data-state="warn"], [data-state="busy"], [data-state="lent"], [data-state="off"]))) { display: none !important; }
-/* One row: a voice, a fun sound, quick words, a recording, and a wide Ping
-   (owner, 28 December: the tuner and the instrument key are gone). */
-#viewLive .console { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.45fr); grid-template-rows: 66px; gap: 8px; align-items: stretch; justify-content: stretch; width: 100%; padding: 0; }
-#viewLive:not(.morse-on) .console { padding: 4px 0 0; }
-#viewLive .console .side.left, #viewLive .console .side.right { display: contents; }
-#viewLive .console .talk { display: none; }
-.pk, #viewLive .console .rec-deck, #viewLive .console .voice-wrap {
-  position: relative; inset: auto; width: 100%; height: 100%; max-width: none; aspect-ratio: auto; margin: 0; padding: 0; box-sizing: border-box;
-  border: 1px solid var(--line); border-radius: 18px; background: var(--panel); box-shadow: none; justify-content: center;
-}
-.pk { display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--fg); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .12s, background .12s; }
-.pk i { font-style: normal; font-size: var(--fs-24); line-height: 1; height: 26px; display: grid; place-items: center; }
-.pk svg { width: 25px; height: 25px; fill: none; stroke: #9be15d; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.pk .hold-mark svg { width: 12px; height: 12px; }
-.pk small { max-width: 94%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--fs-11)/1.1 var(--sans); color: var(--muted); }
-.pk:active { transform: scale(.94); background: var(--panel-2); }
-.pk.hit i, .pk.rang i { animation: pkPop .42s cubic-bezier(.3, 1.6, .5, 1); }
+#viewLive .console { display: none; }
+
+/* ---- React: the key by the message box, and its window ---- */
+.pl-foot { flex: none; display: flex; gap: 8px; align-items: center; }
+.pl-foot .st-say { flex: 1 1 0; min-width: 0; margin: 0; }
+.rx-key { flex: none; height: 48px; padding: 0 14px 0 11px; border: 0; border-radius: 16px; background: var(--panel-2); color: #9be15d; display: flex; align-items: center; gap: 7px; font: 650 var(--fs-15)/1 var(--sans); cursor: pointer; touch-action: manipulation; transition: background .15s, color .15s, transform .12s; }
+.rx-key svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.rx-key:active { transform: scale(.94); }
+.rx-key[aria-expanded="true"] { background: #9be15d; color: var(--deep); }
+.rx-box { position: absolute; z-index: 6; left: 6px; right: 6px; bottom: 64px; max-height: calc(100% - 122px); box-sizing: border-box; padding: 10px; border-radius: 18px; background: var(--panel-2); box-shadow: 0 0 0 1px var(--line), 0 -10px 34px #000b; display: flex; flex-direction: column; gap: 10px; transform-origin: 40px 100%; }
+.rx-box[hidden] { display: none; }
+.rx-tabs { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; border-radius: 13px; background: var(--bg); }
+.rx-tabs button { height: 38px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: 650 var(--fs-15)/1 var(--sans); cursor: pointer; }
+.rx-tabs button[aria-checked="true"] { background: #9be15d; color: var(--deep); }
+.rx-body { flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 8px; }
+.rx-body::-webkit-scrollbar, .rx-strip::-webkit-scrollbar { display: none; }
+.rx-h { font: 600 var(--fs-13)/1 var(--sans); color: var(--muted); padding: 4px 2px 0; }
+.rx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+.rx-t { position: relative; min-width: 0; height: 62px; padding: 4px 2px; border: 0; border-radius: 14px; background: #ffffff0d; color: var(--fg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.rx-t i, .rx-go i { font-style: normal; font-size: 26px; line-height: 1; display: grid; place-items: center; height: 28px; }
+.rx-t.big { height: 56px; } .rx-t.big i { font-size: 32px; height: 34px; }
+.rx-t small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--fs-11)/1.1 var(--sans); color: #c3ced2; }
+.rx-t.new { background: none; box-shadow: inset 0 0 0 1.5px var(--line); }
+.rx-t.hit i { animation: pkPop .42s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes pkPop { 0% { transform: none; } 35% { transform: scale(1.45) rotate(-10deg); } 100% { transform: none; } }
-#viewLive .console .voice-wrap { order: 1; } #btnFunKey { order: 2; } #btnReact { order: 3; }
-#viewLive .console .rec-deck { order: 4; flex-direction: column; gap: 9px; }
-#viewLive .console .side.right .ping-wrap { order: 5; width: 100%; height: 100%; }
-#viewLive .console .rec-deck b, #viewLive .console .ping.voice small { font: 600 var(--fs-11)/1.1 var(--sans); letter-spacing: 0; color: var(--muted); text-transform: none; }
-#viewLive .console #pingBtn { border-radius: 18px; }
-#viewLive .console #pingBtn small { display: none; }
-#viewLive .console .ping.voice { width: 100%; height: 100%; aspect-ratio: auto; border: 0; border-radius: inherit; background: none; box-shadow: none; padding: 0 0 4px; }
-#viewLive .console .vdots { display: none; }
-#viewLive .console .vring { width: 60px; height: 60px; }
-body.bar-l #viewLive .console { grid-template-rows: 80px; gap: 12px; }
+.rx-strip { flex: none; display: flex; gap: 6px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+.rx-strip .rx-t { flex: 0 0 62px; touch-action: pan-x; }
+.rx-strip .rx-t[aria-checked="true"] { background: #9be15d2e; box-shadow: inset 0 0 0 2.5px #9be15d; }
+.rx-go { flex: none; height: 52px; border: 0; border-radius: 16px; background: #9be15d; color: var(--deep); display: flex; align-items: center; justify-content: center; gap: 12px; font: 700 var(--fs-18)/1 var(--sans); cursor: pointer; }
+.rx-go:active { transform: scale(.98); }
+.rx-key:focus-visible, .rx-t:focus-visible, .rx-tabs button:focus-visible, .rx-go:focus-visible { outline: 3px solid var(--white); outline-offset: -3px; }
+@media (max-width: 359px) { .rx-key { padding: 0 11px; } .rx-key span { display: none; } }
+@media (max-height: 760px) { .rx-t { height: 54px; gap: 3px; } }
+@media (max-height: 640px) { .rx-box { max-height: calc(100% - 70px); } }
+@media (max-width: 359px) { .rx-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; } .rx-grid .rx-t.big { height: 48px; } .rx-t.big i { font-size: 28px; } }
+/* A phone on its side: all of it fits without scrolling. */
+@media (max-height: 480px) {
+  .rx-box { padding: 6px; gap: 6px; } .rx-tabs { padding: 2px; } .rx-tabs button { height: 28px; } .rx-body { gap: 6px; }
+  .rx-t.big, .rx-strip .rx-t { height: 40px; } .rx-t.big i { font-size: 26px; height: 28px; } .rx-strip small { display: none; } .rx-go { height: 38px; }
+}
+body.typing .rx-key { display: none; }
+@media (prefers-reduced-motion: reduce) { .rx-t.hit i { animation: none; } }
 /* A sound of your own (Music, Mine), in the colour of its pad. */
 .pd { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--c); color: var(--deep); font: 800 18px/1 var(--sans); }
-.hold-pick:is([aria-label="Sounds"], [aria-label="Reactions"]) .hp-it { font: 600 var(--fs-11)/1.1 var(--sans); }
-.hold-pick[aria-label="Sounds"] .hp-it { font-size: var(--fs-10); }
-.hold-pick:is([aria-label="Sounds"], [aria-label="Reactions"]) .hp-it b { max-width: calc(100% + 8px); margin-inline: -4px; overflow: hidden; text-overflow: ellipsis; }
 
-/* ---- Pulse's head: Stream | Tape, what was missed, bigger ---- */
+/* ---- Pulse's head: Stream | Tape | EQ | Wave, and what was missed ---- */
 #viewLive:not(.clean) .stage-tabs { min-height: 40px; gap: 8px; }
-.pl-view { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 14px; background: var(--panel-2); }
-.pl-view::before { content: ""; position: absolute; inset: 3px auto 3px 3px; width: calc((100% - 6px) / 3); border-radius: 11px; background: #9be15d; transition: transform .26s cubic-bezier(.3, 1.3, .5, 1); }
+.pl-view { position: relative; flex: 0 1 440px; display: grid; grid-template-columns: repeat(4, 1fr); padding: 3px; border-radius: 14px; background: var(--panel-2); }
+.pl-view::before { content: ""; position: absolute; inset: 3px auto 3px 3px; width: calc((100% - 6px) / 4); border-radius: 11px; background: #9be15d; transition: transform .26s cubic-bezier(.3, 1.3, .5, 1); }
 .pl-view[data-v="tape"]::before { transform: translateX(100%); }
 .pl-view[data-v="eq"]::before { transform: translateX(200%); }
-.pl-view button { position: relative; min-width: 88px; height: 36px; padding: 0 10px; border: 0; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 6px; font: 650 var(--fs-14)/1 var(--sans); cursor: pointer; transition: color .2s; }
+.pl-view[data-v="wave"]::before { transform: translateX(300%); }
+.pl-view button { position: relative; min-width: 0; height: 36px; padding: 0 10px; border: 0; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 6px; font: 650 var(--fs-14)/1 var(--sans); cursor: pointer; transition: color .2s; }
 .pl-view button::after { content: ""; position: absolute; inset: -5px 0; }
 .pl-view button[aria-checked="true"] { color: var(--deep); }
 .pl-view svg, .pl-new svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -59,20 +69,19 @@ body.bar-l #viewLive .console { grid-template-rows: 80px; gap: 12px; }
 .pl-new[hidden] { display: none; }
 .pl-new svg .solid { fill: currentColor; stroke: none; }
 .pl-new:active { transform: scale(.95); }
-.pl-view button:focus-visible, .pl-new:focus-visible, .pk:focus-visible, .tp-seg:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
+.pl-view button:focus-visible, .pl-new:focus-visible, .tp-seg:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
 /* By the room this row has, not the screen's: on a foldable Pulse is half of it. */
 #viewLive:not(.clean) .stage-tabs { container-type: inline-size; }
 .pl-new { white-space: nowrap; }
-@container (max-width: 430px) { .pl-view button { min-width: 64px; padding: 0 6px; } .pl-view svg { display: none; } }
-@container (max-width: 350px) { .pl-view button { min-width: 56px; padding: 0 4px; } .pl-new { padding: 0 11px 0 6px; } }
-@container (max-width: 300px) { .pl-view button { min-width: 54px; } .pl-new span { display: none; } }
+@container (max-width: 430px) { .pl-view button { padding: 0 4px; } .pl-view svg { display: none; } }
+@container (max-width: 350px) { .pl-new { padding: 0 11px 0 6px; } }
+@container (max-width: 300px) { .pl-new span { display: none; } }
 
 /* ---- The stream ---- */
 #viewLive:not(.clean) .st-pane[data-pane="clips"]:not([hidden]) { display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; height: auto; min-height: 0; overflow: hidden; }
 #viewLive:not(.clean) #stageClips { flex: 1 1 0; min-height: 0; height: auto; gap: 8px; padding: 4px 2px; overscroll-behavior: contain; overflow-x: hidden; }
 #stageClips.stream > * { flex: none; }
-#pulseForm[hidden] { display: none; }
-#pulseForm input { height: 42px; font-size: var(--fs-16); } #pulseForm .st-send { width: 42px; height: 42px; }
+#pulseForm input { height: 48px; font-size: var(--fs-16); } #pulseForm .st-send { width: 48px; height: 48px; }
 #stageClips .wt-msg { position: relative; width: min(82%, 420px); touch-action: pan-y; transition: transform .2s cubic-bezier(.3, 1.3, .5, 1); }
 #stageClips .wt-msg.sliding { transition: none; }
 .wt-play { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -126,7 +135,7 @@ body.bar-l #viewLive .console { grid-template-rows: 80px; gap: 12px; }
 .song-lane { touch-action: none; user-select: none; -webkit-user-select: none; }
 .song-lane.cue { box-shadow: inset 0 0 0 4px var(--amber); border-radius: 14px; }
 body.typing #viewLive:not(.clean) .stage-tabs, body.typing #stageTitle { display: none; }
-@media (prefers-reduced-motion: reduce) { .pl-view::before, #stageClips .wt-msg { transition: none; } .wt-msg.live, .pk.hit i, .pk.rang i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pl-view::before, #stageClips .wt-msg { transition: none; } .wt-msg.live { animation: none; } }
 
 /* A tab behind the Talk key: it comes up with a voice and moves with it (voiceTab);
    a tap opens Pulse. */
@@ -152,7 +161,7 @@ body.saver .cd-pulse.roll i { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cd-pulse, .cd-pulse.up { transition: none; } .cd-pulse.roll i { animation: none; } }
 
 /* Side by side (a phone on its side, an open foldable): the bar stays where
-   the other screens have it, the buttons go under it. */
+   the other screens have it. */
 @media (orientation: portrait) and (min-width: 600px) and (max-aspect-ratio: 4/5) { #viewLive:not(.clean).view.live:not([hidden]) { padding-inline: calc((100vw - 640px) / 2); } }
 @media (orientation: landscape) and (max-height: 560px), (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) {
   #viewLive:not(.clean):not(.morse-on).view.live:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 18px; padding-bottom: 8px !important; }
@@ -160,8 +169,7 @@ body.saver .cd-pulse.roll i { animation: none; }
   #viewLive:not(.clean):not(.morse-on) .people-box { grid-column: 1; grid-row: 1; }
   #viewLive:not(.clean):not(.morse-on) .stage { grid-column: 1; grid-row: 2; }
   #viewLive:not(.clean) .clean-deck { grid-column: 2; grid-row: 1 / -1; align-self: center; gap: 8px; padding-top: 0; }
-  #viewLive:not(.clean):not(.morse-on) .console { grid-column: 2; grid-row: 1 / -1; align-self: end; }
-}
+  }
 @media (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) {
   #viewLive:not(.clean):not(.morse-on).view.live:not([hidden]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; padding-bottom: 12px !important; }
   #viewLive:not(.clean):not(.morse-on) .people-box { grid-column: 1 / -1; justify-self: center; width: min(100%, 560px); }
@@ -175,15 +183,12 @@ body.saver .cd-pulse.roll i { animation: none; }
 #phPing svg [class^="sn-"] { stroke: currentColor; }
 #phPing svg .sn-top { fill: color-mix(in srgb, currentColor 26%, transparent); }
 .band-ping.rang svg, .ph-key.rang svg { transform-origin: 50% 84%; }
-#viewLive .console #pingBtn[data-kind="ping"] { color: var(--mint); gap: 5px; }
-#pingBtn .ping-ic .siren { display: block; width: 32px; height: 32px; }
 .holding .siren [class^="sn-"]:not(.sn-top) { animation: sn-blink .5s linear infinite alternate; }
 .holding .siren .sn-2 { animation-delay: .12s; } .holding .siren .sn-3 { animation-delay: .24s; }
 @keyframes sn-blink { to { opacity: .25; } }
 .band-ping.holding { color: var(--mint); box-shadow: inset 0 0 0 3px var(--mint); }
 .band-ping.urgent { color: var(--amber); box-shadow: inset 0 0 0 3px var(--amber); }
-#viewLive .console .ping-wrap.urgent #pingBtn { color: var(--amber); border-color: var(--amber); }
-#viewLive .band-ping.sos, #viewLive .console #pingBtn.sos, #phPing.sos i { background: #d9342b; border-color: #ff8a82; color: var(--white); }
+#viewLive .band-ping.sos, #phPing.sos i { background: #d9342b; border-color: #ff8a82; color: var(--white); }
 .sos .siren [class^="sn-"], #phPing.sos svg [class^="sn-"] { stroke: var(--white); }
 .hold-say {
   position: fixed; z-index: 90; box-sizing: border-box; max-width: calc(100vw - 16px); min-width: 150px; padding: 16px 24px; border-radius: 24px; pointer-events: none;

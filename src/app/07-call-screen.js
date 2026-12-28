@@ -1,29 +1,29 @@
-/* ----- The clean call screen (owner's design, 1 December; 1.00 / 0.47) -----
-   A call opens on a calm screen: the circles, the voice picture, who is
-   talking and the round trip, a PTT | HANDS-FREE toggle, a full-width talk
-   bar in PTT, and Mute · End · Speaker (End in the middle). Swipe up, or the
-   arrow, for every tool (the screen as before); Back, or the chevron in
-   Pulse's tabs, comes back. Setting "Start calls with all the tools" skips it.
-   Everything here drives the same functions as the full screen. */
+/* ----- One pane to a screen: Text, Games, Music, Morse -----
+   `cleanScreen` is off on Pulse, the call's own screen (08-call-modes.js), and
+   on for the others. In the app and on the Internet page a call opens on the
+   phone screen, with Pulse one key away; Settings, "Start calls in Pulse",
+   skips it. */
 var cleanScreen = false;
+//#cell
 function fullCallPref() { return prefGet('girgir-full-call', '0') === '1'; }
+//#both
 function setClean(on) {
   const view = ui.views.live;
   on = !!on;
-  if (on && typeof pulseBig !== 'undefined' && pulseBig) setPulseBig(false);
   if (on === cleanScreen && view.classList.contains('clean') === on) { paintClean(); return; }
   cleanScreen = on;
-  if (on) replayLog.forEach(c => { c.miss = false; });
-  if (on && cleanMode === 'pulse') { cleanMode = 'call'; walkieMode(false); }
+  if (on) pulseLeft();
   view.classList.toggle('clean', on);
-  /* The call bar stays on every screen, all the tools included (owner). */
-  if ($('cleanDeck')) $('cleanDeck').hidden = false;
   holdPickClose();
-  if (on) stageShow('voice');
   paintClean();
   if (typeof paintMode === 'function') paintMode();
-  if (typeof glog === 'function') glog('screen', on ? 'clean call screen' : 'all the tools');
+  if (typeof glog === 'function') glog('screen', on ? 'one pane' : 'pulse');
   if (typeof callFit === 'function') requestAnimationFrame(callFit);
+}
+/* Leaving Pulse: what was there has been seen, and its window goes. */
+function pulseLeft() {
+  replayLog.forEach(c => { c.miss = false; });
+  rxOpen(false);
 }
 function paintClean() {
   if (!$('cleanDeck')) return;
@@ -122,7 +122,6 @@ function talkLetGo(was, type) {
   deck.addEventListener('pointerdown', e => { sy = e.target.closest('.cd-talk, .cb2, .cd-nav') ? null : e.clientY; });
   deck.addEventListener('pointermove', e => { if (sy != null && sy - e.clientY > 40) { sy = null; setCleanMode('pulse', 'swipe'); } });
   ['pointerup', 'pointercancel'].forEach(t => deck.addEventListener(t, () => { sy = null; }));
-  if ($('btnCleanBack')) $('btnCleanBack').onclick = () => setClean(true);
   if ($('togLefty')) {
     $('togLefty').setAttribute('aria-pressed', String(prefGet(LEFTY_KEY, '0') === '1'));
     $('togLefty').onclick = () => {
@@ -133,8 +132,8 @@ function talkLetGo(was, type) {
     };
   }
   document.addEventListener('girgir:channel', ev => {
-    if (ev.detail && ev.detail.up) setClean(!fullCallPref());
-    else { cleanMode = 'call'; setClean(false); }
+    cleanMode = 'pulse';
+    setClean(false);
   });
 })();
 
@@ -153,18 +152,16 @@ var endLast = 0;    // when a finger last touched or left either key
 const END_HOLD_MS = 320, END_AT = 0.92, END_W = 264;
 function endHome() {
   if (typeof phone !== 'undefined' && phone && phone.min) return 'phone';
-  const morse = ui.views.live.classList.contains('morse-on');
-  if (morse || (cleanScreen && (cleanMode !== 'call' || fxOpen))) return 'call';
-  return !cleanScreen && !fullCallPref() ? 'call' : '';
+  return pulseOn() ? '' : 'pulse';
 }
 function endBack() {
   const to = endHome();
   if (!to) return false;
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-  const morse = ui.views.live.classList.contains('morse-on');
-  if (to === 'call' && morse && !cleanScreen && fullCallPref()) openCallKeyer(false, true);
-  else if (to === 'call' || morse) setCleanMode('call', 'back');
+  if (!pulseOn()) setCleanMode('pulse', 'back');
+//#cell
   if (to === 'phone') phoneMin(false);
+//#both
   paintEnd();
   return true;
 }

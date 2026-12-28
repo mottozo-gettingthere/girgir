@@ -171,7 +171,7 @@
   };
 
   const CSS = `
-.tg { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; position: relative; }
+.tg { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; position: relative; isolation: isolate; }
 .tg-top { flex: none; display: flex; align-items: center; gap: 6px; min-height: 36px; }
 .tg-top > b { flex: 1 1 auto; min-width: 0; font: 700 var(--fs-15)/1.15 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tg-face { --pc: #6aa8ff; position: relative; flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--pc); color: #10131a; font: 800 var(--fs-14)/1 var(--sans); }
@@ -249,7 +249,7 @@ body.typing .tg-hush { display: none; }
 .tg-dsay { font: 700 var(--fs-12)/1.15 var(--sans); color: var(--muted); text-align: center; min-height: 28px; display: grid; place-items: center; }
 .col .tg-dsay { font-size: var(--fs-16); flex: 1; }
 /* carioca */
-.tg-table { flex: 1 1 0; min-height: 0; overflow: auto; border-radius: 16px; padding: 8px; background: #123d31; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px; }
+.tg-table { flex: 1 1 0; min-height: 0; overflow: auto; border-radius: 16px; padding: 8px; background: radial-gradient(120% 130% at 50% 0%, #1c6350, #123d31 55%, #0c2b23); box-shadow: inset 0 0 0 1px #ffffff14, inset 0 0 26px #0006; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px; }
 .tg-table.say { align-content: center; justify-content: center; }
 .tg-table p { margin: 0; color: #d8efe6; font: 600 var(--fs-14)/1.3 var(--sans); text-align: center; }
 .tg .tg-list .tg-face { flex: none; }
@@ -263,7 +263,45 @@ body.typing .tg-hush { display: none; }
 .tg-c small { font: 400 calc(var(--cw) * .48)/1 var(--sans); letter-spacing: 0; }
 .tg-c.r { color: #d0182b; }
 .tg-c.j { background: linear-gradient(160deg, #ffe9a8, #ffb35a); color: #7a2b00; }
-.tg-c.back { background: repeating-linear-gradient(45deg, #2a5fb0 0 5px, #3c74c8 5px 10px); box-shadow: 0 0 0 1px #0004, inset 0 0 0 3px #fffdf6, 3px 3px 0 #1c3f75; }
+.tg-c.back { background: repeating-radial-gradient(circle at 50% 50%, #7fb0f5 0 calc(var(--cw) * .035), #2a5fb0 calc(var(--cw) * .05) calc(var(--cw) * .13)); box-shadow: 0 0 0 1px #0004, inset 0 0 0 calc(var(--cw) * .07) #fffdf6; }
+/* The pack is as thick as what is left in it. */
+.tg-bar .tg-c.back { box-shadow: 0 0 0 1px #0004, inset 0 0 0 calc(var(--cw) * .07) #fffdf6, 0 calc(var(--th, 3) * 1px) 0 #d9d3c2, 0 calc(var(--th, 3) * 1px + 1px) 0 #0006, 0 calc(var(--th, 3) * 1px + 4px) 8px #0006; }
+/* What was dropped before lies under the open card, a little askew. */
+.tg-pile { position: relative; flex: none; display: grid; }
+.tg-pile > .tg-c { grid-area: 1 / 1; transform: rotate(var(--rot, 0deg)); }
+.tg-pile > .tg-c.under { pointer-events: none; filter: brightness(.8); }
+.tg-pile > .tg-c.none { background: none; box-shadow: inset 0 0 0 2px #fff3; }
+/* ---- cards in the air ---- */
+.tg-fly { position: absolute; z-index: 30; pointer-events: none; width: var(--cw); height: calc(var(--cw) * 1.34); will-change: transform; font-style: normal; }
+.tg-fly > i { position: absolute; inset: 0; transform-style: preserve-3d; font-style: normal; }
+.tg-fly .tg-c { --cw: inherit; position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 0 0 1px #0004, 0 10px 18px #0009; }
+.tg-fly .tg-c.back { transform: rotateY(180deg); box-shadow: 0 0 0 1px #0004, inset 0 0 0 calc(var(--cw) * .07) #fffdf6, 0 10px 18px #0009; }
+.tg-su { position: absolute; z-index: 27; pointer-events: none; font: 400 24px/1 var(--sans); color: var(--sun); margin: -12px; }
+.tg-su.r { color: #ff6b6b; }
+.tg-ban { position: absolute; z-index: 28; pointer-events: none; left: 50%; padding: 10px 20px; border-radius: 99px; white-space: nowrap; background: var(--pc); color: #10131a; font: 800 var(--fs-17)/1.1 var(--sans); box-shadow: 0 10px 30px #000a; }
+/* ---- the round's end: everyone turns their cards over ---- */
+.tg-list .tg-show { flex: none; display: flex; font-style: normal; }
+.tg-list { grid-template-columns: minmax(0, 1fr); }
+.tg-list.wide { width: min(100%, 540px); }
+.tg-list em { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tg-show .tg-c { --cw: var(--sw, 20px); border-radius: 4px; align-items: flex-start; padding-left: 2px; box-sizing: border-box; box-shadow: 0 0 0 1px #0005; gap: 0; font-size: calc(var(--cw) * .55); }
+.tg-show .tg-c small { font-size: calc(var(--cw) * .45); }
+.tg-show .tg-c + .tg-c { margin-left: var(--st, -9px); }
+/* ---- the last seconds of a turn: a ring that runs out ---- */
+.tg-face.hurry::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; background: conic-gradient(var(--sun) calc(var(--left) * 1turn), #0000 0); -webkit-mask: radial-gradient(closest-side, #0000 calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(closest-side, #0000 calc(100% - 4px), #000 calc(100% - 3px)); }
+.tg-face.hurry.last::after { background: conic-gradient(var(--bad) calc(var(--left) * 1turn), #0000 0); }
+/* ---- how to play, as a small game that plays itself ---- */
+.tg-demo { flex: none; width: 100%; max-width: 460px; margin: 0 auto; display: grid; gap: 8px; cursor: pointer; border: 0; padding: 0; background: none; color: var(--fg); font: inherit; -webkit-tap-highlight-color: transparent; }
+.tg-felt { position: relative; isolation: isolate; overflow: hidden; border-radius: 16px; height: var(--dh); }
+.tg-felt .tg-fly { z-index: 2; } .tg-felt .tg-fly .tg-c { box-shadow: 0 0 0 1px #0004, 0 2px 4px #0006; }
+.tg-felt .tg-fly.lit .tg-c:not(.back) { box-shadow: 0 0 0 2px var(--sun), 0 2px 4px #0006; }
+.tg-felt .tg-fly.lit .tg-c.back { box-shadow: inset 0 0 0 calc(var(--cw) * .07) #fffdf6, 0 0 0 3px var(--sun); }
+.tg-tip { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%; background: #ffffffb0; box-shadow: 0 0 0 5px #ffffff38, 0 2px 8px #0008; z-index: 60; opacity: 0; }
+.tg-demo.side { max-width: none; grid-template-columns: minmax(0, 1fr) 150px; align-items: center; } .tg-demo.side .tg-felt { grid-row: 1 / 3; } .tg-demo.side .tg-cap { align-self: end; } .tg-demo.side .tg-dots { align-self: start; }
+.tg-cap { min-height: 2.5em; display: grid; place-items: center; margin: 0; font: 700 var(--fs-15)/1.25 var(--sans); text-align: center; text-wrap: balance; }
+.tg-dots { display: flex; justify-content: center; gap: 6px; }
+.tg-dots i { width: 7px; height: 7px; border-radius: 9px; background: var(--fg); opacity: .25; transition: width .25s, opacity .25s; }
+.tg-dots i.on { width: 20px; opacity: 1; background: var(--mint); }
 @container games (max-width: 340px) { .tg-fan i { width: 13px; height: 19px; border-radius: 3px; } .tg-fan i + i { margin-left: -6px; } .tg-fan em { margin-left: 6px; } }
 @container games (max-width: 340px) { .tg-bar { gap: 9px; } .tg-bar .tg-b.tg-b { font-size: var(--fs-13); min-height: 46px; } .tg-top .tg-face { width: 28px; height: 28px; } .tg-top > b { font-size: var(--fs-13); } }
 .tg-c.lit { outline: 3px solid var(--sun); outline-offset: 2px; animation: tgFit2 .7s ease-in-out infinite alternate; }
@@ -290,7 +328,7 @@ body.typing .tg-hush { display: none; }
 .tg-opps { flex: none; display: flex; justify-content: space-around; gap: 6px; }
 /* Held like a hand of cards, tucked behind their circle. */
 .tg-fan { display: flex; align-items: center; margin-left: -7px; min-width: 16px; }
-.tg-fan i { flex: none; width: 16px; height: 23px; box-sizing: border-box; border: 1.5px solid #fffdf6; border-radius: 4px; background: repeating-linear-gradient(45deg, #2a5fb0 0 3px, #3c74c8 3px 6px); box-shadow: -1px 0 2px #0007; }
+.tg-fan i { flex: none; width: 16px; height: 23px; box-sizing: border-box; border: 1.5px solid #fffdf6; border-radius: 4px; background: radial-gradient(circle, #7fb0f5 0 1.5px, #2a5fb0 2px 3.5px, #7fb0f5 4px 4.6px, #2a5fb0 5px); box-shadow: -1px 0 2px #0007; }
 .tg-fan i + i { margin-left: -7px; }
 .tg-fan i:nth-of-type(1) { transform: rotate(-10deg); } .tg-fan i:nth-of-type(2) { transform: rotate(-3deg); } .tg-fan i:nth-of-type(3) { transform: rotate(3deg); } .tg-fan i:nth-of-type(4) { transform: rotate(9deg) translateY(1px); } .tg-fan i:nth-of-type(5) { transform: rotate(15deg) translateY(3px); }
 .tg-fan em { margin-left: 8px; font: 800 var(--fs-14)/1 var(--sans); font-variant-numeric: tabular-nums; }
@@ -305,6 +343,7 @@ body.typing .tg-hush { display: none; }
 .tg-face.beat { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--pc), 0 0 10px 4px var(--pc); animation: tgBeat 1.3s ease-in-out infinite; z-index: 2; }
 @keyframes tgBeat { 0%, 55%, 100% { transform: scale(1); } 14% { transform: scale(1.16); } 28% { transform: scale(1.03); } 40% { transform: scale(1.1); } }
 @container games (max-height: 340px) { .tg { gap: 5px; } .tg-how div { padding: 4px 10px; } .tg-pick button { min-height: 44px; } .tg-pick i { font-size: 17px; } .tg-b { min-height: 44px; } .tg-b.wide { min-height: 46px; } .tg-ic { font-size: 32px; } .tg-mid { gap: 7px; } .tg-word { padding: 8px 20px; font-size: var(--fs-24); } }
+@container games (max-height: 340px) { .tg-demo { gap: 4px; } .tg-cap { font-size: var(--fs-13); } .tg-show { display: none !important; } }
 @container games (max-height: 340px) { .tg-how { gap: 4px; } .tg-how div { font-size: var(--fs-12); padding: 3px 10px; gap: 8px; } .tg-how i { font-size: 18px; width: 24px; } .tg-list { gap: 4px; } .tg-list div { padding: 2px 12px 2px 6px; font-size: var(--fs-14); } .tg-big { font-size: var(--fs-20); } .tg-list .tg-face { width: 28px; height: 28px; } .tg-say { font-size: var(--fs-13); } button.tg-who { min-height: 44px; padding: 0 12px 0 6px; } .tg-pl { flex-wrap: wrap; } }
 @container games (max-height: 300px) { .tg-side { width: 84px; } .tg-pl { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 9px; } .tg-pl .tg-face { width: 28px; height: 28px; } .tg-die { width: 54px; height: 54px; padding: 7px; } .tg-dsay { min-height: 0; } .tg-top { min-height: 32px; } .tg-x { height: 32px; } .tg-list { width: 100%; grid-template-columns: 1fr 1fr; } .tg-mid { gap: 5px; } .tg-b.wide { flex: 1 1 auto; } .tg-word { padding: 5px 18px; font-size: var(--fs-20); } }
 @container games (max-height: 300px) and (min-width: 400px) { .tg-how { max-width: none; grid-template-columns: repeat(3, minmax(0, 1fr)); } .tg-how div { padding: 4px 8px; line-height: 1.15; } .tg-pick button { flex-direction: row; min-height: 38px; } }
@@ -312,6 +351,7 @@ body.typing .tg-hush { display: none; }
 @media (prefers-reduced-motion: reduce) { .tg-tk.can i, .tg-face.beat, .tg-die, .tg-die.roll, .tg-meld.fit, .tg-c.lit, .tg-mask.no, .tg-mask.type b.cur { animation: none; } }
 `;
 
+  const C_DRAW = 60000, C_PLAY = 100000; /* how long a person has, in Carioca */
   const el = (tag, cls, text, fn) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; if (fn) { n.type = 'button'; n.onclick = fn; } return n; };
   const COLORS = ['#ff6b6b', '#4fd08a', '#ffd25a', '#6aa8ff', '#b68cff', '#ff8a4c', '#3ddcc4', '#ff5fa2'];
 
@@ -323,6 +363,11 @@ body.typing .tg-hush { display: none; }
        taken was dropped; `gone` a card just played, hidden until the host says
        so; `drag` the card under the finger, `owed` a redraw that waits for it. */
     let arr = false, putAt = -1, gone = null, drag = null, owed = false, quiet = 0;
+    /* Cards in motion: `air` what is flying, `late` a picture waiting for it to
+       land, `moved` the state whose moves were shown, `landed` a card put down
+       by finger (it is there already), `dropAt` where a taken card was let go,
+       `turnEnd` when the computer takes this turn over. */
+    let air = [], late = false, moved = '', landed = null, dropAt = null, turnEnd = 0, clockT = 0, demoAt = 0, demoRuns = 0;
     let sel = -1, order = [], byS = false, fresh = -1, own = false, seenEv = -1, anim = 0;
     let guess = null; /* what I am typing: { n: the word's number, t: letters, sent } */
     let secret = null; /* the host's own side: deck, hands, word */
@@ -415,12 +460,19 @@ body.typing .tg-hush { display: none; }
     function deal() {
       const deck = shuffle(Array.from({ length: 108 }, (x, i) => i));
       secret = { deck, hands: S.seats.map(() => deck.splice(0, 12)) };
-      S.pile = [deck.pop()]; S.melds = []; S.down = S.seats.map(() => 0); S.st = 'draw';
+      S.pile = [deck.pop()]; S.melds = []; S.down = S.seats.map(() => 0); S.st = 'draw'; S.show = null;
       S.d = (S.d + 1) % S.seats.length; S.turn = S.d; S.sub = '';
       cCount(); push({ e: 'deal' }); cArm();
     }
     function cCount() { S.cnt = secret.hands.map(h => h.length); S.dk = secret.deck.length; }
-    function cArm() { later(auto(S.turn) ? 900 : S.st === 'draw' ? 60000 : 100000, cAuto); }
+    /* Time for the cards to land before a computer moves (see `moves`). */
+    function cArm() {
+      if (S.st === 'wait') return later(1300, () => cEnd(secret.last));
+      const e = S.ev && S.ev.e;
+      later(!auto(S.turn) ? (S.st === 'draw' ? C_DRAW : C_PLAY) : e === 'deal' ? 3000 : e === 'down' ? 1900 : 950, cAuto);
+    }
+    /* The last card is seen landing, then the round is counted. */
+    function cLast(i) { S.st = 'wait'; secret.last = i; }
     function cAuto() {
       const i = S.turn, h = secret.hands[i];
       if (S.st === 'draw') {
@@ -450,16 +502,16 @@ body.typing .tg-hush { display: none; }
         if (!g) return;
         g.forEach(m => { m.o = i; m.c.forEach(c => h.splice(h.indexOf(c), 1)); S.melds.push(m); });
         S.down[i] = 1; /* 2 from the next turn on: then cards may be added */
-        cCount(); push({ e: 'down', s: i });
-        if (!h.length) cEnd(i); else cArm();
+        if (!h.length) cLast(i);
+        cCount(); push({ e: 'down', s: i }); cArm();
       } else if (a.a === 'add' && S.st === 'play' && S.down[i] === 2) {
         const m = S.melds[a.m];
         if (!m || !h.includes(a.c) || !cAdd(m, a.c)) return;
-        h.splice(h.indexOf(a.c), 1); cCount(); push({ e: 'add', s: i, m: a.m });
-        if (!h.length) cEnd(i); else cArm();
+        h.splice(h.indexOf(a.c), 1); if (!h.length) cLast(i);
+        cCount(); push({ e: 'add', s: i, m: a.m }); cArm();
       } else if (a.a === 'drop' && S.st === 'play' && h.includes(a.c)) {
         h.splice(h.indexOf(a.c), 1); S.pile.push(a.c); cCount();
-        if (!h.length) { push({ e: 'drop', s: i }); return cEnd(i); }
+        if (!h.length) { cLast(i); push({ e: 'drop', s: i }); return cArm(); }
         S.turn = (i + 1) % S.seats.length; S.st = 'draw';
         if (S.down[S.turn] === 1) S.down[S.turn] = 2;
         push({ e: 'drop', s: i }); cArm();
@@ -468,6 +520,7 @@ body.typing .tg-hush { display: none; }
     function cEnd(w) {
       S.got = secret.hands.map(cSum);
       S.seats.forEach((s, i) => { s.p += S.got[i]; });
+      S.show = secret.hands.map(h => h.slice());
       S.st = 'sum'; S.won = w; endAt = Date.now() + 14000;
       push({ e: 'sum', s: w });
       later(14000, cNext);
@@ -590,6 +643,7 @@ body.typing .tg-hush { display: none; }
       clearTimeout(T); clearInterval(beat); clearInterval(tickT); beat = 0;
       S = null; host = false; secret = null; endAt = 0; lost = false; sel = -1; order = []; fresh = -1; own = false; seenEv = -1; seen.clear();
       if (drag) drag.off();
+      flush(); late = false; moved = ''; landed = null; dropAt = null; turnEnd = 0; clearInterval(clockT);
       arr = false; putAt = -1; gone = null;
       if (!quiet) { const b = ctx.box(), r = b && b.querySelector('.tg'); if (r) r.remove(); }
     }
@@ -611,10 +665,16 @@ body.typing .tg-hush { display: none; }
         else if (e.e === 'roll') { ctx.sound('deal'); ctx.feel(e.no ? [20, 40, 20] : 18); }
         else if (e.e === 'move' && e.hit && e.hit.length) setTimeout(() => { ctx.sound(e.hit.some(x => x[0] === me) ? 'wrong' : 'buzz'); ctx.feel([30, 40, 50]); }, (e.to - Math.max(0, e.from)) * 120 + 60);
         else if (e.e === 'again') { ctx.sound(e.why === 'six' ? 'win' : 'right'); }
-        else if (e.e === 'deal') { ctx.sound('card'); ctx.feel([10, 50, 10, 50, 10]); }
-        else if (e.e === 'draw' || e.e === 'drop' || e.e === 'add') ctx.sound('lock');
-        else if (e.e === 'down') { ctx.sound('right', 2); ctx.toast(e.s === me ? 'You\u2019re down! Now empty your hand' : nm(e.s) + ' laid down'); }
-        else if (e.e === 'sum') ctx.sound(e.s === me ? 'first' : 'up');
+        else if (still()) {
+          /* Nothing flies here: the sound comes now (else `moves` plays it). */
+          if (e.e === 'deal') ctx.sound('riffle');
+          else if (e.e === 'draw') ctx.sound('slide');
+          else if (e.e === 'drop' || e.e === 'add') ctx.sound('slap');
+          else if (e.e === 'down') { ctx.sound('right', 2); ctx.toast(e.s === me ? 'You\u2019re down! Now empty your hand' : nm(e.s) + ' laid down'); }
+        }
+        if (S.g === 'carioca' && e.e) turnEnd = S.ph === 'play' && S.st !== 'sum' && S.st !== 'wait' ? Date.now() + (S.st === 'draw' ? C_DRAW : C_PLAY) : 0;
+        if (e.e === 'deal') ctx.feel([10, 50, 10, 50, 10]);
+        if (e.e === 'sum') ctx.sound(e.s === me ? 'first' : 'up');
         else if (e.e === 'pick') ctx.sound('card');
         else if (e.e === 'talk') ctx.sound('start');
         else if (e.e === 'hint') ctx.sound('tick', 5);
@@ -662,7 +722,7 @@ body.typing .tg-hush { display: none; }
     /* The setup page of one of these games (the row of games is above it). */
     function setup(box, g) {
       const o = GAMES[g], w = el('div', 'tg'), m = el('div', 'tg-mid');
-      m.append(how(g));
+      m.append(g === 'carioca' ? demo() : how(g));
       w.append(m);
       const row = el('div', 'tg-row'), p = ctx.pref('girgir-tables', {}) || {};
       const opt = (label, ch) => row.append(el('button', 'tg-b', label, () => { ctx.set('girgir-tables', Object.assign({}, p, ch)); ctx.feel(6); ctx.redraw(); }));
@@ -679,6 +739,9 @@ body.typing .tg-hush { display: none; }
       if (!box || !S) return;
       /* A card is under a finger: the picture waits for it to be let go. */
       if (drag) { if (drag.r.isConnected && S.g === 'carioca' && S.ph === 'play' && S.st !== 'sum' && !lost) { owed = true; return; } drag.off(); }
+      /* Cards are in the air: the next picture waits until they land. */
+      if (air.length) { if (!document.hidden && S.g === 'carioca' && S.ph === 'play' && !lost && air[0].r.isConnected) { late = true; return; } flush(); }
+      late = false;
       box.dataset.ph = 'tg';
       box.style.setProperty('--gc', G().c);
       let r = box.querySelector(':scope > .tg');
@@ -691,6 +754,7 @@ body.typing .tg-hush { display: none; }
       if (typing && document.activeElement === typing && S.st === 'pick' && S.ph === 'play') return;
       /* Taken away while typing, a box never says so: let the keyboard go first. */
       if (document.activeElement && document.activeElement.tagName === 'INPUT' && box.contains(document.activeElement)) document.activeElement.blur();
+      const was = r && r._pic && r.dataset.key && !lost ? look(r._pic) : null;
       box.textContent = '';
       r = el('div', 'tg'); r.dataset.key = key;
       box.append(r);
@@ -700,7 +764,7 @@ body.typing .tg-hush { display: none; }
       if (S.ph === 'lobby') return lobby(r);
       if (S.ph === 'over') return over(r);
       if (mine() < 0) { const m = el('div', 'tg-mid'); m.append(el('div', 'tg-ic', G().icon), el('p', 'tg-say', 'They started without you. You can join the next one.')); r.append(top(G().full), m); return; }
-      if (S.g === 'ludo') ludo(r); else if (S.g === 'carioca') carioca(r); else word(r);
+      if (S.g === 'ludo') ludo(r); else if (S.g === 'carioca') { carioca(r); moves(was, r); } else word(r);
     }
     function lobby(r) {
       const m = el('div', 'tg-mid'), row = el('div', 'tg-row'), hostSeat = S.seats.findIndex(s => s.id === S.by), max = G().max;
@@ -718,9 +782,10 @@ body.typing .tg-hush { display: none; }
         go.disabled = S.seats.length < G().min; row.append(go);
       } else {
         const inn = mine() >= 0, full = S.seats.filter(s => !s.bot).length >= max;
-        m.append(el('div', 'tg-big', inn ? 'You\u2019re in!' : nm(hostSeat) + ' wants to play'), who, el('p', 'tg-say', inn ? 'Waiting for ' + nm(hostSeat) + ' to start' : full ? 'The table is full' : G().how[0][1]));
+        m.append(el('div', 'tg-big', inn ? 'You\u2019re in!' : nm(hostSeat) + ' wants to play'), who, S.g === 'carioca' && !inn && !full ? '' : el('p', 'tg-say', inn ? 'Waiting for ' + nm(hostSeat) + ' to start' : full ? 'The table is full' : G().how[0][1]));
         if (!inn && !full) row.append(el('button', 'tg-b go wide', '\u{1F44B} Join', () => { ctx.feel(20); ctx.send({ t: 'tg', k: 'join', id: S.id, p: ctx.id, n: ctx.me() }); }));
       }
+      if (S.g === 'carioca') m.append(demo());
       r.append(m, row);
     }
     function over(r) {
@@ -866,7 +931,7 @@ body.typing .tg-hush { display: none; }
           const home = t && t.el ? b : k.getBoundingClientRect();
           g.style.transition = calm ? 'none' : 'transform .13s ease-out';
           g.style.transform = 'translate(' + (home.left + home.width / 2 - a.left - a.width / 2) + 'px,' + (home.top + home.height / 2 - a.top - a.height / 2) + 'px)';
-          setTimeout(() => { if (drag !== me) return; off(); if (t) o.end(t); draw(); }, calm ? 0 : 130);
+          setTimeout(() => { if (drag !== me) return; const w = k.offsetWidth; off(); if (t) o.end(t, { x: home.left + home.width / 2, y: home.top + home.height / 2, w }); draw(); }, calm ? 0 : 130);
         };
         const stopEars = () => { removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); };
         const off = () => { stopEars(); if (g) g.remove(); k.classList.remove('lifted'); if (me && drag === me) { drag = null; owed = false; } };
@@ -875,7 +940,8 @@ body.typing .tg-hush { display: none; }
       });
     }
     function carioca(r) {
-      r.addEventListener('pointerdown', () => { quiet = 0; }, true);
+      /* A touch while cards fly puts them all down at once. */
+      r.addEventListener('pointerdown', () => { quiet = 0; if (air.length) { const l = late; flush(); if (l) { late = false; setTimeout(draw, 350); } } }, true);
       r.addEventListener('click', e => { if (Date.now() < quiet) { e.stopPropagation(); e.preventDefault(); } }, true);
       const me = mine(), hand = ((S.h && S.h[ctx.id]) || []).filter(c => !gone || c !== gone.c), my = S.turn === me, down = S.down[me];
       /* A phone on its side: everyone in the one line, with smaller fans. */
@@ -888,11 +954,13 @@ body.typing .tg-hush { display: none; }
       /* No room beside the title: a row of their own. */
       const ti = head.querySelector('b');
       if (ti.scrollWidth > ti.clientWidth) { const w = el('div', 'tg-opps'); w.append(...others); r.append(w); }
+      hurry(my ? head.firstChild : others[(S.turn > me ? S.turn - 1 : S.turn)] && others[S.turn > me ? S.turn - 1 : S.turn].firstChild, my);
       if (S.st === 'sum') {
-        const m = el('div', 'tg-mid'), l = el('div', 'tg-list');
-        S.seats.map((s, i) => i).sort((a, b) => S.seats[a].p - S.seats[b].p).forEach(i => { const d = el('div', i === S.won ? 'w' : ''); d.append(face(i), el('span', '', nm(i)), el('em', '', (S.got[i] ? '+' + S.got[i] : '0') + '  =  ' + S.seats[i].p)); l.append(d); });
+        const m = el('div', 'tg-mid'), l = el('div', 'tg-list' + (r.clientWidth > 560 ? ' wide' : ''));
+        S.seats.map((s, i) => i).sort((a, b) => S.seats[a].p - S.seats[b].p).forEach(i => { const d = el('div', i === S.won ? 'w' : ''); const h = S.show && S.show[i], em = el('em', '', (S.got[i] ? '+' + S.got[i] : '0') + '  =  ' + S.seats[i].p); d.append(face(i), el('span', '', nm(i))); if (h && h.length) { const w = el('i', 'tg-show'); h.slice().sort((a, b) => cPts(b) - cPts(a)).forEach(c => w.append(card(c))); const cw = r.clientWidth > 560 ? 28 : 20; w.style.setProperty('--sw', cw + 'px'); w.style.setProperty('--st', -cw + Math.max(6, Math.min(cw * .75, Math.min(r.clientWidth * .3, 230) / h.length)) + 'px'); d.append(w); } d.append(em); d._n = S.got[i]; d._p = S.seats[i].p; d._em = em; l.append(d); });
         m.append(el('div', 'tg-big', S.won < 0 ? 'No cards left' : nm(S.won) + (S.won === me ? ' win the round! \u{1F389}' : ' wins the round')), l, el('p', 'tg-say', 'Fewest points wins'));
         r.append(m, timeBar(14000));
+        r._sum = l;
         if (host) { const w = el('div', 'tg-row'); w.append(el('button', 'tg-b go wide', S.r + 1 >= S.opt.r ? 'See who won' : 'Next: ' + cName(S.r + 1), () => act({ a: 'next' }))); r.append(w); }
         return;
       }
@@ -904,39 +972,45 @@ body.typing .tg-hush { display: none; }
       if (!arr) order.sort((a, b) => (a === keep) - (b === keep) || key(a) - key(b));
       const table = el('div', 'tg-table' + (S.melds.length ? '' : ' say'));
       const plan = my && S.st === 'play' && !down ? cSolve(hand, S.r) : null, canAdd = my && S.st === 'play' && down === 2;
+      /* A card I just put on a group shows there at once. */
+      const melds = gone && S.melds[gone.m] ? S.melds.map((m, k) => { if (k !== gone.m) return m; const q = Object.assign({}, m, { c: m.c.slice() }); cAdd(q, gone.c); return q; }) : S.melds;
       const fits = c => S.melds.some(m => cFits(m, c)), some = canAdd && hand.some(fits);
-      const say = !my ? '' : S.st === 'draw' ? 'Take a card: the pack or the last one dropped' : plan ? 'You have ' + cName(S.r) + '!' : sel >= 0 ? (canAdd && fits(sel) ? 'Now tap the glowing group' : canAdd ? 'It fits no group. Drop it' : 'Drop it to end your turn') : some ? 'Drag a glowing card to its group' : canAdd ? 'Nothing fits. Drag a card to the pile' : down === 1 && S.st === 'play' ? 'Drop a card. Next turn you can add to any group' : 'Drag the card you don\u2019t need to the pile';
+      const say = !my || S.st === 'wait' ? '' : S.st === 'draw' ? 'Take a card: the pack or the last one dropped' : plan ? 'You have ' + cName(S.r) + '!' : sel >= 0 ? (canAdd && fits(sel) ? 'Now tap the glowing group' : canAdd ? 'It fits no group. Drop it' : 'Drop it to end your turn') : some ? 'Drag a glowing card to its group' : canAdd ? 'Nothing fits. Drag a card to the pile' : down === 1 && S.st === 'play' ? 'Drop a card. Next turn you can add to any group' : 'Drag the card you don\u2019t need to the pile';
       if (!S.melds.length && say) table.append(el('p', '', say));
       /* One card size for the pack, the open card and a full hand. */
       const W = r.clientWidth, H = r.clientHeight || 400, big = W > 560, rows = W / H > 1.35 || order.length <= 7 ? 1 : 2;
       /* The table keeps room for a row of groups, whatever sits above it. */
       const above = [...r.children].reduce((n, x) => n + x.offsetHeight + 8, 0), room = (H - above - 24 - 5 * (rows - 1) - (S.melds.length ? 62 : 44)) / 1.345 / (1 + rows);
       const base = Math.max(32, Math.min(big ? 96 : 74, (W - 25) / 6, H * 0.155, room));
-      S.melds.forEach((m, k) => {
+      const laid = [];
+      melds.forEach((m, k) => {
         const fit = canAdd && sel >= 0 && hand.includes(sel) && cFits(m, sel), g = el(fit ? 'button' : 'div', 'tg-meld' + (fit ? ' fit' : ''), null, fit ? () => { const c = sel; sel = -1; ctx.feel(12); act({ a: 'add', c, m: k }); } : null);
         g.style.setProperty('--pc', colour(m.o));
-        m.c.forEach(c => { g.append(card(c)); });
+        laid.push({ el: g, o: m.o, c: m.c.map(c => { const x = card(c); g.append(x); return [c, x]; }) });
         table.append(g);
       });
       /* Someone is down: laying down is not winning, so say what is (owner,
          28 December: "both laid down, nobody won"). */
-      if (S.melds.length) { const p = el('p', 'tg-goal'); p.append(el('b', '', down ? 'Empty your hand to win the round' : 'Lay down ' + cName(S.r) + ' first'), document.createTextNode(say)); table.append(p); }
+      if (S.melds.length) { const p = el('p', 'tg-goal'); p.append(el('b', '', S.st === 'wait' ? 'Last card down!' : down ? 'Empty your hand to win the round' : 'Lay down ' + cName(S.r) + ' first'), document.createTextNode(say)); table.append(p); }
       const bar = el('div', 'tg-bar'), pw = base;
       const dk = el('button', 'tg-c back' + (my && S.st === 'draw' ? ' lit' : ''), '', () => { if (my && S.st === 'draw') { ctx.feel(12); act({ a: 'draw', p: 0 }); } });
       dk.setAttribute('aria-label', 'Take from the pack'); dk.style.setProperty('--cw', pw + 'px');
-      const tc = S.pile[S.pile.length - 1];
-      const pile = tc == null ? el('span', 'tg-c') : card(tc, 'button', () => { if (my && S.st === 'draw') { ctx.feel(12); act({ a: 'draw', p: 1 }); } else drop(); });
-      if (tc == null) pile.style.opacity = 0.2;
+      dk.style.setProperty('--th', Math.max(1, Math.ceil((S.dk || 0) / 16)));
+      const thrown = gone && gone.a === 'drop' ? S.pile.concat(gone.c) : S.pile, tc = thrown[thrown.length - 1];
+      const pile = tc == null ? el('span', 'tg-c none') : card(tc, 'button', () => { if (my && S.st === 'draw') { ctx.feel(12); act({ a: 'draw', p: 1 }); } else drop(); });
+      pile.style.setProperty('--rot', tilt(tc) + 'deg');
       if (my && (S.st === 'draw' || sel >= 0)) pile.classList.add('lit');
       pile.style.setProperty('--cw', pw + 'px');
       const drop = () => { if (!my || S.st !== 'play' || sel < 0) return; const c = sel; sel = -1; ctx.feel(14); act({ a: 'drop', c }); };
-      const sort = el('button', 'tg-b', arr ? 'Sort' : byS ? '\u2660\u2665' : '123', () => { if (arr) arr = false; else byS = !byS; fresh = -1; ctx.feel(6); draw(); });
+      const sort = el('button', 'tg-b', arr ? 'Sort' : byS ? '\u2660\u2665' : '123', () => { if (arr) arr = false; else byS = !byS; fresh = -1; ctx.feel(6); ctx.sound('slide'); flush(); draw(); });
       sort.setAttribute('aria-label', arr ? 'Arranged by you. Sort them' : byS ? 'Sorted by suit. Sort by number' : 'Sorted by number. Sort by suit');
       const main = plan ? el('button', 'tg-b go', 'Lay down', () => { sel = -1; ctx.feel([20, 40, 20]); act({ a: 'down' }); })
         : my && S.st === 'draw' ? el('button', 'tg-b go', 'Take a card', () => dk.click())
         : el('button', 'tg-b' + (my && S.st === 'play' && sel >= 0 ? ' go' : ''), 'Drop', drop);
-      if (!plan) main.disabled = !my || (S.st === 'play' && sel < 0);
-      const mid2 = el('div', 'tg-deck'); mid2.append(dk, pile);
+      if (!plan) main.disabled = !my || S.st === 'wait' || (S.st === 'play' && sel < 0);
+      const mid2 = el('div', 'tg-deck'), heap = el('div', 'tg-pile');
+      thrown.slice(-3, -1).forEach(c => { const u = card(c); u.classList.add('under'); u.style.setProperty('--cw', pw + 'px'); u.style.setProperty('--rot', tilt(c) * 1.6 + 'deg'); heap.append(u); });
+      heap.append(pile); mid2.append(dk, heap);
       bar.append(sort, mid2, main);
       const n = order.length, one = rows === 1, per = one ? n : Math.ceil(n / 2);
       const hd = el('div', 'tg-hand' + (one ? ' one' : ''));
@@ -944,7 +1018,7 @@ body.typing .tg-hush { display: none; }
       if (!one) hd.style.gridTemplateColumns = 'repeat(' + per + ', ' + cw + 'px)';
       const step = one && n > 1 ? Math.min(cw + 5, (W - cw - 4) / (n - 1)) : 0;
       order.forEach((c, i) => {
-        const k = card(c, 'button', () => { sel = sel === c ? -1 : c; ctx.feel(6); draw(); });
+        const k = card(c, 'button', () => { flush(); sel = sel === c ? -1 : c; ctx.feel(6); draw(); });
         k.style.setProperty('--cw', cw + 'px');
         if (one && i) k.style.marginLeft = step - cw + 'px';
         if (one && step < cw) { k.style.alignItems = 'flex-start'; k.style.paddingLeft = '4px'; k.style.boxSizing = 'border-box'; }
@@ -968,7 +1042,7 @@ body.typing .tg-hush { display: none; }
       const mid = k => { const b = k.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; };
       const play = () => S.turn === me && S.st === 'play';
       /* The host has the last word; until it speaks the card stays off the hand. */
-      const sent = (c, a) => { const x = gone = { c }; setTimeout(() => { if (gone === x) { gone = null; draw(); } }, 1500); ctx.feel(14); act(a); };
+      const sent = (c, a) => { const x = gone = { c, a: a.a, m: a.a === 'add' ? a.m : -1 }; landed = { c }; setTimeout(() => { if (gone === x) { gone = null; draw(); } }, 1500); ctx.feel(14); act(a); };
       cards.forEach((k, i0) => {
         const c = order[i0], rest = order.filter(x => x !== c);
         let slots = [], at = i0, top0 = 0, groups = [];
@@ -1020,12 +1094,322 @@ body.typing .tg-hush { display: none; }
             const i = near(slots, q);
             return { i: slots.length ? i + (q.x > slots[i].x ? 1 : 0) : 0, el: cards[i] || hd };
           },
-          end: t => { if (!can()) return; putAt = t.i; setTimeout(() => { putAt = -1; }, 1500); ctx.feel(12); act({ a: 'draw', p }); }
+          end: (t, b) => { if (!can()) return; const d = dropAt = b; setTimeout(() => { if (dropAt === d) dropAt = null; }, 1500); putAt = t.i; setTimeout(() => { putAt = -1; }, 1500); ctx.feel(12); act({ a: 'draw', p }); }
         });
       });
       /* No room on a very small screen: the groups come first. */
       const g = table.querySelector('.tg-goal'), full = () => table.scrollHeight > table.clientHeight + 1;
       if (g && full()) { g.lastChild.remove(); g.firstChild.textContent = say; if (full()) g.remove(); }
+      r._pic = { r: S.r, hand: order.map((c, i) => [c, cards[i]]), laid, pile, tc, pn: thrown.length, pack: dk, dk: S.dk, bar, hd, table, opp: S.seats.map((x, i) => (i === me ? null : others[i > me ? i - 1 : i])) };
+    }
+
+    /* ---- cards in motion (owner, 28 December: "show how cards are moving,
+       placed and flipped, with sounds") ----
+       Every move redraws the table. `look` remembers where each card was,
+       `moves` compares that with the new picture, and whatever changed place
+       flies there: from the pack it turns over on the way, to somebody's
+       hand it goes to their face. The real card stays unseen until its double
+       lands. The same for my moves, a friend's and a computer's. */
+    const still = () => document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const tilt = c => (c == null ? 0 : ((c * 37) % 9) - 4);
+    const spot = n => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: n.offsetWidth || b.width }; };
+    const fanSpot = o => { const f = o.querySelector('.tg-fan i') || o.firstChild, b = f.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: 17 }; };
+    function look(p) {
+      const h = new Map(), t = new Map();
+      p.hand.forEach(([c, n]) => h.set(c, spot(n)));
+      p.laid.forEach(m => m.c.forEach(([c, n]) => t.set(c, spot(n))));
+      return { r: p.r, hand: h, table: t, tc: p.tc, pn: p.pn, dk: p.dk, pile: spot(p.pile), pack: spot(p.pack), opp: p.opp.map(o => o && fanSpot(o)), hd: spot(p.hd) };
+    }
+    /* Everything still flying lands now. */
+    function flush() { const a = air; air = []; a.forEach(x => x.stop()); }
+    /* `run()` starts after `at`, `stop()` puts things right; the picture waits. */
+    function aloft(r, ms, stop) {
+      const x = { r, stop: () => { clearTimeout(x.t); stop(); } };
+      x.t = setTimeout(() => {
+        const i = air.indexOf(x);
+        if (i < 0) return;
+        air.splice(i, 1); stop(true);
+        if (!air.length && late) { late = false; draw(); }
+      }, ms);
+      air.push(x);
+    }
+    const soon = (r, ms, fn) => aloft(r, ms, on => { if (on) fn(); });
+    function two(c, up) {
+      const g = el('i', 'tg-fly'), n = el('i');
+      if (c >= 0) n.append(card(c));
+      n.append(el('span', 'tg-c back'));
+      if (c < 0 || !up) n.style.transform = 'rotateY(180deg)';
+      g.append(n); g._in = n;
+      return g;
+    }
+    /* A curved way from a to b, eased, as steps for the browser. */
+    function path(a, b, w, o) {
+      const f = [], N = 12, far = Math.hypot(b.x - a.x, b.y - a.y), up = o.up != null ? o.up : Math.min(70, far * 0.24);
+      for (let i = 0; i <= N; i++) {
+        const t = i / N, e = o.soft ? 1 - Math.pow(1 - t, 3) : t < 0.5 ? 2 * t * t : 1 - Math.pow(2 - 2 * t, 2) / 2, h = Math.sin(Math.PI * e);
+        const k = (a.w + (b.w - a.w) * e) / w * (1 + h * (o.big || 0.1));
+        f.push({ transform: 'translate(' + (a.x + (b.x - a.x) * e).toFixed(1) + 'px,' + (a.y + (b.y - a.y) * e - up * h).toFixed(1) + 'px) scale(' + k.toFixed(3) + ') rotate(' + ((a.t || 0) + ((b.t || 0) - (a.t || 0)) * e + (o.spin || 0) * h).toFixed(1) + 'deg)' });
+      }
+      return f;
+    }
+    /* Card c (-1: only its back) from a to b. `o`: at, ms, from / to face up,
+       hide the real card, sound on leaving, land() when it is down. */
+    function fly(r, c, a, b, o) {
+      const w = Math.max(a.w, b.w), at = o.at || 0, ms = o.ms || 420, run = [];
+      let g = null;
+      if (o.hide) o.hide.style.visibility = 'hidden';
+      const make = wait => {
+        const R = r.getBoundingClientRect(), turn = f => ({ transform: 'perspective(' + w * 9 + 'px) rotateY(' + (f ? 0 : 180) + 'deg)' });
+        g = two(c, o.from);
+        g.style.setProperty('--cw', w + 'px');
+        g.style.left = -w / 2 - R.left + 'px'; g.style.top = -w * 0.67 - R.top + 'px';
+        r.append(g);
+        run.push(g.animate(path(a, b, w, o), { duration: ms, delay: wait, fill: 'both' }));
+        if (c >= 0 && !!o.from !== !!o.to) run.push(g._in.animate([turn(o.from), turn(o.to)], { duration: ms * 0.6, delay: wait + ms * 0.18, fill: 'both', easing: 'ease-in-out' }));
+      };
+      /* `wait`: a card still to be dealt is not there yet. */
+      if (!o.wait) make(at);
+      const s = o.wait || o.sound ? setTimeout(() => { if (o.wait) make(0); if (o.sound) ctx.sound(o.sound, o.n); }, at) : 0;
+      aloft(r, at + ms + (o.wait ? 20 : 0), on => { clearTimeout(s); run.forEach(x => x.cancel()); if (g) g.remove(); if (o.hide) o.hide.style.visibility = ''; if (on && o.land) o.land(); });
+    }
+    const thud = n => n.animate([{ transform: 'rotate(var(--rot, 0deg)) scale(1.1)' }, { transform: 'rotate(var(--rot, 0deg)) scale(.97)' }, { transform: 'rotate(var(--rot, 0deg)) scale(1)' }], { duration: 200, easing: 'ease-out' });
+    /* Hearts, spades, clubs and diamonds thrown out of a place. */
+    function burst(r, p, n) {
+      const R = r.getBoundingClientRect();
+      for (let i = 0; i < n; i++) {
+        const s = el('i', 'tg-su' + (i % 2 ? ' r' : ''), SUIT[i % 4]), a = Math.PI * 2 * i / n + Math.random() * 0.5, d = 50 + Math.random() * 70;
+        s.style.left = p.x - R.left + 'px'; s.style.top = p.y - R.top + 'px';
+        r.append(s);
+        s.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'translate(' + Math.cos(a) * d * 0.7 + 'px,' + (Math.sin(a) * d * 0.7 - 16) + 'px) scale(1.15) rotate(' + a * 40 + 'deg)', opacity: 1, offset: 0.45 }, { transform: 'translate(' + Math.cos(a) * d + 'px,' + (Math.sin(a) * d + 26) + 'px) scale(.8) rotate(' + a * 90 + 'deg)', opacity: 0 }], { duration: 900 + Math.random() * 300, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' }).onfinish = () => s.remove();
+      }
+    }
+    function banner(r, i, text) {
+      const p = r._pic, R = r.getBoundingClientRect(), b = p.table.getBoundingClientRect(), n = el('div', 'tg-ban', text);
+      n.style.setProperty('--pc', colour(i)); n.style.top = b.top - R.top + b.height / 2 + 'px';
+      r.append(n);
+      n.animate([{ transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.06)', opacity: 1, offset: 0.14 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.22 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.82 }, { transform: 'translate(-50%,-70%) scale(.96)', opacity: 0 }], { duration: 1100, fill: 'both' });
+      aloft(r, 1100, () => n.remove());
+    }
+    function moves(p, r) {
+      const q = r._pic, e = S.ev || {}, me = mine(), id = S.id + ':' + S.r + ':';
+      if (S.st === 'sum') { if (r._sum && moved !== id + 'sum') { moved = id + 'sum'; showdown(r); } return; }
+      if (!q || still()) { landed = null; return; }
+      if (e.e === 'deal' && moved !== id + 'deal') { moved = id + 'deal'; return dealing(r); }
+      if (!p || p.r !== S.r) return;
+      const them = e.s != null && e.s !== me && q.opp[e.s], away = them ? fanSpot(them) : null, myTurn = S.turn === me && S.st === 'draw';
+      let end = 0;
+      /* To my hand: from the open card, or off the pack and over. */
+      q.hand.forEach(([c, n]) => {
+        const old = p.hand.get(c), b = spot(n);
+        if (old) {
+          const x = old.x - b.x, y = old.y - b.y;
+          if (Math.abs(x) > 1 || Math.abs(y) > 1) n.animate([{ transform: 'translate(' + x + 'px,' + y + 'px)' + (n.classList.contains('sel') ? ' translateY(-9px)' : '') }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)' });
+          return;
+        }
+        const open = p.tc === c, a = dropAt || (open ? p.pile : p.pack);
+        fly(r, c, a, b, { from: open, to: true, hide: n, ms: dropAt ? 240 : 460, up: dropAt ? 0 : undefined, big: 0.16, sound: 'slide', land: () => { ctx.sound(open ? 'tap' : 'flip'); ctx.feel(8); } });
+        dropAt = null; end = 460;
+      });
+      /* Onto the table. */
+      const news = new Map();
+      q.laid.forEach((m, k) => m.c.forEach(([c, n]) => { if (!p.table.has(c)) { if (!news.has(k)) news.set(k, []); news.get(k).push([c, n]); } }));
+      let i = 0;
+      news.forEach((l, k) => {
+        const m = q.laid[k];
+        l.forEach(([c, n], j) => {
+          const a = p.hand.get(c), b = spot(n), last = j === l.length - 1, whole = l.length === m.c.length;
+          const land = () => { ctx.sound('slap', 1); if (last) { m.el.animate([{ boxShadow: '0 0 0 0 ' + colour(m.o), transform: 'scale(1)' }, { boxShadow: '0 0 0 6px ' + colour(m.o), transform: 'scale(1.07)', offset: 0.3 }, { boxShadow: '0 0 0 16px #0000', transform: 'scale(1)' }], { duration: 480, easing: 'ease-out' }); if (!whole) ctx.sound('tap'); } };
+          if (landed && landed.c === c) { landed = null; land(); return; }
+          fly(r, c, a || away || p.opp[m.o] || p.pile, b, { from: !!a, to: true, hide: n, at: i++ * 75, ms: 400, sound: 'slide', land });
+          end = i * 75 + 400;
+        });
+      });
+      if (e.e === 'down' && news.size) {
+        const own = e.s === me;
+        soon(r, end, () => {
+          ctx.sound('right', 2); if (own) ctx.feel([16, 40, 30]);
+          news.forEach((l, k) => { if (own) burst(r, spot(q.laid[k].el), 6); });
+          banner(r, e.s, (own ? 'You lay down ' : nm(e.s) + ' lays down ') + cName(S.r));
+        });
+      }
+      /* The open card: a new one is thrown on, or the top one is taken. */
+      const turnNote = () => { if (myTurn && e.e === 'drop') { ctx.sound('turn'); burst2(r); } };
+      if (q.tc != null && q.tc !== p.tc && q.pn > p.pn) {
+        const a = p.hand.get(q.tc), land = () => { thud(q.pile); ctx.sound('slap'); if (a) ctx.feel(12); turnNote(); };
+        if (landed && landed.c === q.tc) { landed = null; land(); }
+        else fly(r, q.tc, a || away || p.pack, Object.assign(spot(q.pile), { t: tilt(q.tc) }), { from: !!a, to: true, hide: q.pile, ms: 400, spin: a ? 8 : -14, big: 0.18, sound: 'slide', land });
+      } else if (p.tc != null && q.pn < p.pn && away && !q.hand.some(x => x[0] === p.tc)) {
+        fly(r, p.tc, Object.assign({}, p.pile, { t: tilt(p.tc) }), away, { from: true, to: true, ms: 520, big: 0.3, sound: 'slide', land: () => ctx.sound('tap') });
+      }
+      if (e.e === 'draw' && !e.p && away && moved !== id + S.v) fly(r, -1, p.pack, away, { ms: 480, big: 0.2, sound: 'slide', land: () => ctx.sound('tap') });
+      /* The pack ran out: what was dropped is turned over and shuffled. */
+      if (q.dk > p.dk + 2) { for (let k = 0; k < 4; k++) fly(r, -1, p.pile, spot(q.pack), { at: k * 60, ms: 300 }); ctx.sound('riffle'); }
+      moved = id + S.v;
+      landed = null;
+    }
+    /* My turn: the pack and the open card give a small hop. */
+    function burst2(r) { [r._pic.pack, r._pic.pile].forEach((n, i) => n.animate([{ translate: '0 0' }, { translate: '0 -7px', offset: 0.4 }, { translate: '0 0' }], { duration: 320, delay: i * 90, easing: 'ease-out' })); }
+    /* The deal: a shuffle, then a card to everyone in turn, and one turned up. */
+    function dealing(r) {
+      const q = r._pic, me = mine(), N = S.seats.length, pack = spot(q.pack), gap = 82, t0 = 430, nth = i => ((i - S.turn + N) % N) * gap / N;
+      ctx.sound('riffle');
+      q.pack.animate([{ transform: 'none' }, { transform: 'translateX(-9px) rotate(-7deg)' }, { transform: 'translateX(9px) rotate(7deg)' }, { transform: 'translateX(-6px) rotate(-4deg)' }, { transform: 'none' }], { duration: 400, easing: 'ease-in-out' });
+      q.hand.forEach(([c, n], k) => fly(r, c, pack, spot(n), { from: false, to: true, hide: n, at: t0 + k * gap + nth(me), ms: 360, soft: true, wait: true, sound: 'deal1', n: k }));
+      q.opp.forEach((o, i) => {
+        if (!o) return;
+        const f = o.querySelector('.tg-fan'), b = fanSpot(o);
+        for (let k = 0; k < 6; k++) fly(r, -1, pack, b, { at: t0 + k * 2 * gap + nth(i), ms: 340, soft: true, wait: true, hide: k ? null : f });
+      });
+      const at = t0 + 12 * gap + 260;
+      if (q.tc != null) fly(r, q.tc, pack, Object.assign(spot(q.pile), { t: tilt(q.tc) }), { from: false, to: true, hide: q.pile, at, wait: true, ms: 380, big: 0.25, sound: 'slide', land: () => { ctx.sound('flip'); thud(q.pile); if (S && S.turn === me) { ctx.sound('turn'); burst2(r); } } });
+    }
+    /* The round is over: hands turn over card by card and the points count up. */
+    function showdown(r) {
+      if (still()) return;
+      [...r._sum.children].forEach((d, k) => {
+        const at = 150 + k * 260, h = [...d.querySelectorAll('.tg-show .tg-c')], n = d._n, em = d._em, end = em.textContent, base = d._p - n;
+        d.animate([{ transform: 'translateY(14px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: at - 150, fill: 'backwards', easing: 'ease-out' });
+        h.forEach((c, i) => c.animate([{ transform: 'rotateY(90deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 170, delay: at + i * 45, fill: 'backwards', easing: 'ease-out' }));
+        if (h.length) setTimeout(() => { if (d.isConnected) ctx.sound('fan', h.length); }, at);
+        if (n > 0) {
+          const t0 = Date.now() + at, ms = 350 + h.length * 45;
+          em.textContent = '0  =  ' + base;
+          const t = setInterval(() => { const f = Math.max(0, Math.min(1, (Date.now() - t0) / ms)); if (!d.isConnected) return clearInterval(t); if (f === 1) { clearInterval(t); em.textContent = end; return; } const v = Math.round(n * f); em.textContent = (v ? '+' + v : '0') + '  =  ' + (base + v); }, 45);
+        }
+        if (d.classList.contains('w')) setTimeout(() => { if (d.isConnected) burst(r, spot(d.firstChild), S && S.won === mine() ? 14 : 7); }, at + 120);
+      });
+    }
+    /* A turn has a limit; its last 20 seconds show as a ring round the face. */
+    function hurry(n, my) {
+      clearInterval(clockT);
+      if (!n || !turnEnd) return;
+      const all = 20000;
+      let said = 6;
+      const tick = () => {
+        if (!n.isConnected && n._on) return clearInterval(clockT);
+        n._on = 1;
+        const left = turnEnd - Date.now(), on = left < all && left > 0;
+        n.classList.toggle('hurry', on); n.classList.toggle('last', on && left < 6000);
+        n.style.setProperty('--left', Math.max(0, left / all).toFixed(3));
+        const s = Math.ceil(left / 1000);
+        if (my && on && s < said) { said = s; ctx.sound('tick', s); ctx.feel(8); }
+      };
+      setTimeout(tick, 0); clockT = setInterval(tick, 200);
+    }
+
+    /* ---- how to play, playing itself (owner, 28 December) ----
+       One small round from the deal to the last card, in seven steps. `at(k)`
+       says where every card is after step k; a step flies what changed. A tap
+       goes to the next step. Sounds the first time round, if somebody is
+       touching the screen; it stops after two rounds, to spare the battery. */
+    const D = (r, s) => s * 13 + r - 1, DJ = 52;
+    const D_HAND = [D(9, 0), D(5, 3), D(13, 2), D(9, 1), DJ, D(8, 3), D(4, 3), D(2, 2), D(7, 3)], D_TAKE = D(9, 2), D_DROP = D(13, 2), D_ADD = D(8, 3), D_LAST = D(2, 2), D_TOP = D(12, 1);
+    const D_TRIO = [D(9, 0), D(9, 1), D(9, 2)], D_RUN = [D(4, 3), D(5, 3), DJ, D(7, 3)];
+    const D_SAY = ['Everyone gets 12 cards', 'Take a card: from the pack or the open one', 'Then drop one you don\u2019t need', 'Trio: same number. Run: 4 in a row, one suit. \u2605 is any card', 'Got what the round asks? Lay it down', 'From your next turn, add cards to any group', 'First with no cards wins the round'];
+    const D_MS = [2300, 2700, 2700, 3900, 3000, 3000, 3200];
+    function demo() {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return how('carioca');
+      const w = el('div', 'tg-demo'), felt = el('div', 'tg-felt tg-table'), cap = el('p', 'tg-cap'), dots = el('div', 'tg-dots'), tip = el('i', 'tg-tip'), all = new Map();
+      D_SAY.forEach(() => dots.append(el('i')));
+      w.append(felt, cap, dots);
+      w.setAttribute('role', 'button'); w.tabIndex = 0;
+      w.setAttribute('aria-label', 'How to play. ' + D_SAY.join('. '));
+      let k = demoAt, T1 = 0, cw = 30, W = 0, loud = !!(navigator.userActivation && navigator.userActivation.isActive) && !demoRuns, timers = [];
+      const later1 = (ms, fn) => timers.push(setTimeout(() => { if (felt.isConnected) fn(); }, ms));
+      const snd = (kind, n) => { if (loud && !document.hidden) ctx.sound(kind, n); };
+      const where = n => {
+        const p = new Map(), H = cw * 1.34, y1 = 10 + H / 2, y2 = y1 + H + 14, px = W / 2 - cw * 0.62, qx = W / 2 + cw * 0.62;
+        const put = (l, y, x0, step, z) => l.forEach((c, i) => p.set(c, { x: x0 + i * step, y, w: cw, up: true, z: z + i }));
+        const row = (l, gaps) => { const g = gaps || 0, step = Math.min(cw + 4, (W - 16 - cw - g * cw * 0.35) / Math.max(1, l.length - 1)), full = step * (l.length - 1) + g * cw * 0.35; put(l, y2, W / 2 - full / 2, step, 10); };
+        p.set('pack', { x: px, y: y1, w: cw, up: false, z: 1 });
+        [...D_HAND, D_TAKE].forEach(c => p.set(c, { x: px, y: y1, w: cw, up: false, z: 2 }));
+        p.set(D_TOP, { x: qx, y: y1, w: cw, up: true, z: 3, t: -3 });
+        let h = n < 1 ? D_HAND : D_HAND.concat(D_TAKE);
+        if (n >= 2) { h = h.filter(c => c !== D_DROP); p.set(D_DROP, { x: qx, y: y1, w: cw, up: true, z: 4, t: 4 }); }
+        if (n < 3) row(h);
+        else {
+          h = [...D_TRIO, ...D_RUN, D_ADD, D_LAST]; row(h, 2);
+          h.forEach((c, i) => { p.get(c).x += (i > 6 ? 2 : i > 2 ? 1 : 0) * cw * 0.35; });
+        }
+        if (n >= 4) {
+          const st = Math.min(cw * 0.8, (W / 2 - cw * 2.25 - 14) / 4);
+          put(D_TRIO, y1, 8 + cw / 2, st, 20); put(n > 4 ? D_RUN.concat(D_ADD) : D_RUN, y1, W - 8 - cw / 2 - st * 4, st, 24);
+          row(n > 4 ? [D_LAST] : [D_ADD, D_LAST]);
+        }
+        if (n >= 6) p.set(D_LAST, { x: qx, y: y1, w: cw, up: true, z: 40, t: -4 });
+        return p;
+      };
+      const pose = (g, q) => { g.style.zIndex = q.z; g.style.transform = 'translate(' + q.x + 'px,' + q.y + 'px) rotate(' + (q.t || 0) + 'deg)'; g._in.style.transform = 'rotateY(' + (q.up ? 0 : 180) + 'deg)'; g._q = q; };
+      const go = (c, q, at, ms, o) => {
+        const g = all.get(c), a = g._q;
+        pose(g, q);
+        if (a.x === q.x && a.y === q.y && a.up === q.up) return;
+        const far = Math.hypot(a.x - q.x, a.y - q.y) > cw * 1.2;
+        if (far) { g.style.zIndex = 45; later1(at + ms, () => { g.style.zIndex = q.z; }); }
+        g.animate(path(a, q, cw, Object.assign({ up: far ? undefined : 0, big: far ? 0.16 : 0 }, o)), { duration: ms, delay: at, fill: 'backwards' });
+        if (a.up !== q.up) g._in.animate([{ transform: 'perspective(400px) rotateY(' + (a.up ? 0 : 180) + 'deg)' }, { transform: 'perspective(400px) rotateY(' + (q.up ? 0 : 180) + 'deg)' }], { duration: ms * 0.6, delay: at + ms * 0.18, fill: 'backwards', easing: 'ease-in-out' });
+      };
+      const press = (pts, at, ms) => { const a = pts[0], b = pts[pts.length - 1], t = q => 'translate(' + q.x + 'px,' + (q.y + cw * 0.25) + 'px)'; tip.animate([{ transform: t(a) + ' scale(1.5)', opacity: 0 }, { transform: t(a) + ' scale(.9)', opacity: 1, offset: 0.2 }, { transform: t(a) + ' scale(.9)', opacity: 1, offset: 0.3 }, { transform: t(b) + ' scale(.9)', opacity: 1, offset: 0.85 }, { transform: t(b) + ' scale(1.5)', opacity: 0 }], { duration: ms, delay: at, easing: 'ease-in-out' }); };
+      const lit = l => all.forEach((g, c) => g.classList.toggle('lit', l.includes(c)));
+      const text = () => { cap.textContent = D_SAY[k]; [...dots.children].forEach((d, i) => d.classList.toggle('on', i === k)); };
+      const tidy = () => { clearTimeout(T1); timers.forEach(clearTimeout); timers = []; all.forEach(g => { g.getAnimations({ subtree: true }).forEach(a => a.cancel()); }); tip.getAnimations().forEach(a => a.cancel()); felt.querySelectorAll('.tg-su').forEach(x => x.remove()); };
+      const step = () => {
+        tidy(); demoAt = k; text();
+        const from = where(k - 1 < 0 ? -1 : k - 1), to = where(k);
+        if (k === 0) all.forEach((g, c) => pose(g, c === D_TOP ? Object.assign({}, from.get(c)) : { x: from.get('pack').x, y: from.get('pack').y, w: cw, up: false, z: 2 }));
+        else all.forEach((g, c) => pose(g, from.get(c)));
+        lit([]);
+        if (k === 0) { snd('riffle'); D_HAND.forEach((c, i) => { go(c, to.get(c), 350 + i * 95, 360, { soft: true }); later1(350 + i * 95, () => snd('deal1', i)); }); }
+        else if (k === 1) {
+          lit(['pack', D_TOP]); press([from.get('pack')], 500, 800);
+          later1(1000, () => lit([])); later1(1000, () => snd('slide')); later1(1550, () => snd('flip'));
+          to.forEach((q, c) => go(c, q, c === D_TAKE ? 1000 : 1100, c === D_TAKE ? 560 : 300));
+        } else if (k === 2 || k === 5 || k === 6) {
+          const c = k === 2 ? D_DROP : k === 5 ? D_ADD : D_LAST;
+          later1(250, () => { lit([c]); }); press([from.get(c), to.get(c)], 420, 1250);
+          later1(800, () => snd('slide')); later1(1450, () => { lit([]); snd('slap'); thud(all.get(c)._in.firstChild); });
+          to.forEach((q, x) => go(x, q, x === c ? 800 : 1250, x === c ? 640 : 300, { big: 0.22 }));
+          if (k === 5) later1(1500, () => { lit(D_RUN.concat(D_ADD)); snd('tap'); });
+          if (k === 6) later1(1560, () => { snd('right', 2); burst(felt, spot(all.get(c)), 14); });
+        } else if (k === 3) {
+          let i = 0; to.forEach((q, c) => go(c, q, 200 + 40 * i++, 460)); later1(200, () => snd('fan', 9));
+          later1(1150, () => { lit(D_TRIO); snd('tap'); }); later1(2250, () => { lit(D_RUN); snd('tap'); });
+        } else if (k === 4) {
+          lit(D_TRIO.concat(D_RUN));
+          D_TRIO.concat(D_RUN).forEach((c, i) => { go(c, to.get(c), 500 + i * 90, 420); later1(900 + i * 90, () => snd('slap', 1)); });
+          [D_ADD, D_LAST].forEach(c => go(c, to.get(c), 1100, 300));
+          later1(1600, () => { snd('right', 1); lit([]); });
+        }
+        T1 = setTimeout(next, D_MS[k]);
+      };
+      const next = () => {
+        if (!felt.isConnected) return;
+        if (document.hidden) { T1 = setTimeout(next, 1000); return; }
+        if (k === D_SAY.length - 1) { demoRuns++; loud = false; demoAt = 0; if (demoRuns > 1) { cap.textContent = '\u21BB Tap to watch again'; return; } k = 0; } else k++;
+        step();
+      };
+      const lay = () => {
+        /* As large as the room left allows; beside its words where it is low. */
+        const mid = w.parentNode, others = [...mid.children].reduce((n, x) => (x === w ? n : n + x.offsetHeight + 12), 0), side = mid.clientWidth > 380 && mid.clientHeight - others < 215;
+        w.classList.toggle('side', side);
+        W = felt.clientWidth;
+        if (!W) return;
+        const free = mid.clientHeight - others - (side ? 0 : 66);
+        cw = Math.min(64, (W - 16) / 9, (free - 34) / 2.68);
+        if (cw < 21 && others) { w.style.display = 'none'; return; }
+        cw = Math.max(21, cw);
+        w.style.setProperty('--dh', Math.round(cw * 2.68 + 34) + 'px');
+        all.forEach(g => { g.style.setProperty('--cw', cw + 'px'); g.style.left = -cw / 2 + 'px'; g.style.top = -cw * 0.67 + 'px'; });
+      };
+      [...D_HAND, D_TAKE, D_TOP, 'pack'].forEach(c => { const g = two(c === 'pack' ? -1 : c, false); all.set(c, g); felt.append(g); });
+      felt.append(tip);
+      const tap = () => { loud = true; demoRuns = 0; k = (k + 1) % D_SAY.length; ctx.feel(6); step(); };
+      w.onclick = tap; w.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(); } };
+      requestAnimationFrame(() => {
+        lay(); if (demoRuns > 1) { k = 0; demoRuns = 1; } step();
+        let was = W; new ResizeObserver(() => { if (felt.isConnected && Math.abs(felt.clientWidth - was) > 2) { was = felt.clientWidth; lay(); step(); } }).observe(felt);
+      });
+      return w;
     }
 
     /* ---- What's my word? ---- */
@@ -1118,8 +1502,8 @@ body.typing .tg-hush { display: none; }
 
     let sizeT = 0;
     addEventListener('resize', () => { clearTimeout(sizeT); sizeT = setTimeout(() => { if (!S) return; const b = ctx.box(), r = b && b.querySelector('.tg'); if (r && r._word) return; if (r) r.dataset.key = ''; draw(); }, 120); });
-    return { open, msg, leave, stop: () => stop(), draw, setup, active: () => !!S, busy: () => !!S && S.ph !== 'over' && (host || mine() >= 0), _state: () => S, _secret: () => secret };
+    return { open, msg, leave, stop: () => stop(), draw, setup, active: () => !!S, busy: () => !!S && S.ph !== 'over' && (host || mine() >= 0), _state: () => S, _secret: () => secret, _push: push };
   }
 
-  root.GirGirTables = { create, GAMES, rules: { L_PATH, L_SAFE, lSquare, lWhere, lMoves, lHits, lSeats, lBest, C_ROUNDS, cSolve, cFits, cAdd, cRank, cSuit, cJoker, cPts, cName, cWaste, WLIST } };
+  root.GirGirTables = { create, GAMES, rules: { C_DRAW, C_PLAY, L_PATH, L_SAFE, lSquare, lWhere, lMoves, lHits, lSeats, lBest, C_ROUNDS, cSolve, cFits, cAdd, cRank, cSuit, cJoker, cPts, cName, cWaste, WLIST } };
 })(typeof window === 'undefined' ? globalThis : window);

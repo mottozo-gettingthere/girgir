@@ -532,3 +532,10 @@ and can be used as a reaction".
 - IndexedDB `girgir-sounds` is version 3 (store `gifts`, `in:<hash>` and `out:<hash>`).
 - **Not built:** a sound or voice note reaching someone with no call at all. The meeting point
   keeps one small note (16 KB) per sender; it would need a small store for sealed sounds.
+
+## Drums on stands (owner, 28 December: "proper stands instead of hovering")
+
+`drumStands()` in `11-drawn-pads.js` draws what the kit stands on, behind the drums and never in the
+way of a finger (`.dr-hw`): booms, hi-hat stand and pedal, snare stand, tom holder on the kick, legs, spurs,
+floor and rug. One drawing for the full kit, one for the single row of a short pad. It shares the drums'
+unit (`--u`), so moving a drum in `19-drawn-pads.css` means moving its stand here too.

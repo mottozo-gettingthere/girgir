@@ -9,23 +9,27 @@
 /* Drums: the whole kit is laid out in one unit (--u), so it scales as one. */
 #viewLive.clean .music-pad[data-kind="drums"] {
   display: block; padding: 0; border-color: #4b3a72;
-  background: radial-gradient(ellipse 34% 90% at 24% -10%, rgba(182, 140, 255, .3), transparent), radial-gradient(ellipse 34% 90% at 78% -10%, rgba(61, 223, 198, .22), transparent), radial-gradient(ellipse 60% 26% at 50% 96%, #4a2f28, transparent), linear-gradient(#14101f 72%, #2a1b19 72%, #160e10);
+  background: radial-gradient(ellipse 34% 90% at 24% -10%, rgba(182, 140, 255, .3), transparent), radial-gradient(ellipse 34% 90% at 78% -10%, rgba(61, 223, 198, .22), transparent), #14101f;
 }
 #viewLive.clean .music-pad[data-kind="drums"] i {
   --u: min(1cqw, 1.9cqh); --x: 0; --y: 0; --w: 20;
-  position: absolute; display: block; left: calc(50% + var(--x) * var(--u)); top: calc(50% + var(--y) * var(--u)); width: calc(var(--w) * var(--u)); height: auto; max-width: none; aspect-ratio: auto;
+  position: absolute; z-index: 1; display: block; left: calc(50% + var(--x) * var(--u)); top: calc(50% + var(--y) * var(--u)); width: calc(var(--w) * var(--u)); height: auto; max-width: none; aspect-ratio: auto;
   transform: translate(-50%, -50%); border-radius: 0; background: none; box-shadow: none; filter: none; animation: none;
 }
 .music-pad[data-kind="drums"] i::after { content: none !important; }
+/* The floor, the rug and the stands, under the drums and never in the way of a finger. */
+.music-pad .dr-hw { --u: min(1cqw, 1.9cqh); position: absolute; inset: 0; z-index: 0; background: linear-gradient(transparent calc(50% + 17 * var(--u)), #2b1c1a calc(50% + 17 * var(--u)), #160e10); }
+.music-pad[data-kind="drums"] .dr-hw svg { position: absolute; left: 50%; top: 50%; width: calc(100 * var(--u)); transform: translate(-50%, -50%); }
+.music-pad .dr-row, .music-pad.short .dr-full { display: none !important; }
 .music-pad[data-kind="drums"] svg { display: block; width: 100%; height: auto; overflow: visible; }
 .music-pad[data-kind="drums"] i > svg { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .55)); }
-#viewLive.clean .music-pad[data-kind="drums"] i[data-n="6"] { --x: -23; --y: -13; --w: 29; }
+#viewLive.clean .music-pad[data-kind="drums"] i[data-n="6"] { --x: -23; --y: -13; --w: 28; }
 #viewLive.clean .music-pad[data-kind="drums"] i[data-n="4"] { --x: 29; --y: -12; --w: 33; }
-#viewLive.clean .music-pad[data-kind="drums"] i[data-n="5"] { --x: -39; --y: 4; --w: 21; z-index: 1; }
+#viewLive.clean .music-pad[data-kind="drums"] i[data-n="5"] { --x: -39; --y: 4; --w: 20; z-index: 2; }
 #viewLive.clean .music-pad[data-kind="drums"] i[data-n="1"] { --x: 1; --y: 11; --w: 29; }
-#viewLive.clean .music-pad[data-kind="drums"] i[data-n="2"] { --x: 1; --y: -13; --w: 23; z-index: 2; }
-#viewLive.clean .music-pad[data-kind="drums"] i[data-n="3"] { --x: -23; --y: 12; --w: 25; z-index: 2; }
-#viewLive.clean .music-pad[data-kind="drums"] i[data-n="0"] { --x: 27; --y: 12; --w: 29; z-index: 2; }
+#viewLive.clean .music-pad[data-kind="drums"] i[data-n="2"] { --x: 1; --y: -14.5; --w: 21; z-index: 3; }
+#viewLive.clean .music-pad[data-kind="drums"] i[data-n="3"] { --x: -23; --y: 8; --w: 24; z-index: 3; }
+#viewLive.clean .music-pad[data-kind="drums"] i[data-n="0"] { --x: 27; --y: 8; --w: 27; z-index: 3; }
 .music-pad .skin, .music-pad .cy { transform-box: fill-box; transform-origin: 50% 50%; }
 .music-pad[data-kind="drums"] i.hit .skin { animation: pdSkin .28s ease-out; }
 .music-pad[data-kind="drums"] i.hit .cy { animation: pdSwing .9s ease-out; }
@@ -131,14 +135,16 @@
 .pd-conf { position: absolute; top: -10px; z-index: 5; width: 8px; height: 12px; border-radius: 2px; pointer-events: none; animation: pdConf 1.3s cubic-bezier(.3, .2, .7, 1) both; }
 @keyframes pdConf { 0% { transform: none; opacity: 1; } 80% { opacity: 1; } 100% { transform: translate(var(--dx), 220px) rotate(560deg); opacity: 0; } }
 /* A short pad: one row, everything big enough for a thumb. */
-#viewLive.clean .music-pad.short[data-kind="drums"] i { --u: min(1cqw, 6.4cqh); }
-#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="5"] { --x: -42; --y: 1; --w: 13; }
-#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="6"] { --x: -28.5; --y: 1; --w: 14; }
-#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="3"] { --x: -14; --y: 0; --w: 13.5; }
+#viewLive.clean .music-pad.short[data-kind="drums"] i, #viewLive.clean .music-pad.short .dr-hw { --u: min(1cqw, 6.2cqh); }
+.music-pad.short .dr-hw { background: linear-gradient(transparent calc(50% + 4.6 * var(--u)), #2b1c1a calc(50% + 4.6 * var(--u)), #160e10); }
+.music-pad.short .dr-row { display: block !important; }
+#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="5"] { --x: -42; --y: -1.2; --w: 13; }
+#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="6"] { --x: -28.5; --y: -1.6; --w: 14; }
+#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="3"] { --x: -14; --y: -1.6; --w: 13; }
 #viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="1"] { --x: 0; --y: 0; --w: 12; }
-#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="2"] { --x: 14; --y: 0; --w: 13; }
-#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="0"] { --x: 28; --y: 0; --w: 14; }
-#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="4"] { --x: 42; --y: 1; --w: 14.5; }
+#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="2"] { --x: 14; --y: -1.6; --w: 12.5; }
+#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="0"] { --x: 28; --y: -1.4; --w: 13.5; }
+#viewLive.clean .music-pad.short[data-kind="drums"] i[data-n="4"] { --x: 42; --y: -1.6; --w: 14.5; }
 #viewLive.clean .music-pad.short[data-kind="clap"] { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 5px; padding: 6px; }
 .music-pad.short[data-kind="clap"] i > b { --s: clamp(16px, min(6.4cqw, 46cqh), 40px); }
 .music-pad.short[data-kind="clap"] .pd-x { display: none; }

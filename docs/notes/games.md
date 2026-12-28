@@ -85,3 +85,31 @@ its own date: where two disagree, the newer date wins, and the code beats both.
     always keeps a row of groups (`room`). Groups grow to fit (`--mw`). A phone
     on its side with three or more (`low`): one line, a short title, fans of
     three; the smallest phone with four also shows fans of three.
+  - **Cards in motion (owner, 28 December: "show animations how cards are
+    moving around / placed and flipped ... with sounds").** Looks only: the
+    host's rules did not change. `look(pic)` keeps where every card was before
+    a redraw, `moves(was, r)` compares the old and the new picture and flies
+    what changed (`fly`: an arc, a small tilt, a turn over half way; `two` is
+    the two-sided card `.tg-fly`): take from the pack or the open card, drop,
+    lay down card by card, add to a group, the others' cards to and from
+    their fans, `dealing` (riffle, round the table, the open card turned up),
+    `showdown` (hands turn over, points count up), `hurry` (a ring round the
+    face for a turn's last 20 s, ticks in the last 5).
+    - `draw()` waits while cards are in the air (`air`, `late`); any touch
+      lands them all at once (`flush`). A card dropped by finger never flies
+      again (`sent`). Off screen or with reduced motion (`still()`) nothing
+      flies and only the sounds play.
+    - A card still to be dealt is made when its turn comes (`wait` in `fly`):
+      a stack of waiting copies made the pack's shadow black and the deal slow.
+    - `S.st = 'wait'`: the round's last card is seen landing 1.3 s before the
+      count (`cLast`, then `cEnd`). `S.show` = everybody's hands, only once
+      the round is over. Computers wait for the deal (3 s) and a lay-down.
+    - `.tg` and `.tg-felt` are `isolation: isolate`, or flying cards show
+      through the simple call screen.
+    - **The instructions play themselves** (`demo()`, `D_SAY`, `D_MS`): seven
+      steps with a finger dot, one line each, on the start page and in the
+      lobby; a tap = next step, with sound; it rests after two rounds. Beside
+      its words where the room is low (`.side`), hidden where there is none.
+      Reduced motion keeps the short list (`how()`).
+    - Sounds in `gameSound`: slide, flip, slap, tap, deal1, fan, riffle,
+      turn, all made here, no files.
