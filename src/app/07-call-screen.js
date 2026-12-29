@@ -1,4 +1,4 @@
-/* ----- One pane to a screen: Text, Games, Music, Morse -----
+/* ----- One pane to a screen: Games, Music, Morse -----
    `cleanScreen` is off on Pulse, the call's own screen (08-call-modes.js), and
    on for the others. In the app and on the Internet page a call opens on the
    phone screen, with Pulse one key away; Settings, "Start calls in Pulse",

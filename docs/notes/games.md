@@ -113,3 +113,9 @@ its own date: where two disagree, the newer date wins, and the code beats both.
       Reduced motion keeps the short list (`how()`).
     - Sounds in `gameSound`: slide, flip, slap, tap, deal1, fan, riffle,
       turn, all made here, no files.
+
+## Computer players (owner, 29 December; released in 1.22 / 0.69)
+
+Ludo and Carioca (`vendor/tablegames.js`, `24-games.js`): empty seats can be played by the computer,
+with a name and a face you choose (`girgir-bots`). The host's phone plays for them. They throw
+emoji and short lines at what happens (`tg-em`, `tg-bub`). Tested alone and with two phones.

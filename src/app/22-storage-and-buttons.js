@@ -29,36 +29,11 @@ async function renderStorage() {
   ui.storeUsed.textContent = text;
 }
 
-let clearArmed = 0;
+/* Only the app's own files, to fetch them fresh. Friends, groups, texts, pads and
+   settings stay: under this name it used to delete them all. */
 async function clearData() {
-  if (Date.now() - clearArmed > 4000) {
-    clearArmed = Date.now();
-    ui.btnClear.textContent = 'Tap again to clear';
-    setTimeout(() => {
-      if (Date.now() - clearArmed >= 4000) ui.btnClear.textContent = 'Clear cache';
-    }, 4100);
-    return;
-  }
-  clearArmed = 0;
-  ui.btnClear.textContent = 'Clear cache';
   await dropOwnCaches();
-//#wifi
-  try { localStorage.removeItem('girgir'); } catch (e) {}
-  try { localStorage.removeItem(INSTALLED_KEY); } catch (e) {}
-  try { localStorage.removeItem(NAME_KEY); } catch (e) {}
-  try { localStorage.removeItem(LAST_KEY); } catch (e) {}
-  toast('Cleared. Reload while online to reinstall.', 6000);
-//#cell
-  try {
-    const drop = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith(OWN_PREFIX)) drop.push(k);
-    }
-    drop.forEach(k => localStorage.removeItem(k));
-  } catch (e) {}
-  toast('Cleared Girgir 5G. Girgir (Wi-Fi) is left as it was.', 6000);
-//#both
+  toast('App files cleared. Friends, groups and sounds are safe.', 4000);
   renderStorage();
 }
 
@@ -519,7 +494,8 @@ if ($('btnSpkOff')) $('btnSpkOff').onclick = () => {
 
 /* Replay: each message someone sends (from pressing to letting go) is kept
    on this phone until the next one replaces it, so it can be heard again.
-   Long open-mic stretches (hands-free) are not kept. */
+   Push-to-talk only (owner, 29 December): hands-free is a conversation, and
+   recording all of it filled the list and kept the phone busy. */
 var REPLAY_KEY = 'girgir-replay';
 var REPLAY_MAX_MS = 60000;
 var replaySeq = 0, replayAgeTimer = 0;
@@ -528,6 +504,7 @@ function replayOn() { return prefGet(REPLAY_KEY, '1') === '1'; }
 /* Replay records only when it is cheap (0.97 / 0.44): not on a low battery
    (20% or less, not charging), not while Girgir is off screen, not in a
    big group (over six others). */
+function saidPtt(id) { const p = profiles[id]; return !p || p.mode !== 'free'; }
 function replayRecOk() {
   if (!replayOn() || document.hidden) return false;
   if (myBattery && myBattery.lvl <= 20 && !myBattery.chg) return false;
@@ -540,9 +517,9 @@ function replayWatch() {
   if (typeof MediaRecorder === 'undefined') return;
   let src = null;
   if (replayRecOk()) {
-    if (remoteLive && remoteStream && !gdVoiceOff('p')) src = { key: 'p', who: peerTalker || peerName, stream: remoteStream };
+    if (remoteLive && remoteStream && !gdVoiceOff('p') && saidPtt(primaryCircleId(peerTalker ? { from: peerTalker } : null))) src = { key: 'p', who: peerTalker || peerName, stream: remoteStream };
     else {
-      const x = joinedExtras().find(x => x.live && x.stream && !gdVoiceOff(x));
+      const x = joinedExtras().find(x => x.live && x.stream && !gdVoiceOff(x) && saidPtt('x' + x.id));
       if (x) src = { key: 'x' + x.id, who: x.talker || x.name, stream: x.stream };
     }
   }
@@ -582,7 +559,7 @@ function finishRec(drop) {
 /* Your own last message too, as they heard it (with the voice), to check
    how a voice sounds. Recorded from what is sent while you talk. */
 function ownRecStart() {
-  if (!replayRecOk() || ownRec || !live || typeof MediaRecorder === 'undefined' || !micTrack) return;
+  if (!replayRecOk() || mode === 'open' || ownRec || !live || typeof MediaRecorder === 'undefined' || !micTrack) return;
   let mr;
   try { mr = new MediaRecorder(new MediaStream([micTrack])); } catch (e) { return; }
   const r = { mr, chunks: [], start: Date.now(), voice: voice, re: replyNow };

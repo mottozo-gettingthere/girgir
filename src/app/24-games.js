@@ -82,7 +82,8 @@ function tableLoad() {
     s.onload = () => {
       if (!window.GirGirTables) return no(new Error('empty'));
       if (!tables) tables = window.GirGirTables.create({
-        id: gameId, me: gameMe, send: gameSend, clean: x => clipText(cleanText(x), 24, 96).trim(), box: () => $('gameBox'),
+        id: gameId, me: gameMe, send: gameSend, linked: () => anyLinkOpen(), av: avMine, avClean, face: (el, av, n) => avInto(el, av, n, ''), emoji: () => AV_EMOJI[Math.floor(Math.random() * AV_EMOJI.length)],
+        fun: id => { if (gamePrefs().snd && FUN_SOUNDS.some(f => f.id === id)) funPlay(id); }, clean: x => clipText(cleanText(x), 24, 96).trim(), box: () => $('gameBox'),
         sound: gameSound, feel: gameFeel, toast, show: gameShow, redraw: gameRender, confetti: gameConfetti,
         state: o => {
           if (!o) { if (game && game.kind === 'tg') game = null; gameRender(); return; }
@@ -951,10 +952,10 @@ function chatAdd(item) {
   item.at = item.at || Date.now();
   stg.chat.push(item);
   if (stg.chat.length > 80) stg.chat.shift();
-  if (stg.tab === 'chat' || stg.tab === 'clips') renderChat();
+  if (stg.tab === 'clips') renderChat();
 }
 function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
-const MEDIA_ICON = { photo: '\u{1F5BC}️', video: '\u{1F3AC}', voice: '\u{1F399}️' };
+const MEDIA_ICON = { photo: '\u{1F5BC}️', video: '\u{1F3AC}', voice: '\u{1F399}️', file: '\u{1F4C4}' };
 /* Chat filter (owner, 1 December): small chips over the chat - All, Text,
    Media (photos, videos, voice notes), Links (messages with a web address),
    Places (shared locations). Only the kinds present are offered; kept for
@@ -1025,17 +1026,33 @@ function chatRow(it) {
   } else if (it.type === 'media') {
     const row = mk('div', 'st-clip shared file');
     const pct = it.size ? Math.min(100, Math.round(it.got / it.size * 100)) : 0;
-    const what = (it.me ? 'You' : it.who) + ' · ' + it.kind;
+    const what = (it.me ? 'You' : it.who) + ' · ' + (it.kind === 'file' ? it.name : it.kind);
     const state = it.state === 'sending' ? 'Sending ' + pct + '%'
       : it.state === 'receiving' ? 'Getting ' + pct + '% of ' + fmtSize(it.size)
-      : it.state === 'sent' ? 'Sent · ' + fmtSize(it.size)
+      : it.state === 'waiting' ? 'Goes when you are linked again'
+      : it.state === 'stalled' ? 'Waiting for ' + it.who + '\u2026'
+      : it.state === 'sent' ? (it.sure ? 'Arrived \u2713 ' : 'Sent \u00b7 ') + fmtSize(it.size)
       : it.state === 'saved' ? 'Saved' + (it.where ? ' in ' + it.where : '')
       : it.state === 'ready' ? fmtSize(it.size)
       : it.state === 'saving' ? 'Saving\u2026'
       : it.state === 'notsaved' ? 'Not saved'
+      : it.old ? 'Their GirGir needs the update for files'
+      : it.me && it.miss ? 'Did not reach ' + it.miss
       : 'Did not arrive';
-    row.append(mk('span', 'st-clip-ic', MEDIA_ICON[it.kind] || '\u{1F4CE}'), mk('b', null, what), mk('small', null, state), tm(it));
-    if ((it.state === 'saved' || it.state === 'ready' || it.state === 'sent' || it.state === 'notsaved') && (it.uri || it.url)) {
+    let ic = mk('span', 'st-clip-ic', MEDIA_ICON[it.kind] || '\u{1F4CE}');
+    if (it.th) {
+      ic = mk('button', 'st-thumb');
+      ic.setAttribute('aria-label', 'Open the photo');
+      ic.style.backgroundImage = 'url(' + it.th + ')';
+      ic.onclick = () => openMedia(it);
+    }
+    row.append(ic, mk('b', null, what), mk('small', null, state), tm(it));
+    if (it.me && it.state === 'failed' && it.out) {
+      const again = mk('button', 'st-mini', 'Send again');
+      again.onclick = () => mediaAgain(it);
+      row.append(again);
+    }
+    if ((it.state === 'saved' || it.state === 'ready' || it.state === 'sent' || it.state === 'notsaved') && (it.uri || it.url) && !(it.me && it.kind === 'file' && saverPlugin())) {
       const open = mk('button', 'st-mini', it.kind === 'voice' && it.url ? '▶' : 'Open');
       open.onclick = () => openMedia(it);
       row.append(open);
@@ -1071,10 +1088,12 @@ function chatRow(it) {
     return row;
   }
 }
-function renderChat() {
+function renderChat() { if (stg.tab === 'clips') renderClips(); }
+/* Pulse's Text view: only what was written and sent, with a search. */
+function renderTexts() {
   const box = $('stageChat');
   if (!box) return;
-  if (stg.tab === 'clips') { renderClips(); return; }
+  if (!stg.chat.length) $('chatHead').hidden = true;
   paintChatFilter();
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
   box.innerHTML = '';
@@ -1094,10 +1113,7 @@ function chatClock(at) {
   return d.toDateString() === new Date().toDateString() ? hm : d.getDate() + '/' + (d.getMonth() + 1) + ' ' + hm;
 }
 function openMedia(it) {
-  if (it.kind === 'voice' && it.url) { new Audio(it.url).play().catch(() => {}); return; }
-  const S = saverPlugin();
-  if (it.uri && S) { S.open({ uri: it.uri, mime: it.mime }).catch(() => toast('No app here opens it', 3000)); return; }
-  if (it.url) { const a = document.createElement('a'); a.href = it.url; a.target = '_blank'; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove(); }
+  if (it.kind === 'file') fileOpen(it); else if (it.kind === 'voice') soundView(it); else mediaView(it);
 }
 function saveByShare(it) {
   try { navigator.share({ files: [new File([it.blob], it.name, { type: it.mime })] }).catch(() => {}); } catch (e) { openMedia(it); }
@@ -1105,7 +1121,15 @@ function saveByShare(it) {
 /* Typing a chat message: the bars stay as they are (owner, 28 December), the
    messages between them give the room; when the keyboard covers the page
    instead of shrinking it, the page leaves room for it (--kb). */
-var kbLeast = { w: 0, h: 0 };
+var kbLeast = { w: 0, h: 0 }, kbSlid = 0;
+/* How much the keyboard hides, below `end` (the page's own bottom). An iPhone may
+   not count its keyboard in a page opened from the Home Screen (WebKit 218983):
+   then how far it slid the page up to show the box tells. */
+function kbCover(end) {
+  const slid = Math.round(window.visualViewport.offsetTop + scrollY), seen = Math.max(0, Math.round(end - kbLeast.h));
+  if (slid > 1) kbSlid = Math.max(kbSlid, Math.min(slid, Math.round(end * 0.6)));
+  return seen > 100 ? seen : Math.max(seen, kbSlid);
+}
 function chatKb() {
   const vv = window.visualViewport;
   const zoomed = vv && vv.scale > 1.02;
@@ -1119,20 +1143,21 @@ function chatKb() {
     const w = Math.round(vv.width);
     if (kbLeast.w !== w || vv.height < kbLeast.h || vv.height > kbLeast.h + 160) kbLeast = { w, h: vv.height };
   }
-  const kb = vv && !zoomed ? Math.max(0, Math.round(end - kbLeast.h)) : 0;
+  const kb = vv && !zoomed ? kbCover(end) : 0;
   document.body.style.setProperty('--kb', kb + 'px');
   /* An iPhone slides the page up to show the box, and the top bar with it.
      The box already has its room, so the page goes back where it was. */
   if (vv && !zoomed && (vv.offsetTop > 1 || scrollY > 0)) scrollTo(0, 0);
 }
 /* The table games' text boxes get the same room (a guess, my own word). */
-const typeBox = t => (!t ? '' : t.id === 'chatIn' ? 'chat' : t.id === 'pulseIn' ? 'clips' : t.matches && t.matches('.tg-key, .tg-in') ? 'games' : '');
+const typeBox = t => (!t ? '' : t.id === 'pulseIn' ? 'clips' : t.matches && t.matches('.tg-key, .tg-in') ? 'games' : '');
 document.addEventListener('focusin', e => {
   const tab = typeBox(e.target);
   if (!tab) return;
   document.body.classList.add('typing');
   stg.pinnedAt = Date.now();
   kbLeast = { w: 0, h: 0 };
+  kbSlid = 0;
   if (tab !== 'games') stageShow(tab);
   chatKb();
 });
@@ -1152,9 +1177,11 @@ document.addEventListener('pointerdown', e => {
 }, true);
 document.addEventListener('click', () => { if (tapBeside && typeBox(document.activeElement)) document.activeElement.blur(); tapBeside = false; });
 if (window.visualViewport) ['resize', 'scroll'].forEach(n => window.visualViewport.addEventListener(n, () => { if (document.body.classList.contains('typing')) chatKb(); }));
-[['chatForm', 'chatIn'], ['pulseForm', 'pulseIn']].forEach(([form, box]) => {
-  if ($(form)) $(form).addEventListener('submit', e => { e.preventDefault(); if (!chatSay($(box).value)) return; $(box).value = ''; if (box === 'pulseIn') pulseSet('stream'); });
-});
+$('pulseForm').addEventListener('submit', e => { e.preventDefault(); if (!chatSay($('pulseIn').value)) return; $('pulseIn').value = ''; if (pulseView !== 'text') pulseSet('stream'); });
+/* Send keeps the keyboard where it is. Otherwise the press itself takes the
+   box's focus, the keyboard goes, and the key slides away from under the finger
+   before it is let go: nothing was sent. */
+document.addEventListener('mousedown', e => { if (e.target.closest('.st-send, .dm-send')) e.preventDefault(); });
 /* Text to everyone; true when it went. */
 function chatSay(v) {
   const s = cleanText(v).slice(0, 500);
@@ -1183,230 +1210,8 @@ function takeText(m, who) {
   chatAdd({ type: 'text', who, s });
   buzz(20);
   stageShow('chat', true);
-  if (stg.tab !== 'chat' && stg.tab !== 'clips') toast('\u{1F4AC} ' + who + ': ' + clipText(s, 40), 3500);
+  if (stg.tab !== 'clips' || !['stream', 'text'].includes(pulseView)) toast('\u{1F4AC} ' + who + ': ' + clipText(s, 40), 3500);
 }
-
-/* Sending: in pieces over the call (phone to phone, Wi-Fi or not), waiting
-   whenever a link has half a megabyte still to go, so talking keeps up. */
-/* 16 KB a piece (0.98 / 0.45): Safari refuses to send a message of 64 KB
-   or more over a call, and 48 KB of photo is over 64 KB once written as
-   text, so photos from an iPhone never arrived. 16 KB is what every
-   browser takes. */
-const FT_CHUNK = 16 * 1024;
-function onMobileData() {
-  const b = document.querySelector('.brand .g5');
-  if (b && b.dataset.kind) return b.dataset.kind === 'cell';
-  const c = navigator.connection;
-  return !!(c && c.type === 'cellular');
-}
-function openLinks() { return [dc].concat(extras.map(x => x.dc)).filter(c => c && c.readyState === 'open'); }
-async function drainLinks() {
-  for (let n = 0; n < 4000; n++) {
-    if (!openLinks().some(c => c.bufferedAmount > 512 * 1024)) return;
-    await new Promise(r => setTimeout(r, 25));
-  }
-}
-function b64of(buf) {
-  const u = new Uint8Array(buf);
-  let s = '';
-  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-/* An iPhone photo in HEIC: sent as JPEG, which every phone can save and
-   open. Left as it is if this browser cannot read it. */
-async function heicToJpeg(f) {
-  if (!/^image\/hei[cf]/i.test(f.type || '') && !/\.hei[cf]$/i.test(f.name || '')) return f;
-  try {
-    const bmp = await createImageBitmap(f);
-    const c = document.createElement('canvas');
-    c.width = bmp.width; c.height = bmp.height;
-    c.getContext('2d').drawImage(bmp, 0, 0);
-    const out = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
-    if (!out) return f;
-    return new File([out], String(f.name || 'photo').replace(/\.hei[cf]$/i, '') + '.jpg', { type: 'image/jpeg' });
-  } catch (e) { return f; }
-}
-function mediaKind(mime) { return /^image\//.test(mime) ? 'photo' : /^video\//.test(mime) ? 'video' : /^audio\//.test(mime) ? 'voice' : ''; }
-//#wifi
-async function sendMedia(blob, name) {
-//#cell
-async function sendMedia(blob, name, dm) {
-//#both
-  const kind = mediaKind(blob.type || '');
-  if (!kind) { pop('Not sent', 'Only photos, videos and voice notes can be sent.', 'err'); return; }
-  if (!anyLinkOpen()) { toast('Not linked'); return; }
-  if (onMobileData() && blob.size > 1048576) {
-    const ok = await askCard('\u{1F4F6} On mobile data', 'This ' + kind + ' is ' + fmtSize(blob.size) + '. It uses that much of your data, and of everyone who gets it. On Wi-Fi it is free.', 'Send anyway', 'Not now');
-    if (!ok) return;
-  }
-  const id = Math.random().toString(36).slice(2, 10);
-  const item = { type: 'media', me: true, who: 'You', kind, name, size: blob.size, got: 0, state: 'sending', url: URL.createObjectURL(blob), mime: blob.type };
-  chatAdd(item);
-  stg.pinnedAt = Date.now();
-  if (!sosSend) stageShow('chat');
-//#cell
-  /* In a friend call it is also in their thread. */
-  const fhm = house && houseLoad();
-  if (!dm && fhm && fhm.kind === 'friend') dm = dmMediaOut(fhm.key, blob, name, kind);
-//#both
-  sendAll({ t: 'fstart', id, name: String(name || kind).slice(0, 80), mime: blob.type, size: blob.size, sos: sosSend || undefined });
-  for (let off = 0, i = 0; off < blob.size; off += FT_CHUNK, i++) {
-    if (!anyLinkOpen()) { item.state = 'failed'; renderChat(); return; }
-    await drainLinks();
-    if (!sendAll({ t: 'fchunk', id, i, d: b64of(await blob.slice(off, off + FT_CHUNK).arrayBuffer()) })) {
-      soundLog('a ' + kind + ' could not be sent');
-      item.state = 'failed'; renderChat(); return;
-    }
-    item.got = Math.min(blob.size, off + FT_CHUNK);
-    renderChatSoon();
-  }
-  sendAll({ t: 'fend', id });
-  item.state = 'sent';
-//#cell
-  if (dm) dmMark(dm.key, [dm.id], 'd');
-//#both
-  renderChat();
-}
-/* Keeps something on this phone: the app puts it in the Girgir folder
-   (Music for sound, Pictures or Movies); a browser downloads it. */
-async function saveBlob(blob, name) {
-  const S = saverPlugin();
-  if (!S) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    return;
-  }
-  try {
-    const { id } = await S.start({ name, mime: (blob.type || 'audio/webm').split(';')[0] });
-    for (let off = 0; off < blob.size; off += FT_CHUNK) await S.append({ id, b64: b64of(await blob.slice(off, off + FT_CHUNK).arrayBuffer()) });
-    const r = await S.finish({ id });
-    toast('Saved in ' + (r.where || 'the phone') + ' \u203a Girgir', 2500);
-  } catch (e) { toast('Could not save it on this phone', 3000); }
-}
-const FT_KEEP_MAX = 25 * 1048576;
-/* Save a received photo or video from its copy (after the first try failed,
-   or from Retry). */
-async function mediaSaveAgain(item) {
-  const S = saverPlugin();
-  if (!S || !item.blob) { item.state = 'ready'; renderChat(); return; }
-  item.state = 'saving';
-  renderChat();
-  try {
-    const { id } = await S.start({ name: item.name, mime: item.mime });
-    for (let off = 0; off < item.blob.size; off += FT_CHUNK) await S.append({ id, b64: b64of(await item.blob.slice(off, off + FT_CHUNK).arrayBuffer()) });
-    const r = await S.finish({ id });
-//#wifi
-    item.state = 'saved'; item.uri = r.uri; item.where = r.where;
-//#cell
-    item.state = 'saved'; item.uri = r.uri; item.where = r.where; dmMediaSaved(item);
-//#both
-  } catch (e) {
-    item.err = String((e && e.message) || e || '');
-    item.state = 'notsaved';
-  }
-  renderChat();
-}
-function saverPlugin() {
-  const c = window.Capacitor;
-  return c && c.isNativePlatform && c.isNativePlatform() && c.Plugins && c.Plugins.Saver;
-}
-/* Receiving: saved straight to the phone as it arrives (the app: Pictures,
-   Movies or Music / Girgir; a browser: a download), never shown here. */
-function takeFile(m, who) {
-  const S = saverPlugin();
-  if (m.t === 'fstart') {
-    const mime = String(m.mime || ''), kind = mediaKind(mime);
-    if (!kind || !m.id || stg.incoming[m.id]) return;
-    const item = { type: 'media', who, kind, name: cleanText(m.name).replace(/[\\/]/g, '_').slice(0, 80) || kind, size: Number(m.size) || 0, got: 0, state: 'receiving', mime, sos: String(m.sos || '').slice(0, 16) };
-    const inc = { item, parts: [], chain: Promise.resolve(), nid: null, failed: false };
-    stg.incoming[m.id] = inc;
-    /* Photos and videos save straight to the phone; a voice note stays in
-       Girgir (▶ in Chat) unless they tap Save: quieter for the phone. */
-    if (S && kind !== 'voice') inc.chain = S.start({ name: item.name, mime }).then(r => { inc.nid = r.id; }).catch(() => { inc.failed = true; });
-    chatAdd(item);
-    stageShow('chat', true);
-    toast(MEDIA_ICON[kind] + ' ' + who + ' is sending a ' + (kind === 'voice' ? 'voice note' : kind), 2500);
-  } else if (m.t === 'fchunk') {
-    const inc = stg.incoming[m.id];
-    if (!inc || inc.failed) return;
-    const d = String(m.d || '');
-    inc.item.got += Math.floor(d.length * 3 / 4);
-    if (S && inc.item.kind !== 'voice') inc.chain = inc.chain.then(() => inc.failed ? null : S.append({ id: inc.nid, b64: d })).catch(e => { inc.failed = true; inc.err = String((e && e.message) || e); });
-    /* A copy is kept as it arrives (up to 25 MB, 0.98 / 0.45): a photo that
-       came through is never lost because saving it on the phone failed. */
-    if (!S || inc.item.kind === 'voice' || inc.item.size <= FT_KEEP_MAX) inc.parts.push(d);
-    renderChatSoon();
-  } else if (m.t === 'fend') {
-    const inc = stg.incoming[m.id];
-    if (!inc) return;
-    delete stg.incoming[m.id];
-    const item = inc.item;
-    /* Pieces missing (the sender's browser refused them): say so, rather
-       than save half a photo. */
-    if (item.size && item.got < item.size) {
-      item.state = 'failed';
-      if (S && inc.nid) S.cancel({ id: inc.nid }).catch(() => {});
-      soundLog('a ' + item.kind + ' arrived incomplete (' + item.got + ' of ' + item.size + ')');
-      renderChat();
-      return;
-    }
-    if (inc.parts.length) {
-      const blob = new Blob(inc.parts.map(b => Uint8Array.from(atob(b), c => c.charCodeAt(0))), { type: item.mime });
-      item.blob = blob;
-      item.url = URL.createObjectURL(blob);
-      if (item.sos && item.kind === 'photo') sosPhotoIn(item);
-    }
-//#cell
-    { const fhi = house && houseLoad(); if (fhi && fhi.kind === 'friend') item.dmId = dmMediaIn(fhi.key, item); }
-//#both
-    if (S && item.kind !== 'voice') {
-      inc.chain.then(() => { if (inc.failed) throw new Error(inc.err || 'failed'); return S.finish({ id: inc.nid }); })
-//#wifi
-        .then(r => { item.state = 'saved'; item.uri = r.uri; item.where = r.where; buzz(30); renderChat(); })
-//#cell
-        .then(r => { item.state = 'saved'; item.uri = r.uri; item.where = r.where; dmMediaSaved(item); buzz(30); renderChat(); })
-//#both
-        .catch(e => {
-          if (inc.nid) S.cancel({ id: inc.nid }).catch(() => {});
-          item.err = String((e && e.message) || e || '');
-          soundLog('saving a ' + item.kind + ' failed (' + item.err + ')');
-          /* Try once more in one go from the copy; only then say so. */
-          if (item.blob) mediaSaveAgain(item);
-          else { item.state = 'failed'; renderChat(); }
-        });
-    } else {
-      item.state = 'ready';
-      if (item.kind !== 'voice' && item.url) {
-        const a = document.createElement('a');
-        a.href = item.url;
-        a.download = item.name;
-        document.body.append(a);
-        a.click();
-        a.remove();
-        item.state = 'saved';
-        item.where = 'Downloads';
-      }
-      buzz(30);
-      renderChat();
-    }
-  }
-}
-if ($('sharePhoto')) $('sharePhoto').onclick = () => { const p = $('mediaPick'); p.accept = 'image/*'; p.click(); };
-if ($('shareVideo')) $('shareVideo').onclick = () => { const p = $('mediaPick'); p.accept = 'video/*'; p.click(); };
-if ($('mediaPick')) $('mediaPick').onchange = async () => {
-  const files = [...$('mediaPick').files];
-  $('mediaPick').value = '';
-  openShare(false);
-  for (const f of files) {
-    const j = await heicToJpeg(f);
-    await sendMedia(j, j.name || f.name);
-  }
-};
-if ($('shareVoice')) $('shareVoice').onclick = () => { openShare(false); recToggle(); };
 
 /* A small question card: two buttons, or a box to type in. */
 function askCard(title, text, yes, no, input) {

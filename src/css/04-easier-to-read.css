@@ -198,6 +198,7 @@
   top: calc(env(safe-area-inset-top, 0px) + 14px); bottom: auto;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
 }
+.toast.taps { cursor: pointer; border-color: var(--mint); min-height: 48px; font-weight: 700; }
 
 /*#wifi*/
 /* The highlighted card. */

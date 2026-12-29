@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Girgir</string>
+        <string>GirGir</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -67,11 +67,11 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Girgir uses the microphone for your voice in a call.</string>
+	<string>GirGir uses the microphone for your voice in a call.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Girgir uses the camera only to scan a pairing QR code.</string>
+	<string>GirGir uses the camera to scan an invite and to take a photo or video you send in a call.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Girgir talks straight to the other phone on the same Wi-Fi or hotspot, with no internet needed.</string>
+	<string>GirGir talks straight to the other phone on the same Wi-Fi or hotspot, with no internet needed.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>GirGir uses your location only when you choose to share it with the people in your call.</string>
 	<key>CFBundleURLTypes</key>
@@ -88,6 +88,7 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
+		<string>voip</string>
 	</array>
 </dict>
 </plist>

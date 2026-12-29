@@ -97,9 +97,11 @@ input.fz-range::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%
   position: absolute; left: 0; right: 0; bottom: 0; top: 46%; z-index: 5; display: grid; place-items: center; pointer-events: none;
   font: 700 104px/1 var(--mono); color: #ff8ea1; text-shadow: 0 0 30px rgba(255, 95, 122, .6); background: rgba(10, 14, 16, .45); border-radius: 20px;
 }
-#viewLive.clean .st-pane[data-pane="music"][data-mtab="fun"] .mus-fun { display: grid; }
-.mus-fun { flex: 1 1 0; min-height: 0; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 6px; }
-.fun-t { grid-column: span 3; }
+#viewLive.clean .st-pane[data-pane="music"][data-mtab="fun"] .mus-fun { display: flex; }
+/* Five to a row, however many there are; the last row fills up, all fit. */
+.mus-fun { flex: 1 1 0; min-height: 0; flex-flow: row wrap; gap: 6px; }
+.fun-t { flex: 1 0 calc(20% - 6px); min-height: 0; }
+@media (max-height: 480px) { .fun-t { flex-basis: calc(12.5% - 6px); } }
 .fun-t, .mine-pad {
   border-radius: 14px; border: 1.5px solid; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   padding: 4px 2px; cursor: pointer; touch-action: none; min-width: 0; min-height: 0; overflow: hidden; -webkit-tap-highlight-color: transparent;
@@ -108,9 +110,6 @@ input.fz-range::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%
 .fun-t i, .mine-pad i { font-style: normal; font-size: var(--fs-24); line-height: 1; }
 .fun-t b { font: 700 var(--fs-10)/1.15 var(--mono); letter-spacing: .03em; text-align: center; }
 /* Four in a row; whatever is left over shares the last row. */
-.fun-t:nth-child(4n+1):nth-last-child(3), .fun-t:nth-child(4n+1):nth-last-child(3) ~ .fun-t { grid-column: span 4; }
-.fun-t:nth-child(4n+1):nth-last-child(2), .fun-t:nth-child(4n+1):nth-last-child(2) ~ .fun-t { grid-column: span 6; }
-.fun-t:last-child:nth-child(4n+1) { grid-column: 1 / -1; flex-direction: row; gap: 10px; }
 .fun-t.hit, .mine-pad.hit { animation: musPop .45s ease-out; }
 #viewLive.clean .st-pane[data-pane="music"][data-mtab="mine"] .mus-mine { display: flex; }
 .mus-mine { flex: 1 1 0; min-height: 0; flex-direction: column; gap: 8px; }
@@ -136,6 +135,12 @@ input.fz-range::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%
 }
 .pad-big.rec { background: #2a1222; border-color: #6b2440; color: #ffb0bf; }
 .pad-big.rec.on { background: var(--rose); border-color: var(--rose); color: #2a0a12; }
+/* The voices for a pad, all nine in sight: one row, two on narrow phones. */
+.pad-voices { flex: none; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+.pad-voices button { height: 44px; padding: 0; border-radius: 12px; border: 1.5px solid transparent; background: var(--panel-2); font-size: var(--fs-22); line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+@media (max-width: 380px) { .pad-voices { grid-template-columns: repeat(5, minmax(0, 1fr)); } .pad-voices button { height: 40px; } }
+.pad-voices button.on { border-color: var(--mint); background: rgba(61, 220, 196, .16); }
+.sheet-card.sharing > .pad-voices { display: none; }
 .pad-lvl { position: absolute; left: 0; bottom: 0; height: 5px; width: 0; background: var(--white); opacity: .75; }
 .pad-big input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .pad-row { display: flex; gap: 8px; }
@@ -144,6 +149,7 @@ input.fz-range::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%
 .pad-say { margin: 0; font: var(--fs-14)/1.35 var(--sans); color: #c3d0d4; text-align: center; }
 .pad-say:empty { display: none; }
 .icon-list.pad-tips { margin: 0; gap: 6px; }
+.pad-row:not([hidden]) ~ .pad-tips { display: none; }
 .icon-list.pad-tips li { font-size: var(--fs-14); line-height: 1.3; gap: 10px; align-items: center; }
 .icon-list.pad-tips .ic { width: 22px; font-size: var(--fs-17); }
 /* Shorter phones: the loop card and the tiles shrink, the old notes bar goes. */
@@ -632,6 +638,7 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
   border: 1px solid rgba(79, 182, 163, 0.45); touch-action: none; user-select: none;
 }
 .dm-slide[hidden] { display: none; }
+.dm-sheet.short .dm-slide, .dm-sheet.short .dm-incall { display: none; }
 .dm-track-txt {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px 0 56px; pointer-events: none;
   font: 700 var(--fs-15) var(--sans); color: var(--rx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -766,13 +773,36 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 .pp.me .pp-kept { right: auto; left: -10px; }
 
 /* Reactions: hold a circle or the group's name. */
-/* Six for one person: two even rows. */
-.hold-pick[data-title]:has(.hp-it[data-id="ping"]) { grid-template-columns: repeat(3, 62px); }
+/* On an avatar: your six, and two more. */
+.hold-pick[data-title]:has(.hp-it[data-id="card"]) { grid-template-columns: repeat(4, 64px); }
+.hold-pick:has(.hp-it[data-id="card"]) .hp-it { padding: 8px 0 7px; font: 650 var(--fs-11)/1.1 var(--sans); }
+.hold-pick:has(.hp-it[data-id="card"]) .hp-it i { font-size: var(--fs-30); }
+/* Which six. */
+.av-edit {
+  position: fixed; z-index: 60; left: 50%; top: max(12px, env(safe-area-inset-top)); translate: -50% 0; margin-top: clamp(0px, 14vh, 130px); width: min(372px, calc(100vw - 20px)); max-height: calc(86vh - 24px); box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 22px; background: var(--panel-2); box-shadow: 0 18px 50px #000000b0;
+}
+.ae-head { display: flex; align-items: center; justify-content: space-between; padding-left: 4px; font: 700 var(--fs-16)/1 var(--sans); color: var(--fg); }
+.ae-done { height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--mint); color: var(--deep); font: 700 var(--fs-14)/1 var(--sans); }
+.ae-slots, .ae-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.ae-slots { flex: none; padding: 5px; border-radius: 14px; background: var(--bg); }
+.ae-grid { flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.ae-t { position: relative; height: 48px; padding: 0; border: 0; border-radius: 10px; background: #ffffff0d; font: 27px/1 var(--sans); color: var(--fg); }
+.ae-t.snd::after { content: ''; position: absolute; right: 5px; bottom: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--sun); }
+.ae-slots .ae-t[aria-checked="true"] { background: #4fd6c038; box-shadow: inset 0 0 0 2.5px var(--mint); }
+.ae-grid .ae-t.in { opacity: .32; }
+.ae-t:active { transform: scale(.92); }
+.ae-t:focus-visible, .ae-done:focus-visible { outline: 3px solid var(--white); outline-offset: -3px; }
+@media (max-height: 480px) { .av-edit { margin-top: 0; max-height: calc(100vh - 24px); width: min(560px, calc(100vw - 20px)); } .ae-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); } .ae-t { height: 40px; font-size: 24px; } }
+/* What flies from one avatar to another. */
+.av-fly { position: fixed; z-index: 61; inset: 0; overflow: hidden; pointer-events: none; contain: strict; }
+.av-fly > * { position: absolute; left: 0; top: 0; font: 400 40px/1 var(--sans); }
+.av-fly > i { width: 64px; height: 64px; border-radius: 50%; border: 4px solid var(--kc); box-sizing: border-box; opacity: 0; }
 .hold-pick[data-title]::before {
   content: attr(data-title); grid-column: 1 / -1; text-align: center; padding: 0 0 4px;
   font: 700 var(--fs-10)/1 var(--mono); letter-spacing: .1em; color: var(--muted);
 }
-#groupRow .pp:not(.me):not(.pp-more), #chanTab { touch-action: none; -webkit-touch-callout: none; }
+#groupRow .pp:not(.pp-more), .ph-face, #chanTab { touch-action: none; -webkit-touch-callout: none; }
 /* What someone sends everyone: out of their avatar, over the band, never outside it. */
 .band-fx { position: absolute; inset: 0; z-index: 6; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .bf { position: absolute; width: 0; height: 0; display: grid; place-items: center; }

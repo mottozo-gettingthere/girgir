@@ -8,6 +8,7 @@ const stg = { tab: '', pinnedAt: 0, frames: [], notes: [], musicRaf: 0, shared: 
 function stageEl(q) { return document.querySelector(q); }
 function stageShow(tab, auto) {
   if (!$('stage')) return;
+  if (tab === 'chat') tab = 'clips';
   /* Pulse is one screen: all that is said, written and sent lands in it. A game
      or a song has its own screen, and leaves it. */
   if (channelUp && pulseOn()) {
@@ -16,7 +17,8 @@ function stageShow(tab, auto) {
   }
   if (typeof cleanScreen !== 'undefined' && cleanScreen) {
     if (auto && !followOn()) return;
-    if (!cmodeOfTab(tab) || tab === 'morse') return;
+    /* The Morse screen needs its message box, also coming from Music or a game. */
+    if (!cmodeOfTab(tab) || (tab === 'morse' && !ui.views.live.classList.contains('morse-on'))) return;
   }
   if (ui.views.live.classList.contains('morse-on')) tab = 'morse';
   if (auto && stg.tab && stg.tab !== tab && Date.now() - stg.pinnedAt < STAGE_PIN_MS) return;
@@ -24,7 +26,6 @@ function stageShow(tab, auto) {
   if (tab !== 'music') loopTourGone();
   document.querySelectorAll('.st-pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
   if (tab === 'clips') { renderClips(); }
-  if (tab === 'chat') { renderChat(); }
   if (tab === 'games' && typeof gameRender === 'function') gameRender();
   if ($('stageTitle')) $('stageTitle').textContent = 'PULSE' + (saverOn ? ' \u00b7 SAVER' : '');
   if (tab === 'music') stageMusicKick();
@@ -189,14 +190,16 @@ function clipPeaks(clip) {
     renderClips();
   }).catch(() => { clip.peaks = []; });
 }
-/* ---------- Pulse: one stream, and the same as a tape (owner, 28 December) ----------
+/* ---------- Pulse: one stream (owner, 28 and 29 December) ----------
    Stream: what is said, written and sent in this call in one list, the newest by
-   the thumb; a voice grows in it while someone talks. Tape: a line for each
-   person, their voice drawn along it, the silences cut out; a tap plays a piece.
+   the thumb; a voice grows in it while someone talks. The tape is merged into it:
+   a message is in its person's colour and as long as they talked.
    A tap plays a message and opens Reply, Save, Delete under it; holding opens
    them without a sound; sliding it to the right answers it. */
 var PULSE_VIEW_KEY = 'girgir-pulse-view', pulseView = prefGet(PULSE_VIEW_KEY, 'stream');
-if (!['tape', 'eq', 'wave'].includes(pulseView)) pulseView = 'stream';
+if (!['eq', 'wave'].includes(pulseView)) pulseView = 'stream';
+/* Text is a view for now: the next call starts on the stream again. */
+var pulseBack = pulseView;
 var clipOpen = 0, clipSig = '', clipHold = false;
 const WT_IC = {
   play: '<path class="solid" d="M8 5.5v13l11-6.5z"/>', stop: '<rect class="solid" x="7" y="7" width="10" height="10" rx="2"/>',
@@ -256,20 +259,14 @@ function segTick() {
     const w = document.querySelector('#stageClips [data-k="l' + s.t0 + s.key + '"] .st-wave');
     if (w) segWave(w, s);
   });
-  const tp = document.querySelector('#stageClips .tp-scroll'), go = tp && tp.querySelector('.tp-seg.live');
-  if (go) tp.firstChild.style.setProperty('--tw', Math.max(...[...tp.querySelectorAll('.tp-seg')].map(b => b.offsetLeft + b.offsetWidth)) + 16 + 'px');
-  if (tp && tp.dataset.end === '1') tp.scrollLeft = tp.scrollWidth;
 }
 const barH = v => Math.max(8, Math.round(v * 100)) + '%';
 function segWave(w, s) {
-  /* In the stream the last 48 pieces slide by; on the tape it grows. */
-  const list = w.dataset.grow ? s.lv : Array(48).fill(0).concat(s.lv).slice(-48);
+  /* The last 48 pieces slide by. */
+  const list = Array(48).fill(0).concat(s.lv).slice(-48);
   while (w.children.length < list.length) w.append(document.createElement('i'));
   list.forEach((v, i) => { w.children[i].style.height = barH(v); });
 }
-/* The message kept from this go, if there is one. */
-function segClip(s) { return replayLog.find(c => c.key === s.key && c.t0 && Math.abs(c.t0 - s.t0) < 900); }
-
 /* Pings, Morse and played instruments: a small line in the middle. The same
    again within ten seconds only counts up. */
 function pulseEv(k, who, me, id) {
@@ -297,6 +294,8 @@ function clipCard(c, open) {
   const on = replayingClip === c, me = !!c.me, name = me ? 'You' : (c.who || 'Them'), secs = Math.max(1, Math.round(c.ms / 1000));
   const m = wtMk('div', 'wt-msg ' + (me ? 'me' : 'them') + (on ? ' playing' : '') + (open ? ' open' : '') + (replyTo === c ? ' picked' : ''));
   m.dataset.k = 'n' + c.n;
+  m.style.setProperty('--s', Math.min(20, secs));
+  if (!me) m.style.setProperty('--w', whoColor(c.who));
   if (c.gone) {
     m.classList.add('gone');
     const u = wtMk('button', 'wt-undo', 'Undo');
@@ -377,8 +376,9 @@ function clipTouch(m, p, c) {
 }
 function pulseSet(v) {
   if (v === pulseView) return;
+  if (pulseView !== 'text') pulseBack = pulseView;
   pulseView = v;
-  prefSet(PULSE_VIEW_KEY, v);
+  if (v !== 'text') prefSet(PULSE_VIEW_KEY, v);
   clipSig = '';
   buzz(8);
   $('stageClips').dataset.last = '';
@@ -407,6 +407,9 @@ function playNext() {
   playClip('n' + c.n, true);
 }
 function pulseHead() {
+  const text = pulseView === 'text';
+  $('stageClips').hidden = text;
+  $('stageChat').hidden = $('chatHead').hidden = !text;
   document.querySelectorAll('#pulseView button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === pulseView)));
   $('pulseView').dataset.v = pulseView;
   const b = $('btnPlayNew'), n = replayLog.filter(c => c.miss && !c.gone && !c.me).length, say = playQOn ? 'Stop' : n + ' new';
@@ -424,10 +427,11 @@ function renderClips() {
   segRun();
   if (!pulseSeen()) return;
   pulseHead();
+  if (pulseView === 'text') { renderTexts(); return; }
   if (pulseView === 'eq') { renderEq(box); return; }
   if (pulseView === 'wave') { renderWave(box); return; }
   const items = pulseItems(), going = talkSegs.filter(s => !s.t1);
-  const sig = JSON.stringify([pulseView, clipOpen, replayOn(), going.map(s => s.t0 + s.key), talkSegs.length, pulseView === 'tape' ? (circlePeople() || []).map(p => [p.name, !!p.away]) : 0,
+  const sig = JSON.stringify([pulseView, clipOpen, replayOn(), going.map(s => s.t0 + s.key), talkSegs.length,
     items.map(({ c, it, r, e }) => c ? [c.n, c.ms, !!c.gone, !!c.miss, !!c.peaks, replayingClip === c, replyTo === c] : it ? [it.at, it.state, it.size ? Math.round(it.got / it.size * 100) : 0] : r ? 'r' + r.n : [e.n, e.c])]);
   if (sig === clipSig && box.children.length) {
     box.querySelectorAll('.wt-msg time[data-at]').forEach(t => { t.textContent = replayAge(Number(t.dataset.at)); });
@@ -435,7 +439,7 @@ function renderClips() {
   }
   clipSig = sig;
   const had = box.contains(document.activeElement) ? document.activeElement.dataset.f : '';
-  if (pulseView === 'tape') renderTape(box, items); else renderStream(box, items, going);
+  renderStream(box, items, going);
   if (had) { const f = box.querySelector('[data-f="' + had + '"]'); if (f) f.focus({ preventScroll: true }); }
 }
 function renderStream(box, items, going) {
@@ -461,6 +465,7 @@ function renderStream(box, items, going) {
   going.forEach(s => {
     const m = wtMk('div', 'wt-msg live ' + (s.me ? 'me' : 'them')), row = wtMk('div', 'wt-play'), ic = wtMk('span', 'wt-ic'), body = wtMk('span', 'wt-body'), nm = wtMk('b', null, s.who), w = wtMk('span', 'st-wave');
     m.dataset.k = 'l' + s.t0 + s.key;
+    if (!s.me) m.style.setProperty('--w', whoColor(s.who));
     nm.dir = 'auto';
     ic.innerHTML = barSvg('talk');
     segWave(w, s);
@@ -480,8 +485,9 @@ function renderStream(box, items, going) {
 }
 /* Who is here, in the colours of their circles. */
 function pulsePeople() {
-  return (circlePeople() || [{ name: myName, me: true }, { name: peerName }]).map((p, i) => ({ me: !!p.me, away: !!p.away, who: p.me ? 'You' : p.name || peerName || 'Them', c: RING_COLORS[(p.ci != null ? p.ci : i) % RING_COLORS.length] })).filter(p => !p.away);
+  return (circlePeople() || [{ name: myName, me: true }, { name: peerName }]).map((p, i) => ({ me: !!p.me, away: !!p.away, who: p.me ? 'You' : p.name || peerName || 'Them', c: AV_COLORS[avOf(p).c] || RING_COLORS[(p.ci != null ? p.ci : i) % RING_COLORS.length] })).filter(p => !p.away);
 }
+function whoColor(who) { const p = pulsePeople().find(x => !x.me && x.who === who); return p ? p.c : 'var(--mint)'; }
 
 /* ---------- The equalizer and the rhythm lines (owner, 28 December) ----------
    Above, the sound of whoever talks (or of the message that plays) as bars,
@@ -634,107 +640,49 @@ function eqDraw(c, people, hot) {
   });
 }
 
-/* The tape. Places come from who began when, with the silences cut; two who
-   talk at once lie over each other. */
-const TAPE_BAR = 5;
-function renderTape(box, items) {
-  const old = box.querySelector('.tp-scroll'), wasEnd = !old || !box.dataset.last || old.dataset.end === '1', left = old ? old.scrollLeft : 0, topY = old ? old.scrollTop : 0;
-  box.dataset.last = 'tape';
-  box.className = 'st-clips tape';
-  box.innerHTML = '';
-  const lanes = new Map(), lane = (who, me) => {
-    const k = me ? '' : who || 'Them';
-    if (!lanes.has(k)) lanes.set(k, { who: me ? 'You' : k, face: me ? initialOf(myName, 'Y') : initialOf(k, 'T'), c: RING_COLORS[lanes.size % RING_COLORS.length], all: [], end: 0 });
-    return lanes.get(k);
-  };
-  lane('', true);
-  pulsePeople().forEach(p => { lane(p.who, p.me).c = p.c; });
-  const oldest = replayLog.length >= REPLAY_LOG_MAX ? replayLog[replayLog.length - 1].t0 || 0 : 0;
-  const all = [];
-  talkSegs.forEach(s => {
-    const c = s.t1 ? segClip(s) : null;
-    if (c) s.had = true;
-    if ((s.had && (!c || c.gone)) || s.t0 < oldest - 900) return;
-    const bars = c && c.peaks && c.peaks.length ? Math.max(4, Math.min(SEG_BARS, Math.round(c.ms / SEG_MS))) : s.t1 ? Math.max(4, Math.min(SEG_BARS, Math.round((s.t1 - s.t0) / SEG_MS))) : 0;
-    all.push({ t0: s.t0, t1: s.t1 || Date.now(), s, c, bars, w: s.t1 ? Math.max(44, bars * TAPE_BAR + 14) : 44, l: lane(c ? c.who : s.who, s.me) });
-  });
-  items.forEach(({ it, e }) => {
-    if (it) all.push({ t0: it.at, t1: it.at, k: it.type, w: 40, it, l: lane(it.who, it.me) });
-    else if (e && e.at > oldest) all.push({ t0: e.at, t1: e.at, k: e.k, w: 40, e, l: lane(e.who, e.me) });
-  });
-  all.sort((a, b) => a.t0 - b.t0);
-  const times = [];
-  let x = 0, last = null, end = 0;
-  all.forEach(a => {
-    const over = last && a.t0 < last.t1;
-    let at = over ? last.x + (a.t0 - last.t0) / SEG_MS * TAPE_BAR : end + (end ? 8 : 0);
-    if (!last || a.t0 - last.t1 > 60000) { if (last) at = end + 28; times.push([at, chatClock(a.t0)]); }
-    a.x = Math.max(at, a.l.end ? a.l.end + 6 : 0);
-    a.l.end = a.x + a.w;
-    end = Math.max(end, a.l.end);
-    a.l.all.push(a);
-    if (!last || a.t1 >= last.t1) last = a;
-  });
-  const sc = wtMk('div', 'tp-scroll'), inn = wtMk('div', 'tp-in');
-  inn.style.setProperty('--tw', Math.ceil(end + 16) + 'px');
-  lanes.forEach(l => {
-    const row = wtMk('div', 'tp-lane'), who = wtMk('b', 'tp-who', l.face), tr = wtMk('div', 'tp-track');
-    row.style.setProperty('--c', l.c);
-    who.setAttribute('aria-label', l.who);
-    l.all.forEach(a => {
-      const b = wtMk(a.c || a.k ? 'button' : 'span', 'tp-seg' + (a.k ? ' mark' : '') + (!a.s || a.s.t1 ? '' : ' live') + (a.c ? '' : a.s && a.s.t1 ? ' mute' : '') + (a.c && a.c.miss ? ' fresh' : '') + (a.c && a.c.n === clipOpen ? ' open' : '') + (a.c && replayingClip === a.c ? ' playing' : ''));
-      b.style.left = a.x + 'px';
-      if (a.s && a.s.t1 || a.k) b.style.width = a.w + 'px';
-      if (a.k) {
-        b.innerHTML = wtSvg(a.k);
-        b.setAttribute('aria-label', a.e ? evText(a.e) : l.who + ': ' + (a.it.s || a.it.kind || 'a place'));
-        b.onclick = () => { buzz(8); tapePick = a.e ? { e: a.e } : { it: a.it }; clipOpen = 0; renderClips(); };
-      } else {
-        const w = wtMk('span', 'st-wave');
-        b.dataset.k = a.c ? 'n' + a.c.n : 'l' + a.t0 + a.s.key;
-        if (a.bars) {
-          const src = a.c && a.c.peaks && a.c.peaks.length ? a.c.peaks : a.s.lv.length ? a.s.lv : [0.25];
-          for (let i = 0; i < a.bars; i++) { const bar = wtMk('i'); bar.style.height = barH(src[Math.floor(i / a.bars * src.length)]); w.append(bar); }
-        } else { w.dataset.grow = '1'; segWave(w, a.s); }
-        b.append(w);
-        if (a.c) {
-          b.dataset.f = 'p' + a.c.n;
-          b.setAttribute('aria-label', 'Play ' + l.who + ', ' + Math.max(1, Math.round(a.c.ms / 1000)) + ' seconds' + (a.c.miss ? ', new' : ''));
-          b.onclick = () => { tapePick = null; clipOpen = a.c.n; playClip('n' + a.c.n); renderClips(); };
-        }
-      }
-      tr.append(b);
-    });
-    row.append(who, tr);
-    inn.append(row);
-  });
-  const tm = wtMk('div', 'tp-times');
-  times.forEach(([at, t]) => { const s = wtMk('span', null, t); s.style.left = at + 'px'; tm.append(s); });
-  inn.append(tm);
-  sc.append(inn);
-  sc.addEventListener('scroll', () => { sc.dataset.end = sc.scrollWidth - sc.scrollLeft - sc.clientWidth < 40 ? '1' : '0'; }, { passive: true });
-  box.append(sc);
-  /* The piece that was tapped, under the tape. */
-  const c = replayLog.find(v => v.n === clipOpen), t = tapePick;
-  const card = c ? clipCard(c, !c.gone) : t && t.it && stg.chat.includes(t.it) ? chatRow(t.it) : t && t.e ? wtMk('div', 'pl-ev', evText(t.e)) : null;
-  if (card) { const p = wtMk('div', 'tp-pick'); p.append(card); box.append(p); }
-  sc.dataset.end = wasEnd ? '1' : '0';
-  sc.scrollLeft = wasEnd ? sc.scrollWidth : left;
-  sc.scrollTop = topY;
-}
-var tapePick = null;
 document.querySelectorAll('#pulseView button').forEach(b => { b.onclick = () => pulseSet(b.dataset.v); });
+/* A swipe down on Pulse opens the texts, a swipe up there goes back to what was
+   there before (owner, 29 December). On a list only once it can scroll no
+   further that way, so reading back is still just scrolling. */
+(function swipeText() {
+  const box = $('stage');
+  if (!box) return;
+  let s = null;
+  box.addEventListener('touchstart', e => {
+    s = null;
+    if (e.touches.length !== 1 || stg.tab !== 'clips' || !pulseSeen() || e.target.closest('.rx-box, .pl-foot, input')) return;
+    const l = e.target.closest('#stageClips, #stageChat'), t = e.touches[0], runs = l && l.scrollHeight - l.clientHeight > 4;
+    s = { x: t.clientX, y: t.clientY, at: Date.now(), up: !runs || l.scrollHeight - l.clientHeight - l.scrollTop < 3, down: !runs || l.scrollTop < 2, dx: 0, dy: 0 };
+  }, { passive: true });
+  box.addEventListener('touchmove', e => {
+    if (!s) return;
+    if (e.touches.length !== 1 || clipHold) { s = null; return; }
+    s.dx = e.touches[0].clientX - s.x;
+    s.dy = e.touches[0].clientY - s.y;
+  }, { passive: true });
+  box.addEventListener('touchcancel', () => { s = null; });
+  box.addEventListener('touchend', () => {
+    const q = s;
+    s = null;
+    if (!q || Date.now() - q.at > 700 || Math.abs(q.dy) < 60 || Math.abs(q.dx) > Math.abs(q.dy) * 0.6) return;
+    const text = pulseView === 'text';
+    if (q.dy > 0 ? text || !q.down : !text || !q.up) return;
+    clipCard.held = Date.now();
+    pulseSet(text ? pulseBack : 'text');
+    barAnim($(text ? 'stageClips' : 'stageChat'), [{ transform: 'translateY(' + (text ? 26 : -26) + 'px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 240);
+  });
+})();
 if ($('btnPlayNew')) $('btnPlayNew').onclick = playNew;
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { segRun(); pulseWake(); } });
 /* Pulse came into view (the phone screen went, or the app is back). */
 function pulseWake() { if (stg.tab === 'clips' && pulseSeen()) renderClips(); else segRun(); }
-document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) { talkSegs = []; pulseEvs = []; tapePick = null; clipOpen = 0; eqLines.clear(); eqBand = []; segRun(); } });
+document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) { talkSegs = []; pulseEvs = []; clipOpen = 0; eqLines.clear(); eqBand = []; segRun(); } });
 /* Turned round or made smaller: still at the newest, if it was. */
 if (window.ResizeObserver && $('stageClips')) {
   let low = true;
   const box = $('stageClips');
   box.addEventListener('scroll', () => { low = box.scrollHeight - box.scrollTop - box.clientHeight < 60; }, { passive: true });
-  new ResizeObserver(() => { eqKick(); waveKick(); if (low && pulseView === 'stream') box.scrollTop = box.scrollHeight; const t = box.querySelector('.tp-scroll'); if (t && t.dataset.end === '1') t.scrollLeft = t.scrollWidth; }).observe(box);
+  new ResizeObserver(() => { eqKick(); waveKick(); if (low && pulseView === 'stream') box.scrollTop = box.scrollHeight; }).observe(box);
 }
 function replyBind(b, c) {
   let at = 0;

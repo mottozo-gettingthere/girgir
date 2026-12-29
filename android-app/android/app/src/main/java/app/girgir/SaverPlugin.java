@@ -33,10 +33,9 @@ import java.util.UUID;
  * finish); finish puts the whole thing where the phone keeps such things
  * (Pictures/Girgir, Movies/Girgir, Music/Girgir; Android 10+ through
  * MediaStore, so no storage permission), and open shows it in the phone's
- * own app. Nothing is previewed inside Girgir. Files of other kinds are not
- * accepted (the owner's rule, for safety), except GirGir's own backup file
- * (application/x-girgir-backup, made on this phone by Move to a new phone),
- * which goes to Downloads/GirGir under its own name.
+ * own app. Papers (DOCS: PDF, Word, Excel, text and the like, asked for by the
+ * owner on 29 December) and GirGir's own backup file go to Downloads/GirGir under
+ * their own name. Nothing else is accepted: never a program or a web page.
  */
 @CapacitorPlugin(name = "Saver")
 public class SaverPlugin extends Plugin {
@@ -45,26 +44,33 @@ public class SaverPlugin extends Plugin {
     private final Map<String, String> names = new HashMap<>();
     private final Map<String, String> mimes = new HashMap<>();
 
+    private static final java.util.Set<String> DOCS = new java.util.HashSet<>(java.util.Arrays.asList(
+        "application/x-girgir-backup", "text/plain", "text/csv", "text/calendar", "text/x-vcard", "application/pdf", "application/rtf",
+        "application/msword", "application/vnd.ms-excel", "application/vnd.ms-powerpoint", "application/epub+zip", "application/gpx+xml", "application/zip",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/vnd.oasis.opendocument.text",
+        "application/vnd.oasis.opendocument.spreadsheet", "application/vnd.oasis.opendocument.presentation"));
+
     private static String kindOf(String mime) {
         if (mime == null) return null;
         if (mime.startsWith("image/")) return "image";
         if (mime.startsWith("video/")) return "video";
         if (mime.startsWith("audio/")) return "audio";
-        if ("application/x-girgir-backup".equals(mime) || "text/plain".equals(mime)) return "backup";
+        if (DOCS.contains(mime)) return "backup";
         return null;
     }
 
     @PluginMethod
     public void start(PluginCall call) {
         String mime = call.getString("mime", "");
-        if (kindOf(mime) == null) { call.reject("Only photos, videos and voice notes"); return; }
+        if (kindOf(mime) == null) { call.reject("Not a kind that is kept"); return; }
         try {
             String id = UUID.randomUUID().toString();
             File f = File.createTempFile("in", ".part", getContext().getCacheDir());
             parts.put(id, f);
             mimes.put(id, mime);
             String name = call.getString("name", "girgir");
-            names.put(id, name == null ? "girgir" : name.replaceAll("[^A-Za-z0-9._ -]", "_"));
+            names.put(id, name == null ? "girgir" : name.replaceAll("[^\\p{L}\\p{N}._ -]", "_"));
             JSObject r = new JSObject();
             r.put("id", id);
             call.resolve(r);

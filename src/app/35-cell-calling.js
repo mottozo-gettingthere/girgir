@@ -641,7 +641,7 @@ function phonePaint() {
     : xs.slice(0, 6).map(x => ({ n: x.name || 'Friend', i: '', c: personColor(x.member || x.name || 'x'), talk: !!x.live, m: x.member || '' }));
   who.forEach(x => { x.v = avOfMember(x.m); if (x.v && x.v.k === 'photo') x.p = avPic(x.v.h).length; });
   const faces = w.querySelector('.ph-faces'), sig = JSON.stringify(who.map(x => [x.n, x.i, x.c, x.m, x.v, x.p, nameFontsKept()[x.m]]));
-  if (p.sig !== sig) {
+  if (p.sig !== sig && !avHeld) {
     p.sig = sig;
     faces.innerHTML = '';
     faces.dataset.n = String(who.length);
@@ -653,7 +653,9 @@ function phonePaint() {
       if (x.v) avMember(b, x.m, x.v, x.n, true); else b.textContent = x.i || personInitial(x.n);
       f.append(b);
       /* A tap opens their card: mute, vote, friend. */
-      f.onclick = () => { const c = (circlePeople() || []).find(e => !e.me && (x.m ? e.member === x.m : who.length === 1)); if (c) personShow(c.id); };
+      const them = () => (circlePeople() || []).find(e => !e.me && (x.m ? e.member === x.m : who.length === 1));
+      f.onclick = () => { const c = them(); if (c && Date.now() - Number(f.dataset.heldAt || 0) > 700) personShow(c.id); };
+      avBind(f, { name: x.n, get id() { const c = them(); return c ? c.id : ''; } });
       if (who.length > 1) { const s = document.createElement('small'); s.textContent = x.n; f.append(s); }
       faces.append(f);
     });

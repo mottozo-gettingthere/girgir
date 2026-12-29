@@ -14,7 +14,7 @@ var GD_CLASS = { prof: 2, loc: 2, loop: 2, snd: 2, sndwant: 2, sndkept: 2, padgi
   ping: 1, note: 1, noteoff: 1, nbend: 1, react: 1, reactto: 1, fx: 1, padhit: 1, txt: 1, trep: 1, tg: 1, frq: 1, fra: 1, frk: 1, grpgo: 1 };
 /* [a second, at once]: far above what a person does with their hands. */
 var GD_RATE = { ping: [0.7, 5], sos: [4, 30], sosre: [2, 10], note: [25, 50], noteoff: [60, 200], nbend: [30, 60], fx: [4, 10], padhit: [4, 10], react: [3, 8], reactto: [3, 8],
-  txt: [1.5, 10], trep: [2, 8], fstart: [0.3, 20], loc: [0.5, 5], song: [0.3, 4], songstop: [1, 5], loop: [5, 12], sndkept: [1, 5], padgift: [0.5, 20], padgot: [3, 40], sndwant: [3, 20], snd: [60, 420],
+  txt: [1.5, 10], trep: [2, 8], fstart: [1, 40], loc: [0.5, 5], song: [0.3, 4], songstop: [1, 5], loop: [5, 12], sndkept: [1, 5], padgift: [0.5, 20], padgot: [3, 40], sndwant: [3, 20], snd: [60, 420],
   prof: [2, 8], name: [0.5, 4], mic: [8, 24], away: [1, 6], back: [1, 6], avwant: [2, 12], avpic: [0.5, 5], range: [0.2, 3], frq: [0.1, 3], grpgo: [0.05, 2],
   reoffer: [0.5, 6], 'ask-reoffer': [0.5, 6], kv: [0.1, 6], gslow: [0.1, 3], roster: [4, 20] };
 var GD_OTHER = [20, 60];
@@ -28,7 +28,7 @@ var GD_STALE = { note: 400, nbend: 250, react: 1500, reactto: 1500, fx: 900, pad
 /* Everybody together: what one phone can draw and play. */
 var GD_ALL = { sound: [60, 90], show: [14, 24] };
 var GD_KEEP = new Set(['txt', 'trep', 'loc', 'fstart', 'fchunk', 'fend']);
-var gdQ = [[], [], [], []], gdOn = 0, gdWinAt = 0, gdSpent = 0, gdWait = 0, gdHotAt = 0, gdIn1 = 0, gdDrawT = 0;
+var gdQ = [[], [], [], []], gdOn = 0, gdWinAt = 0, gdSpent = 0, gdWait = 0, gdHotAt = 0, gdIn1 = 0, gdDrawT = 0, avHeld = false;
 var gdBuckets = new Map(), gdLate = new Map(), gdPeople = new Map(), gdDropped = 0, gdMutes = {}, gdToldAt = 0;
 
 /* One bucket: true when there is room for one more. */
@@ -140,6 +140,8 @@ function gdDrain() {
 }
 /* While messages run, the circles are redrawn once a frame however many ask for it. */
 function gdDrawLater() {
+  /* A finger is on an avatar: redrawn when it lets go. */
+  if (avHeld) return true;
   if (!gdIn1) return false;
   if (!gdDrawT) {
     gdDrawT = 1;

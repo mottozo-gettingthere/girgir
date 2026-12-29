@@ -177,7 +177,7 @@ function sosAskOpen() {
     pick.onchange = () => { const l = [...pick.files]; pick.value = ''; sosPhotos(l); };
     const tile = (k, ic, t, go) => { const b = sosMk('button', 'sos-pick sos-cause'); b.dataset.a = k; b.append(sosMk('i', '', ic), sosMk('span', '', t)); b.onclick = go; add.append(b); };
     tile('loc', '\u{1F4CD}', 'Location', sosLocate);
-    tile('cam', '\u{1F4F7}', 'Take photo', () => { pick.setAttribute('capture', 'environment'); pick.click(); });
+    tile('cam', '\u{1F4F7}', 'Take photo', () => camOpen('photo', f => sosPhotos([f]), true, () => { pick.setAttribute('capture', 'environment'); pick.click(); }));
     tile('pic', '\u{1F5BC}\uFE0F', 'Add photos', () => { pick.removeAttribute('capture'); pick.click(); });
     tile('ate', '\u{1F37D}\uFE0F', 'Last meal', () => { meal.hidden = !meal.hidden; if (!meal.hidden) meal.scrollIntoView({ block: 'nearest' }); });
     meal.hidden = true;
@@ -295,7 +295,7 @@ function sosCardOpen(key) {
     a.target = '_blank'; a.rel = 'noopener';
     body.append(a);
   }
-  if (s.pics.length) { const g = sosMk('div', 'sos-pics'); s.pics.forEach((u, i) => { const a = sosMk('a'), im = sosMk('img'); im.src = u; im.alt = 'Photo ' + (i + 1) + ' from ' + s.who; a.href = u; a.target = '_blank'; a.append(im); g.append(a); }); body.append(g); }
+  if (s.pics.length) { const g = sosMk('div', 'sos-pics'); s.pics.forEach((u, i) => { const a = sosMk('a'), im = sosMk('img'); im.src = u; im.alt = 'Photo ' + (i + 1) + ' from ' + s.who; a.href = u; a.onclick = e => { e.preventDefault(); mediaView({ kind: 'photo', url: u, who: s.who }); }; a.append(im); g.append(a); }); body.append(g); }
   const rows = [];
   if (s.blood) rows.push(['Blood type', sosBlood(s.blood)]);
   if (s.age != null) rows.push(['Age', String(s.age)]);

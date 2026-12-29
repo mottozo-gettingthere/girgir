@@ -422,24 +422,21 @@
       <div class="stage-tabs">
         <div class="pl-view" id="pulseView" role="radiogroup" aria-label="Show Pulse as">
           <button data-v="stream" role="radio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 12h7M9 18h11"/></svg>Stream</button>
-          <button data-v="tape" role="radio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h6M12 8h9M3 16h3M9 16h8"/></svg>Tape</button>
+          <button data-v="text" role="radio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-4 4v-4H4z"/></svg>Text</button>
           <button data-v="eq" role="radio" aria-label="Equalizer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-6M10 19V5M15 19v-9M20 19v-4"/></svg>EQ</button>
           <button data-v="wave" role="radio" aria-label="Voice picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 19l5-3 4-7 4 7 6 3M5 13l4-3 3-5.5 3 5.5 4 3"/></svg>Wave</button>
         </div>
         <button class="pl-new" id="btnPlayNew" hidden></button>
       </div>
       <div class="st-pane" data-pane="morse"><div class="kx-phrase" id="callPhrase" aria-live="polite" hidden></div></div>
-      <div class="st-pane" data-pane="chat">
-        <div class="chat-head" id="chatHead">
+      <div class="st-pane" data-pane="clips">
+        <div class="st-clips" id="stageClips"></div>
+        <div class="chat-head" id="chatHead" hidden>
           <button type="button" class="chat-find" id="chatFind" aria-label="Search the chat" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></button>
           <input type="search" class="chat-q" id="chatQ" placeholder="Search the chat" aria-label="Search the chat" autocomplete="off" hidden>
           <div class="chat-filter" id="chatFilter" role="group" aria-label="Show" hidden></div>
         </div>
-        <div class="st-chat" id="stageChat"></div>
-        <form class="st-say" id="chatForm" autocomplete="off"><input type="text" id="chatIn" maxlength="500" dir="auto" placeholder="Write to everyone" aria-label="Write a message to everyone"><button type="submit" class="st-send" aria-label="Send">&#10148;</button></form>
-      </div>
-      <div class="st-pane" data-pane="clips">
-        <div class="st-clips" id="stageClips"></div>
+        <div class="st-chat" id="stageChat" hidden></div>
         <div class="pl-foot"><button type="button" class="rx-key" id="btnReact" aria-expanded="false" aria-controls="rxBox"></button><form class="st-say" id="pulseForm" autocomplete="off"><input type="text" id="pulseIn" maxlength="500" dir="auto" placeholder="Write to everyone" aria-label="Write a message to everyone"><button type="submit" class="st-send" aria-label="Send">&#10148;</button></form></div>
       </div>
       <div class="st-pane" data-pane="games"><div class="gm" id="gameBox"></div></div>
@@ -469,8 +466,8 @@
       </div>
       <!-- React: emoji, a sound, or both (30-hold-and-strength.js). -->
       <div class="rx-box" id="rxBox" role="group" aria-label="React" hidden>
-          <div class="rx-tabs" role="radiogroup" aria-label="React with"><button data-v="see" role="radio">Emoji</button><button data-v="hear" role="radio">Sound</button><button data-v="both" role="radio">Both</button></div>
           <div class="rx-body"></div>
+          <div class="rx-tabs" role="radiogroup" aria-label="React with"><button data-v="see" role="radio">Emoji<i></i></button><button data-v="hear" role="radio">Sound<i></i><i></i></button><button data-v="both" role="radio">Both<i></i><i></i><i></i></button></div>
       </div>
     </section>
     <!-- The call bar, on every screen of a call. -->
@@ -483,7 +480,7 @@
         <button class="cb2" id="cdShare" aria-label="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
         <div class="cd-navwrap">
           <span class="cd-peek" aria-hidden="true"><i></i><i></i><i></i></span>
-          <button class="cd-nav" id="cdNav" aria-label="Opens Text, Games, Pulse, Music and Morse" aria-haspopup="listbox" aria-expanded="false"><span class="cd-face"><span class="cd-ic"></span><span class="cd-navlbl">Pulse</span></span></button>
+          <button class="cd-nav" id="cdNav" aria-label="Opens Games, Pulse, Music and Morse" aria-haspopup="listbox" aria-expanded="false"><span class="cd-face"><span class="cd-ic"></span><span class="cd-navlbl">Pulse</span></span></button>
         </div>
         <button class="cb2" id="cdSet" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
         <div class="cd-talkwrap">
@@ -603,13 +600,14 @@
     <div class="chips voice-chips share-chips">
       <button class="chip" id="sharePhoto"><span class="chip-ic">&#128444;&#65039;</span><b>Photo</b></button>
       <button class="chip" id="shareVideo"><span class="chip-ic">&#127916;</span><b>Video</b></button>
+      <button class="chip" id="shareFile"><span class="chip-ic">&#128196;</span><b>File</b></button>
       <button class="chip" id="shareLoc"><span class="chip-ic">&#128205;</span><b>Location</b></button>
       <button class="chip" id="shareVoice"><span class="chip-ic">&#127897;&#65039;</span><b>Voice note</b></button>
       <button class="chip soon" disabled><span class="chip-ic">&#128225;</span><b>Live location</b><small>soon</small></button>
       <button class="chip soon" disabled><span class="chip-ic">&#128100;</span><b>Contact</b><small>soon</small></button>
     </div>
     <input type="file" id="mediaPick" accept="image/*,video/*" multiple hidden>
-    <p class="snd-hint">Goes to everyone in the call. Photos and videos are saved straight to their phone and open in its own apps; a location opens in Maps. On mobile data you are asked first.</p>
+    <p class="snd-hint">Goes to everyone in the call. Photos, videos and sound open right here; a file or a location opens in the phone&rsquo;s own app. On mobile data you are asked first.</p>
   </div>
 </div>
 
@@ -726,11 +724,11 @@
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togReplay" aria-pressed="true">
-        <span class="sw-text"><b>Replay the last message</b><span>The &#8635; on someone&rsquo;s circle plays again what they just said.</span><i>Kept on this phone only, until the next message replaces it.</i></span>
+        <span class="sw-text"><b>Keep voice messages</b><span>What is said with push-to-talk stays in Pulse, to play again.</span><i>On this phone only, until the call ends. Off: nothing is recorded. Hands-free never is.</i></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togFollow" aria-pressed="true">
-        <span class="sw-text"><b>&#129517; Follow what I do</b><span>In a call, the screen moves to what is happening: a message opens Text, a game opens Games. Off: it stays where you put it.</span></span>
+        <span class="sw-text"><b>&#129517; Follow what I do</b><span>In a call, the screen moves to what is happening: a game opens Games, notes open Music. Off: it stays where you put it.</span></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togBarReel" aria-pressed="false">

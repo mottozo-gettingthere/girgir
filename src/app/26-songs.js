@@ -583,9 +583,9 @@ ui.talk.addEventListener('pointerdown', e => {
 });
 
 /* Ping has three strengths: a tap, a half-second hold for the urgent triple,
-   and SOS - which needs either 15 seconds of holding, or a yes after five of them or ten quick
+   and SOS - which needs either 15 seconds of holding (11, then Send or Cancel), or a yes after ten quick
    jabs, so it cannot be set off by accident. */
-const ALARM_HOLD_MS = 15000, SOS_ASK_MS = 5000;   // owner, 28 December: 15 s, asking from 5
+const ALARM_HOLD_MS = 15000, SOS_ASK_MS = 11000;   // owner, 28 and 29 December: 15 s; let go from 11 on, it asks
 const ALARM_TAPS = 10;
 const ALARM_TAP_WINDOW = 5000;
 
@@ -647,10 +647,10 @@ ui.ping.addEventListener('pointerdown', e => {
     clearTimeout(holdTimer);
     clearTimeout(alarmTimer);
     ui.ping.classList.remove('arming');
-    if (!ui.ping.classList.contains('sos')) pingTipOff(urgentArmed ? 500 : 0);
     const held = pingDownAt ? Date.now() - pingDownAt : 0;
     pingDownAt = 0;
-    if (held >= SOS_ASK_MS && held < ALARM_HOLD_MS) pingAskSos(ui.ping, sendPing);
+    if (pingLet(ui.ping, sendPing, held)) { urgentArmed = false; return; }
+    if (!sosAskT && !ui.ping.classList.contains('sos')) pingTipOff(urgentArmed ? 500 : 0);
     if (type === 'pointerup' && !urgentArmed) {
       if (countRapidTap()) pingAskSos(ui.ping, sendPing);
       else sendPing(0);

@@ -122,7 +122,7 @@ Rules between them:
 
 ## Start here
 
-- **Version in this checkout: 1.21 / 0.68** (No internet / Internet). One
+- **Version in this checkout: 1.22 / 0.69** (No internet / Internet). One
   version for everyone: no betas; the website and every phone get the same.
 - **One source for both pages: `src/`.** Never edit `app.js`, `styles.css`,
   `index.html` or their `cell/` twins: change `src/`, then `npm run build`,
@@ -243,9 +243,8 @@ in a note was true on its date; the current release has everything in `main`.
   `32`-`40` in `src/app` belong to one page. Everything is still one closure a
   page, joined in the order of the file names. Notes that name `app.js` or
   `cell/app.js` mean the code now in `src/app` (`grep -rn "name" src/`).
-- **Storage:** a new `localStorage` key used by both modes or by
-  `native.js` goes in `SHARED_KEEP_KEYS` (`src/app/01-start.js`), or the Wi-Fi page
-  wipes it.
+- **Storage:** nothing is wiped at start any more (29 December); a key or database
+  that is dropped for good goes in `OLD_KEYS` (`src/app/01-start.js`). Never clear by "not on a list".
 - **Width:** anything in the header that cannot shrink sets the page's
   width (0.91 fix). Measure `document.documentElement.scrollWidth` against
   `innerWidth` at 360 and 412 px after any header or layout change.

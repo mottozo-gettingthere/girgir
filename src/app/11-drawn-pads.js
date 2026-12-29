@@ -334,6 +334,7 @@ function updateTalk() {
   if (typeof paintClean === 'function') paintClean();
   ui.talk.classList.toggle('live', live);
   ui.talk.classList.toggle('muted', mode === 'open' && openMuted);
+  if (window.girgirMuted) window.girgirMuted(mode === 'open' && openMuted);
   ui.liveBanner.hidden = !live;
   ui.brandDot.classList.toggle('tx', live);
   if (mode === 'open') ui.talkLabel.textContent = openMuted ? 'MUTED · TAP TO TALK' : 'HANDS-FREE · TAP TO MUTE';

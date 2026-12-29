@@ -2,6 +2,7 @@
   "appId": "app.girgir",
   "appName": "Girgir",
   "webDir": "www",
+  "backgroundColor": "#0a0e10",
   "android": {
     "allowMixedContent": false,
     "captureInput": false,

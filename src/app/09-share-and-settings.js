@@ -13,6 +13,7 @@ var PICK_SHARE = [
   { id: 'invite', n: 'Invite', ic: '\u{1F517}', c: '#3ddcc4', act: () => { const b = $('shareInvite'); if (b) b.click(); } },
   { id: 'photo', n: 'Photo', ic: '\u{1F5BC}\u{FE0F}', c: '#5ab8ff' },
   { id: 'video', n: 'Video', ic: '\u{1F3AC}', c: '#b68cff' },
+  { id: 'file', n: 'File', ic: '\u{1F4C4}', c: '#ffb454', act: () => mediaPickOpen(FILE_ACCEPT) },
   { id: 'place', n: 'Location', ic: '\u{1F4CD}', c: '#ff5fa2' },
   { id: 'note', n: 'Voice note', ic: '\u{1F399}\u{FE0F}', c: '#ff8a4c', act: () => { const b = $('shareVoice'); if (b) b.click(); } }
 ];
@@ -191,13 +192,10 @@ function pickBody(id, again) {
     if (note) { const n = document.createElement('div'); n.className = 'fz-hint'; n.textContent = note; box.append(n); }
   };
   const pick = (accept, cam) => {
-    const p = $('mediaPick');
-    if (!p) return;
     close();
-    p.accept = accept;
-    if (cam) p.setAttribute('capture', 'environment'); else p.removeAttribute('capture');
-    p.click();
-    setTimeout(() => p.removeAttribute('capture'), 1000);
+    /* GirGir's own camera: the phone's camera app would mean leaving. */
+    if (cam) camOpen(accept === 'video/*' ? 'video' : 'photo', f => sendMedia(f, f.name), false, () => mediaPickOpen(accept, true));
+    else mediaPickOpen(accept);
   };
   const soundCard = () => { close(); const b = $('btnSound'); if (b) b.click(); };
   if (id === 'out') {
@@ -361,7 +359,7 @@ function pickBind(btn, which) {
   btn.setAttribute('aria-haspopup', 'dialog');
   btn.addEventListener('contextmenu', e => e.preventDefault());
   btn.addEventListener('pointerdown', e => {
-    if (id !== null || e.button > 0) return;
+    if (id !== null || e.button > 0 || (which === 'share' && shareReacts())) return;
     e.preventDefault();
     if (pickIs(which)) { arcClose(); return; }
     try { btn.setPointerCapture(e.pointerId); } catch (err) {}
@@ -382,7 +380,7 @@ function pickBind(btn, which) {
   btn.addEventListener('pointercancel', e => { if (e.pointerId === id) { id = null; aim(null); } });
   /* A keyboard or a screen reader. */
   btn.addEventListener('click', e => {
-    if (e.detail !== 0) return;
+    if (e.detail !== 0 || (which === 'share' && shareReacts())) return;
     if (pickIs(which)) { arcClose(); return; }
     const w = pickOpen(which), t = w && w.querySelector('.pk-tile');
     if (t) t.focus();

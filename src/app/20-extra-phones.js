@@ -247,7 +247,8 @@ function extraMsg(x, m) {
     else if (m.t === 'loc') takeShared(m, who);
     else if (m.t === 'trep') replyIn('x' + x.id, m);
     else if (m.t === 'txt') takeText(m, who);
-    else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, who);
+    else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, who, m.from ? null : o => sendTo(x, o));
+    else if (m.t === 'fgo' || m.t === 'fgot') mediaAck(m);
     else if (m.t === 'prof') takeProfile(m, 'x' + x.id);
     else if (m.t === 'avwant' || m.t === 'avpic') avMsg(m);
 //#cell

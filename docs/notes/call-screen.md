@@ -890,6 +890,13 @@ Call, Text, Games, Music, Morse, effects, and with a keyboard open.
   Safari stops counting the strip with its tick (visualViewport 384 -> 484),
   so the least height seen counts (`kbLeast`). Seen in the simulator (iOS 27,
   Safari tab); not on a phone, nor from the Home Screen icon.
+- **Typing on an iPhone hid the box under the keyboard and the page jumped at every
+  letter (owner's recording, 29 December; 1.21).** `22-pulse-screen.css` set the
+  screen's `padding-bottom` with `!important`, which beat the `--kb` room. Every
+  rule that sets the bottom padding of `#viewLive` must add `var(--kb, 0px)`. Android
+  does not show it: there the keyboard shortens the page. Also `kbCover`: a phone that
+  does not count its keyboard (WebKit 218983) is measured by how far it slid the
+  page; the same in a thread (`fit` in 37-cell-texts, with `.short` on a phone on its side).
 
 ## The simple call by the thumb, Walkie, and the phone key (owner, 28 December)
 
@@ -1111,3 +1118,28 @@ keys on Pulse), this section wins.
   page's ground and the browser bar turn red too (`sosRed`). The owner saw a dark strip at the top on their
   iPad; it did not show in the iPad simulator (app and Safari, keyboard up and after), so the
   cause is unproven: check on the real iPad.
+
+## SOS that asks, Pulse with Text in it, faces you hold (owner, 29 December, after 1.21; released in 1.22 / 0.69)
+
+Where older lines disagree (Tape, the Text mode, SOS sending on its own at 15 s, `q: 1` windows
+staying open), this section wins.
+- **SOS** (`12-messages.js`, `23-sos.css`): full screen on every screen, no closing frames. Held
+  11 s it no longer needs the finger: it asks, Cancel or Send now, and sends by itself after 30 s.
+  Let go before 11 s: it stops. The iPad's red now reaches the top edge (seen in the simulator).
+- **Pulse** = Stream | Text | EQ | Wave. Stream and Tape are one. Talk is kept to hear again
+  only in PTT and only with the switch on (on by default); hands-free is never recorded.
+- **Text is a view of Pulse, no longer a mode** (`setCleanMode('chat')` goes there): the middle key
+  has Games, Pulse, Music, Morse. Swiping down opens Text, up goes back (`swipeText`); on a list
+  only when it cannot scroll further that way. A text that arrives in a game or in Music shows a
+  note and does not pull you away.
+- **Send** (`.st-send`, `.dm-send`) keeps the keyboard up (`mousedown` prevented) and nothing may lie
+  over it: small timed cards in a call or a thread come at the TOP (`11-short-cards.css`).
+- **React key** (`rxBind`): one press = the last emoji, two = the last sound, three = both. Held =
+  the window, and the same finger slides to a kind and a tile and lets go. In Games the Share key becomes React.
+- **Holding a face** (`28c-avatar-hold.js`): your own = quick reactions to everyone, with an edit
+  panel; someone else's = to that person only: it flies over, and for a hug or kiss the faces lean in.
+  Faces are not redrawn while one is held (`avHeld`). A tap still opens the card.
+- **Photos and videos stay in GirGir** (`24b-photos.js`, `28-photos.css`): its own viewer and its own
+  camera (photo, video up to 60 s). Leaving the page is what dropped calls. The phone's camera app is only
+  the fallback. Picking from the gallery is still the phone's picker. On iPhone and iPad a received
+  photo waits for Open or Save (saving by itself opened over the call).

@@ -147,7 +147,6 @@ body.saver #viewLive .band-bg i, body.saver #viewLive .band-bg b { animation: no
 .chat-q[hidden] { display: none; }
 @keyframes cqOpen { from { opacity: 0; transform: scaleX(0.4); transform-origin: left center; } }
 .chat-head.searching .chat-filter { display: none !important; }
-#viewLive.clean .chat-head { padding: 2px 0 6px; }
 /* Typing on the calm screen: the bar stays as it is, its info lines go. */
 
 

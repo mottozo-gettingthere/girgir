@@ -1,15 +1,14 @@
 /* ----- The call screen's modes -----
    Pulse is the call's own screen (owner, 28 December: "merge call mode inside
-   pulse mode"): what is said and sent, as a stream, a tape, an equalizer or
-   the voice picture that Call used to be. Text, Games and Music show one pane
-   each in their own colour; Morse opens the Morse screen, keyed on its own
+   pulse mode"): what is said and sent, as a stream, an equalizer or
+   the voice picture that Call used to be. Text is one of Pulse's own views
+   (owner, 29 December). Games and Music show one pane each in their own colour; Morse opens the Morse screen, keyed on its own
    key. The middle button has them all (arcOpen); on it a swipe left or right
    is the next one, down is back to Pulse. "Follow what I do" (Settings, on by
    default) lets messages, games and notes move the screen by themselves. */
 var CMODES = [
   /* The interpreter is out until it comes back through Jisr (owner, 27 December). Its pane stays hidden:
      { id: 'interp', tab: 'interp', c: '#9be15d', label: 'INTERP', name: 'Interpreter', rank: 3 } */
-  { id: 'chat', tab: 'chat', c: '#6aa8ff', label: 'TEXT', name: 'Text', rank: 2 },
   { id: 'pulse', tab: '', c: '#9be15d', label: 'PULSE', name: 'Pulse', rank: 0 },
   { id: 'games', tab: 'games', c: '#ff5fa2', label: 'GAMES', name: 'Games', rank: 1 },
   { id: 'music', tab: 'music', c: '#b68cff', label: 'MUSIC', name: 'Music', rank: 2 },
@@ -28,6 +27,7 @@ function pulseSeen() {
   return pulseOn();
 }
 function paintMode() {
+  sharePaint();
   const pulse = pulseOn();
   const m = CMODES.find(x => x.id === (pulse ? 'pulse' : cleanMode)) || CMODES.find(x => x.id === 'pulse');
   const nav = $('cdNav');
@@ -45,12 +45,13 @@ function paintMode() {
     if (ic.dataset.id) barAnim(ic.parentNode, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 240, { easing: 'cubic-bezier(.3, 1.45, .5, 1)' });
     ic.dataset.id = m.id;
   }
-  nav.setAttribute('aria-label', 'Screen: ' + m.name + '. Opens Text, Games, Pulse, Music and Morse');
+  nav.setAttribute('aria-label', 'Screen: ' + m.name + '. Opens Games, Pulse, Music and Morse');
   ui.views.live.dataset.cmode = m.id;
   paintEnd();
   if (cleanScreen) paintClean();
 }
 function setCleanMode(id, why) {
+  if (id === 'chat') { pulseShow(why, 'text'); return; }
   const m = CMODES.find(x => x.id === id);
   if (!m) return;
   if (id === 'pulse') { if (why !== 'auto') pulseShow(why); return; }
@@ -77,12 +78,13 @@ function setCleanMode(id, why) {
 }
 /* Pulse (owner, 28 December: Walkie and all the tools in one): it opens on the
    last messages. */
-function pulseShow(why) {
+function pulseShow(why, view) {
   if (ui.views.live.classList.contains('morse-on')) openCallKeyer(false, true);
   cleanMode = 'pulse';
   setClean(false);
   if (pingKind !== 'ping') setPingKind('ping');
   stg.pinnedAt = Date.now();
+  if (view) pulseSet(view);
   stageShow('clips');
   paintMode();
   buzz(14);
@@ -101,9 +103,8 @@ function arcClose() {
    Two looks, one choice in Settings: a hand of cards (the bar in the mode's
    own colour) or a reel (a dark bar with a thin light line). Hold and slide,
    then let go; or tap, then tap one. Every screen is here, Pulse in the middle. */
-var BAR_CENTRE = ['chat', 'games', 'pulse', 'music', 'morse'];
+var BAR_CENTRE = ['games', 'pulse', 'music', 'morse'];
 var BAR_ICONS = {
-  chat: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
   pulse: '<path d="M3 10v4M7.5 7v10M12 3.5v17M16.5 7v10M21 10v4"/>',
   talk: '<rect x="6.5" y="7.5" width="11" height="14" rx="2.5"/><path d="M9.5 7.5V2.5M10 11.5h4M10 14.5h4"/>',
   games: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 13.5h.01"/>',

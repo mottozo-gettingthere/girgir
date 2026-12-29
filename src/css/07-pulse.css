@@ -67,8 +67,6 @@
 #viewLive.morse-on .stage-title { display: none; }
 
 /* Chat: messages above, a box to write in below. */
-.st-pane[data-pane="chat"] { display: flex; flex-direction: column; gap: 6px; }
-.st-pane[data-pane="chat"][hidden] { display: none; }
 .st-chat { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 2px; }
 .st-msg {
   align-self: flex-start; max-width: 86%; padding: 6px 10px; border-radius: 12px 12px 12px 4px;
@@ -147,7 +145,6 @@
 .ask-title { margin: 0; font: 700 var(--fs-18)/1.3 var(--sans); color: var(--fg); }
 .ask-in { height: 44px; padding: 0 14px; border-radius: 12px; background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); font: var(--fs-16) var(--sans); }
 .share-chips .chip small { font-size: var(--fs-10); }
-.st-pane[data-pane="chat"] { height: 136px; }
 /*#cell*/
 /* ---- Join screen: "Paste link" with its field beside it, nothing else to
    read. Tapping the field brings up the phone's own Paste; a pasted link

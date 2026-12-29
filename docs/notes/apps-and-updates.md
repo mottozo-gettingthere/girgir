@@ -321,3 +321,29 @@ so iPhone checks are done on the Mac (simulator or the iPad).
 - Left out of the kit: its own update check (`autoUpdate` and `native.js` do that) and its
   one-time tips (the owner dislikes instruction text on the call screen).
 - Test: `phones({ news: true })` leaves it on; otherwise the harness marks it as seen.
+
+## What people made survives updates (owner, 29 December; released in 1.22 / 0.69)
+
+- **Nothing is cleared at start any more.** `purgeStoredData` used to delete every key and database that
+  was not on a list (`SHARED_KEEP_KEYS`, `KEEP_KEYS`, both gone), so anything new and forgotten there was
+  lost at the next launch. It now removes only `OLD_KEYS`. Older notes about those lists are out of date.
+- Settings → Clear cache deleted all friends and groups. It now clears only the app's own files.
+- The browser is asked to keep the storage (`storeKeep`).
+- Tested: 1.21's storage opened with this version, both pages: groups, a friend, name, pad and unknown keys kept.
+- Removing the app (not updating it) still deletes everything: Move to a new phone or a backup first.
+
+## A GirGir call as a call of the iPhone or iPad (owner, 29 December; released in 1.22 / 0.69)
+
+"Like Google Meet, Zoom, WhatsApp", no music card. `CallsPlugin.swift` (CallKit) and the iOS block in
+`native.js`; `voip` in Info.plist's background modes.
+- The system's call starts at `girgir:linked` and ends with the channel. The green sign, the
+  lock screen, headset buttons, mute and hold are the system's.
+- **The sound stays the web page's.** Our audio session only ever mixes: one that does not stops the page's
+  microphone. `native.js` checks the sound 2.5, 5 and 8 s in; still broken = the call leaves the system,
+  the sound is repaired and `girgir-syscall` is 'x' (off until switched on in Settings).
+- **Register the provider at launch** (`load`): a call asked for right after the first registration was
+  refused with error 7, "maximum call groups". It also tries once more after 1 s.
+- Seen in the iPad simulator (iPadOS 27): the green sign, kept on the home screen, a tap on it returns, voice
+  both ways, gone after End. **Not seen on a real device yet**: Bluetooth, the lock screen, a real phone call.
+- Ringing with GirGir closed on iPhone still needs the paid Apple account.
+- `backgroundColor` in `capacitor.config.json` ends the white flash at start.
