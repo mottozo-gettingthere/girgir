@@ -1153,7 +1153,8 @@ staying open), this section wins.
 - **The React strip** (`#btnReact`, owner, 29 December: "hanging from the bottom left side of the screen,
   changes if lefty; grows when toggled"; then "way thinner, and doesn't interfere with vertical spacing
   at all"): 11 px wide in the 16 px margin on the screen's edge, over the bar, across from Hold to talk;
-  no page makes room for it. Pressed or open it grows into the 58 x 54 key. Its touch area is the whole margin
+  no page makes room for it. Pressed or open it only gets wider (58 px): strip, tab and the favourites row are
+  all 76 px high and on the same line, so nothing goes down and up (the owner saw it when they were not). Its touch area is the whole margin
   plus the empty ~30 px over the bar (`::before`, `::after`): keep other keys out of both. `rxPlace()` puts it
   and its window (`#rxBox`, fixed, one yellow speech bubble that swells from its tail, the open key is part of it); a phone on its side has it under the bar.
   Colour `--react` (`--rx` is the RECEIVED colour: do not reuse).

@@ -19,22 +19,25 @@
 /* A slim strip on the very edge of the screen, across from Hold to talk (owner, 29 December:
    "way thinner, and doesn't interfere with vertical spacing at all"). It stands in the 16 px
    margin every page has, so nothing makes room for it; pressed or open it grows into the key. */
-.rx-key { position: absolute; z-index: 2; left: calc(-1 * var(--gap, 16px)); bottom: calc(100% + 4px); width: 11px; height: 76px; box-sizing: border-box; padding: 0; border: 0; border-radius: 0 9px 9px 0; background: var(--react); color: var(--bg); display: grid; place-items: center; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; transition: width .22s cubic-bezier(.3, 1.45, .5, 1), height .22s cubic-bezier(.3, 1.45, .5, 1), border-radius .22s; }
+.rx-key { position: absolute; z-index: 2; left: calc(-1 * var(--gap, 16px)); bottom: calc(100% + 4px); width: 11px; height: 76px; box-sizing: border-box; padding: 0; border: 0; border-radius: 0 9px 9px 0; background: var(--react); color: var(--bg); display: grid; place-items: center; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; transition: width .18s cubic-bezier(.2, .8, .3, 1), border-radius .18s; }
 /* What a finger may hit is wider than what is seen: the whole margin, and the empty strip over the bar. */
 .rx-key::before { content: ""; position: absolute; left: 0; bottom: -4px; width: 16px; height: 96px; } .rx-key::after { content: ""; position: absolute; left: 0; bottom: -6px; width: 48px; height: 32px; }
 .rx-key.right { left: auto; right: calc(-1 * var(--gap, 16px)); border-radius: 9px 0 0 9px; } .rx-key.right::before, .rx-key.right::after { left: auto; right: 0; }
 .rx-key.side { bottom: auto; top: calc(100% + 8px); }
-.rx-key svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transform: scale(.3); transition: transform .22s cubic-bezier(.3, 1.45, .5, 1), opacity .12s; }
-.rx-key:active, .rx-key.say, .rx-key[aria-expanded="true"] { width: 58px; height: 54px; border-radius: 0 16px 16px 0; box-shadow: 0 0 0 3px var(--bg); }
-.rx-key[aria-expanded="true"]:not(.side) { background: none; box-shadow: none; }
-.rx-key[aria-expanded="true"]:not(.side) svg { transform: translate(3px, -8px) scale(1.1) rotate(-8deg); } .rx-key.right[aria-expanded="true"]:not(.side) svg { transform: translate(-3px, -8px) scale(1.1) rotate(-8deg); }
-.rx-key.right:active, .rx-key.right.say, .rx-key.right[aria-expanded="true"] { border-radius: 16px 0 0 16px; }
-.rx-key:active svg, .rx-key[aria-expanded="true"] svg { opacity: 1; transform: scale(1.1) rotate(-8deg); }
+.rx-key > * { pointer-events: none; }
+.rx-key svg { position: absolute; left: 16px; top: calc(50% - 11px); width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transform: rotate(-8deg); transition: opacity .03s; }
+.rx-key.right svg { left: auto; right: 16px; }
+/* Pressed, answering or open: only wider. One height for the strip, the tab and the row, so
+   nothing goes down and up; what is inside waits until there is room for it. */
+.rx-key.down, .rx-key.say, .rx-key.shut, .rx-key[aria-expanded="true"] { width: 58px; border-radius: 0 16px 16px 0; }
+.rx-key[aria-expanded="true"]:not(.side) { background: #ffd34d00; transition: width .18s, background-color .12s .16s; }
+.rx-key.right.down, .rx-key.right.say, .rx-key.right.shut, .rx-key.right[aria-expanded="true"] { border-radius: 16px 0 0 16px; }
+.rx-key.down svg, .rx-key.shut svg, .rx-key[aria-expanded="true"] svg { opacity: 1; transition: opacity .1s .09s; }
 /* One speech bubble, the tab's own yellow, its tail on the edge where the tab was. */
-.rx-box { position: fixed; z-index: 4; box-sizing: border-box; padding: 12px; border-radius: 28px; background: var(--react); color: var(--deep); box-shadow: 0 10px 34px #000a; display: flex; flex-direction: column; gap: 10px; transform-origin: -10px 100%; --tile: #fff4cc; }
+.rx-box { position: fixed; z-index: 4; box-sizing: border-box; padding: 12px; border-radius: 28px; background: var(--react); color: var(--deep); display: flex; flex-direction: column; gap: 10px; --tile: #fff4cc; }
 .rx-box::before { content: ""; position: absolute; left: -10px; bottom: 0; width: 34px; height: 34px; background: inherit; clip-path: path("M10 0C10 16 8 27 0 33C10 35.5 22 33 34 34L34 0Z"); pointer-events: none; }
 .rx-box > * { position: relative; }
-.rx-box.right { transform-origin: calc(100% + 10px) 100%; } .rx-box.right::before { left: auto; right: -10px; transform: scaleX(-1); } .rx-box.side { z-index: 6; }
+.rx-box.right::before { left: auto; right: -10px; transform: scaleX(-1); } .rx-box.side { z-index: 6; }
 .rx-box[hidden] { display: none; }
 /* The kinds sit beside the grown tab, right by the thumb. */
 .rx-box:not(.side) .rx-tabs { margin-left: 42px; } .rx-box.right:not(.side) .rx-tabs { margin: 0 42px 0 0; }
@@ -55,8 +58,8 @@ body.rx-on .clean-deck { pointer-events: none; } body.rx-on .cd-bar { pointer-ev
 .rx-t em .pd { width: 18px; height: 18px; border-radius: 6px; font-size: 12px; }
 .rx-t.hot, .rx-go.hot { background: var(--deep); color: var(--react); } .rx-t.hot i { transform: scale(1.2); }
 .rx-key.say > * { opacity: 0; }
-.rx-key.say > .rx-now { position: absolute; inset: 0; display: grid; place-items: center; opacity: 1; font: 26px/1 var(--sans); white-space: nowrap; letter-spacing: -3px; }
-.rx-box.quick .rx-tabs { display: none; }
+.rx-key.say > .rx-now { position: absolute; left: 0; top: 0; bottom: 0; width: 58px; display: grid; place-items: center; opacity: 1; font: 26px/1 var(--sans); white-space: nowrap; letter-spacing: -3px; }
+.rx-box.quick { padding-block: 13px; } .rx-box.quick .rx-tabs { display: none; }
 .rx-box.quick:not(.side) .rx-body { margin-left: 42px; } .rx-box.quick.right:not(.side) .rx-body { margin: 0 42px 0 0; }
 /* The first one is always the nearest to the thumb. */
 .rx-quick { display: flex; gap: 5px; } .rx-box.right .rx-quick { flex-direction: row-reverse; }
@@ -64,6 +67,7 @@ body.rx-on .clean-deck { pointer-events: none; } body.rx-on .cd-bar { pointer-ev
 .rx-t.more svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .rx-grid .rx-t.fav::after { content: ""; position: absolute; left: 4px; top: 4px; width: 13px; height: 13px; background: var(--deep); clip-path: polygon(50% 0, 63% 34%, 100% 36%, 71% 59%, 81% 95%, 50% 74%, 19% 95%, 29% 59%, 0 36%, 37% 34%); }
 .rx-t.hot::after { background: var(--react); }
+.rx-key.right > .rx-now { left: auto; right: 0; }
 .rx-t.big { height: 56px; } .rx-t.big i { font-size: 32px; height: 34px; }
 .rx-t small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--fs-11)/1.1 var(--sans); }
 .rx-t.new:not(.hot) { background: none; box-shadow: inset 0 0 0 2px #0000003d; }

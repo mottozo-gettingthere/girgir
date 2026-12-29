@@ -222,7 +222,7 @@ function rxMore() {
   rxFull = true; rxMix = false;
   buzz(8);
   rxPaint(true);
-  barAnim(w, [{ clipPath: 'inset(' + Math.max(0, w.offsetHeight - h) + 'px -12px -1px round 28px)' }, { clipPath: 'inset(-1px -12px -1px round 28px)' }], 240);
+  barAnim(w, [{ clipPath: 'inset(' + Math.max(0, w.offsetHeight - h) + 'px -40px -1px round 28px)' }, { clipPath: 'inset(0px -40px -1px round 28px)' }], 240);
   if (foc) { const t = w.querySelector('.rx-t'); if (t) t.focus(); }
 }
 function rxOn() { const w = $('rxBox'); return !!w && !w.hidden; }
@@ -246,7 +246,7 @@ function rxPlace() {
     s.width = Math.min(440, room - 24) + 'px'; s.bottom = '8px'; s.maxHeight = H - 16 + 'px';
   } else {
     s.left = right ? 'auto' : v.left + 10 + 'px'; s.right = right ? W - v.right + 10 + 'px' : 'auto';
-    s.width = Math.min(440, v.width - 20) + 'px'; s.bottom = H - q.top + 2 + 'px'; s.maxHeight = q.top - top.bottom - 8 + 'px';
+    s.width = Math.min(440, v.width - 20) + 'px'; s.bottom = H - q.top + 4 + 'px'; s.maxHeight = q.top - top.bottom - 8 + 'px';
   }
   w.classList.toggle('right', right);
   w.classList.toggle('side', side);
@@ -256,20 +256,25 @@ function rxOpen(on, key) {
   if (!w || on === rxOn()) return;
   holdSayOff();
   rxFrom = on ? b : null;
-  if (b) b.setAttribute('aria-expanded', String(on));
+  if (b) { b.setAttribute('aria-expanded', String(on)); b.classList.remove('shut'); }
   document.body.classList.toggle('rx-on', on);
-  /* It grows on from the pressed tab's size, and shrinks back to the strip's. */
-  const size = (x, y) => 'scale(' + Math.min(1, x / w.offsetWidth).toFixed(3) + ', ' + Math.min(1, y / w.offsetHeight).toFixed(3) + ')';
+  /* The part of it that lies where the pressed tab is: it opens from there and closes to
+     there, and the tab does the rest. A clip, not a scale: the corners stay round. */
+  const part = wide => {
+    const x = Math.max(0, w.offsetWidth + 10 - wide) + 'px', y = Math.max(0, w.offsetHeight - 76) + 'px';
+    return 'inset(' + (w.classList.contains('right') ? [y, '-40px', '-1px', x] : [y, x, '-1px', '-40px']).join(' ') + ' round 16px)';
+  }, whole = 'inset(' + (w.classList.contains('right') ? '0px -40px -1px 0px' : '0px 0px -1px -40px') + ' round 28px)';
   if (!on) {
-    const to = size(12, 70), old = barMoves() && w.offsetWidth ? w.cloneNode(true) : null;
+    const to = part(58), side = w.classList.contains('side'), old = barMoves() && w.offsetWidth ? w.cloneNode(true) : null;
     if (old) {
       old.removeAttribute('id'); old.setAttribute('aria-hidden', 'true'); old.style.pointerEvents = 'none';
       w.after(old);
       old.querySelector('.rx-body').scrollTop = w.querySelector('.rx-body').scrollTop;
       /* Back into the tab, the way it came. */
-      const an = barAnim(old, [{ transform: 'none', opacity: 1 }, { transform: to, opacity: w.classList.contains('side') ? 0 : 1 }], 230, { easing: 'cubic-bezier(.45, 0, .3, 1)', fill: 'forwards' });
+      const an = barAnim(old, [{ clipPath: whole, opacity: 1 }, { clipPath: to, opacity: side ? 0 : 1 }], 190, { easing: 'cubic-bezier(.5, 0, .8, .6)', fill: 'forwards' });
       [...old.querySelectorAll('.rx-body, .rx-tabs')].forEach(q => barAnim(q, [{ opacity: 1 }, { opacity: 0 }], 130, { fill: 'forwards' }));
-      an.onfinish = an.oncancel = () => old.remove();
+      if (b && !side) b.classList.add('shut');
+      an.onfinish = an.oncancel = () => { old.remove(); if (b) b.classList.remove('shut'); };
     }
     w.hidden = true;
     w.querySelector('.rx-body').innerHTML = '';
@@ -281,9 +286,8 @@ function rxOpen(on, key) {
   buzz(10);
   if (document.activeElement === $('pulseIn')) $('pulseIn').blur();
   rxPaint(true);
-  /* It swells out of the tab, from the tip of its tail. */
-  barAnim(w, [{ transform: size(60, 54) }, { transform: 'none' }], 260, { easing: 'cubic-bezier(.25, 1.25, .4, 1)' });
-  [...w.querySelectorAll('.rx-t')].slice(0, 24).forEach((t, i) => barAnim(t, [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], 220, { delay: 40 + i * 9, fill: 'backwards', easing: 'cubic-bezier(.3, 1.4, .5, 1)' }));
+  barAnim(w, [{ clipPath: part(b ? b.offsetWidth : 58) }, { clipPath: whole }], 260, { easing: 'cubic-bezier(.2, .8, .25, 1)' });
+  [...w.querySelectorAll('.rx-t')].slice(0, 24).forEach((t, i) => barAnim(t, [{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }], 160, { delay: 30 + i * 12, fill: 'backwards' }));
 }
 function rxTile(face, name, label, fn, cls, snd) {
   const b = wtMk('button', 'rx-t' + (cls || ''));
@@ -388,7 +392,7 @@ function rxBind(btn, on) {
     f.setAttribute('aria-hidden', 'true');
     btn.append(f);
     btn.classList.add('say');
-    barAnim(f, [{ transform: 'scale(.4)' }, { transform: 'scale(1.25)' }, { transform: 'none' }], 200);
+    barAnim(f, [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.15)' }, { opacity: 1, transform: 'none' }], 180, { delay: k === 1 ? 70 : 0, fill: 'backwards' });
   };
   const send = () => {
     const k = n;
@@ -442,8 +446,8 @@ function rxBind(btn, on) {
     if (rxOn()) { rxOpen(false); return; }
     try { btn.setPointerCapture(e.pointerId); } catch (err) {}
     id = e.pointerId; x0 = e.clientX; y0 = e.clientY; held = moved = false; grew = null;
+    btn.classList.add('down');
     clearTimeout(tapT);
-    if (n < 3) face(n + 1);
     holdT = setTimeout(open, RX_HOLD_MS);
   });
   btn.addEventListener('pointermove', e => {
@@ -454,8 +458,9 @@ function rxBind(btn, on) {
   const end = (e, ok) => {
     if (e.pointerId !== id) return;
     id = null; edge = 0;
+    btn.classList.remove('down');
     clearTimeout(holdT);
-    if (!held) { if (ok) { buzz(6); n++; if (n >= 3) send(); else tapT = setTimeout(send, RX_TAP_MS); } else { n = 0; face(0); } return; }
+    if (!held) { if (ok) { buzz(6); n++; face(n); if (n >= 3) send(); else tapT = setTimeout(send, RX_TAP_MS); } else { n = 0; face(0); } return; }
     held = false;
     btn.dataset.up = Date.now();
     /* Let go while it was still growing: where the finger is once it is there. */
