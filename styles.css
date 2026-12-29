@@ -5092,44 +5092,57 @@ body.typing.bar-t #viewLive.clean.view.live:not([hidden]) { padding-inline: calc
 .rx-key.side { bottom: auto; top: calc(100% + 8px); }
 .rx-key svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transform: scale(.3); transition: transform .22s cubic-bezier(.3, 1.45, .5, 1), opacity .12s; }
 .rx-key:active, .rx-key.say, .rx-key[aria-expanded="true"] { width: 58px; height: 54px; border-radius: 0 16px 16px 0; box-shadow: 0 0 0 3px var(--bg); }
+.rx-key[aria-expanded="true"]:not(.side) { background: none; box-shadow: none; }
+.rx-key[aria-expanded="true"]:not(.side) svg { transform: translate(3px, -8px) scale(1.1) rotate(-8deg); } .rx-key.right[aria-expanded="true"]:not(.side) svg { transform: translate(-3px, -8px) scale(1.1) rotate(-8deg); }
 .rx-key.right:active, .rx-key.right.say, .rx-key.right[aria-expanded="true"] { border-radius: 16px 0 0 16px; }
 .rx-key:active svg, .rx-key[aria-expanded="true"] svg { opacity: 1; transform: scale(1.1) rotate(-8deg); }
-.rx-box { position: fixed; z-index: 4; box-sizing: border-box; padding: 12px 12px 14px; border-radius: 0 24px 24px 0; background: var(--panel-2); box-shadow: 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 10px; }
-.rx-box.right { border-radius: 24px 0 0 24px; } .rx-box.side { border-radius: 24px; z-index: 6; }
+/* One speech bubble, the tab's own yellow, its tail on the edge where the tab was. */
+.rx-box { position: fixed; z-index: 4; box-sizing: border-box; padding: 12px; border-radius: 28px; background: var(--react); color: var(--deep); box-shadow: 0 10px 34px #000a; display: flex; flex-direction: column; gap: 10px; transform-origin: -10px 100%; --tile: #fff4cc; }
+.rx-box::before { content: ""; position: absolute; left: -10px; bottom: 0; width: 34px; height: 34px; background: inherit; clip-path: path("M10 0C10 16 8 27 0 33C10 35.5 22 33 34 34L34 0Z"); pointer-events: none; }
+.rx-box > * { position: relative; }
+.rx-box.right { transform-origin: calc(100% + 10px) 100%; } .rx-box.right::before { left: auto; right: -10px; transform: scaleX(-1); } .rx-box.side { z-index: 6; }
 .rx-box[hidden] { display: none; }
 /* The kinds sit beside the grown tab, right by the thumb. */
-.rx-box:not(.side) .rx-tabs { margin-left: 54px; } .rx-box.right:not(.side) .rx-tabs { margin: 0 54px 0 0; }
+.rx-box:not(.side) .rx-tabs { margin-left: 42px; } .rx-box.right:not(.side) .rx-tabs { margin: 0 42px 0 0; }
 /* While it is open: the deck's empty strip lets touches through, the shortcut tab steps back. */
 body.rx-on .clean-deck { pointer-events: none; } body.rx-on .cd-bar { pointer-events: auto; }
 .hap.tab { transition: opacity .16s; } body.rx-on .hap.tab { opacity: 0; pointer-events: none; }
-.rx-tabs { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; border-radius: 13px; background: var(--bg); }
-.rx-tabs button { display: flex; align-items: center; justify-content: center; gap: 3px; height: 44px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: 650 var(--fs-15)/1 var(--sans); cursor: pointer; }
-.rx-tabs button[aria-checked="true"] { background: var(--react); color: var(--deep); }
+.rx-tabs { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; border-radius: 16px; background: #0000001c; }
+.rx-tabs button { display: flex; align-items: center; justify-content: center; gap: 3px; height: 44px; border: 0; border-radius: 13px; background: none; color: var(--deep); font: 650 var(--fs-15)/1 var(--sans); cursor: pointer; }
+.rx-tabs button[aria-checked="true"] { background: var(--deep); color: var(--react); }
 .rx-body { flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 8px; }
 .rx-body::-webkit-scrollbar, .rx-strip::-webkit-scrollbar { display: none; }
 .rx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
-.rx-t { position: relative; min-width: 0; height: 62px; padding: 4px 2px; border: 0; border-radius: 14px; background: #ffffff0d; color: var(--fg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.rx-t { position: relative; min-width: 0; height: 62px; padding: 4px 2px; border: 0; border-radius: 16px; background: var(--tile); color: var(--deep); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .rx-t i, .rx-go i { font-style: normal; font-size: 26px; line-height: 1; display: grid; place-items: center; height: 28px; }
 /* One, two, three presses of the key. */
 .rx-tabs i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .7; } .rx-tabs i:first-of-type { margin-left: 4px; }
-.rx-t em { position: absolute; right: 3px; bottom: 3px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); font: 15px/1 var(--sans); }
+.rx-t em { position: absolute; right: 3px; bottom: 3px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--deep); font: 14px/1 var(--sans); }
 .rx-t em .pd { width: 18px; height: 18px; border-radius: 6px; font-size: 12px; }
-.rx-t.hot, .rx-go.hot { background: var(--react); color: var(--deep); } .rx-t.hot i { transform: scale(1.2); } .rx-t.hot small { color: var(--deep); }
+.rx-t.hot, .rx-go.hot { background: var(--deep); color: var(--react); } .rx-t.hot i { transform: scale(1.2); }
 .rx-key.say > * { opacity: 0; }
 .rx-key.say > .rx-now { position: absolute; inset: 0; display: grid; place-items: center; opacity: 1; font: 26px/1 var(--sans); white-space: nowrap; letter-spacing: -3px; }
+.rx-box.quick .rx-tabs { display: none; }
+.rx-box.quick:not(.side) .rx-body { margin-left: 42px; } .rx-box.quick.right:not(.side) .rx-body { margin: 0 42px 0 0; }
+/* The first one is always the nearest to the thumb. */
+.rx-quick { display: flex; gap: 5px; } .rx-box.right .rx-quick { flex-direction: row-reverse; }
+.rx-quick .rx-t.rx-t { flex: 1 1 0; height: 50px; } .rx-quick .rx-t.more { flex: .7 1 0; background: none; }
+.rx-t.more svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.rx-grid .rx-t.fav::after { content: ""; position: absolute; left: 4px; top: 4px; width: 13px; height: 13px; background: var(--deep); clip-path: polygon(50% 0, 63% 34%, 100% 36%, 71% 59%, 81% 95%, 50% 74%, 19% 95%, 29% 59%, 0 36%, 37% 34%); }
+.rx-t.hot::after { background: var(--react); }
 .rx-t.big { height: 56px; } .rx-t.big i { font-size: 32px; height: 34px; }
-.rx-t small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--fs-11)/1.1 var(--sans); color: #c3ced2; }
-.rx-t.new { background: none; box-shadow: inset 0 0 0 1.5px var(--line); }
+.rx-t small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--fs-11)/1.1 var(--sans); }
+.rx-t.new:not(.hot) { background: none; box-shadow: inset 0 0 0 2px #0000003d; }
 .rx-t.hit i { animation: pkPop .42s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes pkPop { 0% { transform: none; } 35% { transform: scale(1.45) rotate(-10deg); } 100% { transform: none; } }
 .rx-strip { flex: none; display: flex; gap: 6px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
 .rx-strip .rx-t { flex: 0 0 62px; touch-action: pan-x; }
-.rx-strip .rx-t[aria-checked="true"] { background: #ffd34d2e; box-shadow: inset 0 0 0 2.5px var(--react); }
-.rx-go { flex: none; height: 52px; border: 0; border-radius: 16px; background: #9be15d; color: var(--deep); display: flex; align-items: center; justify-content: center; gap: 12px; font: 700 var(--fs-18)/1 var(--sans); cursor: pointer; }
+.rx-strip .rx-t[aria-checked="true"] { box-shadow: inset 0 0 0 3px var(--deep); }
+.rx-go { flex: none; height: 52px; border: 0; border-radius: 16px; background: var(--deep); color: var(--react); display: flex; align-items: center; justify-content: center; gap: 12px; font: 700 var(--fs-18)/1 var(--sans); cursor: pointer; }
 .rx-go:active { transform: scale(.98); }
-.rx-key:focus-visible, .rx-t:focus-visible, .rx-tabs button:focus-visible, .rx-go:focus-visible { outline: 3px solid var(--white); outline-offset: -3px; }
+.rx-key:focus-visible, .rx-t:focus-visible, .rx-tabs button:focus-visible, .rx-go:focus-visible { outline: 3px solid var(--white); outline-offset: -3px; } .rx-t:focus-visible { outline-color: var(--deep); }
 @media (max-height: 760px) { .rx-t { height: 54px; gap: 3px; } }
-@media (max-height: 640px) { .rx-t { height: 48px; } }
+@media (max-height: 640px) { .rx-t { height: 48px; } .rx-t:not(.big) i { height: 23px; font-size: 22px; } }
 @media (max-width: 359px) { .rx-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; } .rx-grid .rx-t.big { height: 48px; } .rx-t.big i { font-size: 28px; } }
 /* A phone on its side: all of it fits without scrolling. */
 @media (max-height: 480px) {

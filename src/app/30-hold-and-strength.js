@@ -175,6 +175,56 @@ function soundHit(s, q, here) {
   if (!q) bandGrow('', true, s.face, NOTE_COLORS[kind]);
   eqMark('');
 }
+/* Favourites (owner, 29 December: "a quick release and favorited ones quick picks"): a hold
+   opens only this row, next to the thumb. A place changes only when a favourite is added or
+   taken away, never by use, so the thumb can learn it. 'e:' emoji, 's:' sound, 'b:' both. */
+const RX_FAVS = ['e:\u{1F602}', 'e:\u2764\uFE0F', 'e:\u{1F44D}', 'b:\u{1F618}|kiss', 'b:\u{1F389}|tada', 'e:\u{1F44F}'];
+var rxFull = false, rxFavMine = null;
+function rxFavList() {
+  if (!rxFavMine) { try { rxFavMine = JSON.parse(prefGet('girgir-react-favs', '[]')); } catch (e) {} if (!Array.isArray(rxFavMine)) rxFavMine = []; }
+  return rxFavMine;
+}
+function rxFavTile(id) {
+  const v = String(id).slice(2), k = String(id)[0], l = soundList(), [e, x] = k === 'b' ? v.split('|') : [v, v];
+  const i = REACTS.findIndex(q => q[0] === e), snd = l.find(q => q.id === x);
+  const t = k === 'e' && i >= 0 ? rxTile(REACTS[i][0], '', REACTS[i][3], () => rxSee(i), ' big')
+    : k === 's' && snd ? rxTile(snd.face, '', snd.name, () => rxHear(snd), ' big snd')
+    : k === 'b' && i >= 0 && snd ? rxTile(REACTS[i][0], '', REACTS[i][3] + ' + ' + snd.name, () => rxBoth(i, snd), ' big', snd) : null;
+  return t && rxFavHold(t, id);
+}
+/* Hold a tile: it joins the favourites, or leaves them. */
+function rxFavHold(t, id) {
+  let hT = 0, x = 0, y = 0, took = 0;
+  const off = () => clearTimeout(hT);
+  t.classList.toggle('fav', rxFavList().includes(id));
+  t.addEventListener('contextmenu', e => e.preventDefault());
+  t.addEventListener('pointerdown', e => { x = e.clientX; y = e.clientY; off(); hT = setTimeout(() => { took = Date.now(); rxFavFlip(id, t); }, 480); });
+  t.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) off(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => t.addEventListener(n, off));
+  t.addEventListener('click', e => { if (took && Date.now() - took < 1500) { took = 0; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  return t;
+}
+function rxFavFlip(id, t) {
+  const l = rxFavList(), had = l.includes(id);
+  rxFavMine = had ? l.filter(q => q !== id) : l.concat(id).slice(-5);
+  prefSet('girgir-react-favs', JSON.stringify(rxFavMine));
+  buzz(had ? 8 : [10, 40, 14]);
+  /* The tiles stay as they are under the finger; only the stars change. */
+  $('rxBox').querySelectorAll('.rx-t').forEach(q => { if (q._fav) q.classList.toggle('fav', rxFavMine.includes(q._fav)); });
+  t.classList.toggle('fav', !had);
+  barAnim(t, [{ transform: 'none' }, { transform: 'scale(1.16)' }, { transform: 'none' }], 300);
+}
+/* From the row to everything: the same bubble grows up. */
+function rxMore() {
+  const w = $('rxBox');
+  if (rxFull) return;
+  const h = w.offsetHeight, foc = w.contains(document.activeElement);
+  rxFull = true; rxMix = false;
+  buzz(8);
+  rxPaint(true);
+  barAnim(w, [{ clipPath: 'inset(' + Math.max(0, w.offsetHeight - h) + 'px -12px -1px round 28px)' }, { clipPath: 'inset(-1px -12px -1px round 28px)' }], 240);
+  if (foc) { const t = w.querySelector('.rx-t'); if (t) t.focus(); }
+}
 function rxOn() { const w = $('rxBox'); return !!w && !w.hidden; }
 var rxFrom = null;
 /* Where the tab and its window are: on the edge of the screen across from Hold to talk,
@@ -192,11 +242,11 @@ function rxPlace() {
   const s = w.style;
   if (side) {
     const room = right ? q.left : W - q.right;
-    s.left = right ? 'auto' : q.right + 8 + 'px'; s.right = right ? W - q.left + 8 + 'px' : 'auto';
-    s.width = Math.min(440, room - 20) + 'px'; s.bottom = '8px'; s.maxHeight = H - 16 + 'px';
+    s.left = right ? 'auto' : q.right + 12 + 'px'; s.right = right ? W - q.left + 12 + 'px' : 'auto';
+    s.width = Math.min(440, room - 24) + 'px'; s.bottom = '8px'; s.maxHeight = H - 16 + 'px';
   } else {
-    s.left = right ? 'auto' : v.left + 'px'; s.right = right ? W - v.right + 'px' : 'auto';
-    s.width = Math.min(440, v.width - 14) + 'px'; s.bottom = H - q.top + 2 + 'px'; s.maxHeight = q.top - top.bottom - 8 + 'px';
+    s.left = right ? 'auto' : v.left + 10 + 'px'; s.right = right ? W - v.right + 10 + 'px' : 'auto';
+    s.width = Math.min(440, v.width - 20) + 'px'; s.bottom = H - q.top + 2 + 'px'; s.maxHeight = q.top - top.bottom - 8 + 'px';
   }
   w.classList.toggle('right', right);
   w.classList.toggle('side', side);
@@ -208,32 +258,28 @@ function rxOpen(on, key) {
   rxFrom = on ? b : null;
   if (b) b.setAttribute('aria-expanded', String(on));
   document.body.classList.toggle('rx-on', on);
-  /* It grows out of the tab, and goes back into it. */
-  const from = () => {
-    const t = $('btnReact').getBoundingClientRect(), q = w.getBoundingClientRect(), n = v => Math.round(Math.max(0, v)) + 'px';
-    return w.classList.contains('side') ? 'inset(' + [q.height * .7, w.classList.contains('right') ? 0 : q.width * .8, 0, w.classList.contains('right') ? q.width * .8 : 0].map(n).join(' ') + ' round 18px)'
-      : 'inset(' + [t.top - q.top, q.right - t.right, q.bottom - t.bottom, t.left - q.left].map(n).join(' ') + ' round 18px)';
-  };
   if (!on) {
     const old = barMoves() && w.offsetWidth ? w.cloneNode(true) : null;
     if (old) {
-      const c = from();
       old.removeAttribute('id'); old.setAttribute('aria-hidden', 'true'); old.style.pointerEvents = 'none';
       w.after(old);
       old.querySelector('.rx-body').scrollTop = w.querySelector('.rx-body').scrollTop;
-      barAnim(old, [{ clipPath: 'inset(0px round 24px)', opacity: 1 }, { clipPath: c, opacity: .4 }], 200, { easing: 'cubic-bezier(.5, 0, .8, .4)', fill: 'forwards' });
-      setTimeout(() => old.remove(), 200);
+      /* Back into the tab, the way it came. */
+      barAnim(old, [{ transform: 'none', opacity: 1 }, { transform: 'scale(.06, .14)', opacity: 1 }], 190, { easing: 'cubic-bezier(.5, 0, .85, .5)', fill: 'forwards' });
+      setTimeout(() => old.remove(), 185);
     }
     w.hidden = true;
     w.querySelector('.rx-body').innerHTML = '';
     return;
   }
   rxPlace();
+  rxFull = false;
   w.hidden = false;
   buzz(10);
   if (document.activeElement === $('pulseIn')) $('pulseIn').blur();
   rxPaint(true);
-  barAnim(w, [{ clipPath: from() }, { clipPath: 'inset(0px round 24px)' }], 280);
+  /* It swells out of the tab, from the tip of its tail. */
+  barAnim(w, [{ transform: 'scale(.06, .14)' }, { transform: 'none' }], 260, { easing: 'cubic-bezier(.25, 1.25, .4, 1)' });
   [...w.querySelectorAll('.rx-t')].slice(0, 24).forEach((t, i) => barAnim(t, [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], 220, { delay: 40 + i * 9, fill: 'backwards', easing: 'cubic-bezier(.3, 1.4, .5, 1)' }));
 }
 function rxTile(face, name, label, fn, cls, snd) {
@@ -264,15 +310,27 @@ function rxPaint(fresh) {
   w.dataset.tab = rxTab;
   w.querySelectorAll('.rx-tabs button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === rxTab)));
   box.innerHTML = '';
+  w.classList.toggle('quick', !rxFull);
+  if (!rxFull) {
+    const n = innerWidth < 360 ? 4 : 5, row = wtMk('div', 'rx-quick'), l = rxFavList();
+    row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Favourites');
+    row.append(...l.slice().reverse().concat(RX_FAVS.filter(id => !l.includes(id))).map(rxFavTile).filter(Boolean).slice(0, n));
+    const more = rxTile('<svg viewBox="0 0 24 24"><path d="M6 14.5l6-6 6 6"/></svg>', '', 'All of them', rxMore, ' more');
+    more._keep = true;
+    row.append(more);
+    box.append(row);
+    return;
+  }
+  const fav = (t, id) => { t._fav = id; return rxFavHold(t, id); };
   const grid = (label, tiles) => { const g = wtMk('div', 'rx-grid'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', label); g.append(...tiles); return g; };
-  if (rxTab === 'see') box.append(grid('Emoji', reactItems(true).map(r => rxTile(r.face, '', r.name, () => rxSee(Number(r.id)), ' big'))));
+  if (rxTab === 'see') box.append(grid('Emoji', reactItems(true).map(r => fav(rxTile(r.face, '', r.name, () => rxSee(Number(r.id)), ' big'), 'e:' + r.face))));
   else if (rxTab === 'hear') {
-    const l = soundList(), of = k => l.filter(s => s.k === k).map(s => rxTile(s.face, s.name, '', () => rxHear(s)));
+    const l = soundList(), of = k => l.filter(s => s.k === k).map(s => fav(rxTile(s.face, s.name, '', () => rxHear(s)), 's:' + s.id));
     /* One block with no headings, so a held finger reaches all of it: your own, the fun ones, the instruments. */
     box.append(grid('Sounds', of('mine').concat(of('fun'), of('inst'), mineGifts().slice(0, 4).map(g => rxTile('\u{1F381}', g.nm, 'Keep ' + g.nm + (g.by ? ' from ' + g.by : ''), () => rxNew(g.h), ' new')), rxTile('\u{1F399}\uFE0F', 'record', 'Record a sound', () => rxNew(), ' new'))));
   } else if (!rxMix) {
     const mine = rxPairs();
-    box.append(grid('Emoji with a sound', mine.map(([r, x]) => rxTile(REACTS[r][0], '', REACTS[r][3] + ' + ' + x.name, () => rxBoth(r, x), ' big', x)).concat(rxTile('\u{1F39B}\uFE0F', 'mix', 'Make your own pair', () => { rxMix = true; rxPaint(true); }, ' new'))));
+    box.append(grid('Emoji with a sound', mine.map(([r, x]) => fav(rxTile(REACTS[r][0], '', REACTS[r][3] + ' + ' + x.name, () => rxBoth(r, x), ' big', x), 'b:' + REACTS[r][0] + '|' + x.id)).concat(rxTile('\u{1F39B}\uFE0F', 'mix', 'Make your own pair', () => { rxMix = true; rxPaint(true); }, ' new'))));
   } else {
     const s = soundNow(), r = REACTS[reactNow()];
     const strip = (label, tiles) => { const g = wtMk('div', 'rx-strip'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', label); g.append(...tiles); return g; };
@@ -317,7 +375,7 @@ function rxBoth(r, s) { if (!rxSee(r)) return; funKey = s.id; prefSet('girgir-fu
    tile; letting go sends it. Let go before choosing and the window stays for taps. */
 const RX_TAP_MS = 240, RX_HOLD_MS = 190;
 function rxBind(btn, on) {
-  let id = null, x0 = 0, y0 = 0, holdT = 0, held = false, moved = false, hot = null, n = 0, tapT = 0, scrollT = 0, edge = 0;
+  let id = null, x0 = 0, y0 = 0, holdT = 0, held = false, moved = false, hot = null, n = 0, tapT = 0, scrollT = 0, edge = 0, grew = null;
   const face = k => {
     const s = soundNow(), sf = s.face[0] === '<' ? '\u{1F3B5}' : s.face;
     let f = btn.querySelector('.rx-now');
@@ -346,12 +404,22 @@ function rxBind(btn, on) {
     holdSay(btn, t.querySelector('i').innerHTML + (t.querySelector('em') ? t.querySelector('em').innerHTML : ''), t._say || '', '', $('rxBox'));
   };
   const roll = () => { const b = $('rxBox').querySelector('.rx-body'); if (edge && held) b.scrollTop += edge; else { clearInterval(scrollT); scrollT = 0; } };
-  const over = (x, y) => {
-    const e = document.elementFromPoint(x, y), w = $('rxBox');
+  const over = (x, y, last) => {
+    const w = $('rxBox');
+    /* Up past the row, or onto its arrow: everything. The kinds then lie under the finger,
+       so they wait until it has gone somewhere. */
+    if (!rxFull && !last) {
+      const q = w.getBoundingClientRect();
+      if (y < q.top - 12 && x > q.left && x < q.right && !w.getAnimations().length) { rxMore(); grew = [x, y]; }
+    }
+    if (grew && Math.hypot(x - grew[0], y - grew[1]) > 26) grew = null;
+    const e = document.elementFromPoint(x, y);
     if (!e || !w.contains(e)) { aim(null); edge = 0; return; }
     const tab = e.closest('.rx-tabs button'), b = w.querySelector('.rx-body'), r = b.getBoundingClientRect();
-    if (tab) { aim(null); edge = 0; if (tab.dataset.v !== rxTab) rxTabSet(tab.dataset.v); return; }
-    aim(e.closest('.rx-t, .rx-go'));
+    if (tab) { aim(null); edge = 0; if (!grew && !last && tab.dataset.v !== rxTab) rxTabSet(tab.dataset.v); return; }
+    const t = e.closest('.rx-t, .rx-go');
+    if (t && t.classList.contains('more') && !last) { aim(null); rxMore(); grew = [x, y]; return; }
+    aim(t);
     edge = b.scrollHeight - b.clientHeight < 4 ? 0 : y < r.top + 30 ? -5 : y > r.bottom - 22 && b.scrollTop > 0 ? 5 : 0;
     if (edge && !scrollT) scrollT = setInterval(roll, 16);
   };
@@ -370,7 +438,7 @@ function rxBind(btn, on) {
     e.preventDefault();
     if (rxOn()) { rxOpen(false); return; }
     try { btn.setPointerCapture(e.pointerId); } catch (err) {}
-    id = e.pointerId; x0 = e.clientX; y0 = e.clientY; held = moved = false;
+    id = e.pointerId; x0 = e.clientX; y0 = e.clientY; held = moved = false; grew = null;
     clearTimeout(tapT);
     if (n < 3) face(n + 1);
     holdT = setTimeout(open, RX_HOLD_MS);
@@ -387,6 +455,8 @@ function rxBind(btn, on) {
     if (!held) { if (ok) { buzz(6); n++; if (n >= 3) send(); else tapT = setTimeout(send, RX_TAP_MS); } else { n = 0; face(0); } return; }
     held = false;
     btn.dataset.up = Date.now();
+    /* Let go while it was still growing: where the finger is once it is there. */
+    if (ok && moved && !hot) { $('rxBox').getAnimations({ subtree: true }).forEach(a => a.finish()); over(e.clientX, e.clientY, true); edge = 0; }
     const t = hot;
     aim(null);
     if (!ok) { rxOpen(false); return; }
@@ -400,12 +470,12 @@ function rxBind(btn, on) {
   /* A keyboard or a screen reader: the window. */
   btn.addEventListener('click', e => { if (!on() || e.detail !== 0) return; if (rxOn()) { rxOpen(false); return; } rxMix = false; rxOpen(true, btn); const t = $('rxBox').querySelector('.rx-t'); if (t) t.focus(); });
 }
-function rxTabSet(v) { rxTab = v; rxMix = false; prefSet('girgir-react-tab', v); buzz(8); rxPaint(true); }
+function rxTabSet(v) { rxFull = true; rxTab = v; rxMix = false; prefSet('girgir-react-tab', v); buzz(8); rxPaint(true); }
 (function rxInit() {
   const b = $('btnReact'), w = $('rxBox');
   if (!b || !w) return;
   b.innerHTML = barSvg('react');
-  b.setAttribute('aria-label', 'React. Tap to send the last one again, hold for more');
+  b.setAttribute('aria-label', 'React. Tap to send the last one again, hold for your favourites');
   rxBind(b, () => true);
   /* The bar takes a swipe up for itself; a finger that started here is React's. */
   ['pointerdown', 'pointermove'].forEach(n => b.addEventListener(n, e => e.stopPropagation()));

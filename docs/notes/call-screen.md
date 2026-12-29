@@ -1146,13 +1146,16 @@ staying open), this section wins.
 - **Send** (`.st-send`, `.dm-send`) keeps the keyboard up (`mousedown` prevented) and nothing may lie
   over it: small timed cards in a call or a thread come at the TOP (`11-short-cards.css`).
 - **React key** (`rxBind`): one press = the last emoji, two = the last sound, three = both. Held =
-  the window, and the same finger slides to a kind and a tile and lets go. Share is Share everywhere.
+  a short row of favourites next to the thumb (`rxFull` false, `.quick`); slide to one, let go. Up past
+  the row, or its arrow, grows it into the whole window (`rxMore`). Hold any tile there: it joins or leaves the
+  favourites (star; `girgir-react-favs`, the newest five, newest nearest the thumb; `RX_FAVS` fill the rest).
+  Using one never moves the others. Share is Share everywhere.
 - **The React strip** (`#btnReact`, owner, 29 December: "hanging from the bottom left side of the screen,
   changes if lefty; grows when toggled"; then "way thinner, and doesn't interfere with vertical spacing
   at all"): 11 px wide in the 16 px margin on the screen's edge, over the bar, across from Hold to talk;
   no page makes room for it. Pressed or open it grows into the 58 x 54 key. Its touch area is the whole margin
   plus the empty ~30 px over the bar (`::before`, `::after`): keep other keys out of both. `rxPlace()` puts it
-  and its window (`#rxBox`, fixed, grows out with `clip-path`); a phone on its side has it under the bar.
+  and its window (`#rxBox`, fixed, one yellow speech bubble that swells from its tail, the open key is part of it); a phone on its side has it under the bar.
   Colour `--react` (`--rx` is the RECEIVED colour: do not reuse).
 - **On its side the bar's column is at least 326 px** (Hold to talk was cut off under ~700 px wide).
 - **The shortcut tab was run through every kind x every page x events** (29 December: about 340
