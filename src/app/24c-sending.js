@@ -371,7 +371,7 @@ function takeFile(m, who, back) {
     if (S && kind !== 'voice') inc.chain = S.start({ name: item.name, mime }).then(r => { inc.nid = r.id; }).catch(e => { inc.failed = true; inc.err = String((e && e.message) || e); });
     if (again) { renderChat(); return; }
     chatAdd(item);
-    if (kind === 'video' || item.size > 1500000) toast(MEDIA_ICON[kind] + ' ' + who + ' is sending a ' + mediaWord(kind), 2500);
+    if (kind === 'video' || item.size > 1500000) hapTell(who, 'is sending a ' + mediaWord(kind) + '\u2026', { em: MEDIA_ICON[kind] });
   } else if (m.t === 'fchunk') {
     const inc = stg.incoming[id];
     if (!inc) return;

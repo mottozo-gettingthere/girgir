@@ -130,6 +130,7 @@ its own date: where two disagree, the newer date wins, and the code beats both.
 Ludo and Carioca (`vendor/tablegames.js`, `24-games.js`): empty seats can be played by the computer,
 with a name and a face you choose (`girgir-bots`). The host's phone plays for them. They throw
 emoji and short lines at what happens (`tg-em`, `tg-bub`). Tested alone and with two phones.
+- **They use our reactions** (owner, 29 December): each temper has its own Fun sounds for a moment (`NOISE`, a sound at most every 14 s), after a hit or a win another computer may throw an emoji (`join`, `JOIN`), and `heardRx(player, emoji, sound)` answers a person's reaction in kind (`BACK`) or a Fun sound with one (`ECHO`), at most every 3 s. `react` and `fx` messages carry `p` (the sender's game id) for this. What is thrown bursts where it lands.
 
 ## Jakaroo (owner, 29 December: "add jakaroo version of ludo, I have this", with a picture of the cards; released in 1.23 / 0.70)
 

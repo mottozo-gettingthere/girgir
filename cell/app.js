@@ -442,13 +442,19 @@ function holdSay(key, face, text, cls, clear) {
 function holdSayOff() { if (holdSayEl) holdSayEl.remove(); holdSayEl = null; }
 
 /* `tap`: what a tap on it does. */
+/* A notice about this phone itself. What someone else did: hapTell(). */
 function toast(msg, ms = 2600, tap) {
+  hapHush();
   ui.toast.textContent = msg;
   ui.toast.onclick = tap ? () => { ui.toast.hidden = true; tap(); } : null;
   ui.toast.classList.toggle('taps', !!tap);
   ui.toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { ui.toast.hidden = true; }, ms);
+  ui.toast.classList.remove('bye');
+  toastTimer = setTimeout(() => {
+    ui.toast.classList.add('bye');
+    toastTimer = setTimeout(() => { ui.toast.hidden = true; ui.toast.classList.remove('bye'); }, 170);
+  }, ms);
 }
 
 /* A highlighted card for the steps that matter (invite sent, connected,
@@ -4614,7 +4620,7 @@ function primaryMsg(m) {
       const on = !!m.long;
       if (on !== longRange) {
         setLongRange(on, extras.length > 0);
-        toast((cleanList(m.from) || peerName || 'They') + (on ? ' turned on long range' : ' turned long range off'), 3000);
+        hapTell(cleanList(m.from) || peerName, on ? 'turned on long range' : 'turned long range off', { em: '\u{1F4E1}', c: '#4fd6c0' });
       }
     }
     else if (m.t === 'mword' || m.t === 'mbreak' || m.t === 'mclear') {
@@ -5293,7 +5299,8 @@ function receivePing(level, who) {
   void ui.flash.offsetWidth;
   ui.flash.hidden = false;
   setTimeout(() => { ui.flash.hidden = true; }, Math.max(level >= 2 ? 1700 : 540, ms));
-  if (level >= 1) toast((who ? who + ': ' : '') + (level >= 2 ? 'SOS' : 'Urgent ping'), level >= 2 ? 3000 : 2500);
+  if (level >= 2) toast((who ? who + ': ' : '') + 'SOS', 3000);
+  else hapTell(who || peerName, level ? 'pinged you: urgent!' : 'pinged you', { em: level ? '\u{1F6A8}' : '\u{1F514}', c: level ? '#f2a93b' : '#4fd6c0', go: 'Ping back', at: 1, run: pingOne });
 }
 
 let lastPingAt = 0;
@@ -7996,7 +8003,7 @@ function extraMsg(x, m) {
       const on = !!m.long;
       if (on !== longRange) {
         setLongRange(on, true);
-        toast(who + (on ? ' turned on long range' : ' turned long range off'), 3000);
+        hapTell(who, on ? 'turned on long range' : 'turned long range off', { em: '\u{1F4E1}', c: '#4fd6c0' });
       }
     }
     else if (m.t === 'ask-reoffer') restartExtra(x);
@@ -8027,7 +8034,7 @@ function showShared(m, who) {
   }
   else if (m.t === 'mbreak') {
     if (callKeyer.addBreak('them') && ui.callKeyer.hidden) {
-      toast(who + ' started a new sentence (BT)', 3000);
+      hapTell(who, 'starts a new sentence', { em: '\u{1F4DF}', c: '#f2a93b' });
     }
   }
   else if (m.t === 'mclear') {
@@ -8113,7 +8120,7 @@ function dropExtra(x, why) {
   if (!extras.includes(x)) return;
   closeExtra(x);
   if (house && x.member && why !== 'left' && why !== 'was removed') houseLost(x.member);
-  toast((x.name || 'A phone') + ' ' + why, 4000);
+  hapTell(x.name || 'A phone', why, { em: '\u{1F44B}', c: '#9fb0b6', away: 1, must: 1 });
   afterGroupChange();
 }
 
@@ -8287,7 +8294,7 @@ function primaryLeftGroup() {
   peerName = '';
   ui.dropBar.hidden = true;
   setPill('linked', 'LINKED');
-  toast((name || 'A phone') + ' left the channel', 4000);
+  hapTell(name || 'A phone', 'left the channel', { em: '\u{1F44B}', c: '#9fb0b6', away: 1, must: 1 });
   afterGroupChange();
   return true;
 }
@@ -11280,7 +11287,7 @@ if ($('shareLoc')) $('shareLoc').onclick = () => {
 function takeShared(m, who, me) {
   const lat = Number(m.lat), lng = Number(m.lng);
   if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
-  if (!me) { buzz([0, 40, 60, 40]); if (!hapAdd({ k: 'loc', who, key: 'l' + who, ic: 'loc', t: who + ' \u00b7 place', sh: who, s: 'shared a location' }) || callAside) toast('\u{1F4CD} ' + who + ' shared a location', 3000); }
+  if (!me) { buzz([0, 40, 60, 40]); if (!hapAdd({ k: 'loc', who, key: 'l' + who, ic: 'loc', t: who + ' \u00b7 place', sh: who, s: 'shared a location' }) || callAside) hapTell(who, 'shared a location', { em: '\u{1F4CD}', must: 1 }); }
   chatAdd({ type: 'loc', lat, lng, who: who || 'Someone', me: !!me });
   if (me) stageShow('chat', true);
 }
@@ -12273,6 +12280,46 @@ function chatKinds(it) {
   if (it.type === 'text') { CHAT_URL.lastIndex = 0; return CHAT_URL.test(it.s) ? ['text', 'links'] : ['text']; }
   return ['other'];
 }
+/* ----- @name (owner, 29 December) -----
+   Only words in the text, so every version shows them: a name of this call after an @. */
+function atFind(s, names) {
+  let hit = null;
+  names.forEach(n => {
+    for (let i = s.indexOf('@' + n); i >= 0; i = s.indexOf('@' + n, i + 1)) {
+      const end = i + 1 + n.length;
+      if (/[\p{L}\p{N}]/u.test(s.slice(end, end + 2)[0] || '')) continue;
+      if (!hit || i < hit.i || (i === hit.i && end > hit.end)) hit = { i, end, n };
+      break;
+    }
+  });
+  return hit;
+}
+const atMe = s => !!myName && !!atFind(s, [myName]);
+function atInto(box, s) {
+  const names = [...new Set((circlePeople() || []).map(p => p.name).concat(myName))].filter(Boolean);
+  for (let h; (h = atFind(s, names));) {
+    const b = document.createElement('span');
+    b.className = 'st-at' + (h.n === myName ? ' you' : '');
+    b.dir = 'auto';
+    b.textContent = s.slice(h.i, h.end);
+    box.append(s.slice(0, h.i), b);
+    s = s.slice(h.end);
+  }
+  box.append(s);
+}
+/* A text to everyone that starts with someone's @name: in Pulse in its own box,
+   anywhere else in the box over the keyboard, so the screen stays. */
+function textTo(p) {
+  if (!anyLinkOpen()) { toast('Not linked'); return; }
+  /* As they call themselves, not as saved here: their phone looks for that. */
+  p = (circlePeople() || []).find(x => x.id === p.id) || p;
+  const at = p.name ? '@' + p.name + ' ' : '';
+  if (!hapSeen('text')) { qrOpen(null, at); return; }
+  const i = $('pulseIn');
+  if (!atFind(i.value, [p.name || ' '])) i.value = (i.value.trim() ? i.value.trimEnd() + ' ' : '') + at;
+  i.focus({ preventScroll: true });
+  i.setSelectionRange(i.value.length, i.value.length);
+}
 function chatTextNode(s) {
   const span = document.createElement('span');
   span.dir = 'auto';
@@ -12281,7 +12328,7 @@ function chatTextNode(s) {
   let m;
   while ((m = CHAT_URL.exec(s))) {
     let url = m[0].replace(/[).,!?;:]+$/, '');
-    if (m.index > last) span.append(s.slice(last, m.index));
+    if (m.index > last) atInto(span, s.slice(last, m.index));
     const a = document.createElement('a');
     a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'st-link';
     a.textContent = url.replace(/^https?:\/\//, '').slice(0, 60) + (url.length > 68 ? '\u2026' : '');
@@ -12289,7 +12336,7 @@ function chatTextNode(s) {
     last = m.index + url.length;
     CHAT_URL.lastIndex = last;
   }
-  if (last < s.length) span.append(s.slice(last));
+  if (last < s.length) atInto(span, s.slice(last));
   return span;
 }
 function paintChatFilter() {
@@ -12317,7 +12364,7 @@ function chatRow(it) {
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const tm = it => mk('time', 'st-time', chatClock(it.at));
   if (it.type === 'text') {
-    const row = mk('div', 'st-msg' + (it.me ? ' me' : ''));
+    const row = mk('div', 'st-msg' + (it.me ? ' me' : it.you ? ' to-you' : ''));
     if (!it.me) row.append(mk('b', null, it.who));
     row.append(chatTextNode(it.s), tm(it));
     return row;
@@ -12508,12 +12555,13 @@ function takeText(m, who) {
   if (!s) return;
   /* A friend call's text is also their thread's (already there: no more). */
   if (m.id && !dmFromCall(m)) return;
-  chatAdd({ type: 'text', who, s });
-  buzz(20);
-  const o = { k: 'text', who, key: 't' + who, ic: 'text', t: who + ': ' + clipText(s, 40), sh: who, s };
+  const you = atMe(s);
+  chatAdd({ type: 'text', who, s, you });
+  buzz(you ? [20, 60, 30] : 20);
+  const o = { k: 'text', who, key: (you ? 'y' : 't') + who, you, ic: 'text', t: (you ? '@you ' : '') + who + ': ' + clipText(s, 40), sh: (you ? '@ ' : '') + who, s };
   if (qrBox) { qrSay(o); qrPlace(); return; }
   if (hapAdd(o)) { if (!callAside) return; } else if (stg.tab === 'clips' && ['stream', 'text'].includes(pulseView)) return;
-  toast('\u{1F4AC} ' + who + ': ' + clipText(s, 40), 3500);
+  hapTell(who, clipText(s, 160, 400), { go: 'Reply', must: 1, run: () => hapGo(o) });
 }
 
 /* A small question card: two buttons, or a box to type in. */
@@ -13295,7 +13343,7 @@ function takeFile(m, who, back) {
     if (S && kind !== 'voice') inc.chain = S.start({ name: item.name, mime }).then(r => { inc.nid = r.id; }).catch(e => { inc.failed = true; inc.err = String((e && e.message) || e); });
     if (again) { renderChat(); return; }
     chatAdd(item);
-    if (kind === 'video' || item.size > 1500000) toast(MEDIA_ICON[kind] + ' ' + who + ' is sending a ' + mediaWord(kind), 2500);
+    if (kind === 'video' || item.size > 1500000) hapTell(who, 'is sending a ' + mediaWord(kind) + '\u2026', { em: MEDIA_ICON[kind] });
   } else if (m.t === 'fchunk') {
     const inc = stg.incoming[id];
     if (!inc) return;
@@ -13424,8 +13472,9 @@ const HAP_IC = {
   morse: '<path class="ln fat" d="M6 18h.01M14 18h.01M22 18h8"/>'
 };
 const HAP_C = { game: '#ff5fa2', join: '#ff5fa2', music: '#b68cff', morse: '#f2a93b' };
-const HAP_MUSIC_MS = 45000;
-var hapL = [], hapEl = null, hapT = 0, hapMine = false, hapBub = null, hapBubT = 0, hapSkip = '', hapNo = '', hapJoin = '';
+/* Playing and Morse are over this long after the last note or word: no tab to nowhere. */
+const HAP_OVER = { music: 15000, morse: 30000 };
+var hapL = [], hapEl = null, hapT = 0, hapMine = false, hapBub = null, hapBubT = 0, hapSkip = '', hapNo = '', hapJoin = '', hapBubAt = 0, hapNext = null, hapLiveT = 0;
 /* {ic, t, me} of the game I am in, or null. */
 function gameTurn() {
   if (!game || !channelUp) return null;
@@ -13442,7 +13491,7 @@ function hapInside() {
   return !callAside && !ui.views.live.hidden;
 }
 function hapSeen(k) {
-  if (!hapInside()) return false;
+  if (k === 'tell' || !hapInside()) return false;
   const morse = ui.views.live.classList.contains('morse-on');
   if (k === 'morse') return morse;
   if (morse) return false;
@@ -13457,16 +13506,16 @@ function hapAdd(o) {
   hapL = hapL.filter(x => x.key !== o.key);
   hapL.push(o);
   if (hapL.length > 30) hapL.shift();
-  if (o.k === 'music') setTimeout(hapPaint, HAP_MUSIC_MS + 100);
   hapPaint();
   if (!(o.k === 'music' && was)) hapSay(o);
   return true;
 }
 function hapList() {
   const now = Date.now(), g = gameTurn(), j = !g && tables && tables.invite ? tables.invite() : null;
-  hapL = hapL.filter(o => !hapSeen(o.k) && !(o.k === 'music' && now - o.at > HAP_MUSIC_MS));
-  const l = hapL.slice().reverse().map(o => o);
-  if (j && j.id !== hapNo && !hapSeen('join')) l.unshift({ k: 'join', key: 'j' + j.id, id: j.id, who: j.who, ic: HAP_OF[j.g], t: 'Join ' + j.who, sh: 'Join', s: 'wants to play ' + j.name, go: 'Join' });
+  hapL = hapL.filter(o => !hapSeen(o.k) && !(HAP_OVER[o.k] && (now - o.at > HAP_OVER[o.k] || !hapWho(o))));
+  /* What names me goes before the rest. */
+  const r = hapL.slice().reverse(), l = r.filter(o => o.you).concat(r.filter(o => !o.you));
+  if (j && anyLinkOpen() && j.id !== hapNo && !hapSeen('join')) l.unshift({ k: 'join', key: 'j' + j.id, id: j.id, who: j.who, ic: HAP_OF[j.g], t: 'Join ' + j.who, sh: 'Join', s: 'wants to play ' + j.name, go: 'Join' });
   if (g && !hapSeen('game')) {
     const o = { k: 'game', key: 'g' + g.t, me: g.me, ic: g.ic, t: g.t, sh: g.me ? 'Go' : 'Game', s: g.s, go: 'Play' };
     if (hapSkip !== o.key) l[g.me ? 'unshift' : 'push'](o); else hapSkip = o.key;
@@ -13496,9 +13545,10 @@ function hapPaintNow() {
   hapMine = mine;
   const j = o && l.find(x => x.k === 'join');
   if (j && j.id !== hapJoin) { hapJoin = j.id; buzz(20); hapSay(j); }
-  if (hapBub && (hapSeen(hapBub._o.k) || (hapBub._ph ? hapInside() || callAside : !hapInside()))) hapHush();
+  if (hapBub && (hapSeen(hapBub._o.k) || (hapBub._ph !== '' && (hapBub._ph ? hapInside() || callAside : !hapInside())) ||
+    (hapBub._o.k === 'join' && !(j && j.id === hapBub._o.id)) || (hapBub._o.k === 'game' && !mine))) hapHush();
   document.querySelectorAll('.pp.hap-on').forEach(e => { if (!o || e.dataset.id !== hapWho(o)) e.classList.remove('hap-on'); });
-  if (!at) { if (hapEl) hapEl.remove(); document.body.classList.remove('hap-up'); return; }
+  if (!at) { clearInterval(hapLiveT); hapLiveT = 0; if (hapEl) hapEl.remove(); document.body.classList.remove('hap-up'); return; }
   const c = HAP_C[o.k] || '#9be15d', face = hapWho(o), p = face && ui.groupRow.querySelector('.pp[data-id="' + CSS.escape(face) + '"]');
   if (p) { p.classList.add('hap-on'); p.style.setProperty('--hk', c); }
   if (!hapEl) {
@@ -13524,12 +13574,22 @@ function hapPaintNow() {
   document.body.classList.toggle('hap-up', at[2] === 'tab');
   if (hapEl.parentNode !== at[0]) {
     at[0].insertBefore(hapEl, at[1]);
-    if (at[2] === 'tab') barAnim(hapEl, [{ transform: 'translateY(100%)' }, { transform: 'none' }], 300, { easing: 'cubic-bezier(.3, 1.4, .5, 1)' });
+    if (at[2] === 'tab') barAnim(hapEl, [{ transform: 'translateY(100%)' }, { transform: 'none' }], 300, { easing: 'cubic-bezier(.3, 1.4, .5, 1)', pseudoElement: '::before' });
+    hapWobble(120);
   }
+  if (!hapLiveT) hapLiveT = setInterval(() => { hapPaint(); hapWobble(30); }, 4500);
+}
+/* A little shake of its picture and words every few seconds: it is live. Someone
+   else's turn stays still. */
+function hapWobble(wait) {
+  if (!hapEl || !hapEl.isConnected || document.hidden || hapEl.classList.contains('calm')) return;
+  const go = (el, r, y, d) => barAnim(el, [0, -r, r, -r * .7, r * .5, 0].map((a, i) => ({ transform: 'translateY(' + (i % 2 ? -y : 0) + 'px) rotate(' + a + 'deg)' })), 620, { delay: d, easing: 'ease-in-out' });
+  go(hapEl.children[0].firstElementChild, 16, 2, wait);
+  go(hapEl.children[1], 3, 1.5, wait + 70);
 }
 /* The circle of the one it came from. */
 function hapWho(o) {
-  if (!o || o.k === 'game') return '';
+  if (!o || o.k === 'game' || o.away) return '';
   const p = (circlePeople() || []).find(x => !x.me && (o.cid ? String(x.id) === String(o.cid) : x.name === o.who));
   return p ? String(p.id) : '';
 }
@@ -13550,7 +13610,25 @@ function hapDrop(o) {
   if (o.k === 'join') hapNo = o.id; else if (o.k === 'game') hapSkip = o.key; else hapL = hapL.filter(x => x.key !== o.key);
   hapPaint();
 }
-/* ---- the bubble ---- */
+/* ---- the bubble ----
+   Everything that someone does reaches you in this one look (owner, 29 December: "how
+   notifications should look like, make them fleeting"): hapTell(who, what, more) for what
+   needs no way back, hapAdd() for what does. In the call it points at their avatar, on
+   other pages it sits at the top. more: {em, c: colour, go: a key's word, run: what the
+   key does (gets their circle's id), must: a plain notice when a bubble cannot show}. */
+function hapTell(who, what, more) {
+  const o = Object.assign({ k: 'tell', key: 'tell', who: who || 'Someone', s: what }, more);
+  if (hapBub && hapBub._o.who === o.who && hapBub._o.s === o.s) { clearTimeout(hapBubT); hapBubT = setTimeout(hapEnd, 3500); return; }
+  /* What was just said stays long enough to read. */
+  if (hapBub && hapBub._o.k !== 'tell' && Date.now() - hapBubAt < 2500) { hapNext = o; return; }
+  if (!hapSay(o) && o.must) toast((o.em ? o.em + ' ' : '') + o.who + ': ' + o.s, 3500, o.run && (() => o.run('')));
+}
+function hapEnd() {
+  const o = hapNext;
+  hapNext = null;
+  hapHush();
+  if (o) hapTell(o.who, o.s, o);
+}
 function hapHush() {
   clearTimeout(hapBubT);
   const b = hapBub;
@@ -13562,31 +13640,36 @@ function hapHush() {
 function hapSay(o) {
   hapHush();
   const onPhone = !!(phone && !phone.min && phone.st === 'talk');
-  if (document.hidden || (!onPhone && !hapInside()) || sosAskT) return;
+  const onTop = !onPhone && !hapInside();
+  if (document.hidden || (onTop && o.k !== 'tell') || sosAskT) return false;
   /* On the table with cards to play, or a keyboard on a small phone: the tab is enough. */
-  if (!onPhone && hapSeen('game') && hapMine) return;
+  if (!onPhone && hapSeen('game') && hapMine) return false;
   const v = window.visualViewport, high = document.body.classList.contains('typing') && v ? v.height : innerHeight;
-  if (high < 420 || document.body.classList.contains('qr-on')) return;
+  if (high < 420 || document.body.classList.contains('qr-on')) return false;
+  ui.toast.hidden = true;
   const b = document.createElement('button'), face = hapWho(o);
   b.type = 'button';
-  b.className = 'hap-b' + (onPhone ? ' on-ph' : '');
-  b.style.setProperty('--hk', HAP_C[o.k] || '#9be15d');
+  b.className = 'hap-b' + (onPhone ? ' on-ph' : onTop ? ' on-top' : '');
+  b.style.setProperty('--hk', o.c || HAP_C[o.k] || '#9be15d');
   const pic = document.createElement('span'), txt = document.createElement('span'), nm = document.createElement('b'), say = document.createElement('span');
   pic.className = 'hb-ic'; txt.className = 'hb-t'; say.className = 'hb-s'; say.dir = 'auto';
   if (o.it && o.it.kind === 'photo' && o.it.url) { const i = document.createElement('img'); i.alt = ''; i.src = o.it.url; i.onerror = () => { pic.innerHTML = hapPic(o); }; pic.append(i); }
-  else if (o.k !== 'text') pic.innerHTML = hapPic(o);
-  nm.textContent = o.who;
-  say.textContent = o.s;
+  else if (o.k !== 'text' && (o.k !== 'tell' || o.em)) pic.innerHTML = hapPic(o);
+  nm.textContent = o.you ? o.who + ' to you' : o.who;
+  if (o.k === 'text') atInto(say, o.s); else say.textContent = o.s;
   txt.append(nm, say);
   if (o.sub) { const s = document.createElement('small'); s.textContent = o.sub; txt.append(s); }
   if (pic.firstChild) b.append(pic);
   b.append(txt);
-  if (o.go) { const g = document.createElement('span'); g.className = 'hb-go'; g.textContent = o.go; b.append(g); }
-  b._o = o; b._ph = onPhone;
+  if (o.go && (o.k !== 'tell' || !o.at || face)) { const g = document.createElement('span'); g.className = 'hb-go'; g.textContent = o.go; b.append(g); }
+  b._o = o; b._ph = onTop ? '' : onPhone;
   hapDrag(b, () => hapGo(o), hapHush);
   if (onPhone) {
     const k = document.querySelector('#phone .ph-keys').getBoundingClientRect();
     b.style.bottom = Math.round(innerHeight - k.top + 74) + 'px';
+  } else if (onTop) {
+    const c = callAside && $('callStrip');
+    if (c) b.style.top = Math.round(c.getBoundingClientRect().bottom + 6) + 'px';
   } else {
     const box = document.querySelector('#viewLive .people-box').getBoundingClientRect(), f = face && ui.groupRow.querySelector('.pp[data-id="' + CSS.escape(face) + '"]'), r = f && f.getBoundingClientRect();
     b.style.top = Math.round(box.bottom + 5) + 'px';
@@ -13597,7 +13680,9 @@ function hapSay(o) {
   document.body.append(b);
   hapBub = b;
   barAnim(b, [{ transform: 'translateY(-14px) scale(.9)', opacity: 0 }, { transform: 'none', opacity: 1 }], 280, { easing: 'cubic-bezier(.3, 1.4, .5, 1)' });
-  hapBubT = setTimeout(hapHush, Math.min(8500, 4000 + String(o.s || '').length * 45));
+  hapBubAt = Date.now();
+  hapBubT = setTimeout(hapEnd, Math.min(8500, (o.k === 'tell' && !o.go ? 2800 : 4000) + String(o.s || '').length * 45));
+  return true;
 }
 /* ---- going there ---- */
 function hapOpen(id) {
@@ -13607,7 +13692,9 @@ function hapOpen(id) {
 }
 function hapGo(o) {
   if (!o) return;
+  const id = o.k === 'tell' ? hapWho(o) : '';
   hapHush();
+  if (o.k === 'tell') { if (o.run && (!o.at || id)) { buzz(12); o.run(id); } return; }
   buzz(12);
   if (o.k === 'game') hapOpen('games');
   else if (o.k === 'join') { hapOpen('games'); if (o.id && tables) tables.sit(o.id); }
@@ -13622,10 +13709,12 @@ function hapGo(o) {
 /* ---- a reply over the table ----
    The table keeps its size: the box floats on the keyboard. */
 var qrBox = null, qrLow = 0;
-function qrOpen(o) {
+/* o: the text tapped; none for a new one (textTo), which starts with `at`. */
+function qrOpen(o, at) {
   qrClose();
-  const all = hapL.filter(x => x.k === 'text');
-  hapL = hapL.filter(x => x.k !== 'text');
+  hapHush();
+  const all = o ? hapL.filter(x => x.k === 'text') : [];
+  if (o) hapL = hapL.filter(x => x.k !== 'text');
   document.body.style.height = document.body.getBoundingClientRect().height + 'px';
   document.body.classList.add('qr-on');
   const f = document.createElement('form');
@@ -13635,18 +13724,22 @@ function qrOpen(o) {
   document.body.append(f);
   qrBox = f;
   qrLow = innerHeight;
-  (all.length ? all : [o]).slice(-3).forEach(qrSay);
+  (all.length || !o ? all : [o]).slice(-3).forEach(qrSay);
   const i = f.querySelector('input');
   f.querySelector('.qr-x').onclick = qrClose;
   f.onsubmit = e => { e.preventDefault(); if (chatSay(i.value)) { buzz(10); qrClose(); } };
   i.onblur = () => setTimeout(() => { if (qrBox === f && document.activeElement !== i) qrClose(); }, 150);
+  if (at) i.value = at;
+  if (!o) i.placeholder = 'Write to everyone';
   i.focus({ preventScroll: true });
+  i.setSelectionRange(i.value.length, i.value.length);
   qrPlace();
 }
 function qrSay(o) {
   const l = qrBox.querySelector('.qr-in'), p = document.createElement('p'), b = document.createElement('b');
   b.textContent = o.who; p.dir = 'auto';
-  p.append(b, ' ' + o.s);
+  p.append(b, ' ');
+  atInto(p, o.s);
   l.append(p);
   while (l.children.length > 3) l.firstChild.remove();
   l.scrollTop = l.scrollHeight;
@@ -13671,7 +13764,7 @@ function qrClose() {
   return true;
 }
 if (window.visualViewport) ['resize', 'scroll'].forEach(n => window.visualViewport.addEventListener(n, qrPlace));
-document.addEventListener('girgir:channel', () => { hapL = []; hapSkip = hapNo = ''; hapHush(); qrClose(); hapPaint(); });
+document.addEventListener('girgir:channel', () => { hapL = []; hapSkip = hapNo = ''; hapNext = null; if (hapBub && hapBub._ph !== '') hapHush(); qrClose(); hapPaint(); });
 /* ----- circles: moods, talk mode, battery and network; a nudge on a ping ----- */
 const MOODS = ['', '\u{1F600}', '\u{1F60E}', '\u{1F634}', '\u{1F914}', '\u{1F973}', '\u{1F637}', '\u{1F3C3}', '\u{1F37D}️', '\u{1F4BC}', '\u{1F697}', '\u{1F3AE}', '❤️', '\u{1F515}'];
 const profiles = {};
@@ -13886,13 +13979,13 @@ function circleBadges(d, p) {
   if (typeof reactLive === 'function') reactLive(d, p.me ? 'me' : p.id);
   if (p.me) {
     d.classList.add('mine');
-    d.addEventListener('click', e => { if (!e.target.closest('.pp-x, .pp-rp') && Date.now() - Number(d.dataset.heldAt || 0) > 700) openProfile(true); });
+    d.addEventListener('click', e => { if (!e.target.closest('.pp-x, .pp-rp') && Date.now() - holdUpAt > 700) openProfile(true); });
     avBind(d, p);
   } else {
     /* Double-tap someone's circle: their card. */
     d.addEventListener('click', e => {
       if (e.target.closest('.pp-x, .pp-rp')) return;
-      if (Date.now() - Number(d.dataset.heldAt || 0) < 700) return;
+      if (Date.now() - holdUpAt < 700) return;
       const t = Date.now();
       if (t - (d.tapAt || 0) < 380) { d.tapAt = 0; personShow(p.id); } else d.tapAt = t;
     });
@@ -14774,7 +14867,7 @@ function songBegin(song, o) {
   ui.ping.classList.toggle('songmode', o.mode === 'play' && mine.size > 0);
   stg.pinnedAt = Date.now();
   stageShow('music');
-  if (o.by && o.by !== 'You') toast('\u{1F3B6} ' + o.by + ' started ' + song.name, 2600);
+  if (o.by && o.by !== 'You') hapTell(o.by, 'started ' + song.name, { em: '\u{1F3B6}', c: HAP_C.music });
   songRun.raf = requestAnimationFrame(songFrame);
 }
 function songTick(last) {
@@ -16115,6 +16208,7 @@ function musMsg(m, cid) {
   if (m.t === 'fx') {
     if (!FUN_SOUNDS.some(f => f.id === m.id)) return;
     funPlay(m.id);
+    if (!m.q && tables && tables.heardRx) tables.heardRx(String(m.p || ''), '', m.id);
     if (cid) { noteGlow(cid, 'fx'); if (!m.q) bandGrow(cid, false, FUN_SOUNDS.find(f => f.id === m.id).face, NOTE_COLORS.fx); eqMark(circleName(cid)); }
   } else if (m.t === 'padhit') {
     const h = String(m.h || '');
@@ -16147,7 +16241,7 @@ function musMsg(m, cid) {
     const e = musSnd.get(h), pad = musPads.find(p => p && p.h === h), seen = cid + '|' + h;
     if (e && e.own && pad && !musKeptSeen.has(seen)) {
       musKeptSeen.add(seen);
-      toast((String(m.by || '').trim().slice(0, 24) || 'A friend') + ' kept your ' + pad.name + ' \u2764\uFE0F');
+      hapTell(String(m.by || '').trim().slice(0, 24) || 'A friend', 'kept your ' + pad.name, { em: '\u2764\uFE0F', c: HAP_C.music });
     }
   } else if (m.t === 'react' || m.t === 'reactto') {
     /* Someone's reaction (owner: global between modes): it pops on THEIR
@@ -16155,7 +16249,7 @@ function musMsg(m, cid) {
     const r = Math.max(0, Math.min(REACTS.length - 1, (m.x || m.r) | 0));
     if (m.t === 'react') { bandGrow(cid, false, REACTS[r][0], REACTS[r][2], REACTS[r][1]); eqMark(circleName(cid)); }
     else avThrow(cid, 'me', r, FUN_SOUNDS.find(f => f.id === m.f));
-    if (tables && tables.heardRx) tables.heardRx(String(m.p || ''));
+    if (tables && tables.heardRx) tables.heardRx(String(m.p || ''), m.f ? '' : REACTS[r][0], m.f);
   } else if (m.t === 'loop') loopIn(m);
 }
 function musCallEnd() {
@@ -16866,7 +16960,8 @@ async function mineKeepGift(h, slot) {
 }
 function funHit(id, el, q) {
   funPlay(id);
-  if (anyLinkOpen() && gdMay('fx')) sendAll(q ? { t: 'fx', id, q: 1 } : { t: 'fx', id });
+  if (anyLinkOpen() && gdMay('fx')) sendAll(q ? { t: 'fx', id, q: 1 } : { t: 'fx', id, p: gameId });
+  if (!q && tables && tables.heardRx) tables.heardRx(gameId, '', id);
   loopRecEv({ k: 'f', id });
   noteGlow('', 'fx', true);
   if (!q) bandGrow('', true, FUN_SOUNDS.find(f => f.id === id).face, NOTE_COLORS.fx);
@@ -17341,11 +17436,11 @@ function reactSend(to, r, f) {
   const now = Date.now();
   if (now - reactAt < 220 || !gdMay('react')) return false;
   reactAt = now;
-  const o = { t: to === '*' ? 'react' : 'reactto', r: r > 14 ? 0 : r, by: String(myName || '').slice(0, 24) };
+  const o = { t: to === '*' ? 'react' : 'reactto', r: r > 14 ? 0 : r, by: String(myName || '').slice(0, 24), p: gameId };
   if (r > 14) o.x = r;
   if (to === '*') {
     if (anyLinkOpen()) sendAll(o);
-    if (tables && tables.heardRx) tables.heardRx(gameId);
+    if (tables && tables.heardRx) tables.heardRx(gameId, REACTS[r][0]);
     bandGrow('', true, REACTS[r][0], REACTS[r][2], REACTS[r][1]);
     eqMark('');
   } else {
@@ -17788,7 +17883,7 @@ async function giftSound(h) {
   musKeep(h, v.b64, v.r || MUS_RATE, false);
   return true;
 }
-function giftTell(o) { buzz(12); toast('\u{1F381} ' + (o.by || 'A friend') + ' sent you ' + o.nm + '. It is in Music, Mine', 3500); }
+function giftTell(o) { buzz(12); hapTell(o.by || 'A friend', 'sent you ' + o.nm + '. It is in Music, Mine', { em: '\u{1F381}', c: HAP_C.music, must: 1 }); }
 function giftIn(m, cid) {
   const h = String(m.h || '');
   if (!/^[0-9a-f]{16}$/.test(h)) return;
@@ -17957,7 +18052,8 @@ function padSharePaint() {
 /* ----- Hold an avatar (owner, 29 December: "leave interaction on top, on avatar by
    holding on avatar ... make the emoji travel between them ... land on target") -----
    Hold your own: your quick six go to everyone, and Edit picks which six. Hold someone
-   else's: the same six at them alone (reactto, never relayed), with Ping and their card.
+   else's: the same six at them alone (reactto, never relayed), with Text (it starts with
+   their @name), Ping and their card.
    What is thrown at one person flies from one avatar to the other on both phones, the
    two lean towards each other, and it lands with its sound. */
 const AV_QUICK_KEY = 'girgir-quick', AV_QUICK0 = ['\u{1F44F}', '\u{1F618}', '\u{1F917}', '\u2764\uFE0F', '\u{1F602}', '\u{1F44B}'];
@@ -17983,20 +18079,23 @@ function avSend(to, k) {
 /* While a finger is on an avatar the row is not redrawn (avHeld, gdDrawLater): it would
    drop the finger. */
 function avBind(d, p) {
+  /* The mouse events after a held finger must not take the focus from the text box. */
+  d.addEventListener('mousedown', e => e.preventDefault());
   holdPick(d, {
     label: p.me ? 'Send to everyone' : 'Send to ' + (p.name || 'them'),
     title: p.me ? 'TO EVERYONE' : 'TO ' + String(p.name || 'THEM').toUpperCase().slice(0, 14),
-    plain: true,
+    plain: true, cls: 'on-av',
     skip: '.pp-x, .pp-rp',
     busy: on => { avHeld = on; if (!on) renderGroup(); },
     items: () => avQuick().map(k => { const t = avThing(k); return { id: k, face: t.face, name: t.name }; })
       .concat(p.me ? [{ id: 'edit', face: '\u270F\uFE0F', name: 'Edit' }, { id: 'card', face: '\u{1F642}', name: 'You' }]
-        : [{ id: 'ping', face: '\u{1F514}', name: 'Ping' }, { id: 'card', face: '\u{1F464}', name: 'Card' }]),
+        : [{ id: 'text', face: '\u{1F4AC}', name: 'Text' }, { id: 'ping', face: '\u{1F514}', name: 'Ping' }, { id: 'card', face: '\u{1F464}', name: 'Card' }]),
     current: () => '',
     tap: () => {},
     pick: id => {
       if (id === 'edit') avEdit();
       else if (id === 'card') { if (p.me) openProfile(true); else personShow(p.id); }
+      else if (id === 'text') textTo(p);
       else if (id === 'ping') pingOne(p.id);
       else avSend(p.me ? '*' : p.id, id);
     }
@@ -18572,6 +18671,9 @@ document.addEventListener('girgir:channel', ev => {
   document.body.classList.add('hold-teach');
   setTimeout(() => document.body.classList.remove('hold-teach'), 5000);
 });
+/* When a finger last let go after a strip was open: a circle is drawn anew at that
+   moment, so the new one cannot know it was held. */
+var holdUpAt = 0;
 function holdPick(btn, opts) {
   if (!btn) return;
   if (!opts.plain) holdMark(btn);
@@ -18581,7 +18683,7 @@ function holdPick(btn, opts) {
     holdPickClose();
     opened = true;
     const p = document.createElement('div');
-    p.className = 'hold-pick';
+    p.className = 'hold-pick' + (opts.cls ? ' ' + opts.cls : '');
     p.setAttribute('role', 'listbox');
     p.setAttribute('aria-label', opts.label);
     if (opts.title) p.dataset.title = opts.title;
@@ -18641,6 +18743,7 @@ function holdPick(btn, opts) {
     btn.classList.remove('hold-charging');
     if (!down) return;
     down = false;
+    if (opened || holdPanel) holdUpAt = Date.now();
     if (opts.busy) opts.busy(false);
     clearTimeout(timer);
     /* A press that opened the strip must not also count as a tap (the click
@@ -19692,7 +19795,7 @@ function sosIn(m, who, cid) {
     const was = sosMine.re.get(who), k = m.k === 'coming' ? 'coming' : 'seen';
     if (was === k || was === 'coming' || (!was && sosMine.re.size > 30)) return;
     sosMine.re.set(who, k);
-    if (k === 'coming') { buzz([0, 40, 60, 40]); if (!$('sosAsk') || $('sosAsk').hidden) toast('\u{1F3C3} ' + who + ' is coming', 3500); }
+    if (k === 'coming') { buzz([0, 40, 60, 40]); if (!$('sosAsk') || $('sosAsk').hidden) hapTell(who, 'is coming', { em: '\u{1F3C3}', c: '#ff6b62', must: 1 }); }
     sosAskPaint();
     return;
   }
@@ -19703,7 +19806,7 @@ function sosIn(m, who, cid) {
     if (!old || old.id !== id) return;
     sosOthers.delete(key);
     if (sosShown === key) sosHide('sosCard');
-    toast('\u{1F44D} ' + who + ' is OK now', 4000);
+    hapTell(who, 'is OK now', { em: '\u{1F44D}', c: '#4fd6c0', must: 1 });
     sosBar();
     return;
   }
@@ -19897,6 +20000,9 @@ var NEWS = [
     ['rework', 'Back goes one step at a time and never ends a call without asking'],
     ['new', 'Go to the main page and keep talking: a green strip takes you back to the call'],
     ['new', 'A tab over Hold to talk shows the latest text, photo, tune, Morse or game, and takes you there. You can answer a text without leaving the table'],
+    ['new', 'Hold an avatar and pick Text: it starts with their @name, and it stands out on their phone'],
+    ['rework', 'Notices are short bubbles under the avatar of whoever did it, with one key when there is something to do: Ping back, Reply, Call back'],
+    ['better', 'Computer players use our reactions and Fun sounds, and answer yours'],
     ['better', 'The bottom bar shrinks to half its height while you type'],
     ['new', 'Show what you are doing: coffee, Turkish tea, music, a yo-yo. In Your circle, Status'],
     ['new', 'It shows in calls and at the game table, and clears by itself after 3 hours'],
@@ -21925,7 +22031,7 @@ function lineLearn(key, mid, n) {
   if (mine) houseSave(mine); else groupsKeep(list);
   glog('line', 'learnt ' + (wakeOk(n.wk) ? 'ring address' : 'card'));
   if (isNew && g.kind === 'friend') friendInviteDone(key);
-  if (isNew && g.kind === 'friend') toast('\u{1F91D} ' + (name || 'Your friend') + ' is in your contacts', 3000);
+  if (isNew && g.kind === 'friend') hapTell(name || 'Your friend', 'is in your contacts', { em: '\u{1F91D}', c: '#4fd6c0', must: 1 });
 }
 async function lineNote(l, raw) {
   let env;
@@ -22198,12 +22304,13 @@ async function pingFriend(key) {
   toast(n || on ? '\u{1F514} Pinged ' + name : 'Could not reach ' + name, 2200);
   if (n || on) buzz(12);
 }
+function missedTell(g, name) { hapTell(name, 'Missed call', { em: '\u{1F4DE}', c: '#ff6b62', go: 'Call back', must: 1, run: () => callSwitch(g.key) }); }
 /* A ring this phone never picked up: once in the history. */
 function ringMissed(g, id, at) {
   if (ringSeen(id, true)) return;
   if (Date.now() - (Number(at) || 0) > 3 * 86400000) return;
   callRing(g, 'in', 'missed', id, at);
-  toast('Missed call from ' + ringName(g), 4000);
+  missedTell(g, ringName(g));
 }
 function ringInDone(v) {
   const me = ringIn;
@@ -22223,7 +22330,7 @@ function ringInDone(v) {
     return;
   }
   if (window.girgirCalls) window.girgirCalls.end('missed');
-  if (g && !friendLinked(me.key)) { callRing(g, 'in', 'missed', me.id, me.at); toast('Missed call from ' + me.name, 4000); }
+  if (g && !friendLinked(me.key)) { callRing(g, 'in', 'missed', me.id, me.at); missedTell(g, me.name); }
 }
 /* A ring, cancel or ping for this phone, from Firebase (girgir:push, native.js)
    or the line. opened: Android's notification or ring screen was answered. */
@@ -22262,7 +22369,7 @@ async function takeWake(g, m) {
     /* One friend can ping a closed or idle GirGir a few times, not all day. */
     if ((id && ringSeen(id, true)) || !gdTake('wp#' + g.key, [0.05, 4])) return;
     playPing(1);
-    if (!m.opened) toast('\u{1F514} ' + name + ' pinged you', 3000);
+    if (!m.opened) hapTell(name, 'pinged you', { em: '\u{1F514}', c: '#4fd6c0', go: 'Call', must: 1, run: () => callSwitch(g.key) });
     return;
   }
   if (m.k !== 'ring') return;
@@ -22927,7 +23034,7 @@ function dmGot(g, msgs, how) {
   else if (how !== 'call') {
     buzz(8);
     const last = msgs[msgs.length - 1];
-    toast('\u{1F4AC} ' + friendName(g) + ': ' + clipText(cleanText(String(last.s || '')), 40), 3500);
+    hapTell(friendName(g), clipText(cleanText(String(last.s || '')), 160, 400), { go: 'Reply', must: 1, run: () => dmOpen(g.key) });
   }
   return n;
 }

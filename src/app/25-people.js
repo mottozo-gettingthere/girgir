@@ -212,13 +212,13 @@ function circleBadges(d, p) {
   if (typeof reactLive === 'function') reactLive(d, p.me ? 'me' : p.id);
   if (p.me) {
     d.classList.add('mine');
-    d.addEventListener('click', e => { if (!e.target.closest('.pp-x, .pp-rp') && Date.now() - Number(d.dataset.heldAt || 0) > 700) openProfile(true); });
+    d.addEventListener('click', e => { if (!e.target.closest('.pp-x, .pp-rp') && Date.now() - holdUpAt > 700) openProfile(true); });
     avBind(d, p);
   } else {
     /* Double-tap someone's circle: their card. */
     d.addEventListener('click', e => {
       if (e.target.closest('.pp-x, .pp-rp')) return;
-      if (Date.now() - Number(d.dataset.heldAt || 0) < 700) return;
+      if (Date.now() - holdUpAt < 700) return;
       const t = Date.now();
       if (t - (d.tapAt || 0) < 380) { d.tapAt = 0; personShow(p.id); } else d.tapAt = t;
     });

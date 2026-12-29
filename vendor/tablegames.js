@@ -446,6 +446,28 @@
     calm: { hi: ['\u{1F42B}No hurry', '\u{1F375}Good luck, everyone'], six: ['\u{1F343}The dice are kind', '\u{1F60C}Nice'], three: ['\u{1F343}So it goes'], hit: ['\u{1F44B}Safe travels', '\u{1F338}Nothing personal', '\u{1F54A}\uFE0FGo in peace'], ouch: ['\u{1F9D8}I am calm. I am calm', '\u{1F375}It happens'], home: ['\u{1F3E1}Home sweet home'], down: ['\u{1F375}One sip, one trio', '\u{1F60C}There we are'], their: ['\u{1F60C}Well done', '\u{1F44F}Beautiful'], took: ['\u{1F33F}May it serve you', '\u{1F381}A gift'], slow: ['\u{1F422}Good things take time', '\u{1F375}Shall I make more tea?'], win: ['\u{1F33F}The camel wins the long walk'], lose: ['\u{1F91D}Well played'], back: ['\u{1F60A}', '\u{1F44D}'] },
     grump: { hi: ['\u{1F624}I was sleeping', '\u{1F612}Let\u2019s get this over with'], six: ['\u{1F612}Took it long enough', '\u{1F624}Finally'], three: ['\u{1F621}Rigged!'], hit: ['\u{1F6AA}Out!', '\u{1F9B5}Move!', '\u{1F624}You were in my way'], ouch: ['\u{1F92C}Who does that?!', '\u{1F620}I will remember this', '\u{1F9FE}That goes on your list'], home: ['\u{1F612}About time'], down: ['\u{1F612}There. Your turn to suffer', '\u{1F624}Done. Happy?'], their: ['\u{1F624}Beginner\u2019s luck', '\u{1F644}Show-off'], took: ['\u{1F624}Give it back', '\u{1F928}I saw that'], slow: ['\u{1F50B}My battery is dying here', '\u23F0Hello?!'], win: ['\u{1F612}Obviously'], lose: ['\u{1F4E2}I want a recount'], back: ['\u{1F644}', '\u{1F44E}'] }
   };
+  /* Each temper has its own sounds from Fun, for the same moment. */
+  const NOISE = {
+    cool: { three: ['wrong', 'sad'], hit: ['laugh', 'zap', 'boing'], ouch: ['boing', 'wrong'], home: ['tada', 'horn'], down: ['tada', 'zap'], slow: ['crick', 'goat'], win: ['horn', 'laugh'], lose: ['sad', 'burp'] },
+    drama: { three: ['goat', 'sad'], hit: ['squeak', 'baby', 'boing'], ouch: ['goat', 'sad'], home: ['tada', 'baby'], down: ['tada', 'roll'], slow: ['rooster', 'crick'], win: ['horn', 'tada'], lose: ['goat', 'sad'] },
+    calm: { three: ['sad', 'cow'], hit: ['kiss', 'boing'], ouch: ['cow', 'sad'], home: ['ding', 'tada'], down: ['ding', 'tada'], slow: ['crick', 'cow'], win: ['tada', 'ding'], lose: ['sad', 'cow'] },
+    grump: { three: ['wrong', 'burp'], hit: ['boom', 'fart'], ouch: ['wrong', 'burp'], home: ['ding', 'burp'], down: ['boom', 'horn'], slow: ['rooster', 'crick'], win: ['horn', 'boom'], lose: ['fart', 'wrong'] }
+  };
+  /* Another computer joins in, with no words: [at who did it, at who it happened to]. */
+  const JOIN = { cool: ['\u{1F525}\u{1F60E}', '\u{1F602}\u{1F923}'], drama: ['\u{1F62E}\u{1F44F}', '\u{1F917}\u{1F622}'], calm: ['\u{1F44F}\u{1F64C}', '\u{1F917}\u{1F338}'], grump: ['\u{1F44E}\u{1F644}', '\u{1F602}\u{1F971}'] };
+  /* What they say back to a person's reaction, by what it was. */
+  const BACK = [
+    ['\u{1F618}\u2764\u{1F970}\u{1F48B}', { cool: '\u{1F60E}I know, I know', drama: '\u{1F618}Mwah! For ME?!', calm: '\u{1F917}How kind', grump: '\u{1F922}Keep it to yourself' }, { drama: 'kiss', grump: 'burp' }],
+    ['\u{1F44F}\u{1F64C}\u{1F44D}\u2B50\u{1F525}\u{1F389}', { cool: '\u{1F485}Thank you, thank you', drama: '\u{1F929}They love me!', calm: '\u{1F64F}You\u2019re kind', grump: '\u{1F612}About time' }, {}],
+    ['\u{1F602}\u{1F923}', { cool: '\u{1F61C}I\u2019m here all night', drama: '\u{1F62D}Are you laughing at me?', calm: '\u{1F602}Good one', grump: '\u{1F621}What\u2019s so funny?' }, { cool: 'laugh', calm: 'baby' }],
+    ['\u{1F44B}\u270B', { cool: '\u{1F44B}Yo', drama: '\u{1F44B}HI! HI! HI!', calm: '\u{1F44B}Peace', grump: '\u{1F612}What do you want?' }, {}],
+    ['\u{1F917}\u{1F64F}', { cool: '\u{1F917}Careful, new jacket', drama: '\u{1F917}Don\u2019t let go!', calm: '\u{1F917}Come here', grump: '\u{1F6D1}Personal space!' }, {}],
+    ['\u{1F622}\u{1F62D}', { cool: '\u{1F9FB}Here, a tissue', drama: '\u{1F62D}Now I\u2019m crying too!', calm: '\u{1F917}It passes', grump: '\u{1F602}Ha!' }, { drama: 'goat' }],
+    ['\u{1F44E}\u{1F621}\u{1F644}', { cool: '\u{1F61C}Jealous?', drama: '\u{1F494}That hurt', calm: '\u{1F33F}Breathe', grump: '\u{1F44E}Back at you' }, { cool: 'zap', grump: 'fart' }]
+  ];
+  /* A funny sound gets one back. */
+  const ECHO = { kiss: 'kiss', laugh: 'baby', baby: 'laugh', fart: 'fart', burp: 'fart', woof: 'meow', meow: 'woof', quack: 'quack', cow: 'goat', goat: 'cow', rooster: 'quack', squeak: 'squeak', horn: 'boom', boom: 'boing', zap: 'zap', boing: 'boing' };
+  const ECHO_EM = { kiss: '\u{1F48B}', laugh: '\u{1F923}', baby: '\u{1F476}', fart: '\u{1F4A9}', woof: '\u{1F436}', meow: '\u{1F431}', quack: '\u{1F986}', cow: '\u{1F42E}', goat: '\u{1F410}', squeak: '\u{1F9F8}', boom: '\u{1F4A5}', zap: '\u26A1', boing: '\u{1F300}' };
   const CSS = `
 .tg-jk { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 6px; }
 .tg-jk.wide { flex-direction: row; justify-content: center; gap: 12px; }
@@ -781,19 +803,35 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     /* ---- the computers' tempers, the host's side ---- */
     const bot = i => !!(S.seats[i] && S.seats[i].bot);
     function someBot(not) { const l = S.seats.map((s, i) => i).filter(i => bot(i) && i !== not); return l.length ? l[rnd(l.length)] : -1; }
-    function speak(i, kind, to, ms) {
-      if (i < 0 || !bot(i)) return;
-      const m = MOODS[kind], big = m[0] >= 0.9, now = Date.now();
-      if (now + ms - rxAt < (big ? 2600 : 6500) || Math.random() > m[0]) return;
-      const all = (TALK[S.seats[i].m] || TALK.cool)[kind], some = all.filter(q => !said.includes(q)), l = some.length ? some : all, x = l[rnd(l.length)], r = [...x].slice(0, /^.\uFE0F/u.test(x) ? 2 : 1).join('');
-      const snd = m[1] && now - rxSnd > 22000 ? m[1] : '', id = S.id;
-      rxAt = now + ms; said = said.concat(x).slice(-14);
-      if (snd) rxSnd = now;
+    const one = l => l[rnd(l.length)], temper = i => (TALK[S.seats[i].m] ? S.seats[i].m : 'cool');
+    /* `x` starts with its emoji; the rest is said. */
+    function toss(i, x, snd, to, ms) {
+      const r = [...x].slice(0, /^.\uFE0F/u.test(x) ? 2 : 1).join(''), id = S.id;
       setTimeout(() => {
         if (!S || S.id !== id || !host || !bot(i)) return;
-        const e = { t: 'tg', k: 'rx', id, i, r, say: x.slice(r.length), snd, to: m[2] && to >= 0 && to !== i ? to : -1 };
+        const e = { t: 'tg', k: 'rx', id, i, r, say: x.slice(r.length), snd, to: to >= 0 && to !== i ? to : -1 };
         ctx.send(e); rxShow(e);
       }, ms);
+    }
+    function speak(i, kind, to, ms) {
+      if (i < 0 || !bot(i)) return false;
+      const m = MOODS[kind], big = m[0] >= 0.9, now = Date.now();
+      if (now + ms - rxAt < (big ? 2600 : 6500) || Math.random() > m[0]) return false;
+      const all = TALK[temper(i)][kind], some = all.filter(q => !said.includes(q)), x = one(some.length ? some : all);
+      const snd = m[1] && now - rxSnd > 14000 ? one(NOISE[temper(i)][kind] || [m[1]]) : '';
+      rxAt = now + ms; said = said.concat(x).slice(-14);
+      if (snd) rxSnd = now;
+      toss(i, x, snd, m[2] ? to : -1, ms);
+      return true;
+    }
+    /* After a big moment another computer throws one of GirGir's reactions. */
+    function join(by, from, ms) {
+      const i = someBot(from);
+      if (i < 0 || i === by || Math.random() > 0.55) return;
+      const q = by >= 0 && rnd(2) === 0 ? 0 : 1, to = q ? from : by;
+      if (to < 0 || to === i) return;
+      rxAt = Math.max(rxAt, Date.now() + ms + 1300);
+      toss(i, one([...JOIN[temper(i)][q]]), '', to, ms + 1300);
     }
     function mood(e) {
       clearTimeout(slowT);
@@ -804,24 +842,35 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       else if (e.e === 'roll') { if (e.no === 'three') speak(S.turn, 'three', -1, 800); else if (S.die === 6) speak(S.turn, 'six', -1, 700); }
       else if (e.e === 'move') {
         const ms = (e.to - Math.max(0, e.from)) * 120 + 450, h = e.hit && e.hit[0] ? e.hit[0][0] : -1;
-        if (h >= 0) { if (bot(n) && (!bot(h) || rnd(2))) speak(n, 'hit', h, ms); else speak(h, 'ouch', n, ms); }
-        else if (e.to === 56) speak(n, 'home', -1, ms);
+        if (h >= 0) { if (bot(n) && (!bot(h) || rnd(2))) speak(n, 'hit', h, ms); else speak(h, 'ouch', n, ms); join(n, h, ms); }
+        else if (e.to === 56) { speak(n, 'home', -1, ms); if (!bot(n)) join(n, -1, ms); }
       } else if (e.e === 'draw') { if (e.p && dropBy >= 0 && dropBy !== n) speak(dropBy, 'took', n, 700); }
       else if (e.e === 'drop') dropBy = n;
       else if (e.e === 'down') { if (bot(n)) speak(n, 'down', -1, 1500); else speak(someBot(), 'their', n, 1700); }
       else if (e.e === 'sum') { if (n >= 0 && bot(n)) speak(n, 'win', -1, 1200); else speak(someBot(), 'lose', n, 1200); }
-      else if (e.e === 'over') { if (bot(rank)) speak(rank, 'win', -1, 900); else speak(someBot(), 'lose', rank, 900); }
+      else if (e.e === 'over') { if (bot(rank)) speak(rank, 'win', -1, 900); else speak(someBot(), 'lose', rank, 900); join(rank, -1, 1400); }
       else if (e.e === 'jdeal') { if (S.top == null) speak(someBot(), 'hi', -1, 1500); }
       else if (e.e === 'jplay') {
         const m = e.m, ms = jMs(m) - 200, hs = (m.parts || []).flatMap(x => x.hit.map(y => y[0])).filter(s => s !== n), h = m.a === 'burn' ? m.to : m.sw ? m.sw[1][0] : hs.length ? hs[0] : -1;
-        if (h >= 0) { if (bot(n) && jFoe(jT(), n, h) && (!bot(h) || rnd(2))) speak(n, 'hit', h, ms); else speak(h, 'ouch', n, ms); }
-        else if (m.parts && m.parts.some(x => x.way[x.way.length - 1] > 75)) speak(n, 'home', -1, ms);
+        if (h >= 0) { if (bot(n) && jFoe(jT(), n, h) && (!bot(h) || rnd(2))) speak(n, 'hit', h, ms); else speak(h, 'ouch', n, ms); if (jFoe(jT(), n, h)) join(n, h, ms); }
+        else if (m.parts && m.parts.some(x => x.way[x.way.length - 1] > 75)) { speak(n, 'home', -1, ms); if (!bot(n)) join(n, -1, ms); }
       }
       /* Somebody takes their time. */
       if (S.ph === 'play' && !auto(S.turn) && ['roll', 'move', 'draw', 'play'].includes(S.st)) { const id = S.id; slowT = setTimeout(() => { if (S && S.id === id) speak(someBot(), 'slow', S.turn, 0); }, S.g === 'ludo' ? 14000 : 26000); }
     }
-    /* A person reacted: now and then a computer answers. */
-    function heardRx(pid) { if (S && host && S.ph !== 'lobby') speak(someBot(), 'back', seatOf(pid), 900 + rnd(700)); }
+    /* A person reacted (its emoji, or a sound from Fun): a computer answers in kind,
+       at most every few seconds however fast they tap. */
+    function heardRx(pid, r, f) {
+      if (!S || !host || S.ph === 'lobby') return;
+      const i = someBot(), to = seatOf(pid), now = Date.now(), ms = 700 + rnd(600);
+      if (i < 0 || now + ms - rxAt < 3000) return;
+      const b = r && BACK.find(q => q[0].includes([...r][0])), back = f && ECHO[f];
+      if (!back && !b) { speak(i, 'back', to, ms); return; }
+      const loud = now - rxSnd > 7000, snd = loud ? back || b[2][temper(i)] || '' : '';
+      rxAt = now + ms;
+      if (snd) rxSnd = now;
+      toss(i, back ? ECHO_EM[back] : b[1][temper(i)], snd, to, ms);
+    }
 
     /* ---- a reaction, seen: out of that face, or thrown at another ---- */
     function seatEl(i) { const b = ctx.box(); return b && b.offsetParent ? [...b.querySelectorAll('[data-seat="' + i + '"]')].find(n => n.offsetWidth) : null; }
@@ -840,7 +889,14 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       if (b && !calm) {
         const q = b.getBoundingClientRect(), dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy, up = Math.min(-46, dy / 2 - Math.hypot(dx, dy) * 0.32 - 30);
         em.animate([{ transform: at(0, 0, 0.3) }, { transform: at(0, -18, 1.25), offset: 0.22 }, { transform: at(dx / 2, up, 1.1, 200), offset: 0.55, easing: 'ease-in' }, { transform: at(dx, dy, 1, 400), offset: 0.8 }, { transform: at(dx, dy, 1.9, 400), opacity: 1, offset: 0.86 }, { transform: at(dx, dy + 12, 1.2, 400), opacity: 0 }], { duration: 1250, easing: 'ease-out', fill: 'both' });
-        setTimeout(() => { const n = seatEl(e.to); if (n) n.animate([{ translate: '0 0' }, { translate: (dx < 0 ? -7 : 7) + 'px 3px' }, { translate: (dx < 0 ? 5 : -5) + 'px 0' }, { translate: '0 0' }], 320); if (S && e.to === mine()) ctx.feel(18); }, 1000);
+        setTimeout(() => { const n = seatEl(e.to); if (n) n.animate([{ translate: '0 0' }, { translate: (dx < 0 ? -7 : 7) + 'px 3px' }, { translate: (dx < 0 ? 5 : -5) + 'px 0' }, { translate: '0 0' }], 320); if (S && e.to === mine()) ctx.feel(18);
+          /* It bursts where it lands. */
+          for (let k = 0; k < 6 && layer; k++) {
+            const d = el('div', 'tg-em', e.r), g = k * 1.05 + 0.4;
+            d.style.left = cx + dx + 'px'; d.style.top = cy + dy + 'px'; layer.append(d);
+            d.animate([{ transform: at(0, 0, 0.4), opacity: 1 }, { transform: at(Math.cos(g) * 40, Math.sin(g) * 40, 0.5, k * 60), opacity: 0 }], { duration: 520, easing: 'ease-out', fill: 'both' });
+            setTimeout(() => d.remove(), 530);
+          } }, 1000);
         gone(1260);
       } else {
         em.animate(calm ? [{ transform: at(0, 0, 1.2), opacity: 1 }, { transform: at(0, 0, 1.2), opacity: 1, offset: 0.85 }, { transform: at(0, 0, 1.2), opacity: 0 }] : [{ transform: at(0, 0, 0.3) }, { transform: at(0, 0, 1.7, -10), offset: 0.18 }, { transform: at(0, 0, 1.45, 8), offset: 0.3 }, { transform: at(0, 0, 1.45), opacity: 1, offset: 0.75 }, { transform: at(0, -26, 1.2), opacity: 0 }], { duration: 1700, easing: 'ease-out', fill: 'both' });

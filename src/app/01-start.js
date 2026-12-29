@@ -501,13 +501,19 @@ function holdSay(key, face, text, cls, clear) {
 function holdSayOff() { if (holdSayEl) holdSayEl.remove(); holdSayEl = null; }
 
 /* `tap`: what a tap on it does. */
+/* A notice about this phone itself. What someone else did: hapTell(). */
 function toast(msg, ms = 2600, tap) {
+  hapHush();
   ui.toast.textContent = msg;
   ui.toast.onclick = tap ? () => { ui.toast.hidden = true; tap(); } : null;
   ui.toast.classList.toggle('taps', !!tap);
   ui.toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { ui.toast.hidden = true; }, ms);
+  ui.toast.classList.remove('bye');
+  toastTimer = setTimeout(() => {
+    ui.toast.classList.add('bye');
+    toastTimer = setTimeout(() => { ui.toast.hidden = true; ui.toast.classList.remove('bye'); }, 170);
+  }, ms);
 }
 
 //#wifi

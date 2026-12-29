@@ -125,7 +125,7 @@ function primaryMsg(m) {
       const on = !!m.long;
       if (on !== longRange) {
         setLongRange(on, extras.length > 0);
-        toast((cleanList(m.from) || peerName || 'They') + (on ? ' turned on long range' : ' turned long range off'), 3000);
+        hapTell(cleanList(m.from) || peerName, on ? 'turned on long range' : 'turned long range off', { em: '\u{1F4E1}', c: '#4fd6c0' });
       }
     }
     else if (m.t === 'mword' || m.t === 'mbreak' || m.t === 'mclear') {
@@ -911,7 +911,8 @@ function receivePing(level, who) {
   void ui.flash.offsetWidth;
   ui.flash.hidden = false;
   setTimeout(() => { ui.flash.hidden = true; }, Math.max(level >= 2 ? 1700 : 540, ms));
-  if (level >= 1) toast((who ? who + ': ' : '') + (level >= 2 ? 'SOS' : 'Urgent ping'), level >= 2 ? 3000 : 2500);
+  if (level >= 2) toast((who ? who + ': ' : '') + 'SOS', 3000);
+  else hapTell(who || peerName, level ? 'pinged you: urgent!' : 'pinged you', { em: level ? '\u{1F6A8}' : '\u{1F514}', c: level ? '#f2a93b' : '#4fd6c0', go: 'Ping back', at: 1, run: pingOne });
 }
 
 let lastPingAt = 0;

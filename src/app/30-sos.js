@@ -234,7 +234,7 @@ function sosIn(m, who, cid) {
     const was = sosMine.re.get(who), k = m.k === 'coming' ? 'coming' : 'seen';
     if (was === k || was === 'coming' || (!was && sosMine.re.size > 30)) return;
     sosMine.re.set(who, k);
-    if (k === 'coming') { buzz([0, 40, 60, 40]); if (!$('sosAsk') || $('sosAsk').hidden) toast('\u{1F3C3} ' + who + ' is coming', 3500); }
+    if (k === 'coming') { buzz([0, 40, 60, 40]); if (!$('sosAsk') || $('sosAsk').hidden) hapTell(who, 'is coming', { em: '\u{1F3C3}', c: '#ff6b62', must: 1 }); }
     sosAskPaint();
     return;
   }
@@ -245,7 +245,7 @@ function sosIn(m, who, cid) {
     if (!old || old.id !== id) return;
     sosOthers.delete(key);
     if (sosShown === key) sosHide('sosCard');
-    toast('\u{1F44D} ' + who + ' is OK now', 4000);
+    hapTell(who, 'is OK now', { em: '\u{1F44D}', c: '#4fd6c0', must: 1 });
     sosBar();
     return;
   }

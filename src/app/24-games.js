@@ -977,6 +977,46 @@ function chatKinds(it) {
   if (it.type === 'text') { CHAT_URL.lastIndex = 0; return CHAT_URL.test(it.s) ? ['text', 'links'] : ['text']; }
   return ['other'];
 }
+/* ----- @name (owner, 29 December) -----
+   Only words in the text, so every version shows them: a name of this call after an @. */
+function atFind(s, names) {
+  let hit = null;
+  names.forEach(n => {
+    for (let i = s.indexOf('@' + n); i >= 0; i = s.indexOf('@' + n, i + 1)) {
+      const end = i + 1 + n.length;
+      if (/[\p{L}\p{N}]/u.test(s.slice(end, end + 2)[0] || '')) continue;
+      if (!hit || i < hit.i || (i === hit.i && end > hit.end)) hit = { i, end, n };
+      break;
+    }
+  });
+  return hit;
+}
+const atMe = s => !!myName && !!atFind(s, [myName]);
+function atInto(box, s) {
+  const names = [...new Set((circlePeople() || []).map(p => p.name).concat(myName))].filter(Boolean);
+  for (let h; (h = atFind(s, names));) {
+    const b = document.createElement('span');
+    b.className = 'st-at' + (h.n === myName ? ' you' : '');
+    b.dir = 'auto';
+    b.textContent = s.slice(h.i, h.end);
+    box.append(s.slice(0, h.i), b);
+    s = s.slice(h.end);
+  }
+  box.append(s);
+}
+/* A text to everyone that starts with someone's @name: in Pulse in its own box,
+   anywhere else in the box over the keyboard, so the screen stays. */
+function textTo(p) {
+  if (!anyLinkOpen()) { toast('Not linked'); return; }
+  /* As they call themselves, not as saved here: their phone looks for that. */
+  p = (circlePeople() || []).find(x => x.id === p.id) || p;
+  const at = p.name ? '@' + p.name + ' ' : '';
+  if (!hapSeen('text')) { qrOpen(null, at); return; }
+  const i = $('pulseIn');
+  if (!atFind(i.value, [p.name || ' '])) i.value = (i.value.trim() ? i.value.trimEnd() + ' ' : '') + at;
+  i.focus({ preventScroll: true });
+  i.setSelectionRange(i.value.length, i.value.length);
+}
 function chatTextNode(s) {
   const span = document.createElement('span');
   span.dir = 'auto';
@@ -985,7 +1025,7 @@ function chatTextNode(s) {
   let m;
   while ((m = CHAT_URL.exec(s))) {
     let url = m[0].replace(/[).,!?;:]+$/, '');
-    if (m.index > last) span.append(s.slice(last, m.index));
+    if (m.index > last) atInto(span, s.slice(last, m.index));
     const a = document.createElement('a');
     a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'st-link';
     a.textContent = url.replace(/^https?:\/\//, '').slice(0, 60) + (url.length > 68 ? '\u2026' : '');
@@ -993,7 +1033,7 @@ function chatTextNode(s) {
     last = m.index + url.length;
     CHAT_URL.lastIndex = last;
   }
-  if (last < s.length) span.append(s.slice(last));
+  if (last < s.length) atInto(span, s.slice(last));
   return span;
 }
 function paintChatFilter() {
@@ -1021,7 +1061,7 @@ function chatRow(it) {
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const tm = it => mk('time', 'st-time', chatClock(it.at));
   if (it.type === 'text') {
-    const row = mk('div', 'st-msg' + (it.me ? ' me' : ''));
+    const row = mk('div', 'st-msg' + (it.me ? ' me' : it.you ? ' to-you' : ''));
     if (!it.me) row.append(mk('b', null, it.who));
     row.append(chatTextNode(it.s), tm(it));
     return row;
@@ -1218,12 +1258,13 @@ function takeText(m, who) {
   /* A friend call's text is also their thread's (already there: no more). */
   if (m.id && !dmFromCall(m)) return;
 //#both
-  chatAdd({ type: 'text', who, s });
-  buzz(20);
-  const o = { k: 'text', who, key: 't' + who, ic: 'text', t: who + ': ' + clipText(s, 40), sh: who, s };
+  const you = atMe(s);
+  chatAdd({ type: 'text', who, s, you });
+  buzz(you ? [20, 60, 30] : 20);
+  const o = { k: 'text', who, key: (you ? 'y' : 't') + who, you, ic: 'text', t: (you ? '@you ' : '') + who + ': ' + clipText(s, 40), sh: (you ? '@ ' : '') + who, s };
   if (qrBox) { qrSay(o); qrPlace(); return; }
   if (hapAdd(o)) { if (!callAside) return; } else if (stg.tab === 'clips' && ['stream', 'text'].includes(pulseView)) return;
-  toast('\u{1F4AC} ' + who + ': ' + clipText(s, 40), 3500);
+  hapTell(who, clipText(s, 160, 400), { go: 'Reply', must: 1, run: () => hapGo(o) });
 }
 
 /* A small question card: two buttons, or a box to type in. */

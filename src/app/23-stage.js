@@ -769,7 +769,7 @@ if ($('shareLoc')) $('shareLoc').onclick = () => {
 function takeShared(m, who, me) {
   const lat = Number(m.lat), lng = Number(m.lng);
   if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
-  if (!me) { buzz([0, 40, 60, 40]); if (!hapAdd({ k: 'loc', who, key: 'l' + who, ic: 'loc', t: who + ' \u00b7 place', sh: who, s: 'shared a location' }) || callAside) toast('\u{1F4CD} ' + who + ' shared a location', 3000); }
+  if (!me) { buzz([0, 40, 60, 40]); if (!hapAdd({ k: 'loc', who, key: 'l' + who, ic: 'loc', t: who + ' \u00b7 place', sh: who, s: 'shared a location' }) || callAside) hapTell(who, 'shared a location', { em: '\u{1F4CD}', must: 1 }); }
   chatAdd({ type: 'loc', lat, lng, who: who || 'Someone', me: !!me });
   if (me) stageShow('chat', true);
 }

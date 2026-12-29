@@ -154,7 +154,7 @@ function lineLearn(key, mid, n) {
   if (mine) houseSave(mine); else groupsKeep(list);
   glog('line', 'learnt ' + (wakeOk(n.wk) ? 'ring address' : 'card'));
   if (isNew && g.kind === 'friend') friendInviteDone(key);
-  if (isNew && g.kind === 'friend') toast('\u{1F91D} ' + (name || 'Your friend') + ' is in your contacts', 3000);
+  if (isNew && g.kind === 'friend') hapTell(name || 'Your friend', 'is in your contacts', { em: '\u{1F91D}', c: '#4fd6c0', must: 1 });
 }
 async function lineNote(l, raw) {
   let env;
@@ -427,12 +427,13 @@ async function pingFriend(key) {
   toast(n || on ? '\u{1F514} Pinged ' + name : 'Could not reach ' + name, 2200);
   if (n || on) buzz(12);
 }
+function missedTell(g, name) { hapTell(name, 'Missed call', { em: '\u{1F4DE}', c: '#ff6b62', go: 'Call back', must: 1, run: () => callSwitch(g.key) }); }
 /* A ring this phone never picked up: once in the history. */
 function ringMissed(g, id, at) {
   if (ringSeen(id, true)) return;
   if (Date.now() - (Number(at) || 0) > 3 * 86400000) return;
   callRing(g, 'in', 'missed', id, at);
-  toast('Missed call from ' + ringName(g), 4000);
+  missedTell(g, ringName(g));
 }
 function ringInDone(v) {
   const me = ringIn;
@@ -452,7 +453,7 @@ function ringInDone(v) {
     return;
   }
   if (window.girgirCalls) window.girgirCalls.end('missed');
-  if (g && !friendLinked(me.key)) { callRing(g, 'in', 'missed', me.id, me.at); toast('Missed call from ' + me.name, 4000); }
+  if (g && !friendLinked(me.key)) { callRing(g, 'in', 'missed', me.id, me.at); missedTell(g, me.name); }
 }
 /* A ring, cancel or ping for this phone, from Firebase (girgir:push, native.js)
    or the line. opened: Android's notification or ring screen was answered. */
@@ -491,7 +492,7 @@ async function takeWake(g, m) {
     /* One friend can ping a closed or idle GirGir a few times, not all day. */
     if ((id && ringSeen(id, true)) || !gdTake('wp#' + g.key, [0.05, 4])) return;
     playPing(1);
-    if (!m.opened) toast('\u{1F514} ' + name + ' pinged you', 3000);
+    if (!m.opened) hapTell(name, 'pinged you', { em: '\u{1F514}', c: '#4fd6c0', go: 'Call', must: 1, run: () => callSwitch(g.key) });
     return;
   }
   if (m.k !== 'ring') return;

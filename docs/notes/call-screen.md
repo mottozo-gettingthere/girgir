@@ -1161,6 +1161,12 @@ staying open), this section wins.
 - Tunes and Morse from others no longer switch your screen.
 - **Reply over the table** (`qrOpen`): floats on the keyboard; the body keeps its height, so the cards do not move.
 - `hapPaint()` waits a tick: call it as often as you like.
+- **The tab is behind the bar** (`.hap.tab::before`, z-index -1 inside `.clean-deck`): the bar and the tab must not become layers of their own (no isolation, transform, filter), or it comes in front. Its picture and words shake every 4.5 s (`hapWobble`); someone else's turn stays still.
+- **Gone when over:** a tune 15 s after its last note, Morse 30 s after its last word (`HAP_OVER`), both when their sender leaves; Join at once when the table closes or fills, 13 s after a host who vanished. The bubble goes with it. A text or a file stays until opened or swiped aside.
+- **Notices** (owner: "how notifications should look like, make them fleeting"): `hapTell(who, what, {em, c, go, run, must, away, at})` for what someone else did and needs no tab (pings, left the call, long range, kept your sound, a gift, SOS coming / OK, a new contact, missed calls, texts from another friend). It points at their avatar; at the top on other pages. `must`: a plain `toast()` where no bubble may show. `toast()` is for this phone itself, in the same look, and so are the slim timed cards. One at a time: each replaces the other.
 
 ## The half-height bar (owner, 29 December)
 `barTight()` in `19-circles.js` sets `body.bar-half` when a keyboard takes over 100 px or an upright page has under 480 px. Same keys, same order, 54 px instead of 84 to 102. It never changes under a finger. Sizes at the end of `31-happening.css`.
+
+## Text from an avatar, and @names (owner, 29 December)
+Hold someone's avatar -> your six, then Text, Ping, Card (`.hold-pick.on-av`). Text (`textTo`) starts with `@Name `: in Pulse in its own box, elsewhere in the box over the keyboard (`qrOpen(null, at)`), so the game or tune stays. It still goes to everyone. The @name is plain words (no new message, older versions just show it): `atFind` knows the names of this call, `atMe` marks a text that names you (`you`: outlined, first in the tab, "Bob to you" on the bubble, a double buzz). Two people with one name are both marked.

@@ -421,6 +421,7 @@ function musMsg(m, cid) {
   if (m.t === 'fx') {
     if (!FUN_SOUNDS.some(f => f.id === m.id)) return;
     funPlay(m.id);
+    if (!m.q && tables && tables.heardRx) tables.heardRx(String(m.p || ''), '', m.id);
     if (cid) { noteGlow(cid, 'fx'); if (!m.q) bandGrow(cid, false, FUN_SOUNDS.find(f => f.id === m.id).face, NOTE_COLORS.fx); eqMark(circleName(cid)); }
   } else if (m.t === 'padhit') {
     const h = String(m.h || '');
@@ -453,7 +454,7 @@ function musMsg(m, cid) {
     const e = musSnd.get(h), pad = musPads.find(p => p && p.h === h), seen = cid + '|' + h;
     if (e && e.own && pad && !musKeptSeen.has(seen)) {
       musKeptSeen.add(seen);
-      toast((String(m.by || '').trim().slice(0, 24) || 'A friend') + ' kept your ' + pad.name + ' \u2764\uFE0F');
+      hapTell(String(m.by || '').trim().slice(0, 24) || 'A friend', 'kept your ' + pad.name, { em: '\u2764\uFE0F', c: HAP_C.music });
     }
   } else if (m.t === 'react' || m.t === 'reactto') {
     /* Someone's reaction (owner: global between modes): it pops on THEIR
@@ -461,7 +462,7 @@ function musMsg(m, cid) {
     const r = Math.max(0, Math.min(REACTS.length - 1, (m.x || m.r) | 0));
     if (m.t === 'react') { bandGrow(cid, false, REACTS[r][0], REACTS[r][2], REACTS[r][1]); eqMark(circleName(cid)); }
     else avThrow(cid, 'me', r, FUN_SOUNDS.find(f => f.id === m.f));
-    if (tables && tables.heardRx) tables.heardRx(String(m.p || ''));
+    if (tables && tables.heardRx) tables.heardRx(String(m.p || ''), m.f ? '' : REACTS[r][0], m.f);
   } else if (m.t === 'loop') loopIn(m);
 }
 function musCallEnd() {
@@ -1172,7 +1173,8 @@ async function mineKeepGift(h, slot) {
 }
 function funHit(id, el, q) {
   funPlay(id);
-  if (anyLinkOpen() && gdMay('fx')) sendAll(q ? { t: 'fx', id, q: 1 } : { t: 'fx', id });
+  if (anyLinkOpen() && gdMay('fx')) sendAll(q ? { t: 'fx', id, q: 1 } : { t: 'fx', id, p: gameId });
+  if (!q && tables && tables.heardRx) tables.heardRx(gameId, '', id);
   loopRecEv({ k: 'f', id });
   noteGlow('', 'fx', true);
   if (!q) bandGrow('', true, FUN_SOUNDS.find(f => f.id === id).face, NOTE_COLORS.fx);
@@ -1647,11 +1649,11 @@ function reactSend(to, r, f) {
   const now = Date.now();
   if (now - reactAt < 220 || !gdMay('react')) return false;
   reactAt = now;
-  const o = { t: to === '*' ? 'react' : 'reactto', r: r > 14 ? 0 : r, by: String(myName || '').slice(0, 24) };
+  const o = { t: to === '*' ? 'react' : 'reactto', r: r > 14 ? 0 : r, by: String(myName || '').slice(0, 24), p: gameId };
   if (r > 14) o.x = r;
   if (to === '*') {
     if (anyLinkOpen()) sendAll(o);
-    if (tables && tables.heardRx) tables.heardRx(gameId);
+    if (tables && tables.heardRx) tables.heardRx(gameId, REACTS[r][0]);
     bandGrow('', true, REACTS[r][0], REACTS[r][2], REACTS[r][1]);
     eqMark('');
   } else {

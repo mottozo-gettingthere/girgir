@@ -36,6 +36,9 @@ document.addEventListener('girgir:channel', ev => {
   document.body.classList.add('hold-teach');
   setTimeout(() => document.body.classList.remove('hold-teach'), 5000);
 });
+/* When a finger last let go after a strip was open: a circle is drawn anew at that
+   moment, so the new one cannot know it was held. */
+var holdUpAt = 0;
 function holdPick(btn, opts) {
   if (!btn) return;
   if (!opts.plain) holdMark(btn);
@@ -45,7 +48,7 @@ function holdPick(btn, opts) {
     holdPickClose();
     opened = true;
     const p = document.createElement('div');
-    p.className = 'hold-pick';
+    p.className = 'hold-pick' + (opts.cls ? ' ' + opts.cls : '');
     p.setAttribute('role', 'listbox');
     p.setAttribute('aria-label', opts.label);
     if (opts.title) p.dataset.title = opts.title;
@@ -105,6 +108,7 @@ function holdPick(btn, opts) {
     btn.classList.remove('hold-charging');
     if (!down) return;
     down = false;
+    if (opened || holdPanel) holdUpAt = Date.now();
     if (opts.busy) opts.busy(false);
     clearTimeout(timer);
     /* A press that opened the strip must not also count as a tap (the click
