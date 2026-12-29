@@ -727,7 +727,7 @@ function phonePaint() {
   /* The same key as the bar's: held, it talks; tapped, the microphone stays on. */
   press('phPtt', live, muted ? 'Tap to unmute' : free ? 'Tap to stop' : live ? 'Talking' : replyTo ? 'Hold to reply' : 'Hold to talk');
   w.hidden = p.min || (callAside && (p.st === 'talk' || p.st === 'out'));
-  gamePill();
+  hapPaint();
   /* The way back from the tools is the call bar's first key. */
   p.on = linked;
   paintEnd();

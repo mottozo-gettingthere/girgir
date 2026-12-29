@@ -203,7 +203,7 @@ var CALL_SHARE = 0.355, callFitK = 1, bandK = 1;
 var barHold = 0;
 function barSize() {
   const b = document.body, m = q => matchMedia(q).matches;
-  if (b.classList.contains('typing') || Date.now() < barHold) return;
+  if (b.classList.contains('typing') || b.classList.contains('qr-on') || Date.now() < barHold) return;
   const s = m('(max-width: 379px), (max-height: 700px), (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) and (max-width: 900px)');
   b.classList.toggle('bar-s', s);
   b.classList.toggle('bar-t', m('(min-width: 600px) and (max-aspect-ratio: 4/5)'));
@@ -211,10 +211,31 @@ function barSize() {
 }
 barSize();
 addEventListener('resize', barSize);
+/* Half the height while a keyboard is up, or on a very short page (owner, 29
+   December); the keys morph there and back. Never under a finger. */
+var barMost = { w: 0, h: 0 }, barTightT = 0;
+function barTight() {
+  const b = document.body, vv = window.visualViewport;
+  if (b.classList.contains('qr-on') || (vv && vv.scale > 1.02)) return;
+  const w = innerWidth, h = Math.round(vv ? vv.height : innerHeight), on = b.classList.contains('bar-half');
+  if (barMost.w !== w) barMost = { w, h };
+  barMost.h = Math.max(barMost.h, h);
+  const typing = b.classList.contains('typing');
+  const half = (typing && barMost.h - h > 100) || (h < 480 && h > w) || (typing && h < 480);
+  if (half === on) return;
+  const bar = $('cdBar');
+  clearTimeout(barTightT);
+  if (bar && bar.matches(':active')) { barTightT = setTimeout(barTight, 200); return; }
+  b.classList.toggle('bar-half', half);
+  if (!bar || !bar.offsetParent) return;
+  bar.querySelectorAll('.cd-face, .cd-tface, .cb2.end svg').forEach(e => barAnim(e, [{ opacity: 0, transform: 'scale(.7)' }, { opacity: 0, transform: 'scale(.7)', offset: .25 }, { opacity: 1, transform: 'none' }], 280));
+}
+if (window.visualViewport) window.visualViewport.addEventListener('resize', barTight);
+addEventListener('resize', barTight);
 function callFit() {
   const v = ui.views && ui.views.live, st = $('stage');
   if (!v || v.hidden || !st) return;
-  if (v.classList.contains('morse-on') || document.body.classList.contains('typing') || Date.now() < barHold) return;
+  if (v.classList.contains('morse-on') || document.body.classList.contains('typing') || document.body.classList.contains('qr-on') || Date.now() < barHold) return;
   const root = document.documentElement;
   /* The band follows the phone's width only: one size on every screen. */
   const bk = Math.floor(Math.min(1, innerWidth / 411) * 50) / 50;
@@ -294,6 +315,7 @@ function renderGroup() {
   if (gdDrawLater()) return;
   gdDrawT = 0;
   requestAnimationFrame(paintBand);
+  hapPaint();
   const row = ui.groupRow;
   const list = circlePeople();
   row.hidden = !list;

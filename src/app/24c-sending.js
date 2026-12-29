@@ -371,8 +371,7 @@ function takeFile(m, who, back) {
     if (S && kind !== 'voice') inc.chain = S.start({ name: item.name, mime }).then(r => { inc.nid = r.id; }).catch(e => { inc.failed = true; inc.err = String((e && e.message) || e); });
     if (again) { renderChat(); return; }
     chatAdd(item);
-    stageShow('chat', true);
-    toast(MEDIA_ICON[kind] + ' ' + who + ' is sending a ' + mediaWord(kind), 2500);
+    if (kind === 'video' || item.size > 1500000) toast(MEDIA_ICON[kind] + ' ' + who + ' is sending a ' + mediaWord(kind), 2500);
   } else if (m.t === 'fchunk') {
     const inc = stg.incoming[id];
     if (!inc) return;
@@ -458,6 +457,7 @@ function mediaHere(item) {
   const b = $('stageChat').getBoundingClientRect(), at = b.width && b.height ? document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) : null;
   if (item.sos || (at && $('stageChat').contains(at))) return;
   const w = mediaWord(item.kind);
+  if (hapAdd({ k: 'media', who: item.who, key: 'f' + Date.now() + item.name, ic: { video: 'photo' }[item.kind] || item.kind, t: item.who + ' \u00b7 ' + w, sh: item.who, s: item.kind === 'file' ? item.name : 'sent a ' + w, sub: item.kind === 'file' ? fmtSize(item.size) : '', it: item }) && !callAside) return;
   toast(MEDIA_ICON[item.kind] + ' ' + w[0].toUpperCase() + w.slice(1) + ' from ' + item.who + ' \u{B7} tap to ' + (item.kind === 'voice' ? 'listen' : item.kind === 'file' ? 'open' : 'look'), 7000, () => openMedia(item));
 }
 /* The phone's own picker. Emptied before, not after: emptying it afterwards may

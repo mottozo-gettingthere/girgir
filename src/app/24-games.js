@@ -84,7 +84,7 @@ function tableLoad() {
       if (!tables) tables = window.GirGirTables.create({
         id: gameId, me: gameMe, send: gameSend, linked: () => anyLinkOpen(), av: avMine, avClean, face: (el, av, n) => avInto(el, av, n, ''), emoji: () => AV_EMOJI[Math.floor(Math.random() * AV_EMOJI.length)],
         fun: id => { if (gamePrefs().snd && FUN_SOUNDS.some(f => f.id === id)) funPlay(id); }, clean: x => clipText(cleanText(x), 24, 96).trim(), box: () => $('gameBox'),
-        sound: gameSound, feel: gameFeel, toast, show: gameShow, redraw: gameRender, pill: gamePill, confetti: gameConfetti,
+        sound: gameSound, feel: gameFeel, toast, show: gameShow, redraw: gameRender, pill: hapPaint, busy: () => !hapSeen('join'), confetti: gameConfetti,
         state: o => {
           if (!o) { if (game && game.kind === 'tg') game = null; gameRender(); return; }
           if (!game || game.kind !== 'tg') { gameClear(); game = { kind: 'tg', host: false, hostName: '', phase: 'lobby', P: new Map(), step: 0 }; }
@@ -736,7 +736,7 @@ function gameTop(box) {
   r.append(x); top.append(r); box.append(top);
 }
 function gameRender() {
-  gamePill();
+  hapPaint();
   const box = $('gameBox');
   if (!box) return;
   if (game && game.kind === 'tg') return tables.draw();
@@ -1169,6 +1169,7 @@ document.addEventListener('focusin', e => {
   kbSlid = 0;
   if (tab !== 'games') stageShow(tab);
   chatKb();
+  barTight();
 });
 document.addEventListener('focusout', e => {
   if (!typeBox(e.target)) return;
@@ -1176,7 +1177,8 @@ document.addEventListener('focusout', e => {
   document.body.style.removeProperty('--kb');
   /* The page grows back a moment after the keyboard goes. */
   barHold = Date.now() + 450;
-  setTimeout(() => { barSize(); callFit(); }, 480);
+  setTimeout(barTight, 60);
+  setTimeout(() => { barSize(); barTight(); callFit(); }, 480);
 });
 /* A tap beside the box puts the keyboard away. It goes by where the finger
    went down: the page can move under it as the keyboard comes. */
@@ -1218,8 +1220,10 @@ function takeText(m, who) {
 //#both
   chatAdd({ type: 'text', who, s });
   buzz(20);
-  stageShow('chat', true);
-  if (stg.tab !== 'clips' || !['stream', 'text'].includes(pulseView)) toast('\u{1F4AC} ' + who + ': ' + clipText(s, 40), 3500);
+  const o = { k: 'text', who, key: 't' + who, ic: 'text', t: who + ': ' + clipText(s, 40), sh: who, s };
+  if (qrBox) { qrSay(o); qrPlace(); return; }
+  if (hapAdd(o)) { if (!callAside) return; } else if (stg.tab === 'clips' && ['stream', 'text'].includes(pulseView)) return;
+  toast('\u{1F4AC} ' + who + ': ' + clipText(s, 40), 3500);
 }
 
 /* A small question card: two buttons, or a box to type in. */

@@ -190,8 +190,5 @@ Twelve moving drawings in `src/app/25c-things.js` (`THINGS`, `thDraw`, `thPick`;
 - Drawings go on where they were after a redraw (`--t`). Battery saver and reduced motion: a still picture.
 - `.tg-jb svg` styles every svg on Jakaroo's board: anything drawn there needs its own size rule.
 
-## The game pill (owner, 29 December)
-`src/app/24d-game-pill.js`, `31-game-pill.css`, `turn()` in `vendor/tablegames.js`.
-- One button (`.gp`) moved by `gamePillAt()`: over the message box in Pulse (the messages end above it), over the keys of the call screen, small on the avatars bar in Music and Morse (their screens are full), small in the strip on the main page. Never on the table itself.
-- `gameTurn()` says what it reads: the tables through `tables.turn()`, trivia and the buzzer here. Pink and beating when it waits for you. Gone when the game is over or left.
-- Something new that changes whose turn it is calls `gamePill()` (it waits a tick, so calling it often is free). Tables call it from `draw()`.
+## Back to the game
+The tab over Hold to talk (`call-screen.md`, "What is going on elsewhere"). `gameTurn()` says whose turn, the tables through `tables.turn()`; `tables.invite()` is a table with a free seat. A friend's new table no longer pulls anyone off another screen (`ctx.busy`): the tab says Join. A friend's quiz still opens by itself.

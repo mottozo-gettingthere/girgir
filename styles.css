@@ -5877,34 +5877,93 @@ body.aside #viewSetup .mswitch, body.aside #lastCallBox { display: none; }
 .cs-end { flex: none; width: 52px; height: 100%; border: 0; border-radius: 10px; background: #c62f26; color: #fff; display: grid; place-items: center; cursor: pointer; } .cs-end svg { width: 26px; height: 26px; }
 @media (prefers-reduced-motion: reduce) { .back-ask, .back-ask .sheet-card, .bk-wave { animation: none; } }
 body.saver .bk-wave { animation: none; }
-/* The way back to a running game from the other screens (24d-game-pill.js). */
-.gp { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 48px; max-width: 220px; padding: 0 16px 0 6px; border: 0; border-radius: 24px; background: #1b262d; box-shadow: inset 0 0 0 2px #ff5fa280, 0 8px 22px #000a; color: var(--fg); font: 700 var(--fs-15)/1.2 var(--sans); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.gp svg { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #ff5fa22e; }
-.gp span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gp.me { background: #ff5fa2; color: #1a0610; box-shadow: 0 0 0 4px #ff5fa240, 0 0 22px #ff5fa280; animation: gpBeat 1.5s ease-in-out infinite; }
-.gp.me svg { background: #1a061030; }
-.gp:active { transform: scale(.95); animation: none; }
-.gp:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
-@keyframes gpBeat { 0%, 55%, 100% { scale: 1; } 15% { scale: 1.05; } 28% { scale: 1; } 40% { scale: 1.03; } }
-/* Pulse: over the message box; the messages end above it. */
-.pl-foot { position: relative; }
-.pl-foot .gp { position: absolute; z-index: 5; right: 6px; bottom: calc(100% + 10px); }
-body.lefty .pl-foot .gp { right: auto; left: 6px; }
-.st-pane:has(.gp) #stageClips.stream, .st-pane:has(.gp) #stageChat { padding-bottom: 62px !important; }
-.pl-foot:has(.gp[data-v="eq"]), .pl-foot:has(.gp[data-v="wave"]) { margin-top: 58px; }
-.stage:has(.rx-box:not([hidden])) .gp { visibility: hidden; }
-/* The call screen: a row of its own over the keys. */
-.phone .gp { align-self: flex-end; margin-top: -8px; }
-body.lefty .phone .gp { align-self: flex-start; }
-@media (orientation: landscape) and (max-height: 560px) { .phone:has(.gp) .ph-mid { grid-row: 1 / 5; } .phone .gp { justify-self: end; } }
-/* Only the picture. */
-.gp.sm { height: 34px; padding: 0 5px; gap: 0; border-radius: 17px; }
-.gp.sm span { display: none; } .gp.sm svg { width: 32px; height: 28px; background: none; }
-.gp.sm::before { content: ''; position: absolute; inset: -8px -8px 0; }
-#viewLive .people-box > .gp { position: absolute; z-index: 4; top: -15px; right: 14px; }
-#viewLive .people-box:has(> .gp) .chan-tab { max-width: calc(100% - 82px); } #viewLive .people-box:has(> .gp) .ct-sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.cs .gp.sm { position: relative; width: 52px; height: 100%; justify-content: center; border-radius: 10px; background: #0a1113; box-shadow: none; }
-.cs .gp.sm.me { background: #ff5fa2; } .cs .gp.sm::before { inset: -6px 0; } .cs .gp.sm svg { width: 38px; height: 36px; }
-@media (max-height: 480px) { .st-pane:has(.gp) #stageClips.stream:not(:has(.wt-msg, .st-msg)) svg { display: none; } }
-@media (prefers-reduced-motion: reduce) { .gp.me { animation: none; } }
-body.saver .gp.me { animation: none; }
+/* ---- What is going on elsewhere in the call (24d-happening.js) ----
+   --hk is the colour of its kind: pink games, green texts and files, purple
+   music, amber Morse. */
+.hap { --hk: #9be15d; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: var(--hk); color: #0b1210; font: 700 var(--fs-14)/1.2 var(--sans); white-space: nowrap; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.hap .hp-ic { display: contents; }
+.hap .hp-ic svg { flex: none; width: 22px; height: 22px; display: block; }
+.hap .hp-ic i { flex: none; font: 17px/1 var(--sans); }
+.hap .ln, .hap-b .ln { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.hap .ln.fat, .hap-b .ln.fat { stroke-width: 5; }
+.hap .hp-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hap em { flex: none; min-width: 22px; height: 18px; padding: 0 3px; box-sizing: border-box; border-radius: 9px; background: #0b1210; color: var(--white); font: 700 var(--fs-12)/18px var(--sans); text-align: center; }
+.hap em:empty { display: none; }
+.hap:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
+.hap.calm { background: #2a3840; color: var(--fg); }
+/* The tab on the bar's edge, over Hold to talk. */
+.hap.tab { position: absolute; z-index: -1; right: var(--frame-inset); bottom: calc(100% - 3px); height: 29px; min-width: var(--kw); max-width: calc(50% - var(--frame-inset) - 40px); padding: 0 10px 2px 8px; border-radius: 14px 14px 0 0; box-shadow: 0 -3px 14px color-mix(in srgb, var(--hk) 40%, transparent); }
+.hap.tab.calm { box-shadow: none; }
+/* Down onto the bar's own edge, never up onto Send. */
+.hap.tab::after { content: ""; position: absolute; inset: 0 -4px -10px; }
+.cd-bar { isolation: isolate; }
+body.lefty .hap.tab { right: auto; left: var(--frame-inset); }
+body.hap-up .cd-pulse.cd-pulse { transform: translateY(44px); visibility: hidden; }
+.hap.me { animation: hapBeat 1.6s ease-in-out infinite; }
+@keyframes hapBeat { 0%, 55%, 100% { filter: none; } 20% { filter: brightness(1.28); } }
+/* The call screen: a row over the keys. */
+.hap.row { align-self: flex-end; height: 44px; max-width: 240px; margin-top: -8px; padding: 0 16px 0 10px; border-radius: 22px; font-size: var(--fs-15); }
+body.lefty .hap.row { align-self: flex-start; }
+@media (orientation: landscape) and (max-height: 560px) { .phone:has(.hap) .ph-mid { grid-row: 1 / 5; } .phone .hap { justify-self: end; } }
+/* The main page's strip: only the picture. */
+.hap.sm { position: relative; flex: none; width: 52px; height: 100%; padding: 0; border-radius: 10px; }
+.hap.sm .hp-t { display: none; } .hap.sm .hp-ic svg { width: 30px; height: 30px; } .hap.sm .hp-ic i { font-size: 22px; }
+.hap.sm em { position: absolute; top: -6px; right: -4px; }
+.hap.sm::before { content: ""; position: absolute; inset: -6px 0; }
+
+/* The one it came from breathes in the same colour. */
+.pp.hap-on .pp-face { animation: hapRing 1.8s ease-in-out infinite; }
+@keyframes hapRing { 0%, 100% { box-shadow: 0 0 0 3px var(--hk); } 50% { box-shadow: 0 0 0 3px var(--hk), 0 0 16px 2px var(--hk); } }
+
+/* The bubble under their avatar. */
+.hap-b { --hb: #22313a; --hl: color-mix(in srgb, var(--hk) 75%, var(--hb)); position: fixed; z-index: 40; box-sizing: border-box; display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 2px solid var(--hl); border-radius: 20px; background: var(--hb); box-shadow: 0 14px 34px #000c; color: var(--fg); font: 500 var(--fs-16)/1.35 var(--sans); text-align: start; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.hap-b:not(.flat, .on-ph)::before { content: ""; position: absolute; top: -10px; left: var(--px); width: 16px; height: 16px; margin-left: -10px; box-sizing: border-box; background: var(--hb); border: 2px solid var(--hl); border-right: 0; border-bottom: 0; border-radius: 4px 0 0; transform: rotate(45deg); }
+.hap-b.on-ph { left: 20px; right: 20px; max-width: 460px; margin: 0 auto; }
+.hb-ic { flex: none; color: var(--hk); } .hb-ic:empty { display: none; }
+.hb-ic svg { display: block; width: 46px; height: 46px; } .hb-ic i { font: 40px/1.1 var(--sans); }
+.hb-ic img { display: block; width: 92px; height: 68px; object-fit: cover; border-radius: 10px; }
+.hb-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.hb-t b { display: block; color: var(--hk); font: 700 var(--fs-14)/1.3 var(--sans); }
+.hb-s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.hb-t small { display: block; color: var(--muted); font-size: var(--fs-13); }
+.hb-go { flex: none; min-height: 44px; padding: 0 16px; border-radius: 12px; background: var(--hk); color: #0b1210; font: 700 var(--fs-16)/44px var(--sans); }
+@media (max-width: 340px) { .hap.tab { max-width: calc(50% - var(--frame-inset) - 46px); } .hb-go { padding: 0 11px; font-size: var(--fs-14); } .hap-b { gap: 9px; padding: 10px; } }
+@media (max-height: 640px) { .hb-s { -webkit-line-clamp: 3; } }
+
+/* A reply over the table: it floats on the keyboard, the table keeps its size. */
+.qr { position: fixed; z-index: 45; left: 0; right: 0; box-sizing: border-box; padding: 10px max(10px, env(safe-area-inset-left, 0px)) 10px; background: #18232a; border-top: 2px solid #9be15d; border-radius: 20px 20px 0 0; box-shadow: 0 -14px 34px #000b; }
+.qr-in { max-height: 92px; overflow-y: auto; padding: 0 6px 8px; font: 500 var(--fs-16)/1.35 var(--sans); color: var(--fg); overflow-wrap: anywhere; }
+.qr-in p { margin: 0 0 3px; } .qr-in b { color: #9be15d; }
+.qr-row { display: flex; align-items: center; gap: 8px; }
+.qr-row input { flex: 1; min-width: 0; height: 46px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--line); border-radius: 23px; background: var(--bg); color: var(--fg); font: var(--fs-16)/1.2 var(--sans); -webkit-user-select: text; user-select: text; }
+.qr .st-send { width: 46px; height: 46px; background: #9be15d; }
+.qr-x { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--panel-2); color: var(--fg); font: 24px/1 var(--sans); cursor: pointer; }
+
+/* ---- The half-height bar (owner, 29 December) ----
+   A keyboard, or a very short page, leaves little: the same keys in the same order,
+   each lying down, and back up as the room returns (barTight). */
+.cd-bar { transition: background .3s, padding .28s cubic-bezier(.3, 1.3, .5, 1), border-radius .28s; }
+.cd-endwrap { transition: transform .12s, width .28s cubic-bezier(.3, 1.3, .5, 1), height .28s cubic-bezier(.3, 1.3, .5, 1); }
+.cb2, .cd-nav, .cd-talk { transition: transform .12s, background .3s, color .3s, box-shadow .3s, width .28s cubic-bezier(.3, 1.3, .5, 1), height .28s cubic-bezier(.3, 1.3, .5, 1), border-radius .28s; }
+body.bar-half .cd-bar.cd-bar { --frame-r: 27px; --kw: 82px; --kh: 44px; padding-block: 5px; }
+body.bar-half .cd-bar #cdShare, body.bar-half .cd-bar #cdSet { width: 42px; height: 42px; }
+body.bar-half .cd-nav.cd-nav { width: 84px; height: 44px; border-radius: 22px; }
+body.bar-half .cd-face, body.bar-half .cd-tface.cd-tface { flex-direction: row; gap: 5px; }
+body.bar-half .cd-bar .cd-nav svg, body.bar-half .cd-bar .cd-talk svg { flex: none; width: 21px; height: 21px; }
+body.bar-half .cd-talk #cdTalkText { width: 50px; font-size: var(--fs-12); }
+body.bar-half .cd-bar .cd-endwrap { flex-direction: row; }
+body.bar-half .cd-bar .cd-endwrap .cb2.end.back { border-radius: var(--kr) 6px 6px var(--kr); }
+body.bar-half .cd-bar .cd-endwrap #cdHang { flex: 1 1 0; border-radius: 6px var(--kr) var(--kr) 6px; }
+body.bar-half.lefty .cd-bar .cd-endwrap { flex-direction: row-reverse; }
+body.bar-half.lefty .cd-bar .cd-endwrap .cb2.end.back { border-radius: 6px var(--kr) var(--kr) 6px; }
+body.bar-half.lefty .cd-bar .cd-endwrap #cdHang { border-radius: var(--kr) 6px 6px var(--kr); }
+body.bar-half .cd-bar .cd-endwrap .cb2.end svg { width: 26px; height: 26px; }
+body.bar-half .cd-bar .cd-endwrap .cb2.end:not(.back) svg { width: 40px; }
+body.bar-half .cd-bar #cdHang::after { inset: -5px -3px; }
+body.bar-half .cd-peek { transform: translateY(8px); } body.bar-half .cd-peek i { height: 30px; }
+body.bar-half .cd-pulse.cd-pulse { transform: translateY(44px); visibility: hidden; }
+@media (max-width: 408px) { body.bar-half .cd-bar .cd-tface.cd-tface { gap: 3px; } body.bar-half .cd-talk #cdTalkText { width: 42px; font-size: var(--fs-11); } body.bar-half .cd-bar.cd-bar { --kw: 72px; } body.bar-half .cd-nav.cd-nav { width: 70px; } body.bar-half .cd-bar #cdShare, body.bar-half .cd-bar #cdSet { width: 40px; height: 40px; } }
+@media (max-width: 340px) { body.bar-half .cd-bar.cd-bar { --kw: 72px; } body.bar-half .cd-nav.cd-nav { width: 46px; } body.bar-half .cd-bar #cdShare, body.bar-half .cd-bar #cdSet { width: 37px; height: 37px; } body.bar-half .cd-navlbl { display: none; } body.bar-half .cd-bar .cd-talk svg { width: 18px; height: 18px; } }
+
+@media (prefers-reduced-motion: reduce) { .hap.me, .pp.hap-on .pp-face { animation: none; } .pp.hap-on .pp-face { box-shadow: 0 0 0 3px var(--hk); } .cd-bar, .cd-endwrap, .cb2, .cd-nav, .cd-talk { transition: none; } }
+body.saver .hap.me, body.saver .pp.hap-on .pp-face { animation: none; } body.saver .pp.hap-on .pp-face { box-shadow: 0 0 0 3px var(--hk); }

@@ -1152,3 +1152,15 @@ staying open), this section wins.
   camera (photo, video up to 60 s). Leaving the page is what dropped calls. The phone's camera app is only
   the fallback. Picking from the gallery is still the phone's picker. On iPhone and iPad a received
   photo waits for Open or Save (saving by itself opened over the call).
+
+## What is going on elsewhere (owner, 29 December)
+`src/app/24d-happening.js`, `31-happening.css`. Replaces the game pill of the same day.
+- `hapAdd({k, who, key, t, sh, s, ...})` from texts, places, files (once here), music and Morse; games come from `gameTurn()` and `tables.invite()`. Nothing is told that is on the screen already (`hapSeen`).
+- **Bubble** under the avatar, 4 to 8.5 s by length, one at a time; music only once a run. Not during your own turn at the table, nor with less than 420 px of height.
+- **Tab** (`.hap`): on the bar over Hold to talk, a row on the call screen, a picture in the main page's strip. Order: Join, your turn, newest first, someone else's turn last and grey. Swipe aside puts it away. It hides the voice tab while up. Colours in `HAP_C`.
+- Tunes and Morse from others no longer switch your screen.
+- **Reply over the table** (`qrOpen`): floats on the keyboard; the body keeps its height, so the cards do not move.
+- `hapPaint()` waits a tick: call it as often as you like.
+
+## The half-height bar (owner, 29 December)
+`barTight()` in `19-circles.js` sets `body.bar-half` when a keyboard takes over 100 px or an upright page has under 480 px. Same keys, same order, 54 px instead of 84 to 102. It never changes under a finger. Sizes at the end of `31-happening.css`.

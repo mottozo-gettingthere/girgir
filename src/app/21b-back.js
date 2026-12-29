@@ -150,7 +150,7 @@ function asideOff() {
   callAside = false;
   clearInterval(asideT);
   document.body.classList.remove('aside');
-  gamePill();
+  hapPaint();
 }
 function asidePaint() {
   const s = $('callStrip');
@@ -167,7 +167,7 @@ function asidePaint() {
   set('b', who);
   set('small', say + ' \u00b7 tap to go back');
   s.classList.toggle('on', on);
-  gamePill();
+  hapPaint();
   s.firstChild.setAttribute('aria-label', 'Back to the call: ' + who);
 }
 document.addEventListener('girgir:channel', e => {

@@ -310,6 +310,7 @@ function goBack() {
   if (agreeUp()) return false;
   if ($('agree') && !$('agree').hidden) { $('agree').remove(); return true; }
   if (mvClose() || camClose()) return true;
+  if (qrClose()) return true;
   /* An SOS waiting for Send or Cancel: Back is neither. */
   if (sosAskT) return true;
   if (newsTourClose()) return true;

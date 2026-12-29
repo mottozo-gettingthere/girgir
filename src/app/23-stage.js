@@ -23,7 +23,7 @@ function stageShow(tab, auto) {
   if (ui.views.live.classList.contains('morse-on')) tab = 'morse';
   if (auto && stg.tab && stg.tab !== tab && Date.now() - stg.pinnedAt < STAGE_PIN_MS) return;
   stg.tab = tab;
-  gamePill();
+  hapPaint();
   if (tab !== 'music') loopTourGone();
   document.querySelectorAll('.st-pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
   if (tab === 'clips') { renderClips(); }
@@ -110,7 +110,9 @@ function stageNote(kind, n, who, me) {
   stg.notes.push({ at: Date.now(), k: kind, n, who: who || '', me: !!me });
   if (stg.notes.length > 300) stg.notes.splice(0, stg.notes.length - 300);
   if (who || me) pulseEv('music', me ? 'You' : who, me, kind);
-  stageShow('music', true);
+  /* Someone else's tune never moves you off your screen. */
+  if (me) stageShow('music', true);
+  else if (who) { const i = pingKindInfo(kind); hapAdd({ k: 'music', who, key: 'm' + who, em: i.face, t: who + ' plays', sh: who, s: 'is playing ' + (kind === 'clap' ? 'a clapping beat' : 'the ' + i.name.toLowerCase()), go: 'Play along' }); }
   stageMusicKick();
 }
 function stageMusicKick() {
@@ -426,7 +428,7 @@ function renderClips() {
   /* Never pull a key out from under the finger that holds it. */
   if (!box || clipHold) return;
   segRun();
-  gamePill();
+  hapPaint();
   if (!pulseSeen()) return;
   pulseHead();
   if (pulseView === 'text') { renderTexts(); return; }
@@ -767,9 +769,9 @@ if ($('shareLoc')) $('shareLoc').onclick = () => {
 function takeShared(m, who, me) {
   const lat = Number(m.lat), lng = Number(m.lng);
   if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
-  if (!me) { buzz([0, 40, 60, 40]); toast('\u{1F4CD} ' + who + ' shared a location', 3000); }
+  if (!me) { buzz([0, 40, 60, 40]); if (!hapAdd({ k: 'loc', who, key: 'l' + who, ic: 'loc', t: who + ' \u00b7 place', sh: who, s: 'shared a location' }) || callAside) toast('\u{1F4CD} ' + who + ' shared a location', 3000); }
   chatAdd({ type: 'loc', lat, lng, who: who || 'Someone', me: !!me });
-  stageShow('chat', true);
+  if (me) stageShow('chat', true);
 }
 document.addEventListener('girgir:channel', ev => {
   if (ev.detail && ev.detail.up) { if (!stg.tab) stageShow('clips'); return; }

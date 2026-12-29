@@ -1165,7 +1165,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       const o = near.get(id), key = s.g + s.ph + room(s);
       if (o) clearTimeout(o.t);
       near.set(id, { s, key, at: Date.now(), t: setTimeout(() => { near.delete(id); if (!S) ctx.redraw(); }, 13000) });
-      if (!S && (!o || o.key !== key)) { if (!o && s.ph !== 'lobby' && room(s) && no !== id) ctx.toast(whose(s) + ' is playing ' + GAMES[s.g].full + '. You can join in Games'); ctx.redraw(); }
+      if (!S && (!o || o.key !== key)) { ctx.redraw(); }
     }
     function sit(id) {
       const o = near.get(id);
@@ -1207,6 +1207,8 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
           if (host && S.ph === 'lobby' && s.ph === 'lobby' && s.g === S.g && people(S) < 2 && room(s) && (people(s) > 1 || id < S.id)) return sit(id);
           if (S && (host || !lost) && S.ph !== 'over') return;
           if (no === id || (s.ph !== 'lobby' && !inn)) return;
+          /* On another screen: the tab asks, nobody is pulled off what they do. */
+          if (!inn && ctx.busy && ctx.busy()) return ctx.redraw();
           return adopt(s);
         }
         const same = S.v === s.v, was = lost;
@@ -1387,11 +1389,20 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       box.append(w);
     }
 
-    /* Whose turn, for the pill on the other screens. */
+    /* What was just done, in a few words. */
+    const cName2 = c => (cJoker(c) ? 'a joker' : 'the ' + RANK[cRank(c)] + SUIT[cSuit(c)]);
+    function last() {
+      const e = S.ev || {}, i = e.s;
+      if (S.g === 'carioca' && e.e === 'drop' && i !== mine() && S.seats[i] && S.pile && S.pile.length) return nm(i) + ' dropped ' + cName2(S.pile[S.pile.length - 1]);
+      return { ludo: 'Roll the dice', carioca: 'Take a card', jak: 'Play a card', word: S.st === 'talk' ? 'Guess their word' : 'Pick a word' }[S.g];
+    }
+    /* A table in this call that has a free seat, when I sit at none. */
+    function invite() { const o = !S && nearBy(''); return o ? { id: o.s.id, g: o.s.g, who: whose(o.s), name: GAMES[o.s.g].full || GAMES[o.s.g].name } : null; }
+    /* Whose turn, for the tab on the other screens. */
     function turn() {
       const me = S ? mine() : -1;
       if (!S || S.ph === 'over' || lost || (!host && me < 0)) return null;
-      const o = (t, on) => ({ g: S.g, t, me: !!on }), my = S.turn === me;
+      const o = (t, on) => ({ g: S.g, t, me: !!on, say: last() }), my = S.turn === me;
       if (S.ph === 'lobby') return o('Getting ready');
       if (S.st === 'sum' || S.st === 'shown') return o('Next round');
       if (S.g === 'word' && S.st === 'talk') return my ? o('They guess') : o('Guess now', me >= 0);
@@ -2607,7 +2618,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
 
     let sizeT = 0;
     addEventListener('resize', () => { clearTimeout(sizeT); sizeT = setTimeout(() => { if (!S) return; const b = ctx.box(), r = b && b.querySelector('.tg'); if (r && r._word) return; if (r) r.dataset.key = ''; draw(); }, 120); });
-    return { open, msg, leave, thing, others: g => { const o = !S && [...near.values()].find(x => x.s.g !== g && Date.now() - x.at < 13000 && room(x.s)); if (!o) return null; const b = joinKey(o); b.classList.add('near'); return b; }, heardRx, stop: () => stop(), draw, turn, setup, active: () => !!S, busy: () => !!S && S.ph !== 'over' && (host || mine() >= 0), _state: () => S, _secret: () => secret, _push: push };
+    return { open, msg, leave, thing, others: g => { const o = !S && [...near.values()].find(x => x.s.g !== g && Date.now() - x.at < 13000 && room(x.s)); if (!o) return null; const b = joinKey(o); b.classList.add('near'); return b; }, heardRx, stop: () => stop(), draw, turn, invite, sit, setup, active: () => !!S, busy: () => !!S && S.ph !== 'over' && (host || mine() >= 0), _state: () => S, _secret: () => secret, _push: push };
   }
 
   root.GirGirTables = { create, GAMES, rules: { C_DRAW, C_PLAY, L_PATH, L_SAFE, lSquare, lWhere, lMoves, lHits, lSeats, lBest, C_ROUNDS, cSolve, cFits, cSides, cSwaps, cSwap, cIs, cAdd, cRank, cSuit, cJoker, cPts, cName, cWaste, WLIST, J_DEAL, jSq, jRel, jWay, jStep, jApply, jMoves, jBest, jHome, jMate, jWho, jOn, jRank, jRed } };

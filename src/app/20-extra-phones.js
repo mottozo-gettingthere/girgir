@@ -288,12 +288,12 @@ function showShared(m, who) {
     const w = cleanWord(m.w);
     if (!w) return;
     pulseEv('morse', who);
-    stageShow('morse', true);
+    hapAdd({ k: 'morse', who, key: 'd' + who, ic: 'morse', t: who, s: 'is sending Morse', go: 'Listen' });
     /* The tones themselves announce it; the toast, for when the keyer is
        closed, waits until the word is whole so it does not give it away. */
     callKeyer.addWord(w, 'them', {
       onStart: () => buzz(30),
-      onDone: () => { if (ui.callKeyer.hidden) toast(who + ' keyed: ' + w, 4000); }
+      onDone: () => { if (ui.callKeyer.hidden && callAside) toast(who + ' keyed: ' + w, 4000); }
     });
   }
   else if (m.t === 'mbreak') {
