@@ -31,10 +31,10 @@ const $ = id => document.getElementById(id);
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
 //#wifi
-const APP_VERSION = 123;
+const APP_VERSION = 124;
 const CODE_OF = 12;
 //#cell
-const APP_VERSION = 70;
+const APP_VERSION = 71;
 const CODE_OF = 56;
 //#both
 
@@ -131,7 +131,6 @@ const ui = {
   sheet: $('sheet'), btnSettings: $('btnSettings'), btnSheetClose: $('btnSheetClose'),
   installBar: $('installBar'), installText: $('installText'), btnInstall: $('btnInstall'),
   btnInstallHide: $('btnInstallHide'), nameIn: $('nameIn'),
-  routeRow: $('routeRow'), btnEarpiece: $('btnEarpiece'), btnSpeaker: $('btnSpeaker'),
   voice: $('voiceBtn'), voiceFace: $('voiceFace'), voiceName: $('voiceName'),
   updateBar: $('updateBar'), updateText: $('updateText'), btnUpdate: $('btnUpdate'),
   verNow: $('verNow'), verLatest: $('verLatest'), verFoot: $('verFoot'),
@@ -159,7 +158,6 @@ let micRaw = null, micRawTrack = null, micGainNode = null, micGain = 100;
 let myName = '', peerName = '';
 let amOfferer = false, recoverTimer = 0, recovering = false;
 let standbyCode = '', standbyTimer = 0, lastHeard = 0;
-let route = 'earpiece';
 let micDest = null, voice = 'off', voiceNodes = [], micHead = null;
 let voiceTapTimer = 0, lastVoiceTap = 0, pingTaps = [];
 let mode = 'hold', live = false, openMuted = false, remoteLive = false;
@@ -229,7 +227,10 @@ function save() {
 
 /* ---------------- small helpers ---------------- */
 
+/* The main page over a call that goes on (21b-back.js). */
+var callAside = false;
 function show(name) {
+  if (name === 'live') asideOff();
   Object.entries(ui.views).forEach(([k, v]) => { v.hidden = (k !== name); });
   /* Which screen is up, for the header (it is tighter in a call). */
   document.body.dataset.view = name;
@@ -243,10 +244,6 @@ function show(name) {
   if (ui.help) ui.help.hidden = false;
 }
 
-/* One step back: the top-left arrow, and Android's back button (through
-   android-app/native.js). Says whether there was anywhere to go back to;
-   on the start screen or in a call there is not, and the app then just
-   goes to the background (a call keeps going). */
 /* A card that asks once and goes by itself (0.99 / 0.46): a bar shows the
    time left; when it runs out, or the card is closed (×, a tap outside,
    Back), the default happens. Only one at a time. */
@@ -301,30 +298,17 @@ function timedCard(title, text, buttons, ms, def, slim) {
     t = setTimeout(() => me.done(def), ms);
   });
 }
-/* Android's Back with nothing left to close, during a call or a group
-   link (owner, 0.99 / 0.46): ask before going to the background. Keep
-   linked: native.js then asks about the floating button (or goes straight
-   on when it is already on). End, or nothing chosen, or skipped: the call
-   ends and Girgir closes, so nothing runs in the background unasked. */
 window.girgirTimed = (title, text, buttons, ms, def) => timedCard(title, text, buttons, ms, def);
 window.girgirEndCall = () => { try { hangUp(); } catch (e) { /* already ended */ } };
-window.girgirLeaveAsk = (keepLinked, quit) => {
-  const inCall = anyLinkOpen() || (typeof house !== 'undefined' && !!house);
-  if (!inCall) return false;
-  timedCard('Keep linked in the background?', 'Yes: the call carries on while you use other apps. If you do nothing, the call ends and Girgir closes.',
-    [{ label: 'Yes, keep linked', value: 'bg', primary: true }, { label: 'End the call and close', value: 'end' }], 7000, 'end')
-    .then(v => {
-      if (v === 'bg') keepLinked();
-      else { hangUp(); setTimeout(quit, 300); }
-    });
-  return true;
-};
-
+/* One step back: the top-left arrow, and Android's back button (through native.js). Says
+   whether there was anywhere to go. The steps in a call: 21b-back.js. */
 function goBack() {
+  if (backAskClose()) return true;
   /* Leaving without agreeing is leaving. */
   if (agreeUp()) return false;
   if ($('agree') && !$('agree').hidden) { $('agree').remove(); return true; }
   if (mvClose() || camClose()) return true;
+  if (qrClose()) return true;
   /* An SOS waiting for Send or Cancel: Back is neither. */
   if (sosAskT) return true;
   if (newsTourClose()) return true;
@@ -348,6 +332,8 @@ function goBack() {
   if ($('callsSheet') && !$('callsSheet').hidden) { callsClose(); return true; }
   for (const id of ['friendQrSheet', 'personPlSheet', 'addSheet', 'moreSheet']) if ($(id) && !$(id).hidden) { $(id).hidden = true; return true; }
   if (phone && phone.st === 'end') { phoneClose(); return true; }
+  /* Someone is calling: Accept or Decline, Back is neither. */
+  if (phone && phone.st === 'in') return true;
 //#both
   if ($('newsSheet') && !$('newsSheet').hidden) { $('newsSheet').hidden = true; return true; }
   if (ui.sheet && !ui.sheet.hidden) { ui.sheet.hidden = true; return true; }
@@ -378,6 +364,11 @@ function goBack() {
   if (v === 'setup' && homeTab !== 'calls') { homeSet('calls'); return true; }
 //#both
   if (v === 'drill') { closeDrill(); return true; }
+  if (v === 'code' && !adding) {
+    backAsk('Cancel this invite?', [['', 'invite', 'Keep waiting', 'The invite stays open'], ['go', 'close', 'Cancel it', 'It stops working', 1]], 'Stay here')
+      .then(x => { if (x && !ui.views.code.hidden) ui.cancel1.click(); });
+    return true;
+  }
   if (v === 'code') { ui.cancel1.click(); return true; }
   if (v === 'scan') { ui.cancel2.click(); return true; }
   if (v === 'landing' && ui.btnLandHome) { ui.btnLandHome.click(); return true; }
@@ -387,8 +378,11 @@ function goBack() {
   if (v === 'live' && channelUp && !pulseOn()) { setCleanMode('pulse', 'back'); return true; }
 //#cell
   /* From the tools, back to the phone screen. */
-  if (v === 'live' && phone && phone.min) return phoneMin(false);
+  if (v === 'live' && phone && phone.min && phoneMin(false)) return true;
 //#both
+  if (v === 'live') { if (callOn()) backFromCall(); else show('setup'); return true; }
+  /* Nothing is running: twice closes, so one press too many does not. */
+  if (!callOn() && Date.now() - backTwice > 2500) { backTwice = Date.now(); toast('Press Back again to close', 2300); return true; }
   return false;
 }
 window.girgirBack = goBack;
@@ -505,13 +499,19 @@ function holdSay(key, face, text, cls, clear) {
 function holdSayOff() { if (holdSayEl) holdSayEl.remove(); holdSayEl = null; }
 
 /* `tap`: what a tap on it does. */
+/* A notice about this phone itself. What someone else did: hapTell(). */
 function toast(msg, ms = 2600, tap) {
+  hapHush();
   ui.toast.textContent = msg;
   ui.toast.onclick = tap ? () => { ui.toast.hidden = true; tap(); } : null;
   ui.toast.classList.toggle('taps', !!tap);
   ui.toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { ui.toast.hidden = true; }, ms);
+  ui.toast.classList.remove('bye');
+  toastTimer = setTimeout(() => {
+    ui.toast.classList.add('bye');
+    toastTimer = setTimeout(() => { ui.toast.hidden = true; ui.toast.classList.remove('bye'); }, 170);
+  }, ms);
 }
 
 //#wifi

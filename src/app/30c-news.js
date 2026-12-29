@@ -10,6 +10,27 @@
    check asks for it). Kinds: new, rework, fix, patch. `tour` only for big ones, 2 to 4
    slides: [drawing, title, one or two short sentences]. */
 var NEWS = [
+  { n: 124, c: 71, d: '2026-12-29', name: 'Right now', items: [
+    ['rework', 'Back goes one step at a time and never ends a call without asking'],
+    ['new', 'Go to the main page and keep talking: a green strip takes you back to the call'],
+    ['new', 'A tab on Hold to talk shows the symbol of the latest text, photo, tune, Morse or game. Tap it to go there. You can answer a text without leaving the table'],
+    ['new', 'React is the thin yellow strip on the edge of the screen, on every page of a call. Tap it to send the last one again. Hold it, slide to a favourite and let go'],
+    ['new', 'Hold any reaction to make it a favourite'],
+    ['new', 'Hold an avatar and pick Text: it starts with their @name, and it stands out on their phone'],
+    ['rework', 'Notices are short bubbles under the avatar of whoever did it, with one key when there is something to do: Ping back, Reply, Call back'],
+    ['better', 'Computer players use our reactions and Fun sounds, and answer yours'],
+    ['better', 'The bottom bar shrinks to half its height while you type'],
+    ['new', 'Show what you are doing: coffee, Turkish tea, music, a yo-yo. In Your circle, Status'],
+    ['new', 'It shows in calls and at the game table, and clears by itself after 3 hours'],
+    ['new', 'Carioca: hold a card and its set comes to your finger. Drag cards from the pack too'],
+    ['new', 'Carioca: switches for more groups after laying down, and for swapping jokers'],
+    ['new', 'Ludo, Jakaroo and Carioca: a turn timer. Pick the seconds before you start. When time runs out, the game plays for you'],
+    ['fix', 'iPhone: the Speaker key switches between loudspeaker and ear on iOS 26 or later. It no longer turns the sound off'],
+    ['rework', 'Carioca: players sit around the table'],
+    ['fix', 'Join a friend\u{2019}s game in the same call, also in place of a computer'],
+    ['fix', 'Hanging up stops the ringing on the other phone'],
+    ['fix', 'Updates show up sooner, and no longer twice in a row']
+  ] },
   { n: 123, c: 70, d: '2026-12-29', name: 'Jakaroo', items: [
     ['new', 'Jakaroo: cards and marbles, two against two. Computers fill the empty seats'],
     ['new', 'Tap a player before the start to switch teams'],
@@ -55,7 +76,7 @@ var NEWS = [
     ['fix', 'What\u{2019}s my word: typing works again']
   ], tour: [
     ['avatar', 'Make your avatar', 'A face, a radio, an emoji or your photo. In a call, tap your own circle.'],
-    ['react', 'React in one tap', 'Tap React in Pulse and send an emoji, a sound or both.'],
+    ['react', 'React in one tap', 'Tap the yellow strip on the edge of the screen. Hold it for your favourites.'],
     ['sound', 'Share your sounds', 'Record up to 3 seconds in Music, then share it. It can wait for your next call.'],
     ['sos', 'A safer SOS', 'Hold Ping for 15 seconds. Red closes in from the edges. Let go to stop.']
   ] },

@@ -271,51 +271,28 @@
   };
   try { cap.addListener('App', 'appUrlOpen', d => { route(d && d.url); linksOffer(); }); } catch (e) {}
 
-  /* Android's back button: one step back in the page (a pop-up, settings,
-     a screen such as How to or Join); with nowhere to go back to, the app
-     goes to the background, like Home, so a call keeps going. */
+  /* Android's back button: one step back in the page; with nowhere to go back to, leave
+     GirGir with the call on, or close it. */
   if (android) {
     try {
       cap.addListener('App', 'backButton', () => {
-        if (askOpen) return;
+        if (askOpen) { if (askClose) askClose(); return; }
         let handled = false;
         try { handled = !!(window.girgirBack && window.girgirBack()); } catch (e) {}
         if (handled) return;
-        /* Leaving during a link for the first time: offer the floating
-           button first, then go. */
-        /* Nothing running (no call, no group linking): Back closes Girgir,
-           so nothing holds the microphone (0.94 / 0.41). */
-        if (!up) { call('App', 'exitApp').catch(() => call('App', 'minimizeApp').catch(() => {})); return; }
-        const toBackground = () => {
-          if (shouldAskBubble()) { askBubble(() => call('App', 'minimizeApp').catch(() => {})); return; }
-          call('App', 'minimizeApp').catch(() => {});
-        };
-        const quit = () => call('App', 'exitApp').catch(() => call('App', 'minimizeApp').catch(() => {}));
-        const endAndQuit = () => { try { if (window.girgirEndCall) window.girgirEndCall(); } catch (e) {} setTimeout(quit, 300); };
-        /* In a call (owner, 0.99 / 0.46): the page asks "Keep linked in the
-           background?" (nothing chosen = end the call and close). On yes,
-           Girgir stays linked only with the floating button: if it is not
-           on yet, a short card asks for it; nothing chosen = end and close. */
-        const keepLinked = () => {
-          ptt('info').then(i => {
-            if (bubbleWanted() && i && i.overlay) { call('App', 'minimizeApp').catch(() => {}); return; }
-            const ask = window.girgirTimed;
-            if (!ask) { toBackground(); return; }
-            ask('Show the floating button?', 'Girgir stays linked in the background with a round button over the home screen and your other apps: it glows when someone talks, and a tap brings you back. If you do nothing, the call ends and Girgir closes.',
-              [{ label: 'Yes, show it', value: 'yes', primary: true }, { label: 'End the call and close', value: 'end' }], 7000, 'end')
-              .then(v => {
-                if (v !== 'yes') { endAndQuit(); return; }
-                try { localStorage.setItem(BUBBLE_KEY, '1'); localStorage.setItem(ASKED_KEY, '1'); } catch (e) {}
-                syncBubble();
-                if (i && i.overlay) call('App', 'minimizeApp').catch(() => {});
-                else ptt('askOverlay').catch(() => call('App', 'minimizeApp').catch(() => {}));
-              });
-          }).catch(() => toBackground());
-        };
-        let asked = false;
-        try { asked = !!(window.girgirLeaveAsk && window.girgirLeaveAsk(keepLinked, quit)); } catch (e) {}
-        if (asked) return;
-        toBackground();
+        const away = () => call('App', 'minimizeApp').catch(() => {});
+        /* Still loading, or moving between the two pages: only step aside. */
+        if (!window.girgirBack) { away(); return; }
+        /* No call: close, so nothing holds the microphone (0.94 / 0.41). */
+        const quit = () => call('App', 'exitApp').catch(away);
+        /* Leaving with the call on: with the floating button if it is on; the first time,
+           a card with its picture offers it. Either way the call goes on. */
+        const keepLinked = () => ptt('info').then(i => {
+          if (bubbleWanted() ? i && i.overlay : asked()) away(); else askBubble(away);
+        }).catch(away);
+        /* The page asks (21b-back.js); false: there is no call. */
+        try { if (window.girgirLeaveAsk && window.girgirLeaveAsk(keepLinked, quit)) return; } catch (e) {}
+        if (up) away(); else quit();
       });
     } catch (e) {}
   }
@@ -368,7 +345,7 @@
      comes before leaving; after Home or switching apps (when Girgir may not
      put anything on screen) it comes on returning. Asked once. */
   const ASKED_KEY = 'girgir-bubble-asked';
-  let askOpen = false, leftDuringLink = false;
+  let askOpen = false, askClose = null, leftDuringLink = false;
   const asked = () => { try { return localStorage.getItem(ASKED_KEY) === '1'; } catch (e) { return true; } };
   const shouldAskBubble = () => android && up && linked && !asked() && !bubbleWanted();
   const BUBBLE_ART =
@@ -403,8 +380,8 @@
     box.dataset.kind = 'ok';
     box.setAttribute('role', 'dialog');
     box.innerHTML = '<div class="pop-card">' + BUBBLE_ART +
-      '<b class="pop-title">Back to Girgir in one tap \u{1FAE7}</b>' +
-      '<p class="pop-text">A round Girgir button floats over your other apps while you are linked. It glows when someone talks; tap it to go straight back.</p>' +
+      '<b class="pop-title">Back to GirGir in one tap \u{1FAE7}</b>' +
+      '<p class="pop-text">A round GirGir button floats over your other apps while you are linked. It glows when someone talks; tap it to go straight back.</p>' +
       '<button class="btn primary" data-a="yes">Yes, show it</button>' +
       '<button class="btn" data-a="no">Not now</button>' +
       '<p class="note" style="margin:2px 0 0;text-align:center">You can change this any time in Settings.</p></div>';
@@ -420,6 +397,8 @@
       }
       if (after) after();
     };
+    /* Back: the card goes, and nothing else happens. */
+    askClose = () => { box.remove(); askOpen = false; askClose = null; };
     box.querySelector('[data-a="yes"]').onclick = () => done(true);
     box.querySelector('[data-a="no"]').onclick = () => done(false);
     document.body.appendChild(box);
@@ -726,15 +705,14 @@
   }
 
   /* Updates. Each time the app is opened or comes back to the screen (at
-     most every 30 minutes, never during a call) it looks at its GitHub
+     most every 5 minutes, never during a call) it looks at its GitHub
      releases. When a newer build is out it downloads
      it quietly, then offers it in a small bar. Update hands it to Android,
      which asks to confirm (and the first time, to allow Girgir to install
      its updates). Android keeps the name and settings. */
   const LATEST = 'https://api.github.com/repos/mottozo-gettingthere/girgir/releases/latest';
   /* One version for everyone (owner, 27 December): no separate betas. */
-  const CHECK_EVERY_MS = 30 * 60 * 1000;
-  const RECHECK_BEFORE_INSTALL_MS = 10 * 60 * 1000;
+  const CHECK_EVERY_MS = 5 * 60 * 1000;
   const CHECKED_KEY = 'girgir-update-checked';
   const READY_KEY = 'girgir-update-ready';
   const LATER_KEY = 'girgir-update-later';
@@ -792,14 +770,13 @@
 
   async function installUpdate() {
     if (up) return;
-    /* A download from an earlier check can be out of date: a newer build
-       may be out, or Android may refuse that one. Look again first (it
-       fetches only if there is something newer). */
-    const last = Number(store.get(CHECKED_KEY)) || 0;
-    if (Date.now() - last > RECHECK_BEFORE_INSTALL_MS) {
-      store.drop(CHECKED_KEY);
-      await checkUpdate();
-    }
+    /* A download from an earlier check can be out of date, and installing it
+       meant a second update right after (owner, 29 December). Always look
+       first; it fetches only if there is something newer. */
+    if (checking) return;
+    showBar('One moment\u2026', null);
+    store.drop(CHECKED_KEY);
+    await checkUpdate();
     /* Nothing newer left to install (it turned out to be old). */
     if (staleReady() || !readyUpdate()) { hideBar(); return; }
     try {
@@ -850,8 +827,11 @@
   });
 
   async function pickRelease() {
-    const res = await fetch(LATEST, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
-    return res.ok ? res.json() : null;
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 8000);
+    try {
+      const res = await fetch(LATEST, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store', signal: stop.signal });
+      return res.ok ? await res.json() : null;
+    } finally { clearTimeout(t); }
   }
 
   async function checkUpdate() {
@@ -874,6 +854,8 @@
       if (!asset || code <= have) { lastCheckOk = true; return; }
       const ready = readyUpdate();
       if (!ready || ready.code < code) {
+        /* Said at once: the download takes a while on a slow line. */
+        showBar('Getting build ' + (code - 100) + '\u2026', null);
         const got = await call('Updater', 'download', { url: String(asset.browser_download_url) });
         store.set(READY_KEY, JSON.stringify({ code: Number(got.versionCode) || code, name: m[1] }));
       }
@@ -953,7 +935,7 @@
   } catch (e) {}
   if (android) {
     showBuild();
-    setTimeout(checkUpdate, 5000);
+    setTimeout(checkUpdate, 1500);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkUpdate, 1500); });
   }
 })();

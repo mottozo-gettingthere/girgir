@@ -61,6 +61,13 @@ public class CallLinkService extends ConnectionService {
     @Override
     public Connection onCreateIncomingConnection(PhoneAccountHandle acct, ConnectionRequest req) {
         Line l = make(req, true);
+        /* They hung up while Android was still setting this up. */
+        if (l.id != null && Ringer.isGone(getApplicationContext(), l.id)) {
+            l.done = true;
+            l.setDisconnected(new DisconnectCause(DisconnectCause.MISSED));
+            l.destroy();
+            return l;
+        }
         l.setRinging();
         line = l;
         l.timers();

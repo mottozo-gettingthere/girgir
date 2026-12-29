@@ -154,7 +154,7 @@ function lineLearn(key, mid, n) {
   if (mine) houseSave(mine); else groupsKeep(list);
   glog('line', 'learnt ' + (wakeOk(n.wk) ? 'ring address' : 'card'));
   if (isNew && g.kind === 'friend') friendInviteDone(key);
-  if (isNew && g.kind === 'friend') toast('\u{1F91D} ' + (name || 'Your friend') + ' is in your contacts', 3000);
+  if (isNew && g.kind === 'friend') hapTell(name || 'Your friend', 'is in your contacts', { em: '\u{1F91D}', c: '#4fd6c0', must: 1 });
 }
 async function lineNote(l, raw) {
   let env;
@@ -220,8 +220,9 @@ async function wakeSend(g, k, id, b, only) {
   let ok = 0;
   await Promise.all(tos.map(async x => {
     try {
+      /* keepalive: it still goes out when GirGir is closed right after End. */
       const r = await fetch(RELAY_ENDPOINT.replace(/\/+$/, '') + '/ring', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(Object.assign({ to: x.to, k, t, id }, b ? { b } : {}))
       });
       if (r.ok) ok++;
@@ -291,6 +292,17 @@ function friendLinked(key) {
   const h = houseLoad();
   return !!(h && h.key === key && house && joinedExtras().length);
 }
+/* Tell their phone to stop ringing. Never ahead of the ring itself (they went
+   out side by side, and the phone that got "stop" first then rang for 30 s:
+   owner, 29 December), and again if it did not get through. */
+async function ringStopSend(r) {
+  const g = ringByKey(r.key), all = wakeTargets(g).length;
+  try { await Promise.race([r.ringing, new Promise(ok => setTimeout(ok, 4000))]); } catch (e) {}
+  for (const wait of [0, 1500, 4000]) {
+    if (wait) await new Promise(ok => setTimeout(ok, wait));
+    if (await wakeSend(g, 'cancel', r.id) >= all) return;
+  }
+}
 function ringOutEnd(why) {
   const r = ringOut;
   if (!r) return;
@@ -310,7 +322,7 @@ function ringOutEnd(why) {
     callRing(ringByKey(r.key) || { key: r.key, kind: 'friend', name: r.name }, 'out', why === 'declined' ? 'busy' : why === 'no answer' ? 'noanswer' : 'cancelled', r.id);
   }
   if (why !== 'answered' && why !== 'declined' && ringByKey(r.key)) {
-    wakeSend(ringByKey(r.key), 'cancel', r.id);
+    ringStopSend(r);
     lineSend(r.key, 'gone', r.id);
   }
 }
@@ -337,6 +349,7 @@ async function callSwitch(key) {
       : 'This call ends when ' + name + ' is rung.',
     btns, 12000, 'no', true);
   if (v !== 'hold' && v !== 'drop') return;
+  asideOff();
   heldCall = v === 'hold' ? { key: cur.key, name: curName } : null;
   glog('call', (v === 'hold' ? 'held ' + curName + ', ' : '') + 'calling ' + name);
   callFriend(key);
@@ -346,6 +359,11 @@ async function callFriend(key) {
   if (!g) return;
   const name = ringName(g);
   if (friendLinked(key)) { show('live'); phoneMin(false); return; }
+  /* From the main page, in a call: this same one, or ask before leaving it. */
+  if (callAside && callOn()) {
+    if ((ringOut && ringOut.key === key) || (house && (houseLoad() || {}).key === key)) asideBack(); else callSwitch(key);
+    return;
+  }
   /* They are ringing this phone right now: that is the answer. */
   if (ringIn && ringIn.key === key) { ringInDone('yes'); return; }
   if (navigator.onLine === false && !window.girgirLan) {
@@ -361,6 +379,7 @@ async function callFriend(key) {
   callDir = 'out';
   phoneRung = key;
   if (channelUp && house) callGoFree();
+  ringMine.add(id);
   const r = ringOut = { key, id, name, at: Date.now(), heard: false, picked: false, sent: 0 };
   phoneSet('out', key);
   phoneTone(true);
@@ -373,8 +392,11 @@ async function callFriend(key) {
     noAnswer(r);
   };
   r.timer = setTimeout(() => late(true), RING_OUT_MS);
-  if (window.girgirCalls) window.girgirCalls.outgoing(await wakeTag(g.key), id, name);
-  const sent = await wakeSend(ringByKey(key) || g, 'ring', id);
+  const tag = await wakeTag(g.key);
+  if (ringOut !== r) return; /* ended before it rang */
+  if (window.girgirCalls) window.girgirCalls.outgoing(tag, id, name);
+  r.ringing = wakeSend(ringByKey(key) || g, 'ring', id);
+  const sent = await r.ringing;
   r.sent = sent;
   if (ringOut === r) phonePaint();
 }
@@ -405,12 +427,13 @@ async function pingFriend(key) {
   toast(n || on ? '\u{1F514} Pinged ' + name : 'Could not reach ' + name, 2200);
   if (n || on) buzz(12);
 }
+function missedTell(g, name) { hapTell(name, 'Missed call', { em: '\u{1F4DE}', c: '#ff6b62', go: 'Call back', must: 1, run: () => callSwitch(g.key) }); }
 /* A ring this phone never picked up: once in the history. */
 function ringMissed(g, id, at) {
   if (ringSeen(id, true)) return;
   if (Date.now() - (Number(at) || 0) > 3 * 86400000) return;
   callRing(g, 'in', 'missed', id, at);
-  toast('Missed call from ' + ringName(g), 4000);
+  missedTell(g, ringName(g));
 }
 function ringInDone(v) {
   const me = ringIn;
@@ -430,13 +453,14 @@ function ringInDone(v) {
     return;
   }
   if (window.girgirCalls) window.girgirCalls.end('missed');
-  if (g && !friendLinked(me.key)) { callRing(g, 'in', 'missed', me.id, me.at); toast('Missed call from ' + me.name, 4000); }
+  if (g && !friendLinked(me.key)) { callRing(g, 'in', 'missed', me.id, me.at); missedTell(g, me.name); }
 }
 /* A ring, cancel or ping for this phone, from Firebase (girgir:push, native.js)
    or the line. opened: Android's notification or ring screen was answered. */
 /* The caller gave up just as this phone answered: say so and close, not an
    empty call to wait in. */
 const ringGone = new Set();   // rings the caller has taken back
+const ringMine = new Set();   // rings this phone made
 var answeredRing = '';        // the ring this phone answered last
 function ringHungUp(g) {
   glog('call', 'they had hung up');
@@ -450,6 +474,8 @@ async function takeWake(g, m) {
   if (m.k === 'dial') { glog('call', 'shortcut'); callFriend(g.key); return; }
   const at = Number(m.at) || Date.now(), age = Date.now() - at;
   if (m.k === 'cancel') {
+    /* A wake-up does not say who sent it: a call this phone did not make was theirs. */
+    if (!m.by && id && !ringMine.has(id)) m.by = 'caller';
     if (m.by === 'caller') ringGone.add(id);
     if (ringIn && ringIn.id === id) { ringInDone('gone'); return; }
     if (m.by === 'caller' && id && answeredRing === id && phoneRung === g.key && !friendLinked(g.key)) { ringHungUp(g); return; }
@@ -466,7 +492,7 @@ async function takeWake(g, m) {
     /* One friend can ping a closed or idle GirGir a few times, not all day. */
     if ((id && ringSeen(id, true)) || !gdTake('wp#' + g.key, [0.05, 4])) return;
     playPing(1);
-    if (!m.opened) toast('\u{1F514} ' + name + ' pinged you', 3000);
+    if (!m.opened) hapTell(name, 'pinged you', { em: '\u{1F514}', c: '#4fd6c0', go: 'Call', must: 1, run: () => callSwitch(g.key) });
     return;
   }
   if (m.k !== 'ring') return;
@@ -479,6 +505,7 @@ async function takeWake(g, m) {
     return;
   }
   if (age > RING_MS) { ringMissed(g, id, at); return; }
+  if (ringGone.has(id)) { ringMissed(g, id, at); return; }
   if (ringSeen(id, true) || friendLinked(g.key)) return;
   /* Both rang each other at once: that is a call. */
   if (ringOut && ringOut.key === g.key) { lineSend(g.key, 'answer', id); return; }
@@ -562,6 +589,12 @@ function phoneEl() {
   on('phMute', () => { if (mode === 'open') talkRelease('pointerup'); phonePaint(); });
   on('phSpk', () => {
     const chips = [...document.querySelectorAll('#outChips .chip')];
+    const ip = !chips.length && !speakerOff && iphoneOuts();
+    if (ip) {
+      if (ip.simple) outputUse((ip.atEar ? ip.loud : ip.ear).value);
+      else $('btnSound').click();
+      return;
+    }
     if (!chips.length) { $('btnSpkOff').click(); phonePaint(); return; }
     /* A headset or Bluetooth is there too: let them choose. */
     if (chips.length > 3) { $('btnSound').click(); return; }
@@ -639,8 +672,8 @@ function phonePaint() {
   const xs = joinedExtras();
   const who = fr || !xs.length ? [{ n: name, i: (g && g.icon) || '', c: personColor(p.key || name, g), talk: linked && !!(remoteLive || remoteTalkers().any), m: g && fr && !g.icon ? houseOthers(g)[0] : '' }]
     : xs.slice(0, 6).map(x => ({ n: x.name || 'Friend', i: '', c: personColor(x.member || x.name || 'x'), talk: !!x.live, m: x.member || '' }));
-  who.forEach(x => { x.v = avOfMember(x.m); if (x.v && x.v.k === 'photo') x.p = avPic(x.v.h).length; });
-  const faces = w.querySelector('.ph-faces'), sig = JSON.stringify(who.map(x => [x.n, x.i, x.c, x.m, x.v, x.p, nameFontsKept()[x.m]]));
+  who.forEach(x => { const c = (circlePeople() || []).find(e => !e.me && (x.m ? e.member === x.m : who.length === 1)), q = c && profiles[c.id]; x.v = avOfMember(x.m); x.it = q ? thSeen(q.it, !!x.v && x.v.k === 'face') : ''; if (x.v && x.v.k === 'photo') x.p = avPic(x.v.h).length; });
+  const faces = w.querySelector('.ph-faces'), sig = JSON.stringify(who.map(x => [x.n, x.i, x.c, x.m, x.v, x.p, x.it, nameFontsKept()[x.m]]));
   if (p.sig !== sig && !avHeld) {
     p.sig = sig;
     faces.innerHTML = '';
@@ -651,6 +684,7 @@ function phonePaint() {
       f.style.setProperty('--c', x.c);
       const b = document.createElement('b');
       if (x.v) avMember(b, x.m, x.v, x.n, true); else b.textContent = x.i || personInitial(x.n);
+      thPut(b, x.it, x.v && x.v.c >= 0 ? AV_COLORS[x.v.c] : x.c);
       f.append(b);
       /* A tap opens their card: mute, vote, friend. */
       const them = () => (circlePeople() || []).find(e => !e.me && (x.m ? e.member === x.m : who.length === 1));
@@ -696,10 +730,14 @@ function phonePaint() {
   press('phMute', muted, muted ? 'Unmute' : 'Mute');
   $('phMute').disabled = !free;
   const chips = [...document.querySelectorAll('#outChips .chip')];
-  press('phSpk', chips.length ? routeLoud() : !speakerOff, chips.length > 3 ? 'Sound' : 'Speaker');
+  /* An iPhone that cannot choose has no Speaker key (it used to switch the sound off). */
+  const ip = !chips.length && !speakerOff && iphoneOuts();
+  $('phSpk').hidden = !!ip && ip.none;
+  press('phSpk', chips.length ? routeLoud() : ip ? !ip.atEar : !speakerOff, chips.length > 3 || (ip && !ip.simple) ? 'Sound' : 'Speaker');
   /* The same key as the bar's: held, it talks; tapped, the microphone stays on. */
   press('phPtt', live, muted ? 'Tap to unmute' : free ? 'Tap to stop' : live ? 'Talking' : replyTo ? 'Hold to reply' : 'Hold to talk');
-  w.hidden = p.min;
+  w.hidden = p.min || (callAside && (p.st === 'talk' || p.st === 'out'));
+  hapPaint();
   /* The way back from the tools is the call bar's first key. */
   p.on = linked;
   paintEnd();

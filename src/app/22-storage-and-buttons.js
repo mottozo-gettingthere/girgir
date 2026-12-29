@@ -40,13 +40,14 @@ async function clearData() {
 /* ---------------- input wiring ---------------- */
 
 //#wifi
-ui.btnCreate.onclick = () => createChannel().catch(oops('The channel could not be made'));
-ui.btnJoin.onclick = () => joinChannel().catch(oops('Could not join'));
+ui.btnCreate.onclick = async () => (await asideEnd()) && createChannel().catch(oops('The channel could not be made'));
+ui.btnJoin.onclick = async () => (await asideEnd()) && joinChannel().catch(oops('Could not join'));
 //#cell
-ui.btnCreate.onclick = () => createChannel().catch(oops('The invite could not be made'));
+ui.btnCreate.onclick = async () => (await asideEnd()) && createChannel().catch(oops('The invite could not be made'));
 /* Join: in the app, an invite already copied from a chat is picked up
    straight away (reading the clipboard asks nothing there). */
 ui.btnJoin.onclick = async () => {
+  if (!await asideEnd()) return;
   /* An iPhone asks "Paste?" first; saying no opens the Join screen. */
   if (window.GIRGIR_NATIVE || (looksLikeIOS() && isStandalone())) {
     try {

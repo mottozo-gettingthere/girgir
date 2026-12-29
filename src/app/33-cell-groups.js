@@ -77,6 +77,7 @@ function groupUse(key) {
   /* Going back to the call that was held clears the hold. */
   if (heldCall && heldCall.key === key) heldCall = null;
   if (cur && cur.key === key && (house || channelUp)) { show('live'); return; }
+  if (callAside) { asideEnd().then(ok => { if (ok) groupUse(key); }); return; }
   if (channelUp || pc || house) hangUp();
   g.pausedAt = 0;
   g.usedAt = Date.now();

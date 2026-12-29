@@ -170,7 +170,7 @@ Xcode build on the Mac after each merge). What differs:
 | Feature | Android app | iOS app | Website (Chrome / Safari) |
 |---|---|---|---|
 | Invite / join, talk, PTT / hands-free, ping, Morse, middle button, replay, voices, Sound sliders and tests, household over the internet | yes | yes (to check on the iPad) | yes |
-| Plays through (speaker choice) | AudioRoutePlugin | Earpiece / Speaker (audioSession) | Safari: Earpiece / Speaker; Chrome on a computer: output list; Chrome on Android: none |
+| Plays through (speaker choice) | AudioRoutePlugin | Safari's output list (iOS 26+) | iPhone: loudspeaker or ear on iOS 26+, else loudspeaker only (sound.md); on a computer: output list; Chrome on Android: none |
 | Network badge (5G / Wi-Fi) | NetPlugin | none (hidden) | Wi-Fi / DATA where the browser says |
 | Floating talk button, phone button, phone-call pause | yes | no | no |
 | Household on Wi-Fi with no internet (LAN) | LanPlugin | no | no |
@@ -347,3 +347,6 @@ so iPhone checks are done on the Mac (simulator or the iPad).
   both ways, gone after End. **Not seen on a real device yet**: Bluetooth, the lock screen, a real phone call.
 - Ringing with GirGir closed on iPhone still needs the paid Apple account.
 - `backgroundColor` in `capacitor.config.json` ends the white flash at start.
+
+## Late and double updates (29 December)
+A download kept from an earlier check was installed although a newer build was out, so a second update followed. `installUpdate` always looks first now; checks every 5 minutes instead of 30, 1.5 s after opening; "Getting build N…" shows while it downloads.

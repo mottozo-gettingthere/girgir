@@ -44,7 +44,7 @@ function paintClean() {
    job on every screen: Talk talks, the middle button changes the screen, the
    phone key goes back to the call (or hangs up, slid). */
 const LEFTY_KEY = 'girgir-lefty';
-function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); }
+function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); if (rxOn()) rxOpen(false); rxPlace(); }
 paintLefty();
 /* A talk key (the bar's and the phone screen's). Talk only talks (owner, 28
    December): held, it talks, whatever the mode; a quick tap keeps the
@@ -112,7 +112,6 @@ function talkLetGo(was, type) {
 (function bindClean() {
   if (!$('cleanDeck')) return;
   talkBind($('cdTalk'), paintClean);
-  $('cdPulse').onclick = () => setCleanMode('pulse', 'picked');
   pickBind($('cdShare'), 'share');
   pickBind($('cdSet'), 'set');
   /* A swipe up on the bar (not on its keys): every tool. The centre button's

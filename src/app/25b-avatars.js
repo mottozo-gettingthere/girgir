@@ -182,6 +182,7 @@ function avSet(o) {
   namePaint();
   renderGroup();
   sendProfile();
+  thSync();
 }
 function avPicker() {
   const box = $('avPanel'), me = avMine(), name = myName || 'You', nf = nameFontOf({ me: true });

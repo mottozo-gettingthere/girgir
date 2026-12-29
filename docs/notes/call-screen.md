@@ -5,6 +5,15 @@ The call bar, the middle button, the channel band, circles, Pulse, layout.
 Notes moved word for word from `CLAUDE.md` on 27 December 2026. Each was true on
 its own date: where two disagree, the newer date wins, and the code beats both.
 
+
+## Back, one step at a time (owner, 29 December)
+`src/app/21b-back.js`, `goBack` in `01-start.js`, `native.js` `backButton`.
+- Any screen of a call -> Pulse -> the call screen -> question (Main page, the call stays on / Hang up). Main page during a call: Messages or Groups -> Calls -> question (Keep talking / Close GirGir). No call: Back twice within 2.5 s closes.
+- **Why:** the old question had a 7 s clock whose answer was "end the call and close", and a second Back gave that answer too. `backAsk` has no clock; Back, a tap outside and Stay change nothing.
+- **The main page over a call** (`callAside`, `body.aside`): the call goes on, `#callStrip` takes the place of the No internet / Internet switch (that switch would drop the call). Code that means "there is a call" asks `liveUp()`, not whether `viewLive` shows. Whatever would end the call from there asks first (`asideEnd`): another friend, Join, One call, Add, any link to another page.
+- Keep talking: straight out when the floating button is on, or was refused before; else its card once (`askBubble`). Never ends the call.
+- A ringing call: Back does nothing. A shown invite: Back asks before cancelling it. A browser tab in a call follows the same steps (`popstate`, `21-morse.js`).
+
 ## Call bar and Morse chart
 
 **Call bar and Morse chart (Wi-Fi 0.66, 5G 0.12).**
@@ -948,9 +957,11 @@ below it". It replaces the Walkie screen and the old order (buttons over Pulse).
 - **The big round talk button is hidden**: Talk is the bar's right key on every
   screen (one job a key), and the panel got its room. Pulse's little back arrow
   is gone too: the phone key goes back.
-- **Ways in:** the tab behind the bar's Talk key (`#cdPulse`, `voiceTab`; since 28 December
-  only up while your microphone is open or someone talks, 3.5 s after them, amber you / teal
-  them, the bars are the real level); the simple call's lower-right button (tap while hands-free;
+- **The voice tab below the middle key** (`#cdPulse`, `voiceTab`; owner, 29 December: no shortcut
+  on it, and below, "to indicate that's how we go there"): a light, touches go through; up while your
+  microphone is open or someone talks, 3.5 s after them, amber you / teal them, the bars are the real
+  level. Not on Pulse, nor under the half bar.
+- **Ways in:** a swipe down on the middle key; the simple call's lower-right button (tap while hands-free;
   held it still talks); the Pulse card on the middle button (the "All tools"
   pill is gone); a swipe up beside the keys. All go through
   `setCleanMode('pulse')` -> `pulseShow`; `pulseOn()` says it is up. Pulse is
@@ -1105,7 +1116,7 @@ keys on Pulse), this section wins.
 - **Wave**, the fourth view (Stream | Tape | EQ | Wave), is the old Call picture (`renderWave`,
   `waveFrame`), in the colour of whoever talks or whose message plays. Writing from any view
   shows the stream.
-- **The bottom is React and the message box, nothing else.** Voice notes are in Share, voice
+- **The bottom is the message box, nothing else** (React is the tab on the edge). Voice notes are in Share, voice
   effects in Settings held > Mic (with "Use anyway" when paused), Ping and SOS on the avatar band.
 - **Hands-free stays on in Pulse** (it used to wait). A hands-free stretch over 60 s is still not kept
   as a message.
@@ -1135,7 +1146,23 @@ staying open), this section wins.
 - **Send** (`.st-send`, `.dm-send`) keeps the keyboard up (`mousedown` prevented) and nothing may lie
   over it: small timed cards in a call or a thread come at the TOP (`11-short-cards.css`).
 - **React key** (`rxBind`): one press = the last emoji, two = the last sound, three = both. Held =
-  the window, and the same finger slides to a kind and a tile and lets go. In Games the Share key becomes React.
+  a short row of favourites next to the thumb (`rxFull` false, `.quick`); slide to one, let go. Up past
+  the row, or its arrow, grows it into the whole window (`rxMore`). Hold any tile there: it joins or leaves the
+  favourites (star; `girgir-react-favs`, the newest five, newest nearest the thumb; `RX_FAVS` fill the rest).
+  Using one never moves the others. Share is Share everywhere.
+- **The React strip** (`#btnReact`, owner, 29 December: "hanging from the bottom left side of the screen,
+  changes if lefty; grows when toggled"; then "way thinner, and doesn't interfere with vertical spacing
+  at all"): 11 px wide in the 16 px margin on the screen's edge, over the bar, across from Hold to talk;
+  no page makes room for it. Pressed or open it only gets wider (58 px): strip, tab and the favourites row are
+  all 76 px high and on the same line, so nothing goes down and up (the owner saw it when they were not). Its touch area is the whole margin
+  plus the empty ~30 px over the bar (`::before`, `::after`): keep other keys out of both. `rxPlace()` puts it
+  and its window (`#rxBox`, fixed, one yellow speech bubble that swells from its tail, the open key is part of it); a phone on its side has it under the bar.
+  Colour `--react` (`--rx` is the RECEIVED colour: do not reuse).
+- **On its side the bar's column is at least 326 px** (Hold to talk was cut off under ~700 px wide).
+- **The shortcut tab was run through every kind x every page x events** (29 December: about 340
+  checks). Found: a photo arriving while on the main page opened "On a call with…" by itself (the hidden
+  download link hit the leaving-the-call guard: links with `download` are let through now), and its
+  notice covered the green strip (now the same bubble as the rest, below the strip).
 - **Holding a face** (`28c-avatar-hold.js`): your own = quick reactions to everyone, with an edit
   panel; someone else's = to that person only: it flies over, and for a hug or kiss the faces lean in.
   Faces are not redrawn while one is held (`avHeld`). A tap still opens the card.
@@ -1143,3 +1170,22 @@ staying open), this section wins.
   camera (photo, video up to 60 s). Leaving the page is what dropped calls. The phone's camera app is only
   the fallback. Picking from the gallery is still the phone's picker. On iPhone and iPad a received
   photo waits for Open or Save (saving by itself opened over the call).
+
+## What is going on elsewhere (owner, 29 December)
+`src/app/24d-happening.js`, `31-happening.css`. Replaces the game pill of the same day.
+- `hapAdd({k, who, key, t, sh, s, ...})` from texts, places, files (once here), music and Morse; games come from `gameTurn()` and `tables.invite()`. Nothing is told that is on the screen already (`hapSeen`).
+- **Bubble** under the avatar, 4 to 8.5 s by length, one at a time; music only once a run. Not during your own turn at the table, nor with less than 420 px of height.
+- **Tab** (`.hap`): grows out of Hold to talk with only a symbol (`hapPic`) and a count; a row with words on the call screen, a picture in the main page's strip. Order: Join, your turn, newest first, someone else's turn last and grey. Swipe aside puts it away. Colours in `HAP_C`.
+- Tunes and Morse from others no longer switch your screen.
+- **Reply over the table** (`qrOpen`): floats on the keyboard; the body keeps its height, so the cards do not move.
+- `hapPaint()` waits a tick: call it as often as you like.
+- The tab's body is behind the key (`.hap.tab::before`, -1 inside `.cd-talkwrap`). Its symbol shakes every 4.5 s (`hapWobble`); someone else's turn stays still.
+- **Moves** (owner: "transitions smoothly to destination"): a bubble grows out of the avatar and, when its time is up, shrinks into its tab (or back to the avatar when it has none; `hapHush(1)`). A tap: `hapGrow(el, o, full, run)` lays a panel exactly over what was tapped, grows it over the page area (the whole screen from the main page, a photo, a thread), runs the page change under it after 250 ms, then clears; `hapFlow` is set meanwhile, so `modeEnter` keeps to a small rise. The new text lights up (`hapLand`). At once with less motion, the battery saver, a file (it needs the tap itself) or a reply over the table. A tell that opens a page: `page: 1`. The tab leaves as a copy (`.hap-x`, `hapLeave`).
+- **Gone when over:** a tune 15 s after its last note, Morse 30 s after its last word (`HAP_OVER`), both when their sender leaves; Join at once when the table closes or fills, 13 s after a host who vanished. The bubble goes with it. A text or a file stays until opened or swiped aside.
+- **Notices** (owner: "how notifications should look like, make them fleeting"): `hapTell(who, what, {em, c, go, run, must, away, at})` for what someone else did and needs no tab (pings, left the call, long range, kept your sound, a gift, SOS coming / OK, a new contact, missed calls, texts from another friend). It points at their avatar; at the top on other pages. `must`: a plain `toast()` where no bubble may show. `toast()` is for this phone itself, in the same look, and so are the slim timed cards. One at a time: each replaces the other.
+
+## The half-height bar (owner, 29 December)
+`barTight()` in `19-circles.js` sets `body.bar-half` when a keyboard takes over 100 px or an upright page has under 480 px. Same keys, same order, 54 px instead of 84 to 102. It never changes under a finger. Sizes at the end of `31-happening.css`.
+
+## Text from an avatar, and @names (owner, 29 December)
+Hold someone's avatar -> your six, then Text, Ping, Card (`.hold-pick.on-av`). Text (`textTo`) starts with `@Name `: in Pulse in its own box, elsewhere in the box over the keyboard (`qrOpen(null, at)`), so the game or tune stays. It still goes to everyone. The @name is plain words (no new message, older versions just show it): `atFind` knows the names of this call, `atMe` marks a text that names you (`you`: outlined, first in the tab, "Bob to you" on the bubble, a double buzz). Two people with one name are both marked.

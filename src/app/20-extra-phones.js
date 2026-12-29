@@ -267,7 +267,7 @@ function extraMsg(x, m) {
       const on = !!m.long;
       if (on !== longRange) {
         setLongRange(on, true);
-        toast(who + (on ? ' turned on long range' : ' turned long range off'), 3000);
+        hapTell(who, on ? 'turned on long range' : 'turned long range off', { em: '\u{1F4E1}', c: '#4fd6c0' });
       }
     }
     else if (m.t === 'ask-reoffer') restartExtra(x);
@@ -288,17 +288,17 @@ function showShared(m, who) {
     const w = cleanWord(m.w);
     if (!w) return;
     pulseEv('morse', who);
-    stageShow('morse', true);
+    hapAdd({ k: 'morse', who, key: 'd' + who, ic: 'morse', t: who, s: 'is sending Morse', go: 'Listen' });
     /* The tones themselves announce it; the toast, for when the keyer is
        closed, waits until the word is whole so it does not give it away. */
     callKeyer.addWord(w, 'them', {
       onStart: () => buzz(30),
-      onDone: () => { if (ui.callKeyer.hidden) toast(who + ' keyed: ' + w, 4000); }
+      onDone: () => { if (ui.callKeyer.hidden && callAside) toast(who + ' keyed: ' + w, 4000); }
     });
   }
   else if (m.t === 'mbreak') {
     if (callKeyer.addBreak('them') && ui.callKeyer.hidden) {
-      toast(who + ' started a new sentence (BT)', 3000);
+      hapTell(who, 'starts a new sentence', { em: '\u{1F4DF}', c: '#f2a93b' });
     }
   }
   else if (m.t === 'mclear') {
@@ -390,7 +390,7 @@ function afterGroupChange() {
 //#cell
   if (house) { updateHouseUi(); return; }
 //#both
-  if (!pc && !extras.length && channelUp && !ui.views.live.hidden) {
+  if (!pc && !extras.length && channelUp && liveUp()) {
 //#wifi
     ui.dropText.textContent = 'Everyone has left. Going on standby \u2014 point two phones at each other, or tap End.';
     ui.dropBar.hidden = false;
@@ -399,7 +399,7 @@ function afterGroupChange() {
 //#wifi
     clearTimeout(standbyTimer);
     standbyTimer = setTimeout(() => {
-      if (!pc && !extras.length && !ui.views.live.hidden) standby().catch(() => {});
+      if (!pc && !extras.length && liveUp()) standby().catch(() => {});
     }, 2500);
 //#cell
     referToWifi('Everyone has left. ' + DROP_HELP);
@@ -413,7 +413,7 @@ function dropExtra(x, why) {
 //#cell
   if (house && x.member && why !== 'left' && why !== 'was removed') houseLost(x.member);
 //#both
-  toast((x.name || 'A phone') + ' ' + why, 4000);
+  hapTell(x.name || 'A phone', why, { em: '\u{1F44B}', c: '#9fb0b6', away: 1, must: 1 });
   afterGroupChange();
 }
 
@@ -597,7 +597,7 @@ function primaryLeftGroup() {
   peerName = '';
   ui.dropBar.hidden = true;
   setPill('linked', 'LINKED');
-  toast((name || 'A phone') + ' left the channel', 4000);
+  hapTell(name || 'A phone', 'left the channel', { em: '\u{1F44B}', c: '#9fb0b6', away: 1, must: 1 });
   afterGroupChange();
   return true;
 }

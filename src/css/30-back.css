@@ -1,0 +1,24 @@
+/* Back's questions and the strip of a call that goes on behind the main page (21b-back.js). */
+.back-ask { z-index: 70; align-items: flex-end; animation: bkIn .16s ease-out; }
+.back-ask .sheet-card { --frame-r: 26px; width: min(420px, 100%); box-sizing: border-box; padding: 18px 14px 14px; border-radius: var(--frame-r); display: flex; flex-direction: column; gap: 14px; animation: bkUp .22s cubic-bezier(.2, .9, .3, 1.1); }
+.back-ask h2 { margin: 0; font: 700 var(--fs-20)/1.25 var(--sans); text-align: center; overflow-wrap: anywhere; }
+.bk-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bk-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 14px 8px 16px; border: 0; border-radius: 14px; background: #3ddcc41f; box-shadow: inset 0 0 0 2px #3ddcc466; color: var(--fg); cursor: pointer; }
+.bk-tile.red { background: #d8392f24; box-shadow: inset 0 0 0 2px #e2574c80; }
+.bk-tile svg { width: 92px; height: 88px; margin-bottom: 4px; }
+.bk-tile b { font: 700 var(--fs-17)/1.2 var(--sans); } .bk-tile small { font: 500 var(--fs-13)/1.3 var(--sans); color: var(--muted); text-align: center; }
+.bk-tile:active { transform: scale(.97); } .bk-tile:focus-visible, .bk-stay:focus-visible, .cs button:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+.bk-stay { height: 50px; border: 0; border-radius: 14px; background: #ffffff0f; color: var(--fg); font: 700 var(--fs-16)/1 var(--sans); cursor: pointer; }
+.bk-wave { transform-box: fill-box; transform-origin: center; animation: bkWave 1.8s infinite ease-out; }
+@keyframes bkIn { from { opacity: 0; } } @keyframes bkUp { from { transform: translateY(40px); } } @keyframes bkWave { from { transform: scale(.8); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
+@media (max-height: 480px) { .back-ask { align-items: center; } .back-ask .sheet-card { gap: 10px; padding-top: 12px; width: min(520px, 100%); } .bk-tile { padding: 8px; } .bk-tile svg { width: 66px; height: 62px; } .bk-stay { height: 44px; } }
+.cs { display: none; }
+body.aside #viewSetup .cs { order: 1; grid-area: mode; flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; height: 54px; padding: 6px; border-radius: 16px; background: #3a4a50; }
+body.aside #viewSetup .cs.on { background: var(--mint); color: var(--deep); }
+body.aside #viewSetup .mswitch, body.aside #lastCallBox { display: none; }
+.cs-go { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 6px; border: 0; border-radius: 10px; background: none; color: inherit; text-align: start; cursor: pointer; }
+.cs-go i { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #0a11132b; } .cs svg { width: 20px; height: 20px; fill: currentColor; }
+.cs-go span { min-width: 0; } .cs-go b, .cs-go small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cs-go b { font: 700 var(--fs-16)/1.25 var(--sans); } .cs-go small { font: 600 var(--fs-13)/1.25 var(--sans); }
+.cs-end { flex: none; width: 52px; height: 100%; border: 0; border-radius: 10px; background: #c62f26; color: #fff; display: grid; place-items: center; cursor: pointer; } .cs-end svg { width: 26px; height: 26px; }
+@media (prefers-reduced-motion: reduce) { .back-ask, .back-ask .sheet-card, .bk-wave { animation: none; } }
+body.saver .bk-wave { animation: none; }

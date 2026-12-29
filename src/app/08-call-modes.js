@@ -27,7 +27,7 @@ function pulseSeen() {
   return pulseOn();
 }
 function paintMode() {
-  sharePaint();
+  hapPaint();
   const pulse = pulseOn();
   const m = CMODES.find(x => x.id === (pulse ? 'pulse' : cleanMode)) || CMODES.find(x => x.id === 'pulse');
   const nav = $('cdNav');
@@ -129,7 +129,8 @@ function arcOpen(touch) {
   const nav = $('cdNav'), r = nav.getBoundingClientRect(), bar = $('cdBar').getBoundingClientRect();
   if (!r.width) return null;
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2, reel = barReel(), cur = pulseOn() ? 'pulse' : cleanMode;
-  const list = BAR_CENTRE.map(id => CMODES.find(m => m.id === id)), n = list.length;
+  /* Where you are already is not offered (owner, 29 December). */
+  const list = BAR_CENTRE.filter(id => id !== cur).map(id => CMODES.find(m => m.id === id)), n = list.length;
   const wrap = document.createElement('div');
   wrap.className = 'mode-arc bar-pick ' + (reel ? 'reel' : 'cards');
   wrap.setAttribute('role', 'listbox');
@@ -139,7 +140,7 @@ function arcOpen(touch) {
   const step = Math.min(reel ? 0 : 74, (Math.min(innerWidth, 480) - 84) / (n - 1)), half = step * (n - 1) / 2 + 40;
   const hx = Math.max(half + 2, Math.min(innerWidth - half - 2, cx)), hy = Math.max(92, cy - 132);
   if (!reel) wrap.style.setProperty('--cw', Math.min(72, step + 2) + 'px');
-  let off = Math.max(0, BAR_CENTRE.indexOf(cur)), hot = -1;
+  let off = reel ? (n - 1) / 2 : 0, hot = -1;
   const place = i => {
     if (!reel) {
       const d = i - (n - 1) / 2;
@@ -240,7 +241,7 @@ function arcOpen(touch) {
   nav.setAttribute('aria-expanded', 'true');
   if (reel) setHot(Math.round(off));
   wrap.tabIndex = -1;
-  (touch ? wrap : els[Math.max(0, BAR_CENTRE.indexOf(cur))]).focus({ preventScroll: true });
+  (touch ? wrap : els[0]).focus({ preventScroll: true });
   buzz(10);
   return wrap;
 }
@@ -252,6 +253,8 @@ function modeEnter(id) {
   const el = id === 'morse' ? ui.callKeyer : document.querySelector('#stage .st-pane:not([hidden])');
   const key = $('cdNav');
   if (!el || !key) return;
+  /* Under the panel that grew from a tab or a bubble (hapGrow). */
+  if (hapFlow) { barAnim(el, [{ transform: 'translateY(18px)' }, { transform: 'none' }], 460); return; }
   if (barReel()) { barAnim(el, [{ transform: 'translateY(22px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260); return; }
   const a = el.getBoundingClientRect(), k = key.getBoundingClientRect();
   const p = (k.left + k.width / 2 - a.left).toFixed(0) + 'px ' + (k.top + k.height / 2 - a.top).toFixed(0) + 'px';

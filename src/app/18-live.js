@@ -61,7 +61,7 @@ function goLive() {
   /* Linked: from here the microphone is held for the whole channel when
      staying linked in the background, otherwise only while talking. */
   micPolicy();
-  if (!ui.views.live.hidden) return;
+  if (liveUp()) return;
   stopScanner();
   show('live');
   firstLinkTip();
@@ -132,6 +132,8 @@ function hangUp() {
 /* byThem: they ended it (their goodbye came through the meeting point), so
    there is no goodbye to send back. */
 function hangUp(byThem) {
+  /* Whatever ends the call also stops their phone ringing. */
+  if (ringOut) ringOutEnd('ended');
   hostRun++;
   if (house) { lastCallKeep(); houseStop(byThem !== true); }
   /* With a pairing the meeting point socket sleeps while the call is up, so

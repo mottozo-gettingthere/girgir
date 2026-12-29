@@ -1,7 +1,8 @@
 /* ----- Hold an avatar (owner, 29 December: "leave interaction on top, on avatar by
    holding on avatar ... make the emoji travel between them ... land on target") -----
    Hold your own: your quick six go to everyone, and Edit picks which six. Hold someone
-   else's: the same six at them alone (reactto, never relayed), with Ping and their card.
+   else's: the same six at them alone (reactto, never relayed), with Text (it starts with
+   their @name), Ping and their card.
    What is thrown at one person flies from one avatar to the other on both phones, the
    two lean towards each other, and it lands with its sound. */
 const AV_QUICK_KEY = 'girgir-quick', AV_QUICK0 = ['\u{1F44F}', '\u{1F618}', '\u{1F917}', '\u2764\uFE0F', '\u{1F602}', '\u{1F44B}'];
@@ -27,20 +28,23 @@ function avSend(to, k) {
 /* While a finger is on an avatar the row is not redrawn (avHeld, gdDrawLater): it would
    drop the finger. */
 function avBind(d, p) {
+  /* The mouse events after a held finger must not take the focus from the text box. */
+  d.addEventListener('mousedown', e => e.preventDefault());
   holdPick(d, {
     label: p.me ? 'Send to everyone' : 'Send to ' + (p.name || 'them'),
     title: p.me ? 'TO EVERYONE' : 'TO ' + String(p.name || 'THEM').toUpperCase().slice(0, 14),
-    plain: true,
+    plain: true, cls: 'on-av',
     skip: '.pp-x, .pp-rp',
     busy: on => { avHeld = on; if (!on) renderGroup(); },
     items: () => avQuick().map(k => { const t = avThing(k); return { id: k, face: t.face, name: t.name }; })
       .concat(p.me ? [{ id: 'edit', face: '\u270F\uFE0F', name: 'Edit' }, { id: 'card', face: '\u{1F642}', name: 'You' }]
-        : [{ id: 'ping', face: '\u{1F514}', name: 'Ping' }, { id: 'card', face: '\u{1F464}', name: 'Card' }]),
+        : [{ id: 'text', face: '\u{1F4AC}', name: 'Text' }, { id: 'ping', face: '\u{1F514}', name: 'Ping' }, { id: 'card', face: '\u{1F464}', name: 'Card' }]),
     current: () => '',
     tap: () => {},
     pick: id => {
       if (id === 'edit') avEdit();
       else if (id === 'card') { if (p.me) openProfile(true); else personShow(p.id); }
+      else if (id === 'text') textTo(p);
       else if (id === 'ping') pingOne(p.id);
       else avSend(p.me ? '*' : p.id, id);
     }

@@ -65,10 +65,10 @@
   const cRank = c => (cJoker(c) ? 0 : cType(c) % 13 + 1), cSuit = c => (cJoker(c) ? -1 : Math.floor(cType(c) / 13));
   const cPts = c => (cJoker(c) ? 25 : cRank(c) === 1 ? 15 : Math.min(10, cRank(c)));
   const cSum = h => h.reduce((a, c) => a + cPts(c), 0);
-  const cName = r => { const [t, e] = C_ROUNDS[r]; return [t && t + (t > 1 ? ' trios' : ' trio'), e && e + (e > 1 ? ' runs' : ' run')].filter(Boolean).join(' + '); };
+  const cSay = ([t, e]) => [t && t + (t > 1 ? ' trios' : ' trio'), e && e + (e > 1 ? ' runs' : ' run')].filter(Boolean).join(' + '), cName = r => cSay(C_ROUNDS[r]);
   /* The best way to lay what round r asks out of this hand, or null. */
-  function cSolve(hand, r) {
-    const [needT, needE] = C_ROUNDS[r], cnt = new Array(52).fill(0), js = hand.filter(cJoker);
+  function cSolve(hand, r, need) {
+    const [needT, needE] = need || C_ROUNDS[r], cnt = new Array(52).fill(0), js = hand.filter(cJoker);
     hand.forEach(c => { if (!cJoker(c)) cnt[cType(c)]++; });
     const runs = [];
     for (let s = 0; s < 4; s++) for (let lo = 1; lo <= 11; lo++) {
@@ -114,6 +114,44 @@
     best.runs.forEach(x => groups.push({ k: 'e', s: x.s, lo: x.lo, c: x.t.map((t, i) => (i === x.j ? take(cJoker) : take(c => cType(c) === t))) }));
     best.trios.forEach(x => { const c = []; for (let i = 0; i < 3 - x.j; i++) c.push(take(y => cRank(y) === x.r)); if (x.j) c.push(take(cJoker)); groups.push({ k: 't', r: x.r, c }); });
     return groups;
+  }
+  /* These cards as one group, or null: a trio (three or more of a number) or a
+     run (four or more in a row, one suit), one joker at most. A joker that fills no
+     gap goes to the high end, or the low one when it was picked first. */
+  function cMake(cs) {
+    const js = cs.filter(cJoker), real = cs.filter(c => !cJoker(c)), n = real.length;
+    if (js.length > 1 || cs.length < 3 || cs.length > 14) return null;
+    if (real.every(c => cRank(c) === cRank(real[0]))) return { k: 't', r: cRank(real[0]), c: real.concat(js) };
+    if (cs.length < 4 || real.some(c => cSuit(c) !== cSuit(real[0]))) return null;
+    for (const ace of [1, 14]) {
+      const at = c => (cRank(c) === 1 ? ace : cRank(c)), l = real.slice().sort((a, b) => at(a) - at(b)), lo = at(l[0]), hi = at(l[n - 1]), gap = hi - lo + 1 - n;
+      if (l.some((c, i) => i && at(c) === at(l[i - 1])) || gap < 0 || gap > js.length) continue;
+      if (gap) { l.splice(l.findIndex((c, i) => at(c) !== lo + i), 0, js[0]); return { k: 'e', s: cSuit(real[0]), lo, c: l }; }
+      if (!js.length) return { k: 'e', s: cSuit(real[0]), lo, c: l };
+      if (lo > 1 && (hi > 13 || cJoker(cs[0]))) return { k: 'e', s: cSuit(real[0]), lo: lo - 1, c: js.concat(l) };
+      if (hi < 14) return { k: 'e', s: cSuit(real[0]), lo, c: l.concat(js) };
+    }
+    return null;
+  }
+  /* What round r still asks after these groups: [trios, runs]. */
+  const cLeft = (r, ms) => C_ROUNDS[r].map((n, i) => Math.max(0, n - ms.filter(m => m.k === (i ? 'e' : 't')).length));
+  /* The ready group card c is part of, with no joker, or null. `need`: only a kind still asked for. */
+  function cMine(hand, c, need) {
+    if (cJoker(c)) return null;
+    const any = !need || !(need[0] + need[1]), same = hand.filter(x => cRank(x) === cRank(c)), s = cSuit(c);
+    let run = [];
+    for (const p of cRank(c) === 1 ? [1, 14] : [cRank(c)]) {
+      const has = q => (q === p ? c : hand.find(x => cSuit(x) === s && cRank(x) === (q - 1) % 13 + 1)), l = [c];
+      for (let q = p - 1; q > 0 && l.length < 13 && has(q) != null; q--) l.unshift(has(q));
+      for (let q = p + 1; q < 15 && l.length < 13 && has(q) != null; q++) l.push(has(q));
+      /* The ends stay out when a ready trio needs them. */
+      const tied = x => x !== c && l.length > 4 && hand.filter(y => cRank(y) === cRank(x)).length === 3;
+      while (tied(l[l.length - 1])) l.pop();
+      while (tied(l[0])) l.shift();
+      if (l.length > run.length) run = l;
+    }
+    const a = same.length > 2 && (any || need[0]) ? same : null, b = run.length > 3 && (any || need[1]) ? run : null;
+    return a && b ? (cSum(b) > cSum(a) ? b : a) : a || b;
   }
   /* Where card c may go on a group on the table: 'any' on a trio, 'hi' and 'lo' on
      a run. A joker (and an ace under a king) may have both: the player says which. */
@@ -395,8 +433,8 @@
      funny reactions"). A name, a face and a temper; people change all three at the table.
      What they say depends on the temper; the host decides when. */
   const BOTS = [
-    { n: 'Robo', m: 'cool', av: { k: 'face', e: 3, a: 1 } }, { n: 'Zuzu', m: 'drama', av: { k: 'face', e: 5, a: 5 } },
-    { n: 'Abu Hump', m: 'calm', av: { k: 'emoji', t: '\u{1F42A}', p: 1 } }, { n: 'Grumps', m: 'grump', av: { k: 'face', e: 4, a: 7 } }
+    { n: 'Robo', m: 'cool', av: { k: 'face', e: 3, a: 1 }, it: 'music' }, { n: 'Zuzu', m: 'drama', av: { k: 'face', e: 5, a: 5 }, it: 'yoyo' },
+    { n: 'Abu Hump', m: 'calm', av: { k: 'emoji', t: '\u{1F42A}', p: 1 }, it: 'tea' }, { n: 'Grumps', m: 'grump', av: { k: 'face', e: 4, a: 7 }, it: 'coffee' }
   ];
   const FACES = [{ k: 'face', e: 3, a: 1 }, { k: 'face', e: 5, a: 5 }, { k: 'emoji', t: '\u{1F42A}', p: 1 }, { k: 'face', e: 4, a: 7 }, { k: 'face', e: 2, a: 8 }, { k: 'face', e: 1, a: 6 }, { k: 'face', e: 0, a: 3 }, { k: 'emoji', t: '\u{1F98A}', p: 2 }, { k: 'radio', r: 1 }];
   const TEMPERS = { cool: ['\u{1F60E}', 'Cheeky'], drama: ['\u{1F631}', 'Drama'], calm: ['\u{1F60C}', 'Calm'], grump: ['\u{1F624}', 'Grumpy'] };
@@ -408,6 +446,28 @@
     calm: { hi: ['\u{1F42B}No hurry', '\u{1F375}Good luck, everyone'], six: ['\u{1F343}The dice are kind', '\u{1F60C}Nice'], three: ['\u{1F343}So it goes'], hit: ['\u{1F44B}Safe travels', '\u{1F338}Nothing personal', '\u{1F54A}\uFE0FGo in peace'], ouch: ['\u{1F9D8}I am calm. I am calm', '\u{1F375}It happens'], home: ['\u{1F3E1}Home sweet home'], down: ['\u{1F375}One sip, one trio', '\u{1F60C}There we are'], their: ['\u{1F60C}Well done', '\u{1F44F}Beautiful'], took: ['\u{1F33F}May it serve you', '\u{1F381}A gift'], slow: ['\u{1F422}Good things take time', '\u{1F375}Shall I make more tea?'], win: ['\u{1F33F}The camel wins the long walk'], lose: ['\u{1F91D}Well played'], back: ['\u{1F60A}', '\u{1F44D}'] },
     grump: { hi: ['\u{1F624}I was sleeping', '\u{1F612}Let\u2019s get this over with'], six: ['\u{1F612}Took it long enough', '\u{1F624}Finally'], three: ['\u{1F621}Rigged!'], hit: ['\u{1F6AA}Out!', '\u{1F9B5}Move!', '\u{1F624}You were in my way'], ouch: ['\u{1F92C}Who does that?!', '\u{1F620}I will remember this', '\u{1F9FE}That goes on your list'], home: ['\u{1F612}About time'], down: ['\u{1F612}There. Your turn to suffer', '\u{1F624}Done. Happy?'], their: ['\u{1F624}Beginner\u2019s luck', '\u{1F644}Show-off'], took: ['\u{1F624}Give it back', '\u{1F928}I saw that'], slow: ['\u{1F50B}My battery is dying here', '\u23F0Hello?!'], win: ['\u{1F612}Obviously'], lose: ['\u{1F4E2}I want a recount'], back: ['\u{1F644}', '\u{1F44E}'] }
   };
+  /* Each temper has its own sounds from Fun, for the same moment. */
+  const NOISE = {
+    cool: { three: ['wrong', 'sad'], hit: ['laugh', 'zap', 'boing'], ouch: ['boing', 'wrong'], home: ['tada', 'horn'], down: ['tada', 'zap'], slow: ['crick', 'goat'], win: ['horn', 'laugh'], lose: ['sad', 'burp'] },
+    drama: { three: ['goat', 'sad'], hit: ['squeak', 'baby', 'boing'], ouch: ['goat', 'sad'], home: ['tada', 'baby'], down: ['tada', 'roll'], slow: ['rooster', 'crick'], win: ['horn', 'tada'], lose: ['goat', 'sad'] },
+    calm: { three: ['sad', 'cow'], hit: ['kiss', 'boing'], ouch: ['cow', 'sad'], home: ['ding', 'tada'], down: ['ding', 'tada'], slow: ['crick', 'cow'], win: ['tada', 'ding'], lose: ['sad', 'cow'] },
+    grump: { three: ['wrong', 'burp'], hit: ['boom', 'fart'], ouch: ['wrong', 'burp'], home: ['ding', 'burp'], down: ['boom', 'horn'], slow: ['rooster', 'crick'], win: ['horn', 'boom'], lose: ['fart', 'wrong'] }
+  };
+  /* Another computer joins in, with no words: [at who did it, at who it happened to]. */
+  const JOIN = { cool: ['\u{1F525}\u{1F60E}', '\u{1F602}\u{1F923}'], drama: ['\u{1F62E}\u{1F44F}', '\u{1F917}\u{1F622}'], calm: ['\u{1F44F}\u{1F64C}', '\u{1F917}\u{1F338}'], grump: ['\u{1F44E}\u{1F644}', '\u{1F602}\u{1F971}'] };
+  /* What they say back to a person's reaction, by what it was. */
+  const BACK = [
+    ['\u{1F618}\u2764\u{1F970}\u{1F48B}', { cool: '\u{1F60E}I know, I know', drama: '\u{1F618}Mwah! For ME?!', calm: '\u{1F917}How kind', grump: '\u{1F922}Keep it to yourself' }, { drama: 'kiss', grump: 'burp' }],
+    ['\u{1F44F}\u{1F64C}\u{1F44D}\u2B50\u{1F525}\u{1F389}', { cool: '\u{1F485}Thank you, thank you', drama: '\u{1F929}They love me!', calm: '\u{1F64F}You\u2019re kind', grump: '\u{1F612}About time' }, {}],
+    ['\u{1F602}\u{1F923}', { cool: '\u{1F61C}I\u2019m here all night', drama: '\u{1F62D}Are you laughing at me?', calm: '\u{1F602}Good one', grump: '\u{1F621}What\u2019s so funny?' }, { cool: 'laugh', calm: 'baby' }],
+    ['\u{1F44B}\u270B', { cool: '\u{1F44B}Yo', drama: '\u{1F44B}HI! HI! HI!', calm: '\u{1F44B}Peace', grump: '\u{1F612}What do you want?' }, {}],
+    ['\u{1F917}\u{1F64F}', { cool: '\u{1F917}Careful, new jacket', drama: '\u{1F917}Don\u2019t let go!', calm: '\u{1F917}Come here', grump: '\u{1F6D1}Personal space!' }, {}],
+    ['\u{1F622}\u{1F62D}', { cool: '\u{1F9FB}Here, a tissue', drama: '\u{1F62D}Now I\u2019m crying too!', calm: '\u{1F917}It passes', grump: '\u{1F602}Ha!' }, { drama: 'goat' }],
+    ['\u{1F44E}\u{1F621}\u{1F644}', { cool: '\u{1F61C}Jealous?', drama: '\u{1F494}That hurt', calm: '\u{1F33F}Breathe', grump: '\u{1F44E}Back at you' }, { cool: 'zap', grump: 'fart' }]
+  ];
+  /* A funny sound gets one back. */
+  const ECHO = { kiss: 'kiss', laugh: 'baby', baby: 'laugh', fart: 'fart', burp: 'fart', woof: 'meow', meow: 'woof', quack: 'quack', cow: 'goat', goat: 'cow', rooster: 'quack', squeak: 'squeak', horn: 'boom', boom: 'boing', zap: 'zap', boing: 'boing' };
+  const ECHO_EM = { kiss: '\u{1F48B}', laugh: '\u{1F923}', baby: '\u{1F476}', fart: '\u{1F4A9}', woof: '\u{1F436}', meow: '\u{1F431}', quack: '\u{1F986}', cow: '\u{1F42E}', goat: '\u{1F410}', squeak: '\u{1F9F8}', boom: '\u{1F4A5}', zap: '\u26A1', boing: '\u{1F300}' };
   const CSS = `
 .tg-jk { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 6px; }
 .tg-jk.wide { flex-direction: row; justify-content: center; gap: 12px; }
@@ -608,6 +668,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
 .tg-show .tg-c + .tg-c { margin-left: var(--st, -9px); }
 /* ---- the last seconds of a turn: a ring that runs out ---- */
 .tg-face.hurry::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; background: conic-gradient(var(--sun) calc(var(--left) * 1turn), #0000 0); -webkit-mask: radial-gradient(closest-side, #0000 calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(closest-side, #0000 calc(100% - 4px), #000 calc(100% - 3px)); }
+.tg-face .tg-sec { position: absolute; z-index: 3; left: 50%; top: -13px; translate: -50% 0; min-width: 24px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: var(--sun); color: #10131a; font: 800 var(--fs-12)/18px var(--sans); font-variant-numeric: tabular-nums; text-align: center; } .tg-top .tg-face .tg-sec { top: auto; bottom: -8px; } .tg-lu:not(.col) .tg-sec { left: -9px; top: 50%; translate: -50% -50%; } .tg-face.last .tg-sec { background: var(--bad); color: #fff; }
 .tg-face.hurry.last::after { background: conic-gradient(var(--bad) calc(var(--left) * 1turn), #0000 0); }
 /* ---- how to play, as a small game that plays itself ---- */
 .tg-demo { flex: none; width: 100%; max-width: 460px; margin: 0 auto; display: grid; gap: 8px; cursor: pointer; border: 0; padding: 0; background: none; color: var(--fg); font: inherit; -webkit-tap-highlight-color: transparent; }
@@ -636,6 +697,19 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
 .tg-hand .tg-c, .tg-bar .tg-c { touch-action: none; -webkit-touch-callout: none; }
 .tg-c.held { position: absolute; z-index: 20; pointer-events: none; box-shadow: 0 0 0 1px #0004, 0 14px 26px #000b; }
 .tg-hand .tg-c.lifted { opacity: 0; }
+.tg-c.held > .tg-c { --cw: inherit; position: absolute; inset: 0; transform-origin: 50% 100%; box-shadow: 0 0 0 1px #0004, -3px 0 8px #0006; }
+.tg-c.held.good, .tg-c.held.good > .tg-c { box-shadow: 0 0 0 3px var(--mint), 0 6px 14px #0008; }
+@container games (max-height: 300px) and (min-width: 400px) { .tg-ca { gap: 5px; } .tg-ca .tg-b:not(.wide) { min-height: 38px; padding: 0 9px; font-size: var(--fs-12); gap: 6px; } .tg-ca .tg-sw i { scale: .8; margin: 0 -3px; } }
+@container games (max-width: 340px) { .tg-ca { gap: 5px; } .tg-ca .tg-b:not(.wide) { min-height: 38px; padding: 0 8px; font-size: var(--fs-12); gap: 5px; } .tg-ca .tg-sw i { scale: .8; margin: 0 -3px; } }
+@container games (max-height: 340px) and (min-width: 400px) { .tg-jo { gap: 5px; } .tg-jo .tg-b:not(.wide) { min-height: 38px; padding: 0 9px; font-size: var(--fs-12); } }
+.tg-sw { display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
+.tg-sw i { flex: none; width: 34px; height: 20px; border-radius: 10px; background: rgba(255,255,255,.16); position: relative; transition: background .15s; }
+.tg-sw i::after { content: ''; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.tg-sw[aria-checked=true] i { background: var(--mint, #3dddc4); }
+.tg-sw[aria-checked=true] i::after { transform: translateX(14px); }
+.tg-b.near { flex: none; align-self: start; justify-self: stretch; width: 100%; max-width: none; height: 50px; min-height: 50px; }
+@container games (max-height: 400px) { .tg-b.near ~ .gm-topics { display: none; } }
+.tg-meld.mine { border: 0; font: inherit; color: inherit; cursor: pointer; outline: 2px dashed var(--mint); outline-offset: 2px; }
 .tg-bar .tg-c.lifted:not(.back) { opacity: .25; }
 .tg-hand { border-radius: 14px; }
 .tg-hand.over, .tg-table.open { box-shadow: 0 0 0 3px color-mix(in srgb, var(--sun) 55%, transparent); }
@@ -651,6 +725,8 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
 .tg-bar .tg-c.over { transform: scale(1.14); }
 .tg-opp { flex: none; display: flex; align-items: center; }
 .tg-opp .tg-face { z-index: 1; }
+.tg-round { flex: 1 1 0; min-height: 0; display: flex; gap: 6px; } .tg-round > .tg-table { min-width: 0; }
+.tg-opp.at { flex-direction: column; justify-content: center; width: 46px; } .tg-opp.at .tg-fan { margin: -5px 0 0; min-width: 0; display: grid; grid-template-columns: repeat(3, 10px) 6px; justify-content: center; } .tg-opp.at .tg-fan i + i { margin-left: 0; } .tg-opp.at .tg-fan em { grid-column: 1 / -1; margin: 5px 0 0; text-align: center; }
 .tg-opps { flex: none; display: flex; justify-content: space-around; gap: 6px; }
 /* Held like a hand of cards, tucked behind their circle. */
 .tg-fan { display: flex; align-items: center; margin-left: -7px; min-width: 16px; }
@@ -674,10 +750,16 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
 @container games (max-height: 300px) { .tg-side { width: 84px; } .tg-pl { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 9px; } .tg-pl .tg-face { width: 28px; height: 28px; } .tg-die { width: 54px; height: 54px; padding: 7px; } .tg-dsay { min-height: 0; } .tg-top { min-height: 32px; } .tg-x { height: 32px; } .tg-list { width: 100%; grid-template-columns: 1fr 1fr; } .tg-mid { gap: 5px; } .tg-b.wide { flex: 1 1 auto; } .tg-word { padding: 5px 18px; font-size: var(--fs-20); } }
 @container games (max-height: 300px) and (min-width: 400px) { .tg-how { max-width: none; grid-template-columns: repeat(3, minmax(0, 1fr)); } .tg-how div { padding: 4px 8px; line-height: 1.15; } .tg-pick button { flex-direction: row; min-height: 38px; } }
 @container games (min-width: 600px) { .tg-pick button { min-height: 76px; font-size: var(--fs-16); } .tg-pick i { font-size: 30px; } .tg-face { width: 40px; height: 40px; font-size: var(--fs-17); } .tg-top > b { font-size: var(--fs-20); } .tg-how div { font-size: var(--fs-16); padding: 12px 16px; } .tg-say { font-size: var(--fs-17); } }
+.tg .tg-face.has > i { right: auto; left: -6px; } .tg-face.has + .tg-fan { margin-left: 5px; } .tg-opp.at .tg-face.has + .tg-fan, .tg-jf.up .tg-face.has + .tg-fan { margin-left: 0; } .tg-tries .th { display: none; } .tg-top > .tg-face.has, .tg-pl .tg-face.has { margin-right: 11px; } .tg-top.cards > .tg-face.has { margin-right: 14px; }
+.tg-seat .tg-face.has ~ em, .tg-seat:has(.tg-face.has) .tg-pen em { right: auto; left: 5px; } .tg-seat:has(.tg-face.has) .tg-pen { right: auto; left: 0; }
+.tg-face.me { cursor: pointer; touch-action: manipulation; pointer-events: auto; } .tg-face.me::before { content: ""; position: absolute; inset: -7px; } .tg-face.me:focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; }
+.tg-nr { display: flex; gap: 8px; justify-content: center; width: 100%; } .tg-nr .tg-in { min-width: 0; flex: 0 1 200px; } .tg-thing { position: relative; flex: none; width: 60px; border: 0; border-radius: 12px; background: var(--panel-2); color: var(--fg); font: 500 var(--fs-26)/1 var(--sans); cursor: pointer; } .tg-thing .th { width: 50px; }
 @media (prefers-reduced-motion: reduce) { .tg-tk.can i, .tg-face.beat, .tg-die, .tg-die.roll, .tg-meld.fit, .tg-meld .tg-c.swp, .tg-c.lit, .tg-mask.no, .tg-mask.type b.cur { animation: none; } }
 `;
 
   const C_DRAW = 60000, C_PLAY = 100000; /* how long a person has, in Carioca */
+  /* The turn timer (owner, 30 December): seconds a turn, 0 = none, chosen for each game. */
+  const T_SECS = { ludo: [0, 10, 20, 30], jak: [0, 20, 40, 60], carioca: [0, 30, 60, 90] };
   const el = (tag, cls, text, fn) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; if (fn) { n.type = 'button'; n.onclick = fn; } return n; };
   const COLORS = ['#ff6b6b', '#4fd08a', '#ffd25a', '#6aa8ff', '#b68cff', '#ff8a4c', '#3ddcc4', '#ff5fa2'];
 
@@ -693,7 +775,9 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
        land, `moved` the state whose moves were shown, `landed` a card put down
        by finger (it is there already), `dropAt` where a taken card was let go,
        `turnEnd` when the computer takes this turn over. */
-    let air = [], late = false, moved = '', landed = null, dropAt = null, turnEnd = 0, clockT = 0, demoAt = 0, demoRuns = 0;
+    let air = [], late = false, moved = '', landed = null, dropAt = null, turnEnd = 0, clockT = 0, dueAt = 0, lateAt = 0, lateWho = -1, demoAt = 0, demoRuns = 0;
+    /* `bag` cards gathered together, `pre` groups I chose that wait on the table for the rest. */
+    let bag = [], pre = [], press = null;
     let sel = -1, order = [], byS = false, fresh = -1, own = false, seenEv = -1, anim = 0;
     let guess = null; /* what I am typing: { n: the word's number, t: letters, sent } */
     let secret = null; /* the host's own side: deck, hands, word */
@@ -714,9 +798,27 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     const later = (ms, fn) => { clearTimeout(T); const id = S.id; T = setTimeout(() => { if (S && S.id === id && host) fn(); }, ms); };
 
     /* ---- the host tells everyone ---- */
+    /* When this turn ends. With a timer the whole turn has one end, whatever is done in it
+       (another roll is another turn); without one, each step starts the long limit again,
+       which is only there for someone who has gone. Everyone gets what is left (`due`). */
+    function clock(e) {
+      if (!T_SECS[S.g]) return;
+      if (S.ph !== 'play' || !['roll', 'move', 'draw', 'play'].includes(S.st) || auto(S.turn)) { dueAt = 0; return; }
+      const now = Date.now(), n = secs(), what = e && e.e;
+      if (!n) { if (what || !dueAt) dueAt = now + (S.g === 'ludo' ? 45000 : S.g === 'jak' ? J_TURN : S.st === 'draw' ? C_DRAW : C_PLAY); return; }
+      if (!dueAt || ['start', 'turn', 'again', 'deal', 'drop'].includes(what)) dueAt = now + n * 1000 + (what === 'deal' ? 3000 : 0);
+      /* Rolled or took a card at the last moment: still time to use it. */
+      else if (now < dueAt && (what === 'roll' || what === 'draw')) dueAt = Math.max(dueAt, now + (what === 'roll' ? 4000 : 8000));
+    }
+    const secs = () => (S && S.opt && T_SECS[S.g] && Number(S.opt.s)) || 0;
+    /* How long until the computer plays for them: a little late, as their last tap may be on its way. */
+    const wait = () => { const n = dueAt - Date.now(); return n > 0 ? n + 400 : 900; };
+    function ranOut() { if (secs() && !auto(S.turn) && lateAt !== dueAt) { lateAt = dueAt; lateWho = S.turn; } }
     function push(ev) {
       S.v++;
       S.ev = ev || null;
+      if (ev && lateWho >= 0) { ev.late = lateWho; lateWho = -1; }
+      clock(ev);
       share();
       took();
       if (ev) mood(ev);
@@ -724,19 +826,35 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     /* ---- the computers' tempers, the host's side ---- */
     const bot = i => !!(S.seats[i] && S.seats[i].bot);
     function someBot(not) { const l = S.seats.map((s, i) => i).filter(i => bot(i) && i !== not); return l.length ? l[rnd(l.length)] : -1; }
-    function speak(i, kind, to, ms) {
-      if (i < 0 || !bot(i)) return;
-      const m = MOODS[kind], big = m[0] >= 0.9, now = Date.now();
-      if (now + ms - rxAt < (big ? 2600 : 6500) || Math.random() > m[0]) return;
-      const all = (TALK[S.seats[i].m] || TALK.cool)[kind], some = all.filter(q => !said.includes(q)), l = some.length ? some : all, x = l[rnd(l.length)], r = [...x].slice(0, /^.\uFE0F/u.test(x) ? 2 : 1).join('');
-      const snd = m[1] && now - rxSnd > 22000 ? m[1] : '', id = S.id;
-      rxAt = now + ms; said = said.concat(x).slice(-14);
-      if (snd) rxSnd = now;
+    const one = l => l[rnd(l.length)], temper = i => (TALK[S.seats[i].m] ? S.seats[i].m : 'cool');
+    /* `x` starts with its emoji; the rest is said. */
+    function toss(i, x, snd, to, ms) {
+      const r = [...x].slice(0, /^.\uFE0F/u.test(x) ? 2 : 1).join(''), id = S.id;
       setTimeout(() => {
         if (!S || S.id !== id || !host || !bot(i)) return;
-        const e = { t: 'tg', k: 'rx', id, i, r, say: x.slice(r.length), snd, to: m[2] && to >= 0 && to !== i ? to : -1 };
+        const e = { t: 'tg', k: 'rx', id, i, r, say: x.slice(r.length), snd, to: to >= 0 && to !== i ? to : -1 };
         ctx.send(e); rxShow(e);
       }, ms);
+    }
+    function speak(i, kind, to, ms) {
+      if (i < 0 || !bot(i)) return false;
+      const m = MOODS[kind], big = m[0] >= 0.9, now = Date.now();
+      if (now + ms - rxAt < (big ? 2600 : 6500) || Math.random() > m[0]) return false;
+      const all = TALK[temper(i)][kind], some = all.filter(q => !said.includes(q)), x = one(some.length ? some : all);
+      const snd = m[1] && now - rxSnd > 14000 ? one(NOISE[temper(i)][kind] || [m[1]]) : '';
+      rxAt = now + ms; said = said.concat(x).slice(-14);
+      if (snd) rxSnd = now;
+      toss(i, x, snd, m[2] ? to : -1, ms);
+      return true;
+    }
+    /* After a big moment another computer throws one of GirGir's reactions. */
+    function join(by, from, ms) {
+      const i = someBot(from);
+      if (i < 0 || i === by || Math.random() > 0.55) return;
+      const q = by >= 0 && rnd(2) === 0 ? 0 : 1, to = q ? from : by;
+      if (to < 0 || to === i) return;
+      rxAt = Math.max(rxAt, Date.now() + ms + 1300);
+      toss(i, one([...JOIN[temper(i)][q]]), '', to, ms + 1300);
     }
     function mood(e) {
       clearTimeout(slowT);
@@ -747,24 +865,35 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       else if (e.e === 'roll') { if (e.no === 'three') speak(S.turn, 'three', -1, 800); else if (S.die === 6) speak(S.turn, 'six', -1, 700); }
       else if (e.e === 'move') {
         const ms = (e.to - Math.max(0, e.from)) * 120 + 450, h = e.hit && e.hit[0] ? e.hit[0][0] : -1;
-        if (h >= 0) { if (bot(n) && (!bot(h) || rnd(2))) speak(n, 'hit', h, ms); else speak(h, 'ouch', n, ms); }
-        else if (e.to === 56) speak(n, 'home', -1, ms);
+        if (h >= 0) { if (bot(n) && (!bot(h) || rnd(2))) speak(n, 'hit', h, ms); else speak(h, 'ouch', n, ms); join(n, h, ms); }
+        else if (e.to === 56) { speak(n, 'home', -1, ms); if (!bot(n)) join(n, -1, ms); }
       } else if (e.e === 'draw') { if (e.p && dropBy >= 0 && dropBy !== n) speak(dropBy, 'took', n, 700); }
       else if (e.e === 'drop') dropBy = n;
       else if (e.e === 'down') { if (bot(n)) speak(n, 'down', -1, 1500); else speak(someBot(), 'their', n, 1700); }
       else if (e.e === 'sum') { if (n >= 0 && bot(n)) speak(n, 'win', -1, 1200); else speak(someBot(), 'lose', n, 1200); }
-      else if (e.e === 'over') { if (bot(rank)) speak(rank, 'win', -1, 900); else speak(someBot(), 'lose', rank, 900); }
+      else if (e.e === 'over') { if (bot(rank)) speak(rank, 'win', -1, 900); else speak(someBot(), 'lose', rank, 900); join(rank, -1, 1400); }
       else if (e.e === 'jdeal') { if (S.top == null) speak(someBot(), 'hi', -1, 1500); }
       else if (e.e === 'jplay') {
         const m = e.m, ms = jMs(m) - 200, hs = (m.parts || []).flatMap(x => x.hit.map(y => y[0])).filter(s => s !== n), h = m.a === 'burn' ? m.to : m.sw ? m.sw[1][0] : hs.length ? hs[0] : -1;
-        if (h >= 0) { if (bot(n) && jFoe(jT(), n, h) && (!bot(h) || rnd(2))) speak(n, 'hit', h, ms); else speak(h, 'ouch', n, ms); }
-        else if (m.parts && m.parts.some(x => x.way[x.way.length - 1] > 75)) speak(n, 'home', -1, ms);
+        if (h >= 0) { if (bot(n) && jFoe(jT(), n, h) && (!bot(h) || rnd(2))) speak(n, 'hit', h, ms); else speak(h, 'ouch', n, ms); if (jFoe(jT(), n, h)) join(n, h, ms); }
+        else if (m.parts && m.parts.some(x => x.way[x.way.length - 1] > 75)) { speak(n, 'home', -1, ms); if (!bot(n)) join(n, -1, ms); }
       }
       /* Somebody takes their time. */
       if (S.ph === 'play' && !auto(S.turn) && ['roll', 'move', 'draw', 'play'].includes(S.st)) { const id = S.id; slowT = setTimeout(() => { if (S && S.id === id) speak(someBot(), 'slow', S.turn, 0); }, S.g === 'ludo' ? 14000 : 26000); }
     }
-    /* A person reacted: now and then a computer answers. */
-    function heardRx(pid) { if (S && host && S.ph !== 'lobby') speak(someBot(), 'back', seatOf(pid), 900 + rnd(700)); }
+    /* A person reacted (its emoji, or a sound from Fun): a computer answers in kind,
+       at most every few seconds however fast they tap. */
+    function heardRx(pid, r, f) {
+      if (!S || !host || S.ph === 'lobby') return;
+      const i = someBot(), to = seatOf(pid), now = Date.now(), ms = 700 + rnd(600);
+      if (i < 0 || now + ms - rxAt < 3000) return;
+      const b = r && BACK.find(q => q[0].includes([...r][0])), back = f && ECHO[f];
+      if (!back && !b) { speak(i, 'back', to, ms); return; }
+      const loud = now - rxSnd > 7000, snd = loud ? back || b[2][temper(i)] || '' : '';
+      rxAt = now + ms;
+      if (snd) rxSnd = now;
+      toss(i, back ? ECHO_EM[back] : b[1][temper(i)], snd, to, ms);
+    }
 
     /* ---- a reaction, seen: out of that face, or thrown at another ---- */
     function seatEl(i) { const b = ctx.box(); return b && b.offsetParent ? [...b.querySelectorAll('[data-seat="' + i + '"]')].find(n => n.offsetWidth) : null; }
@@ -783,7 +912,14 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       if (b && !calm) {
         const q = b.getBoundingClientRect(), dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy, up = Math.min(-46, dy / 2 - Math.hypot(dx, dy) * 0.32 - 30);
         em.animate([{ transform: at(0, 0, 0.3) }, { transform: at(0, -18, 1.25), offset: 0.22 }, { transform: at(dx / 2, up, 1.1, 200), offset: 0.55, easing: 'ease-in' }, { transform: at(dx, dy, 1, 400), offset: 0.8 }, { transform: at(dx, dy, 1.9, 400), opacity: 1, offset: 0.86 }, { transform: at(dx, dy + 12, 1.2, 400), opacity: 0 }], { duration: 1250, easing: 'ease-out', fill: 'both' });
-        setTimeout(() => { const n = seatEl(e.to); if (n) n.animate([{ translate: '0 0' }, { translate: (dx < 0 ? -7 : 7) + 'px 3px' }, { translate: (dx < 0 ? 5 : -5) + 'px 0' }, { translate: '0 0' }], 320); if (e.to === mine()) ctx.feel(18); }, 1000);
+        setTimeout(() => { const n = seatEl(e.to); if (n) n.animate([{ translate: '0 0' }, { translate: (dx < 0 ? -7 : 7) + 'px 3px' }, { translate: (dx < 0 ? 5 : -5) + 'px 0' }, { translate: '0 0' }], 320); if (S && e.to === mine()) ctx.feel(18);
+          /* It bursts where it lands. */
+          for (let k = 0; k < 6 && layer; k++) {
+            const d = el('div', 'tg-em', e.r), g = k * 1.05 + 0.4;
+            d.style.left = cx + dx + 'px'; d.style.top = cy + dy + 'px'; layer.append(d);
+            d.animate([{ transform: at(0, 0, 0.4), opacity: 1 }, { transform: at(Math.cos(g) * 40, Math.sin(g) * 40, 0.5, k * 60), opacity: 0 }], { duration: 520, easing: 'ease-out', fill: 'both' });
+            setTimeout(() => d.remove(), 530);
+          } }, 1000);
         gone(1260);
       } else {
         em.animate(calm ? [{ transform: at(0, 0, 1.2), opacity: 1 }, { transform: at(0, 0, 1.2), opacity: 1, offset: 0.85 }, { transform: at(0, 0, 1.2), opacity: 0 }] : [{ transform: at(0, 0, 0.3) }, { transform: at(0, 0, 1.7, -10), offset: 0.18 }, { transform: at(0, 0, 1.45, 8), offset: 0.3 }, { transform: at(0, 0, 1.45), opacity: 1, offset: 0.75 }, { transform: at(0, -26, 1.2), opacity: 0 }], { duration: 1700, easing: 'ease-out', fill: 'both' });
@@ -807,7 +943,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     }
 
     /* ---- who the computers are: kept on the host's phone ---- */
-    function bots() { const p = ctx.pref('girgir-bots', []); return BOTS.map((b, i) => { const x = Array.isArray(p) && p[i] && typeof p[i] === 'object' ? p[i] : {}; return { n: ctx.clean(String(x.n || '')).slice(0, 14) || b.n, m: TEMPERS[x.m] ? x.m : b.m, av: ctx.avClean(x.av || b.av) }; }); }
+    function bots() { const p = ctx.pref('girgir-bots', []); return BOTS.map((b, i) => { const x = Array.isArray(p) && p[i] && typeof p[i] === 'object' ? p[i] : {}; return { n: ctx.clean(String(x.n || '')).slice(0, 14) || b.n, m: TEMPERS[x.m] ? x.m : b.m, av: ctx.avClean(x.av || b.av), it: x.it === '' ? '' : ctx.thing.ok(x.it) || b.it }; }); }
     /* `at`: into that seat, in place of who sat there. */
     function addBot(at) {
       const l = bots(), used = S.seats.map(s => s.k), k = l.findIndex((b, i) => !used.includes(i));
@@ -815,7 +951,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       const b = Object.assign({ id: 'bot' + k + rnd(1e6), bot: true, k }, l[k]);
       if (at != null) S.seats[at] = b; else if (S.seats.length < G().max) S.seats.push(b);
     }
-    function keepBot(s) { const l = bots(); l[s.k] = { n: s.n, m: s.m, av: s.av }; ctx.set('girgir-bots', l); }
+    function keepBot(s) { const l = bots(); l[s.k] = { n: s.n, m: s.m, av: s.av, it: s.it || '' }; ctx.set('girgir-bots', l); }
     function share() {
       const h = {};
       S.seats.forEach((s, i) => {
@@ -824,12 +960,15 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         if (S.g === 'word' && secret && S.turn === i && S.ph === 'play') h[s.id] = { w: secret.w || '', o: secret.o || [] };
       });
       S.left = endAt ? Math.max(0, endAt - Date.now()) : 0;
+      S.due = dueAt ? Math.max(1, dueAt - Date.now()) : 0;
       S.h = h;
       ctx.send({ t: 'tg', k: 'st', id: S.id, s: S });
     }
     function open(g) {
+      const o = nearBy(g);
+      if (o) return sit(o.s.id);
       stop();
-      S = { g, id: Math.random().toString(36).slice(2, 10), by: ctx.id, ph: 'lobby', v: 0, seats: [{ id: ctx.id, n: ctx.me(), av: ctx.av() }], opt: opts(g) };
+      S = { g, id: Math.random().toString(36).slice(2, 10), by: ctx.id, ph: 'lobby', v: 0, seats: [{ id: ctx.id, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine() }], opt: opts(g) };
       /* Nobody here to ask: the computers sit down by themselves. Jakaroo opens full,
          two against two (owner, 29 December); whoever joins takes a computer's seat. */
       if (G().bots && (g === 'jak' || !ctx.linked())) for (let i = 0; i < G().bots; i++) addBot();
@@ -845,7 +984,22 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       S.seats.forEach(s => { if (s.bot || s.id === ctx.id) return; const a = now - (seen.get(s.id) || now) > 21000; if (!!s.away !== a) { s.away = a; ch = true; } });
       if (ch) { push(null); if (S.ph === 'play' && auto(S.turn)) nudge(); } else share();
     }
-    function opts(g) { const o = ctx.pref('girgir-tables', {}) || {}; return g === 'ludo' ? { n: o.ln === 4 ? 4 : 2 } : g === 'jak' ? { n: o.jn === 4 ? 4 : 2, t: o.jt === 0 ? 0 : 1 } : g === 'carioca' ? { r: o.cr === 7 ? 7 : 3 } : { r: 2 }; }
+    /* Two house rules, chosen by whoever opens the table (owner, 29 December).
+       `x`: new trios and runs after laying down; Pagat's rules say no, so off.
+       `j`: a real card may take a joker's place in a run; the real rule, so on. */
+    const extras = () => !!(S && S.opt && S.opt.x);
+    const swaps = (m, c) => (S && S.opt && S.opt.j === 0 ? [] : cSwaps(m, c));
+    const secsOf = g => { const o = ctx.pref('girgir-tables', {}) || {}, l = T_SECS[g] || [0]; return l.includes(o['s_' + g]) ? o['s_' + g] : 0; };
+    const secsSay = n => '\u23F1\uFE0F ' + n + ' s a turn';
+    /* One tap: the next one. In the lobby (`go`) the host may still change it. */
+    function timerKey(g, go) {
+      const n = secsOf(g), l = T_SECS[g];
+      const b = el('button', 'tg-b', '\u23F1\uFE0F ' + (n ? n + ' s' : 'Off'), () => { ctx.set('girgir-tables', Object.assign({}, ctx.pref('girgir-tables', {}) || {}, { ['s_' + g]: l[(l.indexOf(n) + 1) % l.length] })); ctx.feel(6); go(); });
+      b.setAttribute('aria-label', 'Turn timer: ' + (n ? n + ' seconds' : 'off'));
+      return b;
+    }
+    function opts(g) { return Object.assign(opts0(g), T_SECS[g] ? { s: secsOf(g) } : {}); }
+    function opts0(g) { const o = ctx.pref('girgir-tables', {}) || {}; return g === 'ludo' ? { n: o.ln === 4 ? 4 : 2 } : g === 'jak' ? { n: o.jn === 4 ? 4 : 2, t: o.jt === 0 ? 0 : 1 } : g === 'carioca' ? { r: o.cr === 7 ? 7 : 3, x: o.cx === 1 ? 1 : 0, j: o.cj === 0 ? 0 : 1 } : { r: 2 }; }
     function begin() {
       if (!host || S.seats.length < G().min) return;
       S.ph = 'play';
@@ -860,8 +1014,8 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
 
     /* ---- Ludo, the host's side ---- */
     function arm() {
-      if (S.st === 'roll') later(auto(S.turn) ? 600 + rnd(700) : 45000, () => roll(S.turn));
-      else if (S.st === 'move') later(auto(S.turn) ? 550 + rnd(650) : 45000, () => move(lBest(S.tk, S.col, S.turn, S.die)));
+      if (S.st === 'roll') later(auto(S.turn) ? 600 + rnd(700) : wait(), () => { ranOut(); roll(S.turn); });
+      else if (S.st === 'move') later(auto(S.turn) ? 550 + rnd(650) : wait(), () => { ranOut(); move(lBest(S.tk, S.col, S.turn, S.die)); });
     }
     function lNext() { S.turn = (S.turn + 1) % S.seats.length; S.six = 0; S.st = 'roll'; S.can = []; push({ e: 'turn' }); arm(); }
     function roll(i) {
@@ -908,7 +1062,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       jDeal();
     }
     function jArm() {
-      if (S.st === 'play') later(auto(S.turn) ? 700 + rnd(900) : J_TURN, () => { const b = jBest(jT(), S.turn, secret.hands[S.turn]); jAct(S.turn, b.m ? { a: 'play', c: b.c, m: b.m.id } : { a: 'toss', c: b.c }); });
+      if (S.st === 'play') later(auto(S.turn) ? 700 + rnd(900) : wait(), () => { ranOut(); const b = jBest(jT(), S.turn, secret.hands[S.turn]); jAct(S.turn, b.m ? { a: 'play', c: b.c, m: b.m.id } : { a: 'toss', c: b.c }); });
     }
     function jAct(i, a) {
       if (S.st !== 'play' || i !== S.turn) return;
@@ -943,7 +1097,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     function cArm() {
       if (S.st === 'wait') return later(1300, () => cEnd(secret.last));
       const e = S.ev && S.ev.e;
-      later(!auto(S.turn) ? (S.st === 'draw' ? C_DRAW : C_PLAY) : e === 'deal' ? 3000 : e === 'down' ? 1900 : 900 + rnd(900), cAuto);
+      later(!auto(S.turn) ? wait() : e === 'deal' ? 3000 : e === 'down' ? 1900 : 900 + rnd(900), () => { ranOut(); cAuto(); });
     }
     /* The last card is seen landing, then the round is counted. */
     function cLast(i) { S.st = 'wait'; secret.last = i; }
@@ -955,11 +1109,12 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         return cAct(i, { a: 'draw', p: want ? 1 : 0 });
       }
       if (!S.down[i] && cSolve(h, S.r)) return cAct(i, { a: 'down' });
+      if (S.down[i] && extras()) { const g = h.map(c => cMine(h, c)).find(Boolean); if (g) return cAct(i, { a: 'down', g: [g] }); }
       if (S.down[i] === 2 && h.length > 1) {
         /* The side where my next card would follow. */
         const best = (m, c, go) => cSides(m, 52).find(w => { const q = Object.assign({}, m, { c: m.c.slice() }); go(q, w); return h.some(x => x !== c && cFits(q, x)); });
         for (const c of h) { const m = S.melds.findIndex(x => cFits(x, c)); if (m >= 0) return cAct(i, { a: 'add', c, m, w: best(S.melds[m], c, (q, w) => cAdd(q, c, w)) }); }
-        for (const c of h) for (let m = 0; m < S.melds.length; m++) { const l = cSwaps(S.melds[m], c); if (l.length) return cAct(i, { a: 'swap', c, m, i: l[0], w: best(S.melds[m], c, (q, w) => cSwap(q, c, l[0], w)) }); }
+        for (const c of h) for (let m = 0; m < S.melds.length; m++) { const l = swaps(S.melds[m], c); if (l.length) return cAct(i, { a: 'swap', c, m, i: l[0], w: best(S.melds[m], c, (q, w) => cSwap(q, c, l[0], w)) }); }
       }
       const w = h.slice().sort((a, b) => (S.down[i] ? cPts(b) - cPts(a) : cWaste(h, b, S.r) - cWaste(h, a, S.r)));
       cAct(i, { a: 'drop', c: w[0] });
@@ -976,13 +1131,19 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         }
         h.push(c); S.st = 'play'; cCount();
         push({ e: 'draw', s: i, p: a.p ? 1 : 0, c: a.p ? c : -1 }); cArm();
-      } else if (a.a === 'down' && S.st === 'play' && !S.down[i]) {
-        const g = cSolve(h, S.r);
-        if (!g) return;
+      } else if (a.a === 'down' && S.st === 'play') {
+        /* `g`: the groups they chose. Once down, more trios and runs may follow, at
+           once or on any later turn, only with the table's `x`. */
+        const more = S.down[i];
+        if (more && !extras()) return;
+        const l = Array.isArray(a.g) ? a.g.slice(0, 6).map(x => (Array.isArray(x) ? x.slice(0, 14).map(Number) : [])) : null, all = l && l.flat();
+        if (all && (new Set(all).size !== all.length || all.some(c => !h.includes(c)))) return;
+        const g = l ? l.map(cMake) : more ? null : cSolve(h, S.r);
+        if (!g || !g.length || g.some(m => !m) || (!more && cLeft(S.r, g).some(n => n))) return;
         g.forEach(m => { m.o = i; m.c.forEach(c => h.splice(h.indexOf(c), 1)); S.melds.push(m); });
-        S.down[i] = 1; /* 2 from the next turn on: then cards may be added */
+        S.down[i] = more || 1; /* 2 from the next turn on: then cards may be added */
         if (!h.length) cLast(i);
-        cCount(); push({ e: 'down', s: i }); cArm();
+        cCount(); push({ e: 'down', s: i, x: more ? g.map(m => m.k).join('') : '' }); cArm();
       } else if (a.a === 'add' && S.st === 'play' && S.down[i] === 2) {
         const m = S.melds[a.m];
         if (!m || !h.includes(a.c) || !cAdd(m, a.c, a.w)) return;
@@ -991,7 +1152,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       } else if (a.a === 'swap' && S.st === 'play' && S.down[i] === 2) {
         /* The real card takes the joker's place, the joker goes to an end of the run. */
         const m = S.melds[a.m];
-        if (!m || !h.includes(a.c) || !cSwap(m, a.c, a.i, a.w)) return;
+        if (!m || !h.includes(a.c) || !swaps(m, a.c).includes(a.i) || !cSwap(m, a.c, a.i, a.w)) return;
         h.splice(h.indexOf(a.c), 1); if (!h.length) cLast(i);
         cCount(); push({ e: 'swap', s: i, m: a.m }); cArm();
       } else if (a.a === 'drop' && S.st === 'play' && h.includes(a.c)) {
@@ -1081,29 +1242,73 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     }
 
     /* ---- what comes in ---- */
+    /* Other tables in this call, and the one I asked to sit at (`want`). A computer's
+       seat is free to whoever joins, also in the middle of a game (owner, 29
+       December: "just bots were in and we couldn't join the same game"). */
+    const near = new Map();
+    let want = '', wantT = 0;
+    const people = s => s.seats.filter(x => !x.bot).length;
+    const room = s => s.ph !== 'over' && (s.seats.some(x => x.bot) || (s.ph === 'lobby' && s.seats.length < GAMES[s.g].max));
+    const whose = s => { const h = s.seats.find(x => x.id === s.by); return h ? h.n : 'Someone'; };
+    const nearBy = g => [...near.values()].find(o => Date.now() - o.at < 13000 && room(o.s) && (g ? o.s.g === g : true));
+    function noted(id, s) {
+      const o = near.get(id), key = s.g + s.ph + room(s);
+      if (o) clearTimeout(o.t);
+      near.set(id, { s, key, at: Date.now(), t: setTimeout(() => { near.delete(id); if (!S) ctx.redraw(); }, 13000) });
+      if (!S && (!o || o.key !== key)) { ctx.redraw(); }
+    }
+    function sit(id) {
+      const o = near.get(id);
+      if (!o) return;
+      if (S && host) ctx.send({ t: 'tg', k: 'end', id: S.id });
+      if (S) { stop(true); ctx.state(null); }
+      no = ''; want = id; clearTimeout(wantT); wantT = setTimeout(() => { want = ''; if (!S) ctx.redraw(); }, 6000);
+      if (o.s.ph === 'lobby') adopt(o.s);
+      ctx.send({ t: 'tg', k: 'join', id, p: ctx.id, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine() });
+      if (!S) ctx.redraw();
+    }
+    function adopt(s) {
+      stop(true); beat = setInterval(beatGuest, 5000);
+      S = s; host = false; heard = Date.now(); lost = false;
+      endAt = S.left ? Date.now() + S.left : 0;
+      ctx.state({ host: false, name: whose(S), ph: S.ph });
+      ctx.show(true);
+      took();
+    }
+    function joinKey(o) { const b = el('button', 'tg-b go wide', want === o.s.id ? 'Joining\u2026' : '\u{1F44B} Join ' + whose(o.s) + '\u2019s ' + GAMES[o.s.g].name, () => { ctx.feel(20); sit(o.s.id); }); b.disabled = want === o.s.id; return b; }
     function msg(m) {
       const id = String(m.id || '').slice(0, 12);
       if (!id) return;
+      /* A closed table is forgotten also by who sat at it: Join led back to it. */
+      const shut = m.k === 'end' && near.get(id);
+      if (shut) { clearTimeout(shut.t); near.delete(id); if (want === id) want = ''; }
       if (m.k === 'st') {
-        const s = m.s;
-        if (host && S && S.id !== id) { if (S.ph !== 'over') return; }
-        else if (host) return;
-        if (!s || !GAMES[s.g] || !Array.isArray(s.seats) || !s.seats.length || s.seats.length > 8 || no === id) return;
-        if (S && S.id !== id && !host && S.ph === 'play' && mine() >= 0 && !lost) return;
-        if (S && S.id === id && s.v < S.v) return;
-        s.seats = s.seats.map(x => ({ id: String(x.id || '').slice(0, 12), n: ctx.clean(String(x.n || '')).slice(0, 24) || 'Someone', p: Number(x.p) | 0, bot: !!x.bot, away: !!x.away, av: x.av ? ctx.avClean(x.av) : null }));
-        const first = !S || S.id !== id, same = !first && S.v === s.v;
-        /* A game already going that is not mine: nothing to show. */
-        if (first && s.ph !== 'lobby') return;
-        if (first) { stop(true); beat = setInterval(beatGuest, 5000); }
-        S = s; host = false; heard = Date.now();
-        const was = lost; lost = false;
+        const s = m.s, here = S && S.id === id;
+        if (host && here) return;
+        if (!s || !GAMES[s.g] || !Array.isArray(s.seats) || !s.seats.length || s.seats.length > 8) return;
+        if (here && s.v < S.v) return;
+        s.id = id;
+        s.seats = s.seats.map(x => ({ id: String(x.id || '').slice(0, 12), n: ctx.clean(String(x.n || '')).slice(0, 24) || 'Someone', p: Number(x.p) | 0, bot: !!x.bot, away: !!x.away, av: x.av ? ctx.avClean(x.av) : null, it: ctx.thing.ok(x.it) }));
+        if (!here) {
+          noted(id, s);
+          const inn = s.seats.some(x => x.id === ctx.id);
+          if (want === id && inn) { want = ''; if (S && host) ctx.send({ t: 'tg', k: 'end', id: S.id }); return adopt(s); }
+          /* Two of us opened the same game: one table. The fuller one stays, else the first by name. */
+          if (host && S.ph === 'lobby' && s.ph === 'lobby' && s.g === S.g && people(S) < 2 && room(s) && (people(s) > 1 || id < S.id)) return sit(id);
+          if (S && (host || !lost) && S.ph !== 'over') return;
+          if (no === id || (s.ph !== 'lobby' && !inn)) return;
+          /* On another screen: the tab asks, nobody is pulled off what they do. */
+          if (!inn && ctx.busy && ctx.busy()) return ctx.redraw();
+          return adopt(s);
+        }
+        const same = S.v === s.v, was = lost;
+        S = s; heard = Date.now(); lost = false;
+        if (want === id && mine() >= 0) want = '';
         endAt = S.left ? Date.now() + S.left : 0;
-        if (first) { const h = S.seats.find(x => x.id === S.by); ctx.state({ host: false, name: h ? h.n : 'Someone', ph: 'lobby' }); }
+        turnEnd = S.due ? Date.now() + S.due : 0;
         ctx.state({ ph: S.ph });
-        if (first) ctx.show(true);
         if (!same) took(); else if (was) draw();
-      } else if (!S || S.id !== id) return;
+      } else if (!S || S.id !== id) { if (shut && !S) ctx.redraw(); return; }
       else if (m.k === 'rx') {
         if (!host && S.seats[m.i | 0]) rxShow({ i: m.i | 0, to: S.seats[m.to] ? m.to : -1, r: ctx.clean(String(m.r || '')).slice(0, 8), say: ctx.clean(String(m.say || '')).slice(0, 48), snd: String(m.snd || '').slice(0, 8) });
       } else if (m.k === 'end') { if (!host) { const o = S.seats.find(x => x.id === S.by); stop(); ctx.state(null); ctx.toast((o ? o.n : 'The host') + ' ended the game'); } }
@@ -1111,15 +1316,16 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         const p = String(m.p || '').slice(0, 12);
         seen.set(p, Date.now());
         const i = seatOf(p);
-        if (m.k === 'join' && i < 0 && S.ph === 'lobby') {
-          const full = S.seats.length >= G().max, h = seatOf(S.by), free = S.seats.map((x, k) => k).filter(k => S.seats[k].bot);
+        if (m.k === 'join' && i < 0 && S.ph !== 'over') {
+          const full = S.ph !== 'lobby' || S.seats.length >= G().max, h = seatOf(S.by), free = S.seats.map((x, k) => k).filter(k => S.seats[k].bot);
           /* A full table: a computer gives up its seat, one against the host first. */
           const b = !full ? S.seats.length : free.length ? (free.find(k => (k + h) % 2) ?? free[0]) : -1;
-          if (b >= 0 && p) { S.seats[b] = { id: p, n: ctx.clean(String(m.n || '')).slice(0, 24) || 'Someone', av: m.av ? ctx.avClean(m.av) : null }; push({ e: 'join' }); }
+          if (b >= 0 && p) { S.seats[b] = { id: p, n: ctx.clean(String(m.n || '')).slice(0, 24) || 'Someone', av: m.av ? ctx.avClean(m.av) : null, it: ctx.thing.ok(m.it) }; if (S.ph === 'lobby') push({ e: 'join' }); else { push(null); ctx.sound('join', b); ctx.toast(S.seats[b].n + ' joined'); if (S.turn === b) nudge(); } }
         } else if (m.k === 'bye' && i >= 0) {
           if (S.ph === 'lobby') { if (S.g === 'jak' && S.seats.length === 4) addBot(i); else S.seats.splice(i, 1); push(null); }
           else { S.seats[i].away = true; seen.set(p, -1e12); push(null); if (S.ph === 'play' && S.turn === i) nudge(); }
         } else if (i >= 0 && S.seats[i].away) { S.seats[i].away = false; push(null); }
+        if (m.k === 'it' && i >= 0 && !S.seats[i].bot && (S.seats[i].it || '') !== ctx.thing.ok(m.it)) { S.seats[i].it = ctx.thing.ok(m.it); push(null); }
         if (m.k === 'act') take(p, m.a);
       }
     }
@@ -1131,9 +1337,9 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     function stop(quiet) {
       clearTimeout(T); clearInterval(beat); clearInterval(tickT); beat = 0;
       clearTimeout(slowT); rxAt = 0; dropBy = -1; edit = ''; side = ''; if (layer) layer.remove(); layer = null;
-      S = null; host = false; secret = null; endAt = 0; lost = false; sel = -1; order = []; fresh = -1; own = false; seenEv = -1; jShown = -1; jFrom = null; jHelp = false; deckOpen = false; seen.clear();
+      S = null; host = false; secret = null; endAt = 0; lost = false; sel = -1; bag = []; pre = []; order = []; fresh = -1; own = false; seenEv = -1; jShown = -1; jFrom = null; jHelp = false; deckOpen = false; seen.clear();
       if (drag) drag.off();
-      flush(); late = false; moved = ''; landed = null; dropAt = null; turnEnd = 0; clearInterval(clockT);
+      flush(); late = false; moved = ''; landed = null; dropAt = null; turnEnd = 0; dueAt = 0; lateWho = -1; clearInterval(clockT);
       arr = false; putAt = -1; gone = null; joke = null;
       if (!quiet) { const b = ctx.box(), r = b && b.querySelector('.tg'); if (r) r.remove(); }
     }
@@ -1150,6 +1356,8 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     function took() {
       const e = S.ev || {}, me = mine(), fresh1 = seenEv !== S.v;
       seenEv = S.v;
+      turnEnd = S.due ? Date.now() + S.due : 0;
+      if (fresh1 && e.late >= 0 && S.seats[e.late]) { const i = e.late; if (i === me) { ctx.sound('wrong'); ctx.feel([30, 50, 30]); } setTimeout(() => { if (S && S.ph === 'play') rxShow({ i, to: -1, r: '\u23F0', say: 'Time\u2019s up' }); }, 80); }
       if (fresh1 && (me >= 0 || S.ph === 'lobby')) {
         const my = S.turn === me && S.ph === 'play';
         if (e.e === 'open' || e.e === 'join') ctx.sound('join', S.seats.length);
@@ -1163,10 +1371,8 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
           else if (e.e === 'draw') ctx.sound('slide');
           else if (e.e === 'drop' || e.e === 'add') ctx.sound('slap');
           else if (e.e === 'swap') ctx.sound('swap');
-          else if (e.e === 'down') { ctx.sound('right', 2); ctx.toast(e.s === me ? 'You\u2019re down! Now empty your hand' : nm(e.s) + ' laid down'); }
+          else if (e.e === 'down') { ctx.sound('right', 2); if (!e.x) ctx.toast(e.s === me ? 'You\u2019re down! Now empty your hand' : nm(e.s) + ' laid down'); }
         }
-        if (S.g === 'carioca' && e.e) turnEnd = S.ph === 'play' && S.st !== 'sum' && S.st !== 'wait' ? Date.now() + (S.st === 'draw' ? C_DRAW : C_PLAY) : 0;
-        if (S.g === 'jak' && e.e) turnEnd = S.ph === 'play' && S.st === 'play' ? Date.now() + J_TURN : 0;
         if (e.e === 'jdeal') { ctx.sound('riffle'); sel = -1; }
         if (e.e === 'turn' && my && S.g === 'jak') ctx.sound('turn');
         if (e.e === 'deal' || e.e === 'jdeal') ctx.feel([10, 50, 10, 50, 10]);
@@ -1180,7 +1386,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         if (my && (e.e === 'turn' || e.e === 'drop' || e.e === 'pick' || e.e === 'start')) ctx.feel([18, 60, 18]);
         if (S.g === 'carioca' && S.h && S.h[ctx.id]) {
           const h = S.h[ctx.id];
-          if (e.e === 'deal') { if (drag) drag.off(); order = []; sel = -1; fresh = -1; arr = false; putAt = -1; gone = null; joke = null; }
+          if (e.e === 'deal') { if (drag) drag.off(); order = []; sel = -1; bag = []; pre = []; fresh = -1; arr = false; putAt = -1; gone = null; joke = null; }
           if (gone && !h.includes(gone.c)) gone = null;
           if (e.e === 'draw' && e.s === me) fresh = h.find(c => !order.includes(c));
           else if (e.e === 'drop' && e.s === me) fresh = -1;
@@ -1192,7 +1398,28 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
 
     /* ================= the pictures ================= */
     /* The avatar each one made, in the colour they play with here. */
-    function face(i, badge, on) { const s = S.seats[i], f = el('span', 'tg-face' + (on ? ' on' : '') + (on === 'beat' ? ' beat' : '') + (s.away ? ' off' : '') + ((talkTill[i] || 0) > Date.now() ? ' talking' : ''), s.av ? null : s.bot ? '\u{1F916}' : [...s.n][0].toUpperCase()); f.dataset.seat = i; if (s.av) { const a = el('span', 'tg-av'); ctx.face(a, s.av, s.n); f.append(a); f.classList.add('drawn'); } f.style.setProperty('--pc', colour(i)); f.title = nm(i); if (badge != null) f.append(el('i', '', badge)); return f; }
+    function face(i, badge, on) { const s = S.seats[i], f = el('span', 'tg-face' + (on ? ' on' : '') + (on === 'beat' ? ' beat' : '') + (s.away ? ' off' : '') + ((talkTill[i] || 0) > Date.now() ? ' talking' : ''), s.av ? null : s.bot ? '\u{1F916}' : [...s.n][0].toUpperCase()); f.dataset.seat = i; if (s.av) { const a = el('span', 'tg-av'); ctx.face(a, s.av, s.n); f.append(a); f.classList.add('drawn'); } f.style.setProperty('--pc', colour(i)); f.title = nm(i); if (badge != null) f.append(el('i', '', badge));
+      const it = itSeen(s);
+      if (it) { f.append(ctx.thing.draw(it, colour(i))); f.classList.add('has'); }
+      /* In a game my own face opens my things. */
+      if (i === mine() && S.ph === 'play') { f.classList.add('me'); f.setAttribute('role', 'button'); f.tabIndex = 0; f.setAttribute('aria-label', 'You: pick a thing'); f.onclick = e => { e.stopPropagation(); itemPick(); }; f.oncontextmenu = e => { e.preventDefault(); itemPick(); }; f.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); itemPick(); } }; }
+      return f;
+    }
+    /* The thing beside each (src/app/25c-things.js): mine is my status in the whole app,
+       a computer's is changed here by the host. */
+    function itSeen(s) { return ctx.thing.seen(s.it, !s.av || s.av.k === 'face'); }
+    function itemPick(s) {
+      ctx.feel(8);
+      if (!s) return ctx.thing.pick({ color: colour(Math.max(0, mine())) });
+      ctx.thing.pick({ title: s.n, color: colour(S.seats.indexOf(s)), face: s.av.k === 'face', now: () => s.it, set: v => { s.it = v; keepBot(s); if (S && S.seats.includes(s)) push(null); } });
+    }
+    /* Mine changed, or what this phone may see did (`all`). */
+    function thing(v, all) {
+      if (!S) return;
+      const k = mine();
+      if (k >= 0 && (S.seats[k].it || '') !== v) { if (host) { S.seats[k].it = v; return push(null); } ctx.send({ t: 'tg', k: 'it', id: S.id, p: ctx.id, it: v }); }
+      if (all) { const r = ctx.box() && ctx.box().querySelector('.tg'); if (r) r.dataset.key = ''; draw(); }
+    }
     /* Two taps to leave a game. The first is remembered here, as any player's
        move draws the button again in between. */
     let sureTill = 0;
@@ -1239,22 +1466,46 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       if (G_CARDS(g)) { deckDress(ctx.box(), deckId()); if (deckOpen) { box.append(w); return deckPage(w, ctx.redraw); } }
       m.append(g === 'carioca' ? demo() : g === 'jak' ? jGuide() : how(g));
       w.append(m);
-      const row = el('div', 'tg-row' + (g === 'jak' ? ' tg-jo' : '')), p = ctx.pref('girgir-tables', {}) || {};
+      const row = el('div', 'tg-row' + (g === 'jak' ? ' tg-jo' : g === 'carioca' ? ' tg-ca' : '')), p = ctx.pref('girgir-tables', {}) || {};
       const opt = (label, ch) => row.append(el('button', 'tg-b', label, () => { ctx.set('girgir-tables', Object.assign({}, p, ch)); ctx.feel(6); ctx.redraw(); }));
+      const sw = (label, what, on, ch) => { opt(label, ch); const b = row.lastChild; b.classList.add('tg-sw'); b.append(el('i')); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(on)); b.setAttribute('aria-label', label + ': ' + what); };
       if (g === 'ludo') opt(p.ln === 4 ? '4 pieces \u00b7 long' : '2 pieces \u00b7 quick', { ln: p.ln === 4 ? 2 : 4 });
       if (g === 'jak') { opt(p.jn === 4 ? '4 marbles \u00b7 long' : '2 marbles \u00b7 quick', { jn: p.jn === 4 ? 2 : 4 }); opt(p.jt === 0 ? 'Each alone' : '\u{1F91D} Teams of two', { jt: p.jt === 0 ? 1 : 0 }); }
       if (g === 'carioca') opt(p.cr === 7 ? '7 rounds \u00b7 long' : '3 rounds \u00b7 quick', { cr: p.cr === 7 ? 3 : 7 });
-      if (G_CARDS(g)) row.append(deckKey(ctx.redraw));
-      const go = el('button', 'tg-b go wide', G_BOTS(g) && !ctx.linked() ? '\u25B6 Play with computers' : '\u25B6 Open the table', () => { ctx.feel(20); open(g); });
+      if (g === 'carioca') { sw('Extra groups', 'New trios and runs after laying down', p.cx === 1, { cx: p.cx === 1 ? 0 : 1 }); sw('Swap jokers', 'A real card takes a joker\u2019s place in a run', p.cj !== 0, { cj: p.cj === 0 ? 1 : 0 }); }
+      if (g === 'carioca') row.firstChild.after(timerKey(g, ctx.redraw), deckKey(ctx.redraw));
+      else { if (T_SECS[g]) row.append(timerKey(g, ctx.redraw)); if (G_CARDS(g)) row.append(deckKey(ctx.redraw)); }
+      const o1 = nearBy(g), go = o1 ? joinKey(o1) : el('button', 'tg-b go wide', G_BOTS(g) && !ctx.linked() ? '\u25B6 Play with computers' : '\u25B6 Open the table', () => { ctx.feel(20); open(g); });
       row.append(go);
       w.append(row);
       box.append(w);
     }
 
+    /* What was just done, in a few words. */
+    const cName2 = c => (cJoker(c) ? 'a joker' : 'the ' + RANK[cRank(c)] + SUIT[cSuit(c)]);
+    function last() {
+      const e = S.ev || {}, i = e.s;
+      if (S.g === 'carioca' && e.e === 'drop' && i !== mine() && S.seats[i] && S.pile && S.pile.length) return nm(i) + ' dropped ' + cName2(S.pile[S.pile.length - 1]);
+      return { ludo: 'Roll the dice', carioca: 'Take a card', jak: 'Play a card', word: S.st === 'talk' ? 'Guess their word' : 'Pick a word' }[S.g];
+    }
+    /* A table in this call that has a free seat, when I sit at none. */
+    function invite() { const o = !S && nearBy(''); return o ? { id: o.s.id, g: o.s.g, who: whose(o.s), name: GAMES[o.s.g].full || GAMES[o.s.g].name } : null; }
+    /* Whose turn, for the tab on the other screens. */
+    function turn() {
+      const me = S ? mine() : -1;
+      if (!S || S.ph === 'over' || lost || (!host && me < 0)) return null;
+      const o = (t, on) => ({ g: S.g, t, me: !!on, say: last() }), my = S.turn === me;
+      if (S.ph === 'lobby') return o('Getting ready');
+      if (S.st === 'sum' || S.st === 'shown') return o('Next round');
+      if (S.g === 'word' && S.st === 'talk') return my ? o('They guess') : o('Guess now', me >= 0);
+      return my && (S.g === 'ludo' || S.st !== 'wait') ? o('Your turn', true) : o(my ? G().name : nm(S.turn) + '\u2019s turn');
+    }
     function draw() {
+      if (ctx.pill) ctx.pill();
       const box = ctx.box();
       if (!box || !S) return;
       /* A card is under a finger: the picture waits for it to be let go. */
+      if (!drag && press && press.isConnected && S.g === 'carioca' && S.ph === 'play' && S.st !== 'sum' && !lost) { owed = true; return; }
       if (drag) { if (drag.r.isConnected && S.g === 'carioca' && S.ph === 'play' && S.st !== 'sum' && !lost) { owed = true; return; } drag.off(); }
       /* Cards are in the air: the next picture waits until they land. */
       if (air.length) { if (!document.hidden && S.g === 'carioca' && S.ph === 'play' && !lost && air[0].r.isConnected) { late = true; return; } flush(); }
@@ -1294,13 +1545,14 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       if (host && edit) { const i = S.seats.findIndex(s => s.id === edit); if (i >= 0) return editor(r, i); edit = ''; }
       const again = () => { r.dataset.key = ''; draw(); };
       if (deckOpen && G_CARDS(S.g)) return deckPage(r, again);
+      if (host && T_SECS[S.g]) row.append(timerKey(S.g, () => { S.opt.s = secsOf(S.g); push(null); }));
       if (G_CARDS(S.g)) row.append(deckKey(again));
       /* The seats: people, computers (the host taps one to change it), and room for more. */
       const teams = S.g === 'jak' && S.opt.t && S.seats.length === 4, who = teams ? sides() : el('div', 'tg-seats');
       if (!teams) S.seats.forEach((s, i) => {
-        const can = host && s.bot, c = el(can ? 'button' : 'span', 'tg-seat', null, can ? () => { ctx.feel(8); edit = s.id; draw(); } : null);
+        const own = i === mine(), can = own || (host && s.bot), c = el(can ? 'button' : 'span', 'tg-seat', null, own ? () => itemPick() : can ? () => { ctx.feel(8); edit = s.id; draw(); } : null);
         c.append(face(i), el('b', '', nm(i)));
-        if (can) { c.append(el('em', '', '\u270E')); c.setAttribute('aria-label', 'Change ' + s.n); }
+        if (can) { c.append(el('em', '', '\u270E')); c.setAttribute('aria-label', own ? 'You: pick a thing' : 'Change ' + s.n); }
         who.append(c);
       });
       if (host && G().bots) for (let i = S.seats.length; i < max; i++) {
@@ -1316,8 +1568,9 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         go.disabled = S.seats.length < G().min; row.append(go);
       } else {
         const inn = mine() >= 0, full = S.seats.filter(s => !s.bot).length >= max;
-        m.append(el('div', 'tg-big', inn ? 'You\u2019re in!' : nm(hostSeat) + ' wants to play'), who, S.g === 'carioca' && !inn && !full ? '' : el('p', 'tg-say', inn ? 'Waiting for ' + nm(hostSeat) + ' to start' : full ? 'The table is full' : G().how[0][1]));
-        if (!inn && !full) row.append(el('button', 'tg-b go wide', '\u{1F44B} Join', () => { ctx.feel(20); ctx.send({ t: 'tg', k: 'join', id: S.id, p: ctx.id, n: ctx.me(), av: ctx.av() }); }));
+        m.append(el('div', 'tg-big', inn ? 'You\u2019re in!' : nm(hostSeat) + ' wants to play'), who, S.g === 'carioca' && !inn && !full ? '' : el('p', 'tg-say', inn ? 'Waiting for ' + nm(hostSeat) + ' to start' + (S.g === 'carioca' ? (extras() ? ' \u00b7 extra groups on' : '') + (S.opt.j === 0 ? ' \u00b7 no joker swaps' : '') : '') : full ? 'The table is full' : G().how[0][1]));
+        if (secs()) m.append(el('p', 'tg-say', secsSay(secs())));
+        if (!inn && !full) row.append(el('button', 'tg-b go wide', '\u{1F44B} Join', () => { ctx.feel(20); ctx.send({ t: 'tg', k: 'join', id: S.id, p: ctx.id, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine() }); }));
       }
       if (S.g === 'carioca') m.append(demo());
       r.append(m, row);
@@ -1345,7 +1598,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
           k.append(face(i), el('b', '', nm(i)));
           if (host) { k.setAttribute('aria-label', can ? 'Swap ' + nm(from) + ' with ' + nm(i) : nm(i) + ': switch sides'); k.setAttribute('aria-pressed', String(i === from)); }
           c.append(k);
-          if (host && s.bot && from < 0) { const e = el('button', 'tg-pen', null, () => { ctx.feel(8); edit = s.id; draw(); }); e.append(el('em', '', '\u270E')); e.setAttribute('aria-label', 'Change ' + s.n); c.append(e); }
+          if ((i === me || (host && s.bot)) && from < 0) { const e = el('button', 'tg-pen', null, () => { if (i === me) return itemPick(); ctx.feel(8); edit = s.id; draw(); }); e.append(el('em', '', '\u270E')); e.setAttribute('aria-label', i === me ? 'You: pick a thing' : 'Change ' + s.n); c.append(e); }
           l.append(c);
         });
         w.append(b);
@@ -1368,7 +1621,11 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       any.setAttribute('aria-label', 'Surprise me'); faces.append(any);
       const temp = el('div', 'tg-temps');
       Object.keys(TEMPERS).forEach(t => { const b = el('button', 'tg-b', null, () => { s.m = t; same(); const l = TALK[t].hi[0], e = [...l][0]; setTimeout(() => rxShow({ i, to: -1, r: e, say: l.slice(e.length) }), 60); }); b.append(el('i', '', TEMPERS[t][0]), el('span', '', TEMPERS[t][1])); b.setAttribute('aria-pressed', String(s.m === t)); temp.append(b); });
-      m.append(big, inp, faces, temp);
+      const thing = el('button', 'tg-thing', null, () => { name(); inp.blur(); itemPick(s); }), has = itSeen(s), nr = el('div', 'tg-nr');
+      if (has) thing.append(ctx.thing.draw(has, colour(i), true)); else thing.append(el('span', '', '+'));
+      thing.setAttribute('aria-label', 'A thing beside ' + s.n + (has ? ': ' + ctx.thing.name(has) : ''));
+      nr.append(inp, thing);
+      m.append(big, nr, faces, temp);
       row.append(el('button', 'tg-b', 'Remove', () => { edit = ''; S.seats.splice(i, 1); push(null); }), el('button', 'tg-b go', 'Done', () => { name(); inp.blur(); edit = ''; ctx.feel(10); push(null); }));
       r.append(m, row);
       r._edit = inp;
@@ -1379,7 +1636,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       const w = S.rank && S.rank[0] ? S.rank[0].i : -1;
       m.append(el('div', 'tg-big', won(me) ? 'You win! \u{1F389}' : S.team && S.rank[1] ? nm(w) + ' and ' + nm(S.rank[1].i) + ' win! \u{1F389}' : nm(w) + ' wins! \u{1F389}'), l);
       if (host) row.append(el('button', 'tg-b go wide', '\u21BB Play again', () => {
-        const keep = S.seats.filter(s => !s.away).map(s => ({ id: s.id, n: s.n, bot: s.bot, av: s.av, m: s.m, k: s.k })), g = S.g, id = S.id;
+        const keep = S.seats.filter(s => !s.away).map(s => ({ id: s.id, n: s.n, bot: s.bot, av: s.av, it: s.it, m: s.m, k: s.k })), g = S.g, id = S.id;
         S = { g, id, by: ctx.id, ph: 'lobby', v: S.v, seats: keep, opt: opts(g) }; secret = null; endAt = 0; ctx.state({ ph: 'lobby' });
         if (keep.length >= G().min) begin(); else push({ e: 'open' });
       })); else row.append(el('p', 'tg-say', 'Waiting for ' + nm(seatOf(S.by)) + ' to play again'));
@@ -1432,6 +1689,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         const e = S.ev || {}, me = mine(), my = S.turn === me;
         pl.textContent = '';
         S.seats.forEach((s, i) => pl.append(face(i, S.tk[i].filter(p => p === 56).length, S.turn === i)));
+        hurry(['roll', 'move'].includes(S.st) ? pl.children[S.turn] : null, my);
         const d = S.die || 5, on = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[d];
         [...die.children].forEach((x, i) => { x.style.visibility = on.includes(i) ? '' : 'hidden'; });
         const can = my && S.st === 'roll';
@@ -1484,36 +1742,50 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         const x0 = e.clientX, y0 = e.clientY, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
         let me = null, g = null, a = null, to = null;
         const said = el('em', 'tg-as');
+        press = r;
+        /* Where it is now; again also when what the finger carries changed by itself. */
+        let px = x0, py = y0;
+        const see = () => {
+          const dx = px - x0, dy = py - y0;
+          to = o.at(px, py, { x: a.left + a.width / 2 + dx, y: a.top + a.height / 2 + dy });
+          /* What it will be there, above the finger. */
+          const as = to && to.as || '';
+          if (as !== said.textContent) { said.textContent = as; if (as) { g.append(said); ctx.feel(6); } else said.remove(); }
+        };
+        const begin = held => {
+          if (drag || !k.isConnected || !o.can()) return off(), false;
+          const R = r.getBoundingClientRect();
+          a = k.getBoundingClientRect();
+          g = k.cloneNode(true);
+          g.className = k.className.replace(/ (sel|lit|new|fits)\b/g, '') + ' held';
+          g.setAttribute('aria-hidden', 'true');
+          g.style.marginLeft = 0; g.style.left = a.left - R.left + 'px'; g.style.top = a.top - R.top + 'px';
+          r.append(g);
+          k.classList.add('lifted');
+          me = drag = { r, off };
+          ctx.feel(held ? 18 : 8);
+          o.start(a, g, held, see);
+          return true;
+        };
+        /* Held still: the card comes up, ready to gather its neighbours. */
+        const wait = o.hold ? setTimeout(() => { if (!me && begin(true)) { g.style.transform = 'translateY(-12px) scale(1.12)'; see(); } }, 260) : 0;
         const move = ev => {
           if (ev.pointerId !== e.pointerId) return;
           const dx = ev.clientX - x0, dy = ev.clientY - y0;
           if (!me) {
             if (Math.hypot(dx, dy) < 9) return;
-            if (drag || !k.isConnected || !o.can()) return off();
-            const R = r.getBoundingClientRect();
-            a = k.getBoundingClientRect();
-            g = k.cloneNode(true);
-            g.className = k.className.replace(/ (sel|lit|new|fits)\b/g, '') + ' held';
-            g.setAttribute('aria-hidden', 'true');
-            g.style.marginLeft = 0; g.style.left = a.left - R.left + 'px'; g.style.top = a.top - R.top + 'px';
-            r.append(g);
-            k.classList.add('lifted');
-            me = drag = { r, off };
-            ctx.feel(8);
-            o.start(a);
+            clearTimeout(wait);
+            if (!begin(false)) return;
           }
           ev.preventDefault();
           g.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.12) rotate(' + Math.max(-7, Math.min(7, dx / 14)) + 'deg)';
-          to = o.at(ev.clientX, ev.clientY, { x: a.left + a.width / 2 + dx, y: a.top + a.height / 2 + dy });
-          /* What it will be there, above the finger. */
-          const as = to && to.as || '';
-          if (as !== said.textContent) { said.textContent = as; if (as) { g.append(said); ctx.feel(6); } else said.remove(); }
+          px = ev.clientX; py = ev.clientY; see();
         };
         const up = ev => {
           if (ev.pointerId !== e.pointerId) return;
           /* A busy phone tells the last stretch only as the finger lifts. */
           if (ev.type === 'pointerup') move(ev);
-          if (!me) return off();
+          if (!me) { const o2 = owed; off(); if (o2) { owed = false; setTimeout(draw, 60); } return; }
           stopEars(); quiet = Date.now() + 400;
           const t = ev.type === 'pointerup' ? to : null, b = (t && t.el ? t.el : k).getBoundingClientRect();
           if (!t) o.at(-1e4, -1e4, { x: -1e4, y: -1e4 });
@@ -1522,7 +1794,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
           g.style.transform = 'translate(' + (home.left + home.width / 2 - a.left - a.width / 2) + 'px,' + (home.top + home.height / 2 - a.top - a.height / 2) + 'px)';
           setTimeout(() => { if (drag !== me) return; const w = k.offsetWidth; off(); if (t) o.end(t, { x: home.left + home.width / 2, y: home.top + home.height / 2, w }); draw(); }, calm ? 0 : 130);
         };
-        const stopEars = () => { removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); };
+        const stopEars = () => { clearTimeout(wait); press = null; removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); };
         const off = () => { stopEars(); if (g) g.remove(); k.classList.remove('lifted'); if (me && drag === me) { drag = null; owed = false; } };
         addEventListener('pointermove', move, { capture: true, passive: false });
         addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
@@ -1532,17 +1804,24 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       /* A touch while cards fly puts them all down at once. */
       r.addEventListener('pointerdown', () => { quiet = 0; if (air.length) { const l = late; flush(); if (l) { late = false; setTimeout(draw, 350); } } }, true);
       r.addEventListener('click', e => { if (Date.now() < quiet) { e.stopPropagation(); e.preventDefault(); } }, true);
-      const me = mine(), hand = ((S.h && S.h[ctx.id]) || []).filter(c => !gone || c !== gone.c), my = S.turn === me, down = S.down[me];
-      /* A phone on its side: everyone in the one line, with smaller fans. */
-      const low = r.clientHeight < 270 && r.clientWidth > 380 && S.seats.length > 2;
-      const title = (low ? '' : (r.clientWidth > 340 ? 'Round ' : '') + (S.r + 1) + '/' + S.opt.r + ' \u00b7 ') + (down && S.st !== 'sum' ? hand.length + (low ? ' left' : hand.length === 1 ? ' card to go' : ' cards to go') : cName(S.r));
-      const others = S.seats.map((s, i) => (i === me ? null : opp(i, low || (r.clientWidth < 300 && S.seats.length > 3) ? 3 : 5))).filter(Boolean), head = top(title, others);
+      const me = mine(), all = ((S.h && S.h[ctx.id]) || []).filter(c => !gone || c !== gone.c), my = S.turn === me, down = S.down[me], live = my && S.st === 'play';
+      if (!live || down) pre = [];
+      pre = pre.filter(g => g.every(c => all.includes(c)));
+      const hand = all.filter(c => !pre.some(g => g.includes(c)));
+      bag = bag.filter(c => hand.includes(c));
+      if (bag.length) sel = -1;
+      if (bag.length === 1) { sel = bag[0]; bag = []; }
+      /* Around the table (owner, 29 December): I sit at the bottom, one other across
+         from me, two on the sides, three on the sides and across, in the order of play. */
+      const N = S.seats.length, sideOf = i => { const k = (i - me + N) % N; return N === 2 ? 'top' : k === 1 ? 'left' : k === N - 1 ? 'right' : 'top'; };
+      const title = (r.clientWidth > 340 ? 'Round ' : '') + (S.r + 1) + '/' + S.opt.r + ' \u00b7 ' + (down && S.st !== 'sum' ? hand.length + (hand.length === 1 ? ' card to go' : ' cards to go') : cName(S.r));
+      const small = N > 2 && r.clientHeight < 330 && r.clientWidth < 400, others = S.seats.map((s, i) => (i === me ? null : opp(i, sideOf(i) === 'top' && !small ? 5 : 3))).filter(Boolean), seat = w => others[S.seats.map((s, i) => i).filter(i => i !== me).findIndex(i => sideOf(i) === w)], across = seat('top'), row = small ? [seat('left'), across, seat('right')].filter(Boolean) : across ? [across] : [], head = top(title, r.clientHeight < 430 ? row : []);
       head.classList.add('cards');
       if (me >= 0) head.prepend(face(me, null, my && S.st !== 'sum' ? 'beat' : ''));
       r.append(head);
       /* No room beside the title: a row of their own. */
       const ti = head.querySelector('b');
-      if (ti.scrollWidth > ti.clientWidth) { const w = el('div', 'tg-opps'); w.append(...others); r.append(w); }
+      if (row.length && (!row[0].isConnected || ti.scrollWidth > ti.clientWidth)) { const w = el('div', 'tg-opps'); w.append(...row); r.append(w); }
       hurry(my ? head.firstChild : others[(S.turn > me ? S.turn - 1 : S.turn)] && others[S.turn > me ? S.turn - 1 : S.turn].firstChild, my);
       if (S.st === 'sum') {
         const m = el('div', 'tg-mid'), l = el('div', 'tg-list' + (r.clientWidth > 560 ? ' wide' : ''));
@@ -1559,24 +1838,37 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       const keep = fresh >= 0 && order.includes(fresh) ? fresh : -1;
       if (keep >= 0 && putAt >= 0) { order = order.filter(c => c !== keep); order.splice(putAt, 0, keep); arr = true; putAt = -1; }
       if (!arr) order.sort((a, b) => (a === keep) - (b === keep) || key(a) - key(b));
-      const table = el('div', 'tg-table' + (S.melds.length ? '' : ' say'));
-      const plan = my && S.st === 'play' && !down ? cSolve(hand, S.r) : null, canAdd = my && S.st === 'play' && down === 2;
+      const shown = S.melds.length + pre.length, table = el('div', 'tg-table' + (shown ? '' : ' say'));
+      const need = live && !down ? cLeft(S.r, pre.map(cMake)) : null, plan = need ? cSolve(hand, S.r, need) : null, canAdd = live && down === 2;
+      /* Ready groups: what is gathered, and once down any other one in my hand. */
+      const may = live && (!down || extras()), got = may && bag.length ? cMake(bag) : null, extra = may && down ? hand.map(c => cMine(hand, c)).find(Boolean) : null;
+      const pick = plan && new Set(hand.map(c => cMine(hand, c, need)).filter(Boolean).map(g => g.slice().sort().join())).size > need[0] + need[1];
+      const layDown = g => act({ a: 'down', g });
+      /* These cards go down: at once, or they wait on the table until the round has all it asks. */
+      const lay = cs => {
+        const q = pre.concat([cs]);
+        sel = -1; bag = [];
+        ctx.feel([20, 40, 20]);
+        if (down) return layDown([cs]);
+        pre = q;
+        if (cLeft(S.r, q.map(cMake)).some(n => n)) { ctx.sound('slap', 1); draw(); } else layDown(q);
+      };
       /* My card took a joker's place and the joker may go to either end: I say which. */
-      if (joke && !(canAdd && hand.includes(joke.c) && S.melds[joke.m] && cSwaps(S.melds[joke.m], joke.c).includes(joke.i))) joke = null;
+      if (joke && !(canAdd && hand.includes(joke.c) && S.melds[joke.m] && swaps(S.melds[joke.m], joke.c).includes(joke.i))) joke = null;
       /* A card I just put on a group shows there at once. */
       const melds = joke ? S.melds.map((m, k) => (k === joke.m ? Object.assign({}, m, { c: m.c.map((x, i) => (i === joke.i ? joke.c : x)) }) : m)) : gone && S.melds[gone.m] ? S.melds.map((m, k) => { if (k !== gone.m) return m; const q = Object.assign({}, m, { c: m.c.slice() }); if (gone.a === 'swap') cSwap(q, gone.c, gone.i, gone.w); else cAdd(q, gone.c, gone.w); return q; }) : S.melds;
-      const fits = c => S.melds.some(m => cFits(m, c) || cSwaps(m, c).length), both = c => S.melds.some(m => cSides(m, c).length > 1), some = canAdd && hand.some(fits);
-      const say = !my || S.st === 'wait' ? '' : S.st === 'draw' ? 'Take a card: the pack or the last one dropped' : plan ? 'You have ' + cName(S.r) + '!' : joke ? 'Tap the end where the joker goes' : sel >= 0 ? (canAdd && fits(sel) ? (both(sel) ? 'Tap the side you want' : S.melds.some(m => cFits(m, sel)) ? 'Now tap the glowing group' : 'Tap the joker to take its place') : canAdd ? 'It fits no group. Drop it' : 'Drop it to end your turn') : some ? 'Drag a glowing card to its group' : canAdd ? 'Nothing fits. Drag a card to the pile' : down === 1 && S.st === 'play' ? 'Drop a card. Next turn you can add to any group' : 'Drag the card you don\u2019t need to the pile';
-      if (!S.melds.length && say) table.append(el('p', '', say));
+      const fits = c => S.melds.some(m => cFits(m, c) || swaps(m, c).length), both = c => S.melds.some(m => cSides(m, c).length > 1), some = canAdd && hand.some(fits);
+      const say = !my || S.st === 'wait' ? '' : S.st === 'draw' ? 'Take a card: the pack or the last one dropped' : got ? 'Lay these down' : bag.length ? (may ? 'Not a trio or a run yet' : 'Add cards one at a time') : pre.length ? (plan ? 'You have it: lay down' : '') : plan && sel < 0 ? (pick ? 'Lay down, or hold a card to gather its group' : 'You have ' + cName(S.r) + '!') : extra && sel < 0 ? 'You have another ' + (cMake(extra).k === 'e' ? 'run' : 'trio') + '!' : joke ? 'Tap the end where the joker goes' : sel >= 0 ? (canAdd && fits(sel) ? (both(sel) ? 'Tap the side you want' : S.melds.some(m => cFits(m, sel)) ? 'Now tap the glowing group' : 'Tap the joker to take its place') : canAdd ? 'It fits no group. Drop it' : 'Drop it to end your turn') : some ? 'Drag a glowing card to its group' : canAdd ? 'Nothing fits. Drag a card to the pile' : down === 1 && S.st === 'play' ? 'Drop a card. Next turn you can add to any group' : 'Drag the card you don\u2019t need to the pile';
+      if (!shown && say) table.append(el('p', '', say));
       /* One card size for the pack, the open card and a full hand. */
       const W = r.clientWidth, H = r.clientHeight || 400, big = W > 560, rows = W / H > 1.35 || order.length <= 7 ? 1 : 2;
       /* The table keeps room for a row of groups, whatever sits above it. */
-      const above = [...r.children].reduce((n, x) => n + x.offsetHeight + 8, 0), room = (H - above - 24 - 5 * (rows - 1) - (S.melds.length ? 62 : 44)) / 1.345 / (1 + rows);
+      const above = [...r.children].reduce((n, x) => n + x.offsetHeight + 8, 0), room = (H - above - 24 - 5 * (rows - 1) - (shown ? 62 : 44)) / 1.345 / (1 + rows);
       const base = Math.max(32, Math.min(big ? 96 : 74, (W - 25) / 6, H * 0.155, room));
       const laid = [];
       /* What card c does at x on group k: the joker under the finger, or the nearer end. */
       const whereOn = (n, k, c, x) => {
-        const m = S.melds[k], sd = cSides(m, c), sw = cSwaps(m, c), l = [...n.querySelectorAll('.tg-c')], b = n.getBoundingClientRect();
+        const m = S.melds[k], sd = cSides(m, c), sw = swaps(m, c), l = [...n.querySelectorAll('.tg-c')], b = n.getBoundingClientRect();
         const hit = i => { const q = l[i].getBoundingClientRect(), nx = l[i + 1] && l[i + 1].getBoundingClientRect(); return x >= q.left - 2 && x <= (nx ? nx.left : q.right) + 2; };
         const i = sw.find(hit);
         if (sw.length && (i != null || !sd.length)) return { act: { a: 'swap', m: k, i: i != null ? i : sw[0], w: cSides(m, 52)[0] }, ask: cSides(m, 52).length > 1, as: '\u21C4 \u2605' };
@@ -1597,7 +1889,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
           g.append(end(-1)); laid.push({ el: g, o: m.o, c: m.c.map((c, i) => { const x = told(m, c, i); g.append(x); return [c, x]; }) }); g.append(end(m.c.length));
           return table.append(g);
         }
-        const on = canAdd && sel >= 0 && hand.includes(sel) && !gone && !joke, sd = on ? cSides(m, sel) : [], sw = on ? cSwaps(m, sel) : [], fit = sd.length + sw.length;
+        const on = canAdd && sel >= 0 && hand.includes(sel) && !gone && !joke, sd = on ? cSides(m, sel) : [], sw = on ? swaps(m, sel) : [], fit = sd.length + sw.length;
         const g = el(fit ? 'button' : 'div', 'tg-meld' + (fit ? ' fit' : ''), null, fit ? e => { const c = sel, t = whereOn(g, k, c, e.clientX || 0); if (t.ask) { ask(c, t.act); return draw(); } sel = -1; ctx.feel(12); act(Object.assign({ c }, t.act)); } : null);
         g.style.setProperty('--pc', colour(m.o));
         laid.push({ el: g, o: m.o, c: m.c.map((c, i) => { const x = told(m, c, i); x.classList.toggle('swp', sw.includes(i)); g.append(x); return [c, x]; }) });
@@ -1605,9 +1897,16 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         if (sd.length > 1) { const end = i => el('i', 'tg-gh', RANK[cIs(m, i)]); g.prepend(end(-1)); g.append(end(m.c.length)); }
         table.append(g);
       });
+      /* Groups I chose, waiting for the rest: a tap takes one back. */
+      pre.forEach(cs => {
+        const m = cMake(cs), g = el('button', 'tg-meld mine', null, () => { pre = pre.filter(x => x !== cs); ctx.feel(8); draw(); });
+        g.style.setProperty('--pc', colour(me)); g.setAttribute('aria-label', 'Take these back');
+        laid.push({ el: g, o: me, c: m.c.map((c, i) => { const x = told(m, c, i); g.append(x); return [c, x]; }) });
+        table.append(g);
+      });
       /* Someone is down: laying down is not winning, so say what is (owner,
          28 December: "both laid down, nobody won"). */
-      if (S.melds.length) { const p = el('p', 'tg-goal'); p.append(el('b', '', S.st === 'wait' ? 'Last card down!' : down ? 'Empty your hand to win the round' : 'Lay down ' + cName(S.r) + ' first'), document.createTextNode(say)); table.append(p); }
+      if (shown) { const p = el('p', 'tg-goal'); p.append(el('b', '', S.st === 'wait' ? 'Last card down!' : down ? 'Empty your hand to win the round' : pre.length ? 'Now ' + cSay(need) : 'Lay down ' + cName(S.r) + ' first'), document.createTextNode(say)); table.append(p); }
       const bar = el('div', 'tg-bar'), pw = base;
       const dk = el('button', 'tg-c back' + (my && S.st === 'draw' ? ' lit' : ''), '', () => { if (my && S.st === 'draw') { ctx.feel(12); act({ a: 'draw', p: 0 }); } });
       dk.setAttribute('aria-label', 'Take from the pack'); dk.style.setProperty('--cw', pw + 'px');
@@ -1620,33 +1919,52 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       const drop = () => { if (!my || S.st !== 'play' || sel < 0) return; const c = sel; sel = -1; ctx.feel(14); act({ a: 'drop', c }); };
       const sort = el('button', 'tg-b', arr ? 'Sort' : byS ? '\u2660\u2665' : '123', () => { if (arr) arr = false; else byS = !byS; fresh = -1; ctx.feel(6); ctx.sound('slide'); flush(); draw(); });
       sort.setAttribute('aria-label', arr ? 'Arranged by you. Sort them' : byS ? 'Sorted by suit. Sort by number' : 'Sorted by number. Sort by suit');
-      const main = plan ? el('button', 'tg-b go', 'Lay down', () => { sel = -1; ctx.feel([20, 40, 20]); act({ a: 'down' }); })
+      const goes = got ? () => lay(bag) : bag.length || sel >= 0 || !live ? null : plan ? () => { ctx.feel([20, 40, 20]); layDown(pre.concat(plan.map(m => m.c))); } : extra ? () => lay(extra) : null;
+      const main = goes ? el('button', 'tg-b go', 'Lay down', goes)
         : my && S.st === 'draw' ? el('button', 'tg-b go', 'Take a card', () => dk.click())
         : el('button', 'tg-b' + (my && S.st === 'play' && sel >= 0 ? ' go' : ''), 'Drop', drop);
-      if (!plan) main.disabled = !my || S.st === 'wait' || (S.st === 'play' && sel < 0);
+      if (!goes) main.disabled = !my || S.st === 'wait' || (S.st === 'play' && sel < 0);
       const mid2 = el('div', 'tg-deck'), heap = el('div', 'tg-pile');
       thrown.slice(-3, -1).forEach(c => { const u = card(c); u.classList.add('under'); u.style.setProperty('--cw', pw + 'px'); u.style.setProperty('--rot', tilt(c) * 1.6 + 'deg'); heap.append(u); });
       heap.append(pile); mid2.append(dk, heap);
       bar.append(sort, mid2, main);
       const n = order.length, one = rows === 1, per = one ? n : Math.ceil(n / 2);
+      /* Two cards that may still become a group stay picked together. */
+      const js = hand.some(cJoker) ? 1 : 0, kin = (a, b) => {
+        if (!may || canAdd && (fits(a) || fits(b))) return false;
+        if (cJoker(a) || cJoker(b)) return true;
+        if (cRank(a) === cRank(b)) return hand.filter(c => cRank(c) === cRank(a)).length + js > 2;
+        if (cSuit(a) !== cSuit(b)) return false;
+        for (let lo = 1; lo < 12; lo++) { const l = [0, 1, 2, 3].map(i => (lo + i - 1) % 13 + 1); if (l.includes(cRank(a)) && l.includes(cRank(b)) && l.filter(q => hand.some(c => cSuit(c) === cSuit(a) && cRank(c) === q)).length + js > 3) return true; }
+        return false;
+      };
+      const tap = c => {
+        if (joke && joke.c === c) sel = -1;
+        else if (bag.includes(c)) bag = bag.filter(x => x !== c);
+        else if (bag.length) bag = bag.concat(c);
+        else if (sel >= 0 && sel !== c && kin(sel, c)) { bag = [sel, c]; sel = -1; }
+        else sel = sel === c ? -1 : c;
+      };
       const hd = el('div', 'tg-hand' + (one ? ' one' : ''));
       const cw = one ? Math.min(base * 1.1, H * 0.2) : Math.min(base, (W - 5 * (Math.max(6, per) - 1)) / Math.max(6, per));
       if (!one) hd.style.gridTemplateColumns = 'repeat(' + per + ', ' + cw + 'px)';
       const step = one && n > 1 ? Math.min(cw + 5, (W - cw - 4) / (n - 1)) : 0;
       order.forEach((c, i) => {
-        const k = card(c, 'button', () => { flush(); sel = sel === c || (joke && joke.c === c) ? -1 : c; undo(); ctx.feel(6); draw(); });
+        const k = card(c, 'button', () => { flush(); tap(c); undo(); ctx.feel(6); draw(); });
         k.style.setProperty('--cw', cw + 'px');
         if (one && i) k.style.marginLeft = step - cw + 'px';
         if (one && step < cw) { k.style.alignItems = 'flex-start'; k.style.paddingLeft = '4px'; k.style.boxSizing = 'border-box'; }
-        k.classList.toggle('sel', c === sel); k.classList.toggle('put', !!joke && joke.c === c); k.classList.toggle('new', c === fresh); k.classList.toggle('fits', some && fits(c));
-        k.setAttribute('aria-pressed', String(c === sel));
+        k.classList.toggle('sel', c === sel || bag.includes(c)); k.classList.toggle('put', !!joke && joke.c === c); k.classList.toggle('new', c === fresh); k.classList.toggle('fits', some && fits(c));
+        k.setAttribute('aria-pressed', String(c === sel || bag.includes(c)));
         hd.append(k);
       });
-      r.append(table, bar, hd);
+      const around = el('div', 'tg-round');
+      ['left', 'right'].forEach(w => { const o = !small && seat(w); if (o) { o.classList.add('at'); around.append(o); } if (w === 'left') around.append(table); });
+      r.append(around, bar, hd);
       /* A tap beside the group takes my card back. */
       if (joke) table.addEventListener('click', e => { if (joke && !e.target.closest('.tg-meld')) { undo(); draw(); } });
       /* The groups on the table as large as they fit. */
-      if (S.melds.length) for (let k = 11; k <= 17; k++) { table.style.setProperty('--mw', Math.max(22, Math.min(base * 0.8, W / k)) + 'px'); if (table.scrollHeight <= table.clientHeight + 1) break; }
+      if (shown) for (let k = N > 2 && !small ? 9 : 11; k <= 17; k++) { table.style.setProperty('--mw', Math.max(22, Math.min(base * 0.8, (table.clientWidth + 16) / k)) + 'px'); if (table.scrollHeight <= table.clientHeight + 1) break; }
       if (table.scrollHeight > table.clientHeight + 1) table.classList.add('tight');
       /* ---- dragging ---- */
       const cards = [...hd.children], place = list => {
@@ -1662,43 +1980,105 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       const play = () => S.turn === me && S.st === 'play';
       /* The host has the last word; until it speaks the card stays off the hand. */
       const sent = (c, a, j) => { const x = gone = { c, a: a.a, m: a.a === 'drop' ? -1 : a.m, w: a.w, i: a.i }; landed = { c: j != null ? j : c }; setTimeout(() => { if (gone === x) { gone = null; draw(); } }, 1500); ctx.feel(14); act(a); };
+      const nodeOf = c => cards[order.indexOf(c)], label = m => (m.k === 't' ? m.c.length + ' \u00d7 ' + RANK[m.r] : RANK[cIs(m, 0)] + '\u2013' + RANK[cIs(m, m.c.length - 1)] + ' ' + SUIT[m.s]);
       cards.forEach((k, i0) => {
         const c = order[i0], rest = order.filter(x => x !== c);
-        let slots = [], at = i0, top0 = 0, groups = [];
-        const go = i => { if (i === at) return; at = i; const l = rest.slice(); l.splice(i, 0, c); place(l); ctx.feel(4); };
+        /* `team` is what the finger carries; `held` it gathers what it passes over. */
+        let slots = [], at = i0, top0 = 0, groups = [], team = [c], held = false, ghost = null, made = null, auto = false, autoT = 0, inHand = false, again = null;
+        const go = i => { if (i === at || team.length > 1 || held) return; at = i; const l = rest.slice(); l.splice(i, 0, c); place(l); ctx.feel(4); };
+        const stack = () => {
+          ghost.querySelectorAll('.tg-c').forEach(x => x.remove());
+          team.slice(1).forEach((x, i) => { const n = card(x); n.style.transform = 'translateX(' + (i + 1) * Math.min(46, 170 / team.length) + '%) rotate(' + (i + 1) * 3 + 'deg)'; ghost.append(n); });
+          made = team.length > 1 ? cMake(team) : null;
+          ghost.classList.toggle('good', !!made);
+          order.forEach(x => nodeOf(x).classList.toggle('lifted', team.includes(x)));
+        };
+        /* Along a row that overlaps, a card is only as wide as what shows of it. */
+        const over = x => (one ? Math.max(0, Math.min(order.length - 1, Math.floor((x - slots[0].x + cw / 2) / (step || cw)))) : -1);
+        /* In the other row it takes a moment's stay: on the way up to the table
+           the finger only passes there. */
+        let due = null, dueT = 0;
+        const pass = () => { clearTimeout(dueT); due = null; };
+        /* Held a little longer, the card's whole ready group comes to the finger
+           (owner, 29 December: as in Rummikub). Another card stayed on starts a
+           group of one's own. */
+        const come = see => {
+          const l = held && inHand && team.length === 1 && ghost.isConnected && (may || !live) ? cMine(hand, c, need) : null;
+          if (!l) return;
+          auto = true; team = [c].concat(l.filter(x => x !== c)); stack();
+          const z = slots[i0];
+          if (!matchMedia('(prefers-reduced-motion: reduce)').matches) [...ghost.querySelectorAll(':scope > .tg-c')].forEach((n, i) => { const q = slots[order.indexOf(team[i + 1])]; n.animate([{ transform: 'translate(' + (q.x - z.x) + 'px,' + (q.y - z.y) + 'px)' }, { transform: n.style.transform }], { duration: 200, easing: 'cubic-bezier(.2,.9,.3,1)' }); });
+          ctx.feel([12, 40, 18]); ctx.sound('slide'); see();
+        };
+        const gather = (x, y) => {
+          const i = one ? over(x) : near(slots, { x, y }), h = order[i];
+          if (auto ? team.includes(h) : h === team[team.length - 1]) return pass();
+          if (!auto && Math.abs(slots[i].y - slots[order.indexOf(team[team.length - 1])].y) < 8) { pass(); return take(h); }
+          if (due === h) return;
+          pass(); due = h; dueT = setTimeout(() => { if (due === h && ghost.isConnected) { due = null; take(h); again(); } }, 140);
+        };
+        const take = h => {
+          if (auto) { auto = false; team = [c]; }
+          const n = team.length;
+          if (n > 1 && h === team[n - 2]) team.pop(); else if (!team.includes(h)) team.push(h); else return;
+          ctx.feel(10); ctx.sound('tap'); stack();
+        };
         lift(k, r, {
-          can: () => true,
-          start: b => {
+          can: () => true, hold: true,
+          start: (b, g, still0, see) => {
+            ghost = g; held = !!still0; team = bag.includes(c) ? [c].concat(bag.filter(x => x !== c)) : [c];
             sel = -1; undo(); cards.forEach(x => { x.classList.remove('sel'); x.classList.remove('put'); });
             slots = cards.map(mid); top0 = hd.getBoundingClientRect().top - b.height * 0.3;
-            groups = canAdd ? [...table.querySelectorAll('.tg-meld')].map((n, m) => ({ n, m })).filter(x => cFits(S.melds[x.m], c) || cSwaps(S.melds[x.m], c).length) : [];
-            groups.forEach(x => { const sw = cSwaps(S.melds[x.m], c), l = x.n.querySelectorAll('.tg-c'); sw.forEach(i => l[i].classList.add('swp')); });
+            stack(); auto = false; inHand = held; again = see; clearTimeout(autoT);
+            if (held && team.length === 1) autoT = setTimeout(() => come(see), 230);
+            groups = canAdd && team.length < 2 ? [...table.querySelectorAll('.tg-meld')].map((n, m) => ({ n, m })).filter(x => cFits(S.melds[x.m], c) || swaps(S.melds[x.m], c).length) : [];
+            groups.forEach(x => { const sw = swaps(S.melds[x.m], c), l = x.n.querySelectorAll('.tg-c'); sw.forEach(i => l[i].classList.add('swp')); });
             r.querySelectorAll('.fit').forEach(x => x.classList.remove('fit')); r.querySelectorAll('.tg-gh').forEach(x => x.remove()); r.querySelectorAll('.swp').forEach(x => x.classList.remove('swp'));
             groups.forEach(x => x.n.classList.add('fit'));
-            if (my && S.st === 'play') { pile.classList.add('lit'); if (plan) table.classList.add('open'); }
+            if (live) { pile.classList.add('lit'); if (plan || extra || made && may) table.classList.add('open'); }
           },
           at: (x, y, p) => {
+            const alone = team.length === 1, bb = bar.getBoundingClientRect(), inBar = y > bb.top - 4 && y < Math.min(bb.bottom, top0 + 6), onTable = inside(table, x, y, 4);
+            inHand = inside(hd, x, y, 4);
+            if (!held || !inHand) pass(); else { mark(null); gather(x, y); return { a: 'bag', el: k, as: made ? label(made) : '' }; }
             if (play()) {
-              if (inside(pile, x, y, 14) || inside(main, x, y, 0) && !plan) { go(i0); mark(pile); return { a: 'drop', el: pile }; }
-              if (inside(table, x, y, 4)) {
+              if (alone && (inside(mid2, x, y, 20) || inBar && !(goes && inside(main, x, y, 0)))) { go(i0); mark(pile); return { a: 'drop', el: pile }; }
+              if (onTable) {
                 go(i0);
+                if (!alone) { mark(made && may ? table : null); return made && may ? { a: 'lay', g: team, el: table, as: label(made) } : null; }
+                const on = groups.find(q => inside(q.n, x, y, 4)), mineG = on || !may ? null : cMine(hand, c, need);
+                if (mineG) { mark(table); return { a: 'lay', g: mineG, el: table, as: label(cMake(mineG)) }; }
                 if (plan) { mark(table); return { a: 'down', el: table }; }
-                const to = groups.length && groups.map(q => ({ q, d: Math.hypot(mid(q.n).x - x, mid(q.n).y - y) })).sort((a, b) => a.d - b.d)[0].q;
+                const to = on || (groups.length ? groups.map(q => ({ q, d: Math.hypot(mid(q.n).x - x, mid(q.n).y - y) })).sort((a, b) => a.d - b.d)[0].q : null);
+                if (!to && !shown) { mark(pile); return { a: 'drop', el: pile }; }
                 mark(to ? to.n : null);
                 if (!to) return null;
                 const t = whereOn(to.n, to.m, c, x); to.n.dataset.side = t.side || '';
                 return { a: t.act.a, act: t.act, ask: t.ask, el: to.n, as: t.as };
               }
-            }
+            } else if (S.turn === me && S.st === 'draw' && (inBar || onTable)) return { a: 'no', el: k };
             mark(null);
             if (p.y < top0) { go(i0); return null; }
-            go(near(slots, p));
-            return { a: 'put', el: k };
+            if (held) return { a: 'bag', el: k };
+            const i = near(slots, p);
+            go(i);
+            return { a: 'put', el: alone ? k : cards[i], i };
           },
           end: t => {
+            pass(); clearTimeout(autoT);
+            if (t.a === 'bag' || t.a === 'put' && team.length > 1) {
+              /* What was gathered stays together in the hand, picked, in its right order. */
+              if (team.length === 1) { sel = c; return; }
+              const g = made ? made.c : team, l = order.filter(x => !g.includes(x)), first = t.a === 'bag' ? i0 : t.i;
+              l.splice(order.slice(0, first).filter(x => !g.includes(x)).length, 0, ...g);
+              order = l; bag = g.slice(); arr = true; if (g.includes(fresh)) fresh = -1;
+              return;
+            }
             if (t.a === 'put') { if (at !== i0) { const h = order.filter(x => x !== c); h.splice(at, 0, c); order = h; arr = true; if (fresh === c) fresh = -1; } return; }
+            if (t.a === 'no') { ctx.toast('Take a card first'); return burst2(r); }
             if (!play()) return;
-            if (t.a === 'down') { ctx.feel([20, 40, 20]); act({ a: 'down' }); } else if (t.ask) { ask(c, t.act); landed = { c }; } else sent(c, t.act ? Object.assign({ c }, t.act) : { a: 'drop', c });
+            if (t.a === 'lay') return lay(t.g);
+            if (t.a === 'down') { goes ? goes() : layDown(pre.concat(plan.map(m => m.c))); } else if (t.ask) { ask(c, t.act); landed = { c }; } else sent(c, t.act ? Object.assign({ c }, t.act) : { a: 'drop', c });
           }
         });
       });
@@ -1710,7 +2090,8 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
           can,
           start: () => { slots = cards.map(mid); },
           at: (x, y, q) => {
-            const on = inside(hd, x, y, 12);
+            /* A pull towards my hand is enough. */
+            const on = inside(hd, x, y, 12) || q.y > mid(k).y + 30;
             mark(on ? hd : null);
             if (!on) return null;
             const i = near(slots, q);
@@ -1849,12 +2230,12 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       });
       /* The joker that gave up its place goes to its end of the run. */
       if (e.e === 'swap') q.laid.forEach(m => m.c.forEach(([c, n]) => { const a = p.table.get(c), b = a && cJoker(c) && spot(n); if (b && Math.hypot(a.x - b.x, a.y - b.y) > b.w * 0.6) fly(r, c, a, b, { from: true, to: true, hide: n, at: 180, ms: 460, up: 34, big: 0.25, sound: 'swap', land: () => ctx.sound('tap') }); }));
-      if (e.e === 'down' && news.size) {
+      if (e.e === 'down' && moved !== id + S.v) {
         const own = e.s === me;
         soon(r, end, () => {
           ctx.sound('right', 2); if (own) ctx.feel([16, 40, 30]);
-          news.forEach((l, k) => { if (own) burst(r, spot(q.laid[k].el), 6); });
-          banner(r, e.s, (own ? 'You lay down ' : nm(e.s) + ' lays down ') + cName(S.r));
+          if (own) (news.size ? [...news.keys()] : q.laid.map((m, k) => k).filter(k => q.laid[k].o === me)).forEach(k => burst(r, spot(q.laid[k].el), 6));
+          banner(r, e.s, (own ? 'You lay down ' : nm(e.s) + ' lays down ') + (e.x ? (e.x === 'e' ? 'another run' : e.x === 't' ? 'another trio' : 'more') : cName(S.r)));
         });
       }
       /* The open card: a new one is thrown on, or the top one is taken. */
@@ -1904,20 +2285,22 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         if (d.classList.contains('w')) setTimeout(() => { if (d.isConnected) burst(r, spot(d.firstChild), S && S.won === mine() ? 14 : 7); }, at + 120);
       });
     }
-    /* A turn has a limit; its last 20 seconds show as a ring round the face. */
+    /* The turn's time as a ring round the face, with the seconds when there is a timer;
+       without one only the last 20 seconds of the long limit show. */
     function hurry(n, my) {
       clearInterval(clockT);
       if (!n || !turnEnd) return;
-      const all = 20000;
+      const n0 = secs(), all = n0 ? n0 * 1000 : 20000, num = n0 ? n.appendChild(el('small', 'tg-sec')) : null;
       let said = 6;
       const tick = () => {
         if (!n.isConnected && n._on) return clearInterval(clockT);
         n._on = 1;
-        const left = turnEnd - Date.now(), on = left < all && left > 0;
+        const left = turnEnd - Date.now(), on = left > 0 && (n0 || left < all);
         n.classList.toggle('hurry', on); n.classList.toggle('last', on && left < 6000);
-        n.style.setProperty('--left', Math.max(0, left / all).toFixed(3));
+        n.style.setProperty('--left', Math.max(0, Math.min(1, left / all)).toFixed(3));
         const s = Math.ceil(left / 1000);
-        if (my && on && s < said) { said = s; ctx.sound('tick', s); ctx.feel(8); }
+        if (num) num.textContent = Math.max(0, Math.min(s, n0));
+        if (my && on && s < said && s < 6) { said = s; ctx.sound('tick', s); ctx.feel(8); }
       };
       setTimeout(tick, 0); clockT = setInterval(tick, 200);
     }
@@ -2332,8 +2715,8 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
 
     let sizeT = 0;
     addEventListener('resize', () => { clearTimeout(sizeT); sizeT = setTimeout(() => { if (!S) return; const b = ctx.box(), r = b && b.querySelector('.tg'); if (r && r._word) return; if (r) r.dataset.key = ''; draw(); }, 120); });
-    return { open, msg, leave, heardRx, stop: () => stop(), draw, setup, active: () => !!S, busy: () => !!S && S.ph !== 'over' && (host || mine() >= 0), _state: () => S, _secret: () => secret, _push: push };
+    return { open, msg, leave, thing, others: g => { const o = !S && [...near.values()].find(x => x.s.g !== g && Date.now() - x.at < 13000 && room(x.s)); if (!o) return null; const b = joinKey(o); b.classList.add('near'); return b; }, heardRx, stop: () => stop(), draw, turn, invite, sit, setup, active: () => !!S, busy: () => !!S && S.ph !== 'over' && (host || mine() >= 0), _state: () => S, _secret: () => secret, _push: push };
   }
 
-  root.GirGirTables = { create, GAMES, rules: { C_DRAW, C_PLAY, L_PATH, L_SAFE, lSquare, lWhere, lMoves, lHits, lSeats, lBest, C_ROUNDS, cSolve, cFits, cSides, cSwaps, cSwap, cIs, cAdd, cRank, cSuit, cJoker, cPts, cName, cWaste, WLIST, J_DEAL, jSq, jRel, jWay, jStep, jApply, jMoves, jBest, jHome, jMate, jWho, jOn, jRank, jRed } };
+  root.GirGirTables = { create, GAMES, rules: { C_DRAW, C_PLAY, T_SECS, L_PATH, L_SAFE, lSquare, lWhere, lMoves, lHits, lSeats, lBest, C_ROUNDS, cSolve, cFits, cSides, cSwaps, cSwap, cIs, cAdd, cRank, cSuit, cJoker, cPts, cName, cWaste, WLIST, J_DEAL, jSq, jRel, jWay, jStep, jApply, jMoves, jBest, jHome, jMate, jWho, jOn, jRank, jRed } };
 })(typeof window === 'undefined' ? globalThis : window);

@@ -43,6 +43,8 @@ public class CallsPlugin extends Plugin {
 
     @PluginMethod
     public void incoming(PluginCall call) {
+        /* GirGir is in front and rings itself: not twice. */
+        if (Ringer.isRinging(getContext(), call.getString("id"))) Ringer.stop(getContext());
         CallLink.incoming(getContext(), call.getString("t", ""), call.getString("id"),
             String.valueOf(System.currentTimeMillis()), call.getString("name", "A friend"), true);
         call.resolve();
@@ -65,6 +67,8 @@ public class CallsPlugin extends Plugin {
     @PluginMethod
     public void end(PluginCall call) {
         String why = call.getString("why", "");
+        /* Over for the page: the pop-up does not go on ringing. */
+        Ringer.stop(getContext());
         int cause = "missed".equals(why) ? DisconnectCause.MISSED
             : "declined".equals(why) ? DisconnectCause.REJECTED
             : "cancelled".equals(why) ? DisconnectCause.CANCELED

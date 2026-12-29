@@ -59,7 +59,7 @@ async function giftSound(h) {
   musKeep(h, v.b64, v.r || MUS_RATE, false);
   return true;
 }
-function giftTell(o) { buzz(12); toast('\u{1F381} ' + (o.by || 'A friend') + ' sent you ' + o.nm + '. It is in Music, Mine', 3500); }
+function giftTell(o) { buzz(12); hapTell(o.by || 'A friend', 'sent you ' + o.nm + '. It is in Music, Mine', { em: '\u{1F381}', c: HAP_C.music, must: 1 }); }
 function giftIn(m, cid) {
   const h = String(m.h || '');
   if (!/^[0-9a-f]{16}$/.test(h)) return;

@@ -74,7 +74,7 @@ body:has(#viewLive.clean:not([hidden])) .callbar, body:has(#viewLive.clean:not([
 @keyframes cdBob { 50% { transform: translateY(-3px); } }
 @media (max-height: 640px) { .clean-deck { gap: 7px; } }
 @media (orientation: landscape) and (max-height: 560px) {
-  #viewLive.clean.view.live:not([hidden]) { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); padding-bottom: calc(8px + var(--kb, 0px)); column-gap: 18px; }
+  #viewLive.clean.view.live:not([hidden]) { grid-template-columns: minmax(0, 1.25fr) minmax(326px, 1fr); grid-template-rows: auto minmax(0, 1fr); padding-bottom: calc(8px + var(--kb, 0px)); column-gap: 18px; }
   #viewLive.clean .people-box { grid-column: 1; grid-row: 1; }
   #viewLive.clean .stage { grid-column: 1; grid-row: 2; }
   #viewLive.clean .clean-deck { grid-column: 2; grid-row: 1 / -1; align-self: center; gap: 8px; padding-top: 0; }

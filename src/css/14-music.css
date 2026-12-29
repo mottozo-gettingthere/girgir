@@ -773,10 +773,15 @@ body.pad-bigwords .music-pad[data-kind="clap"] i.hit::before { animation: bbWord
 .pp.me .pp-kept { right: auto; left: -10px; }
 
 /* Reactions: hold a circle or the group's name. */
-/* On an avatar: your six, and two more. */
-.hold-pick[data-title]:has(.hp-it[data-id="card"]) { grid-template-columns: repeat(4, 64px); }
-.hold-pick:has(.hp-it[data-id="card"]) .hp-it { padding: 8px 0 7px; font: 650 var(--fs-11)/1.1 var(--sans); }
-.hold-pick:has(.hp-it[data-id="card"]) .hp-it i { font-size: var(--fs-30); }
+/* On an avatar: your six in a row, and under them what else you can do. */
+.hold-pick.on-av[data-title] { grid-template-columns: repeat(6, min(54px, calc((100vw - 56px) / 6))); gap: 6px 4px; }
+.hold-pick.on-av .hp-it { min-width: 0; padding: 8px 0 7px; font: 650 var(--fs-11)/1.1 var(--sans); }
+.hold-pick.on-av .hp-it b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hold-pick.on-av .hp-it i { font-size: var(--fs-30); }
+.hold-pick.on-av .hp-it:is([data-id="text"], [data-id="ping"], [data-id="card"], [data-id="edit"]) { grid-column: span 2; flex-direction: row; justify-content: center; gap: 7px; height: 48px; padding: 0 4px; border-radius: 12px; background: #ffffff12; color: var(--fg); font: 700 var(--fs-15)/1 var(--sans); }
+.hold-pick.on-av:has([data-id="edit"]) .hp-it:is([data-id="edit"], [data-id="card"]) { grid-column: span 3; }
+.hold-pick.on-av .hp-it:is([data-id="text"], [data-id="ping"], [data-id="card"], [data-id="edit"]) i { font-size: 21px; }
+.hold-pick.on-av .hp-it.hot[data-id] { background: #9be15d; color: var(--deep); transform: scale(1.06); }
 /* Which six. */
 .av-edit {
   position: fixed; z-index: 60; left: 50%; top: max(12px, env(safe-area-inset-top)); translate: -50% 0; margin-top: clamp(0px, 14vh, 130px); width: min(372px, calc(100vw - 20px)); max-height: calc(86vh - 24px); box-sizing: border-box;

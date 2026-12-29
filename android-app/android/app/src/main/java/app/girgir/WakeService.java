@@ -45,14 +45,15 @@ public class WakeService extends FirebaseMessagingService {
         if (d == null || d.isEmpty()) return;
         String k = d.get("k");
         if (k == null) return;
-        if ("cancel".equals(k)) Ringer.cancelled(this, d.get("id"));
+        /* The page may be ringing with the screen off or behind another app:
+           it must hear the stop as well, not only when it is in front. */
+        if ("cancel".equals(k)) { Ringer.cancelled(this, d.get("id")); PushPlugin.tell(d); return; }
         if (PushPlugin.deliver(d)) return; // GirGir is on screen: the page decides
         String tag = d.get("t");
         String name = nameFor(this, tag);
         int noteId = NOTE_BASE + (tag == null ? 0 : (tag.hashCode() & 0xfff));
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        if ("cancel".equals(k)) return;
         if (name == null) return; // not one of this phone's friends: ignore
         if ("ring".equals(k)) { Ringer.show(this, d, name); return; }
         channels(this, nm);

@@ -277,7 +277,7 @@ function songBegin(song, o) {
   ui.ping.classList.toggle('songmode', o.mode === 'play' && mine.size > 0);
   stg.pinnedAt = Date.now();
   stageShow('music');
-  if (o.by && o.by !== 'You') toast('\u{1F3B6} ' + o.by + ' started ' + song.name, 2600);
+  if (o.by && o.by !== 'You') hapTell(o.by, 'started ' + song.name, { em: '\u{1F3B6}', c: HAP_C.music });
   songRun.raf = requestAnimationFrame(songFrame);
 }
 function songTick(last) {

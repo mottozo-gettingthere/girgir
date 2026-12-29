@@ -359,7 +359,7 @@ function pickBind(btn, which) {
   btn.setAttribute('aria-haspopup', 'dialog');
   btn.addEventListener('contextmenu', e => e.preventDefault());
   btn.addEventListener('pointerdown', e => {
-    if (id !== null || e.button > 0 || (which === 'share' && shareReacts())) return;
+    if (id !== null || e.button > 0) return;
     e.preventDefault();
     if (pickIs(which)) { arcClose(); return; }
     try { btn.setPointerCapture(e.pointerId); } catch (err) {}
@@ -380,7 +380,7 @@ function pickBind(btn, which) {
   btn.addEventListener('pointercancel', e => { if (e.pointerId === id) { id = null; aim(null); } });
   /* A keyboard or a screen reader. */
   btn.addEventListener('click', e => {
-    if (e.detail !== 0 || (which === 'share' && shareReacts())) return;
+    if (e.detail !== 0) return;
     if (pickIs(which)) { arcClose(); return; }
     const w = pickOpen(which), t = w && w.querySelector('.pk-tile');
     if (t) t.focus();

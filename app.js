@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 123;
+const APP_VERSION = 124;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -66,7 +66,6 @@ const ui = {
   sheet: $('sheet'), btnSettings: $('btnSettings'), btnSheetClose: $('btnSheetClose'),
   installBar: $('installBar'), installText: $('installText'), btnInstall: $('btnInstall'),
   btnInstallHide: $('btnInstallHide'), nameIn: $('nameIn'),
-  routeRow: $('routeRow'), btnEarpiece: $('btnEarpiece'), btnSpeaker: $('btnSpeaker'),
   voice: $('voiceBtn'), voiceFace: $('voiceFace'), voiceName: $('voiceName'),
   updateBar: $('updateBar'), updateText: $('updateText'), btnUpdate: $('btnUpdate'),
   verNow: $('verNow'), verLatest: $('verLatest'), verFoot: $('verFoot'),
@@ -89,7 +88,6 @@ let micRaw = null, micRawTrack = null, micGainNode = null, micGain = 100;
 let myName = '', peerName = '';
 let amOfferer = false, recoverTimer = 0, recovering = false;
 let standbyCode = '', standbyTimer = 0, lastHeard = 0;
-let route = 'earpiece';
 let micDest = null, voice = 'off', voiceNodes = [], micHead = null;
 let voiceTapTimer = 0, lastVoiceTap = 0, pingTaps = [];
 let mode = 'hold', live = false, openMuted = false, remoteLive = false;
@@ -151,7 +149,10 @@ function save() {
 
 /* ---------------- small helpers ---------------- */
 
+/* The main page over a call that goes on (21b-back.js). */
+var callAside = false;
 function show(name) {
+  if (name === 'live') asideOff();
   Object.entries(ui.views).forEach(([k, v]) => { v.hidden = (k !== name); });
   /* Which screen is up, for the header (it is tighter in a call). */
   document.body.dataset.view = name;
@@ -165,10 +166,6 @@ function show(name) {
   if (ui.help) ui.help.hidden = false;
 }
 
-/* One step back: the top-left arrow, and Android's back button (through
-   android-app/native.js). Says whether there was anywhere to go back to;
-   on the start screen or in a call there is not, and the app then just
-   goes to the background (a call keeps going). */
 /* A card that asks once and goes by itself (0.99 / 0.46): a bar shows the
    time left; when it runs out, or the card is closed (×, a tap outside,
    Back), the default happens. Only one at a time. */
@@ -223,30 +220,17 @@ function timedCard(title, text, buttons, ms, def, slim) {
     t = setTimeout(() => me.done(def), ms);
   });
 }
-/* Android's Back with nothing left to close, during a call or a group
-   link (owner, 0.99 / 0.46): ask before going to the background. Keep
-   linked: native.js then asks about the floating button (or goes straight
-   on when it is already on). End, or nothing chosen, or skipped: the call
-   ends and Girgir closes, so nothing runs in the background unasked. */
 window.girgirTimed = (title, text, buttons, ms, def) => timedCard(title, text, buttons, ms, def);
 window.girgirEndCall = () => { try { hangUp(); } catch (e) { /* already ended */ } };
-window.girgirLeaveAsk = (keepLinked, quit) => {
-  const inCall = anyLinkOpen() || (typeof house !== 'undefined' && !!house);
-  if (!inCall) return false;
-  timedCard('Keep linked in the background?', 'Yes: the call carries on while you use other apps. If you do nothing, the call ends and Girgir closes.',
-    [{ label: 'Yes, keep linked', value: 'bg', primary: true }, { label: 'End the call and close', value: 'end' }], 7000, 'end')
-    .then(v => {
-      if (v === 'bg') keepLinked();
-      else { hangUp(); setTimeout(quit, 300); }
-    });
-  return true;
-};
-
+/* One step back: the top-left arrow, and Android's back button (through native.js). Says
+   whether there was anywhere to go. The steps in a call: 21b-back.js. */
 function goBack() {
+  if (backAskClose()) return true;
   /* Leaving without agreeing is leaving. */
   if (agreeUp()) return false;
   if ($('agree') && !$('agree').hidden) { $('agree').remove(); return true; }
   if (mvClose() || camClose()) return true;
+  if (qrClose()) return true;
   /* An SOS waiting for Send or Cancel: Back is neither. */
   if (sosAskT) return true;
   if (newsTourClose()) return true;
@@ -280,6 +264,11 @@ function goBack() {
   if (v === 'setup' && homeTab !== 'calls') { homeSet('calls'); return true; }
   if (v === 'help') { show(helpReturn); return true; }
   if (v === 'drill') { closeDrill(); return true; }
+  if (v === 'code' && !adding) {
+    backAsk('Cancel this invite?', [['', 'invite', 'Keep waiting', 'The invite stays open'], ['go', 'close', 'Cancel it', 'It stops working', 1]], 'Stay here')
+      .then(x => { if (x && !ui.views.code.hidden) ui.cancel1.click(); });
+    return true;
+  }
   if (v === 'code') { ui.cancel1.click(); return true; }
   if (v === 'scan') { ui.cancel2.click(); return true; }
   if (v === 'landing' && ui.btnLandHome) { ui.btnLandHome.click(); return true; }
@@ -287,6 +276,9 @@ function goBack() {
   if (v === 'live' && rxOn()) { rxOpen(false); return true; }
   /* From any other screen of the call, Pulse first. */
   if (v === 'live' && channelUp && !pulseOn()) { setCleanMode('pulse', 'back'); return true; }
+  if (v === 'live') { if (callOn()) backFromCall(); else show('setup'); return true; }
+  /* Nothing is running: twice closes, so one press too many does not. */
+  if (!callOn() && Date.now() - backTwice > 2500) { backTwice = Date.now(); toast('Press Back again to close', 2300); return true; }
   return false;
 }
 window.girgirBack = goBack;
@@ -403,13 +395,19 @@ function holdSay(key, face, text, cls, clear) {
 function holdSayOff() { if (holdSayEl) holdSayEl.remove(); holdSayEl = null; }
 
 /* `tap`: what a tap on it does. */
+/* A notice about this phone itself. What someone else did: hapTell(). */
 function toast(msg, ms = 2600, tap) {
+  hapHush();
   ui.toast.textContent = msg;
   ui.toast.onclick = tap ? () => { ui.toast.hidden = true; tap(); } : null;
   ui.toast.classList.toggle('taps', !!tap);
   ui.toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { ui.toast.hidden = true; }, ms);
+  ui.toast.classList.remove('bye');
+  toastTimer = setTimeout(() => {
+    ui.toast.classList.add('bye');
+    toastTimer = setTimeout(() => { ui.toast.hidden = true; ui.toast.classList.remove('bye'); }, 170);
+  }, ms);
 }
 
 /* A highlighted card for the steps that matter (connected, something went
@@ -1100,12 +1098,11 @@ function initVolume() {
   }
 }
 
-/* Output routing. Safari exposes navigator.audioSession, and its type decides
-   where sound lands: play-and-record goes to the receiver, playback to the
-   loudspeaker. It is reportedly not reliable on every iOS build, so the choice
-   is offered rather than assumed. Chrome has no equivalent, so on Android the
-   loudspeaker really is the only option, and setSinkId only ever offers whole
-   devices rather than the two outputs inside the phone. */
+/* Where sound comes out in a browser. On an iPhone Safari always plays a call out loud
+   (WebKit asks for the loudspeaker whenever the microphone is open); the ear can only be
+   chosen from its own list of outputs, setSinkId, on iOS 26 or later. navigator.audioSession
+   cannot choose it, and its type 'playback' ENDS the microphone: never use that in a call.
+   See docs/notes/sound.md, Speaker on an iPhone. */
 function looksLikeIOS() {
   return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
@@ -1115,16 +1112,18 @@ async function refreshOutputs() {
   try {
     const devices = await navigator.mediaDevices.enumerateDevices();
     const outs = devices.filter(d => d.kind === 'audiooutput');
-    if (!outs.length) { showDefaultRouting(); return; }
+    if (!outs.length || typeof ui.remoteAudio.setSinkId !== 'function') { showDefaultRouting(); return; }
     const current = ui.outSel.value;
     ui.outSel.innerHTML = '';
+    /* Safari's list has no entry for "as it is": without one, its first output looked chosen. */
+    if (hasAudioSession() && !outs.some(d => d.deviceId === 'default')) outs.unshift({ deviceId: '', label: 'Automatic' });
     outs.forEach(d => {
       const o = document.createElement('option');
       o.value = d.deviceId;
       o.textContent = d.label || (d.deviceId === 'default' ? 'Default output' : 'Output');
       ui.outSel.appendChild(o);
     });
-    if (current) ui.outSel.value = current;
+    if (current && outs.some(d => d.deviceId === current)) ui.outSel.value = current;
     ui.outSel.hidden = false;
     ui.outNote.hidden = true;
   } catch (e) { showDefaultRouting(); }
@@ -1135,42 +1134,38 @@ function hasAudioSession() {
   catch (e) { return false; }
 }
 
-function setRoute(r) {
-  if (!hasAudioSession()) return;
+/* An iPhone's outputs in a browser: its ear and its loudspeaker, and how many others.
+   `none`: it cannot choose. Null on anything else. */
+function iphoneOuts() {
+  if (!/iPhone/.test(navigator.userAgent) || audioRoutePlugin()) return null;
+  const l = ui.outSel.hidden ? [] : [...ui.outSel.options].filter(o => o.value && o.value !== 'default');
+  const ear = l.find(o => /receiver|earpiece/i.test(o.textContent)), loud = l.find(o => o !== ear && /speaker/i.test(o.textContent));
+  return { none: l.length < 2, ear, loud, simple: !!(ear && loud && l.length === 2), atEar: !!ear && ui.outSel.value === ear.value };
+}
+
+/* From a tap: Safari refuses it otherwise. */
+async function outputUse(id) {
   try {
-    navigator.audioSession.type = (r === 'speaker') ? 'playback' : 'play-and-record';
-    route = r;
+    await Promise.all([ui.remoteAudio].concat(extras.map(x => x.el)).filter(e => e && e.setSinkId).map(e => e.setSinkId(id)));
+    ui.outSel.value = id;
   } catch (e) {
-    toast('This phone would not switch output', 4000);
+    ui.outSel.value = ui.remoteAudio.sinkId || '';
+    toast('This phone will not switch output');
   }
-  ui.btnEarpiece.setAttribute('aria-pressed', String(route === 'earpiece'));
-  ui.btnSpeaker.setAttribute('aria-pressed', String(route === 'speaker'));
 }
 
 function showDefaultRouting() {
   ui.outSel.hidden = true;
   ui.outNote.hidden = false;
-  ui.outNote.textContent = looksLikeIOS() ? 'EARPIECE — hold to ear' : 'LOUDSPEAKER';
+  ui.outNote.textContent = /iPhone/.test(navigator.userAgent) && typeof ui.remoteAudio.setSinkId !== 'function' ? 'Loudspeaker. The ear needs iOS 26' : 'Loudspeaker';
 }
 
 async function initOutput() {
   if (typeof nativeRoutes === 'function' && nativeRoutes()) return;
-  if (hasAudioSession()) {
-    ui.routeRow.hidden = false;
-    ui.outSel.hidden = true;
-    ui.outNote.hidden = false;
-    ui.outNote.textContent = 'switching can take a moment';
-    ui.btnEarpiece.onclick = () => setRoute('earpiece');
-    ui.btnSpeaker.onclick = () => setRoute('speaker');
-    setRoute(route);
-    return;
-  }
+  if (hasAudioSession()) { try { navigator.audioSession.type = 'play-and-record'; } catch (e) {} }
   if (typeof ui.remoteAudio.setSinkId !== 'function') { showDefaultRouting(); return; }
+  ui.outSel.onchange = () => outputUse(ui.outSel.value);
   await refreshOutputs();
-  ui.outSel.onchange = async () => {
-    try { await ui.remoteAudio.setSinkId(ui.outSel.value); syncExtrasOutput(); }
-    catch (e) { toast('This phone will not switch output'); }
-  };
 }
 
 function classifyInput(label) {
@@ -1327,6 +1322,8 @@ function acquireMic() {
     micMutedAt = myTrack.muted ? Date.now() : 0;
     setTimeout(paintMicChip, 0);
     showInput();
+    /* Safari names the outputs only once the microphone has been allowed. */
+    if (hasAudioSession() && !audioRoutePlugin()) refreshOutputs();
     if (!graphReady) buildGraph();
     attachCapture();
     if (extras.length) hubWire();
@@ -2435,7 +2432,7 @@ function paintClean() {
    job on every screen: Talk talks, the middle button changes the screen, the
    phone key goes back to the call (or hangs up, slid). */
 const LEFTY_KEY = 'girgir-lefty';
-function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); }
+function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); if (rxOn()) rxOpen(false); rxPlace(); }
 paintLefty();
 /* A talk key (the bar's and the phone screen's). Talk only talks (owner, 28
    December): held, it talks, whatever the mode; a quick tap keeps the
@@ -2503,7 +2500,6 @@ function talkLetGo(was, type) {
 (function bindClean() {
   if (!$('cleanDeck')) return;
   talkBind($('cdTalk'), paintClean);
-  $('cdPulse').onclick = () => setCleanMode('pulse', 'picked');
   pickBind($('cdShare'), 'share');
   pickBind($('cdSet'), 'set');
   /* A swipe up on the bar (not on its keys): every tool. The centre button's
@@ -2763,7 +2759,7 @@ function pulseSeen() {
   return pulseOn();
 }
 function paintMode() {
-  sharePaint();
+  hapPaint();
   const pulse = pulseOn();
   const m = CMODES.find(x => x.id === (pulse ? 'pulse' : cleanMode)) || CMODES.find(x => x.id === 'pulse');
   const nav = $('cdNav');
@@ -2865,7 +2861,8 @@ function arcOpen(touch) {
   const nav = $('cdNav'), r = nav.getBoundingClientRect(), bar = $('cdBar').getBoundingClientRect();
   if (!r.width) return null;
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2, reel = barReel(), cur = pulseOn() ? 'pulse' : cleanMode;
-  const list = BAR_CENTRE.map(id => CMODES.find(m => m.id === id)), n = list.length;
+  /* Where you are already is not offered (owner, 29 December). */
+  const list = BAR_CENTRE.filter(id => id !== cur).map(id => CMODES.find(m => m.id === id)), n = list.length;
   const wrap = document.createElement('div');
   wrap.className = 'mode-arc bar-pick ' + (reel ? 'reel' : 'cards');
   wrap.setAttribute('role', 'listbox');
@@ -2875,7 +2872,7 @@ function arcOpen(touch) {
   const step = Math.min(reel ? 0 : 74, (Math.min(innerWidth, 480) - 84) / (n - 1)), half = step * (n - 1) / 2 + 40;
   const hx = Math.max(half + 2, Math.min(innerWidth - half - 2, cx)), hy = Math.max(92, cy - 132);
   if (!reel) wrap.style.setProperty('--cw', Math.min(72, step + 2) + 'px');
-  let off = Math.max(0, BAR_CENTRE.indexOf(cur)), hot = -1;
+  let off = reel ? (n - 1) / 2 : 0, hot = -1;
   const place = i => {
     if (!reel) {
       const d = i - (n - 1) / 2;
@@ -2976,7 +2973,7 @@ function arcOpen(touch) {
   nav.setAttribute('aria-expanded', 'true');
   if (reel) setHot(Math.round(off));
   wrap.tabIndex = -1;
-  (touch ? wrap : els[Math.max(0, BAR_CENTRE.indexOf(cur))]).focus({ preventScroll: true });
+  (touch ? wrap : els[0]).focus({ preventScroll: true });
   buzz(10);
   return wrap;
 }
@@ -2988,6 +2985,8 @@ function modeEnter(id) {
   const el = id === 'morse' ? ui.callKeyer : document.querySelector('#stage .st-pane:not([hidden])');
   const key = $('cdNav');
   if (!el || !key) return;
+  /* Under the panel that grew from a tab or a bubble (hapGrow). */
+  if (hapFlow) { barAnim(el, [{ transform: 'translateY(18px)' }, { transform: 'none' }], 460); return; }
   if (barReel()) { barAnim(el, [{ transform: 'translateY(22px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260); return; }
   const a = el.getBoundingClientRect(), k = key.getBoundingClientRect();
   const p = (k.left + k.width / 2 - a.left).toFixed(0) + 'px ' + (k.top + k.height / 2 - a.top).toFixed(0) + 'px';
@@ -3248,7 +3247,7 @@ function pickBind(btn, which) {
   btn.setAttribute('aria-haspopup', 'dialog');
   btn.addEventListener('contextmenu', e => e.preventDefault());
   btn.addEventListener('pointerdown', e => {
-    if (id !== null || e.button > 0 || (which === 'share' && shareReacts())) return;
+    if (id !== null || e.button > 0) return;
     e.preventDefault();
     if (pickIs(which)) { arcClose(); return; }
     try { btn.setPointerCapture(e.pointerId); } catch (err) {}
@@ -3269,7 +3268,7 @@ function pickBind(btn, which) {
   btn.addEventListener('pointercancel', e => { if (e.pointerId === id) { id = null; aim(null); } });
   /* A keyboard or a screen reader. */
   btn.addEventListener('click', e => {
-    if (e.detail !== 0 || (which === 'share' && shareReacts())) return;
+    if (e.detail !== 0) return;
     if (pickIs(which)) { arcClose(); return; }
     const w = pickOpen(which), t = w && w.querySelector('.pk-tile');
     if (t) t.focus();
@@ -4286,7 +4285,7 @@ function primaryMsg(m) {
       const on = !!m.long;
       if (on !== longRange) {
         setLongRange(on, extras.length > 0);
-        toast((cleanList(m.from) || peerName || 'They') + (on ? ' turned on long range' : ' turned long range off'), 3000);
+        hapTell(cleanList(m.from) || peerName, on ? 'turned on long range' : 'turned long range off', { em: '\u{1F4E1}', c: '#4fd6c0' });
       }
     }
     else if (m.t === 'mword' || m.t === 'mbreak' || m.t === 'mclear') {
@@ -4713,7 +4712,7 @@ function peerGone() {
   if (primaryLeftGroup()) return;
   stopHeartbeat();
   lastHeard = 0;
-  if (ui.views.live.hidden && ui.views.code.hidden) return;
+  if (!liveUp() && ui.views.code.hidden) return;
   ui.dropText.textContent = (peerName || 'They') +
     ' left the channel. Going on standby \u2014 point the two phones at each other.';
   ui.dropBar.hidden = false;
@@ -4741,7 +4740,7 @@ async function attemptRecovery(force) {
     ui.dropBar.hidden = false;
     clearTimeout(standbyTimer);
     standbyTimer = setTimeout(() => {
-      if (!ui.views.live.hidden) standby().catch(() => {});
+      if (liveUp()) standby().catch(() => {});
     }, 4000);
     return;
   }
@@ -4960,7 +4959,8 @@ function receivePing(level, who) {
   void ui.flash.offsetWidth;
   ui.flash.hidden = false;
   setTimeout(() => { ui.flash.hidden = true; }, Math.max(level >= 2 ? 1700 : 540, ms));
-  if (level >= 1) toast((who ? who + ': ' : '') + (level >= 2 ? 'SOS' : 'Urgent ping'), level >= 2 ? 3000 : 2500);
+  if (level >= 2) toast((who ? who + ': ' : '') + 'SOS', 3000);
+  else hapTell(who || peerName, level ? 'pinged you: urgent!' : 'pinged you', { em: level ? '\u{1F6A8}' : '\u{1F514}', c: level ? '#f2a93b' : '#4fd6c0', go: 'Ping back', at: 1, run: pingOne });
 }
 
 let lastPingAt = 0;
@@ -6182,7 +6182,7 @@ function goLive() {
   /* Linked: from here the microphone is held for the whole channel when
      staying linked in the background, otherwise only while talking. */
   micPolicy();
-  if (!ui.views.live.hidden) return;
+  if (liveUp()) return;
   stopScanner();
   show('live');
   firstLinkTip();
@@ -6467,7 +6467,7 @@ var CALL_SHARE = 0.355, callFitK = 1, bandK = 1;
 var barHold = 0;
 function barSize() {
   const b = document.body, m = q => matchMedia(q).matches;
-  if (b.classList.contains('typing') || Date.now() < barHold) return;
+  if (b.classList.contains('typing') || b.classList.contains('qr-on') || Date.now() < barHold) return;
   const s = m('(max-width: 379px), (max-height: 700px), (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) and (max-width: 900px)');
   b.classList.toggle('bar-s', s);
   b.classList.toggle('bar-t', m('(min-width: 600px) and (max-aspect-ratio: 4/5)'));
@@ -6475,10 +6475,31 @@ function barSize() {
 }
 barSize();
 addEventListener('resize', barSize);
+/* Half the height while a keyboard is up, or on a very short page (owner, 29
+   December); the keys morph there and back. Never under a finger. */
+var barMost = { w: 0, h: 0 }, barTightT = 0;
+function barTight() {
+  const b = document.body, vv = window.visualViewport;
+  if (b.classList.contains('qr-on') || (vv && vv.scale > 1.02)) return;
+  const w = innerWidth, h = Math.round(vv ? vv.height : innerHeight), on = b.classList.contains('bar-half');
+  if (barMost.w !== w) barMost = { w, h };
+  barMost.h = Math.max(barMost.h, h);
+  const typing = b.classList.contains('typing');
+  const half = (typing && barMost.h - h > 100) || (h < 480 && h > w) || (typing && h < 480);
+  if (half === on) return;
+  const bar = $('cdBar');
+  clearTimeout(barTightT);
+  if (bar && bar.matches(':active')) { barTightT = setTimeout(barTight, 200); return; }
+  b.classList.toggle('bar-half', half);
+  if (!bar || !bar.offsetParent) return;
+  bar.querySelectorAll('.cd-face, .cd-tface, .cb2.end svg').forEach(e => barAnim(e, [{ opacity: 0, transform: 'scale(.7)' }, { opacity: 0, transform: 'scale(.7)', offset: .25 }, { opacity: 1, transform: 'none' }], 280));
+}
+if (window.visualViewport) window.visualViewport.addEventListener('resize', barTight);
+addEventListener('resize', barTight);
 function callFit() {
   const v = ui.views && ui.views.live, st = $('stage');
   if (!v || v.hidden || !st) return;
-  if (v.classList.contains('morse-on') || document.body.classList.contains('typing') || Date.now() < barHold) return;
+  if (v.classList.contains('morse-on') || document.body.classList.contains('typing') || document.body.classList.contains('qr-on') || Date.now() < barHold) return;
   const root = document.documentElement;
   /* The band follows the phone's width only: one size on every screen. */
   const bk = Math.floor(Math.min(1, innerWidth / 411) * 50) / 50;
@@ -6558,6 +6579,7 @@ function renderGroup() {
   if (gdDrawLater()) return;
   gdDrawT = 0;
   requestAnimationFrame(paintBand);
+  hapPaint();
   const row = ui.groupRow;
   const list = circlePeople();
   row.hidden = !list;
@@ -6665,7 +6687,7 @@ document.addEventListener('girgir:channel', ev => {
 });
 
 /* Called from the meter loop, about sixty times a second. */
-/* The tab behind Talk (owner, 28 December: "appear when needed or active, also make it
+/* The tab below the middle key, where a swipe down goes to Pulse (owner, 28 December: "appear when needed or active, also make it
    dynamic to indicate active voice input"): up while this microphone is open or someone
    talks, amber for you and teal for them, its bars the real level, the newest in the
    middle. Flat bars with the microphone open: it is not hearing you. */
@@ -7028,7 +7050,7 @@ function extraMsg(x, m) {
       const on = !!m.long;
       if (on !== longRange) {
         setLongRange(on, true);
-        toast(who + (on ? ' turned on long range' : ' turned long range off'), 3000);
+        hapTell(who, on ? 'turned on long range' : 'turned long range off', { em: '\u{1F4E1}', c: '#4fd6c0' });
       }
     }
     else if (m.t === 'ask-reoffer') restartExtra(x);
@@ -7049,17 +7071,17 @@ function showShared(m, who) {
     const w = cleanWord(m.w);
     if (!w) return;
     pulseEv('morse', who);
-    stageShow('morse', true);
+    hapAdd({ k: 'morse', who, key: 'd' + who, ic: 'morse', t: who, s: 'is sending Morse', go: 'Listen' });
     /* The tones themselves announce it; the toast, for when the keyer is
        closed, waits until the word is whole so it does not give it away. */
     callKeyer.addWord(w, 'them', {
       onStart: () => buzz(30),
-      onDone: () => { if (ui.callKeyer.hidden) toast(who + ' keyed: ' + w, 4000); }
+      onDone: () => { if (ui.callKeyer.hidden && callAside) toast(who + ' keyed: ' + w, 4000); }
     });
   }
   else if (m.t === 'mbreak') {
     if (callKeyer.addBreak('them') && ui.callKeyer.hidden) {
-      toast(who + ' started a new sentence (BT)', 3000);
+      hapTell(who, 'starts a new sentence', { em: '\u{1F4DF}', c: '#f2a93b' });
     }
   }
   else if (m.t === 'mclear') {
@@ -7131,13 +7153,13 @@ function afterGroupChange() {
   if (!joinedExtras().length && !adding) stopHubBeat();
   /* Everyone else gone: do what a two-phone link does when the other side
      leaves, rather than sit on a live screen talking to no one. */
-  if (!pc && !extras.length && channelUp && !ui.views.live.hidden) {
+  if (!pc && !extras.length && channelUp && liveUp()) {
     ui.dropText.textContent = 'Everyone has left. Going on standby \u2014 point two phones at each other, or tap End.';
     ui.dropBar.hidden = false;
     setPill('lost', 'ALONE');
     clearTimeout(standbyTimer);
     standbyTimer = setTimeout(() => {
-      if (!pc && !extras.length && !ui.views.live.hidden) standby().catch(() => {});
+      if (!pc && !extras.length && liveUp()) standby().catch(() => {});
     }, 2500);
   }
 }
@@ -7145,7 +7167,7 @@ function afterGroupChange() {
 function dropExtra(x, why) {
   if (!extras.includes(x)) return;
   closeExtra(x);
-  toast((x.name || 'A phone') + ' ' + why, 4000);
+  hapTell(x.name || 'A phone', why, { em: '\u{1F44B}', c: '#9fb0b6', away: 1, must: 1 });
   afterGroupChange();
 }
 
@@ -7312,7 +7334,7 @@ function primaryLeftGroup() {
   peerName = '';
   ui.dropBar.hidden = true;
   setPill('linked', 'LINKED');
-  toast((name || 'A phone') + ' left the channel', 4000);
+  hapTell(name || 'A phone', 'left the channel', { em: '\u{1F44B}', c: '#9fb0b6', away: 1, must: 1 });
   afterGroupChange();
   return true;
 }
@@ -7366,13 +7388,9 @@ window.addEventListener('popstate', () => {
   if (!guardArmed) return;
   guardArmed = false;
   if (!channelUp) return;
-  if (!ui.views.help.hidden) { show(helpReturn); armGuard(); return; }
-  if (adding) { cancelAdd(); armGuard(); return; }
-  if (window.confirm('Leave the channel? The link ends, and getting back means pairing again.')) {
-    hangUp();
-  } else {
-    armGuard();
-  }
+  armGuard();
+  /* The same steps as the app's; a web page cannot keep a call once it is left. */
+  if (!goBack()) asideEnd();
 });
 
 window.addEventListener('beforeunload', ev => {
@@ -8563,6 +8581,162 @@ function openCallKeyer(on, switching) {
   }
 }
 
+/* ----- Back, one step at a time (owner, 29 December) -----
+   Any screen of a call -> Pulse -> the call screen -> a question: the main page with the
+   call still on, or hang up. On the main page during a call: leave GirGir and keep
+   talking, or hang up and close. With no call: Back twice closes. Back on a question only
+   puts it away, so no number of presses ever ends a call. goBack is in 01-start.js.
+   `callAside`: the main page is up while the call goes on behind it. */
+var askedBack = null, backTwice = 0, asideT = 0;
+function callOn() {
+  return !!(channelUp || pc);
+}
+/* For code that used "the call screen is up" to mean "there is a call". */
+function liveUp() { return !ui.views.live.hidden || callAside; }
+function callPeer() {
+  const g = bandGroup();
+  return g ? (g.kind === 'friend' ? g.peer || g.name || 'your friend' : g.name || 'your group') : peerName || '';
+}
+function callSay() {
+  const who = callPeer();
+  return anyLinkOpen() ? 'On a call' + (who ? ' with ' + who : '') : 'Waiting for ' + (who || 'someone to join');
+}
+const BK_PHONE = 'M6 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3C10 21 3 14 3 7c0-2 1-4 3-4z';
+const BK_HANG = 'M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z';
+const bkOn = (x, y) => '<g transform="translate(' + x + ' ' + y + ')"><circle r="15" fill="#3ddcc4" stroke="#121a20" stroke-width="4"/><path transform="translate(-9 -9) scale(.75)" d="' + BK_PHONE + '" fill="#0a1113"/></g>';
+const BK_ART = {
+  home: '<path d="M22 42 50 17l28 25v32a5 5 0 0 1-5 5H27a5 5 0 0 1-5-5z" fill="#dfe8ec"/><path d="M14 46 50 13l36 33" fill="none" stroke="#6aa8ff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 79V58a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v21z" fill="#6aa8ff"/>' + bkOn(80, 72),
+  float: '<rect x="20" y="8" width="50" height="80" rx="10" fill="#0a0e11" stroke="#dfe8ec" stroke-width="5"/><g fill="#6aa8ff"><rect x="30" y="22" width="12" height="12" rx="3"/><rect x="48" y="22" width="12" height="12" rx="3" fill="#ffc94d"/><rect x="30" y="40" width="12" height="12" rx="3" fill="#ff7ab3"/><rect x="48" y="40" width="12" height="12" rx="3" fill="#b68cff"/></g><circle class="bk-wave" cx="72" cy="66" r="19" fill="none" stroke="#3ddcc4" stroke-width="3"/>' + bkOn(72, 66),
+  hang: '<circle cx="50" cy="48" r="36" fill="#d8392f"/><path transform="translate(23 20) scale(2.25)" d="' + BK_HANG + '" fill="#fff"/>',
+  close: '<rect x="25" y="8" width="50" height="80" rx="10" fill="#0a0e11" stroke="#dfe8ec" stroke-width="5"/><circle cx="50" cy="48" r="19" fill="#d8392f"/><path transform="translate(36.500 34) scale(1.12)" d="' + BK_HANG + '" fill="#fff"/>',
+  talk: '<circle cx="50" cy="48" r="36" fill="#3ddcc4"/><path transform="translate(26 24) scale(2)" d="' + BK_PHONE + '" fill="#0a1113"/>',
+  invite: '<rect x="14" y="24" width="72" height="50" rx="8" fill="#dfe8ec"/><path d="m18 30 32 24 32-24" fill="none" stroke="#6aa8ff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'
+};
+function backAskClose(v) {
+  const a = askedBack;
+  if (!a) return false;
+  askedBack = null;
+  a.el.remove();
+  a.done(v || '');
+  return true;
+}
+/* Two big pictures to pick from, and a way to stay. No clock runs, and everything but
+   the two pictures changes nothing. tiles: [value, drawing, title, line, red] */
+function backAsk(title, tiles, stay) {
+  backAskClose();
+  return new Promise(done => {
+    const w = musEl('div', 'sheet back-ask'), card = musEl('div', 'sheet-card'), row = musEl('div', 'bk-row'), no = musEl('button', 'bk-stay', stay);
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-label', title);
+    tiles.forEach(([v, art, t, s, red]) => {
+      const b = musEl('button', 'bk-tile' + (red ? ' red' : ''));
+      b.innerHTML = '<svg viewBox="0 0 100 96" aria-hidden="true">' + BK_ART[art] + '</svg>';
+      b.append(musEl('b', '', t), musEl('small', '', s));
+      b.onclick = () => { buzz(12); backAskClose(v); };
+      row.append(b);
+    });
+    no.onclick = () => backAskClose();
+    w.onclick = e => { if (e.target === w) backAskClose(); };
+    card.append(musEl('h2', '', title), row, no);
+    w.append(card);
+    document.body.append(w);
+    askedBack = { el: w, done };
+    no.focus({ preventScroll: true });
+  });
+}
+function backHang() {
+  glog('call', 'hung up from the question');
+  hangUp();
+}
+/* From the call screen. */
+function backFromCall() {
+  backAsk(callSay(), [
+    ['home', 'home', 'Main page', 'The call stays on'],
+    ['hang', 'hang', 'Hang up', 'End the call', 1]
+  ], 'Stay here').then(v => {
+    if (!v || !callOn()) return;
+    if (v === 'home') asideSet(); else backHang();
+  });
+}
+/* Android, from the main page (native.js): false when there is no call. */
+window.girgirLeaveAsk = (keepLinked, quit) => {
+  if (!callOn()) return false;
+  backAsk(callSay(), [
+    ['bg', 'float', 'Keep talking', 'Leave GirGir, the call stays on'],
+    ['end', 'close', 'Close GirGir', 'Hang up and close', 1]
+  ], 'Stay here').then(v => {
+    if (v === 'bg') keepLinked();
+    else if (v === 'end') { backHang(); setTimeout(quit, 300); }
+  });
+  return true;
+};
+/* Something on the main page that would end the call: ask first. */
+function asideEnd() {
+  if (!callAside || !callOn()) return Promise.resolve(true);
+  return backAsk(callSay(), [
+    ['', 'talk', 'Stay in the call', 'Nothing changes'],
+    ['go', 'hang', 'Hang up', 'Then go on', 1]
+  ], 'Cancel').then(v => { if (v === 'go') backHang(); return v === 'go'; });
+}
+function asideSet() {
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  show('setup');
+  callAside = true;
+  document.body.classList.add('aside');
+  let s = $('callStrip');
+  if (!s) {
+    s = musEl('div', 'cs');
+    s.id = 'callStrip';
+    s.innerHTML = '<button type="button" class="cs-go"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + BK_PHONE + '"/></svg></i><span><b></b><small></small></span></button><button type="button" class="cs-end" aria-label="Hang up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + BK_HANG + '"/></svg></button>';
+    s.firstChild.onclick = () => { buzz(10); asideBack(); };
+    s.lastChild.onclick = () => { buzz(8); backAsk('Hang up?', [['', 'talk', 'Keep talking', 'The call stays on'], ['go', 'hang', 'Hang up', 'End the call', 1]], 'Cancel').then(v => { if (v === 'go' && callOn()) backHang(); }); };
+    document.querySelector('#viewSetup .stack').prepend(s);
+  }
+  homeRender();
+  clearInterval(asideT);
+  asideT = setInterval(asidePaint, 1000);
+  asidePaint();
+}
+/* The call again, on the screen it was left from. */
+function asideBack() {
+  show('live');
+}
+function asideOff() {
+  if (!callAside) return;
+  callAside = false;
+  clearInterval(asideT);
+  document.body.classList.remove('aside');
+  hapPaint();
+}
+function asidePaint() {
+  const s = $('callStrip');
+  if (!s || !callAside) return;
+  if (!callOn()) return asideOff();
+  const on = anyLinkOpen(), who = callPeer() || 'Your call';
+  let say = on ? 'On the call' : 'Waiting';
+  if (on && live) say += ' \u00b7 they hear you';
+  const set = (q, t) => { const e = s.querySelector(q); if (e.textContent !== t) e.textContent = t; };
+  set('b', who);
+  set('small', say + ' \u00b7 tap to go back');
+  s.classList.toggle('on', on);
+  hapPaint();
+  s.firstChild.setAttribute('aria-label', 'Back to the call: ' + who);
+}
+document.addEventListener('girgir:channel', e => {
+  if (e.detail && e.detail.up) return;
+  asideOff();
+  /* The call it asked about is over. */
+  setTimeout(() => { if (askedBack && !callOn()) backAskClose(); }, 0);
+});
+/* Another page (No internet / Internet) would drop the call. */
+document.addEventListener('click', e => {
+  const a = callAside && e.target.closest && e.target.closest('a[href]:not([download])');
+  if (!a || a.target === '_blank' || /^(#|mailto:|sms:|tel:)/.test(a.getAttribute('href'))) return;
+  e.preventDefault();
+  const to = a.href;
+  asideEnd().then(ok => { if (ok) setTimeout(() => { location.href = to; }, 250); });
+}, true);
 /* ---------------- storage ---------------- */
 
 /* Girgir's own caches and worker only. Girgir 5G lives on the same origin
@@ -8602,8 +8776,8 @@ async function clearData() {
 
 /* ---------------- input wiring ---------------- */
 
-ui.btnCreate.onclick = () => createChannel().catch(oops('The channel could not be made'));
-ui.btnJoin.onclick = () => joinChannel().catch(oops('Could not join'));
+ui.btnCreate.onclick = async () => (await asideEnd()) && createChannel().catch(oops('The channel could not be made'));
+ui.btnJoin.onclick = async () => (await asideEnd()) && joinChannel().catch(oops('Could not join'));
 ui.cancel1.onclick = hangUp;
 ui.cancel2.onclick = () => { stopScanner(); hangUp(); };
 ui.hangup.onclick = hangUp;
@@ -9308,6 +9482,7 @@ function stageShow(tab, auto) {
   if (ui.views.live.classList.contains('morse-on')) tab = 'morse';
   if (auto && stg.tab && stg.tab !== tab && Date.now() - stg.pinnedAt < STAGE_PIN_MS) return;
   stg.tab = tab;
+  hapPaint();
   if (tab !== 'music') loopTourGone();
   document.querySelectorAll('.st-pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
   if (tab === 'clips') { renderClips(); }
@@ -9394,7 +9569,9 @@ function stageNote(kind, n, who, me) {
   stg.notes.push({ at: Date.now(), k: kind, n, who: who || '', me: !!me });
   if (stg.notes.length > 300) stg.notes.splice(0, stg.notes.length - 300);
   if (who || me) pulseEv('music', me ? 'You' : who, me, kind);
-  stageShow('music', true);
+  /* Someone else's tune never moves you off your screen. */
+  if (me) stageShow('music', true);
+  else if (who) { const i = pingKindInfo(kind); hapAdd({ k: 'music', who, key: 'm' + who, em: i.face, t: who + ' plays', s: 'is playing ' + (kind === 'clap' ? 'a clapping beat' : 'the ' + i.name.toLowerCase()), go: 'Play along' }); }
   stageMusicKick();
 }
 function stageMusicKick() {
@@ -9710,6 +9887,7 @@ function renderClips() {
   /* Never pull a key out from under the finger that holds it. */
   if (!box || clipHold) return;
   segRun();
+  hapPaint();
   if (!pulseSeen()) return;
   pulseHead();
   if (pulseView === 'text') { renderTexts(); return; }
@@ -10042,9 +10220,9 @@ if ($('shareLoc')) $('shareLoc').onclick = () => {
 function takeShared(m, who, me) {
   const lat = Number(m.lat), lng = Number(m.lng);
   if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
-  if (!me) { buzz([0, 40, 60, 40]); toast('\u{1F4CD} ' + who + ' shared a location', 3000); }
+  if (!me) { buzz([0, 40, 60, 40]); if (!hapAdd({ k: 'loc', who, key: 'l' + who, ic: 'loc', t: who + ' \u00b7 place', s: 'shared a location' }) || callAside) hapTell(who, 'shared a location', { em: '\u{1F4CD}', must: 1 }); }
   chatAdd({ type: 'loc', lat, lng, who: who || 'Someone', me: !!me });
-  stageShow('chat', true);
+  if (me) stageShow('chat', true);
 }
 document.addEventListener('girgir:channel', ev => {
   if (ev.detail && ev.detail.up) { if (!stg.tab) stageShow('clips'); return; }
@@ -10142,7 +10320,7 @@ function tableLoad() {
       if (!tables) tables = window.GirGirTables.create({
         id: gameId, me: gameMe, send: gameSend, linked: () => anyLinkOpen(), av: avMine, avClean, face: (el, av, n) => avInto(el, av, n, ''), emoji: () => AV_EMOJI[Math.floor(Math.random() * AV_EMOJI.length)],
         fun: id => { if (gamePrefs().snd && FUN_SOUNDS.some(f => f.id === id)) funPlay(id); }, clean: x => clipText(cleanText(x), 24, 96).trim(), box: () => $('gameBox'),
-        sound: gameSound, feel: gameFeel, toast, show: gameShow, redraw: gameRender, confetti: gameConfetti,
+        sound: gameSound, feel: gameFeel, toast, show: gameShow, redraw: gameRender, pill: hapPaint, busy: () => !hapSeen('join'), confetti: gameConfetti,
         state: o => {
           if (!o) { if (game && game.kind === 'tg') game = null; gameRender(); return; }
           if (!game || game.kind !== 'tg') { gameClear(); game = { kind: 'tg', host: false, hostName: '', phase: 'lobby', P: new Map(), step: 0 }; }
@@ -10151,7 +10329,8 @@ function tableLoad() {
           if (o.ph) game.phase = o.ph;
         },
         pref: (k, d) => { try { return JSON.parse(prefGet(k, '')) || d; } catch (e) { return d; } },
-        set: (k, v) => prefSet(k, JSON.stringify(v))
+        set: (k, v) => prefSet(k, JSON.stringify(v)),
+        thing: { ok: thOk, seen: thSeen, mine: thMine, draw: thDraw, pick: thPick, name: v => THINGS[v][0] }
       });
       ok(tables);
     };
@@ -10173,6 +10352,9 @@ function tablePick(box) {
     row.append(b);
   });
   box.append(row);
+  /* A game of another kind is on in this call: one tap to sit down. */
+  const j = tables && tables.others && tables.others(at);
+  if (j) box.append(j);
   return at;
 }
 function gamePrefs() {
@@ -10790,6 +10972,7 @@ function gameTop(box) {
   r.append(x); top.append(r); box.append(top);
 }
 function gameRender() {
+  hapPaint();
   const box = $('gameBox');
   if (!box) return;
   if (game && game.kind === 'tg') return tables.draw();
@@ -11030,6 +11213,46 @@ function chatKinds(it) {
   if (it.type === 'text') { CHAT_URL.lastIndex = 0; return CHAT_URL.test(it.s) ? ['text', 'links'] : ['text']; }
   return ['other'];
 }
+/* ----- @name (owner, 29 December) -----
+   Only words in the text, so every version shows them: a name of this call after an @. */
+function atFind(s, names) {
+  let hit = null;
+  names.forEach(n => {
+    for (let i = s.indexOf('@' + n); i >= 0; i = s.indexOf('@' + n, i + 1)) {
+      const end = i + 1 + n.length;
+      if (/[\p{L}\p{N}]/u.test(s.slice(end, end + 2)[0] || '')) continue;
+      if (!hit || i < hit.i || (i === hit.i && end > hit.end)) hit = { i, end, n };
+      break;
+    }
+  });
+  return hit;
+}
+const atMe = s => !!myName && !!atFind(s, [myName]);
+function atInto(box, s) {
+  const names = [...new Set((circlePeople() || []).map(p => p.name).concat(myName))].filter(Boolean);
+  for (let h; (h = atFind(s, names));) {
+    const b = document.createElement('span');
+    b.className = 'st-at' + (h.n === myName ? ' you' : '');
+    b.dir = 'auto';
+    b.textContent = s.slice(h.i, h.end);
+    box.append(s.slice(0, h.i), b);
+    s = s.slice(h.end);
+  }
+  box.append(s);
+}
+/* A text to everyone that starts with someone's @name: in Pulse in its own box,
+   anywhere else in the box over the keyboard, so the screen stays. */
+function textTo(p) {
+  if (!anyLinkOpen()) { toast('Not linked'); return; }
+  /* As they call themselves, not as saved here: their phone looks for that. */
+  p = (circlePeople() || []).find(x => x.id === p.id) || p;
+  const at = p.name ? '@' + p.name + ' ' : '';
+  if (!hapSeen('text')) { qrOpen(null, at); return; }
+  const i = $('pulseIn');
+  if (!atFind(i.value, [p.name || ' '])) i.value = (i.value.trim() ? i.value.trimEnd() + ' ' : '') + at;
+  i.focus({ preventScroll: true });
+  i.setSelectionRange(i.value.length, i.value.length);
+}
 function chatTextNode(s) {
   const span = document.createElement('span');
   span.dir = 'auto';
@@ -11038,7 +11261,7 @@ function chatTextNode(s) {
   let m;
   while ((m = CHAT_URL.exec(s))) {
     let url = m[0].replace(/[).,!?;:]+$/, '');
-    if (m.index > last) span.append(s.slice(last, m.index));
+    if (m.index > last) atInto(span, s.slice(last, m.index));
     const a = document.createElement('a');
     a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'st-link';
     a.textContent = url.replace(/^https?:\/\//, '').slice(0, 60) + (url.length > 68 ? '\u2026' : '');
@@ -11046,7 +11269,7 @@ function chatTextNode(s) {
     last = m.index + url.length;
     CHAT_URL.lastIndex = last;
   }
-  if (last < s.length) span.append(s.slice(last));
+  if (last < s.length) atInto(span, s.slice(last));
   return span;
 }
 function paintChatFilter() {
@@ -11074,7 +11297,7 @@ function chatRow(it) {
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const tm = it => mk('time', 'st-time', chatClock(it.at));
   if (it.type === 'text') {
-    const row = mk('div', 'st-msg' + (it.me ? ' me' : ''));
+    const row = mk('div', 'st-msg' + (it.me ? ' me' : it.you ? ' to-you' : ''));
     if (!it.me) row.append(mk('b', null, it.who));
     row.append(chatTextNode(it.s), tm(it));
     return row;
@@ -11222,6 +11445,7 @@ document.addEventListener('focusin', e => {
   kbSlid = 0;
   if (tab !== 'games') stageShow(tab);
   chatKb();
+  barTight();
 });
 document.addEventListener('focusout', e => {
   if (!typeBox(e.target)) return;
@@ -11229,7 +11453,8 @@ document.addEventListener('focusout', e => {
   document.body.style.removeProperty('--kb');
   /* The page grows back a moment after the keyboard goes. */
   barHold = Date.now() + 450;
-  setTimeout(() => { barSize(); callFit(); }, 480);
+  setTimeout(barTight, 60);
+  setTimeout(() => { barSize(); barTight(); callFit(); }, 480);
 });
 /* A tap beside the box puts the keyboard away. It goes by where the finger
    went down: the page can move under it as the keyboard comes. */
@@ -11256,10 +11481,13 @@ function chatSay(v) {
 function takeText(m, who) {
   const s = cleanText(m.s).slice(0, 500);
   if (!s) return;
-  chatAdd({ type: 'text', who, s });
-  buzz(20);
-  stageShow('chat', true);
-  if (stg.tab !== 'clips' || !['stream', 'text'].includes(pulseView)) toast('\u{1F4AC} ' + who + ': ' + clipText(s, 40), 3500);
+  const you = atMe(s);
+  chatAdd({ type: 'text', who, s, you });
+  buzz(you ? [20, 60, 30] : 20);
+  const o = { k: 'text', who, key: (you ? 'y' : 't') + who, you, ic: you ? 'at' : 'text', t: (you ? '@you ' : '') + who + ': ' + clipText(s, 40), s };
+  if (qrBox) { qrSay(o); qrPlace(); return; }
+  if (hapAdd(o)) { if (!callAside) return; } else if (stg.tab === 'clips' && ['stream', 'text'].includes(pulseView)) return;
+  hapTell(who, clipText(s, 160, 400), { go: 'Reply', must: 1, run: () => hapGo(o) });
 }
 
 /* A small question card: two buttons, or a box to type in. */
@@ -12036,8 +12264,7 @@ function takeFile(m, who, back) {
     if (S && kind !== 'voice') inc.chain = S.start({ name: item.name, mime }).then(r => { inc.nid = r.id; }).catch(e => { inc.failed = true; inc.err = String((e && e.message) || e); });
     if (again) { renderChat(); return; }
     chatAdd(item);
-    stageShow('chat', true);
-    toast(MEDIA_ICON[kind] + ' ' + who + ' is sending a ' + mediaWord(kind), 2500);
+    if (kind === 'video' || item.size > 1500000) hapTell(who, 'is sending a ' + mediaWord(kind) + '\u2026', { em: MEDIA_ICON[kind] });
   } else if (m.t === 'fchunk') {
     const inc = stg.incoming[id];
     if (!inc) return;
@@ -12116,6 +12343,9 @@ function mediaHere(item) {
   const b = $('stageChat').getBoundingClientRect(), at = b.width && b.height ? document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) : null;
   if (item.sos || (at && $('stageChat').contains(at))) return;
   const w = mediaWord(item.kind);
+  const o = { k: 'media', who: item.who, key: 'f' + Date.now() + item.name, ic: { video: 'photo' }[item.kind] || item.kind, t: item.who + ' \u00b7 ' + w, s: item.kind === 'file' ? item.name : 'sent a ' + w, sub: item.kind === 'file' ? fmtSize(item.size) : '', it: item };
+  /* On the main page the same bubble as everything else, under the call's strip (a notice there hid the strip's keys). */
+  if (hapAdd(o)) { if (callAside) hapTell(o.who, o.s, { em: MEDIA_ICON[item.kind], go: item.kind === 'voice' ? 'Listen' : item.kind === 'file' ? 'Open' : 'Look', must: 1, run: () => hapGo(o) }); return; }
   toast(MEDIA_ICON[item.kind] + ' ' + w[0].toUpperCase() + w.slice(1) + ' from ' + item.who + ' \u{B7} tap to ' + (item.kind === 'voice' ? 'listen' : item.kind === 'file' ? 'open' : 'look'), 7000, () => openMedia(item));
 }
 /* The phone's own picker. Emptied before, not after: emptying it afterwards may
@@ -12142,6 +12372,411 @@ if ($('mediaPick')) $('mediaPick').onchange = async () => {
   }
 };
 if ($('shareVoice')) $('shareVoice').onclick = () => { openShare(false); recToggle(); };
+/* ---- what is going on elsewhere in the call (owner, 29 December) ----
+   Something from a friend that is not on this screen (a text, a photo, Morse, music,
+   a game that wants people, your turn) opens as a bubble under their avatar, then
+   waits as a symbol in one tab that grows out of Hold to talk. Both take you to it. Nothing moves you off
+   the screen you are on. hapAdd() tells of it, hapPaint() draws (call it freely). */
+const HAP_ART = {
+  cards: '<rect x="7" y="9" width="13" height="19" rx="3" fill="#3f78d6" stroke="#0a0e11" stroke-width="1.5" transform="rotate(-14 13 28)"/><rect x="16" y="8" width="13" height="19" rx="3" fill="#fffdf6" stroke="#0a0e11" stroke-width="1.5" transform="rotate(12 22 27)"/><path transform="rotate(12 22 27)" fill="#d3182e" d="M22.5 21.5c-3-2.3-4.3-3.6-4.3-5.2 0-2.4 3.2-3 4.3-.8 1.1-2.2 4.3-1.6 4.3.8 0 1.6-1.3 2.9-4.3 5.200z"/>',
+  dice: '<rect x="8" y="8" width="20" height="20" rx="5" fill="#fffdf6" stroke="#0a0e11" stroke-width="1.5" transform="rotate(-10 18 18)"/><g fill="#d3182e" transform="rotate(-10 18 18)"><circle cx="13" cy="13" r="2"/><circle cx="23" cy="13" r="2"/><circle cx="18" cy="18" r="2"/><circle cx="13" cy="23" r="2"/><circle cx="23" cy="23" r="2"/></g>',
+  marble: '<circle cx="18" cy="18" r="10.5" fill="#ffb35a" stroke="#0a0e11" stroke-width="1.5"/><path d="M10 21c4-7 9 1 16-6-1 9-10 13-16 6z" fill="#c2461f"/><circle cx="14.5" cy="13" r="2.6" fill="#fff" opacity=".85"/>',
+  word: '<path d="M8 9h20a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H17l-6 5v-5H8a3 3 0 0 1-3-3V12a3 3 0 0 1 3-3z" fill="#fffdf6" stroke="#0a0e11" stroke-width="1.5"/><g fill="#7a4fd0"><circle cx="12" cy="17" r="2.1"/><circle cx="18" cy="17" r="2.1"/><circle cx="24" cy="17" r="2.1"/></g>',
+  ask: '<circle cx="18" cy="18" r="11.5" fill="#fffdf6" stroke="#0a0e11" stroke-width="1.5"/><path d="M14.5 15c0-4.5 7-4.5 7-.3 0 2.8-3.4 2.9-3.4 5.6" fill="none" stroke="#d3182e" stroke-width="2.6" stroke-linecap="round"/><circle cx="18.1" cy="24.6" r="1.7" fill="#d3182e"/>'
+};
+const HAP_OF = { carioca: 'cards', jak: 'marble', ludo: 'dice', word: 'word' };
+const HAP_IC = {
+  at: '<circle class="ln" cx="18" cy="18" r="4.5"/><path class="ln" d="M22.5 13.5v6a3.5 3.5 0 0 0 7 0V18A11.5 11.5 0 1 0 24.5 27.5"/>',
+  text: '<path class="ln" d="M7 9h22v15H17l-6 6v-6H7z"/>',
+  photo: '<rect class="ln" x="6" y="11" width="24" height="17" rx="4"/><path class="ln" d="M13 11l2-4h6l2 4"/><circle class="ln" cx="18" cy="19.5" r="4.5"/>',
+  file: '<path class="ln" d="M10 5h11l6 6v20H10zM21 5v6h6"/>',
+  voice: '<rect class="ln" x="14" y="5" width="8" height="15" rx="4"/><path class="ln" d="M9 17a9 9 0 0 0 18 0M18 26v5"/>',
+  loc: '<path class="ln" d="M18 31c7-8 9-11 9-15a9 9 0 0 0-18 0c0 4 2 7 9 15z"/><circle class="ln" cx="18" cy="16" r="3"/>',
+  morse: '<path class="ln fat" d="M6 18h.01M14 18h.01M22 18h8"/>'
+};
+const HAP_C = { game: '#ff5fa2', join: '#ff5fa2', music: '#b68cff', morse: '#f2a93b' };
+/* Playing and Morse are over this long after the last note or word: no tab to nowhere. */
+const HAP_OVER = { music: 15000, morse: 30000 };
+var hapL = [], hapEl = null, hapT = 0, hapMine = false, hapBub = null, hapBubT = 0, hapSkip = '', hapNo = '', hapJoin = '', hapBubAt = 0, hapNext = null, hapLiveT = 0, hapFlow = null, hapFrom = null;
+/* {ic, t, me} of the game I am in, or null. */
+function gameTurn() {
+  if (!game || !channelUp) return null;
+  if (game.kind === 'tg') { const o = tables && tables.turn(); return o && { ic: HAP_OF[o.g], t: o.t, me: o.me, s: o.say }; }
+  if (game.kind === 'buzz') return { ic: 'ask', t: game.phase === 'open' && !game.mine ? 'Buzz!' : 'Buzzer', me: game.phase === 'open' && !game.mine && !game.host };
+  if (game.phase === 'over' || game.lost) return null;
+  if (game.phase === 'pick') { const p = game.P.get(game.turn), me = game.turn === gameId; return { ic: 'ask', t: me ? 'Your pick' : (p ? p.n : 'Someone') + ' picks', me }; }
+  const me = game.phase === 'ask' && game.pick < 0 && gameAlive();
+  return { ic: 'ask', t: me ? 'Answer now' : 'Trivia', me };
+}
+/* On the screen of the call, not on the call screen or the main page. */
+function hapInside() {
+  return !callAside && !ui.views.live.hidden;
+}
+function hapSeen(k) {
+  if (k === 'tell' || !hapInside()) return false;
+  const morse = ui.views.live.classList.contains('morse-on');
+  if (k === 'morse') return morse;
+  if (morse) return false;
+  return stg.tab === (k === 'music' ? 'music' : k === 'game' || k === 'join' ? 'games' : 'clips');
+}
+/* o: {k, who, key, t: the words of its row on the call screen, s: the bubble's, ic or em, it}. The same key
+   again only says it anew. */
+function hapAdd(o) {
+  if (!channelUp || hapSeen(o.k)) return false;
+  const was = hapL.find(x => x.key === o.key);
+  o.at = Date.now();
+  hapL = hapL.filter(x => x.key !== o.key);
+  hapL.push(o);
+  if (hapL.length > 30) hapL.shift();
+  hapPaint();
+  if (!(o.k === 'music' && was)) hapSay(o);
+  return true;
+}
+function hapList() {
+  const now = Date.now(), g = gameTurn(), j = !g && tables && tables.invite ? tables.invite() : null;
+  hapL = hapL.filter(o => !hapSeen(o.k) && !(HAP_OVER[o.k] && (now - o.at > HAP_OVER[o.k] || !hapWho(o))));
+  /* What names me goes before the rest. */
+  const r = hapL.slice().reverse(), l = r.filter(o => o.you).concat(r.filter(o => !o.you));
+  if (j && anyLinkOpen() && j.id !== hapNo && !hapSeen('join')) l.unshift({ k: 'join', key: 'j' + j.id, id: j.id, who: j.who, ic: HAP_OF[j.g], t: 'Join ' + j.who, s: 'wants to play ' + j.name, go: 'Join' });
+  if (g && !hapSeen('game')) {
+    const o = { k: 'game', key: 'g' + g.t, me: g.me, ic: g.ic, t: g.t, s: g.s, go: 'Play' };
+    if (hapSkip !== o.key) l[g.me ? 'unshift' : 'push'](o); else hapSkip = o.key;
+    if (hapSkip && hapSkip !== o.key) hapSkip = '';
+  }
+  return l;
+}
+function hapPic(o) { return o.em ? '<i>' + o.em + '</i>' : '<svg viewBox="4 4 28 28" aria-hidden="true">' + (HAP_ART[o.ic] || HAP_IC[o.ic] || HAP_IC.text) + '</svg>'; }
+/* Where the tab is now: [parent, before this, kind]. */
+function hapAt() {
+  if (callAside) { const s = $('callStrip'); return s && [s, s.lastChild, 'sm']; }
+  return ui.views.live.hidden ? null : [$('cdTalk').parentNode, $('cdTalk'), 'tab'];
+}
+function hapPaint() { if (!hapT) hapT = setTimeout(hapPaintNow, 0); }
+function hapPaintNow() {
+  hapT = 0;
+  if (!channelUp) hapL = [];
+  const l = channelUp ? hapList() : [], o = l[0], at = o && hapAt();
+  /* Whose turn it is changed to me. */
+  const g = gameTurn(), mine = !!(g && g.me);
+  if (mine && !hapMine && !hapSeen('game')) {
+    /* The tables buzz on a turn by themselves; the others say it here. */
+    if (game.kind !== 'tg' || g.ic === 'word') gameFeel(18);
+    hapSay({ k: 'game', who: g.t, ic: g.ic, s: g.s || 'It is waiting for you', go: 'Play', key: 'turn' });
+  }
+  hapMine = mine;
+  const j = o && l.find(x => x.k === 'join');
+  if (j && j.id !== hapJoin) { hapJoin = j.id; buzz(20); hapSay(j); }
+  if (hapBub && (hapSeen(hapBub._o.k) || (hapBub._ph !== '' && (hapBub._ph ? hapInside() || callAside : !hapInside())) ||
+    (hapBub._o.k === 'join' && !(j && j.id === hapBub._o.id)) || (hapBub._o.k === 'game' && !mine))) hapHush();
+  document.querySelectorAll('.pp.hap-on').forEach(e => { if (!o || e.dataset.id !== hapWho(o)) e.classList.remove('hap-on'); });
+  if (!at) { clearInterval(hapLiveT); hapLiveT = 0; hapLeave(0); return; }
+  const c = HAP_C[o.k] || '#9be15d', face = hapWho(o), p = face && ui.groupRow.querySelector('.pp[data-id="' + CSS.escape(face) + '"]');
+  if (p) { p.classList.add('hap-on'); p.style.setProperty('--hk', c); }
+  if (!hapEl) {
+    hapEl = document.createElement('button');
+    hapEl.type = 'button';
+    hapEl.innerHTML = '<span class="hp-ic"></span><span class="hp-t"></span><em></em>';
+    hapDrag(hapEl, () => hapGo(hapEl._o, hapEl), dx => { const o = hapEl._o; hapLeave(dx); hapDrop(o); });
+  }
+  const quiet = o.k === 'game' && !o.me, cls = 'hap ' + at[2] + (quiet ? ' calm' : '') + (o.k === 'game' && o.me ? ' me' : '');
+  const words = o.t, n = l.length > 1 ? '+' + (l.length - 1) : '', sig = [o.key, o.ic, o.em, words].join('|');
+  if (hapEl.className !== cls) hapEl.className = cls;
+  hapEl.style.setProperty('--hk', c);
+  if (hapEl._sig !== sig) {
+    const other = hapEl._o && hapEl._o.key !== o.key && hapEl.isConnected;
+    hapEl._sig = sig;
+    hapEl.children[0].innerHTML = hapPic(o);
+    hapEl.children[1].textContent = words;
+    if (other) barAnim(hapEl.children[1], [{ transform: 'translateY(9px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 200);
+  }
+  hapEl._o = o;
+  if (hapEl.children[2].textContent !== n) hapEl.children[2].textContent = n;
+  hapEl.setAttribute('aria-label', (o.k === 'game' || o.k === 'join' ? o.t : o.who + ' ' + (o.say || o.s || '')) + (n ? ', ' + (l.length - 1) + ' more' : '') + '. Opens it');
+  if (hapEl.parentNode !== at[0]) {
+    at[0].insertBefore(hapEl, at[1]);
+    barAnim(hapEl, at[2] === 'tab' ? [{ transform: 'translateY(46px)' }, { transform: 'none' }] : [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 320, { easing: 'cubic-bezier(.3, 1.4, .5, 1)' });
+    hapWobble(120);
+  }
+  if (!hapLiveT) hapLiveT = setInterval(() => { hapPaint(); hapWobble(30); }, 4500);
+}
+/* The tab goes: back down behind Talk, or off the way it was swiped (dx). What leaves
+   is a copy, so a new one can come up at once. */
+function hapLeave(dx) {
+  if (!hapEl || !hapEl.isConnected) return;
+  if (hapFlow) { hapEl.remove(); return; }
+  const g = hapEl.cloneNode(true), tab = hapEl.classList.contains('tab');
+  g.removeAttribute('aria-label'); g.setAttribute('aria-hidden', 'true'); g.tabIndex = -1;
+  g.classList.replace('hap', 'hap-x'); g.style.pointerEvents = 'none';
+  const row = !tab && !dx ? null : barAnim(g, [{ transform: 'none', opacity: 1 }, { transform: dx ? 'translateX(' + (dx > 0 ? 70 : -70) + 'px)' : 'translateY(46px)', opacity: dx ? 0 : 1 }], 200, { easing: 'cubic-bezier(.5, 0, .9, .5)', fill: 'forwards' });
+  if (row && tab) { hapEl.before(g); setTimeout(() => g.remove(), 210); }
+  hapEl.remove();
+}
+/* A little shake of its picture and words every few seconds: it is live. Someone
+   else's turn stays still. */
+function hapWobble(wait) {
+  if (!hapEl || !hapEl.isConnected || document.hidden || hapEl.classList.contains('calm')) return;
+  const go = (el, r, y, d) => barAnim(el, [0, -r, r, -r * .7, r * .5, 0].map((a, i) => ({ transform: 'translateY(' + (i % 2 ? -y : 0) + 'px) rotate(' + a + 'deg)' })), 620, { delay: d, easing: 'ease-in-out' });
+  go(hapEl.children[0].firstElementChild, 16, 2, wait);
+  go(hapEl.children[1], 3, 1.5, wait + 70);
+}
+/* The circle of the one it came from. */
+function hapWho(o) {
+  if (!o || o.k === 'game' || o.away) return '';
+  const p = (circlePeople() || []).find(x => !x.me && (o.cid ? String(x.id) === String(o.cid) : x.name === o.who));
+  return p ? String(p.id) : '';
+}
+/* A tap opens, a swipe aside puts away. */
+function hapDrag(el, tap, away) {
+  let x = 0, y = 0, off = false;
+  el.addEventListener('pointerdown', e => { e.stopPropagation(); x = e.clientX; y = e.clientY; off = false; });
+  el.addEventListener('pointermove', e => {
+    if (off || !x) return;
+    const dx = e.clientX - x, dy = e.clientY - y;
+    if (Math.abs(dx) > 28 || Math.abs(dy) > 28) { off = true; x = 0; buzz(6); away(Math.abs(dx) > Math.abs(dy) ? dx : 0, dy); }
+  });
+  ['pointerup', 'pointercancel'].forEach(t => el.addEventListener(t, () => { x = 0; }));
+  el.addEventListener('click', () => { if (off) { off = false; return; } tap(); });
+}
+function hapDrop(o) {
+  if (!o) return;
+  if (o.k === 'join') hapNo = o.id; else if (o.k === 'game') hapSkip = o.key; else hapL = hapL.filter(x => x.key !== o.key);
+  hapPaint();
+}
+/* ---- the bubble ----
+   Everything that someone does reaches you in this one look (owner, 29 December: "how
+   notifications should look like, make them fleeting"): hapTell(who, what, more) for what
+   needs no way back, hapAdd() for what does. In the call it points at their avatar, on
+   other pages it sits at the top. more: {em, c: colour, go: a key's word, run: what the
+   key does (gets their circle's id), must: a plain notice when a bubble cannot show}. */
+function hapTell(who, what, more) {
+  const o = Object.assign({ k: 'tell', key: 'tell', who: who || 'Someone', s: what }, more);
+  if (hapBub && hapBub._o.who === o.who && hapBub._o.s === o.s) { clearTimeout(hapBubT); hapBubT = setTimeout(hapEnd, 3500); return; }
+  /* What was just said stays long enough to read. */
+  if (hapBub && hapBub._o.k !== 'tell' && Date.now() - hapBubAt < 2500) { hapNext = o; return; }
+  if (!hapSay(o) && o.must) toast((o.em ? o.em + ' ' : '') + o.who + ': ' + o.s, 3500, o.run && (() => o.run('')));
+}
+function hapEnd() {
+  const o = hapNext;
+  hapNext = null;
+  hapHush(1);
+  if (o) hapTell(o.who, o.s, o);
+}
+/* fold: its time is up, so it goes where it can be found again: into its tab, or back
+   to the avatar when it has none. dx: swiped off that way. */
+function hapHush(fold, dx) {
+  clearTimeout(hapBubT);
+  const b = hapBub;
+  hapBub = null;
+  if (!b) return;
+  b.style.pointerEvents = 'none';
+  const t = fold && b._o.k !== 'tell' && hapEl && hapEl.isConnected && hapEl._o && hapEl._o.k === b._o.k && hapEl.getBoundingClientRect();
+  let a;
+  if (t && t.width) {
+    const r = b.getBoundingClientRect(), x = t.left + t.width / 2 - r.left - r.width / 2, y = t.top + t.height / 2 - r.top - r.height / 2, s = Math.min(.3, t.width / r.width);
+    b.style.transformOrigin = '50% 50%';
+    a = barAnim(b, [{ transform: 'none', opacity: 1, easing: 'cubic-bezier(.45, 0, .7, .6)' }, { transform: 'translate(' + x * .45 + 'px, ' + y * .6 + 'px) scale(' + (s + .28) + ')', opacity: .95, offset: .6, easing: 'cubic-bezier(.3, .5, .6, 1)' }, { transform: 'translate(' + x + 'px, ' + y + 'px) scale(' + s * .7 + ')', opacity: 0 }], 340);
+    if (a) barAnim(hapEl.children[0].firstElementChild, [{ transform: 'none' }, { transform: 'scale(1.4)' }, { transform: 'none' }], 300, { delay: 290 });
+  } else a = barAnim(b, [{ transform: 'none', opacity: 1 }, { transform: dx ? 'translateX(' + (dx > 0 ? 160 : -160) + 'px)' : fold ? 'scale(.2)' : 'translateY(-10px) scale(.96)', opacity: 0 }], fold || dx ? 220 : 150, { easing: 'cubic-bezier(.5, 0, .8, .5)' });
+  if (a) a.onfinish = a.oncancel = () => b.remove(); else b.remove();
+}
+function hapSay(o) {
+  hapHush();
+  const onPhone = false;
+  const onTop = !onPhone && !hapInside();
+  if (document.hidden || (onTop && o.k !== 'tell') || sosAskT) return false;
+  /* On the table with cards to play, or a keyboard on a small phone: the tab is enough. */
+  if (!onPhone && hapSeen('game') && hapMine) return false;
+  const v = window.visualViewport, high = document.body.classList.contains('typing') && v ? v.height : innerHeight;
+  if (high < 420 || document.body.classList.contains('qr-on')) return false;
+  ui.toast.hidden = true;
+  const b = document.createElement('button'), face = hapWho(o);
+  b.type = 'button';
+  b.className = 'hap-b' + (onPhone ? ' on-ph' : onTop ? ' on-top' : '');
+  b.style.setProperty('--hk', o.c || HAP_C[o.k] || '#9be15d');
+  const pic = document.createElement('span'), txt = document.createElement('span'), nm = document.createElement('b'), say = document.createElement('span');
+  pic.className = 'hb-ic'; txt.className = 'hb-t'; say.className = 'hb-s'; say.dir = 'auto';
+  if (o.it && o.it.kind === 'photo' && o.it.url) { const i = document.createElement('img'); i.alt = ''; i.src = o.it.url; i.onerror = () => { pic.innerHTML = hapPic(o); }; pic.append(i); }
+  else if (o.k !== 'text' && (o.k !== 'tell' || o.em)) pic.innerHTML = hapPic(o);
+  nm.textContent = o.you ? o.who + ' to you' : o.who;
+  if (o.k === 'text') atInto(say, o.s); else say.textContent = o.s;
+  txt.append(nm, say);
+  if (o.sub) { const s = document.createElement('small'); s.textContent = o.sub; txt.append(s); }
+  if (pic.firstChild) b.append(pic);
+  b.append(txt);
+  if (o.go && (o.k !== 'tell' || !o.at || face)) { const g = document.createElement('span'); g.className = 'hb-go'; g.textContent = o.go; b.append(g); }
+  b._o = o; b._ph = onTop ? '' : onPhone;
+  hapDrag(b, () => hapGo(o, b), dx => hapHush(0, dx));
+  if (onPhone) {
+    const k = document.querySelector('#phone .ph-keys').getBoundingClientRect();
+    b.style.bottom = Math.round(innerHeight - k.top + 74) + 'px';
+  } else if (onTop) {
+    const c = callAside && $('callStrip');
+    if (c) b.style.top = Math.round(c.getBoundingClientRect().bottom + 6) + 'px';
+  } else {
+    const box = document.querySelector('#viewLive .people-box').getBoundingClientRect(), f = face && ui.groupRow.querySelector('.pp[data-id="' + CSS.escape(face) + '"]'), r = f && f.getBoundingClientRect();
+    b.style.top = Math.round(box.bottom + 5) + 'px';
+    b.style.left = Math.round(box.left + 4) + 'px';
+    b.style.width = Math.round(Math.min(box.width - 8, 460)) + 'px';
+    if (r && r.width && r.left + r.width / 2 - box.left < 440) b.style.setProperty('--px', Math.round(r.left + r.width / 2 - box.left - 4) + 'px'); else b.classList.add('flat');
+  }
+  document.body.append(b);
+  hapBub = b;
+  barAnim(b, [{ transform: b.classList.contains('flat') || onTop || onPhone ? 'translateY(-14px) scale(.9)' : 'scale(.15)', opacity: 0 }, { opacity: 1, offset: .4 }, { transform: 'none', opacity: 1 }], 340, { easing: 'cubic-bezier(.3, 1.4, .5, 1)' });
+  hapBubAt = Date.now();
+  hapBubT = setTimeout(hapEnd, Math.min(8500, (o.k === 'tell' && !o.go ? 2800 : 4000) + String(o.s || '').length * 45));
+  return true;
+}
+/* ---- going there ---- */
+/* What was tapped grows into the page it opens: a panel in its colour covers the old
+   page, `run` changes the page under it, and it clears. full: over the whole screen. */
+function hapGrow(el, o, full, run) {
+  const r = el && el.isConnected && el.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+  if (hapFlow) return;
+  if (!r || !r.width || !barMoves() || document.hidden) { run(); return; }
+  const bub = el === hapBub, bar = $('cdBar').getBoundingClientRect(), top = document.querySelector('#viewLive .people-box').getBoundingClientRect(), side = bar.top < top.bottom;
+  const d = full || side || !bar.width ? { left: 0, top: 0, right: W, bottom: H } : { left: 0, top: top.bottom, right: W, bottom: bar.top - 2 };
+  /* The tab shows down to Talk; the panel starts as just what is seen of it. */
+  const s = { left: r.left, top: r.top, right: r.right, bottom: el.classList.contains('tab') ? $('cdTalk').getBoundingClientRect().top : r.bottom };
+  const cut = (q, c) => 'inset(' + [q.top, W - q.right, H - q.bottom, q.left].map(v => Math.round(Math.max(0, v)) + 'px').join(' ') + ' round ' + c + ')';
+  const p = document.createElement('div'), tint = document.createElement('i'), ic = document.createElement('span');
+  p.className = 'hap-grow'; tint.className = 'hg-tint'; ic.className = 'hg-ic';
+  p.setAttribute('aria-hidden', 'true');
+  p.style.setProperty('--hk', el.style.getPropertyValue('--hk') || '#9be15d');
+  const shot = bub && el.querySelector('img');
+  if (shot) ic.append(shot.cloneNode()); else ic.innerHTML = hapPic(o);
+  p.append(tint, ic);
+  const from = (el.querySelector('.hp-ic > *, .hb-ic > *') || el).getBoundingClientRect(), cx = (d.left + d.right) / 2, cy = (d.top + d.bottom) / 2;
+  ic.style.left = cx + 'px'; ic.style.top = cy + 'px';
+  if (bub) {
+    clearTimeout(hapBubT);
+    hapBub = null;
+    p.append(el);
+    el.style.pointerEvents = 'none';
+    barAnim(el, [{ opacity: 1 }, { opacity: 0 }], 130, { fill: 'forwards' });
+  }
+  document.body.append(p);
+  hapFlow = p;
+  if (!bub) el.style.visibility = 'hidden';
+  const ease = 'cubic-bezier(.4, 0, .1, 1)', x = from.left + Math.min(from.width, 60) / 2 - cx, y = from.top + from.height / 2 - cy;
+  barAnim(p, [{ clipPath: cut(s, '16px') }, { clipPath: cut(d, '22px') }], 240, { easing: ease, fill: 'forwards' });
+  barAnim(tint, [{ opacity: bub ? .12 : 1 }, { opacity: .16 }], 240, { fill: 'forwards' });
+  barAnim(ic, [{ transform: 'translate(-50%, -50%) translate(' + x + 'px, ' + y + 'px) scale(.38)', opacity: bub && !el.querySelector('.hb-ic') ? 0 : 1 }, { transform: 'translate(-50%, -50%)', opacity: 1 }], 260, { easing: ease, fill: 'forwards' });
+  const clear = () => {
+    barAnim(p, [{ opacity: 1 }, { opacity: 0 }], 220, { fill: 'forwards', easing: 'ease-out' });
+    barAnim(ic, [{ transform: 'translate(-50%, -50%)' }, { transform: 'translate(-50%, -50%) scale(1.25)', opacity: 0 }], 120, { fill: 'forwards' });
+    p.style.pointerEvents = 'none';
+    hapFlow = null;
+    setTimeout(() => p.remove(), 230);
+  };
+  setTimeout(() => {
+    if (!bub) el.style.visibility = '';
+    try { if (channelUp || o.k === 'tell') run(); } finally {
+      /* The new page is laid out and painted before it is shown. */
+      let done = false; const go = () => { if (!done) { done = true; clear(); } };
+      requestAnimationFrame(() => requestAnimationFrame(go));
+      setTimeout(go, 150);
+    }
+  }, 250);
+}
+/* The one that brought you here, lit for a moment. */
+function hapLand() {
+  setTimeout(() => {
+    const e = [...document.querySelectorAll('#stage .st-msg, #stage .wt-msg')].filter(x => x.offsetWidth && !x.matches('.me')).pop();
+    if (e) barAnim(e, [{ boxShadow: 'inset 0 0 0 0 #9be15d00' }, { boxShadow: 'inset 0 0 0 2px #9be15d', offset: .2 }, { boxShadow: 'inset 0 0 0 2px #9be15d', offset: .6 }, { boxShadow: 'inset 0 0 0 2px #9be15d00' }], 1200, { easing: 'ease' });
+  }, 160);
+}
+function hapOpen(id, view) {
+  if (callAside) asideBack();
+  if (view) pulseShow('', view); else setCleanMode(id);
+}
+function hapGo(o, el) {
+  if (!o || hapFlow) return;
+  const id = o.k === 'tell' ? hapWho(o) : '';
+  el = el || hapFrom;
+  if (o.k === 'tell') {
+    const run = o.run && (!o.at || id) ? () => o.run(id) : null;
+    if (run) buzz(12);
+    if (run && o.page) { hapGrow(el, o, true, run); return; }
+    if (run) { hapFrom = el; try { run(); } finally { hapFrom = null; } }
+    hapHush(1);
+    return;
+  }
+  buzz(12);
+  /* Mid-game a text is answered over the table; a file may open another app, which
+     only the tap itself is allowed to do. */
+  if ((o.k === 'text' && game && hapSeen('game')) || (o.k === 'media' && (!o.it || o.it.kind === 'file'))) { hapHush(); hapThere(o); return; }
+  hapGrow(el, o, !hapInside() || o.k === 'media', () => { hapHush(); hapThere(o); });
+}
+function hapThere(o) {
+  if (o.k === 'game') hapOpen('games');
+  else if (o.k === 'join') { hapOpen('games'); if (o.id && tables) tables.sit(o.id); }
+  else if (o.k === 'music') hapOpen('music');
+  else if (o.k === 'morse') hapOpen('morse');
+  else if (o.k === 'media' && o.it) { hapL = hapL.filter(x => x.key !== o.key); openMedia(o.it); }
+  else if (o.k === 'text' && game && hapSeen('game')) qrOpen(o);
+  else { hapOpen('pulse', o.k === 'text' ? 'text' : 'stream'); hapLand(); }
+  hapPaint();
+}
+/* ---- a reply over the table ----
+   The table keeps its size: the box floats on the keyboard. */
+var qrBox = null, qrLow = 0;
+/* o: the text tapped; none for a new one (textTo), which starts with `at`. */
+function qrOpen(o, at) {
+  qrClose();
+  hapHush();
+  const all = o ? hapL.filter(x => x.k === 'text') : [];
+  if (o) hapL = hapL.filter(x => x.k !== 'text');
+  document.body.style.height = document.body.getBoundingClientRect().height + 'px';
+  document.body.classList.add('qr-on');
+  const f = document.createElement('form');
+  f.className = 'qr';
+  f.autocomplete = 'off';
+  f.innerHTML = '<div class="qr-in" role="log"></div><div class="qr-row"><button type="button" class="qr-x" aria-label="Close">&times;</button><input type="text" id="qrIn" maxlength="500" dir="auto" enterkeyhint="send" placeholder="Reply" aria-label="Reply to everyone"><button type="submit" class="st-send" aria-label="Send">&#10148;</button></div>';
+  document.body.append(f);
+  qrBox = f;
+  qrLow = innerHeight;
+  (all.length || !o ? all : [o]).slice(-3).forEach(qrSay);
+  const i = f.querySelector('input');
+  f.querySelector('.qr-x').onclick = qrClose;
+  f.onsubmit = e => { e.preventDefault(); if (chatSay(i.value)) { buzz(10); qrClose(); } };
+  i.onblur = () => setTimeout(() => { if (qrBox === f && document.activeElement !== i) qrClose(); }, 150);
+  if (at) i.value = at;
+  if (!o) i.placeholder = 'Write to everyone';
+  i.focus({ preventScroll: true });
+  i.setSelectionRange(i.value.length, i.value.length);
+  qrPlace();
+  barAnim(f, [{ transform: 'translateY(56px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260);
+}
+function qrSay(o) {
+  const l = qrBox.querySelector('.qr-in'), p = document.createElement('p'), b = document.createElement('b');
+  b.textContent = o.who; p.dir = 'auto';
+  p.append(b, ' ');
+  atInto(p, o.s);
+  l.append(p);
+  while (l.children.length > 3) l.firstChild.remove();
+  l.scrollTop = l.scrollHeight;
+}
+function qrPlace() {
+  if (!qrBox) return;
+  const v = window.visualViewport, h = v ? v.height : innerHeight, top = v ? v.offsetTop : 0;
+  /* The keyboard was put away without leaving the box (Back on Android). */
+  if (h < qrLow - 80) qrLow = h; else if (h > qrLow + 120) return qrClose();
+  qrBox.style.top = Math.round(top + h - qrBox.offsetHeight) + 'px';
+  if (scrollY > 0) scrollTo(0, 0);
+}
+function qrClose() {
+  if (!qrBox) return false;
+  const f = qrBox;
+  qrBox = null;
+  if (f.contains(document.activeElement)) document.activeElement.blur();
+  f.remove();
+  document.body.classList.remove('qr-on');
+  document.body.style.height = '';
+  setTimeout(() => { barSize(); barTight(); hapPaint(); }, 480);
+  return true;
+}
+if (window.visualViewport) ['resize', 'scroll'].forEach(n => window.visualViewport.addEventListener(n, qrPlace));
+document.addEventListener('girgir:channel', () => { hapL = []; hapSkip = hapNo = ''; hapNext = null; if (hapBub && hapBub._ph !== '') hapHush(); qrClose(); hapPaint(); });
 /* ----- circles: moods, talk mode, battery and network; a nudge on a ping ----- */
 const MOODS = ['', '\u{1F600}', '\u{1F60E}', '\u{1F634}', '\u{1F914}', '\u{1F973}', '\u{1F637}', '\u{1F3C3}', '\u{1F37D}️', '\u{1F4BC}', '\u{1F697}', '\u{1F3AE}', '❤️', '\u{1F515}'];
 const profiles = {};
@@ -12167,7 +12802,8 @@ function myProfile() {
     ph: phoneBusy && prefGet('girgir-show-call', '0') === '1' ? 1 : 0,
     mu: mode === 'open' && openMuted ? 1 : 0,
     nf: nameFontOf({ me: true }),
-    av: avMine()
+    av: avMine(),
+    it: thMine()
   };
 }
 /* ----- Names in their own font, always fitting (owner, 28 December) -----
@@ -12337,7 +12973,8 @@ function takeProfile(m, id) {
     ph: m.ph === 1 ? 1 : 0,
     mu: m.mu === 1 ? 1 : 0,
     nf: nameFontInfo(m.nf).id,
-    av: avClean(m.av)
+    av: avClean(m.av),
+    it: thOk(m.it)
   };
   avKeep(id, profiles[id].av);
   const who = (circlePeople() || []).find(p => p.id === id), kept = nameFontsKept();
@@ -12354,19 +12991,21 @@ function circleBadges(d, p) {
   if (typeof reactLive === 'function') reactLive(d, p.me ? 'me' : p.id);
   if (p.me) {
     d.classList.add('mine');
-    d.addEventListener('click', e => { if (!e.target.closest('.pp-x, .pp-rp') && Date.now() - Number(d.dataset.heldAt || 0) > 700) openProfile(true); });
+    d.addEventListener('click', e => { if (!e.target.closest('.pp-x, .pp-rp') && Date.now() - holdUpAt > 700) openProfile(true); });
     avBind(d, p);
   } else {
     /* Double-tap someone's circle: their card. */
     d.addEventListener('click', e => {
       if (e.target.closest('.pp-x, .pp-rp')) return;
-      if (Date.now() - Number(d.dataset.heldAt || 0) < 700) return;
+      if (Date.now() - holdUpAt < 700) return;
       const t = Date.now();
       if (t - (d.tapAt || 0) < 380) { d.tapAt = 0; personShow(p.id); } else d.tapAt = t;
     });
     avBind(d, p);
   }
   if (!prof) return;
+  const it = thSeen(prof.it, avOf(p).k === 'face');
+  if (it) { thPut(d.querySelector('.pp-face'), it, d.style.getPropertyValue('--c')); d.setAttribute('aria-label', d.getAttribute('aria-label') + ', ' + THINGS[it][1].toLowerCase()); }
   const mk = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; return s; };
   if (prof.mood) d.append(mk('pp-mood', prof.mood));
   /* The voice and the instrument they picked, under the circle's left
@@ -12457,6 +13096,7 @@ function openProfile(on) {
     const at = Number(prefGet(STATUS_AT_KEY, '0')) || 0, left = STATUS_MS - (Date.now() - at);
     $('statusLeft').textContent = statusLive() ? 'Clears by itself in ' + (left > 3600000 ? Math.ceil(left / 3600000) + ' h' : Math.max(1, Math.ceil(left / 60000)) + ' min') + '.' : 'Clears by itself after 3 hours.';
   }
+  thKeyPaint();
   if ($('togFriendable')) {
     $('togFriendable').hidden = typeof friendTag !== 'function';
     $('togFriendable').setAttribute('aria-pressed', String(prefGet(FRIENDABLE_KEY, '1') === '1'));
@@ -12524,11 +13164,14 @@ function personShow(id) {
   const avp = (circlePeople() || []).find(p => p.id === id) || { id, name: d.dataset.name };
   avInto(face, avOf(avp), avp.name || '', nameFontOf(avp));
   face.style.setProperty('--c', d.style.getPropertyValue('--c') || '#4fb6a3');
+  const it = thSeen(prof.it, avOf(avp).k === 'face');
+  thPut(face, it, face.style.getPropertyValue('--c'));
   if (prof.mood) face.append(mk('i', 'pc-mood', prof.mood));
   const talking = d.classList.contains('talking'), away = d.classList.contains('away');
   top.append(face, mk('span', 'pc-state ' + (talking ? 'talk' : away ? 'away' : ''), talking ? '\u{1F399}\uFE0F Talking now' : away ? '\u{1F4A4} Away' : '\u25CF Linked'));
   body.append(top);
-  if (prof.status || !prof.bio) body.append(mk('p', 'pc-status' + (prof.status ? '' : ' empty'), prof.status ? '\u201C' + prof.status + '\u201D' : 'No status yet.'));
+  if (it) body.append(mk('p', 'pc-status', THINGS[it][1]));
+  if (prof.status || !(prof.bio || it)) body.append(mk('p', 'pc-status' + (prof.status ? '' : ' empty'), prof.status ? '\u201C' + prof.status + '\u201D' : 'No status yet.'));
   if (prof.bio) body.append(mk('p', 'pc-bio', prof.bio));
   const rows = [];
   if (prof.voice && prof.voice !== 'off') rows.push([voiceInfo(prof.voice).face, 'Voice: ' + voiceInfo(prof.voice).name]);
@@ -12729,6 +13372,7 @@ function avSet(o) {
   namePaint();
   renderGroup();
   sendProfile();
+  thSync();
 }
 function avPicker() {
   const box = $('avPanel'), me = avMine(), name = myName || 'You', nf = nameFontOf({ me: true });
@@ -12816,6 +13460,132 @@ setInterval(() => {
   s.parentNode.classList.toggle('talking', on);
   s.parentNode.style.setProperty('--lv', on ? (0.1 + Math.random() * 0.4).toFixed(2) : '0');
 }, 130);
+/* ----- A thing beside you (owner, 29 December) -----
+   Coffee, music, a yo-yo... a status you see: beside your avatar in the call and at the
+   game tables, gone after 3 hours like the written one. It travels in the profile (it)
+   and on the seat of a game. One drawing each, where a face is a circle of 33 round 0,0
+   and `c` is its colour, for the hands. Smokers puff for 8 seconds, then rest for 12
+   (th-on, th-off, th-rest). */
+const thSmoke = (x,y,r=6)=>[0,1,2].map(i=>`<circle class="o s" style="--x:${[7,-3,11][i]}px;--d:${-.95*i}s" cx="${x}" cy="${y}" r="${r}" fill="#dfe8ec"/>`).join('');
+const thHand = (x,y,c)=>`<circle cx="${x}" cy="${y}" r="7.5" fill="${c}" stroke="#0a0e11" stroke-width="2"/>`;
+const thSteam = (x, y, i) => `<path class="o" d="M${x} ${y}q-5-5 0-10t0-10" fill="none" stroke="#dfe8ec" stroke-width="3" stroke-linecap="round" style="animation:th-steam 2.6s infinite ease-out;--d:${i ? -1.3 : 0}s"/>`;
+var thIds = 0;
+const thPhone = (id,inner)=>`<clipPath id="${id}"><rect x="42" y="-15" width="29" height="50" rx="4"/></clipPath><rect x="38.500" y="-19" width="36" height="58" rx="7.500" fill="#e9eff1"/><rect x="42" y="-15" width="29" height="50" rx="4" fill="#0a0e11"/><g clip-path="url(#${id})">${inner}</g>`;
+const thPost = (y,c,e)=>`<g transform="translate(44.500 ${y})"><rect width="24" height="19" rx="3" fill="#22313a"/><circle cx="5" cy="5" r="2.500" fill="${c}"/><rect x="9.500" y="3.500" width="11" height="2.600" rx="1.300" fill="#7d9097"/><rect x="2.500" y="10" width="19" height="6.500" rx="2" fill="${c}"/></g>`;
+const THINGS = {
+  cigar: ['Cigar', 'Having a cigar', c => `<g style="transform-origin:11px 16px;animation:th-rest 20s infinite ease-in-out"><path d="M11 16 L54 7" stroke="#0a0e11" stroke-width="14" stroke-linecap="round"/><path d="M11 16 L54 7" stroke="#8a5128" stroke-width="10.500" stroke-linecap="round"/><path d="M14 13 L52 5" stroke="#b0713c" stroke-width="2.500" stroke-linecap="round"/><path d="M25 13.100 L31 11.800" stroke="#ffc94d" stroke-width="10.500"/><path d="M26.500 12.800 L29.500 12.100" stroke="#d6453d" stroke-width="5"/><path d="M53 7.200 L58 6.200" stroke="#ff7a2e" stroke-width="10.500"/><path style="animation:th-glow 1.500s infinite" d="M53 7.200 L58 6.200" stroke="#ffd34d" stroke-width="7"/><path d="M58 6.200 L63 5.100" stroke="#b9c3c6" stroke-width="10" stroke-linecap="round"/><g style="animation:th-off 20s infinite">${thHand(36,19,c)}</g></g><g style="animation:th-on 20s infinite">${thSmoke(65,-4)}</g>`],
+  shisha: ['Shisha', 'On a shisha', c => `<g style="animation:th-on 20s infinite"><path d="M60 14 C44 48 26 44 14 17" fill="none" stroke="#0a0e11" stroke-width="8"/><path d="M60 14 C44 48 26 44 14 17" fill="none" stroke="#d6453d" stroke-width="5"/><path d="M60 14 C44 48 26 44 14 17" fill="none" stroke="#ffc94d" stroke-width="5" stroke-dasharray="3 6"/></g><g style="animation:th-off 20s infinite"><path d="M60 14 C48 10 38 20 44 29 C49 37 38 42 34 33" fill="none" stroke="#0a0e11" stroke-width="8"/><path d="M60 14 C48 10 38 20 44 29 C49 37 38 42 34 33" fill="none" stroke="#d6453d" stroke-width="5"/><path d="M60 14 C48 10 38 20 44 29 C49 37 38 42 34 33" fill="none" stroke="#ffc94d" stroke-width="5" stroke-dasharray="3 6"/></g><rect x="60" y="-26" width="6" height="42" rx="2" fill="#ffc94d"/><circle cx="63" cy="-8" r="5.500" fill="#e9a92f"/><circle cx="63" cy="4" r="4.500" fill="#e9a92f"/><path d="M53 -34 h20 l-5 10 h-10z" fill="#b5532f"/><rect x="50" y="-37" width="26" height="4" rx="2" fill="#dfe8ec"/><rect x="54" y="-42" width="8" height="6" rx="1.500" fill="#ff6a2b"/><rect x="64" y="-42" width="8" height="6" rx="1.500" fill="#ff6a2b"/><g style="animation:th-glow 1.800s infinite"><rect x="55.500" y="-41" width="5" height="3" fill="#ffd34d"/><rect x="65.500" y="-41" width="5" height="3" fill="#ffd34d"/></g><path d="M57 14 h12 c0 7 12 9 12 20 c0 7 -5 9 -9 9 h-18 c-4 0 -9 -2 -9 -9 c0 -11 12 -13 12 -20z" fill="#2f7fd6" stroke="#0a0e11" stroke-width="2"/><path d="M46.500 31 h33 c1.500 8 -4 10 -8 10 h-17 c-4 0 -9.500 -2 -8 -10z" fill="#7fd0ff"/>${[[55,0],[63,.5],[70,1]].map(b=>`<circle cx="${b[0]}" cy="39" r="2.200" fill="#fff" style="--h:-9px;animation:th-bub 1.300s infinite;--d:${-b[1]}s"/>`).join('')}<g style="animation:th-on 20s infinite">${thSmoke(8,10,7)}</g>`],
+  cocktail: ['Cocktail', 'Having a cocktail', c => `<g class="o" style="transform-origin:40% 90%;animation:th-tip 4s infinite ease-in-out"><path d="M66 -30 L56 14" stroke="#ff5fa2" stroke-width="4" stroke-linecap="round"/><path d="M38 -13 L78 -13 L58 13z" fill="#cfeaf2" opacity=".35"/><path d="M42 -8 L74 -8 L58 13z" fill="#ff8a3d"/><path d="M48.500 1 L67.500 1 L58 13z" fill="#ff4f6d"/><path d="M38 -13 L78 -13 L58 13z M58 13 V35 M47 36 H69" fill="none" stroke="#eaf6fa" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="76" cy="-14" r="9" fill="#ffd34d" stroke="#f0a92a" stroke-width="2"/><path d="M76 -21 V-7 M69 -14 H83 M71 -19 L81 -9 M81 -19 L71 -9" stroke="#fff4c4" stroke-width="1.500"/><path d="M47 -9 L41 -30" stroke="#c98d52" stroke-width="2"/><path d="M27 -25 C31 -38 47 -42 55 -33z" fill="#b68cff"/><path d="M36.500 -27.700 C37 -36 42 -38 43 -37.700 C47 -37 47 -33 46 -30.500z" fill="#ffd9f0"/></g>${thHand(50,24,c)}`],
+  beer: ['Beer', 'Having a beer', c => `<g class="o" style="transform-origin:30% 90%;animation:th-tip 4.400s infinite ease-in-out"><path d="M71 -4 h6 c9 0 9 24 0 24 h-6" fill="none" stroke="#eaf6fa" stroke-width="5"/><rect x="43" y="-14" width="30" height="48" rx="6" fill="#ffb52e" stroke="#eaf6fa" stroke-width="3"/><path d="M51 0 V26 M58 0 V26 M65 0 V26" stroke="#ffd98a" stroke-width="2.500" stroke-linecap="round"/>${[[50,0],[58,.7],[66,1.300]].map(b=>`<circle cx="${b[0]}" cy="27" r="1.900" fill="#fff" style="--h:-32px;animation:th-bub 2s infinite;--d:${-b[1]}s"/>`).join('')}<path d="M40 -10 c-5 -8 3 -14 8 -11 c3 -7 13 -7 15 -1 c7 -4 15 3 11 10 c-1 4 -5 3 -6 3 v7 c0 4 -6 4 -6 0 v-6 h-16 c-3 0 -5 0 -6 -2z" fill="#fffdf6"/></g>${thHand(43,18,c)}`],
+  scroll: ['Doom scroll', 'Doom scrolling', c=>{const id='thi'+thIds++; return `<g transform="rotate(9 56 10)">${thPhone(id,`<g style="animation:th-feed 5s infinite cubic-bezier(.3,.9,.4,1)">${['#ff5fa2','#ffb35a','#6aa8ff','#4fd08a','#ff5fa2','#ffb35a','#6aa8ff'].map((k,i)=>thPost(-13+i*22,k)).join('')}</g>`)}<circle cx="71" cy="24" r="6.500" fill="${c}" stroke="#0a0e11" stroke-width="2" style="animation:th-thumb 5s infinite"/></g>${thHand(41,29,c)}`; }],
+  vape: ['Vape', 'Vaping', c => `<g style="transform-origin:11px 16px;animation:th-rest 20s infinite ease-in-out"><rect x="12" y="11" width="11" height="6" rx="2" fill="#0a0e11"/><rect x="20" y="7" width="33" height="14" rx="5" fill="#b68cff" stroke="#0a0e11" stroke-width="2"/><rect x="24" y="10" width="17" height="3" rx="1.500" fill="#e6d8ff"/><circle cx="47" cy="14" r="3" fill="#3dddc4" style="animation:th-suck 3.600s infinite"/>${thHand(36,24,c)}</g><g style="animation:th-on 20s infinite">${[[36,-12,12,0],[50,-16,15,.12],[64,-8,12,.22],[52,-2,12,.3]].map(k=>`<circle class="o" cx="${k[0]}" cy="${k[1]}" r="${k[2]}" fill="#e8f1f5" style="animation:th-cloud 3.600s infinite ease-out;--d:${-k[3]}s"/>`).join('')}</g>`],
+  girgir: ['GirGir phone', 'On GirGir', c=>{const id='thi'+thIds++; return `${[0,.8].map(d=>`<circle class="o" cx="56.500" cy="17" r="23" fill="none" stroke="#3dddc4" stroke-width="2.500" style="animation:th-wave 1.600s infinite ease-out;--d:${-d}s"/>`).join('')}<g transform="rotate(-6 56 10)">${thPhone(id,`<rect x="42" y="-15" width="29" height="50" fill="#0f1d20"/><rect x="45" y="-11" width="23" height="11" rx="4" fill="#17443f"/><circle cx="52" cy="-5.500" r="3" fill="#ff7a6b"/><circle cx="61" cy="-5.500" r="3" fill="#ffd34d"/><circle cx="56.500" cy="17" r="10.500" fill="#3dddc4"/><path d="M53.700 11.500 a2.800 2.800 0 0 1 5.600 0 v5 a2.800 2.800 0 0 1 -5.600 0z M51.500 16.500 a5 5 0 0 0 10 0 M56.500 21.500 v3" fill="none" stroke="#0a0e11" stroke-width="1.700" stroke-linecap="round"/>`)}</g>${thHand(42,30,c)}`; }],
+  yoyo: ['Yo-yo', 'Playing with a yo-yo', c => `<g><rect x="54.500" y="-17" width="2" height="44" fill="#eaf6fa" class="o" style="transform-origin:50% 0;animation:th-str 1.500s infinite ease-in-out"/><g style="animation:th-yo 1.500s infinite ease-in-out"><g class="o" style="animation:th-spin .5s infinite linear"><circle cx="55.500" cy="-9" r="13" fill="#ff4f6d" stroke="#0a0e11" stroke-width="2"/><path d="M55.500 -22 a13 13 0 0 1 0 26z" fill="#ffd34d"/><circle cx="55.500" cy="-9" r="5" fill="#fffdf6"/><circle cx="55.500" cy="-9" r="2" fill="#0a0e11"/></g></g></g><g style="animation:th-hand 1.500s infinite ease-in-out">${thHand(55.500,-24,c)}</g>`],
+  spinner: ['Spinner', 'Fidgeting', c => `${thHand(58,27,c)}<rect x="55" y="8" width="6" height="16" rx="3" fill="${c}"/><g class="o" style="animation:th-spin .9s infinite linear"><circle cx="58" cy="2" r="24" fill="#6aa8ff" opacity=".13"/>${[0,120,240].map((a,i)=>`<g transform="rotate(${a} 58 2)"><path d="M52 2 L51 -13 H65 L64 2z" fill="#2f7fd6"/><circle cx="58" cy="-14" r="9.500" fill="#2f7fd6"/><circle cx="58" cy="-14" r="5" fill="${['#ffd34d','#ff5fa2','#3dddc4'][i]}"/></g>`).join('')}<circle cx="58" cy="2" r="8" fill="#eaf6fa"/><circle cx="58" cy="2" r="3.500" fill="#8da0a8"/></g>`],
+  coffee: ['Coffee', 'Having a coffee', c => `<g class="o" style="transform-origin:20% 90%;animation:th-tip 6s infinite ease-in-out">${thSteam(51, -14)}${thSteam(62, -14, 1)}<path d="M71 3h5c9 0 9 19-1 19h-5" fill="none" stroke="#fffdf6" stroke-width="5"/><path d="M41-5h33v26q0 13-13 13h-7q-13 0-13-13z" fill="#fffdf6" stroke="#0a0e11" stroke-width="2"/><ellipse cx="57.5" cy="-5" rx="16.5" ry="5.5" fill="#fffdf6"/><ellipse cx="57.500" cy="-4.500" rx="13.500" ry="3.800" fill="#6b3f22"/><path d="M57.500 23l-6-6.500q-2.500-4 1.500-5.500 3-.5 4.500 2.500 1.500-3 4.500-2.500 4 1.500 1.500 5.500z" fill="#ff7a6b"/></g>${thHand(42, 21, c)}`],
+  tea: ['Turkish tea', 'Having a tea', c => `${thSteam(53, -20)}${thSteam(63, -20, 1)}<ellipse cx="58" cy="33" rx="24" ry="6.500" fill="#fffdf6" stroke="#0a0e11" stroke-width="2"/><ellipse cx="58" cy="32" rx="18" ry="4" fill="#e0483c"/><path d="M45.500-13h25c1 12-6 15-5 22 7 6 5 22-2 23h-11c-7-1-9-17-2-23 1-7-6-10-5-22z" fill="#dff3f7" fill-opacity=".45"/><path d="M46.300-6h23.400c-1 8-6 10-5 16 6 6 4 19-2 20h-9.400c-6-1-8-14-2-20 1-6-4-8-5-16z" fill="#c5381b"/><path d="M51 14q-3 6 0 12" fill="none" stroke="#ff9a6b" stroke-width="2.500" stroke-linecap="round"/><path d="M45.500-13h25c1 12-6 15-5 22 7 6 5 22-2 23h-11c-7-1-9-17-2-23 1-7-6-10-5-22z" fill="none" stroke="#f3fbfd" stroke-width="2.200" stroke-linejoin="round"/><path d="M45.700-9h24.600" stroke="#ffc94d" stroke-width="2"/><rect x="72" y="25" width="7" height="6" rx="1.200" fill="#fff" stroke="#c9d3d6"/>${thHand(38, 27, c)}`],
+  music: ['Music', 'Listening to music', () => `<g style="transform-origin:0 20px;animation:th-nod 1.1s infinite ease-in-out alternate"><path d="M-33-4a33 34 0 0 1 66 0" fill="none" stroke="#0a0e11" stroke-width="10"/><path d="M-33-4a33 34 0 0 1 66 0" fill="none" stroke="#b68cff" stroke-width="6"/><g fill="#8a5cf0" stroke="#0a0e11" stroke-width="2"><rect x="-41" y="-11" width="14" height="25" rx="7"/><rect x="27" y="-11" width="14" height="25" rx="7"/></g></g>${[['#ffd34d', 0, 48], ['#3dddc4', .9, 56], ['#ff5fa2', 1.8, 45]].map(n => `<g class="o" style="animation:th-note 2.7s infinite ease-out;--d:${-n[1]}s"><path d="M${n[2]} 2v-15l11-3v15" fill="none" stroke="${n[0]}" stroke-width="3.200" stroke-linejoin="round"/><circle cx="${n[2] - 3}" cy="3" r="4.200" fill="${n[0]}"/><circle cx="${n[2] + 8}" cy="0" r="4.200" fill="${n[0]}"/></g>`).join('')}`]
+};
+const TH_ORDER = ['coffee', 'tea', 'music', 'girgir', 'scroll', 'yoyo', 'spinner'], TH_GROWN = ['shisha', 'cocktail', 'beer', 'cigar', 'vape'];
+/* These sit on a mouth or a head, so they need a Face avatar. */
+const TH_HEAD = ['music', 'shisha', 'cigar', 'vape'];
+var thLast = '';
+function thOk(v) { return typeof v === 'string' && Object.prototype.hasOwnProperty.call(THINGS, v) ? v : ''; }
+/* Smoke and drink come after the age window. `girgir-18`: { ok: 1 }, or { no: when }.
+   The age itself is never kept or sent. */
+function thAge() { const a = avStore('girgir-18'); return a.ok === 1 ? 1 : Date.now() - a.no < 864e5 && Date.now() >= a.no ? -1 : 0; }
+/* What this phone shows of someone's: a phone whose owner said under 18 leaves those out. */
+function thSeen(v, face) { v = thOk(v); return !v || (!face && TH_HEAD.includes(v)) || (TH_GROWN.includes(v) && thAge() < 0) ? '' : v; }
+function thMine() {
+  const o = avStore('girgir-thing'), v = thOk(o.v);
+  return v && Date.now() - o.at < STATUS_MS && !(TH_GROWN.includes(v) && thAge() < 1) ? thSeen(v, avMine().k === 'face') : '';
+}
+/* `wide`: a face with it beside, for the picker; else tucked against the real face. */
+function thDraw(v, c, wide) {
+  const n = musEl('span', 'th'), how = v === 'music' ? '' : v === 'cigar' || v === 'vape' ? 'translate(2.2 3) scale(.8)' : 'translate(-10 4) scale(.8)';
+  n.setAttribute('aria-hidden', 'true');
+  /* A redraw goes on where the last one was. */
+  n.style.setProperty('--t', -(performance.now() / 1000).toFixed(2) + 's');
+  n.innerHTML = '<svg viewBox="' + (wide ? '-38 -50 128 100' : '-64 -50 128 100') + '">' + (wide ? '<circle r="33" fill="' + c + '"/><g fill="#10131a"><circle cx="-12" cy="-5" r="3.8"/><circle cx="9" cy="-5" r="3.8"/></g><path d="M-14 9Q-2 21 10 9" fill="none" stroke="#10131a" stroke-width="3.6" stroke-linecap="round"/><g>' : '<g transform="' + how + '">') + THINGS[v][2](c) + '</g></svg>';
+  return n;
+}
+function thPut(face, v, c) { if (v) { face.append(thDraw(v, c)); face.classList.add('has-th'); } }
+function thColor() { const c = avMine().c; return c >= 0 ? AV_COLORS[c] : RING_COLORS[0]; }
+/* Everyone hears of a change once: picked, run out, or the avatar changed. */
+function thSync(all) {
+  const v = thMine();
+  thKeyPaint();
+  if (v === thLast && !all) return;
+  thLast = v;
+  renderGroup();
+  sendProfile();
+  if (tables) tables.thing(v, all);
+}
+function thSet(v) { prefSet('girgir-thing', JSON.stringify({ v, at: Date.now() })); thSync(); }
+/* `o` for a computer player: title, color, face, now(), set(v). Nothing: my own. */
+function thPick(o) {
+  o = Object.assign({ title: 'Right now', color: thColor(), now: thMine, set: thSet, face: avMine().k === 'face' }, o);
+  holdPickClose();
+  const w = musEl('div', 'th-box'), g = musEl('div', 'th-grid'), head = musEl('div', 'th-head'), done = musEl('button', 'ae-done', 'Done');
+  const btn = (cls, fn) => { const b = musEl('button', cls); b.type = 'button'; b.onclick = fn; return b; };
+  const paint = () => {
+    const cur = thOk(o.now()), age = thAge(), all = TH_ORDER.concat(age > 0 ? TH_GROWN : []), fits = v => o.face || !TH_HEAD.includes(v), miss = all.filter(v => !fits(v));
+    g.textContent = '';
+    [''].concat(all.filter(fits)).forEach(v => {
+      const b = btn('', () => { buzz(10); o.set(v); paint(); });
+      b.append(v ? thDraw(v, o.color, true) : musEl('i', '', '\u2715'), musEl('span', '', v ? THINGS[v][0] : 'Nothing'));
+      b.setAttribute('aria-pressed', String(v === cur));
+      g.append(b);
+    });
+    if (!age) { const b = btn('grown', ask); b.append(musEl('i', '', '18+'), musEl('span', '', 'More')); b.setAttribute('aria-label', 'More, for 18 and over'); g.append(b); }
+    w.replaceChildren(head, g);
+    const say = (miss.length ? miss.map(v => THINGS[v][0]).join(', ').replace(/, ([^,]+)$/, ' and $1') + (miss.length > 1 ? ' need' : ' needs') + ' a Face avatar. ' : '') + (age < 0 ? 'The rest are for 18 and over.' : '');
+    if (say) w.append(musEl('p', '', say));
+  };
+  const ask = () => {
+    buzz(8);
+    const f = musEl('form', 'th-age'), inp = musEl('input', 'status-in'), no = musEl('p', 'no'), row = musEl('div', 'th-row'), lab = musEl('label', '', 'How old are you?'), back = btn('th-back', paint), yes = musEl('button', 'ae-done', 'Continue');
+    back.textContent = 'Back';
+    inp.id = 'thAge'; lab.htmlFor = 'thAge'; inp.inputMode = 'numeric'; inp.maxLength = 3; inp.autocomplete = 'off'; inp.enterKeyHint = 'done';
+    no.id = 'thAgeNo'; no.setAttribute('aria-live', 'polite'); inp.setAttribute('aria-describedby', 'thAgeNo');
+    inp.oninput = () => { no.textContent = ''; };
+    f.onsubmit = e => {
+      e.preventDefault();
+      /* Arabic and Persian digits count too. */
+      const s = inp.value.trim().replace(/[\u0660-\u0669\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) & 15)), n = /^\d{1,3}$/.test(s) ? +s : 0;
+      if (n < 1 || n > 120) { no.textContent = 'Type your age in numbers'; inp.focus(); return; }
+      inp.blur();
+      prefSet('girgir-18', JSON.stringify(n >= 18 ? { ok: 1 } : { no: Date.now() }));
+      buzz(10);
+      paint();
+      thSync(true);
+    };
+    row.append(back, yes);
+    f.append(lab, inp, no, row);
+    w.replaceChildren(f);
+    inp.focus();
+  };
+  done.type = 'button';
+  done.onclick = holdPickClose;
+  head.append(musEl('b', '', o.title), done);
+  w.setAttribute('role', 'dialog');
+  w.setAttribute('aria-label', o.title + ': pick a thing');
+  paint();
+  document.body.append(w);
+  holdPanel = w;
+}
+/* The key in Your circle, by the written status. */
+function thKeyPaint() {
+  const b = $('btnThing'), v = thMine();
+  if (!b) return;
+  const left = STATUS_MS - (Date.now() - avStore('girgir-thing').at);
+  b.textContent = '';
+  const t = musEl('span', 'th-say', v ? THINGS[v][1] : 'Add a coffee, music, a yo-yo\u2026');
+  if (v) { b.append(thDraw(v, thColor(), true)); t.append(musEl('small', '', left > 36e5 ? Math.ceil(left / 36e5) + ' h left' : Math.max(1, Math.ceil(left / 6e4)) + ' min left')); } else b.append(musEl('i', '', '+'));
+  b.append(t);
+}
+if ($('btnThing')) $('btnThing').onclick = () => { buzz(8); thPick(); };
+setInterval(() => thSync(), 30000);
 /* ----- songs: Ping music kept on this phone, by name ----- */
 const SONGS_KEY = 'girgir-songs';
 function songsLoad() { try { const l = JSON.parse(localStorage.getItem(SONGS_KEY) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
@@ -13095,7 +13865,7 @@ function songBegin(song, o) {
   ui.ping.classList.toggle('songmode', o.mode === 'play' && mine.size > 0);
   stg.pinnedAt = Date.now();
   stageShow('music');
-  if (o.by && o.by !== 'You') toast('\u{1F3B6} ' + o.by + ' started ' + song.name, 2600);
+  if (o.by && o.by !== 'You') hapTell(o.by, 'started ' + song.name, { em: '\u{1F3B6}', c: HAP_C.music });
   songRun.raf = requestAnimationFrame(songFrame);
 }
 function songTick(last) {
@@ -14436,6 +15206,7 @@ function musMsg(m, cid) {
   if (m.t === 'fx') {
     if (!FUN_SOUNDS.some(f => f.id === m.id)) return;
     funPlay(m.id);
+    if (!m.q && tables && tables.heardRx) tables.heardRx(String(m.p || ''), '', m.id);
     if (cid) { noteGlow(cid, 'fx'); if (!m.q) bandGrow(cid, false, FUN_SOUNDS.find(f => f.id === m.id).face, NOTE_COLORS.fx); eqMark(circleName(cid)); }
   } else if (m.t === 'padhit') {
     const h = String(m.h || '');
@@ -14468,7 +15239,7 @@ function musMsg(m, cid) {
     const e = musSnd.get(h), pad = musPads.find(p => p && p.h === h), seen = cid + '|' + h;
     if (e && e.own && pad && !musKeptSeen.has(seen)) {
       musKeptSeen.add(seen);
-      toast((String(m.by || '').trim().slice(0, 24) || 'A friend') + ' kept your ' + pad.name + ' \u2764\uFE0F');
+      hapTell(String(m.by || '').trim().slice(0, 24) || 'A friend', 'kept your ' + pad.name, { em: '\u2764\uFE0F', c: HAP_C.music });
     }
   } else if (m.t === 'react' || m.t === 'reactto') {
     /* Someone's reaction (owner: global between modes): it pops on THEIR
@@ -14476,7 +15247,7 @@ function musMsg(m, cid) {
     const r = Math.max(0, Math.min(REACTS.length - 1, (m.x || m.r) | 0));
     if (m.t === 'react') { bandGrow(cid, false, REACTS[r][0], REACTS[r][2], REACTS[r][1]); eqMark(circleName(cid)); }
     else avThrow(cid, 'me', r, FUN_SOUNDS.find(f => f.id === m.f));
-    if (tables && tables.heardRx) tables.heardRx(String(m.p || ''));
+    if (tables && tables.heardRx) tables.heardRx(String(m.p || ''), m.f ? '' : REACTS[r][0], m.f);
   } else if (m.t === 'loop') loopIn(m);
 }
 function musCallEnd() {
@@ -15187,7 +15958,8 @@ async function mineKeepGift(h, slot) {
 }
 function funHit(id, el, q) {
   funPlay(id);
-  if (anyLinkOpen() && gdMay('fx')) sendAll(q ? { t: 'fx', id, q: 1 } : { t: 'fx', id });
+  if (anyLinkOpen() && gdMay('fx')) sendAll(q ? { t: 'fx', id, q: 1 } : { t: 'fx', id, p: gameId });
+  if (!q && tables && tables.heardRx) tables.heardRx(gameId, '', id);
   loopRecEv({ k: 'f', id });
   noteGlow('', 'fx', true);
   if (!q) bandGrow('', true, FUN_SOUNDS.find(f => f.id === id).face, NOTE_COLORS.fx);
@@ -15662,11 +16434,11 @@ function reactSend(to, r, f) {
   const now = Date.now();
   if (now - reactAt < 220 || !gdMay('react')) return false;
   reactAt = now;
-  const o = { t: to === '*' ? 'react' : 'reactto', r: r > 14 ? 0 : r, by: String(myName || '').slice(0, 24) };
+  const o = { t: to === '*' ? 'react' : 'reactto', r: r > 14 ? 0 : r, by: String(myName || '').slice(0, 24), p: gameId };
   if (r > 14) o.x = r;
   if (to === '*') {
     if (anyLinkOpen()) sendAll(o);
-    if (tables && tables.heardRx) tables.heardRx(gameId);
+    if (tables && tables.heardRx) tables.heardRx(gameId, REACTS[r][0]);
     bandGrow('', true, REACTS[r][0], REACTS[r][2], REACTS[r][1]);
     eqMark('');
   } else {
@@ -16109,7 +16881,7 @@ async function giftSound(h) {
   musKeep(h, v.b64, v.r || MUS_RATE, false);
   return true;
 }
-function giftTell(o) { buzz(12); toast('\u{1F381} ' + (o.by || 'A friend') + ' sent you ' + o.nm + '. It is in Music, Mine', 3500); }
+function giftTell(o) { buzz(12); hapTell(o.by || 'A friend', 'sent you ' + o.nm + '. It is in Music, Mine', { em: '\u{1F381}', c: HAP_C.music, must: 1 }); }
 function giftIn(m, cid) {
   const h = String(m.h || '');
   if (!/^[0-9a-f]{16}$/.test(h)) return;
@@ -16244,7 +17016,8 @@ function padSharePaint() {
 /* ----- Hold an avatar (owner, 29 December: "leave interaction on top, on avatar by
    holding on avatar ... make the emoji travel between them ... land on target") -----
    Hold your own: your quick six go to everyone, and Edit picks which six. Hold someone
-   else's: the same six at them alone (reactto, never relayed), with Ping and their card.
+   else's: the same six at them alone (reactto, never relayed), with Text (it starts with
+   their @name), Ping and their card.
    What is thrown at one person flies from one avatar to the other on both phones, the
    two lean towards each other, and it lands with its sound. */
 const AV_QUICK_KEY = 'girgir-quick', AV_QUICK0 = ['\u{1F44F}', '\u{1F618}', '\u{1F917}', '\u2764\uFE0F', '\u{1F602}', '\u{1F44B}'];
@@ -16270,20 +17043,23 @@ function avSend(to, k) {
 /* While a finger is on an avatar the row is not redrawn (avHeld, gdDrawLater): it would
    drop the finger. */
 function avBind(d, p) {
+  /* The mouse events after a held finger must not take the focus from the text box. */
+  d.addEventListener('mousedown', e => e.preventDefault());
   holdPick(d, {
     label: p.me ? 'Send to everyone' : 'Send to ' + (p.name || 'them'),
     title: p.me ? 'TO EVERYONE' : 'TO ' + String(p.name || 'THEM').toUpperCase().slice(0, 14),
-    plain: true,
+    plain: true, cls: 'on-av',
     skip: '.pp-x, .pp-rp',
     busy: on => { avHeld = on; if (!on) renderGroup(); },
     items: () => avQuick().map(k => { const t = avThing(k); return { id: k, face: t.face, name: t.name }; })
       .concat(p.me ? [{ id: 'edit', face: '\u270F\uFE0F', name: 'Edit' }, { id: 'card', face: '\u{1F642}', name: 'You' }]
-        : [{ id: 'ping', face: '\u{1F514}', name: 'Ping' }, { id: 'card', face: '\u{1F464}', name: 'Card' }]),
+        : [{ id: 'text', face: '\u{1F4AC}', name: 'Text' }, { id: 'ping', face: '\u{1F514}', name: 'Ping' }, { id: 'card', face: '\u{1F464}', name: 'Card' }]),
     current: () => '',
     tap: () => {},
     pick: id => {
       if (id === 'edit') avEdit();
       else if (id === 'card') { if (p.me) openProfile(true); else personShow(p.id); }
+      else if (id === 'text') textTo(p);
       else if (id === 'ping') pingOne(p.id);
       else avSend(p.me ? '*' : p.id, id);
     }
@@ -16857,6 +17633,9 @@ document.addEventListener('girgir:channel', ev => {
   document.body.classList.add('hold-teach');
   setTimeout(() => document.body.classList.remove('hold-teach'), 5000);
 });
+/* When a finger last let go after a strip was open: a circle is drawn anew at that
+   moment, so the new one cannot know it was held. */
+var holdUpAt = 0;
 function holdPick(btn, opts) {
   if (!btn) return;
   if (!opts.plain) holdMark(btn);
@@ -16866,7 +17645,7 @@ function holdPick(btn, opts) {
     holdPickClose();
     opened = true;
     const p = document.createElement('div');
-    p.className = 'hold-pick';
+    p.className = 'hold-pick' + (opts.cls ? ' ' + opts.cls : '');
     p.setAttribute('role', 'listbox');
     p.setAttribute('aria-label', opts.label);
     if (opts.title) p.dataset.title = opts.title;
@@ -16926,6 +17705,7 @@ function holdPick(btn, opts) {
     btn.classList.remove('hold-charging');
     if (!down) return;
     down = false;
+    if (opened || holdPanel) holdUpAt = Date.now();
     if (opts.busy) opts.busy(false);
     clearTimeout(timer);
     /* A press that opened the strip must not also count as a tap (the click
@@ -16992,21 +17772,119 @@ function soundHit(s, q, here) {
   if (!q) bandGrow('', true, s.face, NOTE_COLORS[kind]);
   eqMark('');
 }
+/* Favourites (owner, 29 December: "a quick release and favorited ones quick picks"): a hold
+   opens only this row, next to the thumb. A place changes only when a favourite is added or
+   taken away, never by use, so the thumb can learn it. 'e:' emoji, 's:' sound, 'b:' both. */
+const RX_FAVS = ['e:\u{1F602}', 'e:\u2764\uFE0F', 'e:\u{1F44D}', 'b:\u{1F618}|kiss', 'b:\u{1F389}|tada', 'e:\u{1F44F}'];
+var rxFull = false, rxFavMine = null;
+function rxFavList() {
+  if (!rxFavMine) { try { rxFavMine = JSON.parse(prefGet('girgir-react-favs', '[]')); } catch (e) {} if (!Array.isArray(rxFavMine)) rxFavMine = []; }
+  return rxFavMine;
+}
+function rxFavTile(id) {
+  const v = String(id).slice(2), k = String(id)[0], l = soundList(), [e, x] = k === 'b' ? v.split('|') : [v, v];
+  const i = REACTS.findIndex(q => q[0] === e), snd = l.find(q => q.id === x);
+  const t = k === 'e' && i >= 0 ? rxTile(REACTS[i][0], '', REACTS[i][3], () => rxSee(i), ' big')
+    : k === 's' && snd ? rxTile(snd.face, '', snd.name, () => rxHear(snd), ' big snd')
+    : k === 'b' && i >= 0 && snd ? rxTile(REACTS[i][0], '', REACTS[i][3] + ' + ' + snd.name, () => rxBoth(i, snd), ' big', snd) : null;
+  return t && rxFavHold(t, id);
+}
+/* Hold a tile: it joins the favourites, or leaves them. */
+function rxFavHold(t, id) {
+  let hT = 0, x = 0, y = 0, took = 0;
+  const off = () => clearTimeout(hT);
+  t.classList.toggle('fav', rxFavList().includes(id));
+  t.addEventListener('contextmenu', e => e.preventDefault());
+  t.addEventListener('pointerdown', e => { x = e.clientX; y = e.clientY; off(); hT = setTimeout(() => { took = Date.now(); rxFavFlip(id, t); }, 480); });
+  t.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) off(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => t.addEventListener(n, off));
+  t.addEventListener('click', e => { if (took && Date.now() - took < 1500) { took = 0; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  return t;
+}
+function rxFavFlip(id, t) {
+  const l = rxFavList(), had = l.includes(id);
+  rxFavMine = had ? l.filter(q => q !== id) : l.concat(id).slice(-5);
+  prefSet('girgir-react-favs', JSON.stringify(rxFavMine));
+  buzz(had ? 8 : [10, 40, 14]);
+  /* The tiles stay as they are under the finger; only the stars change. */
+  $('rxBox').querySelectorAll('.rx-t').forEach(q => { if (q._fav) q.classList.toggle('fav', rxFavMine.includes(q._fav)); });
+  t.classList.toggle('fav', !had);
+  barAnim(t, [{ transform: 'none' }, { transform: 'scale(1.16)' }, { transform: 'none' }], 300);
+}
+/* From the row to everything: the same bubble grows up. */
+function rxMore() {
+  const w = $('rxBox');
+  if (rxFull) return;
+  const h = w.offsetHeight, foc = w.contains(document.activeElement);
+  rxFull = true; rxMix = false;
+  buzz(8);
+  rxPaint(true);
+  barAnim(w, [{ clipPath: 'inset(' + Math.max(0, w.offsetHeight - h) + 'px -40px -1px round 28px)' }, { clipPath: 'inset(0px -40px -1px round 28px)' }], 240);
+  if (foc) { const t = w.querySelector('.rx-t'); if (t) t.focus(); }
+}
 function rxOn() { const w = $('rxBox'); return !!w && !w.hidden; }
 var rxFrom = null;
+/* Where the tab and its window are: on the edge of the screen across from Hold to talk,
+   just over the bar. A phone on its side has the bar in a column of its own: there the
+   tab hangs from the edge next to it, below the bar. */
+function rxPlace() {
+  const b = $('btnReact'), w = $('rxBox'), bar = $('cdBar'), q = bar && bar.getBoundingClientRect();
+  if (!b || !w || !q.width) return;
+  const W = innerWidth, H = innerHeight, v = $('viewLive').getBoundingClientRect(), side = q.top < 300 && W > H, right = side ? q.left > W - q.right : document.body.classList.contains('lefty');
+  const gap = Math.max(0, right ? v.right - q.right : q.left - v.left);
+  b.style.setProperty('--gap', gap + 'px');
+  b.classList.toggle('right', right);
+  b.classList.toggle('side', side);
+  const top = document.querySelector('#viewLive .people-box').getBoundingClientRect();
+  const s = w.style;
+  if (side) {
+    const room = right ? q.left : W - q.right;
+    s.left = right ? 'auto' : q.right + 12 + 'px'; s.right = right ? W - q.left + 12 + 'px' : 'auto';
+    s.width = Math.min(440, room - 24) + 'px'; s.bottom = '8px'; s.maxHeight = H - 16 + 'px';
+  } else {
+    s.left = right ? 'auto' : v.left + 10 + 'px'; s.right = right ? W - v.right + 10 + 'px' : 'auto';
+    s.width = Math.min(440, v.width - 20) + 'px'; s.bottom = H - q.top + 4 + 'px'; s.maxHeight = q.top - top.bottom - 8 + 'px';
+  }
+  w.classList.toggle('right', right);
+  w.classList.toggle('side', side);
+}
 function rxOpen(on, key) {
   const w = $('rxBox'), b = on ? key || $('btnReact') : rxFrom;
   if (!w || on === rxOn()) return;
-  w.hidden = !on;
-  rxFrom = on ? b : null;
-  if (b) b.setAttribute('aria-expanded', String(on));
-  w.classList.toggle('low', on && b === $('cdShare'));
   holdSayOff();
-  if (!on) { w.querySelector('.rx-body').innerHTML = ''; return; }
+  rxFrom = on ? b : null;
+  if (b) { b.setAttribute('aria-expanded', String(on)); b.classList.remove('shut'); }
+  document.body.classList.toggle('rx-on', on);
+  /* The part of it that lies where the pressed tab is: it opens from there and closes to
+     there, and the tab does the rest. A clip, not a scale: the corners stay round. */
+  const part = wide => {
+    const x = Math.max(0, w.offsetWidth + 10 - wide) + 'px', y = Math.max(0, w.offsetHeight - 76) + 'px';
+    return 'inset(' + (w.classList.contains('right') ? [y, '-40px', '-1px', x] : [y, x, '-1px', '-40px']).join(' ') + ' round 16px)';
+  }, whole = 'inset(' + (w.classList.contains('right') ? '0px -40px -1px 0px' : '0px 0px -1px -40px') + ' round 28px)';
+  if (!on) {
+    const to = part(58), side = w.classList.contains('side'), old = barMoves() && w.offsetWidth ? w.cloneNode(true) : null;
+    if (old) {
+      old.removeAttribute('id'); old.setAttribute('aria-hidden', 'true'); old.style.pointerEvents = 'none';
+      w.after(old);
+      old.querySelector('.rx-body').scrollTop = w.querySelector('.rx-body').scrollTop;
+      /* Back into the tab, the way it came. */
+      const an = barAnim(old, [{ clipPath: whole, opacity: 1 }, { clipPath: to, opacity: side ? 0 : 1 }], 190, { easing: 'cubic-bezier(.5, 0, .8, .6)', fill: 'forwards' });
+      [...old.querySelectorAll('.rx-body, .rx-tabs')].forEach(q => barAnim(q, [{ opacity: 1 }, { opacity: 0 }], 130, { fill: 'forwards' }));
+      if (b && !side) b.classList.add('shut');
+      an.onfinish = an.oncancel = () => { old.remove(); if (b) b.classList.remove('shut'); };
+    }
+    w.hidden = true;
+    w.querySelector('.rx-body').innerHTML = '';
+    return;
+  }
+  rxPlace();
+  rxFull = false;
+  w.hidden = false;
   buzz(10);
   if (document.activeElement === $('pulseIn')) $('pulseIn').blur();
   rxPaint(true);
-  barAnim(w, [{ transform: 'translateY(16px) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], 220);
+  barAnim(w, [{ clipPath: part(b ? b.offsetWidth : 58) }, { clipPath: whole }], 260, { easing: 'cubic-bezier(.2, .8, .25, 1)' });
+  [...w.querySelectorAll('.rx-t')].slice(0, 24).forEach((t, i) => barAnim(t, [{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }], 160, { delay: 30 + i * 12, fill: 'backwards' }));
 }
 function rxTile(face, name, label, fn, cls, snd) {
   const b = wtMk('button', 'rx-t' + (cls || ''));
@@ -17036,15 +17914,27 @@ function rxPaint(fresh) {
   w.dataset.tab = rxTab;
   w.querySelectorAll('.rx-tabs button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === rxTab)));
   box.innerHTML = '';
+  w.classList.toggle('quick', !rxFull);
+  if (!rxFull) {
+    const n = innerWidth < 360 ? 4 : 5, row = wtMk('div', 'rx-quick'), l = rxFavList();
+    row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Favourites');
+    row.append(...l.slice().reverse().concat(RX_FAVS.filter(id => !l.includes(id))).map(rxFavTile).filter(Boolean).slice(0, n));
+    const more = rxTile('<svg viewBox="0 0 24 24"><path d="M6 14.5l6-6 6 6"/></svg>', '', 'All of them', rxMore, ' more');
+    more._keep = true;
+    row.append(more);
+    box.append(row);
+    return;
+  }
+  const fav = (t, id) => { t._fav = id; return rxFavHold(t, id); };
   const grid = (label, tiles) => { const g = wtMk('div', 'rx-grid'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', label); g.append(...tiles); return g; };
-  if (rxTab === 'see') box.append(grid('Emoji', reactItems(true).map(r => rxTile(r.face, '', r.name, () => rxSee(Number(r.id)), ' big'))));
+  if (rxTab === 'see') box.append(grid('Emoji', reactItems(true).map(r => fav(rxTile(r.face, '', r.name, () => rxSee(Number(r.id)), ' big'), 'e:' + r.face))));
   else if (rxTab === 'hear') {
-    const l = soundList(), of = k => l.filter(s => s.k === k).map(s => rxTile(s.face, s.name, '', () => rxHear(s)));
+    const l = soundList(), of = k => l.filter(s => s.k === k).map(s => fav(rxTile(s.face, s.name, '', () => rxHear(s)), 's:' + s.id));
     /* One block with no headings, so a held finger reaches all of it: your own, the fun ones, the instruments. */
     box.append(grid('Sounds', of('mine').concat(of('fun'), of('inst'), mineGifts().slice(0, 4).map(g => rxTile('\u{1F381}', g.nm, 'Keep ' + g.nm + (g.by ? ' from ' + g.by : ''), () => rxNew(g.h), ' new')), rxTile('\u{1F399}\uFE0F', 'record', 'Record a sound', () => rxNew(), ' new'))));
   } else if (!rxMix) {
     const mine = rxPairs();
-    box.append(grid('Emoji with a sound', mine.map(([r, x]) => rxTile(REACTS[r][0], '', REACTS[r][3] + ' + ' + x.name, () => rxBoth(r, x), ' big', x)).concat(rxTile('\u{1F39B}\uFE0F', 'mix', 'Make your own pair', () => { rxMix = true; rxPaint(true); }, ' new'))));
+    box.append(grid('Emoji with a sound', mine.map(([r, x]) => fav(rxTile(REACTS[r][0], '', REACTS[r][3] + ' + ' + x.name, () => rxBoth(r, x), ' big', x), 'b:' + REACTS[r][0] + '|' + x.id)).concat(rxTile('\u{1F39B}\uFE0F', 'mix', 'Make your own pair', () => { rxMix = true; rxPaint(true); }, ' new'))));
   } else {
     const s = soundNow(), r = REACTS[reactNow()];
     const strip = (label, tiles) => { const g = wtMk('div', 'rx-strip'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', label); g.append(...tiles); return g; };
@@ -17089,7 +17979,7 @@ function rxBoth(r, s) { if (!rxSee(r)) return; funKey = s.id; prefSet('girgir-fu
    tile; letting go sends it. Let go before choosing and the window stays for taps. */
 const RX_TAP_MS = 240, RX_HOLD_MS = 190;
 function rxBind(btn, on) {
-  let id = null, x0 = 0, y0 = 0, holdT = 0, held = false, moved = false, hot = null, n = 0, tapT = 0, scrollT = 0, edge = 0;
+  let id = null, x0 = 0, y0 = 0, holdT = 0, held = false, moved = false, hot = null, n = 0, tapT = 0, scrollT = 0, edge = 0, grew = null;
   const face = k => {
     const s = soundNow(), sf = s.face[0] === '<' ? '\u{1F3B5}' : s.face;
     let f = btn.querySelector('.rx-now');
@@ -17099,7 +17989,7 @@ function rxBind(btn, on) {
     f.setAttribute('aria-hidden', 'true');
     btn.append(f);
     btn.classList.add('say');
-    barAnim(f, [{ transform: 'scale(.4)' }, { transform: 'scale(1.25)' }, { transform: 'none' }], 200);
+    barAnim(f, [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.15)' }, { opacity: 1, transform: 'none' }], 180, { delay: k === 1 ? 70 : 0, fill: 'backwards' });
   };
   const send = () => {
     const k = n;
@@ -17118,12 +18008,22 @@ function rxBind(btn, on) {
     holdSay(btn, t.querySelector('i').innerHTML + (t.querySelector('em') ? t.querySelector('em').innerHTML : ''), t._say || '', '', $('rxBox'));
   };
   const roll = () => { const b = $('rxBox').querySelector('.rx-body'); if (edge && held) b.scrollTop += edge; else { clearInterval(scrollT); scrollT = 0; } };
-  const over = (x, y) => {
-    const e = document.elementFromPoint(x, y), w = $('rxBox');
+  const over = (x, y, last) => {
+    const w = $('rxBox');
+    /* Up past the row, or onto its arrow: everything. The kinds then lie under the finger,
+       so they wait until it has gone somewhere. */
+    if (!rxFull && !last) {
+      const q = w.getBoundingClientRect();
+      if (y < q.top - 12 && x > q.left && x < q.right && !w.getAnimations().length) { rxMore(); grew = [x, y]; }
+    }
+    if (grew && Math.hypot(x - grew[0], y - grew[1]) > 26) grew = null;
+    const e = document.elementFromPoint(x, y);
     if (!e || !w.contains(e)) { aim(null); edge = 0; return; }
     const tab = e.closest('.rx-tabs button'), b = w.querySelector('.rx-body'), r = b.getBoundingClientRect();
-    if (tab) { aim(null); edge = 0; if (tab.dataset.v !== rxTab) rxTabSet(tab.dataset.v); return; }
-    aim(e.closest('.rx-t, .rx-go'));
+    if (tab) { aim(null); edge = 0; if (!grew && !last && tab.dataset.v !== rxTab) rxTabSet(tab.dataset.v); return; }
+    const t = e.closest('.rx-t, .rx-go');
+    if (t && t.classList.contains('more') && !last) { aim(null); rxMore(); grew = [x, y]; return; }
+    aim(t);
     edge = b.scrollHeight - b.clientHeight < 4 ? 0 : y < r.top + 30 ? -5 : y > r.bottom - 22 && b.scrollTop > 0 ? 5 : 0;
     if (edge && !scrollT) scrollT = setInterval(roll, 16);
   };
@@ -17142,9 +18042,9 @@ function rxBind(btn, on) {
     e.preventDefault();
     if (rxOn()) { rxOpen(false); return; }
     try { btn.setPointerCapture(e.pointerId); } catch (err) {}
-    id = e.pointerId; x0 = e.clientX; y0 = e.clientY; held = moved = false;
+    id = e.pointerId; x0 = e.clientX; y0 = e.clientY; held = moved = false; grew = null;
+    btn.classList.add('down');
     clearTimeout(tapT);
-    if (n < 3) face(n + 1);
     holdT = setTimeout(open, RX_HOLD_MS);
   });
   btn.addEventListener('pointermove', e => {
@@ -17155,10 +18055,13 @@ function rxBind(btn, on) {
   const end = (e, ok) => {
     if (e.pointerId !== id) return;
     id = null; edge = 0;
+    btn.classList.remove('down');
     clearTimeout(holdT);
-    if (!held) { if (ok) { buzz(6); n++; if (n >= 3) send(); else tapT = setTimeout(send, RX_TAP_MS); } else { n = 0; face(0); } return; }
+    if (!held) { if (ok) { buzz(6); n++; face(n); if (n >= 3) send(); else tapT = setTimeout(send, RX_TAP_MS); } else { n = 0; face(0); } return; }
     held = false;
     btn.dataset.up = Date.now();
+    /* Let go while it was still growing: where the finger is once it is there. */
+    if (ok && moved && !hot) { $('rxBox').getAnimations({ subtree: true }).forEach(a => a.finish()); over(e.clientX, e.clientY, true); edge = 0; }
     const t = hot;
     aim(null);
     if (!ok) { rxOpen(false); return; }
@@ -17172,32 +18075,24 @@ function rxBind(btn, on) {
   /* A keyboard or a screen reader: the window. */
   btn.addEventListener('click', e => { if (!on() || e.detail !== 0) return; if (rxOn()) { rxOpen(false); return; } rxMix = false; rxOpen(true, btn); const t = $('rxBox').querySelector('.rx-t'); if (t) t.focus(); });
 }
-function rxTabSet(v) { rxTab = v; rxMix = false; prefSet('girgir-react-tab', v); buzz(8); rxPaint(true); }
-/* In Games the Share key reacts (owner, 29 December: "maybe share button turns to
-   reaction button when game mode is on"). */
-function shareReacts() { return cleanMode === 'games' && channelUp; }
-function sharePaint() {
-  const b = $('cdShare'), on = shareReacts();
-  if (!b || b.classList.contains('reacts') === on) return;
-  if (!b._share) b._share = b.innerHTML;
-  if (!on) rxOpen(false);
-  const turn = () => { b.classList.toggle('reacts', on); b.innerHTML = on ? barSvg('react') : b._share; b.setAttribute('aria-label', on ? 'React. Hold for more' : 'Share'); };
-  const a = barAnim(b, [{ transform: 'none' }, { transform: 'perspective(200px) rotateY(90deg)' }], 110, { easing: 'ease-in' });
-  if (!a) { turn(); return; }
-  a.onfinish = () => { turn(); barAnim(b, [{ transform: 'perspective(200px) rotateY(-90deg)' }, { transform: 'none' }], 190); };
-}
+function rxTabSet(v) { rxFull = true; rxTab = v; rxMix = false; prefSet('girgir-react-tab', v); buzz(8); rxPaint(true); }
 (function rxInit() {
   const b = $('btnReact'), w = $('rxBox');
   if (!b || !w) return;
-  b.innerHTML = barSvg('react') + '<span>React</span>';
+  b.innerHTML = barSvg('react');
+  b.setAttribute('aria-label', 'React. Tap to send the last one again, hold for your favourites');
   rxBind(b, () => true);
-  if ($('cdShare')) rxBind($('cdShare'), shareReacts);
+  /* The bar takes a swipe up for itself; a finger that started here is React's. */
+  ['pointerdown', 'pointermove'].forEach(n => b.addEventListener(n, e => e.stopPropagation()));
+  const o = window.ResizeObserver && new ResizeObserver(rxPlace);
+  if (o) { o.observe($('cdBar')); o.observe($('viewLive')); }
+  addEventListener('resize', () => { if (rxOn() && document.activeElement !== $('pulseIn')) rxOpen(false); rxPlace(); });
   w.querySelectorAll('.rx-tabs button').forEach(t => { t.onclick = () => rxTabSet(t.dataset.v); });
   /* A tap on the screen behind it closes it and does nothing else (it would play a
      card); the message box, the bar and the avatars keep working. */
   let ate = 0;
   document.addEventListener('pointerdown', e => {
-    if (!rxOn() || !e.target.closest || !e.target.closest('#stage') || e.target.closest('#rxBox, #btnReact')) return;
+    if (!rxOn() || !e.target.closest || !e.target.closest('#stage, #callKeyer') || e.target.closest('#rxBox, #btnReact')) return;
     rxOpen(false);
     if (e.target.closest('.pl-foot')) return;
     ate = Date.now();
@@ -17358,7 +18253,7 @@ ui.togHalf.onclick = () => {
    aborting setup and leaving a dead screen. */
 ['vNet', 'btnRelink', 'sheet', 'btnSettings', 'btnSheetClose', 'micLvl', 'micVal',
   'togAwake', 'togBg', 'installBar', 'installText', 'btnInstall', 'btnInstallHide',
-  'nameIn', 'labelYou', 'labelThem', 'routeRow', 'btnEarpiece', 'btnSpeaker',
+  'nameIn', 'labelYou', 'labelThem',
   'resumeBar', 'resumeText', 'btnResume', 'btnResumeHide',
   'voice', 'voiceFace', 'voiceName', 'updateBar', 'updateText', 'btnUpdate',
   'verNow', 'verLatest', 'verFoot', 'dropBar', 'dropText', 'btnDropPair',
@@ -17925,7 +18820,7 @@ function sosIn(m, who, cid) {
     const was = sosMine.re.get(who), k = m.k === 'coming' ? 'coming' : 'seen';
     if (was === k || was === 'coming' || (!was && sosMine.re.size > 30)) return;
     sosMine.re.set(who, k);
-    if (k === 'coming') { buzz([0, 40, 60, 40]); if (!$('sosAsk') || $('sosAsk').hidden) toast('\u{1F3C3} ' + who + ' is coming', 3500); }
+    if (k === 'coming') { buzz([0, 40, 60, 40]); if (!$('sosAsk') || $('sosAsk').hidden) hapTell(who, 'is coming', { em: '\u{1F3C3}', c: '#ff6b62', must: 1 }); }
     sosAskPaint();
     return;
   }
@@ -17936,7 +18831,7 @@ function sosIn(m, who, cid) {
     if (!old || old.id !== id) return;
     sosOthers.delete(key);
     if (sosShown === key) sosHide('sosCard');
-    toast('\u{1F44D} ' + who + ' is OK now', 4000);
+    hapTell(who, 'is OK now', { em: '\u{1F44D}', c: '#4fd6c0', must: 1 });
     sosBar();
     return;
   }
@@ -18122,6 +19017,27 @@ setTimeout(agreeAsk, 0);
    check asks for it). Kinds: new, rework, fix, patch. `tour` only for big ones, 2 to 4
    slides: [drawing, title, one or two short sentences]. */
 var NEWS = [
+  { n: 124, c: 71, d: '2026-12-29', name: 'Right now', items: [
+    ['rework', 'Back goes one step at a time and never ends a call without asking'],
+    ['new', 'Go to the main page and keep talking: a green strip takes you back to the call'],
+    ['new', 'A tab on Hold to talk shows the symbol of the latest text, photo, tune, Morse or game. Tap it to go there. You can answer a text without leaving the table'],
+    ['new', 'React is the thin yellow strip on the edge of the screen, on every page of a call. Tap it to send the last one again. Hold it, slide to a favourite and let go'],
+    ['new', 'Hold any reaction to make it a favourite'],
+    ['new', 'Hold an avatar and pick Text: it starts with their @name, and it stands out on their phone'],
+    ['rework', 'Notices are short bubbles under the avatar of whoever did it, with one key when there is something to do: Ping back, Reply, Call back'],
+    ['better', 'Computer players use our reactions and Fun sounds, and answer yours'],
+    ['better', 'The bottom bar shrinks to half its height while you type'],
+    ['new', 'Show what you are doing: coffee, Turkish tea, music, a yo-yo. In Your circle, Status'],
+    ['new', 'It shows in calls and at the game table, and clears by itself after 3 hours'],
+    ['new', 'Carioca: hold a card and its set comes to your finger. Drag cards from the pack too'],
+    ['new', 'Carioca: switches for more groups after laying down, and for swapping jokers'],
+    ['new', 'Ludo, Jakaroo and Carioca: a turn timer. Pick the seconds before you start. When time runs out, the game plays for you'],
+    ['fix', 'iPhone: the Speaker key switches between loudspeaker and ear on iOS 26 or later. It no longer turns the sound off'],
+    ['rework', 'Carioca: players sit around the table'],
+    ['fix', 'Join a friend\u{2019}s game in the same call, also in place of a computer'],
+    ['fix', 'Hanging up stops the ringing on the other phone'],
+    ['fix', 'Updates show up sooner, and no longer twice in a row']
+  ] },
   { n: 123, c: 70, d: '2026-12-29', name: 'Jakaroo', items: [
     ['new', 'Jakaroo: cards and marbles, two against two. Computers fill the empty seats'],
     ['new', 'Tap a player before the start to switch teams'],
@@ -18167,7 +19083,7 @@ var NEWS = [
     ['fix', 'What\u{2019}s my word: typing works again']
   ], tour: [
     ['avatar', 'Make your avatar', 'A face, a radio, an emoji or your photo. In a call, tap your own circle.'],
-    ['react', 'React in one tap', 'Tap React in Pulse and send an emoji, a sound or both.'],
+    ['react', 'React in one tap', 'Tap the yellow strip on the edge of the screen. Hold it for your favourites.'],
     ['sound', 'Share your sounds', 'Record up to 3 seconds in Music, then share it. It can wait for your next call.'],
     ['sos', 'A safer SOS', 'Hold Ping for 15 seconds. Red closes in from the edges. Let go to stop.']
   ] },
