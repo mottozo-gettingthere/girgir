@@ -254,6 +254,8 @@ function modeEnter(id) {
   const el = id === 'morse' ? ui.callKeyer : document.querySelector('#stage .st-pane:not([hidden])');
   const key = $('cdNav');
   if (!el || !key) return;
+  /* Under the panel that grew from a tab or a bubble (hapGrow). */
+  if (hapFlow) { barAnim(el, [{ transform: 'translateY(18px)' }, { transform: 'none' }], 460); return; }
   if (barReel()) { barAnim(el, [{ transform: 'translateY(22px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260); return; }
   const a = el.getBoundingClientRect(), k = key.getBoundingClientRect();
   const p = (k.left + k.width / 2 - a.left).toFixed(0) + 'px ' + (k.top + k.height / 2 - a.top).toFixed(0) + 'px';

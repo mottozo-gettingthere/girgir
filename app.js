@@ -2989,6 +2989,8 @@ function modeEnter(id) {
   const el = id === 'morse' ? ui.callKeyer : document.querySelector('#stage .st-pane:not([hidden])');
   const key = $('cdNav');
   if (!el || !key) return;
+  /* Under the panel that grew from a tab or a bubble (hapGrow). */
+  if (hapFlow) { barAnim(el, [{ transform: 'translateY(18px)' }, { transform: 'none' }], 460); return; }
   if (barReel()) { barAnim(el, [{ transform: 'translateY(22px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260); return; }
   const a = el.getBoundingClientRect(), k = key.getBoundingClientRect();
   const p = (k.left + k.width / 2 - a.left).toFixed(0) + 'px ' + (k.top + k.height / 2 - a.top).toFixed(0) + 'px';
@@ -12397,7 +12399,7 @@ const HAP_IC = {
 const HAP_C = { game: '#ff5fa2', join: '#ff5fa2', music: '#b68cff', morse: '#f2a93b' };
 /* Playing and Morse are over this long after the last note or word: no tab to nowhere. */
 const HAP_OVER = { music: 15000, morse: 30000 };
-var hapL = [], hapEl = null, hapT = 0, hapMine = false, hapBub = null, hapBubT = 0, hapSkip = '', hapNo = '', hapJoin = '', hapBubAt = 0, hapNext = null, hapLiveT = 0;
+var hapL = [], hapEl = null, hapT = 0, hapMine = false, hapBub = null, hapBubT = 0, hapSkip = '', hapNo = '', hapJoin = '', hapBubAt = 0, hapNext = null, hapLiveT = 0, hapFlow = null, hapFrom = null;
 /* {ic, t, me} of the game I am in, or null. */
 function gameTurn() {
   if (!game || !channelUp) return null;
@@ -12449,7 +12451,7 @@ function hapPic(o) { return o.em ? '<i>' + o.em + '</i>' : '<svg viewBox="4 4 28
 /* Where the tab is now: [parent, before this, kind]. */
 function hapAt() {
   if (callAside) { const s = $('callStrip'); return s && [s, s.lastChild, 'sm']; }
-  return ui.views.live.hidden ? null : [$('cdTalk').parentNode, null, 'tab'];
+  return ui.views.live.hidden ? null : [$('cdTalk').parentNode, $('cdTalk'), 'tab'];
 }
 function hapPaint() { if (!hapT) hapT = setTimeout(hapPaintNow, 0); }
 function hapPaintNow() {
@@ -12469,14 +12471,14 @@ function hapPaintNow() {
   if (hapBub && (hapSeen(hapBub._o.k) || (hapBub._ph !== '' && (hapBub._ph ? hapInside() || callAside : !hapInside())) ||
     (hapBub._o.k === 'join' && !(j && j.id === hapBub._o.id)) || (hapBub._o.k === 'game' && !mine))) hapHush();
   document.querySelectorAll('.pp.hap-on').forEach(e => { if (!o || e.dataset.id !== hapWho(o)) e.classList.remove('hap-on'); });
-  if (!at) { clearInterval(hapLiveT); hapLiveT = 0; if (hapEl) hapEl.remove(); return; }
+  if (!at) { clearInterval(hapLiveT); hapLiveT = 0; hapLeave(0); return; }
   const c = HAP_C[o.k] || '#9be15d', face = hapWho(o), p = face && ui.groupRow.querySelector('.pp[data-id="' + CSS.escape(face) + '"]');
   if (p) { p.classList.add('hap-on'); p.style.setProperty('--hk', c); }
   if (!hapEl) {
     hapEl = document.createElement('button');
     hapEl.type = 'button';
     hapEl.innerHTML = '<span class="hp-ic"></span><span class="hp-t"></span><em></em>';
-    hapDrag(hapEl, () => hapGo(hapEl._o), () => hapDrop(hapEl._o));
+    hapDrag(hapEl, () => hapGo(hapEl._o, hapEl), dx => { const o = hapEl._o; hapLeave(dx); hapDrop(o); });
   }
   const quiet = o.k === 'game' && !o.me, cls = 'hap ' + at[2] + (quiet ? ' calm' : '') + (o.k === 'game' && o.me ? ' me' : '');
   const words = o.t, n = l.length > 1 ? '+' + (l.length - 1) : '', sig = [o.key, o.ic, o.em, words].join('|');
@@ -12494,10 +12496,22 @@ function hapPaintNow() {
   hapEl.setAttribute('aria-label', (o.k === 'game' || o.k === 'join' ? o.t : o.who + ' ' + (o.say || o.s || '')) + (n ? ', ' + (l.length - 1) + ' more' : '') + '. Opens it');
   if (hapEl.parentNode !== at[0]) {
     at[0].insertBefore(hapEl, at[1]);
-    if (at[2] === 'tab') barAnim(hapEl, [{ transform: 'translateY(100%)' }, { transform: 'none' }], 300, { easing: 'cubic-bezier(.3, 1.4, .5, 1)', pseudoElement: '::before' });
+    barAnim(hapEl, at[2] === 'tab' ? [{ transform: 'translateY(46px)' }, { transform: 'none' }] : [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 320, { easing: 'cubic-bezier(.3, 1.4, .5, 1)' });
     hapWobble(120);
   }
   if (!hapLiveT) hapLiveT = setInterval(() => { hapPaint(); hapWobble(30); }, 4500);
+}
+/* The tab goes: back down behind Talk, or off the way it was swiped (dx). What leaves
+   is a copy, so a new one can come up at once. */
+function hapLeave(dx) {
+  if (!hapEl || !hapEl.isConnected) return;
+  if (hapFlow) { hapEl.remove(); return; }
+  const g = hapEl.cloneNode(true), tab = hapEl.classList.contains('tab');
+  g.removeAttribute('aria-label'); g.setAttribute('aria-hidden', 'true'); g.tabIndex = -1;
+  g.classList.replace('hap', 'hap-x'); g.style.pointerEvents = 'none';
+  const row = !tab && !dx ? null : barAnim(g, [{ transform: 'none', opacity: 1 }, { transform: dx ? 'translateX(' + (dx > 0 ? 70 : -70) + 'px)' : 'translateY(46px)', opacity: dx ? 0 : 1 }], 200, { easing: 'cubic-bezier(.5, 0, .9, .5)', fill: 'forwards' });
+  if (row && tab) { hapEl.before(g); setTimeout(() => g.remove(), 210); }
+  hapEl.remove();
 }
 /* A little shake of its picture and words every few seconds: it is live. Someone
    else's turn stays still. */
@@ -12520,7 +12534,7 @@ function hapDrag(el, tap, away) {
   el.addEventListener('pointermove', e => {
     if (off || !x) return;
     const dx = e.clientX - x, dy = e.clientY - y;
-    if (Math.abs(dx) > 28 || Math.abs(dy) > 28) { off = true; x = 0; buzz(6); away(dx, dy); }
+    if (Math.abs(dx) > 28 || Math.abs(dy) > 28) { off = true; x = 0; buzz(6); away(Math.abs(dx) > Math.abs(dy) ? dx : 0, dy); }
   });
   ['pointerup', 'pointercancel'].forEach(t => el.addEventListener(t, () => { x = 0; }));
   el.addEventListener('click', () => { if (off) { off = false; return; } tap(); });
@@ -12546,16 +12560,26 @@ function hapTell(who, what, more) {
 function hapEnd() {
   const o = hapNext;
   hapNext = null;
-  hapHush();
+  hapHush(1);
   if (o) hapTell(o.who, o.s, o);
 }
-function hapHush() {
+/* fold: its time is up, so it goes where it can be found again: into its tab, or back
+   to the avatar when it has none. dx: swiped off that way. */
+function hapHush(fold, dx) {
   clearTimeout(hapBubT);
   const b = hapBub;
   hapBub = null;
   if (!b) return;
-  const a = barAnim(b, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-10px) scale(.96)', opacity: 0 }], 150);
-  if (a) a.onfinish = () => b.remove(); else b.remove();
+  b.style.pointerEvents = 'none';
+  const t = fold && b._o.k !== 'tell' && hapEl && hapEl.isConnected && hapEl._o && hapEl._o.k === b._o.k && hapEl.getBoundingClientRect();
+  let a;
+  if (t && t.width) {
+    const r = b.getBoundingClientRect(), x = t.left + t.width / 2 - r.left - r.width / 2, y = t.top + t.height / 2 - r.top - r.height / 2, s = Math.min(.3, t.width / r.width);
+    b.style.transformOrigin = '50% 50%';
+    a = barAnim(b, [{ transform: 'none', opacity: 1, easing: 'cubic-bezier(.45, 0, .7, .6)' }, { transform: 'translate(' + x * .45 + 'px, ' + y * .6 + 'px) scale(' + (s + .28) + ')', opacity: .95, offset: .6, easing: 'cubic-bezier(.3, .5, .6, 1)' }, { transform: 'translate(' + x + 'px, ' + y + 'px) scale(' + s * .7 + ')', opacity: 0 }], 340);
+    if (a) barAnim(hapEl.children[0].firstElementChild, [{ transform: 'none' }, { transform: 'scale(1.4)' }, { transform: 'none' }], 300, { delay: 290 });
+  } else a = barAnim(b, [{ transform: 'none', opacity: 1 }, { transform: dx ? 'translateX(' + (dx > 0 ? 160 : -160) + 'px)' : fold ? 'scale(.2)' : 'translateY(-10px) scale(.96)', opacity: 0 }], fold || dx ? 220 : 150, { easing: 'cubic-bezier(.5, 0, .8, .5)' });
+  if (a) a.onfinish = a.oncancel = () => b.remove(); else b.remove();
 }
 function hapSay(o) {
   hapHush();
@@ -12583,7 +12607,7 @@ function hapSay(o) {
   b.append(txt);
   if (o.go && (o.k !== 'tell' || !o.at || face)) { const g = document.createElement('span'); g.className = 'hb-go'; g.textContent = o.go; b.append(g); }
   b._o = o; b._ph = onTop ? '' : onPhone;
-  hapDrag(b, () => hapGo(o), hapHush);
+  hapDrag(b, () => hapGo(o, b), dx => hapHush(0, dx));
   if (onPhone) {
     const k = document.querySelector('#phone .ph-keys').getBoundingClientRect();
     b.style.bottom = Math.round(innerHeight - k.top + 74) + 'px';
@@ -12599,30 +12623,100 @@ function hapSay(o) {
   }
   document.body.append(b);
   hapBub = b;
-  barAnim(b, [{ transform: 'translateY(-14px) scale(.9)', opacity: 0 }, { transform: 'none', opacity: 1 }], 280, { easing: 'cubic-bezier(.3, 1.4, .5, 1)' });
+  barAnim(b, [{ transform: b.classList.contains('flat') || onTop || onPhone ? 'translateY(-14px) scale(.9)' : 'scale(.15)', opacity: 0 }, { opacity: 1, offset: .4 }, { transform: 'none', opacity: 1 }], 340, { easing: 'cubic-bezier(.3, 1.4, .5, 1)' });
   hapBubAt = Date.now();
   hapBubT = setTimeout(hapEnd, Math.min(8500, (o.k === 'tell' && !o.go ? 2800 : 4000) + String(o.s || '').length * 45));
   return true;
 }
 /* ---- going there ---- */
-function hapOpen(id) {
-  if (callAside) asideBack();
-  setCleanMode(id);
+/* What was tapped grows into the page it opens: a panel in its colour covers the old
+   page, `run` changes the page under it, and it clears. full: over the whole screen. */
+function hapGrow(el, o, full, run) {
+  const r = el && el.isConnected && el.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+  if (hapFlow) return;
+  if (!r || !r.width || !barMoves() || document.hidden) { run(); return; }
+  const bub = el === hapBub, bar = $('cdBar').getBoundingClientRect(), top = document.querySelector('#viewLive .people-box').getBoundingClientRect(), side = bar.top < top.bottom;
+  const d = full || side || !bar.width ? { left: 0, top: 0, right: W, bottom: H } : { left: 0, top: top.bottom, right: W, bottom: bar.top - 2 };
+  /* The tab shows down to Talk; the panel starts as just what is seen of it. */
+  const s = { left: r.left, top: r.top, right: r.right, bottom: el.classList.contains('tab') ? $('cdTalk').getBoundingClientRect().top : r.bottom };
+  const cut = (q, c) => 'inset(' + [q.top, W - q.right, H - q.bottom, q.left].map(v => Math.round(Math.max(0, v)) + 'px').join(' ') + ' round ' + c + ')';
+  const p = document.createElement('div'), tint = document.createElement('i'), ic = document.createElement('span');
+  p.className = 'hap-grow'; tint.className = 'hg-tint'; ic.className = 'hg-ic';
+  p.setAttribute('aria-hidden', 'true');
+  p.style.setProperty('--hk', el.style.getPropertyValue('--hk') || '#9be15d');
+  const shot = bub && el.querySelector('img');
+  if (shot) ic.append(shot.cloneNode()); else ic.innerHTML = hapPic(o);
+  p.append(tint, ic);
+  const from = (el.querySelector('.hp-ic > *, .hb-ic > *') || el).getBoundingClientRect(), cx = (d.left + d.right) / 2, cy = (d.top + d.bottom) / 2;
+  ic.style.left = cx + 'px'; ic.style.top = cy + 'px';
+  if (bub) {
+    clearTimeout(hapBubT);
+    hapBub = null;
+    p.append(el);
+    el.style.pointerEvents = 'none';
+    barAnim(el, [{ opacity: 1 }, { opacity: 0 }], 130, { fill: 'forwards' });
+  }
+  document.body.append(p);
+  hapFlow = p;
+  if (!bub) el.style.visibility = 'hidden';
+  const ease = 'cubic-bezier(.4, 0, .1, 1)', x = from.left + Math.min(from.width, 60) / 2 - cx, y = from.top + from.height / 2 - cy;
+  barAnim(p, [{ clipPath: cut(s, '16px') }, { clipPath: cut(d, '22px') }], 240, { easing: ease, fill: 'forwards' });
+  barAnim(tint, [{ opacity: bub ? .12 : 1 }, { opacity: .16 }], 240, { fill: 'forwards' });
+  barAnim(ic, [{ transform: 'translate(-50%, -50%) translate(' + x + 'px, ' + y + 'px) scale(.38)', opacity: bub && !el.querySelector('.hb-ic') ? 0 : 1 }, { transform: 'translate(-50%, -50%)', opacity: 1 }], 260, { easing: ease, fill: 'forwards' });
+  const clear = () => {
+    barAnim(p, [{ opacity: 1 }, { opacity: 0 }], 220, { fill: 'forwards', easing: 'ease-out' });
+    barAnim(ic, [{ transform: 'translate(-50%, -50%)' }, { transform: 'translate(-50%, -50%) scale(1.25)', opacity: 0 }], 120, { fill: 'forwards' });
+    p.style.pointerEvents = 'none';
+    hapFlow = null;
+    setTimeout(() => p.remove(), 230);
+  };
+  setTimeout(() => {
+    if (!bub) el.style.visibility = '';
+    try { if (channelUp || o.k === 'tell') run(); } finally {
+      /* The new page is laid out and painted before it is shown. */
+      let done = false; const go = () => { if (!done) { done = true; clear(); } };
+      requestAnimationFrame(() => requestAnimationFrame(go));
+      setTimeout(go, 150);
+    }
+  }, 250);
 }
-function hapGo(o) {
-  if (!o) return;
+/* The one that brought you here, lit for a moment. */
+function hapLand() {
+  setTimeout(() => {
+    const e = [...document.querySelectorAll('#stage .st-msg, #stage .wt-msg')].filter(x => x.offsetWidth && !x.matches('.me')).pop();
+    if (e) barAnim(e, [{ boxShadow: 'inset 0 0 0 0 #9be15d00' }, { boxShadow: 'inset 0 0 0 2px #9be15d', offset: .2 }, { boxShadow: 'inset 0 0 0 2px #9be15d', offset: .6 }, { boxShadow: 'inset 0 0 0 2px #9be15d00' }], 1200, { easing: 'ease' });
+  }, 160);
+}
+function hapOpen(id, view) {
+  if (callAside) asideBack();
+  if (view) pulseShow('', view); else setCleanMode(id);
+}
+function hapGo(o, el) {
+  if (!o || hapFlow) return;
   const id = o.k === 'tell' ? hapWho(o) : '';
-  hapHush();
-  if (o.k === 'tell') { if (o.run && (!o.at || id)) { buzz(12); o.run(id); } return; }
+  el = el || hapFrom;
+  if (o.k === 'tell') {
+    const run = o.run && (!o.at || id) ? () => o.run(id) : null;
+    if (run) buzz(12);
+    if (run && o.page) { hapGrow(el, o, true, run); return; }
+    if (run) { hapFrom = el; try { run(); } finally { hapFrom = null; } }
+    hapHush(1);
+    return;
+  }
   buzz(12);
+  /* Mid-game a text is answered over the table; a file may open another app, which
+     only the tap itself is allowed to do. */
+  if ((o.k === 'text' && game && hapSeen('game')) || (o.k === 'media' && (!o.it || o.it.kind === 'file'))) { hapHush(); hapThere(o); return; }
+  hapGrow(el, o, !hapInside() || o.k === 'media', () => { hapHush(); hapThere(o); });
+}
+function hapThere(o) {
   if (o.k === 'game') hapOpen('games');
   else if (o.k === 'join') { hapOpen('games'); if (o.id && tables) tables.sit(o.id); }
   else if (o.k === 'music') hapOpen('music');
   else if (o.k === 'morse') hapOpen('morse');
   else if (o.k === 'media' && o.it) { hapL = hapL.filter(x => x.key !== o.key); openMedia(o.it); }
-  /* Mid-game a text is answered over the table. */
   else if (o.k === 'text' && game && hapSeen('game')) qrOpen(o);
-  else { hapOpen('pulse'); pulseSet(o.k === 'text' ? 'text' : 'stream'); }
+  else { hapOpen('pulse', o.k === 'text' ? 'text' : 'stream'); hapLand(); }
   hapPaint();
 }
 /* ---- a reply over the table ----
@@ -12653,6 +12747,7 @@ function qrOpen(o, at) {
   i.focus({ preventScroll: true });
   i.setSelectionRange(i.value.length, i.value.length);
   qrPlace();
+  barAnim(f, [{ transform: 'translateY(56px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260);
 }
 function qrSay(o) {
   const l = qrBox.querySelector('.qr-in'), p = document.createElement('p'), b = document.createElement('b');

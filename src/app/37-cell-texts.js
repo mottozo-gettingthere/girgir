@@ -97,7 +97,7 @@ function dmGot(g, msgs, how) {
   else if (how !== 'call') {
     buzz(8);
     const last = msgs[msgs.length - 1];
-    hapTell(friendName(g), clipText(cleanText(String(last.s || '')), 160, 400), { go: 'Reply', must: 1, run: () => dmOpen(g.key) });
+    hapTell(friendName(g), clipText(cleanText(String(last.s || '')), 160, 400), { go: 'Reply', must: 1, page: 1, ic: 'text', run: () => dmOpen(g.key) });
   }
   return n;
 }
