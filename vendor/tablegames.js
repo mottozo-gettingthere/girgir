@@ -164,13 +164,55 @@
   const GAMES = {
     word: { name: 'My word', full: 'What\u2019s my word?', icon: '\u{1F92B}', c: '#b68cff', min: 2, max: 8,
       how: [['\u{1F92B}', 'Pick a secret word'], ['\u{1F5E3}\uFE0F', 'Describe it without saying it'], ['\u{1F44B}', 'Tap whoever guesses it']] },
-    ludo: { name: 'Ludo', full: 'Ludo', icon: '\u{1F3B2}', c: '#ff6b6b', min: 2, max: 4, bots: true,
+    ludo: { name: 'Ludo', full: 'Ludo', icon: '\u{1F3B2}', c: '#ff6b6b', min: 2, max: 4, bots: 3,
       how: [['\u{1F3B2}', 'Roll. A 6 brings a piece out and rolls again'], ['\u{1F4A5}', 'Land on others to send them back'], ['\u2B50', 'Stars are safe. All home first wins']] },
-    carioca: { name: 'Carioca', full: 'Carioca', icon: '\u{1F0CF}', c: '#4fd08a', min: 2, max: 4, bots: true,
+    carioca: { name: 'Carioca', full: 'Carioca', icon: '\u{1F0CF}', c: '#4fd08a', min: 2, max: 4, bots: 2,
       how: [['\u{1F447}', 'Take a card, then drop one. Drag to move your cards'], ['\u{1F0CF}', 'Trio: 3 of a number. Run: 4 in a row, same suit'], ['\u{1F3C1}', 'Lay down, then add your other cards to any group. First with no cards wins the round']] }
   };
 
+  /* Computer players (owner, 29 December: "we can give them name/avatar and they throw
+     funny reactions"). A name, a face and a temper; people change all three at the table.
+     What they say depends on the temper; the host decides when. */
+  const BOTS = [
+    { n: 'Robo', m: 'cool', av: { k: 'face', e: 3, a: 1 } }, { n: 'Zuzu', m: 'drama', av: { k: 'face', e: 5, a: 5 } },
+    { n: 'Abu Hump', m: 'calm', av: { k: 'emoji', t: '\u{1F42A}', p: 1 } }, { n: 'Grumps', m: 'grump', av: { k: 'face', e: 4, a: 7 } }
+  ];
+  const FACES = [{ k: 'face', e: 3, a: 1 }, { k: 'face', e: 5, a: 5 }, { k: 'emoji', t: '\u{1F42A}', p: 1 }, { k: 'face', e: 4, a: 7 }, { k: 'face', e: 2, a: 8 }, { k: 'face', e: 1, a: 6 }, { k: 'face', e: 0, a: 3 }, { k: 'emoji', t: '\u{1F98A}', p: 2 }, { k: 'radio', r: 1 }];
+  const TEMPERS = { cool: ['\u{1F60E}', 'Cheeky'], drama: ['\u{1F631}', 'Drama'], calm: ['\u{1F60C}', 'Calm'], grump: ['\u{1F624}', 'Grumpy'] };
+  /* What happened: [how likely, a sound or none, thrown at someone]. */
+  const MOODS = { hi: [1, ''], six: [0.4, ''], three: [0.9, 'sad'], hit: [1, 'boing', 1], ouch: [1, 'sad', 1], home: [0.8, 'tada'], down: [0.9, 'tada'], their: [0.6, '', 1], took: [0.6, '', 1], slow: [0.9, 'crick', 1], win: [1, 'horn'], lose: [1, 'sad', 1], back: [0.7, '', 1] };
+  const TALK = {
+    cool: { hi: ['\u{1F60E}Ready to lose?', '\u{1F60F}Easy win coming'], six: ['\u{1F3B2}I practise this', '\u{1F60E}Of course', '\u{1F485}Too easy'], three: ['\u{1F644}These dice are broken'], hit: ['\u{1F6AE}Taking out the rubbish', '\u{1F44B}Bye bye!', '\u{1F61C}Oops. Not sorry', '\u{1F9F9}Was that yours?'], ouch: ['\u{1F974}Lucky shot', '\u{1F928}I let you do that', '\u{1F9CA}Enjoy it while it lasts'], home: ['\u{1F17F}\uFE0FParked'], down: ['\u{1F4AA}Read them and weep', '\u{1F60E}Like that?', '\u{1F0CF}Watch and learn'], their: ['\u{1F971}Took you long enough', '\u{1F44F}Cute cards'], took: ['\u{1F609}You\u2019re welcome', '\u{1F5D1}\uFE0FMy old rubbish? Enjoy'], slow: ['\u{1F971}Any day now', '\u{1F40C}Are you frozen?'], win: ['\u{1F3C6}Told you', '\u{1F60E}Autographs later'], lose: ['\u{1F937}That was practice'], back: ['\u{1F60F}', '\u{1F61C}'] },
+    drama: { hi: ['\u{1FAE3}I can\u2019t look', '\u{1F630}I have a bad feeling'], six: ['\u{1F64C}Mum! I got a six!', '\u{1F929}A SIX! I\u2019m shaking'], three: ['\u{1F62D}The universe hates me'], hit: ['\u{1F62C}Don\u2019t hate me!', '\u{1F648}I\u2019m SO sorry! (no)', '\u{1F92D}What have I done!'], ouch: ['\u{1F622}He was nearly home!', '\u{1F631}NOOO! My baby!', '\u{1F494}How could you?!'], home: ['\u{1F973}I\u2019m crying! Happy tears!'], down: ['\u{1F389}I did it! Me!', '\u{1F929}Look! LOOK!'], their: ['\u{1F628}We are doomed', '\u{1F633}Already?!'], took: ['\u{1F631}My favourite card!', '\u{1F62D}I needed that!'], slow: ['\u{1F634}Wake me up when it\u2019s over', '\u{1F9D3}I\u2019m growing old here'], win: ['\u{1F62D}I\u2019d like to thank my mum'], lose: ['\u{1F622}Don\u2019t talk to me'], back: ['\u{1F602}', '\u{1F97A}'] },
+    calm: { hi: ['\u{1F42B}No hurry', '\u{1F375}Good luck, everyone'], six: ['\u{1F343}The dice are kind', '\u{1F60C}Nice'], three: ['\u{1F343}So it goes'], hit: ['\u{1F44B}Safe travels', '\u{1F338}Nothing personal', '\u{1F54A}\uFE0FGo in peace'], ouch: ['\u{1F9D8}I am calm. I am calm', '\u{1F375}It happens'], home: ['\u{1F3E1}Home sweet home'], down: ['\u{1F375}One sip, one trio', '\u{1F60C}There we are'], their: ['\u{1F60C}Well done', '\u{1F44F}Beautiful'], took: ['\u{1F33F}May it serve you', '\u{1F381}A gift'], slow: ['\u{1F422}Good things take time', '\u{1F375}Shall I make more tea?'], win: ['\u{1F33F}The camel wins the long walk'], lose: ['\u{1F91D}Well played'], back: ['\u{1F60A}', '\u{1F44D}'] },
+    grump: { hi: ['\u{1F624}I was sleeping', '\u{1F612}Let\u2019s get this over with'], six: ['\u{1F612}Took it long enough', '\u{1F624}Finally'], three: ['\u{1F621}Rigged!'], hit: ['\u{1F6AA}Out!', '\u{1F9B5}Move!', '\u{1F624}You were in my way'], ouch: ['\u{1F92C}Who does that?!', '\u{1F620}I will remember this', '\u{1F9FE}That goes on your list'], home: ['\u{1F612}About time'], down: ['\u{1F612}There. Your turn to suffer', '\u{1F624}Done. Happy?'], their: ['\u{1F624}Beginner\u2019s luck', '\u{1F644}Show-off'], took: ['\u{1F624}Give it back', '\u{1F928}I saw that'], slow: ['\u{1F50B}My battery is dying here', '\u23F0Hello?!'], win: ['\u{1F612}Obviously'], lose: ['\u{1F4E2}I want a recount'], back: ['\u{1F644}', '\u{1F44E}'] }
+  };
   const CSS = `
+.tg-face.drawn { background: none; } .tg-av { display: block; width: 100%; height: 100%; --c: var(--pc); }
+.tg-face.drawn .av { overflow: visible; }
+.tg-seats { display: grid; grid-template-columns: repeat(4, minmax(0, 92px)); justify-content: center; gap: 8px; width: 100%; padding-top: 6px; }
+.tg-seat { position: relative; min-width: 0; padding: 14px 4px 10px; border: 0; border-radius: 18px; background: var(--panel-2); color: var(--fg); display: flex; flex-direction: column; align-items: center; gap: 9px; font: inherit; }
+button.tg-seat { cursor: pointer; touch-action: manipulation; } button.tg-seat:active { transform: scale(.96); }
+.tg-seat .tg-face { width: 46px; height: 46px; font-size: var(--fs-20); }
+.tg-seat b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 var(--fs-13)/1.2 var(--sans); }
+.tg-seat em { position: absolute; right: 5px; top: 5px; width: 20px; height: 20px; border-radius: 50%; background: var(--bg); color: var(--white); font: 12px/20px var(--sans); text-align: center; }
+.tg-seat.free { background: none; box-shadow: inset 0 0 0 2px var(--line); color: var(--muted); } .tg-seat.free .tg-face { background: var(--panel-2); color: var(--fg); font-size: var(--fs-26); font-weight: 500; }
+.tg-edit .tg-face.big { width: 76px; height: 76px; margin-top: 12px; font-size: 34px; }
+.tg-edit .tg-in { max-width: 240px; text-align: center; }
+.tg-faces { display: grid; grid-template-columns: repeat(5, 48px); gap: 10px 12px; justify-content: center; }
+.tg-fb { width: 48px; height: 48px; padding: 4px; border: 0; border-radius: 50%; background: none; font-size: 26px; line-height: 1; cursor: pointer; touch-action: manipulation; }
+.tg-fb[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--white); } .tg-fb.any { background: var(--panel-2); }
+.tg-temps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: min(100%, 380px); }
+.tg-temps .tg-b.tg-b { min-width: 0; min-height: 56px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: var(--fs-12); } .tg-temps i { font: normal 22px/1 var(--sans); }
+.tg-temps .tg-b[aria-pressed="true"] { box-shadow: inset 0 0 0 2.5px var(--gc); }
+.tg-edit + .tg-row .tg-b { flex: 1 1 0; max-width: 190px; }
+.tg-fx { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
+.tg-em { position: absolute; font: 30px/1 var(--sans); transform: translate(-50%, -50%); filter: drop-shadow(0 3px 6px #0008); }
+.tg-bub { position: absolute; max-width: min(240px, 70vw); padding: 9px 14px; border-radius: 16px; background: var(--white); color: #10131a; font: 700 var(--fs-15)/1.25 var(--sans); box-shadow: 0 0 0 2.5px var(--pc), 0 8px 22px #0009; }
+.tg-bub::after { content: ""; position: absolute; left: calc(var(--at) - 6px); width: 12px; height: 12px; background: var(--white); border: solid var(--pc); border-width: 2.5px 0 0 2.5px; box-sizing: border-box; top: -7px; rotate: 45deg; } .tg-bub.up::after { top: auto; bottom: -7px; rotate: 225deg; }
+.tg-lu.col .tg-die { flex: none; } .tg-lu.col .tg-side { width: 100%; max-width: max(var(--bs), min(100%, 340px)); } .tg-lu.col .tg-pl { flex: none; flex-flow: row nowrap; gap: 9px; } .tg-lu.col .tg-dsay { min-width: 0; }
+@media (max-height: 640px) { .tg-seat { padding: 8px 4px 7px; gap: 6px; } .tg-edit { gap: 7px; } .tg-edit .tg-face.big { width: 38px; height: 38px; margin-top: 5px; } .tg-edit .tg-in { min-height: 40px; } .tg-faces { grid-template-columns: repeat(5, 38px); gap: 5px 12px; } .tg-fb { width: 38px; height: 38px; font-size: 22px; } .tg-temps .tg-b.tg-b { min-height: 44px; padding: 3px 2px; gap: 2px; } }
+@media (max-height: 480px) { .tg-edit .tg-face.big { display: none; } .tg-faces { grid-template-columns: repeat(10, 34px); gap: 6px; } .tg-fb { width: 34px; height: 34px; padding: 3px; } .tg-temps .tg-b.tg-b { min-height: 38px; flex-direction: row; } }
 .tg { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; position: relative; isolation: isolate; }
 .tg-top { flex: none; display: flex; align-items: center; gap: 6px; min-height: 36px; }
 .tg-top > b { flex: 1 1 auto; min-width: 0; font: 700 var(--fs-15)/1.15 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -372,6 +414,10 @@ body.typing .tg-hush { display: none; }
     let guess = null; /* what I am typing: { n: the word's number, t: letters, sent } */
     let secret = null; /* the host's own side: deck, hands, word */
     const seen = new Map();
+    /* Computer players: when one last spoke or made a sound, who dropped the open
+       card, the one being changed (`edit`), who is talking now. */
+    let rxAt = 0, rxSnd = 0, dropBy = -1, slowT = 0, edit = '', layer = null, said = [];
+    const talkTill = {};
     const css = el('style'); css.textContent = CSS; document.head.append(css);
 
     const G = () => GAMES[S.g];
@@ -389,7 +435,92 @@ body.typing .tg-hush { display: none; }
       S.ev = ev || null;
       share();
       took();
+      if (ev) mood(ev);
     }
+    /* ---- the computers' tempers, the host's side ---- */
+    const bot = i => !!(S.seats[i] && S.seats[i].bot);
+    function someBot(not) { const l = S.seats.map((s, i) => i).filter(i => bot(i) && i !== not); return l.length ? l[rnd(l.length)] : -1; }
+    function speak(i, kind, to, ms) {
+      if (i < 0 || !bot(i)) return;
+      const m = MOODS[kind], big = m[0] >= 0.9, now = Date.now();
+      if (now + ms - rxAt < (big ? 2600 : 6500) || Math.random() > m[0]) return;
+      const all = (TALK[S.seats[i].m] || TALK.cool)[kind], some = all.filter(q => !said.includes(q)), l = some.length ? some : all, x = l[rnd(l.length)], r = [...x].slice(0, /^.\uFE0F/u.test(x) ? 2 : 1).join('');
+      const snd = m[1] && now - rxSnd > 22000 ? m[1] : '', id = S.id;
+      rxAt = now + ms; said = said.concat(x).slice(-14);
+      if (snd) rxSnd = now;
+      setTimeout(() => {
+        if (!S || S.id !== id || !host || !bot(i)) return;
+        const e = { t: 'tg', k: 'rx', id, i, r, say: x.slice(r.length), snd, to: m[2] && to >= 0 && to !== i ? to : -1 };
+        ctx.send(e); rxShow(e);
+      }, ms);
+    }
+    function mood(e) {
+      clearTimeout(slowT);
+      if (!S.seats.some(s => s.bot)) return;
+      const n = e.s, rank = S.rank && S.rank[0] ? S.rank[0].i : -1;
+      if (e.e === 'start') speak(someBot(), 'hi', -1, 700);
+      else if (e.e === 'deal') { dropBy = -1; if (!S.r) speak(someBot(), 'hi', -1, 2600); }
+      else if (e.e === 'roll') { if (e.no === 'three') speak(S.turn, 'three', -1, 800); else if (S.die === 6) speak(S.turn, 'six', -1, 700); }
+      else if (e.e === 'move') {
+        const ms = (e.to - Math.max(0, e.from)) * 120 + 450, h = e.hit && e.hit[0] ? e.hit[0][0] : -1;
+        if (h >= 0) { if (bot(n) && (!bot(h) || rnd(2))) speak(n, 'hit', h, ms); else speak(h, 'ouch', n, ms); }
+        else if (e.to === 56) speak(n, 'home', -1, ms);
+      } else if (e.e === 'draw') { if (e.p && dropBy >= 0 && dropBy !== n) speak(dropBy, 'took', n, 700); }
+      else if (e.e === 'drop') dropBy = n;
+      else if (e.e === 'down') { if (bot(n)) speak(n, 'down', -1, 1500); else speak(someBot(), 'their', n, 1700); }
+      else if (e.e === 'sum') { if (n >= 0 && bot(n)) speak(n, 'win', -1, 1200); else speak(someBot(), 'lose', n, 1200); }
+      else if (e.e === 'over') { if (bot(rank)) speak(rank, 'win', -1, 900); else speak(someBot(), 'lose', rank, 900); }
+      /* Somebody takes their time. */
+      if (S.ph === 'play' && !auto(S.turn) && ['roll', 'move', 'draw', 'play'].includes(S.st)) { const id = S.id; slowT = setTimeout(() => { if (S && S.id === id) speak(someBot(), 'slow', S.turn, 0); }, S.g === 'ludo' ? 14000 : 26000); }
+    }
+    /* A person reacted: now and then a computer answers. */
+    function heardRx(pid) { if (S && host && S.ph !== 'lobby') speak(someBot(), 'back', seatOf(pid), 900 + rnd(700)); }
+
+    /* ---- a reaction, seen: out of that face, or thrown at another ---- */
+    function seatEl(i) { const b = ctx.box(); return b && b.offsetParent ? [...b.querySelectorAll('[data-seat="' + i + '"]')].find(n => n.offsetWidth) : null; }
+    function rxShow(e) {
+      const a = seatEl(e.i);
+      if (!a || document.hidden) return;
+      const b = e.to >= 0 ? seatEl(e.to) : null, p = a.getBoundingClientRect(), calm = still();
+      if (!layer || !layer.isConnected) { layer = el('div', 'tg-fx'); layer.setAttribute('aria-hidden', 'true'); layer.dataset.p = S.ph + edit; document.body.append(layer); }
+      if (e.snd) ctx.fun(e.snd);
+      talkTill[e.i] = Date.now() + 1300;
+      a.classList.add('talking'); setTimeout(() => layer && document.querySelectorAll('.tg-face.talking').forEach(n => n.classList.remove('talking')), 1300);
+      const cx = p.left + p.width / 2, cy = p.top + p.height / 2, em = el('div', 'tg-em', e.r);
+      em.style.left = cx + 'px'; em.style.top = cy + 'px';
+      layer.append(em);
+      const gone = ms => setTimeout(() => em.remove(), ms), at = (x, y, s, r) => 'translate(-50%,-50%) translate(' + x + 'px,' + y + 'px) scale(' + s + ') rotate(' + (r || 0) + 'deg)';
+      if (b && !calm) {
+        const q = b.getBoundingClientRect(), dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy, up = Math.min(-46, dy / 2 - Math.hypot(dx, dy) * 0.32 - 30);
+        em.animate([{ transform: at(0, 0, 0.3) }, { transform: at(0, -18, 1.25), offset: 0.22 }, { transform: at(dx / 2, up, 1.1, 200), offset: 0.55, easing: 'ease-in' }, { transform: at(dx, dy, 1, 400), offset: 0.8 }, { transform: at(dx, dy, 1.9, 400), opacity: 1, offset: 0.86 }, { transform: at(dx, dy + 12, 1.2, 400), opacity: 0 }], { duration: 1250, easing: 'ease-out', fill: 'both' });
+        setTimeout(() => { const n = seatEl(e.to); if (n) n.animate([{ translate: '0 0' }, { translate: (dx < 0 ? -7 : 7) + 'px 3px' }, { translate: (dx < 0 ? 5 : -5) + 'px 0' }, { translate: '0 0' }], 320); if (e.to === mine()) ctx.feel(18); }, 1000);
+        gone(1260);
+      } else {
+        em.animate(calm ? [{ transform: at(0, 0, 1.2), opacity: 1 }, { transform: at(0, 0, 1.2), opacity: 1, offset: 0.85 }, { transform: at(0, 0, 1.2), opacity: 0 }] : [{ transform: at(0, 0, 0.3) }, { transform: at(0, 0, 1.7, -10), offset: 0.18 }, { transform: at(0, 0, 1.45, 8), offset: 0.3 }, { transform: at(0, 0, 1.45), opacity: 1, offset: 0.75 }, { transform: at(0, -26, 1.2), opacity: 0 }], { duration: 1700, easing: 'ease-out', fill: 'both' });
+        gone(1710);
+      }
+      if (!e.say) return;
+      layer.querySelectorAll('.tg-bub').forEach(n => n.remove());
+      const t = el('div', 'tg-bub', e.say); t.dir = 'auto'; t.style.setProperty('--pc', colour(e.i));
+      layer.append(t);
+      /* Beside the face where there is room, never over the edge. */
+      const w = t.offsetWidth, h = t.offsetHeight, low = p.bottom + h + 14 < innerHeight * 0.75;
+      t.style.left = Math.max(8, Math.min(innerWidth - w - 8, cx - w / 2)) + 'px';
+      t.style.setProperty('--at', Math.max(16, Math.min(w - 16, cx - parseFloat(t.style.left))) + 'px'); t.classList.toggle('up', !low);
+      t.style.top = (low ? p.bottom + 11 : p.top - h - 11) + 'px';
+      t.animate(calm ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(' + (low ? -8 : 8) + 'px) scale(.8)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+      const ms = 1500 + e.say.length * 45;
+      t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: ms, fill: 'forwards' });
+      setTimeout(() => t.remove(), ms + 210);
+    }
+
+    /* ---- who the computers are: kept on the host's phone ---- */
+    function bots() { const p = ctx.pref('girgir-bots', []); return BOTS.map((b, i) => { const x = Array.isArray(p) && p[i] && typeof p[i] === 'object' ? p[i] : {}; return { n: ctx.clean(String(x.n || '')).slice(0, 14) || b.n, m: TEMPERS[x.m] ? x.m : b.m, av: ctx.avClean(x.av || b.av) }; }); }
+    function addBot() {
+      const l = bots(), used = S.seats.map(s => s.k), k = l.findIndex((b, i) => !used.includes(i));
+      if (k >= 0 && S.seats.length < G().max) S.seats.push(Object.assign({ id: 'bot' + k + rnd(1e6), bot: true, k }, l[k]));
+    }
+    function keepBot(s) { const l = bots(); l[s.k] = { n: s.n, m: s.m, av: s.av }; ctx.set('girgir-bots', l); }
     function share() {
       const h = {};
       S.seats.forEach((s, i) => {
@@ -403,7 +534,9 @@ body.typing .tg-hush { display: none; }
     }
     function open(g) {
       stop();
-      S = { g, id: Math.random().toString(36).slice(2, 10), by: ctx.id, ph: 'lobby', v: 0, seats: [{ id: ctx.id, n: ctx.me() }], opt: opts(g) };
+      S = { g, id: Math.random().toString(36).slice(2, 10), by: ctx.id, ph: 'lobby', v: 0, seats: [{ id: ctx.id, n: ctx.me(), av: ctx.av() }], opt: opts(g) };
+      /* Nobody here to ask: the computers sit down by themselves. */
+      if (G().bots && !ctx.linked()) for (let i = 0; i < G().bots; i++) addBot();
       host = true; secret = null; endAt = 0; lost = false;
       beat = setInterval(beatHost, 5000);
       ctx.state({ host: true, name: ctx.me(), ph: 'lobby' });
@@ -430,8 +563,8 @@ body.typing .tg-hush { display: none; }
 
     /* ---- Ludo, the host's side ---- */
     function arm() {
-      if (S.st === 'roll') later(auto(S.turn) ? 800 : 45000, () => roll(S.turn));
-      else if (S.st === 'move') later(auto(S.turn) ? 700 : 45000, () => move(lBest(S.tk, S.col, S.turn, S.die)));
+      if (S.st === 'roll') later(auto(S.turn) ? 600 + rnd(700) : 45000, () => roll(S.turn));
+      else if (S.st === 'move') later(auto(S.turn) ? 550 + rnd(650) : 45000, () => move(lBest(S.tk, S.col, S.turn, S.die)));
     }
     function lNext() { S.turn = (S.turn + 1) % S.seats.length; S.six = 0; S.st = 'roll'; S.can = []; push({ e: 'turn' }); arm(); }
     function roll(i) {
@@ -469,7 +602,7 @@ body.typing .tg-hush { display: none; }
     function cArm() {
       if (S.st === 'wait') return later(1300, () => cEnd(secret.last));
       const e = S.ev && S.ev.e;
-      later(!auto(S.turn) ? (S.st === 'draw' ? C_DRAW : C_PLAY) : e === 'deal' ? 3000 : e === 'down' ? 1900 : 950, cAuto);
+      later(!auto(S.turn) ? (S.st === 'draw' ? C_DRAW : C_PLAY) : e === 'deal' ? 3000 : e === 'down' ? 1900 : 900 + rnd(900), cAuto);
     }
     /* The last card is seen landing, then the round is counted. */
     function cLast(i) { S.st = 'wait'; secret.last = i; }
@@ -605,7 +738,7 @@ body.typing .tg-hush { display: none; }
         if (!s || !GAMES[s.g] || !Array.isArray(s.seats) || !s.seats.length || s.seats.length > 8 || no === id) return;
         if (S && S.id !== id && !host && S.ph === 'play' && mine() >= 0 && !lost) return;
         if (S && S.id === id && s.v < S.v) return;
-        s.seats = s.seats.map(x => ({ id: String(x.id || '').slice(0, 12), n: ctx.clean(String(x.n || '')).slice(0, 24) || 'Someone', p: Number(x.p) | 0, bot: !!x.bot, away: !!x.away }));
+        s.seats = s.seats.map(x => ({ id: String(x.id || '').slice(0, 12), n: ctx.clean(String(x.n || '')).slice(0, 24) || 'Someone', p: Number(x.p) | 0, bot: !!x.bot, away: !!x.away, av: x.av ? ctx.avClean(x.av) : null }));
         const first = !S || S.id !== id, same = !first && S.v === s.v;
         /* A game already going that is not mine: nothing to show. */
         if (first && s.ph !== 'lobby') return;
@@ -618,7 +751,9 @@ body.typing .tg-hush { display: none; }
         if (first) ctx.show(true);
         if (!same) took(); else if (was) draw();
       } else if (!S || S.id !== id) return;
-      else if (m.k === 'end') { if (!host) { const o = S.seats.find(x => x.id === S.by); stop(); ctx.state(null); ctx.toast((o ? o.n : 'The host') + ' ended the game'); } }
+      else if (m.k === 'rx') {
+        if (!host && S.seats[m.i | 0]) rxShow({ i: m.i | 0, to: S.seats[m.to] ? m.to : -1, r: ctx.clean(String(m.r || '')).slice(0, 8), say: ctx.clean(String(m.say || '')).slice(0, 48), snd: String(m.snd || '').slice(0, 8) });
+      } else if (m.k === 'end') { if (!host) { const o = S.seats.find(x => x.id === S.by); stop(); ctx.state(null); ctx.toast((o ? o.n : 'The host') + ' ended the game'); } }
       else if (host) {
         const p = String(m.p || '').slice(0, 12);
         seen.set(p, Date.now());
@@ -626,7 +761,7 @@ body.typing .tg-hush { display: none; }
         if (m.k === 'join' && i < 0 && S.ph === 'lobby') {
           const b = S.seats.length >= G().max ? S.seats.findIndex(x => x.bot) : -1;
           if (b >= 0) S.seats.splice(b, 1);
-          if (S.seats.length < G().max && p) { S.seats.push({ id: p, n: ctx.clean(String(m.n || '')).slice(0, 24) || 'Someone' }); push({ e: 'join' }); }
+          if (S.seats.length < G().max && p) { S.seats.push({ id: p, n: ctx.clean(String(m.n || '')).slice(0, 24) || 'Someone', av: m.av ? ctx.avClean(m.av) : null }); push({ e: 'join' }); }
         } else if (m.k === 'bye' && i >= 0) {
           if (S.ph === 'lobby') { S.seats.splice(i, 1); push(null); }
           else { S.seats[i].away = true; seen.set(p, -1e12); push(null); if (S.ph === 'play' && S.turn === i) nudge(); }
@@ -641,6 +776,7 @@ body.typing .tg-hush { display: none; }
     }
     function stop(quiet) {
       clearTimeout(T); clearInterval(beat); clearInterval(tickT); beat = 0;
+      clearTimeout(slowT); rxAt = 0; dropBy = -1; edit = ''; if (layer) layer.remove(); layer = null;
       S = null; host = false; secret = null; endAt = 0; lost = false; sel = -1; order = []; fresh = -1; own = false; seenEv = -1; seen.clear();
       if (drag) drag.off();
       flush(); late = false; moved = ''; landed = null; dropAt = null; turnEnd = 0; clearInterval(clockT);
@@ -695,7 +831,8 @@ body.typing .tg-hush { display: none; }
     }
 
     /* ================= the pictures ================= */
-    function face(i, badge, on) { const s = S.seats[i], f = el('span', 'tg-face' + (on ? ' on' : '') + (on === 'beat' ? ' beat' : '') + (s.away ? ' off' : ''), s.bot ? '\u{1F916}' : [...s.n][0].toUpperCase()); f.style.setProperty('--pc', colour(i)); f.title = nm(i); if (badge != null) f.append(el('i', '', badge)); return f; }
+    /* The avatar each one made, in the colour they play with here. */
+    function face(i, badge, on) { const s = S.seats[i], f = el('span', 'tg-face' + (on ? ' on' : '') + (on === 'beat' ? ' beat' : '') + (s.away ? ' off' : '') + ((talkTill[i] || 0) > Date.now() ? ' talking' : ''), s.av ? null : s.bot ? '\u{1F916}' : [...s.n][0].toUpperCase()); f.dataset.seat = i; if (s.av) { const a = el('span', 'tg-av'); ctx.face(a, s.av, s.n); f.append(a); f.classList.add('drawn'); } f.style.setProperty('--pc', colour(i)); f.title = nm(i); if (badge != null) f.append(el('i', '', badge)); return f; }
     /* Two taps to leave a game. The first is remembered here, as any player's
        move draws the button again in between. */
     let sureTill = 0;
@@ -720,6 +857,7 @@ body.typing .tg-hush { display: none; }
     }
 
     /* The setup page of one of these games (the row of games is above it). */
+    const G_BOTS = g => GAMES[g].bots;
     function setup(box, g) {
       const o = GAMES[g], w = el('div', 'tg'), m = el('div', 'tg-mid');
       m.append(g === 'carioca' ? demo() : how(g));
@@ -728,7 +866,7 @@ body.typing .tg-hush { display: none; }
       const opt = (label, ch) => row.append(el('button', 'tg-b', label, () => { ctx.set('girgir-tables', Object.assign({}, p, ch)); ctx.feel(6); ctx.redraw(); }));
       if (g === 'ludo') opt(p.ln === 4 ? '4 pieces \u00b7 long' : '2 pieces \u00b7 quick', { ln: p.ln === 4 ? 2 : 4 });
       if (g === 'carioca') opt(p.cr === 7 ? '7 rounds \u00b7 long' : '3 rounds \u00b7 quick', { cr: p.cr === 7 ? 3 : 7 });
-      const go = el('button', 'tg-b go wide', '\u25B6 Open the table', () => { ctx.feel(20); open(g); });
+      const go = el('button', 'tg-b go wide', G_BOTS(g) && !ctx.linked() ? '\u25B6 Play with computers' : '\u25B6 Open the table', () => { ctx.feel(20); open(g); });
       row.append(go);
       w.append(row);
       box.append(w);
@@ -752,9 +890,11 @@ body.typing .tg-hush { display: none; }
       /* Someone is typing their own word: leave the page alone. */
       const typing = r && r.querySelector('.tg-in');
       if (typing && document.activeElement === typing && S.st === 'pick' && S.ph === 'play') return;
+      if (r && r._edit && S.ph === 'lobby' && document.activeElement === r._edit) return;
       /* Taken away while typing, a box never says so: let the keyboard go first. */
       if (document.activeElement && document.activeElement.tagName === 'INPUT' && box.contains(document.activeElement)) document.activeElement.blur();
       const was = r && r._pic && r.dataset.key && !lost ? look(r._pic) : null;
+      if (layer && layer.dataset.p !== S.ph + edit) { layer.textContent = ''; layer.dataset.p = S.ph + edit; }
       box.textContent = '';
       r = el('div', 'tg'); r.dataset.key = key;
       box.append(r);
@@ -769,24 +909,51 @@ body.typing .tg-hush { display: none; }
     function lobby(r) {
       const m = el('div', 'tg-mid'), row = el('div', 'tg-row'), hostSeat = S.seats.findIndex(s => s.id === S.by), max = G().max;
       r.append(top(G().icon + ' ' + G().full));
-      const who = el('div', 'tg-row');
-      S.seats.forEach((s, i) => { const c = el('span', 'tg-who'); c.append(face(i), document.createTextNode(nm(i))); who.append(c); });
+      if (host && edit) { const i = S.seats.findIndex(s => s.id === edit); if (i >= 0) return editor(r, i); edit = ''; }
+      /* The seats: people, computers (the host taps one to change it), and room for more. */
+      const who = el('div', 'tg-seats');
+      S.seats.forEach((s, i) => {
+        const can = host && s.bot, c = el(can ? 'button' : 'span', 'tg-seat', null, can ? () => { ctx.feel(8); edit = s.id; draw(); } : null);
+        c.append(face(i), el('b', '', nm(i)));
+        if (can) { c.append(el('em', '', '\u270E')); c.setAttribute('aria-label', 'Change ' + s.n); }
+        who.append(c);
+      });
+      if (host && G().bots) for (let i = S.seats.length; i < max; i++) {
+        const c = el('button', 'tg-seat free', null, () => { ctx.feel(10); addBot(); push({ e: 'join' }); });
+        c.append(el('span', 'tg-face', '+'), el('b', '', 'Add')); c.setAttribute('aria-label', 'Add a computer'); who.append(c);
+      }
       if (host) {
-        m.append(who, el('p', 'tg-say', S.seats.length < 2 ? 'Waiting for others to tap Join' : S.seats.length + ' of ' + max + ' at the table'));
-        if (G().bots) {
-          const b = el('button', 'tg-b', '\u{1F916} Add a computer', () => { if (S.seats.length < max) { S.seats.push({ id: 'bot' + S.seats.length + rnd(1e6), n: ['Robo', 'Pixel', 'Bip'][S.seats.filter(x => x.bot).length % 3], bot: true }); push({ e: 'join' }); } });
-          b.disabled = S.seats.length >= max; row.append(b);
-          if (S.seats.some(s => s.bot)) row.append(el('button', 'tg-b', 'Remove', () => { S.seats.splice(S.seats.map(s => !!s.bot).lastIndexOf(true), 1); push(null); }));
-        }
+        m.append(who);
+        if (ctx.linked() && S.seats.length < max) m.append(el('p', 'tg-say', 'Others can tap Join'));
         const go = el('button', 'tg-b go wide', '\u25B6 Start', () => { ctx.feel(20); begin(); });
         go.disabled = S.seats.length < G().min; row.append(go);
       } else {
         const inn = mine() >= 0, full = S.seats.filter(s => !s.bot).length >= max;
         m.append(el('div', 'tg-big', inn ? 'You\u2019re in!' : nm(hostSeat) + ' wants to play'), who, S.g === 'carioca' && !inn && !full ? '' : el('p', 'tg-say', inn ? 'Waiting for ' + nm(hostSeat) + ' to start' : full ? 'The table is full' : G().how[0][1]));
-        if (!inn && !full) row.append(el('button', 'tg-b go wide', '\u{1F44B} Join', () => { ctx.feel(20); ctx.send({ t: 'tg', k: 'join', id: S.id, p: ctx.id, n: ctx.me() }); }));
+        if (!inn && !full) row.append(el('button', 'tg-b go wide', '\u{1F44B} Join', () => { ctx.feel(20); ctx.send({ t: 'tg', k: 'join', id: S.id, p: ctx.id, n: ctx.me(), av: ctx.av() }); }));
       }
       if (S.g === 'carioca') m.append(demo());
       r.append(m, row);
+    }
+    /* One computer: its face, name and temper. */
+    function editor(r, i) {
+      const s = S.seats[i], m = el('div', 'tg-mid tg-edit'), row = el('div', 'tg-row'), big = face(i), inp = el('input', 'tg-in');
+      const same = () => { inp.blur(); keepBot(s); ctx.feel(8); draw(); };
+      big.classList.add('big');
+      inp.maxLength = 14; inp.value = s.n; inp.dir = 'auto'; inp.setAttribute('aria-label', 'Name'); inp.autocomplete = 'off'; inp.enterKeyHint = 'done';
+      const name = () => { s.n = ctx.clean(inp.value).slice(0, 14) || BOTS[s.k].n; keepBot(s); };
+      inp.oninput = name;
+      inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
+      const faces = el('div', 'tg-faces'), pick = av => { s.av = ctx.avClean(av); same(); }, key = a => JSON.stringify(ctx.avClean(a));
+      FACES.forEach((a, k) => { const b = el('button', 'tg-fb', null, () => pick(a)), v = el('span', 'tg-av'); ctx.face(v, ctx.avClean(a), s.n); b.append(v); b.style.setProperty('--pc', colour(i)); b.setAttribute('aria-pressed', String(key(a) === key(s.av))); b.setAttribute('aria-label', 'Face ' + (k + 1)); faces.append(b); });
+      const any = el('button', 'tg-fb any', '\u{1F3B2}', () => pick(rnd(4) ? { k: 'face', e: rnd(6), a: rnd(9) } : { k: 'emoji', t: ctx.emoji(), p: rnd(5) }));
+      any.setAttribute('aria-label', 'Surprise me'); faces.append(any);
+      const temp = el('div', 'tg-temps');
+      Object.keys(TEMPERS).forEach(t => { const b = el('button', 'tg-b', null, () => { s.m = t; same(); const l = TALK[t].hi[0], e = [...l][0]; setTimeout(() => rxShow({ i, to: -1, r: e, say: l.slice(e.length) }), 60); }); b.append(el('i', '', TEMPERS[t][0]), el('span', '', TEMPERS[t][1])); b.setAttribute('aria-pressed', String(s.m === t)); temp.append(b); });
+      m.append(big, inp, faces, temp);
+      row.append(el('button', 'tg-b', 'Remove', () => { edit = ''; S.seats.splice(i, 1); push(null); }), el('button', 'tg-b go', 'Done', () => { name(); inp.blur(); edit = ''; ctx.feel(10); push(null); }));
+      r.append(m, row);
+      r._edit = inp;
     }
     function over(r) {
       const m = el('div', 'tg-mid'), l = el('div', 'tg-list'), row = el('div', 'tg-row'), me = mine();
@@ -794,7 +961,7 @@ body.typing .tg-hush { display: none; }
       const w = S.rank && S.rank[0] ? S.rank[0].i : -1;
       m.append(el('div', 'tg-big', w === me ? 'You win! \u{1F389}' : nm(w) + ' wins! \u{1F389}'), l);
       if (host) row.append(el('button', 'tg-b go wide', '\u21BB Play again', () => {
-        const keep = S.seats.filter(s => !s.away).map(s => ({ id: s.id, n: s.n, bot: s.bot })), g = S.g, id = S.id;
+        const keep = S.seats.filter(s => !s.away).map(s => ({ id: s.id, n: s.n, bot: s.bot, av: s.av, m: s.m, k: s.k })), g = S.g, id = S.id;
         S = { g, id, by: ctx.id, ph: 'lobby', v: S.v, seats: keep, opt: opts(g) }; secret = null; endAt = 0; ctx.state({ ph: 'lobby' });
         if (keep.length >= G().min) begin(); else push({ e: 'open' });
       })); else row.append(el('p', 'tg-say', 'Waiting for ' + nm(seatOf(S.by)) + ' to play again'));
@@ -855,7 +1022,7 @@ body.typing .tg-hush { display: none; }
         die.setAttribute('aria-label', can ? 'Roll the dice' : 'The dice: ' + d);
         if (e.e === 'roll' && shown !== S.v) { die.classList.remove('mine', 'roll'); void die.offsetWidth; die.classList.add('roll'); }
         const who = my ? 'You' : nm(S.turn);
-        say.textContent = e.no === 'three' ? 'Three 6s: turn lost' : e.no === 'none' ? 'No move' : S.st === 'move' ? (my ? 'Tap a piece' : who + ' picks') : can ? (e.e === 'again' ? 'Roll again!' : 'Your roll') : who + (my ? '' : '\u2019s turn');
+        say.textContent = e.no === 'three' ? 'Three 6s: turn lost' : e.no === 'none' ? 'No move' : S.st === 'move' ? (my ? 'Tap a piece' : who + ' picks') : can ? (e.e === 'again' ? 'Roll again!' : 'Your roll') : '';
         head.firstChild.textContent = my ? (S.st === 'move' ? 'Tap the piece to move' : '\u{1F3B2} Your turn') : '\u{1F3B2} ' + nm(S.turn) + '\u2019s turn';
         toks.forEach((a, s) => a.forEach((t, k) => t.classList.toggle('can', my && S.st === 'move' && s === me && (S.can || []).includes(k))));
         if (e.e === 'move' && shown !== S.v && toks[e.s] && toks[e.s][e.i]) {
@@ -1502,7 +1669,7 @@ body.typing .tg-hush { display: none; }
 
     let sizeT = 0;
     addEventListener('resize', () => { clearTimeout(sizeT); sizeT = setTimeout(() => { if (!S) return; const b = ctx.box(), r = b && b.querySelector('.tg'); if (r && r._word) return; if (r) r.dataset.key = ''; draw(); }, 120); });
-    return { open, msg, leave, stop: () => stop(), draw, setup, active: () => !!S, busy: () => !!S && S.ph !== 'over' && (host || mine() >= 0), _state: () => S, _secret: () => secret, _push: push };
+    return { open, msg, leave, heardRx, stop: () => stop(), draw, setup, active: () => !!S, busy: () => !!S && S.ph !== 'over' && (host || mine() >= 0), _state: () => S, _secret: () => secret, _push: push };
   }
 
   root.GirGirTables = { create, GAMES, rules: { C_DRAW, C_PLAY, L_PATH, L_SAFE, lSquare, lWhere, lMoves, lHits, lSeats, lBest, C_ROUNDS, cSolve, cFits, cAdd, cRank, cSuit, cJoker, cPts, cName, cWaste, WLIST } };

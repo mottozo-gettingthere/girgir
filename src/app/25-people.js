@@ -210,7 +210,8 @@ function circleBadges(d, p) {
   if (typeof reactLive === 'function') reactLive(d, p.me ? 'me' : p.id);
   if (p.me) {
     d.classList.add('mine');
-    d.addEventListener('click', e => { if (!e.target.closest('.pp-x')) openProfile(true); });
+    d.addEventListener('click', e => { if (!e.target.closest('.pp-x, .pp-rp') && Date.now() - Number(d.dataset.heldAt || 0) > 700) openProfile(true); });
+    avBind(d, p);
   } else {
     /* Double-tap someone's circle: their card. */
     d.addEventListener('click', e => {
@@ -219,7 +220,7 @@ function circleBadges(d, p) {
       const t = Date.now();
       if (t - (d.tapAt || 0) < 380) { d.tapAt = 0; personShow(p.id); } else d.tapAt = t;
     });
-    if (typeof reactBindCircle === 'function') reactBindCircle(d, p);
+    avBind(d, p);
   }
   if (!prof) return;
   const mk = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; return s; };

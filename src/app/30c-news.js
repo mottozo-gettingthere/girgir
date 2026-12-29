@@ -10,6 +10,21 @@
    check asks for it). Kinds: new, rework, fix, patch. `tour` only for big ones, 2 to 4
    slides: [drawing, title, one or two short sentences]. */
 var NEWS = [
+  { n: 122, c: 69, d: '2026-12-29', name: 'Photos that arrive', items: [
+    ['fix', 'Photos, videos and sound get through: if the call drops, they wait and carry on'],
+    ['fix', 'Typing on iPhone: the box stays above the keyboard'],
+    ['new', 'Send files too: PDF, Word, Excel and text, in Share'],
+    ['new', 'Photos, videos and sound open inside GirGir, and so does the camera'],
+    ['new', 'Play Ludo and Carioca with computer players. Pick their names and faces'],
+    ['new', 'Hold a face in a call to send that person a reaction'],
+    ['new', 'More real sounds: laugh, baby, dog, cat, goat, kiss and others'],
+    ['new', 'Recorded pads can use your voice effects'],
+    ['new', 'On iPhone and iPad, the app\u{2019}s calls show as real calls'],
+    ['rework', 'Text is now inside Pulse: swipe down for Text, up to go back'],
+    ['rework', 'SOS asks before it sends, and sends by itself after 30 seconds'],
+    ['fix', 'Morse shows its messages again when you come from Music'],
+    ['fix', 'Updates keep everything you made']
+  ] },
   { n: 121, c: 68, d: '2026-12-28', name: 'Pulse mode', items: [
     ['rework', 'Call mode is now part of Pulse: its moving picture is called Wave'],
     ['new', 'One React button: send an emoji, a sound, or both together'],

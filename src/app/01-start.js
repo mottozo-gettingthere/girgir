@@ -31,10 +31,10 @@ const $ = id => document.getElementById(id);
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
 //#wifi
-const APP_VERSION = 121;
+const APP_VERSION = 122;
 const CODE_OF = 12;
 //#cell
-const APP_VERSION = 68;
+const APP_VERSION = 69;
 const CODE_OF = 56;
 //#both
 
@@ -59,21 +59,10 @@ const INSTALLED_KEY = 'girgir5g-installed';
 const NAME_KEY = 'girgir-name';
 //#wifi
 const LAST_KEY = 'girgir-last';
-/* Also kept: choices the person made that both modes share (ping sound,
-   vibration, the floating talk button) and the app's update notes. They
-   hold no call data. Without them every launch in this mode forgot them. */
-const SHARED_KEEP_KEYS = ['girgir-news', 'girgir-agreed', 'girgir-mutes', 'girgir-av', 'girgir-avs', 'girgir-av-pic', 'girgir-av-pics', 'girgir-name-font', 'girgir-name-fonts', 'girgir-ping-tone', 'girgir-sos', 'girgir-pulse-view', 'girgir-fun-key', 'girgir-react-key', 'girgir-react-tab', 'girgir-log', 'girgir-full-call', 'girgir-bar-reel', 'girgir-call-ear', 'girgir-native-voice', 'girgir-datasaver', 'girgir-show-call', 'girgir-vibe', 'girgir-bubble', 'girgir-bubble-asked',
-  'girgir-morse-sort', 'girgir-morse-show', 'girgir-morse-guide', 'girgir-tour',
-  'girgir-game', 'girgir-tables', 'girgir-words-seen', 'girgir-update-checked', 'girgir-update-auto', 'girgir-update-ready', 'girgir-people-view', 'girgir-replay', 'girgir-mood', 'girgir-show-batt', 'girgir-show-net', 'girgir-songs', 'girgir-voice-amt', 'girgir-songbook', 'girgir-clean', 'girgir-saver', 'girgir-holdhint', 'girgir-status', 'girgir-status-at', 'girgir-bio', 'girgir-friendable', 'girgir-ftag', 'girgir-push-token', 'girgir-beta', 'girgir-ear', 'girgir-lefty', 'girgir-follow', 'girgir-push-hand', 'girgir-links-asked', 'girgir-links-want', 'girgir-pad-shake', 'girgir-pad-words', 'girgir-piano-tune', 'girgir-guitar-tune', 'girgir-touch-strength', 'girgir-feel-keys', 'girgir-metro', 'girgir-ringtone', 'girgir-loop-mixok', 'girgir-loop-tour', 'girgir-trivia', 'girgir-trivia-seen'];
-const KEEP_KEYS = [INSTALLED_KEY, NAME_KEY, LAST_KEY].concat(SHARED_KEEP_KEYS);
-/* Girgir 5G (/cell/) is a separate app on this same origin, so it shares
-   this storage. Its keys start with this and are left alone. */
-const OTHER_APP_PREFIX = 'girgir5g-';
 //#cell
 const LAST_KEY = 'girgir5g-last';
 const WIFI_OK_KEY = 'girgir5g-wifi-ok';
 const WIFI_INSTALLED_KEY = 'girgir-installed';
-const KEEP_KEYS = [INSTALLED_KEY, LAST_KEY, WIFI_OK_KEY, OWN_PREFIX + 'house', OWN_PREFIX + 'groups', OWN_PREFIX + 'lastcall', OWN_PREFIX + 'calls', OWN_PREFIX + 'dm', OWN_PREFIX + 'dmaway', OWN_PREFIX + 'dmasked', OWN_PREFIX + 'dmkeep', OWN_PREFIX + 'backupat', OWN_PREFIX + 'huddle', OWN_PREFIX + 'rings', OWN_PREFIX + 'autoup', OWN_PREFIX + 'carry', OWN_PREFIX + 'webpush'];
 
 /* The Worker: a small Cloudflare Worker (turn-worker/ in this repository)
    that hands out TURN relay credentials good for a few hours, and is the
@@ -187,40 +176,27 @@ let savedCancel1 = null, savedCancel2 = null;
 
 /* ---------------- settings ---------------- */
 
-/* Wipe anything a previous version or session left on this device. */
+/* What people made is never cleared (owner, 29 December: "when updating can you keep
+   personal files such as already established channels and add friends and music pads
+   records"). Until then every key and database not on a list was deleted at each start,
+   so anything new and forgotten on the list went with the next launch. Now only what is
+   known to be left over goes: the old settings, never written any more. */
+const OLD_KEYS = ['girgir', 'girgir5g-settings'];
 function purgeStoredData() {
   try {
-    if (!REMEMBER_SETTINGS) {
-      /* The only thing carried between launches. iOS gives a page no way to
-         tell it has already been added to the home screen, so without this
-         the install hint would nag forever in a Safari tab. One boolean -
-         no call data of any kind survives a launch. */
-//#cell
-      /* Only this app's own keys: the rest of the origin belongs to Girgir. */
-//#both
-      const drop = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-//#wifi
-        if (k && !KEEP_KEYS.includes(k) && !k.startsWith(OTHER_APP_PREFIX)) drop.push(k);
-//#cell
-        if (k && k.startsWith(OWN_PREFIX) && !KEEP_KEYS.includes(k)) drop.push(k);
-//#both
-      }
-      drop.forEach(k => localStorage.removeItem(k));
-    }
+    OLD_KEYS.forEach(k => localStorage.removeItem(k));
     sessionStorage.clear();
   } catch (e) { /* storage blocked */ }
-//#wifi
+  storeKeep();
+}
+/* Asks the browser not to clear this away when the phone is short of room (no question
+   in Chrome and Safari; in the apps it is kept anyway). Firefox would ask: not there. */
+function storeKeep() {
   try {
-    if (indexedDB.databases) {
-      indexedDB.databases()
-        /* Your own sound pads (Music › Mine) are kept. */
-        .then(dbs => dbs.forEach(db => db.name && db.name !== 'girgir-sounds' && db.name !== 'girgir-dmfiles' && indexedDB.deleteDatabase(db.name)))
-        .catch(() => {});
-    }
-  } catch (e) { /* not supported */ }
-//#both
+    const st = navigator.storage;
+    if (!st || !st.persist || /Firefox/.test(navigator.userAgent)) return;
+    st.persisted().then(ok => ok || st.persist()).catch(() => {});
+  } catch (e) { /* older browser */ }
 }
 
 function load() {
@@ -348,6 +324,9 @@ function goBack() {
   /* Leaving without agreeing is leaving. */
   if (agreeUp()) return false;
   if ($('agree') && !$('agree').hidden) { $('agree').remove(); return true; }
+  if (mvClose() || camClose()) return true;
+  /* An SOS waiting for Send or Cancel: Back is neither. */
+  if (sosAskT) return true;
   if (newsTourClose()) return true;
   if (endSlideClose()) return true;
   if (timedClose()) return true;
@@ -525,8 +504,11 @@ function holdSay(key, face, text, cls, clear) {
 }
 function holdSayOff() { if (holdSayEl) holdSayEl.remove(); holdSayEl = null; }
 
-function toast(msg, ms = 2600) {
+/* `tap`: what a tap on it does. */
+function toast(msg, ms = 2600, tap) {
   ui.toast.textContent = msg;
+  ui.toast.onclick = tap ? () => { ui.toast.hidden = true; tap(); } : null;
+  ui.toast.classList.toggle('taps', !!tap);
   ui.toast.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { ui.toast.hidden = true; }, ms);

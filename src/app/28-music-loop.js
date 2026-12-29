@@ -1,7 +1,7 @@
 /* ----- Music: the loop, fun sounds and your own sounds (owner, 3 December) -----
-   Three tabs on the Music screen: Play (the instruments, as before), Fun (16
-   sounds made here from oscillators and noise: nothing copied, so nothing to
-   license) and Mine (8 pads for your own sounds: hold Record, or pick a
+   Three tabs on the Music screen: Play (the instruments, as before), Fun
+   (sounds made here from oscillators and noise, and a few public domain
+   recordings, 27b-recorded-sounds.js) and Mine (8 pads for your own sounds: hold Record, or pick a
    file). Above them the loop: ● records 2 or 4 bars of whatever this phone
    plays (notes, fun sounds, pads), 🎤 records them of your voice; up to 4
    layers, and every phone in the call plays it (only the notes travel; a
@@ -11,9 +11,21 @@
 /* `off`: no key in Fun (owner, 28 December: replacements come later). Saved
    tunes and older phones still play them, and `clap` is the held crowd. */
 const FUN_SOUNDS = [
+  { id: 'kiss', face: '💋', name: 'MWAH', c: '#ff5fa2' },
+  { id: 'laugh', face: '🤣', name: 'LAUGH', c: '#ffd166' },
+  { id: 'baby', face: '👶', name: 'GIGGLE', c: '#ff8a4c' },
+  { id: 'fart', face: '💩', name: 'FART', c: '#9be15d' },
+  { id: 'burp', face: '🤢', name: 'BURP', c: '#3ddcc4' },
+  { id: 'woof', face: '🐶', name: 'WOOF', c: '#f2a93b' },
+  { id: 'meow', face: '🐱', name: 'MEOW', c: '#ffd166' },
+  { id: 'quack', face: '🦆', name: 'QUACK', c: '#6aa8ff' },
+  { id: 'cow', face: '🐮', name: 'MOO', c: '#b68cff' },
+  { id: 'goat', face: '🐐', name: 'GOAT', c: '#9be15d' },
+  { id: 'rooster', face: '🐓', name: 'ROOSTER', c: '#ff6b6b' },
+  { id: 'squeak', face: '🧸', name: 'SQUEAK', c: '#ff5fa2' },
   { id: 'horn', face: '📯', name: 'AIRHORN', c: '#ff6b6b' },
   { id: 'rim', face: '🥁', name: 'BA-DUM-TSS', c: '#f2a93b', off: true },
-  { id: 'sad', face: '🎺', name: 'SAD TROMBONE', c: '#b68cff' },
+  { id: 'sad', face: '🎺', name: 'TROMBONE', c: '#b68cff' },
   { id: 'crick', face: '🦗', name: 'CRICKETS', c: '#9be15d' },
   { id: 'scratch', face: '💿', name: 'SCRATCH', c: '#6aa8ff', off: true },
   { id: 'clap', face: '👏', name: 'APPLAUSE', c: '#ff8a4c', off: true },
@@ -26,8 +38,7 @@ const FUN_SOUNDS = [
   { id: 'boom', face: '💥', name: 'BOOM', c: '#ff8a4c' },
   { id: 'whoosh', face: '💨', name: 'WHOOSH', c: '#6aa8ff', off: true },
   { id: 'cash', face: '💰', name: 'CHA-CHING', c: '#9be15d', off: true },
-  { id: 'zap', face: '⚡', name: 'LASER', c: '#b68cff' },
-  { id: 'quack', face: '🪿', name: 'QUACK', c: '#ffd166' }
+  { id: 'zap', face: '⚡', name: 'LASER', c: '#b68cff' }
 ];
 const MUS_PAD_ICONS = ['🎵', '🎤', '🔊', '🎶', '🎧', '📢', '🎙️', '💿'];
 const MUS_PAD_COLORS = ['#3ddcc4', '#f2a93b', '#b68cff', '#ff5fa2', '#6aa8ff', '#9be15d', '#ff8a4c', '#ffd166'];
@@ -92,8 +103,8 @@ const KEPT_POPS = [['\u2764\uFE0F', 'beat', '#ff6b9a'], ['\u2B50', 'spin', '#ffd
 const REACTS = KEPT_POPS.map((p, i) => p.concat(['Love', 'Star', 'Clap', 'Cheer', 'Nice'][i])).concat([
   ['\u270B', 'wave', '#ffd25a', 'Hand'], ['\u{1F602}', 'nod', '#ffd25a', 'Haha'], ['\u{1F62E}', 'beat', '#7aa5d8', 'Wow'], ['\u{1F622}', 'nod', '#6aa8ff', 'Sad'],
   ['\u{1F525}', 'beat', '#ff8a4c', 'Fire'], ['\u{1F389}', 'spin', '#b68cff', 'Party'], ['\u{1F64F}', 'nod', '#9be15d', 'Thanks'], ['\u{1F44B}', 'wave', '#4fd6c0', 'Hello'],
-  ['\u{1F44E}', 'nod', '#8a97a3', 'No'], ['\u{1F914}', 'nod', '#f2a93b', 'Hmm']]);
-const REACT_ORDER = [5, 2, 4, 0, 6, 3, 7, 9, 10, 11, 8, 12, 13, 14, 1];
+  ['\u{1F44E}', 'nod', '#8a97a3', 'No'], ['\u{1F914}', 'nod', '#f2a93b', 'Hmm'], ['\u{1F618}', 'beat', '#ff5fa2', 'Kiss'], ['\u{1F917}', 'raise', '#ffd25a', 'Hug']]);
+const REACT_ORDER = [5, 2, 4, 0, 15, 16, 6, 3, 7, 9, 10, 11, 8, 12, 13, 14, 1];
 const LOOP_TOUR_KEY = 'girgir-loop-tour';
 /* Sounds by hash: { b64 (8-bit mu-law at r Hz), r, own, buf } */
 const musSnd = new Map(), musParts = new Map(), musAsked = new Map(), musSent = new Map();
@@ -168,24 +179,8 @@ function funPlay(id, at) {
   const snare = (a, pk) => { const g = gn(0); env(g, a, 0.001, pk, 0.005, 0.15); chain(noise(a, 0.2), flt('highpass', 1400), g, out); const g2 = gn(0); env(g2, a, 0.002, pk * 0.5, 0.005, 0.08); chain(osc('triangle', 190, a, a + 0.12), g2, out); };
   const crash = (a, pk, len) => { const p = flt('peaking', 8000, 0.7); p.gain.value = 6; const g = gn(0); env(g, a, 0.003, pk, 0.02, len); chain(noise(a, len + 0.1), flt('highpass', 4500), p, g, out); };
   const bell = (a, f, pk) => [[1, 1, 1.2], [2.76, 0.4, 0.5], [5.4, 0.2, 0.25]].forEach(x => { const g = gn(0); env(g, a, 0.002, pk * x[1], 0.005, x[2]); chain(osc('sine', f * x[0], a, a + x[2] + 0.06), g, out); });
-  if (id === 'quack') {
-    /* A buzzing reed through a mouth that opens and shuts: qu-A-ck, three
-       times, each a little lower and softer. */
-    [[0, 0.2, 1], [0.27, 0.15, 0.8], [0.48, 0.17, 0.62]].forEach(([d, len, pk], i) => {
-      const a = t + d, end = a + len, f = 300 - i * 18, o = osc('sawtooth', f * 0.82, a, end + 0.06), sh = musShaper(ctx, 4), g = gn(0), rough = gn(0.35), body = gn(1);
-      o.frequency.linearRampToValueAtTime(f * 1.12, a + 0.035); o.frequency.linearRampToValueAtTime(f * 0.78, end);
-      osc('square', 74, a, end + 0.06).connect(rough); rough.connect(body.gain);
-      chain(o, body, sh);
-      [[520, 1250, 760, 5, 1], [1150, 2050, 1500, 6, 0.75], [2700, 3100, 2800, 7, 0.4]].forEach(([f0, f1, f2, q, v]) => {
-        const b = flt('bandpass', f0, q);
-        b.frequency.setValueAtTime(f0, a); b.frequency.exponentialRampToValueAtTime(f1, a + 0.05); b.frequency.setValueAtTime(f1, a + len * 0.55); b.frequency.exponentialRampToValueAtTime(f2, end);
-        chain(sh, b, gn(v), g);
-      });
-      env(g, a, 0.014, pk * 1.1, Math.max(0.02, len - 0.055), 0.04);
-      g.connect(out);
-      const k = gn(0); env(k, end - 0.012, 0.002, pk * 0.16, 0.003, 0.022); chain(noise(end - 0.012, 0.04), flt('bandpass', 2300, 1.5), k, out);
-    });
-  } else if (id === 'horn') {
+  if (REC_SOUNDS[id]) recPlay(ctx, id, t, out);
+  else if (id === 'horn') {
     [[0, 0.12], [0.17, 0.12], [0.34, 0.62]].forEach(x => {
       const a = t + x[0], len = x[1], sh = musShaper(ctx, 3), bp = flt('peaking', 1400, 1), g = gn(0);
       bp.gain.value = 9;
@@ -375,7 +370,7 @@ async function musPush(h, x) {
     if (i === 0 && pad) { o.nm = pad.name; o.by = String(myName || '').slice(0, 24); }
     if (x) { if (!sendTo(x, o)) return; } else sendAll(o);
     /* A long sound leaves in steps, so a ping or a word is not stuck behind it. */
-    if (i % 8 === 7 && links().some(c => c.bufferedAmount > 512 * 1024)) await drainLinks();
+    if (i % 8 === 7 && links().some(c => c.bufferedAmount > LINK_ROOM)) await drainLinks();
   }
   if (typeof glog === 'function') glog('music', 'sent a sound (' + Math.round(e.b64.length / 1024) + ' KB)');
 }
@@ -463,9 +458,10 @@ function musMsg(m, cid) {
   } else if (m.t === 'react' || m.t === 'reactto') {
     /* Someone's reaction (owner: global between modes): it pops on THEIR
        circle; one for everyone grows out of it over the band. */
-    const r = Math.max(0, Math.min(REACTS.length - 1, m.r | 0));
+    const r = Math.max(0, Math.min(REACTS.length - 1, (m.x || m.r) | 0));
     if (m.t === 'react') { bandGrow(cid, false, REACTS[r][0], REACTS[r][2], REACTS[r][1]); eqMark(circleName(cid)); }
-    else { reactShow(cid, false, r); buzz(10); }
+    else avThrow(cid, 'me', r, FUN_SOUNDS.find(f => f.id === m.f));
+    if (tables && tables.heardRx) tables.heardRx(String(m.p || ''));
   } else if (m.t === 'loop') loopIn(m);
 }
 function musCallEnd() {
@@ -1067,7 +1063,7 @@ function musDbLoad() {
       if (!c) { minePaint(); return; }
       const v = c.value, i = Number(c.key);
       if (v && i >= 0 && i < MUS_PADS && typeof v.b64 === 'string' && /^[0-9a-f]{16}$/.test(v.h)) {
-        musPads[i] = { h: v.h, name: String(v.name || 'Sound').slice(0, 14), secs: Number(v.secs) || 0 };
+        musPads[i] = Object.assign({ h: v.h, name: String(v.name || 'Sound').slice(0, 14), secs: Number(v.secs) || 0 }, typeof v.dry === 'string' && v.dry ? { dry: v.dry, v: voiceInfo(v.v).id } : null);
         musKeep(v.h, v.b64, v.r || MUS_RATE, true);
         const tk = /^Take (\d+)$/.exec(musPads[i].name);
         if (tk) mineTakes = Math.max(mineTakes, Number(tk[1]));
@@ -1096,11 +1092,13 @@ function mineTrim(buf) {
   for (let i = 0; i < fd; i++) out[len - 1 - i] *= i / fd;
   return { mono: out, sr, cut };
 }
-function mineSet(i, tr, name) {
+/* `as`: {dry, v}, the sound as it was recorded and the voice it was put through
+   (28d-pad-voice.js). */
+function mineSet(i, tr, name, as) {
   const enc = musEncode(tr.mono, tr.sr);
   musKeep(enc.h, enc.b64, MUS_RATE, true);
-  musPads[i] = { h: enc.h, name, secs: Math.round(enc.secs * 10) / 10 };
-  musDbPut(i, { h: enc.h, name, b64: enc.b64, r: MUS_RATE, secs: musPads[i].secs });
+  musPads[i] = Object.assign({ h: enc.h, name, secs: Math.round(enc.secs * 10) / 10 }, as || null);
+  musDbPut(i, Object.assign({ b64: enc.b64, r: MUS_RATE }, musPads[i]));
   musGc();
   minePaint();
   mineSheetPaint();
@@ -1642,34 +1640,27 @@ function reactTo(id, obj) {
   const x = extras.find(e => 'x' + e.id === id);
   return x ? sendTo(x, obj) : false;
 }
-function reactSend(to, r) {
+/* `r` is the place in REACTS (older phones know the first 15 and show a heart for the
+   rest); `f`: a fun sound thrown at one person. */
+function reactSend(to, r, f) {
   r = Math.max(0, Math.min(REACTS.length - 1, r | 0));
   const now = Date.now();
   if (now - reactAt < 220 || !gdMay('react')) return false;
   reactAt = now;
-  const by = String(myName || '').slice(0, 24);
+  const o = { t: to === '*' ? 'react' : 'reactto', r: r > 14 ? 0 : r, by: String(myName || '').slice(0, 24) };
+  if (r > 14) o.x = r;
   if (to === '*') {
-    if (anyLinkOpen()) sendAll({ t: 'react', r, by });
+    if (anyLinkOpen()) sendAll(o);
+    if (tables && tables.heardRx) tables.heardRx(gameId);
     bandGrow('', true, REACTS[r][0], REACTS[r][2], REACTS[r][1]);
     eqMark('');
-  } else if (reactTo(to, { t: 'reactto', r, by })) reactShow(to, false, r);
-  else { toast('Could not reach them just now'); return false; }
+  } else {
+    if (f) o.f = f.id;
+    if (!reactTo(to, o)) { toast('Could not reach them just now'); return false; }
+    avThrow('me', to, r, f);
+  }
   buzz(12);
   return true;
-}
-/* Hold someone else's circle (called for each circle as it is drawn). */
-function reactBindCircle(d, p) {
-  if (p.me) return;
-  holdPick(d, {
-    label: 'React to ' + (p.name || 'them'),
-    title: 'TO ' + String(p.name || 'THEM').toUpperCase().slice(0, 14),
-    plain: true,
-    skip: '.pp-x, .pp-rp, .pp-edit',
-    items: () => [{ id: 'ping', face: '\u{1F514}', name: 'Ping' }].concat(reactItems()),
-    current: () => '',
-    tap: () => {},
-    pick: id => id === 'ping' ? pingOne(p.id) : reactSend(p.id, Number(id))
-  });
 }
 /* Hold the group's name: one for everyone. */
 function reactInit() {
@@ -1761,6 +1752,7 @@ function mineSheetOpen(i) {
   if (i < 0) { if (mineRec) mineRecStop(); sh.hidden = true; mineSlot = -1; return; }
   mineSlot = i;
   mineForKey = false;
+  padVoiceOpen(i);
   sh.dataset.at = String(Date.now());
   sh.hidden = false;
   padShareOpen(false);
@@ -1777,6 +1769,7 @@ function mineSheetPaint() {
   $('padTitle').textContent = p ? p.name : 'Pad ' + (i + 1);
   $('padSub').textContent = p ? p.secs.toFixed(1) + ' s · tap the pad to play' : 'Empty: add a sound';
   $('padHas').hidden = !p;
+  padVoicePaint();
   if (!p && padSharing) padShareOpen(false);
   const gifts = mineGifts(), gb = $('padGifts');
   gb.hidden = !gifts.length;
@@ -1850,9 +1843,11 @@ function mineRecStop() {
   r.chunks.forEach(c => { ch.set(c, o); o += c.length; });
   const tr = mineTrim(buf);
   if (!tr) { $('padSay').textContent = 'Nothing heard. Try again closer to the mic.'; return; }
-  mineSet(mineSlot, tr, 'Take ' + (++mineTakes));
-  if (mineForKey) { funKeySet('m:' + musPads[mineSlot].h); $('padSay').textContent = 'Saved. It is in React too.'; }
-  else $('padSay').textContent = 'Saved. Tap the pad to play it.';
+  padVoiceSet(mineSlot, tr, 'Take ' + (++mineTakes), padVoice).then(ok => {
+    if (!ok) return;
+    if (mineForKey) { funKeySet('m:' + ok); $('padSay').textContent = 'Saved. It is in React too.'; }
+    else $('padSay').textContent = 'Saved. Tap a face to change the voice.';
+  });
 }
 async function minePickFile(e) {
   const inp = e && e.target, f = inp && inp.files && inp.files[0], i = mineSlot;
@@ -2004,6 +1999,7 @@ function musInit() {
     '<div class="pad-t"><b id="padTitle"></b><small id="padSub"></small></div>' +
     '<button class="icon-btn" id="padClose" aria-label="Close">&times;</button></div>' +
     '<button type="button" class="pad-big rec" id="padRec"><span id="padRecTxt">🎙️ Hold to record</span><i class="pad-lvl" id="padLvl"></i></button>' +
+    '<div class="pad-voices" id="padVoices" role="group" aria-label="Voice for this pad"></div>' +
     '<label class="pad-big"><span aria-hidden="true">📁</span>Pick a file<input type="file" id="padFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" aria-label="Pick a sound file"></label>' +
     '<div class="pad-row" id="padHas" hidden><button type="button" id="padPlay">▶ Play</button><button type="button" id="padShareBtn" aria-expanded="false">📤 Share</button><button type="button" class="del" id="padDel">🗑 Remove</button></div>' +
     '<div class="pad-share" id="padShare" hidden></div>' +

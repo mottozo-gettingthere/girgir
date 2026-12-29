@@ -539,3 +539,19 @@ and can be used as a reaction".
 way of a finger (`.dr-hw`): booms, hi-hat stand and pedal, snare stand, tom holder on the kick, legs, spurs,
 floor and rug. One drawing for the full kit, one for the single row of a short pad. It shares the drums'
 unit (`--u`), so moving a drum in `19-drawn-pads.css` means moving its stand here too.
+
+## Recorded fun sounds (owner, 29 December, picked from a listening page; released in 1.22 / 0.69)
+
+- `27b-recorded-sounds.js`: `REC_SOUNDS`, small MP3s in base64 (about 230 KB a page). A sound whose id is there
+  plays the recording, otherwise `funPlay` makes it. All public domain (CC0); the sources are at the top
+  of the file. Check a sound's own page for CC0 before adding one.
+- Kept by the owner: laugh, baby, goat, rooster, cow, fart, burp, boing, squeak, and "Coin coin" as the quack.
+  **Stand-ins until they pick:** kiss (Mwah 1), woof (Dog 1), meow (Cat 1).
+- Fun is five tiles a row (eight on a phone on its side), as many rows as needed, no scrolling.
+
+## Pads in your voices (owner, 29 December; released in 1.22 / 0.69)
+
+`28d-pad-voice.js`. A take goes through the voice you talk with, or the face tapped in the pad's card, offline
+(`padVoiceRender`: `buildVoice` in an OfflineAudioContext). The record in `girgir-sounds` keeps `dry` (the
+take as recorded, mu-law base64) and `v`, so another face remakes the same take later, on any pad.
+Still 3 s at most: slow-mo of a long take is cut.

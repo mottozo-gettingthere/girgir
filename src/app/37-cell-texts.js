@@ -362,7 +362,21 @@ function dmEl() {
   $('dmIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('dmForm').requestSubmit(); } });
   dmSlideBind();
   if (window.visualViewport) {
-    const fit = () => { w.style.setProperty('--vvh', Math.round(window.visualViewport.height) + 'px'); w.style.setProperty('--vvt', Math.round(window.visualViewport.offsetTop) + 'px'); };
+    let tall = 0, slid = 0;
+    const fit = () => {
+      const vv = window.visualViewport, on = document.activeElement === $('dmIn');
+      if (!on) { tall = vv.height; slid = 0; }
+      /* An iPhone that does not count its keyboard (see kbCover): the slide tells. */
+      const up = vv.offsetTop + scrollY, blind = on && tall && vv.height > tall - 100;
+      if (blind && up > 1) slid = Math.max(slid, Math.min(up, tall * 0.6));
+      if (blind && up > 1) scrollTo(0, 0);
+      const room = Math.round(vv.height - (blind ? slid : 0));
+      w.style.setProperty('--vvh', room + 'px');
+      /* A phone on its side with the keyboard up: the words and the box come first. */
+      w.classList.toggle('short', on && room < 300);
+      w.style.setProperty('--vvt', Math.round(vv.offsetTop) + 'px');
+    };
+    $('dmIn').addEventListener('blur', () => setTimeout(fit, 50));
     window.visualViewport.addEventListener('resize', fit);
     window.visualViewport.addEventListener('scroll', fit);
     fit();
@@ -612,13 +626,12 @@ function dmMediaBody(key, x) {
 async function dmMediaOpen(x) {
   if (x.k === 'voice') {
     const bl = await dmFileGet(x.id);
-    if (bl) new Audio(URL.createObjectURL(bl)).play().catch(() => {}); else toast('Not on this phone any more', 2500);
+    if (bl) soundView({ kind: 'voice', url: URL.createObjectURL(bl), own: true, blob: bl, me: x.me, who: x.me ? '' : friendName(friendByKey(dmOpenKey)), name: x.n, mime: x.mime }); else toast('Not on this phone any more', 2500);
     return;
   }
-  const S = saverPlugin();
-  if (x.uri && S) { S.open({ uri: x.uri, mime: x.mime }).catch(() => toast('No app here opens it', 3000)); return; }
   const bl = await dmFileGet(x.id);
-  if (bl) openMedia({ kind: x.k, url: URL.createObjectURL(bl), mime: x.mime }); else toast('Not on this phone any more', 2500);
+  if (bl) mediaView({ kind: x.k, url: URL.createObjectURL(bl), own: true, blob: bl, uri: x.uri, me: x.me, name: x.n, mime: x.mime });
+  else if (x.uri && saverPlugin()) mediaView({ kind: x.k, uri: x.uri, me: x.me, mime: x.mime }); else toast('Not on this phone any more', 2500);
 }
 /* From the thread: in a call it goes now, else it waits. */
 async function dmSendMedia(key, blob, name) {
@@ -636,6 +649,8 @@ async function dmFlushMedia(key) {
     const t = dmAll()[key];
     for (const x of (t ? t.m : []).filter(y => y.me && y.k && y.st === 'q')) {
       if (!dmLinked(key)) break;
+      /* Already on its way in this call: it finds the link again by itself. */
+      if (mediaOut.some(q => q.dm && q.dm.id === x.id)) continue;
       const bl = await dmFileGet(x.id);
       if (!bl) { const o = dmAll(); const y = o[key].m.find(z => z.id === x.id); if (y) { y.st = 'f'; dmSaveAll(o); } continue; }
       await sendMedia(bl, x.n, { key, id: x.id });

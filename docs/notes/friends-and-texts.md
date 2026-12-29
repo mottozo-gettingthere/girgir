@@ -131,6 +131,32 @@ its own date: where two disagree, the newer date wins, and the code beats both.
   phone removed them; a backup with no readable names or keys, wrong
   passcode refused, restored on a third phone; 360 px wide fits.
 
+## Photos, sound and files that arrive
+
+**Sending that survives (owner, 29 December: photos from an iPhone in Safari to Android
+did not arrive; released in 1.22 / 0.69).** `src/app/24c-sending.js`.
+- What is sent waits in an outbox (`mediaOut`), one thing at a time to each person
+  (`mediaTurn`, `mediaPump`), and goes by itself when they are linked again. The picked
+  file is copied first: an iPhone may take it away. Leaving for the photo picker is what
+  cut calls, and before, a photo sent in that moment was lost without a word.
+- `fstart` {re: the same thing on every try, on: 1 = it was cut before} → `fgo` {n: the
+  pieces they already have} → pieces from there → `fend` → `fgot` {ok}. The row says
+  Arrived ✓ only on `fgot`. Six tries without getting further, or 3 minutes, then "Did
+  not reach Bob" with Send again. GirGir 1.21 answers nothing: photos both ways still
+  work, files (PDF…) say "Their GirGir needs the update".
+- **`LINK_ROOM` (128 KB, topped up every 25 ms) is measured, do not raise it or refill on
+  `bufferedamountlow`.** With 256 or 512 KB, or refilled at once, Chrome dropped its own
+  packets (113 to 776 a photo) and the line sometimes fell silent for seconds; with this,
+  none in 28 photos. The same line carries texts, games and pings.
+- Files: PDF, Word, Excel, text (`FILE_TYPES`; no web pages, apps or archives), opened by
+  the phone's own app; Android saves them in Downloads (`SaverPlugin` `DOCS`).
+- Photo, video and sound open in GirGir (`openMedia`). When the texts are out of sight
+  (simple call screen, a game) `mediaHere` says "Photo from Ann · tap to look".
+- Tested in Chrome: 18 photos of 4 MB cut 24 times, all whole and once; five at once in
+  a group of three; old 1.21 both ways; a friend's thread; the No internet page.
+  In Safari's engine (Playwright WebKit, which cannot link there: a stand-in line): photo,
+  video and PDF picked, one cut, one received. Not on a real iPhone or in the Android app.
+
 ## Pulse 2: chat, photos and videos, recording, circles, songs
 
 **Pulse 2: chat, photos and videos, recording, circles, songs (Wi-Fi 0.87,

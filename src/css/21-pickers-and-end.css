@@ -47,6 +47,8 @@
 .pick.big .fz-hint, .pick.big .fz-note, .pick.big .fz-sub { font-size: var(--fs-15); }
 /* The key whose card is open. */
 body:has(.pick[data-w="share"]) #cdShare, body:has(.pick[data-w="set"]) #cdSet { color: var(--mc); background: var(--bg); }
+/* A phone on its side: three rows of Share must fit without scrolling. */
+@media (orientation: landscape) and (max-height: 430px) { .pk-card, .pick.big .pk-card { padding-top: 8px; padding-bottom: 6px; } }
 @media (prefers-reduced-motion: reduce) { .pk-dim { animation: none; } .pk-tile, .pk-tile span { transition: none; } }
 
 /* ---- The bar never moves (27 December) ----
@@ -163,7 +165,6 @@ body.bar-s .cd-talk .cd-tface { gap: 4px; } body.bar-s .cd-talk #cdTalkText { wi
   body.typing #viewLive.clean .clean-deck { width: 100%; flex: none; }
 }
 body.typing #viewLive.clean .stage { min-height: 0; }
-body.typing #viewLive.clean .chat-head { display: none; }
 /* An upright tablet whose keyboard shortens the page keeps its column. */
 body.typing.bar-t #viewLive.clean.view.live:not([hidden]) { padding-inline: calc((100vw - 640px) / 2); }
 /* The call screens never scroll as a whole. */

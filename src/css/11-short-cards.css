@@ -38,6 +38,10 @@
 .timed-sheet.tc-slim .help-foot .btn { grid-row: 1 / span 2; width: auto; min-height: 40px; height: 40px; padding: 0 14px; font-size: var(--fs-13); border-radius: 12px; }
 .timed-sheet.tc-slim .tc-bar { height: 2px; background: transparent; }
 .timed-sheet.tc-slim .tc-bar i { background: linear-gradient(90deg, var(--mint), var(--amber)); }
+/* In a call and in a thread they come at the top: at the bottom they lay over the
+   message box and its Send key. */
+body:is(.dm-on, :has(#viewLive:not([hidden]))) .timed-sheet.tc-slim { align-items: flex-start; padding-top: calc(env(safe-area-inset-top, 0px) + 122px); padding-bottom: 0; }
+@media (max-height: 480px) { body:is(.dm-on, :has(#viewLive:not([hidden]))) .timed-sheet.tc-slim { padding-top: calc(env(safe-area-inset-top, 0px) + 10px); } }
 @keyframes tcSlimIn { from { transform: translateY(14px); opacity: 0; } }
 
 /* ----- On a phone call (Wi-Fi 1.00, 5G 0.47) ----- */
@@ -70,7 +74,7 @@ body:has(#viewLive.clean:not([hidden])) .callbar, body:has(#viewLive.clean:not([
 @keyframes cdBob { 50% { transform: translateY(-3px); } }
 @media (max-height: 640px) { .clean-deck { gap: 7px; } }
 @media (orientation: landscape) and (max-height: 560px) {
-  #viewLive.clean.view.live:not([hidden]) { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); padding-bottom: 8px; column-gap: 18px; }
+  #viewLive.clean.view.live:not([hidden]) { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); padding-bottom: calc(8px + var(--kb, 0px)); column-gap: 18px; }
   #viewLive.clean .people-box { grid-column: 1; grid-row: 1; }
   #viewLive.clean .stage { grid-column: 1; grid-row: 2; }
   #viewLive.clean .clean-deck { grid-column: 2; grid-row: 1 / -1; align-self: center; gap: 8px; padding-top: 0; }

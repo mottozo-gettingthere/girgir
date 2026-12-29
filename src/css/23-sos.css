@@ -53,31 +53,46 @@
 body:has(.sos-sheet:not([hidden])) #sosBar { visibility: hidden; }
 @media (max-height: 480px) { .sos-foot { position: static; } }
 
-/* The count down: red edges closing in on SOS. Only transforms move, so it stays smooth.
-   Each edge starts --o outside the screen, and the page behind turns red too: on an iPad
-   the page can sit a little lower than the glass (after the keyboard, a bar on top), and
-   a dark strip was left at the top (owner, 28 December). */
-html.sos-red { background: #c9251c; }
-.sos-close { --o: 160px; position: fixed; inset: 0; z-index: 95; pointer-events: none; opacity: 0; transition: opacity .25s; }
-.sos-close.in { opacity: 1; }
-.sos-close u { position: absolute; background: #c9251c; transition: transform .25s ease-out; }
-.sos-close u:nth-child(1) { inset: calc(0px - var(--o)) calc(0px - var(--o)) 50%; transform: translateY(calc(var(--o) - 100%)); }
-.sos-close u:nth-child(2) { inset: 50% calc(0px - var(--o)) calc(0px - var(--o)); transform: translateY(calc(100% - var(--o))); }
-.sos-close u:nth-child(3) { inset: 0 50% 0 calc(0px - var(--o)); transform: translateX(calc(var(--o) - 100%)); }
-.sos-close u:nth-child(4) { inset: 0 calc(0px - var(--o)) 0 50%; transform: translateX(calc(100% - var(--o))); }
-.sos-close.in u:nth-child(n) { transform: none; transition: transform 10s linear; }
-.sos-close.in.sent u:nth-child(n) { transition-duration: .2s; }
-.sc-mid {
-  --d: min(250px, 72vw, 74vh); position: absolute; left: 50%; top: 50%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); box-sizing: border-box;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--d) * .03); border-radius: 50%; color: var(--white);
-  background: #0d1417; box-shadow: 0 0 0 5px #ff6b62, 0 0 60px #000c;
+/* The count down (owner, 29 December): one screen of its own, the same everywhere.
+   Dark to its edges, the red only in the middle, so nothing has to meet the glass. */
+.sos-full {
+  position: fixed; inset: 0; z-index: 95; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(14px, 4vh, 36px);
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 20px calc(env(safe-area-inset-bottom, 0px) + 20px); color: var(--white); background: radial-gradient(circle at 50% 38%, #a81d15, #4a0f0c 46%, var(--bg) 82%);
+  opacity: 0; pointer-events: none; transition: opacity .25s; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-.sc-mid b { font: 900 calc(var(--d) * .2)/1 var(--sans); letter-spacing: .06em; margin-right: -.06em; color: #ff8a82; }
-.sc-mid i { font: 800 calc(var(--d) * .4)/1 var(--sans); font-variant-numeric: tabular-nums; animation: sc-tick .3s ease-out; }
-.sc-mid i svg { display: block; width: calc(var(--d) * .34); height: calc(var(--d) * .34); }
-.sc-mid span { font: 700 var(--fs-18)/1.1 var(--sans); }
-.sos-close.sent .sc-mid { background: #c9251c; box-shadow: 0 0 0 5px var(--white); }
-.sos-close.sent .sc-mid b, .sos-close.sent .sc-mid .siren [class^="sn-"] { color: var(--white); stroke: var(--white); }
+.sos-full.in { opacity: 1; }
+.sos-full.in.ask { pointer-events: auto; touch-action: none; }
+.sf-ring { --d: min(270px, 66vw, 40vh); position: relative; width: var(--d); height: var(--d); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--d) * .03); }
+.sf-ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke-width: 9; stroke-linecap: round; }
+.sf-ring > svg circle { stroke: #ffffff2e; }
+.sf-ring > svg .go { stroke: var(--white); stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset 1s linear; }
+.sf-ring b { font: 900 calc(var(--d) * .15)/1 var(--sans); letter-spacing: .08em; margin-right: -.08em; }
+.sf-ring i { font: 800 calc(var(--d) * .42)/1 var(--sans); font-variant-numeric: tabular-nums; animation: sc-tick .3s ease-out; }
+.sf-ring i svg { display: block; width: calc(var(--d) * .4); height: calc(var(--d) * .4); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sf-ring i .siren [class^="sn-"] { stroke: currentColor; }
+.sf-low { width: min(440px, 100%); display: flex; flex-direction: column; align-items: center; gap: clamp(12px, 2.4vh, 20px); }
+.sf-say { margin: 0; font: 700 var(--fs-22)/1.2 var(--sans); text-align: center; text-wrap: balance; }
+.sf-to { display: flex; justify-content: center; gap: 4px; }
+.sf-p { width: 72px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font: 600 var(--fs-13)/1.2 var(--sans); }
+.sf-p > i { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: var(--deep); overflow: hidden; }
+.sf-p > i svg { width: 100%; height: 100%; }
+.sf-p > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-more { justify-content: center; font-size: var(--fs-18); height: 46px; }
+.sf-with { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.sf-with:empty { display: none; }
+.sf-with span { padding: 8px 13px; border-radius: 12px; background: #00000047; font: 600 var(--fs-14)/1 var(--sans); max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-keys { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sf-keys[hidden] { display: none; }
+.sf-keys button { min-height: 72px; border: 0; border-radius: 20px; font: 750 var(--fs-20)/1.1 var(--sans); cursor: pointer; touch-action: manipulation; }
+.sf-keys button:active { transform: scale(.97); }
+.sf-keys button:focus-visible { outline: 3px solid var(--white); outline-offset: 3px; }
+.sf-no { background: #ffffff26; color: var(--white); }
+.sf-go { background: var(--white); color: #a81d15; }
+.sos-full.sent { background: #c9251c; }
+.sos-full.sent .go { stroke-dashoffset: 0 !important; transition-duration: .2s; }
+.sos-full.stopped { background: var(--bg); transition: opacity .25s, background .2s; }
+.sos-full.stopped .sf-ring { opacity: .3; }
+.sos-full.stopped .sf-to, .sos-full.stopped .sf-with { visibility: hidden; }
 @keyframes sc-tick { from { transform: scale(1.25); } }
-/* Less motion: a red frame and the number; nothing travels. */
-@media (prefers-reduced-motion: reduce) { .sos-close:not(.sent) u { display: none; } .sos-close:not(.sent) { box-shadow: inset 0 0 0 16px #c9251c, 0 0 0 160px #c9251c; } .sc-mid i { animation: none; } }
+@media (orientation: landscape) and (max-height: 560px) { .sos-full { flex-direction: row; gap: 40px; } .sf-ring { --d: min(240px, 62vh, 36vw); } .sf-low { width: min(400px, 50vw); } }
+@media (prefers-reduced-motion: reduce) { .sf-ring i { animation: none; } .sf-ring > svg .go { transition: none; } }

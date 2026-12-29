@@ -5,6 +5,15 @@ What went out and when.
 Notes moved word for word from `CLAUDE.md` on 27 December 2026. Each was true on
 its own date: where two disagree, the newer date wins, and the code beats both.
 
+## 1.22 / 0.69 (29 December)
+
+- Photos, sound and files that arrive (`friends-and-texts.md`); typing on an iPhone, SOS that asks,
+  Text inside Pulse, faces you hold (`call-screen.md`); computer players (`games.md`); recorded
+  sounds, pads in your voices (`music.md`); nothing wiped at start, calls as iPhone calls
+  (`apps-and-updates.md`).
+- First reports to ask for: a photo from an iPhone in Safari to Android; typing there; files opened
+  from the Android app; the iPad app's calls with Bluetooth and on the lock screen.
+
 ## 1.21 / 0.68 (28 December)
 
 - Pulse mode takes in Call mode (Wave), one React key (emoji, sound, both), only React and the

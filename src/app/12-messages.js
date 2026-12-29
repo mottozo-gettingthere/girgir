@@ -79,7 +79,8 @@ function primaryMsg(m) {
     else if (m.t === 'loc') takeShared(m, cleanList(m.from) || peerName || 'They');
     else if (m.t === 'trep') replyIn('p', m);
     else if (m.t === 'txt') takeText(m, cleanList(m.from) || peerName || 'They');
-    else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, cleanList(m.from) || peerName || 'They');
+    else if (m.t === 'fstart' || m.t === 'fchunk' || m.t === 'fend') takeFile(m, cleanList(m.from) || peerName || 'They', m.from ? null : sendCtl);
+    else if (m.t === 'fgo' || m.t === 'fgot') mediaAck(m);
     else if (m.t === 'prof') takeProfile(m, primaryCircleId(m));
     else if (m.t === 'avwant' || m.t === 'avpic') avMsg(m);
 //#cell
@@ -183,6 +184,21 @@ function bubbleOn() { return !!(window.girgirBubbleOn && window.girgirBubbleOn()
    floating button only opens Girgir); a web page has to keep it to stay
    alive ("Stay linked in the background"). */
 function holdMicForBackground() { return !micYield && !appKeepsAlive && stayLinked; }
+/* The iPhone's own call view (native.js): who is in the call, whether the sound
+   still works, a repair, and its mute button (hands-free only: with push to
+   talk the microphone is shut between talks anyway). */
+window.girgirCallInfo = () => ({
+  name: $('chanName').textContent.trim(),
+  muted: mode === 'open' && openMuted,
+  ok: !(micNeeded() && (!micRawTrack || micRawTrack.readyState !== 'live' || micRawTrack.muted)) && !(actx && actx.state !== 'running')
+});
+window.girgirSoundFix = why => soundFix(why);
+document.addEventListener('girgir:sysmute', ev => {
+  const on = !!(ev.detail && ev.detail.on);
+  if (!channelUp || mode !== 'open' || on === openMuted) return;
+  openMuted = on;
+  setLive(!on); updateTalk(); sendProfileSoon();
+});
 document.addEventListener('girgir:bubble', () => { if (channelUp) micPolicy(); });
 
 /* A phone call (ringing or talking) pauses Girgir: nothing is sent, nothing
@@ -415,8 +431,11 @@ function teardownPeer() {
    ongoing media session, and gives it a notification with controls. iOS
    accepts the metadata but still suspends the page, so this buys nothing
    there. */
+/* Not on an iPhone or iPad: there it made GirGir look like music playing (owner,
+   29 December). A call has no music card; the app shows a real call instead
+   (CallsPlugin, native.js). */
 function initMediaSession() {
-  if (!('mediaSession' in navigator)) return;
+  if (!('mediaSession' in navigator) || looksLikeIOS()) return;
   try {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: 'Voice channel',
@@ -433,7 +452,7 @@ function initMediaSession() {
 }
 
 function setSessionState(playing) {
-  if (!('mediaSession' in navigator)) return;
+  if (!('mediaSession' in navigator) || looksLikeIOS()) return;
   try {
     navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
   } catch (e) { /* ignore */ }
@@ -930,54 +949,106 @@ const sirenSvg = '<svg class="siren" viewBox="0 0 24 24" aria-hidden="true">' + 
 var pingTipT = [];
 function pingTipOff(ms) {
   pingTipT.forEach(clearTimeout);
-  pingTipT = ms ? [setTimeout(() => { holdSayOff(); sosCloseOff(); }, ms)] : [];
-  if (!ms) { holdSayOff(); sosCloseOff(); }
+  pingTipT = ms ? [setTimeout(() => { holdSayOff(); sosFullOff(); }, ms)] : [];
+  if (!ms) { holdSayOff(); sosFullOff(); }
 }
-/* The last ten seconds take the whole screen (owner, 28 December: "edges closes in to
-   center with sos on center"): red comes in from all four edges and meets in the
-   middle as the SOS goes. Let go, and it draws back. */
-var sosCloseEl = null;
-/* The page's own ground and the browser's bar go red with it, so no strip stays dark. */
-function sosRed(on) {
-  document.documentElement.classList.toggle('sos-red', on);
-  const m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.content = on ? '#c9251c' : '#0a0e10';
-}
-function sosClose(big, small) {
-  let el = sosCloseEl;
-  if (!el) {
-    el = sosCloseEl = document.createElement('div');
-    el.className = 'sos-close';
-    el.innerHTML = '<u></u><u></u><u></u><u></u><div class="sc-mid"><b>SOS</b><i></i><span role="status"></span></div>';
-    document.body.append(el);
-    sosRed(true);
-    void el.offsetWidth;
-    el.classList.add('in');
-  }
-  const n = el.querySelector('i'), t = el.querySelector('span');
-  n.innerHTML = big;
-  n.style.animation = 'none'; void n.offsetWidth; n.style.animation = '';
-  if (t.textContent !== small) t.textContent = small;
+/* The last ten seconds take the whole screen, the same one on every screen and every
+   phone (owner, 29 December: the closing edges were "ugly like being trapped in a
+   room .. make it more functional"): the seconds in a ring, who gets it, and what
+   goes with it. Let go early and it stops. Held 11 seconds or more it was meant:
+   letting go then asks Send or Cancel, and with no answer for 30 seconds it goes
+   by itself. It is dark to the edges, so a bar the phone keeps on top (an iPad's)
+   looks like part of it. */
+const SOS_AUTO_S = 30;
+var sosFullEl = null, sosAskT = 0;
+function sosFull() {
+  let el = sosFullEl;
+  if (el) return el;
+  el = sosFullEl = sosMk('div', 'sos-full');
+  el.innerHTML = '<div class="sf-top"><div class="sf-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle class="go" cx="60" cy="60" r="54" pathLength="100"/></svg><b>SOS</b><i></i></div></div>' +
+    '<div class="sf-low"><p class="sf-say" role="status"></p><div class="sf-to"></div><div class="sf-with"></div><div class="sf-keys" hidden></div></div>';
+  const to = el.querySelector('.sf-to'), others = (circlePeople() || [{ name: peerName }]).filter(p => !p.me && !p.away);
+  others.slice(0, 5).forEach((p, i) => {
+    const d = sosMk('span', 'sf-p'), f = sosMk('i'), av = avOf(p), n = sosMk('span', '', p.name || 'Them');
+    f.style.setProperty('--c', av.c >= 0 ? AV_COLORS[av.c] : RING_COLORS[(p.ci != null ? p.ci : i + 1) % RING_COLORS.length]);
+    avInto(f, av, p.name || '', nameFontOf(p));
+    n.dir = 'auto';
+    d.append(f, n);
+    to.append(d);
+  });
+  if (others.length > 5) to.append(sosMk('span', 'sf-p sf-more', '+' + (others.length - 5)));
+  const o = sosSaved(), w = el.querySelector('.sf-with');
+  if (o.loc) w.append(sosMk('span', '', '\u{1F4CD} Location'));
+  if (o.blood) w.append(sosMk('span', '', '\u{1FA78} ' + sosBlood(o.blood)));
+  if (SOS_FIELDS.some(([k]) => o[k])) w.append(sosMk('span', '', '\u{1FA7A} Health'));
+  if (o.cp) w.append(sosMk('span', '', '\u{1F4DE} ' + (o.cn || 'Who to call')));
+  document.body.append(el);
+  void el.offsetWidth;
+  el.classList.add('in');
   return el;
 }
-function sosCloseOff() {
-  const el = sosCloseEl;
+/* n seconds left of `of`: the number, and the ring filled that far. */
+function sosCount(n, of, say) {
+  const el = sosFull(), i = el.querySelector('.sf-ring i'), t = el.querySelector('.sf-say');
+  i.textContent = n;
+  i.style.animation = 'none'; void i.offsetWidth; i.style.animation = '';
+  el.querySelector('.go').style.strokeDashoffset = 100 * (n - 1) / of;
+  if (t.textContent !== say) t.textContent = say;
+  return el;
+}
+function sosFullOff(word) {
+  const el = sosFullEl;
+  clearInterval(sosAskT);
+  sosAskT = 0;
   if (!el) return;
-  sosCloseEl = null;
-  sosRed(false);
-  el.classList.remove('in');
-  setTimeout(() => el.remove(), 300);
+  sosFullEl = null;
+  if (word) { el.classList.add('stopped'); el.querySelector('.sf-say').textContent = word; el.querySelector('.sf-keys').hidden = true; }
+  setTimeout(() => { el.classList.remove('in'); setTimeout(() => el.remove(), 300); }, word ? 700 : 0);
 }
 function pingHoldOn(b) {
+  if (sosAskT) return;
   pingTipT.forEach(clearTimeout);
   holdSayOff();
   if (!anyLinkOpen()) return;
-  pingTipT = [setTimeout(() => holdSay(b, sirenSvg, 'Urgent ping', 'urgent'), 560)].concat([10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(n => setTimeout(() => { buzz(n === 10 ? [0, 60, 60, 60] : 8); if (n === 10) holdSayOff(); sosClose(n, 'Sure? Keep holding'); }, ALARM_HOLD_MS - n * 1000)));
+  pingTipT = [setTimeout(() => holdSay(b, sirenSvg, 'Urgent ping', 'urgent'), 560)].concat([10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(n => setTimeout(() => {
+    buzz(n === 10 ? [0, 60, 60, 60] : 8);
+    if (n === 10) holdSayOff();
+    sosCount(n, 10, n * 1000 > ALARM_HOLD_MS - SOS_ASK_MS ? 'Let go to stop' : 'Keep holding to send');
+  }, ALARM_HOLD_MS - n * 1000)));
 }
-/* Let go after the "Sure?" (or ten quick taps): asked once, so someone who cannot
-   hold for 15 seconds still can send it, and nobody does by mistake. */
+/* Let go: stopped, or, after 11 seconds, Send or Cancel. */
+function pingLet(b, send, held) {
+  if (sosAskT || !sosFullEl || held >= ALARM_HOLD_MS) return false;
+  pingTipT.forEach(clearTimeout);
+  pingTipT = [];
+  if (held < SOS_ASK_MS) { buzz([0, 20, 60, 20]); sosFullOff('Stopped'); return true; }
+  const el = sosFull(), keys = el.querySelector('.sf-keys'), go = sosMk('button', 'sf-go', 'Send now'), no = sosMk('button', 'sf-no', 'Cancel');
+  const end = Date.now() + SOS_AUTO_S * 1000, up = Date.now();
+  let last = 0;
+  const fire = () => { if (send(2)) pingSos(b); else sosFullOff('Not linked'); };
+  /* The finger that lets go, or a second one still tapping, must not answer. */
+  go.onclick = () => { if (Date.now() - up > 600) { clearInterval(sosAskT); sosAskT = 0; fire(); } };
+  no.onclick = () => { if (Date.now() - up > 600) { buzz(12); sosFullOff('Cancelled'); } };
+  keys.append(no, go);
+  keys.hidden = false;
+  el.classList.add('ask');
+  const tick = () => {
+    const n = Math.ceil((end - Date.now()) / 1000);
+    if (n > 0) { if (n !== last) { last = n; sosCount(n, SOS_AUTO_S, 'Sends by itself unless you cancel'); if (n % 5 === 0 || n < 5) buzz(n < 5 ? 25 : 12); } return; }
+    /* Between two links (leaving Wi-Fi): it goes the moment someone is there again. */
+    if (!anyLinkOpen()) { el.querySelector('.sf-say').textContent = 'Linking again, then it goes'; return; }
+    clearInterval(sosAskT);
+    sosAskT = 0;
+    fire();
+  };
+  sosAskT = setInterval(tick, 200);
+  tick();
+  return true;
+}
+document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) { pingTipOff(0); sosFullOff(); } });
+/* Ten quick taps: someone who cannot hold can still send it; asked once. */
 function pingAskSos(b, send) {
-  sosCloseOff();
+  sosFullOff();
   if (!anyLinkOpen()) return;
   /* A moment later, or the finger lifting would answer it. */
   setTimeout(async () => {
@@ -991,7 +1062,12 @@ function pingAskSos(b, send) {
 }
 function pingSos(b) {
   if (!anyLinkOpen()) return;
-  sosClose(sirenSvg, 'Sent').classList.add('sent');
+  const el = sosFull();
+  el.classList.remove('ask');
+  el.classList.add('sent');
+  el.querySelector('.sf-ring i').innerHTML = sirenSvg;
+  el.querySelector('.sf-say').textContent = 'SOS sent';
+  el.querySelector('.sf-keys').hidden = true;
   pingTipOff(1200);
   b.classList.add('sos');
   setTimeout(() => b.classList.remove('sos'), 1600);
@@ -1003,7 +1079,7 @@ function bellSwing(b) {
   b.classList.add('rang');
 }
 /* A ping key with all three strengths, as on the old Ping pad: a tap, held for
-   half a second an urgent one, held fifteen seconds the SOS (from five on it asks "Sure?"); a ring fills round
+   half a second an urgent one, held fifteen seconds the SOS (the last ten count down on the whole screen); a ring fills round
    it meanwhile. send(level) answers whether it went. */
 function pingBind(b, send) {
   let id = null, t1 = 0, t2 = 0, sent = false, at = 0;
@@ -1011,7 +1087,7 @@ function pingBind(b, send) {
   const off = () => { clearTimeout(t1); clearTimeout(t2); b.classList.remove('holding', 'urgent'); };
   b.addEventListener('contextmenu', e => e.preventDefault());
   b.addEventListener('pointerdown', e => {
-    if (id != null || e.button > 0) return;
+    if (id != null || e.button > 0 || sosAskT) return;
     e.preventDefault();
     id = e.pointerId;
     at = Date.now();
@@ -1028,8 +1104,8 @@ function pingBind(b, send) {
     const held = Date.now() - at;
     at = Date.now();
     off();
-    if (held >= SOS_ASK_MS && held < ALARM_HOLD_MS) pingAskSos(b, send);
-    if (!b.classList.contains('sos')) pingTipOff(sent ? 500 : 0);
+    if (pingLet(b, send, held)) return;
+    if (!sosAskT && !b.classList.contains('sos')) pingTipOff(sent ? 500 : 0);
     const r = b.getBoundingClientRect();
     if (t === 'pointerup' && !sent && e.clientX > r.left - 20 && e.clientX < r.right + 20 && e.clientY > r.top - 20 && e.clientY < r.bottom + 20) go(0);
   }));

@@ -663,6 +663,68 @@
     } catch (e) {}
   }
 
+  /* iPhone and iPad: a call with someone in it is a call of the phone itself
+     (CallsPlugin, owner, 29 December: "like Zoom, WhatsApp"). The system can
+     take the sound away from a web page when it does this, so the sound is
+     checked after the start: still broken 5 and 8 s in = the call leaves the
+     system, the sound is repaired, and it stays off on this phone until it is
+     switched on again in Settings (girgir-syscall: '0' off, 'x' it broke). */
+  const iosCalls = !android && Calls && Calls.start;
+  if (iosCalls) {
+    const KEY = 'girgir-syscall';
+    let on = false, gen = 0, tog = null;
+    const wanted = () => !['0', 'x'].includes(lsGet(KEY));
+    const info = () => { try { return window.girgirCallInfo ? window.girgirCallInfo() : null; } catch (e) { return null; } };
+    const over = () => { gen++; if (on) { on = false; Calls.finish().catch(() => {}); } };
+    const begin = () => {
+      const i = info();
+      if (!up || !wanted()) return;
+      const first = !on;
+      on = true;
+      Calls.start({ name: (i && i.name) || 'GirGir' }).then(() => {
+        if (!first) return;
+        const g = ++gen;
+        let bad = 0;
+        [2500, 5000, 8000].forEach((ms, k) => setTimeout(() => {
+          if (g !== gen || !on || document.hidden) return;
+          const n = info();
+          if (!n || n.ok) { bad = 0; return; }
+          if (++bad < 3 || k < 2) { if (k === 0 && window.girgirSoundFix) window.girgirSoundFix('the phone call view'); return; }
+          lsSet(KEY, 'x'); paint(); over();
+          setTimeout(() => window.girgirSoundFix && window.girgirSoundFix('without the phone call view'), 600);
+        }, ms));
+      }, () => { on = false; });
+    };
+    document.addEventListener('girgir:linked', ev => { if (ev.detail && ev.detail.on) begin(); });
+    document.addEventListener('girgir:channel', ev => { if (!(ev.detail && ev.detail.up)) over(); });
+    window.addEventListener('pagehide', over);
+    let said = false;
+    window.girgirMuted = m => { if (on && m !== said) { said = m; Calls.muted({ on: m }).catch(() => {}); } };
+    try {
+      Calls.addListener('hangup', () => { on = false; gen++; try { if (window.girgirEndCall) window.girgirEndCall(); } catch (e) {} });
+      Calls.addListener('mute', d => { said = !!(d && d.on); document.dispatchEvent(new CustomEvent('girgir:sysmute', { detail: { on: said } })); });
+      Calls.addListener('hold', d => document.dispatchEvent(new CustomEvent('girgir:phonecall', { detail: { active: !!(d && d.on) } })));
+    } catch (e) {}
+    const paint = () => {
+      if (!tog) return;
+      tog.setAttribute('aria-pressed', String(wanted()));
+      tog.querySelector('i').textContent = lsGet(KEY) === 'x' ? 'Switched itself off: the sound stopped with it' : '';
+    };
+    const row = () => {
+      const card = document.querySelector('#sheet .sheet-card'), at = card && card.querySelector('#togBg');
+      if (!card || tog) return;
+      const box = document.createElement('div');
+      box.className = 'switches';
+      box.innerHTML = '<button class="sw" id="togSysCall" aria-pressed="true"><span class="sw-text"><b>\u{1F4DE} Show calls like phone calls</b>' +
+        '<span>The green call sign, the lock screen and your headset\u2019s buttons work for GirGir too.</span><i></i></span><span class="sw-knob" aria-hidden="true"></span></button>';
+      tog = box.firstChild;
+      if (at && at.parentNode) at.parentNode.insertBefore(tog, at); else card.appendChild(tog);
+      tog.onclick = () => { lsSet(KEY, wanted() ? '0' : '1'); paint(); if (wanted()) { if (linked) begin(); } else over(); };
+      paint();
+    };
+    if (document.readyState === 'complete') setTimeout(row, 0); else window.addEventListener('load', () => setTimeout(row, 0));
+  }
+
   /* Updates. Each time the app is opened or comes back to the screen (at
      most every 30 minutes, never during a call) it looks at its GitHub
      releases. When a newer build is out it downloads
