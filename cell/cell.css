@@ -5415,3 +5415,34 @@ body.aside #viewSetup .mswitch, body.aside #lastCallBox { display: none; }
 .cs-end { flex: none; width: 52px; height: 100%; border: 0; border-radius: 10px; background: #c62f26; color: #fff; display: grid; place-items: center; cursor: pointer; } .cs-end svg { width: 26px; height: 26px; }
 @media (prefers-reduced-motion: reduce) { .back-ask, .back-ask .sheet-card, .bk-wave { animation: none; } }
 body.saver .bk-wave { animation: none; }
+/* The way back to a running game from the other screens (24d-game-pill.js). */
+.gp { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 48px; max-width: 220px; padding: 0 16px 0 6px; border: 0; border-radius: 24px; background: #1b262d; box-shadow: inset 0 0 0 2px #ff5fa280, 0 8px 22px #000a; color: var(--fg); font: 700 var(--fs-15)/1.2 var(--sans); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.gp svg { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #ff5fa22e; }
+.gp span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp.me { background: #ff5fa2; color: #1a0610; box-shadow: 0 0 0 4px #ff5fa240, 0 0 22px #ff5fa280; animation: gpBeat 1.5s ease-in-out infinite; }
+.gp.me svg { background: #1a061030; }
+.gp:active { transform: scale(.95); animation: none; }
+.gp:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
+@keyframes gpBeat { 0%, 55%, 100% { scale: 1; } 15% { scale: 1.05; } 28% { scale: 1; } 40% { scale: 1.03; } }
+/* Pulse: over the message box; the messages end above it. */
+.pl-foot { position: relative; }
+.pl-foot .gp { position: absolute; z-index: 5; right: 6px; bottom: calc(100% + 10px); }
+body.lefty .pl-foot .gp { right: auto; left: 6px; }
+.st-pane:has(.gp) #stageClips.stream, .st-pane:has(.gp) #stageChat { padding-bottom: 62px !important; }
+.pl-foot:has(.gp[data-v="eq"]), .pl-foot:has(.gp[data-v="wave"]) { margin-top: 58px; }
+.stage:has(.rx-box:not([hidden])) .gp { visibility: hidden; }
+/* The call screen: a row of its own over the keys. */
+.phone .gp { align-self: flex-end; margin-top: -8px; }
+body.lefty .phone .gp { align-self: flex-start; }
+@media (orientation: landscape) and (max-height: 560px) { .phone:has(.gp) .ph-mid { grid-row: 1 / 5; } .phone .gp { justify-self: end; } }
+/* Only the picture. */
+.gp.sm { height: 34px; padding: 0 5px; gap: 0; border-radius: 17px; }
+.gp.sm span { display: none; } .gp.sm svg { width: 32px; height: 28px; background: none; }
+.gp.sm::before { content: ''; position: absolute; inset: -8px -8px 0; }
+#viewLive .people-box > .gp { position: absolute; z-index: 4; top: -15px; right: 14px; }
+#viewLive .people-box:has(> .gp) .chan-tab { max-width: calc(100% - 82px); } #viewLive .people-box:has(> .gp) .ct-sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cs .gp.sm { position: relative; width: 52px; height: 100%; justify-content: center; border-radius: 10px; background: #0a1113; box-shadow: none; }
+.cs .gp.sm.me { background: #ff5fa2; } .cs .gp.sm::before { inset: -6px 0; } .cs .gp.sm svg { width: 38px; height: 36px; }
+@media (max-height: 480px) { .st-pane:has(.gp) #stageClips.stream:not(:has(.wt-msg, .st-msg)) svg { display: none; } }
+@media (prefers-reduced-motion: reduce) { .gp.me { animation: none; } }
+body.saver .gp.me { animation: none; }

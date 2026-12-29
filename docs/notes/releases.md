@@ -11,6 +11,7 @@ its own date: where two disagree, the newer date wins, and the code beats both.
   and seats round the table; one table per call (`games.md`). The ring that stops
   (`friends-and-texts.md`). One update at a time (`apps-and-updates.md`).
 - Back, one step at a time, and the main page with the call still on (`call-screen.md`).
+- The game pill: whose turn it is, on every other screen (`games.md`).
 - First reports to ask for: hanging up while the other Android phone rings (both need this version);
   joining a table with computers; gathering a set with a thumb.
 

@@ -23,6 +23,7 @@ function stageShow(tab, auto) {
   if (ui.views.live.classList.contains('morse-on')) tab = 'morse';
   if (auto && stg.tab && stg.tab !== tab && Date.now() - stg.pinnedAt < STAGE_PIN_MS) return;
   stg.tab = tab;
+  gamePill();
   if (tab !== 'music') loopTourGone();
   document.querySelectorAll('.st-pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
   if (tab === 'clips') { renderClips(); }
@@ -425,6 +426,7 @@ function renderClips() {
   /* Never pull a key out from under the finger that holds it. */
   if (!box || clipHold) return;
   segRun();
+  gamePill();
   if (!pulseSeen()) return;
   pulseHead();
   if (pulseView === 'text') { renderTexts(); return; }

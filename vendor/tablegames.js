@@ -1387,7 +1387,18 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       box.append(w);
     }
 
+    /* Whose turn, for the pill on the other screens. */
+    function turn() {
+      const me = S ? mine() : -1;
+      if (!S || S.ph === 'over' || lost || (!host && me < 0)) return null;
+      const o = (t, on) => ({ g: S.g, t, me: !!on }), my = S.turn === me;
+      if (S.ph === 'lobby') return o('Getting ready');
+      if (S.st === 'sum' || S.st === 'shown') return o('Next round');
+      if (S.g === 'word' && S.st === 'talk') return my ? o('They guess') : o('Guess now', me >= 0);
+      return my && (S.g === 'ludo' || S.st !== 'wait') ? o('Your turn', true) : o(my ? G().name : nm(S.turn) + '\u2019s turn');
+    }
     function draw() {
+      if (ctx.pill) ctx.pill();
       const box = ctx.box();
       if (!box || !S) return;
       /* A card is under a finger: the picture waits for it to be let go. */
@@ -2596,7 +2607,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
 
     let sizeT = 0;
     addEventListener('resize', () => { clearTimeout(sizeT); sizeT = setTimeout(() => { if (!S) return; const b = ctx.box(), r = b && b.querySelector('.tg'); if (r && r._word) return; if (r) r.dataset.key = ''; draw(); }, 120); });
-    return { open, msg, leave, thing, others: g => { const o = !S && [...near.values()].find(x => x.s.g !== g && Date.now() - x.at < 13000 && room(x.s)); if (!o) return null; const b = joinKey(o); b.classList.add('near'); return b; }, heardRx, stop: () => stop(), draw, setup, active: () => !!S, busy: () => !!S && S.ph !== 'over' && (host || mine() >= 0), _state: () => S, _secret: () => secret, _push: push };
+    return { open, msg, leave, thing, others: g => { const o = !S && [...near.values()].find(x => x.s.g !== g && Date.now() - x.at < 13000 && room(x.s)); if (!o) return null; const b = joinKey(o); b.classList.add('near'); return b; }, heardRx, stop: () => stop(), draw, turn, setup, active: () => !!S, busy: () => !!S && S.ph !== 'over' && (host || mine() >= 0), _state: () => S, _secret: () => secret, _push: push };
   }
 
   root.GirGirTables = { create, GAMES, rules: { C_DRAW, C_PLAY, L_PATH, L_SAFE, lSquare, lWhere, lMoves, lHits, lSeats, lBest, C_ROUNDS, cSolve, cFits, cSides, cSwaps, cSwap, cIs, cAdd, cRank, cSuit, cJoker, cPts, cName, cWaste, WLIST, J_DEAL, jSq, jRel, jWay, jStep, jApply, jMoves, jBest, jHome, jMate, jWho, jOn, jRank, jRed } };

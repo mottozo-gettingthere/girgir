@@ -189,3 +189,9 @@ Twelve moving drawings in `src/app/25c-things.js` (`THINGS`, `thDraw`, `thPick`;
 - **18+ window:** the five show only after "How old are you?". Kept: `girgir-18` = `{ok:1}` or `{no: time}`, never the age, never sent, and it does not move to a new phone. Under 18: asked again after a day at the earliest, and that phone does not see the others' five either. It is a question, not a proof of age.
 - Drawings go on where they were after a redraw (`--t`). Battery saver and reduced motion: a still picture.
 - `.tg-jb svg` styles every svg on Jakaroo's board: anything drawn there needs its own size rule.
+
+## The game pill (owner, 29 December)
+`src/app/24d-game-pill.js`, `31-game-pill.css`, `turn()` in `vendor/tablegames.js`.
+- One button (`.gp`) moved by `gamePillAt()`: over the message box in Pulse (the messages end above it), over the keys of the call screen, small on the avatars bar in Music and Morse (their screens are full), small in the strip on the main page. Never on the table itself.
+- `gameTurn()` says what it reads: the tables through `tables.turn()`, trivia and the buzzer here. Pink and beating when it waits for you. Gone when the game is over or left.
+- Something new that changes whose turn it is calls `gamePill()` (it waits a tick, so calling it often is free). Tables call it from `draw()`.

@@ -13,6 +13,7 @@ var NEWS = [
   { n: 124, c: 71, d: '2026-12-29', name: 'Right now', items: [
     ['rework', 'Back goes one step at a time and never ends a call without asking'],
     ['new', 'Go to the main page and keep talking: a green strip takes you back to the call'],
+    ['new', 'A game goes on while you chat: a little pill says whose turn it is and takes you back'],
     ['new', 'Show what you are doing: coffee, Turkish tea, music, a yo-yo. In Your circle, Status'],
     ['new', 'It shows in calls and at the game table, and clears by itself after 3 hours'],
     ['new', 'Carioca: hold a card and its set comes to your finger. Drag cards from the pack too'],

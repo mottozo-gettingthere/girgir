@@ -28,6 +28,7 @@ function pulseSeen() {
 }
 function paintMode() {
   sharePaint();
+  gamePill();
   const pulse = pulseOn();
   const m = CMODES.find(x => x.id === (pulse ? 'pulse' : cleanMode)) || CMODES.find(x => x.id === 'pulse');
   const nav = $('cdNav');

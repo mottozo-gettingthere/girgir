@@ -84,7 +84,7 @@ function tableLoad() {
       if (!tables) tables = window.GirGirTables.create({
         id: gameId, me: gameMe, send: gameSend, linked: () => anyLinkOpen(), av: avMine, avClean, face: (el, av, n) => avInto(el, av, n, ''), emoji: () => AV_EMOJI[Math.floor(Math.random() * AV_EMOJI.length)],
         fun: id => { if (gamePrefs().snd && FUN_SOUNDS.some(f => f.id === id)) funPlay(id); }, clean: x => clipText(cleanText(x), 24, 96).trim(), box: () => $('gameBox'),
-        sound: gameSound, feel: gameFeel, toast, show: gameShow, redraw: gameRender, confetti: gameConfetti,
+        sound: gameSound, feel: gameFeel, toast, show: gameShow, redraw: gameRender, pill: gamePill, confetti: gameConfetti,
         state: o => {
           if (!o) { if (game && game.kind === 'tg') game = null; gameRender(); return; }
           if (!game || game.kind !== 'tg') { gameClear(); game = { kind: 'tg', host: false, hostName: '', phase: 'lobby', P: new Map(), step: 0 }; }
@@ -736,6 +736,7 @@ function gameTop(box) {
   r.append(x); top.append(r); box.append(top);
 }
 function gameRender() {
+  gamePill();
   const box = $('gameBox');
   if (!box) return;
   if (game && game.kind === 'tg') return tables.draw();
