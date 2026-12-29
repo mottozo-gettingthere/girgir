@@ -27,7 +27,6 @@ function pulseSeen() {
   return pulseOn();
 }
 function paintMode() {
-  sharePaint();
   hapPaint();
   const pulse = pulseOn();
   const m = CMODES.find(x => x.id === (pulse ? 'pulse' : cleanMode)) || CMODES.find(x => x.id === 'pulse');

@@ -2655,7 +2655,7 @@ function paintClean() {
    job on every screen: Talk talks, the middle button changes the screen, the
    phone key goes back to the call (or hangs up, slid). */
 const LEFTY_KEY = 'girgir-lefty';
-function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); }
+function paintLefty() { document.body.classList.toggle('lefty', prefGet(LEFTY_KEY, '0') === '1'); if (rxOn()) rxOpen(false); rxPlace(); }
 paintLefty();
 /* A talk key (the bar's and the phone screen's). Talk only talks (owner, 28
    December): held, it talks, whatever the mode; a quick tap keeps the
@@ -2984,7 +2984,6 @@ function pulseSeen() {
   return pulseOn();
 }
 function paintMode() {
-  sharePaint();
   hapPaint();
   const pulse = pulseOn();
   const m = CMODES.find(x => x.id === (pulse ? 'pulse' : cleanMode)) || CMODES.find(x => x.id === 'pulse');
@@ -3565,7 +3564,7 @@ function pickBind(btn, which) {
   btn.setAttribute('aria-haspopup', 'dialog');
   btn.addEventListener('contextmenu', e => e.preventDefault());
   btn.addEventListener('pointerdown', e => {
-    if (id !== null || e.button > 0 || (which === 'share' && shareReacts())) return;
+    if (id !== null || e.button > 0) return;
     e.preventDefault();
     if (pickIs(which)) { arcClose(); return; }
     try { btn.setPointerCapture(e.pointerId); } catch (err) {}
@@ -3586,7 +3585,7 @@ function pickBind(btn, which) {
   btn.addEventListener('pointercancel', e => { if (e.pointerId === id) { id = null; aim(null); } });
   /* A keyboard or a screen reader. */
   btn.addEventListener('click', e => {
-    if (e.detail !== 0 || (which === 'share' && shareReacts())) return;
+    if (e.detail !== 0) return;
     if (pickIs(which)) { arcClose(); return; }
     const w = pickOpen(which), t = w && w.querySelector('.pk-tile');
     if (t) t.focus();
@@ -9702,7 +9701,7 @@ document.addEventListener('girgir:channel', e => {
 });
 /* Another page (No internet / Internet) would drop the call. */
 document.addEventListener('click', e => {
-  const a = callAside && e.target.closest && e.target.closest('a[href]');
+  const a = callAside && e.target.closest && e.target.closest('a[href]:not([download])');
   if (!a || a.target === '_blank' || /^(#|mailto:|sms:|tel:)/.test(a.getAttribute('href'))) return;
   e.preventDefault();
   const to = a.href;
@@ -13424,7 +13423,9 @@ function mediaHere(item) {
   const b = $('stageChat').getBoundingClientRect(), at = b.width && b.height ? document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) : null;
   if (item.sos || (at && $('stageChat').contains(at))) return;
   const w = mediaWord(item.kind);
-  if (hapAdd({ k: 'media', who: item.who, key: 'f' + Date.now() + item.name, ic: { video: 'photo' }[item.kind] || item.kind, t: item.who + ' \u00b7 ' + w, s: item.kind === 'file' ? item.name : 'sent a ' + w, sub: item.kind === 'file' ? fmtSize(item.size) : '', it: item }) && !callAside) return;
+  const o = { k: 'media', who: item.who, key: 'f' + Date.now() + item.name, ic: { video: 'photo' }[item.kind] || item.kind, t: item.who + ' \u00b7 ' + w, s: item.kind === 'file' ? item.name : 'sent a ' + w, sub: item.kind === 'file' ? fmtSize(item.size) : '', it: item };
+  /* On the main page the same bubble as everything else, under the call's strip (a notice there hid the strip's keys). */
+  if (hapAdd(o)) { if (callAside) hapTell(o.who, o.s, { em: MEDIA_ICON[item.kind], go: item.kind === 'voice' ? 'Listen' : item.kind === 'file' ? 'Open' : 'Look', must: 1, run: () => hapGo(o) }); return; }
   toast(MEDIA_ICON[item.kind] + ' ' + w[0].toUpperCase() + w.slice(1) + ' from ' + item.who + ' \u{B7} tap to ' + (item.kind === 'voice' ? 'listen' : item.kind === 'file' ? 'open' : 'look'), 7000, () => openMedia(item));
 }
 /* The phone's own picker. Emptied before, not after: emptying it afterwards may
@@ -18906,19 +18907,64 @@ function soundHit(s, q, here) {
 }
 function rxOn() { const w = $('rxBox'); return !!w && !w.hidden; }
 var rxFrom = null;
+/* Where the tab and its window are: on the edge of the screen across from Hold to talk,
+   just over the bar. A phone on its side has the bar in a column of its own: there the
+   tab hangs from the edge next to it, below the bar. */
+function rxPlace() {
+  const b = $('btnReact'), w = $('rxBox'), bar = $('cdBar'), q = bar && bar.getBoundingClientRect();
+  if (!b || !w || !q.width) return;
+  const W = innerWidth, H = innerHeight, v = $('viewLive').getBoundingClientRect(), side = q.top < 300 && W > H, right = side ? q.left > W - q.right : document.body.classList.contains('lefty');
+  const gap = Math.max(0, right ? v.right - q.right : q.left - v.left);
+  b.style.setProperty('--gap', gap + 'px');
+  b.classList.toggle('right', right);
+  b.classList.toggle('side', side);
+  const top = document.querySelector('#viewLive .people-box').getBoundingClientRect();
+  const s = w.style;
+  if (side) {
+    const room = right ? q.left : W - q.right;
+    s.left = right ? 'auto' : q.right + 8 + 'px'; s.right = right ? W - q.left + 8 + 'px' : 'auto';
+    s.width = Math.min(440, room - 20) + 'px'; s.bottom = '8px'; s.maxHeight = H - 16 + 'px';
+  } else {
+    s.left = right ? 'auto' : v.left + 'px'; s.right = right ? W - v.right + 'px' : 'auto';
+    s.width = Math.min(440, v.width - 14) + 'px'; s.bottom = H - q.top + 2 + 'px'; s.maxHeight = q.top - top.bottom - 8 + 'px';
+  }
+  w.classList.toggle('right', right);
+  w.classList.toggle('side', side);
+}
 function rxOpen(on, key) {
   const w = $('rxBox'), b = on ? key || $('btnReact') : rxFrom;
   if (!w || on === rxOn()) return;
-  w.hidden = !on;
+  holdSayOff();
   rxFrom = on ? b : null;
   if (b) b.setAttribute('aria-expanded', String(on));
-  w.classList.toggle('low', on && b === $('cdShare'));
-  holdSayOff();
-  if (!on) { w.querySelector('.rx-body').innerHTML = ''; return; }
+  document.body.classList.toggle('rx-on', on);
+  /* It grows out of the tab, and goes back into it. */
+  const from = () => {
+    const t = $('btnReact').getBoundingClientRect(), q = w.getBoundingClientRect(), n = v => Math.round(Math.max(0, v)) + 'px';
+    return w.classList.contains('side') ? 'inset(' + [q.height * .7, w.classList.contains('right') ? 0 : q.width * .8, 0, w.classList.contains('right') ? q.width * .8 : 0].map(n).join(' ') + ' round 18px)'
+      : 'inset(' + [t.top - q.top, q.right - t.right, q.bottom - t.bottom, t.left - q.left].map(n).join(' ') + ' round 18px)';
+  };
+  if (!on) {
+    const old = barMoves() && w.offsetWidth ? w.cloneNode(true) : null;
+    if (old) {
+      const c = from();
+      old.removeAttribute('id'); old.setAttribute('aria-hidden', 'true'); old.style.pointerEvents = 'none';
+      w.after(old);
+      old.querySelector('.rx-body').scrollTop = w.querySelector('.rx-body').scrollTop;
+      barAnim(old, [{ clipPath: 'inset(0px round 24px)', opacity: 1 }, { clipPath: c, opacity: .4 }], 200, { easing: 'cubic-bezier(.5, 0, .8, .4)', fill: 'forwards' });
+      setTimeout(() => old.remove(), 200);
+    }
+    w.hidden = true;
+    w.querySelector('.rx-body').innerHTML = '';
+    return;
+  }
+  rxPlace();
+  w.hidden = false;
   buzz(10);
   if (document.activeElement === $('pulseIn')) $('pulseIn').blur();
   rxPaint(true);
-  barAnim(w, [{ transform: 'translateY(16px) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], 220);
+  barAnim(w, [{ clipPath: from() }, { clipPath: 'inset(0px round 24px)' }], 280);
+  [...w.querySelectorAll('.rx-t')].slice(0, 24).forEach((t, i) => barAnim(t, [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], 220, { delay: 40 + i * 9, fill: 'backwards', easing: 'cubic-bezier(.3, 1.4, .5, 1)' }));
 }
 function rxTile(face, name, label, fn, cls, snd) {
   const b = wtMk('button', 'rx-t' + (cls || ''));
@@ -19085,31 +19131,23 @@ function rxBind(btn, on) {
   btn.addEventListener('click', e => { if (!on() || e.detail !== 0) return; if (rxOn()) { rxOpen(false); return; } rxMix = false; rxOpen(true, btn); const t = $('rxBox').querySelector('.rx-t'); if (t) t.focus(); });
 }
 function rxTabSet(v) { rxTab = v; rxMix = false; prefSet('girgir-react-tab', v); buzz(8); rxPaint(true); }
-/* In Games the Share key reacts (owner, 29 December: "maybe share button turns to
-   reaction button when game mode is on"). */
-function shareReacts() { return cleanMode === 'games' && channelUp; }
-function sharePaint() {
-  const b = $('cdShare'), on = shareReacts();
-  if (!b || b.classList.contains('reacts') === on) return;
-  if (!b._share) b._share = b.innerHTML;
-  if (!on) rxOpen(false);
-  const turn = () => { b.classList.toggle('reacts', on); b.innerHTML = on ? barSvg('react') : b._share; b.setAttribute('aria-label', on ? 'React. Hold for more' : 'Share'); };
-  const a = barAnim(b, [{ transform: 'none' }, { transform: 'perspective(200px) rotateY(90deg)' }], 110, { easing: 'ease-in' });
-  if (!a) { turn(); return; }
-  a.onfinish = () => { turn(); barAnim(b, [{ transform: 'perspective(200px) rotateY(-90deg)' }, { transform: 'none' }], 190); };
-}
 (function rxInit() {
   const b = $('btnReact'), w = $('rxBox');
   if (!b || !w) return;
-  b.innerHTML = barSvg('react') + '<span>React</span>';
+  b.innerHTML = barSvg('react');
+  b.setAttribute('aria-label', 'React. Tap to send the last one again, hold for more');
   rxBind(b, () => true);
-  if ($('cdShare')) rxBind($('cdShare'), shareReacts);
+  /* The bar takes a swipe up for itself; a finger that started here is React's. */
+  ['pointerdown', 'pointermove'].forEach(n => b.addEventListener(n, e => e.stopPropagation()));
+  const o = window.ResizeObserver && new ResizeObserver(rxPlace);
+  if (o) { o.observe($('cdBar')); o.observe($('viewLive')); }
+  addEventListener('resize', () => { if (rxOn() && document.activeElement !== $('pulseIn')) rxOpen(false); rxPlace(); });
   w.querySelectorAll('.rx-tabs button').forEach(t => { t.onclick = () => rxTabSet(t.dataset.v); });
   /* A tap on the screen behind it closes it and does nothing else (it would play a
      card); the message box, the bar and the avatars keep working. */
   let ate = 0;
   document.addEventListener('pointerdown', e => {
-    if (!rxOn() || !e.target.closest || !e.target.closest('#stage') || e.target.closest('#rxBox, #btnReact')) return;
+    if (!rxOn() || !e.target.closest || !e.target.closest('#stage, #callKeyer') || e.target.closest('#rxBox, #btnReact')) return;
     rxOpen(false);
     if (e.target.closest('.pl-foot')) return;
     ate = Date.now();
@@ -20094,6 +20132,7 @@ var NEWS = [
     ['rework', 'Back goes one step at a time and never ends a call without asking'],
     ['new', 'Go to the main page and keep talking: a green strip takes you back to the call'],
     ['new', 'A tab on Hold to talk shows the symbol of the latest text, photo, tune, Morse or game. Tap it to go there. You can answer a text without leaving the table'],
+    ['new', 'React is a yellow smiley on the edge of the screen, on every page of a call. Tap it to send the last one again, hold it for all of them'],
     ['new', 'Hold an avatar and pick Text: it starts with their @name, and it stands out on their phone'],
     ['rework', 'Notices are short bubbles under the avatar of whoever did it, with one key when there is something to do: Ping back, Reply, Call back'],
     ['better', 'Computer players use our reactions and Fun sounds, and answer yours'],
@@ -20152,7 +20191,7 @@ var NEWS = [
     ['fix', 'What\u{2019}s my word: typing works again']
   ], tour: [
     ['avatar', 'Make your avatar', 'A face, a radio, an emoji or your photo. In a call, tap your own circle.'],
-    ['react', 'React in one tap', 'Tap React in Pulse and send an emoji, a sound or both.'],
+    ['react', 'React in one tap', 'Tap the yellow smiley on the edge of the screen. Hold it for more.'],
     ['sound', 'Share your sounds', 'Record up to 3 seconds in Music, then share it. It can wait for your next call.'],
     ['sos', 'A safer SOS', 'Hold Ping for 15 seconds. Red closes in from the edges. Let go to stop.']
   ] },

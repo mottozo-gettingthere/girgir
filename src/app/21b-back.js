@@ -178,7 +178,7 @@ document.addEventListener('girgir:channel', e => {
 });
 /* Another page (No internet / Internet) would drop the call. */
 document.addEventListener('click', e => {
-  const a = callAside && e.target.closest && e.target.closest('a[href]');
+  const a = callAside && e.target.closest && e.target.closest('a[href]:not([download])');
   if (!a || a.target === '_blank' || /^(#|mailto:|sms:|tel:)/.test(a.getAttribute('href'))) return;
   e.preventDefault();
   const to = a.href;

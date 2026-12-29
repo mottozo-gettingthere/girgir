@@ -2244,7 +2244,7 @@ body:has(#viewLive.clean:not([hidden])) .callbar, body:has(#viewLive.clean:not([
 @keyframes cdBob { 50% { transform: translateY(-3px); } }
 @media (max-height: 640px) { .clean-deck { gap: 7px; } }
 @media (orientation: landscape) and (max-height: 560px) {
-  #viewLive.clean.view.live:not([hidden]) { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); padding-bottom: calc(8px + var(--kb, 0px)); column-gap: 18px; }
+  #viewLive.clean.view.live:not([hidden]) { grid-template-columns: minmax(0, 1.25fr) minmax(326px, 1fr); grid-template-rows: auto minmax(0, 1fr); padding-bottom: calc(8px + var(--kb, 0px)); column-gap: 18px; }
   #viewLive.clean .people-box { grid-column: 1; grid-row: 1; }
   #viewLive.clean .stage { grid-column: 1; grid-row: 2; }
   #viewLive.clean .clean-deck { grid-column: 2; grid-row: 1 / -1; align-self: center; gap: 8px; padding-top: 0; }
@@ -4618,17 +4618,29 @@ body.typing.bar-t #viewLive.clean.view.live:not([hidden]) { padding-inline: calc
 
 /* ---- React: the key by the message box, and its window ---- */
 .pl-foot { flex: none; display: flex; gap: 8px; align-items: center; }
-.pl-foot .st-say { flex: 1 1 0; min-width: 0; margin: 0; }
-.rx-key { flex: none; height: 48px; padding: 0 14px 0 11px; border: 0; border-radius: 16px; background: var(--panel-2); color: #9be15d; display: flex; align-items: center; gap: 7px; font: 650 var(--fs-15)/1 var(--sans); cursor: pointer; touch-action: manipulation; transition: background .15s, color .15s, transform .12s; }
-.rx-key svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.rx-key:active { transform: scale(.94); }
-.rx-key[aria-expanded="true"] { background: #9be15d; color: var(--deep); }
-.rx-box { position: absolute; z-index: 6; left: 6px; right: 6px; bottom: 64px; max-height: calc(100% - 122px); box-sizing: border-box; padding: 10px; border-radius: 18px; background: var(--panel-2); box-shadow: 0 0 0 1px var(--line), 0 -10px 34px #000b; display: flex; flex-direction: column; gap: 10px; transform-origin: 40px 100%; }
+.pl-foot .st-say { flex: 1 1 0; min-width: 0; margin: 0 0 0 36px; } body.lefty .pl-foot .st-say { margin: 0 36px 0 0; }
+:root { --react: #ffd34d; }
+/* A tab hanging from the edge of the screen, across from Hold to talk (owner, 29
+   December: "same design as the tabs, but from the page's edge"). It lives in the strip
+   over the bar that every screen leaves free, and grows when pressed and while open. */
+.rx-key { position: absolute; z-index: 2; left: calc(-1 * var(--gap, 16px)); bottom: calc(100% + 3px); width: 50px; height: 36px; box-sizing: border-box; padding: 0 4px 0 0; border: 0; border-radius: 0 16px 16px 0; background: var(--react); color: var(--bg); box-shadow: 0 0 0 3px var(--bg); display: grid; place-items: center; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; transition: width .24s cubic-bezier(.3, 1.45, .5, 1), height .24s cubic-bezier(.3, 1.45, .5, 1); }
+.rx-key::after { content: ""; position: absolute; inset: -5px -8px -2px 0; }
+.rx-key.right { left: auto; right: calc(-1 * var(--gap, 16px)); padding: 0 0 0 4px; border-radius: 16px 0 0 16px; } .rx-key.right::after { inset: -5px 0 -2px -8px; }
+.rx-key.side { bottom: auto; top: calc(100% + 8px); }
+.rx-key svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .24s cubic-bezier(.3, 1.45, .5, 1); }
+.rx-key:active, .rx-key.say { width: 62px; height: 42px; }
+.rx-key[aria-expanded="true"] { width: 58px; height: 54px; } .rx-key[aria-expanded="true"] svg { transform: scale(1.15) rotate(-8deg); }
+.rx-box { position: fixed; z-index: 4; box-sizing: border-box; padding: 12px 12px 14px; border-radius: 0 24px 24px 0; background: var(--panel-2); box-shadow: 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 10px; }
+.rx-box.right { border-radius: 24px 0 0 24px; } .rx-box.side { border-radius: 24px; z-index: 6; }
 .rx-box[hidden] { display: none; }
-.rx-box.low { bottom: 6px; max-height: calc(100% - 64px); }
+/* The kinds sit beside the grown tab, right by the thumb. */
+.rx-box:not(.side) .rx-tabs { margin-left: 54px; } .rx-box.right:not(.side) .rx-tabs { margin: 0 54px 0 0; }
+/* While it is open: the deck's empty strip lets touches through, the shortcut tab steps back. */
+body.rx-on .clean-deck { pointer-events: none; } body.rx-on .cd-bar { pointer-events: auto; }
+.hap.tab { transition: opacity .16s; } body.rx-on .hap.tab { opacity: 0; pointer-events: none; }
 .rx-tabs { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; border-radius: 13px; background: var(--bg); }
 .rx-tabs button { display: flex; align-items: center; justify-content: center; gap: 3px; height: 44px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: 650 var(--fs-15)/1 var(--sans); cursor: pointer; }
-.rx-tabs button[aria-checked="true"] { background: #9be15d; color: var(--deep); }
+.rx-tabs button[aria-checked="true"] { background: var(--react); color: var(--deep); }
 .rx-body { flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 8px; }
 .rx-body::-webkit-scrollbar, .rx-strip::-webkit-scrollbar { display: none; }
 .rx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
@@ -4638,10 +4650,9 @@ body.typing.bar-t #viewLive.clean.view.live:not([hidden]) { padding-inline: calc
 .rx-tabs i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .7; } .rx-tabs i:first-of-type { margin-left: 4px; }
 .rx-t em { position: absolute; right: 3px; bottom: 3px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); font: 15px/1 var(--sans); }
 .rx-t em .pd { width: 18px; height: 18px; border-radius: 6px; font-size: 12px; }
-.rx-t.hot, .rx-go.hot { background: #9be15d; color: var(--deep); } .rx-t.hot i { transform: scale(1.2); } .rx-t.hot small { color: var(--deep); }
-.rx-key { position: relative; } .rx-key.say > *, #cdShare.say > * { opacity: 0; }
-.rx-key.say > .rx-now, #cdShare.say > .rx-now { position: absolute; inset: 0; display: grid; place-items: center; opacity: 1; font: 26px/1 var(--sans); white-space: nowrap; letter-spacing: -3px; }
-body .cd-bar #cdShare.reacts { position: relative; color: #9be15d; } #cdShare.reacts[aria-expanded="true"] { background: #9be15d; color: var(--deep) !important; }
+.rx-t.hot, .rx-go.hot { background: var(--react); color: var(--deep); } .rx-t.hot i { transform: scale(1.2); } .rx-t.hot small { color: var(--deep); }
+.rx-key.say > * { opacity: 0; }
+.rx-key.say > .rx-now { position: absolute; inset: 0; display: grid; place-items: center; opacity: 1; font: 26px/1 var(--sans); white-space: nowrap; letter-spacing: -3px; }
 .rx-t.big { height: 56px; } .rx-t.big i { font-size: 32px; height: 34px; }
 .rx-t small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--fs-11)/1.1 var(--sans); color: #c3ced2; }
 .rx-t.new { background: none; box-shadow: inset 0 0 0 1.5px var(--line); }
@@ -4649,20 +4660,19 @@ body .cd-bar #cdShare.reacts { position: relative; color: #9be15d; } #cdShare.re
 @keyframes pkPop { 0% { transform: none; } 35% { transform: scale(1.45) rotate(-10deg); } 100% { transform: none; } }
 .rx-strip { flex: none; display: flex; gap: 6px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
 .rx-strip .rx-t { flex: 0 0 62px; touch-action: pan-x; }
-.rx-strip .rx-t[aria-checked="true"] { background: #9be15d2e; box-shadow: inset 0 0 0 2.5px #9be15d; }
+.rx-strip .rx-t[aria-checked="true"] { background: #ffd34d2e; box-shadow: inset 0 0 0 2.5px var(--react); }
 .rx-go { flex: none; height: 52px; border: 0; border-radius: 16px; background: #9be15d; color: var(--deep); display: flex; align-items: center; justify-content: center; gap: 12px; font: 700 var(--fs-18)/1 var(--sans); cursor: pointer; }
 .rx-go:active { transform: scale(.98); }
 .rx-key:focus-visible, .rx-t:focus-visible, .rx-tabs button:focus-visible, .rx-go:focus-visible { outline: 3px solid var(--white); outline-offset: -3px; }
-@media (max-width: 359px) { .rx-key { padding: 0 11px; } .rx-key span { display: none; } }
 @media (max-height: 760px) { .rx-t { height: 54px; gap: 3px; } }
-@media (max-height: 640px) { .rx-box { max-height: calc(100% - 70px); } .rx-t { height: 48px; } }
+@media (max-height: 640px) { .rx-t { height: 48px; } }
 @media (max-width: 359px) { .rx-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; } .rx-grid .rx-t.big { height: 48px; } .rx-t.big i { font-size: 28px; } }
 /* A phone on its side: all of it fits without scrolling. */
 @media (max-height: 480px) {
   .rx-box { padding: 6px; gap: 6px; } .rx-tabs { padding: 2px; } .rx-tabs button { height: 28px; } .rx-body { gap: 6px; }
   .rx-grid { grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); } .rx-t.rx-t { height: 40px; } .rx-t.big i { font-size: 26px; height: 28px; } .rx-t small { display: none; } .rx-t em { width: 20px; height: 20px; font-size: 13px; } .rx-go { height: 38px; }
 }
-body.typing .rx-key { display: none; }
+
 @media (prefers-reduced-motion: reduce) { .rx-t.hit i { animation: none; } }
 /* A sound of your own (Music, Mine), in the colour of its pad. */
 .pd { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--c); color: var(--deep); font: 800 18px/1 var(--sans); }
@@ -4756,7 +4766,7 @@ body.saver .cd-pulse.roll i { animation: none; }
    the other screens have it. */
 @media (orientation: portrait) and (min-width: 600px) and (max-aspect-ratio: 4/5) { #viewLive:not(.clean).view.live:not([hidden]) { padding-inline: calc((100vw - 640px) / 2); } }
 @media (orientation: landscape) and (max-height: 560px), (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 4/5) {
-  #viewLive:not(.clean):not(.morse-on).view.live:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 18px; padding-bottom: calc(8px + var(--kb, 0px)) !important; }
+  #viewLive:not(.clean):not(.morse-on).view.live:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(326px, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 18px; padding-bottom: calc(8px + var(--kb, 0px)) !important; }
   #viewLive:not(.clean):not(.morse-on) .linkline { display: none !important; }
   #viewLive:not(.clean):not(.morse-on) .people-box { grid-column: 1; grid-row: 1; }
   #viewLive:not(.clean):not(.morse-on) .stage { grid-column: 1; grid-row: 2; }
@@ -4826,6 +4836,8 @@ body.saver .cd-pulse.roll i { animation: none; }
 #viewLive .people-box:has(.chan-tab[data-is="wait"]) .pp-dots, .pp.seat .pp-dots { display: flex; }
 body.saver .pp-dots i, body.saver .roll .pp-live i { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pp-dots i, .roll .pp.talking .pp-live i { animation: none; } }
+/* The React tab stands by Morse's rub-out key: a small phone lifts the two side keys. */
+body.bar-s #viewLive.morse-on .kx-side { transform: translateY(-16px); }
 /* ---- SOS: details in Settings, what happened, and the card on other phones (owner, 28 December) ---- */
 .sos-body { display: flex; flex-direction: column; gap: 10px; }
 .sos-sheet .sheet-head h2 { overflow-wrap: anywhere; }

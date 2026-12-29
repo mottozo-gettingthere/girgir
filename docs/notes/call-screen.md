@@ -1116,7 +1116,7 @@ keys on Pulse), this section wins.
 - **Wave**, the fourth view (Stream | Tape | EQ | Wave), is the old Call picture (`renderWave`,
   `waveFrame`), in the colour of whoever talks or whose message plays. Writing from any view
   shows the stream.
-- **The bottom is React and the message box, nothing else.** Voice notes are in Share, voice
+- **The bottom is the message box, nothing else** (React is the tab on the edge). Voice notes are in Share, voice
   effects in Settings held > Mic (with "Use anyway" when paused), Ping and SOS on the avatar band.
 - **Hands-free stays on in Pulse** (it used to wait). A hands-free stretch over 60 s is still not kept
   as a message.
@@ -1146,7 +1146,18 @@ staying open), this section wins.
 - **Send** (`.st-send`, `.dm-send`) keeps the keyboard up (`mousedown` prevented) and nothing may lie
   over it: small timed cards in a call or a thread come at the TOP (`11-short-cards.css`).
 - **React key** (`rxBind`): one press = the last emoji, two = the last sound, three = both. Held =
-  the window, and the same finger slides to a kind and a tile and lets go. In Games the Share key becomes React.
+  the window, and the same finger slides to a kind and a tile and lets go. Share is Share everywhere.
+- **The React tab** (`#btnReact`, owner, 29 December: "hanging from the bottom left side of the screen,
+  changes if lefty; grows when toggled; like the tabs, but from the page's edge"): in `#cdBar`, on the
+  screen's edge across from Hold to talk, in the ~36 px every page leaves free over the bar. `rxPlace()`
+  puts it and its window (`#rxBox`, fixed, grows out of the tab with `clip-path`); a phone on its
+  side has it under the bar. Colour `--react` (`--rx` is the RECEIVED colour: do not reuse). The Morse
+  side keys are lifted 16 px on small phones for it.
+- **On its side the bar's column is at least 326 px** (Hold to talk was cut off under ~700 px wide).
+- **The shortcut tab was run through every kind x every page x events** (29 December: about 340
+  checks). Found: a photo arriving while on the main page opened "On a call with…" by itself (the hidden
+  download link hit the leaving-the-call guard: links with `download` are let through now), and its
+  notice covered the green strip (now the same bubble as the rest, below the strip).
 - **Holding a face** (`28c-avatar-hold.js`): your own = quick reactions to everyone, with an edit
   panel; someone else's = to that person only: it flies over, and for a hug or kiss the faces lean in.
   Faces are not redrawn while one is held (`avHeld`). A tap still opens the card.
