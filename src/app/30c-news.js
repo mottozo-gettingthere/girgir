@@ -14,7 +14,7 @@ var NEWS = [
     ['rework', 'Back goes one step at a time and never ends a call without asking'],
     ['new', 'Go to the main page and keep talking: a green strip takes you back to the call'],
     ['new', 'A tab on Hold to talk shows the symbol of the latest text, photo, tune, Morse or game. Tap it to go there. You can answer a text without leaving the table'],
-    ['new', 'React is a yellow smiley on the edge of the screen, on every page of a call. Tap it to send the last one again, hold it for all of them'],
+    ['new', 'React is the thin yellow strip on the edge of the screen, on every page of a call. Tap it to send the last one again, hold it for all of them'],
     ['new', 'Hold an avatar and pick Text: it starts with their @name, and it stands out on their phone'],
     ['rework', 'Notices are short bubbles under the avatar of whoever did it, with one key when there is something to do: Ping back, Reply, Call back'],
     ['better', 'Computer players use our reactions and Fun sounds, and answer yours'],
@@ -73,7 +73,7 @@ var NEWS = [
     ['fix', 'What\u{2019}s my word: typing works again']
   ], tour: [
     ['avatar', 'Make your avatar', 'A face, a radio, an emoji or your photo. In a call, tap your own circle.'],
-    ['react', 'React in one tap', 'Tap the yellow smiley on the edge of the screen. Hold it for more.'],
+    ['react', 'React in one tap', 'Tap the yellow strip on the edge of the screen. Hold it for more.'],
     ['sound', 'Share your sounds', 'Record up to 3 seconds in Music, then share it. It can wait for your next call.'],
     ['sos', 'A safer SOS', 'Hold Ping for 15 seconds. Red closes in from the edges. Let go to stop.']
   ] },
