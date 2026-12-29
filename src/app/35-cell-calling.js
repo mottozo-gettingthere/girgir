@@ -589,6 +589,12 @@ function phoneEl() {
   on('phMute', () => { if (mode === 'open') talkRelease('pointerup'); phonePaint(); });
   on('phSpk', () => {
     const chips = [...document.querySelectorAll('#outChips .chip')];
+    const ip = !chips.length && !speakerOff && iphoneOuts();
+    if (ip) {
+      if (ip.simple) outputUse((ip.atEar ? ip.loud : ip.ear).value);
+      else $('btnSound').click();
+      return;
+    }
     if (!chips.length) { $('btnSpkOff').click(); phonePaint(); return; }
     /* A headset or Bluetooth is there too: let them choose. */
     if (chips.length > 3) { $('btnSound').click(); return; }
@@ -724,7 +730,10 @@ function phonePaint() {
   press('phMute', muted, muted ? 'Unmute' : 'Mute');
   $('phMute').disabled = !free;
   const chips = [...document.querySelectorAll('#outChips .chip')];
-  press('phSpk', chips.length ? routeLoud() : !speakerOff, chips.length > 3 ? 'Sound' : 'Speaker');
+  /* An iPhone that cannot choose has no Speaker key (it used to switch the sound off). */
+  const ip = !chips.length && !speakerOff && iphoneOuts();
+  $('phSpk').hidden = !!ip && ip.none;
+  press('phSpk', chips.length ? routeLoud() : ip ? !ip.atEar : !speakerOff, chips.length > 3 || (ip && !ip.simple) ? 'Sound' : 'Speaker');
   /* The same key as the bar's: held, it talks; tapped, the microphone stays on. */
   press('phPtt', live, muted ? 'Tap to unmute' : free ? 'Tap to stop' : live ? 'Talking' : replyTo ? 'Hold to reply' : 'Hold to talk');
   w.hidden = p.min || (callAside && (p.st === 'talk' || p.st === 'out'));

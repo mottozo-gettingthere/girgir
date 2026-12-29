@@ -131,7 +131,6 @@ const ui = {
   sheet: $('sheet'), btnSettings: $('btnSettings'), btnSheetClose: $('btnSheetClose'),
   installBar: $('installBar'), installText: $('installText'), btnInstall: $('btnInstall'),
   btnInstallHide: $('btnInstallHide'), nameIn: $('nameIn'),
-  routeRow: $('routeRow'), btnEarpiece: $('btnEarpiece'), btnSpeaker: $('btnSpeaker'),
   voice: $('voiceBtn'), voiceFace: $('voiceFace'), voiceName: $('voiceName'),
   updateBar: $('updateBar'), updateText: $('updateText'), btnUpdate: $('btnUpdate'),
   verNow: $('verNow'), verLatest: $('verLatest'), verFoot: $('verFoot'),
@@ -159,7 +158,6 @@ let micRaw = null, micRawTrack = null, micGainNode = null, micGain = 100;
 let myName = '', peerName = '';
 let amOfferer = false, recoverTimer = 0, recovering = false;
 let standbyCode = '', standbyTimer = 0, lastHeard = 0;
-let route = 'earpiece';
 let micDest = null, voice = 'off', voiceNodes = [], micHead = null;
 let voiceTapTimer = 0, lastVoiceTap = 0, pingTaps = [];
 let mode = 'hold', live = false, openMuted = false, remoteLive = false;

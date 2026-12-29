@@ -656,7 +656,7 @@ ui.togHalf.onclick = () => {
    aborting setup and leaving a dead screen. */
 ['vNet', 'btnRelink', 'sheet', 'btnSettings', 'btnSheetClose', 'micLvl', 'micVal',
   'togAwake', 'togBg', 'installBar', 'installText', 'btnInstall', 'btnInstallHide',
-  'nameIn', 'labelYou', 'labelThem', 'routeRow', 'btnEarpiece', 'btnSpeaker',
+  'nameIn', 'labelYou', 'labelThem',
   'resumeBar', 'resumeText', 'btnResume', 'btnResumeHide',
   'voice', 'voiceFace', 'voiceName', 'updateBar', 'updateText', 'btnUpdate',
   'verNow', 'verLatest', 'verFoot', 'dropBar', 'dropText', 'btnDropPair',

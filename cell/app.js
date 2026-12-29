@@ -99,7 +99,6 @@ const ui = {
   sheet: $('sheet'), btnSettings: $('btnSettings'), btnSheetClose: $('btnSheetClose'),
   installBar: $('installBar'), installText: $('installText'), btnInstall: $('btnInstall'),
   btnInstallHide: $('btnInstallHide'), nameIn: $('nameIn'),
-  routeRow: $('routeRow'), btnEarpiece: $('btnEarpiece'), btnSpeaker: $('btnSpeaker'),
   voice: $('voiceBtn'), voiceFace: $('voiceFace'), voiceName: $('voiceName'),
   updateBar: $('updateBar'), updateText: $('updateText'), btnUpdate: $('btnUpdate'),
   verNow: $('verNow'), verLatest: $('verLatest'), verFoot: $('verFoot'),
@@ -122,7 +121,6 @@ let micRaw = null, micRawTrack = null, micGainNode = null, micGain = 100;
 let myName = '', peerName = '';
 let amOfferer = false, recoverTimer = 0, recovering = false;
 let standbyCode = '', standbyTimer = 0, lastHeard = 0;
-let route = 'earpiece';
 let micDest = null, voice = 'off', voiceNodes = [], micHead = null;
 let voiceTapTimer = 0, lastVoiceTap = 0, pingTaps = [];
 let mode = 'hold', live = false, openMuted = false, remoteLive = false;
@@ -1198,12 +1196,11 @@ function initVolume() {
   }
 }
 
-/* Output routing. Safari exposes navigator.audioSession, and its type decides
-   where sound lands: play-and-record goes to the receiver, playback to the
-   loudspeaker. It is reportedly not reliable on every iOS build, so the choice
-   is offered rather than assumed. Chrome has no equivalent, so on Android the
-   loudspeaker really is the only option, and setSinkId only ever offers whole
-   devices rather than the two outputs inside the phone. */
+/* Where sound comes out in a browser. On an iPhone Safari always plays a call out loud
+   (WebKit asks for the loudspeaker whenever the microphone is open); the ear can only be
+   chosen from its own list of outputs, setSinkId, on iOS 26 or later. navigator.audioSession
+   cannot choose it, and its type 'playback' ENDS the microphone: never use that in a call.
+   See docs/notes/sound.md, Speaker on an iPhone. */
 function looksLikeIOS() {
   return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
@@ -1213,19 +1210,22 @@ async function refreshOutputs() {
   try {
     const devices = await navigator.mediaDevices.enumerateDevices();
     const outs = devices.filter(d => d.kind === 'audiooutput');
-    if (!outs.length) { showDefaultRouting(); return; }
+    if (!outs.length || typeof ui.remoteAudio.setSinkId !== 'function') { showDefaultRouting(); return; }
     const current = ui.outSel.value;
     ui.outSel.innerHTML = '';
+    /* Safari's list has no entry for "as it is": without one, its first output looked chosen. */
+    if (hasAudioSession() && !outs.some(d => d.deviceId === 'default')) outs.unshift({ deviceId: '', label: 'Automatic' });
     outs.forEach(d => {
       const o = document.createElement('option');
       o.value = d.deviceId;
       o.textContent = d.label || (d.deviceId === 'default' ? 'Default output' : 'Output');
       ui.outSel.appendChild(o);
     });
-    if (current) ui.outSel.value = current;
+    if (current && outs.some(d => d.deviceId === current)) ui.outSel.value = current;
     ui.outSel.hidden = false;
     ui.outNote.hidden = true;
   } catch (e) { showDefaultRouting(); }
+  phonePaint();
 }
 
 function hasAudioSession() {
@@ -1233,42 +1233,39 @@ function hasAudioSession() {
   catch (e) { return false; }
 }
 
-function setRoute(r) {
-  if (!hasAudioSession()) return;
+/* An iPhone's outputs in a browser: its ear and its loudspeaker, and how many others.
+   `none`: it cannot choose. Null on anything else. */
+function iphoneOuts() {
+  if (!/iPhone/.test(navigator.userAgent) || audioRoutePlugin()) return null;
+  const l = ui.outSel.hidden ? [] : [...ui.outSel.options].filter(o => o.value && o.value !== 'default');
+  const ear = l.find(o => /receiver|earpiece/i.test(o.textContent)), loud = l.find(o => o !== ear && /speaker/i.test(o.textContent));
+  return { none: l.length < 2, ear, loud, simple: !!(ear && loud && l.length === 2), atEar: !!ear && ui.outSel.value === ear.value };
+}
+
+/* From a tap: Safari refuses it otherwise. */
+async function outputUse(id) {
   try {
-    navigator.audioSession.type = (r === 'speaker') ? 'playback' : 'play-and-record';
-    route = r;
+    await Promise.all([ui.remoteAudio].concat(extras.map(x => x.el)).filter(e => e && e.setSinkId).map(e => e.setSinkId(id)));
+    ui.outSel.value = id;
   } catch (e) {
-    toast('This phone would not switch output', 4000);
+    ui.outSel.value = ui.remoteAudio.sinkId || '';
+    toast('This phone will not switch output');
   }
-  ui.btnEarpiece.setAttribute('aria-pressed', String(route === 'earpiece'));
-  ui.btnSpeaker.setAttribute('aria-pressed', String(route === 'speaker'));
+  phonePaint();
 }
 
 function showDefaultRouting() {
   ui.outSel.hidden = true;
   ui.outNote.hidden = false;
-  ui.outNote.textContent = looksLikeIOS() ? 'EARPIECE — hold to ear' : 'LOUDSPEAKER';
+  ui.outNote.textContent = /iPhone/.test(navigator.userAgent) && typeof ui.remoteAudio.setSinkId !== 'function' ? 'Loudspeaker. The ear needs iOS 26' : 'Loudspeaker';
 }
 
 async function initOutput() {
   if (typeof nativeRoutes === 'function' && nativeRoutes()) return;
-  if (hasAudioSession()) {
-    ui.routeRow.hidden = false;
-    ui.outSel.hidden = true;
-    ui.outNote.hidden = false;
-    ui.outNote.textContent = 'switching can take a moment';
-    ui.btnEarpiece.onclick = () => setRoute('earpiece');
-    ui.btnSpeaker.onclick = () => setRoute('speaker');
-    setRoute(route);
-    return;
-  }
+  if (hasAudioSession()) { try { navigator.audioSession.type = 'play-and-record'; } catch (e) {} }
   if (typeof ui.remoteAudio.setSinkId !== 'function') { showDefaultRouting(); return; }
+  ui.outSel.onchange = () => outputUse(ui.outSel.value);
   await refreshOutputs();
-  ui.outSel.onchange = async () => {
-    try { await ui.remoteAudio.setSinkId(ui.outSel.value); syncExtrasOutput(); }
-    catch (e) { toast('This phone will not switch output'); }
-  };
 }
 
 function classifyInput(label) {
@@ -1425,6 +1422,8 @@ function acquireMic() {
     micMutedAt = myTrack.muted ? Date.now() : 0;
     setTimeout(paintMicChip, 0);
     showInput();
+    /* Safari names the outputs only once the microphone has been allowed. */
+    if (hasAudioSession() && !audioRoutePlugin()) refreshOutputs();
     if (!graphReady) buildGraph();
     attachCapture();
     if (extras.length) hubWire();
@@ -19386,7 +19385,7 @@ ui.togHalf.onclick = () => {
    aborting setup and leaving a dead screen. */
 ['vNet', 'btnRelink', 'sheet', 'btnSettings', 'btnSheetClose', 'micLvl', 'micVal',
   'togAwake', 'togBg', 'installBar', 'installText', 'btnInstall', 'btnInstallHide',
-  'nameIn', 'labelYou', 'labelThem', 'routeRow', 'btnEarpiece', 'btnSpeaker',
+  'nameIn', 'labelYou', 'labelThem',
   'resumeBar', 'resumeText', 'btnResume', 'btnResumeHide',
   'voice', 'voiceFace', 'voiceName', 'updateBar', 'updateText', 'btnUpdate',
   'verNow', 'verLatest', 'verFoot', 'dropBar', 'dropText', 'btnDropPair',
@@ -20221,6 +20220,7 @@ var NEWS = [
     ['new', 'Carioca: hold a card and its set comes to your finger. Drag cards from the pack too'],
     ['new', 'Carioca: switches for more groups after laying down, and for swapping jokers'],
     ['new', 'Ludo, Jakaroo and Carioca: a turn timer. Pick the seconds before you start. When time runs out, the game plays for you'],
+    ['fix', 'iPhone: the Speaker key switches between loudspeaker and ear on iOS 26 or later. It no longer turns the sound off'],
     ['rework', 'Carioca: players sit around the table'],
     ['fix', 'Join a friend\u{2019}s game in the same call, also in place of a computer'],
     ['fix', 'Hanging up stops the ringing on the other phone'],
@@ -22679,6 +22679,12 @@ function phoneEl() {
   on('phMute', () => { if (mode === 'open') talkRelease('pointerup'); phonePaint(); });
   on('phSpk', () => {
     const chips = [...document.querySelectorAll('#outChips .chip')];
+    const ip = !chips.length && !speakerOff && iphoneOuts();
+    if (ip) {
+      if (ip.simple) outputUse((ip.atEar ? ip.loud : ip.ear).value);
+      else $('btnSound').click();
+      return;
+    }
     if (!chips.length) { $('btnSpkOff').click(); phonePaint(); return; }
     /* A headset or Bluetooth is there too: let them choose. */
     if (chips.length > 3) { $('btnSound').click(); return; }
@@ -22814,7 +22820,10 @@ function phonePaint() {
   press('phMute', muted, muted ? 'Unmute' : 'Mute');
   $('phMute').disabled = !free;
   const chips = [...document.querySelectorAll('#outChips .chip')];
-  press('phSpk', chips.length ? routeLoud() : !speakerOff, chips.length > 3 ? 'Sound' : 'Speaker');
+  /* An iPhone that cannot choose has no Speaker key (it used to switch the sound off). */
+  const ip = !chips.length && !speakerOff && iphoneOuts();
+  $('phSpk').hidden = !!ip && ip.none;
+  press('phSpk', chips.length ? routeLoud() : ip ? !ip.atEar : !speakerOff, chips.length > 3 || (ip && !ip.simple) ? 'Sound' : 'Speaker');
   /* The same key as the bar's: held, it talks; tapped, the microphone stays on. */
   press('phPtt', live, muted ? 'Tap to unmute' : free ? 'Tap to stop' : live ? 'Talking' : replyTo ? 'Hold to reply' : 'Hold to talk');
   w.hidden = p.min || (callAside && (p.st === 'talk' || p.st === 'out'));
