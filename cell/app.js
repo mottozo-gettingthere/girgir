@@ -2723,7 +2723,6 @@ function talkLetGo(was, type) {
 (function bindClean() {
   if (!$('cleanDeck')) return;
   talkBind($('cdTalk'), paintClean);
-  $('cdPulse').onclick = () => setCleanMode('pulse', 'picked');
   pickBind($('cdShare'), 'share');
   pickBind($('cdSet'), 'set');
   /* A swipe up on the bar (not on its keys): every tool. The centre button's

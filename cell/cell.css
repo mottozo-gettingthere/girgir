@@ -4731,24 +4731,21 @@ body.typing #viewLive .chat-head { display: none; }
 body.typing #viewLive:not(.clean) .stage-tabs, body.typing #stageTitle { display: none; }
 @media (prefers-reduced-motion: reduce) { .pl-view::before, #stageClips .wt-msg { transition: none; } .wt-msg.live { animation: none; } }
 
-/* A tab behind the Talk key: it comes up with a voice and moves with it (voiceTab);
-   a tap opens Pulse. */
+/* A tab behind the Talk key: it comes up with a voice and moves with it (voiceTab).
+   Only a light, not a key (owner, 29 December): touches go through it. */
 .cd-talkwrap { position: relative; flex: none; isolation: isolate; }
 .cd-pulse {
   position: absolute; z-index: -1; left: 6px; right: 6px; bottom: 50%; height: calc(50% + 33px); padding: 4px 0 0; border: 0; border-radius: 16px 16px 0 0;
-  display: flex; justify-content: center; align-items: flex-start; gap: 4px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  display: flex; justify-content: center; align-items: flex-start; gap: 4px; pointer-events: none;
   color: var(--bg); background: var(--mint); box-shadow: 0 0 0 3px var(--bg); transform: translateY(44px); visibility: hidden;
   transition: transform .22s ease-in, visibility 0s .22s, background .2s;
 }
 .cd-pulse.up { transform: none; visibility: visible; transition: transform .28s cubic-bezier(.3, 1.45, .5, 1), background .2s; }
 .cd-pulse[data-who="me"] { background: var(--amber); }
-.cd-pulse::after { content: ""; position: absolute; inset: -10px -8px 0; }
 .cd-pulse i { width: 4px; height: 25px; border-radius: 2px; background: currentColor; transform: scaleY(.16); transition: transform .07s linear; }
 .cd-pulse.roll i { animation: cp-roll .7s ease-in-out infinite alternate; }
 .cd-pulse.roll i:nth-child(even) { animation-delay: -.35s; }
 @keyframes cp-roll { from { transform: scaleY(.3); } to { transform: scaleY(.85); } }
-.cd-pulse.up:active { transform: translateY(-5px); }
-.cd-pulse:focus-visible { outline: 3px solid var(--white); }
 /* On Pulse itself the voices are on the screen already. */
 #viewLive:not(.clean):not(.morse-on) .cd-pulse { transform: translateY(44px); visibility: hidden; }
 body.saver .cd-pulse.roll i { animation: none; }
