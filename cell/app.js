@@ -7641,7 +7641,7 @@ document.addEventListener('girgir:channel', ev => {
 });
 
 /* Called from the meter loop, about sixty times a second. */
-/* The tab behind Talk (owner, 28 December: "appear when needed or active, also make it
+/* The tab below the middle key, where a swipe down goes to Pulse (owner, 28 December: "appear when needed or active, also make it
    dynamic to indicate active voice input"): up while this microphone is open or someone
    talks, amber for you and teal for them, its bars the real level, the newest in the
    middle. Flat bars with the microphone open: it is not hearing you. */
@@ -10637,7 +10637,7 @@ function stageNote(kind, n, who, me) {
   if (who || me) pulseEv('music', me ? 'You' : who, me, kind);
   /* Someone else's tune never moves you off your screen. */
   if (me) stageShow('music', true);
-  else if (who) { const i = pingKindInfo(kind); hapAdd({ k: 'music', who, key: 'm' + who, em: i.face, t: who + ' plays', sh: who, s: 'is playing ' + (kind === 'clap' ? 'a clapping beat' : 'the ' + i.name.toLowerCase()), go: 'Play along' }); }
+  else if (who) { const i = pingKindInfo(kind); hapAdd({ k: 'music', who, key: 'm' + who, em: i.face, t: who + ' plays', s: 'is playing ' + (kind === 'clap' ? 'a clapping beat' : 'the ' + i.name.toLowerCase()), go: 'Play along' }); }
   stageMusicKick();
 }
 function stageMusicKick() {
@@ -11286,7 +11286,7 @@ if ($('shareLoc')) $('shareLoc').onclick = () => {
 function takeShared(m, who, me) {
   const lat = Number(m.lat), lng = Number(m.lng);
   if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
-  if (!me) { buzz([0, 40, 60, 40]); if (!hapAdd({ k: 'loc', who, key: 'l' + who, ic: 'loc', t: who + ' \u00b7 place', sh: who, s: 'shared a location' }) || callAside) hapTell(who, 'shared a location', { em: '\u{1F4CD}', must: 1 }); }
+  if (!me) { buzz([0, 40, 60, 40]); if (!hapAdd({ k: 'loc', who, key: 'l' + who, ic: 'loc', t: who + ' \u00b7 place', s: 'shared a location' }) || callAside) hapTell(who, 'shared a location', { em: '\u{1F4CD}', must: 1 }); }
   chatAdd({ type: 'loc', lat, lng, who: who || 'Someone', me: !!me });
   if (me) stageShow('chat', true);
 }
@@ -12557,7 +12557,7 @@ function takeText(m, who) {
   const you = atMe(s);
   chatAdd({ type: 'text', who, s, you });
   buzz(you ? [20, 60, 30] : 20);
-  const o = { k: 'text', who, key: (you ? 'y' : 't') + who, you, ic: 'text', t: (you ? '@you ' : '') + who + ': ' + clipText(s, 40), sh: (you ? '@ ' : '') + who, s };
+  const o = { k: 'text', who, key: (you ? 'y' : 't') + who, you, ic: you ? 'at' : 'text', t: (you ? '@you ' : '') + who + ': ' + clipText(s, 40), s };
   if (qrBox) { qrSay(o); qrPlace(); return; }
   if (hapAdd(o)) { if (!callAside) return; } else if (stg.tab === 'clips' && ['stream', 'text'].includes(pulseView)) return;
   hapTell(who, clipText(s, 160, 400), { go: 'Reply', must: 1, run: () => hapGo(o) });
@@ -13422,7 +13422,7 @@ function mediaHere(item) {
   const b = $('stageChat').getBoundingClientRect(), at = b.width && b.height ? document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) : null;
   if (item.sos || (at && $('stageChat').contains(at))) return;
   const w = mediaWord(item.kind);
-  if (hapAdd({ k: 'media', who: item.who, key: 'f' + Date.now() + item.name, ic: { video: 'photo' }[item.kind] || item.kind, t: item.who + ' \u00b7 ' + w, sh: item.who, s: item.kind === 'file' ? item.name : 'sent a ' + w, sub: item.kind === 'file' ? fmtSize(item.size) : '', it: item }) && !callAside) return;
+  if (hapAdd({ k: 'media', who: item.who, key: 'f' + Date.now() + item.name, ic: { video: 'photo' }[item.kind] || item.kind, t: item.who + ' \u00b7 ' + w, s: item.kind === 'file' ? item.name : 'sent a ' + w, sub: item.kind === 'file' ? fmtSize(item.size) : '', it: item }) && !callAside) return;
   toast(MEDIA_ICON[item.kind] + ' ' + w[0].toUpperCase() + w.slice(1) + ' from ' + item.who + ' \u{B7} tap to ' + (item.kind === 'voice' ? 'listen' : item.kind === 'file' ? 'open' : 'look'), 7000, () => openMedia(item));
 }
 /* The phone's own picker. Emptied before, not after: emptying it afterwards may
@@ -13452,7 +13452,7 @@ if ($('shareVoice')) $('shareVoice').onclick = () => { openShare(false); recTogg
 /* ---- what is going on elsewhere in the call (owner, 29 December) ----
    Something from a friend that is not on this screen (a text, a photo, Morse, music,
    a game that wants people, your turn) opens as a bubble under their avatar, then
-   waits in one tab over Hold to talk. Both take you to it. Nothing moves you off
+   waits as a symbol in one tab that grows out of Hold to talk. Both take you to it. Nothing moves you off
    the screen you are on. hapAdd() tells of it, hapPaint() draws (call it freely). */
 const HAP_ART = {
   cards: '<rect x="7" y="9" width="13" height="19" rx="3" fill="#3f78d6" stroke="#0a0e11" stroke-width="1.5" transform="rotate(-14 13 28)"/><rect x="16" y="8" width="13" height="19" rx="3" fill="#fffdf6" stroke="#0a0e11" stroke-width="1.5" transform="rotate(12 22 27)"/><path transform="rotate(12 22 27)" fill="#d3182e" d="M22.5 21.5c-3-2.3-4.3-3.6-4.3-5.2 0-2.4 3.2-3 4.3-.8 1.1-2.2 4.3-1.6 4.3.8 0 1.6-1.3 2.9-4.3 5.200z"/>',
@@ -13463,6 +13463,7 @@ const HAP_ART = {
 };
 const HAP_OF = { carioca: 'cards', jak: 'marble', ludo: 'dice', word: 'word' };
 const HAP_IC = {
+  at: '<circle class="ln" cx="18" cy="18" r="4.5"/><path class="ln" d="M22.5 13.5v6a3.5 3.5 0 0 0 7 0V18A11.5 11.5 0 1 0 24.5 27.5"/>',
   text: '<path class="ln" d="M7 9h22v15H17l-6 6v-6H7z"/>',
   photo: '<rect class="ln" x="6" y="11" width="24" height="17" rx="4"/><path class="ln" d="M13 11l2-4h6l2 4"/><circle class="ln" cx="18" cy="19.5" r="4.5"/>',
   file: '<path class="ln" d="M10 5h11l6 6v20H10zM21 5v6h6"/>',
@@ -13496,7 +13497,7 @@ function hapSeen(k) {
   if (morse) return false;
   return stg.tab === (k === 'music' ? 'music' : k === 'game' || k === 'join' ? 'games' : 'clips');
 }
-/* o: {k, who, key, t: the tab's words, s: the bubble's, ic or em, it}. The same key
+/* o: {k, who, key, t: the words of its row on the call screen, s: the bubble's, ic or em, it}. The same key
    again only says it anew. */
 function hapAdd(o) {
   if (!channelUp || hapSeen(o.k)) return false;
@@ -13514,9 +13515,9 @@ function hapList() {
   hapL = hapL.filter(o => !hapSeen(o.k) && !(HAP_OVER[o.k] && (now - o.at > HAP_OVER[o.k] || !hapWho(o))));
   /* What names me goes before the rest. */
   const r = hapL.slice().reverse(), l = r.filter(o => o.you).concat(r.filter(o => !o.you));
-  if (j && anyLinkOpen() && j.id !== hapNo && !hapSeen('join')) l.unshift({ k: 'join', key: 'j' + j.id, id: j.id, who: j.who, ic: HAP_OF[j.g], t: 'Join ' + j.who, sh: 'Join', s: 'wants to play ' + j.name, go: 'Join' });
+  if (j && anyLinkOpen() && j.id !== hapNo && !hapSeen('join')) l.unshift({ k: 'join', key: 'j' + j.id, id: j.id, who: j.who, ic: HAP_OF[j.g], t: 'Join ' + j.who, s: 'wants to play ' + j.name, go: 'Join' });
   if (g && !hapSeen('game')) {
-    const o = { k: 'game', key: 'g' + g.t, me: g.me, ic: g.ic, t: g.t, sh: g.me ? 'Go' : 'Game', s: g.s, go: 'Play' };
+    const o = { k: 'game', key: 'g' + g.t, me: g.me, ic: g.ic, t: g.t, s: g.s, go: 'Play' };
     if (hapSkip !== o.key) l[g.me ? 'unshift' : 'push'](o); else hapSkip = o.key;
     if (hapSkip && hapSkip !== o.key) hapSkip = '';
   }
@@ -13527,7 +13528,7 @@ function hapPic(o) { return o.em ? '<i>' + o.em + '</i>' : '<svg viewBox="4 4 28
 function hapAt() {
   if (callAside) { const s = $('callStrip'); return s && [s, s.lastChild, 'sm']; }
   if (phone && !phone.min) { const k = phone.st === 'talk' && document.querySelector('#phone .ph-keys'); return k && [k.parentNode, k, 'row']; }
-  return ui.views.live.hidden ? null : [$('cdBar'), null, 'tab'];
+  return ui.views.live.hidden ? null : [$('cdTalk').parentNode, null, 'tab'];
 }
 function hapPaint() { if (!hapT) hapT = setTimeout(hapPaintNow, 0); }
 function hapPaintNow() {
@@ -13547,7 +13548,7 @@ function hapPaintNow() {
   if (hapBub && (hapSeen(hapBub._o.k) || (hapBub._ph !== '' && (hapBub._ph ? hapInside() || callAside : !hapInside())) ||
     (hapBub._o.k === 'join' && !(j && j.id === hapBub._o.id)) || (hapBub._o.k === 'game' && !mine))) hapHush();
   document.querySelectorAll('.pp.hap-on').forEach(e => { if (!o || e.dataset.id !== hapWho(o)) e.classList.remove('hap-on'); });
-  if (!at) { clearInterval(hapLiveT); hapLiveT = 0; if (hapEl) hapEl.remove(); document.body.classList.remove('hap-up'); return; }
+  if (!at) { clearInterval(hapLiveT); hapLiveT = 0; if (hapEl) hapEl.remove(); return; }
   const c = HAP_C[o.k] || '#9be15d', face = hapWho(o), p = face && ui.groupRow.querySelector('.pp[data-id="' + CSS.escape(face) + '"]');
   if (p) { p.classList.add('hap-on'); p.style.setProperty('--hk', c); }
   if (!hapEl) {
@@ -13557,7 +13558,7 @@ function hapPaintNow() {
     hapDrag(hapEl, () => hapGo(hapEl._o), () => hapDrop(hapEl._o));
   }
   const quiet = o.k === 'game' && !o.me, cls = 'hap ' + at[2] + (quiet ? ' calm' : '') + (o.k === 'game' && o.me ? ' me' : '');
-  const words = at[2] === 'tab' && innerWidth <= 340 && o.sh ? o.sh : o.t, n = l.length > 1 ? '+' + (l.length - 1) : '', sig = [o.key, o.ic, o.em, words].join('|');
+  const words = o.t, n = l.length > 1 ? '+' + (l.length - 1) : '', sig = [o.key, o.ic, o.em, words].join('|');
   if (hapEl.className !== cls) hapEl.className = cls;
   hapEl.style.setProperty('--hk', c);
   if (hapEl._sig !== sig) {
@@ -13570,7 +13571,6 @@ function hapPaintNow() {
   hapEl._o = o;
   if (hapEl.children[2].textContent !== n) hapEl.children[2].textContent = n;
   hapEl.setAttribute('aria-label', (o.k === 'game' || o.k === 'join' ? o.t : o.who + ' ' + (o.say || o.s || '')) + (n ? ', ' + (l.length - 1) + ' more' : '') + '. Opens it');
-  document.body.classList.toggle('hap-up', at[2] === 'tab');
   if (hapEl.parentNode !== at[0]) {
     at[0].insertBefore(hapEl, at[1]);
     if (at[2] === 'tab') barAnim(hapEl, [{ transform: 'translateY(100%)' }, { transform: 'none' }], 300, { easing: 'cubic-bezier(.3, 1.4, .5, 1)', pseudoElement: '::before' });
@@ -19998,7 +19998,7 @@ var NEWS = [
   { n: 124, c: 71, d: '2026-12-29', name: 'Right now', items: [
     ['rework', 'Back goes one step at a time and never ends a call without asking'],
     ['new', 'Go to the main page and keep talking: a green strip takes you back to the call'],
-    ['new', 'A tab over Hold to talk shows the latest text, photo, tune, Morse or game, and takes you there. You can answer a text without leaving the table'],
+    ['new', 'A tab on Hold to talk shows the symbol of the latest text, photo, tune, Morse or game. Tap it to go there. You can answer a text without leaving the table'],
     ['new', 'Hold an avatar and pick Text: it starts with their @name, and it stands out on their phone'],
     ['rework', 'Notices are short bubbles under the avatar of whoever did it, with one key when there is something to do: Ping back, Reply, Call back'],
     ['better', 'Computer players use our reactions and Fun sounds, and answer yours'],

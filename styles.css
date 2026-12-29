@@ -5193,23 +5193,24 @@ body.typing #viewLive .chat-head { display: none; }
 body.typing #viewLive:not(.clean) .stage-tabs, body.typing #stageTitle { display: none; }
 @media (prefers-reduced-motion: reduce) { .pl-view::before, #stageClips .wt-msg { transition: none; } .wt-msg.live { animation: none; } }
 
-/* A tab behind the Talk key: it comes up with a voice and moves with it (voiceTab).
-   Only a light, not a key (owner, 29 December): touches go through it. */
+/* The voice, below the middle key: it comes down with a voice and moves with it
+   (voiceTab). A light, not a key (owner, 29 December): a swipe down there opens Pulse,
+   as the cards above it say a swipe up opens the modes. */
 .cd-talkwrap { position: relative; flex: none; isolation: isolate; }
 .cd-pulse {
-  position: absolute; z-index: -1; left: 6px; right: 6px; bottom: 50%; height: calc(50% + 33px); padding: 4px 0 0; border: 0; border-radius: 16px 16px 0 0;
-  display: flex; justify-content: center; align-items: flex-start; gap: 4px; pointer-events: none;
-  color: var(--bg); background: var(--mint); box-shadow: 0 0 0 3px var(--bg); transform: translateY(44px); visibility: hidden;
+  position: absolute; z-index: -1; left: 50%; width: 54px; margin-left: -27px; top: 50%; height: calc(50% + 20px); padding: 0 0 4px; box-sizing: border-box; border-radius: 0 0 18px 18px;
+  display: flex; justify-content: center; align-items: flex-end; gap: 3px; pointer-events: none;
+  color: var(--bg); background: var(--mint); box-shadow: 0 0 0 3px var(--bg); transform: translateY(-30px); visibility: hidden;
   transition: transform .22s ease-in, visibility 0s .22s, background .2s;
 }
 .cd-pulse.up { transform: none; visibility: visible; transition: transform .28s cubic-bezier(.3, 1.45, .5, 1), background .2s; }
 .cd-pulse[data-who="me"] { background: var(--amber); }
-.cd-pulse i { width: 4px; height: 25px; border-radius: 2px; background: currentColor; transform: scaleY(.16); transition: transform .07s linear; }
+.cd-pulse i { width: 4px; height: 13px; border-radius: 2px; background: currentColor; transform: scaleY(.16); transition: transform .07s linear; }
 .cd-pulse.roll i { animation: cp-roll .7s ease-in-out infinite alternate; }
 .cd-pulse.roll i:nth-child(even) { animation-delay: -.35s; }
 @keyframes cp-roll { from { transform: scaleY(.3); } to { transform: scaleY(.85); } }
 /* On Pulse itself the voices are on the screen already. */
-#viewLive:not(.clean):not(.morse-on) .cd-pulse { transform: translateY(44px); visibility: hidden; }
+#viewLive:not(.clean):not(.morse-on) .cd-pulse { transform: translateY(-30px); visibility: hidden; }
 body.saver .cd-pulse.roll i { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cd-pulse, .cd-pulse.up { transition: none; } .cd-pulse.roll i { animation: none; } }
 
@@ -5893,17 +5894,17 @@ body.saver .bk-wave { animation: none; }
 .hap em:empty { display: none; }
 .hap:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
 .hap.calm { background: #2a3840; color: var(--fg); }
-/* The tab on the bar's edge, over Hold to talk. */
-.hap.tab { position: absolute; right: var(--frame-inset); bottom: calc(100% - 3px); height: 29px; min-width: var(--kw); max-width: calc(50% - var(--frame-inset) - 40px); padding: 0 10px 2px 8px; background: none; }
-/* Its body runs on down behind the bar, so the bar's round corner shows no gap
-   (owner, 29 December). Behind: -1 in the deck, so neither the bar nor the tab may be
-   a layer of its own (no isolation, transform or filter on them). */
-.hap.tab::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -26px; border-radius: 14px 14px 0 0; background: var(--hk); box-shadow: 0 -3px 14px color-mix(in srgb, var(--hk) 40%, transparent); }
-.hap.tab.calm::before { background: #2a3840; box-shadow: none; }
-/* Down onto the bar's own edge, never up onto Send. */
-.hap.tab::after { content: ""; position: absolute; inset: 0 -4px -10px; }
-body.lefty .hap.tab { right: auto; left: var(--frame-inset); }
-body.hap-up .cd-pulse.cd-pulse { transform: translateY(44px); visibility: hidden; }
+/* The tab grows out of Hold to talk, with only the symbol of where it goes (owner,
+   29 December). Its body runs on down behind the key: ::before at -1 inside .cd-talkwrap. */
+.hap.tab { --up: 37px; position: absolute; left: 6px; right: 6px; bottom: calc(100% - 4px); height: calc(var(--up) + 4px); padding: 0 0 4px; background: none; }
+.hap.tab::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -26px; border-radius: 16px 16px 0 0; background: var(--hk); box-shadow: 0 0 0 3px var(--bg); }
+.hap.tab.calm::before { background: #2a3840; }
+.hap.tab::after { content: ""; position: absolute; inset: 0 -8px; }
+.hap.tab .hp-t { display: none; } .hap.tab .hp-ic svg { width: 28px; height: 28px; } .hap.tab .hp-ic i { font-size: 23px; }
+.hap.tab em { position: absolute; top: -7px; right: -7px; box-shadow: 0 0 0 2px var(--hk); }
+body.bar-s .hap.tab { --up: 34px; }
+body.bar-half .hap.tab { --up: 31px; }
+body.bar-half .hap.tab .hp-ic svg { width: 25px; height: 25px; } body.bar-half .hap.tab em { top: -3px; }
 /* The call screen: a row over the keys. */
 .hap.row { align-self: flex-end; height: 44px; max-width: 240px; margin-top: -8px; padding: 0 16px 0 10px; border-radius: 22px; font-size: var(--fs-15); }
 body.lefty .hap.row { align-self: flex-start; }
@@ -5940,7 +5941,7 @@ body.lefty .hap.row { align-self: flex-start; }
 .hb-s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .hb-t small { display: block; color: var(--muted); font-size: var(--fs-13); }
 .hb-go { flex: none; min-height: 44px; padding: 0 16px; border-radius: 12px; background: var(--hk); color: #0b1210; font: 700 var(--fs-16)/44px var(--sans); }
-@media (max-width: 340px) { .hap.tab { max-width: calc(50% - var(--frame-inset) - 46px); } .hb-go { padding: 0 11px; font-size: var(--fs-14); } .hap-b { gap: 9px; padding: 10px; } }
+@media (max-width: 340px) { .hb-go { padding: 0 11px; font-size: var(--fs-14); } .hap-b { gap: 9px; padding: 10px; } }
 @media (max-height: 640px) { .hb-s { -webkit-line-clamp: 3; } }
 
 /* A reply over the table: it floats on the keyboard, the table keeps its size. */
@@ -5980,7 +5981,7 @@ body.bar-half .cd-bar .cd-endwrap .cb2.end svg { width: 26px; height: 26px; }
 body.bar-half .cd-bar .cd-endwrap .cb2.end:not(.back) svg { width: 40px; }
 body.bar-half .cd-bar #cdHang::after { inset: -5px -3px; }
 body.bar-half .cd-peek { transform: translateY(8px); } body.bar-half .cd-peek i { height: 30px; }
-body.bar-half .cd-pulse.cd-pulse { transform: translateY(44px); visibility: hidden; }
+body.bar-half .cd-pulse.cd-pulse { transform: translateY(-30px); visibility: hidden; }
 @media (max-width: 408px) { body.bar-half .cd-bar .cd-tface.cd-tface { gap: 3px; } body.bar-half .cd-talk #cdTalkText { width: 42px; font-size: var(--fs-11); } body.bar-half .cd-bar.cd-bar { --kw: 72px; } body.bar-half .cd-nav.cd-nav { width: 70px; } body.bar-half .cd-bar #cdShare, body.bar-half .cd-bar #cdSet { width: 40px; height: 40px; } }
 @media (max-width: 340px) { body.bar-half .cd-bar.cd-bar { --kw: 72px; } body.bar-half .cd-nav.cd-nav { width: 46px; } body.bar-half .cd-bar #cdShare, body.bar-half .cd-bar #cdSet { width: 37px; height: 37px; } body.bar-half .cd-navlbl { display: none; } body.bar-half .cd-bar .cd-talk svg { width: 18px; height: 18px; } }
 

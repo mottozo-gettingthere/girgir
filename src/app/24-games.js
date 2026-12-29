@@ -1261,7 +1261,7 @@ function takeText(m, who) {
   const you = atMe(s);
   chatAdd({ type: 'text', who, s, you });
   buzz(you ? [20, 60, 30] : 20);
-  const o = { k: 'text', who, key: (you ? 'y' : 't') + who, you, ic: 'text', t: (you ? '@you ' : '') + who + ': ' + clipText(s, 40), sh: (you ? '@ ' : '') + who, s };
+  const o = { k: 'text', who, key: (you ? 'y' : 't') + who, you, ic: you ? 'at' : 'text', t: (you ? '@you ' : '') + who + ': ' + clipText(s, 40), s };
   if (qrBox) { qrSay(o); qrPlace(); return; }
   if (hapAdd(o)) { if (!callAside) return; } else if (stg.tab === 'clips' && ['stream', 'text'].includes(pulseView)) return;
   hapTell(who, clipText(s, 160, 400), { go: 'Reply', must: 1, run: () => hapGo(o) });

@@ -957,9 +957,10 @@ below it". It replaces the Walkie screen and the old order (buttons over Pulse).
 - **The big round talk button is hidden**: Talk is the bar's right key on every
   screen (one job a key), and the panel got its room. Pulse's little back arrow
   is gone too: the phone key goes back.
-- **The tab behind the bar's Talk key** (`#cdPulse`, `voiceTab`) is only a light since 29 December
-  (owner: "remove the shortcut to pulse from it"): up while your microphone is open or someone
-  talks, 3.5 s after them, amber you / teal them, the bars are the real level; touches go through.
+- **The voice tab below the middle key** (`#cdPulse`, `voiceTab`; owner, 29 December: no shortcut
+  on it, and below, "to indicate that's how we go there"): a light, touches go through; up while your
+  microphone is open or someone talks, 3.5 s after them, amber you / teal them, the bars are the real
+  level. Not on Pulse, nor under the half bar.
 - **Ways in:** a swipe down on the middle key; the simple call's lower-right button (tap while hands-free;
   held it still talks); the Pulse card on the middle button (the "All tools"
   pill is gone); a swipe up beside the keys. All go through
@@ -1158,11 +1159,11 @@ staying open), this section wins.
 `src/app/24d-happening.js`, `31-happening.css`. Replaces the game pill of the same day.
 - `hapAdd({k, who, key, t, sh, s, ...})` from texts, places, files (once here), music and Morse; games come from `gameTurn()` and `tables.invite()`. Nothing is told that is on the screen already (`hapSeen`).
 - **Bubble** under the avatar, 4 to 8.5 s by length, one at a time; music only once a run. Not during your own turn at the table, nor with less than 420 px of height.
-- **Tab** (`.hap`): on the bar over Hold to talk, a row on the call screen, a picture in the main page's strip. Order: Join, your turn, newest first, someone else's turn last and grey. Swipe aside puts it away. It hides the voice tab while up. Colours in `HAP_C`.
+- **Tab** (`.hap`): grows out of Hold to talk with only a symbol (`hapPic`) and a count; a row with words on the call screen, a picture in the main page's strip. Order: Join, your turn, newest first, someone else's turn last and grey. Swipe aside puts it away. Colours in `HAP_C`.
 - Tunes and Morse from others no longer switch your screen.
 - **Reply over the table** (`qrOpen`): floats on the keyboard; the body keeps its height, so the cards do not move.
 - `hapPaint()` waits a tick: call it as often as you like.
-- **The tab is behind the bar** (`.hap.tab::before`, z-index -1 inside `.clean-deck`): the bar and the tab must not become layers of their own (no isolation, transform, filter), or it comes in front. Its picture and words shake every 4.5 s (`hapWobble`); someone else's turn stays still.
+- The tab's body is behind the key (`.hap.tab::before`, -1 inside `.cd-talkwrap`). Its symbol shakes every 4.5 s (`hapWobble`); someone else's turn stays still.
 - **Gone when over:** a tune 15 s after its last note, Morse 30 s after its last word (`HAP_OVER`), both when their sender leaves; Join at once when the table closes or fills, 13 s after a host who vanished. The bubble goes with it. A text or a file stays until opened or swiped aside.
 - **Notices** (owner: "how notifications should look like, make them fleeting"): `hapTell(who, what, {em, c, go, run, must, away, at})` for what someone else did and needs no tab (pings, left the call, long range, kept your sound, a gift, SOS coming / OK, a new contact, missed calls, texts from another friend). It points at their avatar; at the top on other pages. `must`: a plain `toast()` where no bubble may show. `toast()` is for this phone itself, in the same look, and so are the slim timed cards. One at a time: each replaces the other.
 

@@ -439,7 +439,7 @@ document.addEventListener('girgir:channel', ev => {
 });
 
 /* Called from the meter loop, about sixty times a second. */
-/* The tab behind Talk (owner, 28 December: "appear when needed or active, also make it
+/* The tab below the middle key, where a swipe down goes to Pulse (owner, 28 December: "appear when needed or active, also make it
    dynamic to indicate active voice input"): up while this microphone is open or someone
    talks, amber for you and teal for them, its bars the real level, the newest in the
    middle. Flat bars with the microphone open: it is not hearing you. */

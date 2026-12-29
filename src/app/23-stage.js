@@ -112,7 +112,7 @@ function stageNote(kind, n, who, me) {
   if (who || me) pulseEv('music', me ? 'You' : who, me, kind);
   /* Someone else's tune never moves you off your screen. */
   if (me) stageShow('music', true);
-  else if (who) { const i = pingKindInfo(kind); hapAdd({ k: 'music', who, key: 'm' + who, em: i.face, t: who + ' plays', sh: who, s: 'is playing ' + (kind === 'clap' ? 'a clapping beat' : 'the ' + i.name.toLowerCase()), go: 'Play along' }); }
+  else if (who) { const i = pingKindInfo(kind); hapAdd({ k: 'music', who, key: 'm' + who, em: i.face, t: who + ' plays', s: 'is playing ' + (kind === 'clap' ? 'a clapping beat' : 'the ' + i.name.toLowerCase()), go: 'Play along' }); }
   stageMusicKick();
 }
 function stageMusicKick() {
@@ -769,7 +769,7 @@ if ($('shareLoc')) $('shareLoc').onclick = () => {
 function takeShared(m, who, me) {
   const lat = Number(m.lat), lng = Number(m.lng);
   if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
-  if (!me) { buzz([0, 40, 60, 40]); if (!hapAdd({ k: 'loc', who, key: 'l' + who, ic: 'loc', t: who + ' \u00b7 place', sh: who, s: 'shared a location' }) || callAside) hapTell(who, 'shared a location', { em: '\u{1F4CD}', must: 1 }); }
+  if (!me) { buzz([0, 40, 60, 40]); if (!hapAdd({ k: 'loc', who, key: 'l' + who, ic: 'loc', t: who + ' \u00b7 place', s: 'shared a location' }) || callAside) hapTell(who, 'shared a location', { em: '\u{1F4CD}', must: 1 }); }
   chatAdd({ type: 'loc', lat, lng, who: who || 'Someone', me: !!me });
   if (me) stageShow('chat', true);
 }

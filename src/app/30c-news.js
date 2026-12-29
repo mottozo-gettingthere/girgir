@@ -13,7 +13,7 @@ var NEWS = [
   { n: 124, c: 71, d: '2026-12-29', name: 'Right now', items: [
     ['rework', 'Back goes one step at a time and never ends a call without asking'],
     ['new', 'Go to the main page and keep talking: a green strip takes you back to the call'],
-    ['new', 'A tab over Hold to talk shows the latest text, photo, tune, Morse or game, and takes you there. You can answer a text without leaving the table'],
+    ['new', 'A tab on Hold to talk shows the symbol of the latest text, photo, tune, Morse or game. Tap it to go there. You can answer a text without leaving the table'],
     ['new', 'Hold an avatar and pick Text: it starts with their @name, and it stands out on their phone'],
     ['rework', 'Notices are short bubbles under the avatar of whoever did it, with one key when there is something to do: Ping back, Reply, Call back'],
     ['better', 'Computer players use our reactions and Fun sounds, and answer yours'],
