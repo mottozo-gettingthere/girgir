@@ -431,4 +431,4 @@ microphone; not yet on a real phone:
 - Read in WebKit's source: with the microphone open Safari always asks for the loudspeaker (`DefaultToSpeaker`); the ear only when it was chosen with `setSinkId` (iOS 26 or later, from a tap). `navigator.audioSession` cannot choose the ear, and the standard says type `playback` ends a live microphone: the old Earpiece / Speaker buttons did nothing / risked the microphone, so they are gone.
 - `iphoneOuts()`, `outputUse(id)` (`03-audio.js`). Speaker key on the phone screen: ear and loudspeaker = switch; more outputs or names not understood = Sound's list; nothing to choose from = no key.
 - WebKit bug 320087: with a single incoming WebRTC track the switch reports success and nothing moves (seen on iOS 26.5, fixed in WebKit on 29 July 2026).
-- Raise to ear cannot be done in a browser (no proximity sensor for web pages); it needs the iPhone app.
+- Raise to ear cannot be done in a browser (no proximity sensor for web pages); it needs the iPhone app: how, in plans.md.

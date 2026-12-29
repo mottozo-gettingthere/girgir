@@ -17,6 +17,15 @@ its own date: where two disagree, the newer date wins, and the code beats both.
   strength only). The owner tests on real phones and sends screenshots,
   recordings and logs.
 
+## iPhone app: raise to ear and a real Speaker key (owner, 30 December: "record this when making iphone proper raise to ear speaker switch")
+
+Only the installed iPhone app can do it: web pages get no proximity sensor. Like Android's Raise to ear (`AudioRoutePlugin`, sound.md): in a call, phone at the ear = quiet earpiece and dark screen; away = back to the loudspeaker; never with a headset or Bluetooth on; Settings switch `togEar`, on by default. The Speaker key and "Start calls at the ear" then work as on Android.
+
+- **Sensor:** `UIDevice.current.isProximityMonitoringEnabled = true` only while a call is up (iOS darkens the screen itself), `proximityStateDidChangeNotification`; off at the end of the call, or the screen goes dark for nothing.
+- **The sound belongs to Safari's engine, not to us.** `CallsPlugin.swift` never starts the session by hand: one that does not mix stops the page's microphone. Another project (Voxal, pull request 282) switched the app's own session to the ear and the page's sound was gone until a restart. So try first, on iOS 26 or later: the sensor tells the page, the page calls `outputUse(ear)` (`setSinkId`, already built, 03-audio.js). It wants a tap; JavaScript run by the app through `evaluateJavaScript` should count as one: to check. If that fails: the voice in native code (see Native voice engine).
+- **Know before starting:** WebKit bug 320087 (one incoming voice: the switch says yes and nothing moves; fixed in WebKit 29 July 2026) and what the family's iPhones run (one is an iPhone 16 Pro on 18.7: no ear there without an update).
+- **Test on a real iPhone.** The iPad and the simulator have no ear speaker or sensor. The iPhone needs the app installed by cable, like the iPad, or TestFlight.
+
 ## Name
 
 - **Name (owner, 1 December): "GirGir" from now on** for what people see. The
