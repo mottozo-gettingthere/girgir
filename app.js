@@ -17858,15 +17858,18 @@ function rxOpen(on, key) {
   rxFrom = on ? b : null;
   if (b) b.setAttribute('aria-expanded', String(on));
   document.body.classList.toggle('rx-on', on);
+  /* It grows on from the pressed tab's size, and shrinks back to the strip's. */
+  const size = (x, y) => 'scale(' + Math.min(1, x / w.offsetWidth).toFixed(3) + ', ' + Math.min(1, y / w.offsetHeight).toFixed(3) + ')';
   if (!on) {
-    const old = barMoves() && w.offsetWidth ? w.cloneNode(true) : null;
+    const to = size(12, 70), old = barMoves() && w.offsetWidth ? w.cloneNode(true) : null;
     if (old) {
       old.removeAttribute('id'); old.setAttribute('aria-hidden', 'true'); old.style.pointerEvents = 'none';
       w.after(old);
       old.querySelector('.rx-body').scrollTop = w.querySelector('.rx-body').scrollTop;
       /* Back into the tab, the way it came. */
-      barAnim(old, [{ transform: 'none', opacity: 1 }, { transform: 'scale(.06, .14)', opacity: 1 }], 190, { easing: 'cubic-bezier(.5, 0, .85, .5)', fill: 'forwards' });
-      setTimeout(() => old.remove(), 185);
+      const an = barAnim(old, [{ transform: 'none', opacity: 1 }, { transform: to, opacity: w.classList.contains('side') ? 0 : 1 }], 230, { easing: 'cubic-bezier(.45, 0, .3, 1)', fill: 'forwards' });
+      [...old.querySelectorAll('.rx-body, .rx-tabs')].forEach(q => barAnim(q, [{ opacity: 1 }, { opacity: 0 }], 130, { fill: 'forwards' }));
+      an.onfinish = an.oncancel = () => old.remove();
     }
     w.hidden = true;
     w.querySelector('.rx-body').innerHTML = '';
@@ -17879,7 +17882,7 @@ function rxOpen(on, key) {
   if (document.activeElement === $('pulseIn')) $('pulseIn').blur();
   rxPaint(true);
   /* It swells out of the tab, from the tip of its tail. */
-  barAnim(w, [{ transform: 'scale(.06, .14)' }, { transform: 'none' }], 260, { easing: 'cubic-bezier(.25, 1.25, .4, 1)' });
+  barAnim(w, [{ transform: size(60, 54) }, { transform: 'none' }], 260, { easing: 'cubic-bezier(.25, 1.25, .4, 1)' });
   [...w.querySelectorAll('.rx-t')].slice(0, 24).forEach((t, i) => barAnim(t, [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], 220, { delay: 40 + i * 9, fill: 'backwards', easing: 'cubic-bezier(.3, 1.4, .5, 1)' }));
 }
 function rxTile(face, name, label, fn, cls, snd) {
