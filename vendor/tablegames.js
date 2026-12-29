@@ -1,5 +1,5 @@
 /* Table games for GirGir's Games pane (owner, 28 December): What's my word?,
-   Ludo and Carioca. Loaded when Games opens, the same file for both pages.
+   Ludo, Jakaroo and Carioca. Loaded when Games opens, the same file for both pages.
 
    One phone is the host: it keeps the whole game, decides every move and
    sends everyone the new state after each one ({t:'tg', k:'st'}). The others
@@ -115,18 +115,35 @@
     best.trios.forEach(x => { const c = []; for (let i = 0; i < 3 - x.j; i++) c.push(take(y => cRank(y) === x.r)); if (x.j) c.push(take(cJoker)); groups.push({ k: 't', r: x.r, c }); });
     return groups;
   }
-  /* Where card c fits on a group on the table: 'hi', 'lo', 'any' or ''. */
-  function cFits(m, c) {
-    if (m.k === 't') return cJoker(c) || cRank(c) === m.r ? 'any' : '';
-    const hi = m.lo + m.c.length - 1;
-    if (cJoker(c)) return hi < 14 ? 'hi' : m.lo > 1 ? 'lo' : '';
-    if (cSuit(c) !== m.s) return '';
-    const r = cRank(c);
-    if (hi < 14 && (r === hi + 1 || (r === 1 && hi === 13))) return 'hi';
-    if (m.lo > 1 && r === m.lo - 1) return 'lo';
-    return '';
+  /* Where card c may go on a group on the table: 'any' on a trio, 'hi' and 'lo' on
+     a run. A joker (and an ace under a king) may have both: the player says which. */
+  function cSides(m, c) {
+    if (m.k === 't') return cJoker(c) || cRank(c) === m.r ? ['any'] : [];
+    const hi = m.lo + m.c.length - 1, r = cRank(c), out = [];
+    if (!cJoker(c) && cSuit(c) !== m.s) return out;
+    if (hi < 14 && (cJoker(c) || r === hi + 1 || (r === 1 && hi === 13))) out.push('hi');
+    if (m.lo > 1 && (cJoker(c) || r === m.lo - 1)) out.push('lo');
+    return out;
   }
-  function cAdd(m, c) { const w = cFits(m, c); if (!w) return false; if (w === 'lo') { m.c.unshift(c); m.lo--; } else m.c.push(c); return true; }
+  const cFits = (m, c) => cSides(m, c)[0] || '';
+  function cAdd(m, c, w) {
+    const l = cSides(m, c);
+    if (!l.length) return false;
+    if (m.k === 'e' && !l.includes(w)) w = l[0];
+    if (w === 'lo') { m.c.unshift(c); if (m.k === 'e') m.lo--; } else m.c.push(c);
+    return true;
+  }
+  /* The number card i of a group stands for (a joker is what its place says). */
+  const cIs = (m, i) => (m.k === 't' ? m.r : (m.lo + i - 1) % 13 + 1);
+  /* The jokers of a run that card c may take the place of (real Carioca, owner
+     29 December): the joker stays in that run and moves to an end with room. */
+  const cSwaps = (m, c) => (m.k !== 'e' || cJoker(c) || cSuit(c) !== m.s || !cSides(m, 52).length ? [] : m.c.map((x, i) => i).filter(i => cJoker(m.c[i]) && cIs(m, i) === cRank(c)));
+  function cSwap(m, c, i, w) {
+    if (!cSwaps(m, c).includes(i)) return false;
+    const j = m.c[i];
+    m.c[i] = c;
+    return cAdd(m, j, w);
+  }
   /* How little a card helps this hand (for the computer's discard). */
   function cWaste(hand, c, r) {
     if (cJoker(c)) return -100;
@@ -138,6 +155,208 @@
       if (e && cSuit(x) === cSuit(c)) { const d = Math.abs(cRank(x) - cRank(c)); if (d > 0 && d < 4) near += 5 - d; }
     });
     return cPts(c) * 0.3 - near * 2;
+  }
+
+  /* ================= Jakaroo: the rules =================
+     Marbles moved with cards. 76 holes, 19 a player. A marble's place is a
+     number counted from its own start: -1 waiting, 0 the start hole, 1-75 round
+     the board, 76-79 its own four holes, whose door is after 74. A marble on its
+     own start hole is a wall: nobody passes, hits or swaps it. No marble passes
+     one of its own colour, nor more than one other. The cards are as in the
+     owner's picture (29 December); the rest is the printed Jackaroo rule book:
+     team mates sit opposite, and whoever is home first plays the other's marbles. */
+  const J_DEAL = { 2: [5, 5, 5, 5, 6], 3: [4, 4, 4, 5], 4: [4, 4, 5] }, J_TURN = 60000;
+  const jRank = c => c % 13 + 1, jRed = c => Math.floor(c / 13) % 2 === 1;
+  const jSq = (col, p) => (p >= 0 && p < 76 ? (col * 19 + p) % 76 : -1), jRel = (col, q) => (q - col * 19 + 76) % 76;
+  const jHome = tk => tk.every(p => p > 75);
+  const jMate = (T, i) => (T.team ? (i + 2) % 4 : i);
+  const jFoe = (T, i, s) => s !== i && s !== jMate(T, i);
+  /* Whose marbles seat i moves: its own, then its team mate's. */
+  const jWho = (T, i) => (jHome(T.tk[i]) ? jMate(T, i) : i);
+  function jOn(T, q) { for (let s = 0; s < T.tk.length; s++) for (let k = 0; k < T.tk[s].length; k++) if (jSq(T.col[s], T.tk[s][k]) === q) return [s, k]; return null; }
+  /* The holes on the way, or null when there is no way. `ring`: past its door. */
+  function jWay(p, n, ring) {
+    const w = [];
+    if (p < 0 || (n < 0 && p > 75)) return null;
+    for (let i = 0; i < Math.abs(n); i++) {
+      p = n < 0 ? (p + 75) % 76 : p > 75 ? p + 1 : p === 74 && !ring ? 76 : (p + 1) % 76;
+      if (p > 79) return null;
+      w.push(p);
+    }
+    return w;
+  }
+  /* One marble by n: { s, k, way, hit: [[seat, marble, at which step]] } or null. */
+  function jStep(T, s, k, n, o) {
+    const way = jWay(T.tk[s][k], n, o && o.ring), hit = [];
+    if (!way) return null;
+    let pass = 0;
+    for (let i = 0; i < way.length; i++) {
+      if (way[i] > 75) { if (T.tk[s].includes(way[i])) return null; continue; }
+      const q = jOn(T, jSq(T.col[s], way[i]));
+      if (!q || (q[0] === s && q[1] === k)) continue;
+      if (T.tk[q[0]][q[1]] === 0) return null;
+      if (o && o.king) hit.push([q[0], q[1], i]);
+      else if (q[0] === s) return null;
+      else if (i === way.length - 1) hit.push([q[0], q[1], i]);
+      else if (++pass > 1) return null;
+    }
+    return { s, k, way, hit };
+  }
+  function jApply(tk, m) {
+    const t = tk.map(a => a.slice());
+    (m.parts || []).forEach(x => { x.hit.forEach(([s, k]) => { t[s][k] = -1; }); t[x.s][x.k] = x.way[x.way.length - 1]; });
+    (m.sw || []).forEach(([s, k, , to]) => { t[s][k] = to; });
+    return t;
+  }
+  /* All that seat i can do with card c. `T`: { tk, col, team, cnt }. */
+  function jMoves(T, i, c) {
+    const out = [], w = jWho(T, i), r = jRank(c), red = jRed(c), mine = T.tk[w].map((p, k) => k);
+    const go = (n, o) => mine.forEach(k => { const x = jStep(T, w, k, n, o); if (x) out.push({ a: 'go', id: 'g' + w + '.' + k + '.' + n, parts: [x] }); });
+    const burn = (s, skip) => { if (T.cnt[s] > 0) out.push({ a: 'burn', id: 'b' + s, to: s, skip }); };
+    if (jHome(T.tk[w])) return out;
+    if (r === 1 || r === 13) {
+      const k = T.tk[w].indexOf(-1), q = k < 0 ? null : jOn(T, jSq(T.col[w], 0));
+      if (k >= 0 && !(q && q[0] === w)) out.push({ a: 'in', id: 'in', parts: [{ s: w, k, way: [0], hit: q ? [[q[0], q[1], 0]] : [] }] });
+    }
+    if (r === 5) T.tk.forEach((tk, s) => tk.forEach((p, k) => {
+      const foe = s !== w && jFoe(T, i, s);
+      if (p < 0 || p > 75 || (foe && !p)) return;
+      const x = jStep(T, s, k, 5, { ring: foe });
+      if (x) out.push({ a: 'go', id: 'g' + s + '.' + k + '.5', parts: [x] });
+    }));
+    else if (r === 11 && !red) mine.forEach(k => {
+      const p = T.tk[w][k];
+      if (p < 1 || p > 75) return;
+      T.tk.forEach((tk, s) => { if (s !== w) tk.forEach((q, j) => { if (q < 1 || q > 75) return; const a = jSq(T.col[w], p), b = jSq(T.col[s], q); out.push({ a: 'swap', id: 's' + k + '.' + s + '.' + j, sw: [[w, k, p, jRel(T.col[w], b)], [s, j, q, jRel(T.col[s], a)]] }); }); });
+    });
+    else if (r === 12 && red) T.tk.forEach((tk, s) => { if (jFoe(T, i, s)) burn(s, 0); });
+    else if (r === 13) go(13, { king: true });
+    else go(r === 4 ? -4 : r);
+    if (r === 10) burn((i + 1) % T.tk.length, 1);
+    if (r === 7) mine.forEach(k => { for (let n = 1; n < 7; n++) {
+      const x = jStep(T, w, k, n);
+      if (!x) continue;
+      const U = Object.assign({}, T, { tk: jApply(T.tk, { parts: [x] }) });
+      mine.forEach(j => { if (j === k) return; const y = jStep(U, w, j, 7 - n); if (y) out.push({ a: 'two', id: 't' + k + '.' + n + '.' + j, parts: [x, y] }); });
+    } });
+    return out;
+  }
+  /* The computer's choice: how good the board looks to seat i afterwards. */
+  function jWorth(T, i) {
+    let v = 0;
+    T.tk.forEach((tk, s) => {
+      const foe = jFoe(T, i, s);
+      let t = 0;
+      tk.forEach(p => {
+        if (p < 0) return;
+        if (p > 75) { t += 104 + (p - 76) * 3; return; }
+        t += !p ? 26 : p === 75 ? 14 : 18 + p * 0.85 + (p > 69 ? 8 : 0);
+        if (p && !foe) { const q = jSq(T.col[s], p); T.tk.forEach((o, j) => { if (jFoe(T, i, j)) o.forEach(x => { const a = jSq(T.col[j], x), d = a < 0 ? 0 : (q - a + 76) % 76; if (d > 0 && d < 13) t -= 2 + p * 0.05; }); }); }
+      });
+      v += foe ? -t * 0.75 / (T.team ? 1 : T.tk.length - 1) : s === i ? t : t * 0.95;
+    });
+    return v;
+  }
+  const J_KEEP = { 1: 9, 13: 9, 11: 5, 7: 4, 10: 3, 12: 3, 4: 3, 5: 3 };
+  function jBest(T, i, hand) {
+    let best = null, bv = -1e9, low = null, lv = 1e9;
+    const now = jWorth(T, i);
+    hand.forEach(c => {
+      const keep = J_KEEP[jRank(c)] || 1;
+      if (keep + Math.random() < lv) { lv = keep; low = c; }
+      jMoves(T, i, c).forEach(m => {
+        const v = (m.a === 'burn' ? 7 : jWorth(Object.assign({}, T, { tk: jApply(T.tk, m) }), i) - now) - keep + Math.random() * 1.5;
+        if (v > bv) { bv = v; best = { c, m }; }
+      });
+    });
+    return best || { c: low };
+  }
+
+  /* ================= Deck skins =================
+     (owner, 29 December: "using our aesthetics from pulse and the holographic
+     equaliser"). Each is a back and a face. A back is drawn here as a strip of
+     six pictures: they stand still, and run while somebody talks, so the pack
+     moves with the voice. Kept per phone (`girgir-deck`): everyone sees their own. */
+  const DECKS = [['classic', 'Classic'], ['eq', 'Equalizer'], ['holo', 'Hologram'], ['ridge', 'Ridge'], ['beat', 'Heartbeat'], ['wave', 'Waves']];
+  const D_W = 60, D_H = 80.4, D_N = 6;
+  const dStops = l => l.map((c, i) => '<stop offset="' + (i / (l.length - 1)).toFixed(3) + '" stop-color="' + c + '"/>').join('');
+  const dLin = (id, x1, y1, x2, y2, l) => '<linearGradient id="' + id + '" gradientUnits="userSpaceOnUse" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '">' + dStops(l) + '</linearGradient>';
+  const dF = n => n.toFixed(1).replace('.0', '');
+  const D_ART = {
+    /* The first deck: blue rings. */
+    classic() { let q = ''; for (let i = 0; i < 7; i++) q += '<circle cx="30" cy="40.2" r="' + (i * 7.8 + 0.6) + '"/>'; return [dLin('b', 0, 0, 1, 0, ['#2a5fb0', '#2a5fb0']), '<g fill="none" stroke="#7fb0f5" stroke-width="2.6">' + q + '</g>']; },
+    /* The equalizer: blocks of light standing on their own reflection. */
+    eq(f) {
+      let lit = '', dim = '', cap = '';
+      const box = (x, y) => 'M' + dF(x) + ' ' + dF(y) + 'h4.2v2.7h-4.2z';
+      for (let i = 0; i < 9; i++) {
+        const x = 5.4 + i * 5.5, m = Math.abs(i - 4), n = Math.round(Math.max(1.4, 8.4 - m * 1.15 + 2.5 * Math.sin(i * 2.3 + f * Math.PI / 3) + 1.3 * Math.cos(i * 1.1 - f * Math.PI * 2 / 3)));
+        for (let r = 0; r < 9; r++) [38.9 - r * 3.7 - 2.1, 41.5 + r * 3.7 - 0.6].forEach(y => { if (r < n - 1) lit += box(x, y); else if (r === n - 1) cap += box(x, y); else dim += box(x, y); });
+      }
+      return [dLin('b', 0, 0, 0, D_H, ['#122a31', '#0a1318', '#122a31']) + dLin('g', 4, 0, 56, 0, ['#3ddcc4', '#6aa8ff', '#b68cff', '#ff5fa2']), '<path d="' + dim + '" fill="#fff" fill-opacity=".08"/><path d="' + lit + '" fill="url(#g)" fill-opacity=".82"/><path d="' + cap + '" fill="url(#g)"/><path d="' + cap + '" fill="#fff" fill-opacity=".55"/>'];
+    },
+    /* Foil: the colours slide over cut facets as the light turns. */
+    holo(f) {
+      const c = ['#7df3e1', '#8ec5ff', '#c9a7ff', '#ff9fd0', '#ffe39a', '#a6f7c1'], l = Array.from({ length: 9 }, (x, i) => c[(i + f) % 6]);
+      let a = '', b = '', g = '';
+      for (let y = 0; y < 7; y++) for (let x = 0; x < 5; x++) { const X = x * 12, Y = y * 11.5; (x + y) % 2 ? a += 'M' + X + ' ' + Y + 'h12l-12 11.5z' : b += 'M' + (X + 12) + ' ' + Y + 'v11.5h-12z'; }
+      for (let i = 0; i < 9; i++) { const h = 5 + 11 * Math.abs(Math.sin(i * 1.7 + f * Math.PI / 6 + 0.6)); g += 'M' + (14 + i * 4) + ' ' + dF(40.2 - h) + 'V' + dF(40.2 + h); }
+      return [dLin('b', 0, 0, 60, 80, l), '<path d="' + a + '" fill="#fff" fill-opacity=".34"/><path d="' + b + '" fill="#4b2f8f" fill-opacity=".13"/><circle cx="30" cy="40.2" r="23" fill="#fff" fill-opacity=".38"/><circle cx="30" cy="40.2" r="23" fill="none" stroke="#fff" stroke-width="1.2"/><path d="' + g + '" stroke="#3a2a6e" stroke-width="2.2" stroke-linecap="round"/>'];
+    },
+    /* Pulse's voice as a mountain ridge, line behind line. */
+    ridge(f) {
+      let q = '';
+      for (let r = 0; r < 12; r++) {
+        const y = 18 + r * 4.9, h = 13.5 * (0.55 + 0.45 * Math.sin(r * 1.3 + 0.8));
+        let d = 'M5 ' + dF(y);
+        for (let x = 7; x <= 53; x += 2) { const e = Math.exp(-Math.pow((x - 30) / 10.5, 2)), v = 0.55 + 0.3 * Math.sin(x * 0.8 + r * 2.1 + f * Math.PI / 3) + 0.22 * Math.sin(x * 1.7 - r + f * Math.PI * 2 / 3); d += 'L' + x + ' ' + dF(y - h * e * v); }
+        d += 'L55 ' + dF(y); q += '<path d="' + d + '" fill="#0b1417" stroke="url(#g)" stroke-width="1.15" stroke-linejoin="round"/>';
+      }
+      return [dLin('b', 0, 0, 0, D_H, ['#1b2a2c', '#0b1417']) + dLin('g', 0, 10, 0, 74, ['#ffb35a', '#ffd98a', '#3ddcc4', '#3ddcc4']), q];
+    },
+    /* Everyone's line, beating. */
+    beat(f) {
+      let q = '';
+      for (let i = 1; i < 8; i++) q += 'M' + i * 7.5 + ' 0V' + D_H; for (let i = 1; i < 11; i++) q += 'M0 ' + dF(i * 7.5 - 1.05) + 'H60';
+      q = '<path d="' + q + '" stroke="#3ddcc4" stroke-opacity=".13" stroke-width=".6"/>';
+      ['#ff6b6b', '#ffd25a', '#4fd08a', '#6aa8ff', '#b68cff'].forEach((c, i) => {
+        const y = 12.2 + i * 14, x = 5 + ((i * 17 + f * 4) % 24);
+        const d = 'M4 ' + dF(y) + 'H' + dF(x) + 'l2.4-2 2 2 1.8 0 2.4-7.5 3 12 2.4-6.5 1.6 2H56';
+        q += '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-opacity=".28" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/><path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>';
+      });
+      return [dLin('b', 0, 0, 0, D_H, ['#10262a', '#0a1114']), q];
+    },
+    /* The band behind the circles: waves going out from two sides. */
+    wave(f) {
+      let q = '';
+      [[0, 0, '#ff5fa2'], [60, D_H, '#6aa8ff']].forEach(([x, y, c]) => { for (let i = 0; i < 8; i++) { const r = 5 + i * 7.6 + f * 7.6 / 6; q += '<circle cx="' + x + '" cy="' + y + '" r="' + dF(r) + '" fill="none" stroke="' + c + '" stroke-opacity="' + Math.max(0.1, 1 - r / 64).toFixed(2) + '" stroke-width="2.6"/>'; } });
+      return [dLin('b', 0, 0, 60, D_H, ['#4a1c4e', '#251a55', '#14325a']), q + '<circle cx="30" cy="40.2" r="8.4" fill="#1d1440" stroke="#b68cff" stroke-width="1.4"/><path d="M26 38v4.4M30 35.4v9.6M34 38v4.4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'];
+    },
+  };
+  /* back edge, side of the pack, face, ink, red, joker, rim, the small backs */
+  const D_LOOK = {
+    classic: ['#fffdf6', '#d9d3c2', '#fffdf6', '#15181d', '#d0182b', 'linear-gradient(160deg, #ffe9a8, #ffb35a)', '#0000', 'radial-gradient(circle, #7fb0f5 0 1.5px, #2a5fb0 2px 3.5px, #7fb0f5 4px 4.6px, #2a5fb0 5px)'],
+    eq: ['#2f7f86', '#1d4a50', 'linear-gradient(160deg, #1b3038, #0d181d)', '#effffc', '#ff7d97', 'linear-gradient(120deg, #3ddcc4, #6aa8ff 40%, #b68cff 70%, #ff5fa2)', '#3ddcc48c', 'repeating-linear-gradient(0deg, #0d181d 0 1px, #0000 1px 3px), linear-gradient(90deg, #3ddcc4, #6aa8ff 45%, #b68cff 70%, #ff5fa2)'],
+    holo: ['#ffffff', '#cbb8f0', 'linear-gradient(135deg, #ffffff 10%, #e6fbff 38%, #f0e6ff 66%, #ffe6f3)', '#15181d', '#c8143c', 'linear-gradient(135deg, #7df3e1, #8ec5ff, #c9a7ff, #ff9fd0, #ffe39a)', '#b99cf08c', 'linear-gradient(135deg, #7df3e1, #8ec5ff 30%, #c9a7ff 55%, #ff9fd0 78%, #ffe39a)'],
+    ridge: ['#8a6a3a', '#5c4727', 'linear-gradient(160deg, #26302f, #101819)', '#fff6e2', '#ff8068', 'linear-gradient(160deg, #ffd98a, #ff8a4c)', '#ffb35a80', 'repeating-linear-gradient(172deg, #101819 0 2px, #ffb35a 2px 3px, #101819 3px 5px, #3ddcc4 5px 6px)'],
+    beat: ['#3a6a62', '#24443f', 'linear-gradient(160deg, #17302f, #0b1618)', '#f0fff9', '#ff7b7b', 'linear-gradient(120deg, #ff6b6b, #ffd25a 35%, #4fd08a 65%, #6aa8ff)', '#4fd08a80', 'linear-gradient(0deg, #0b1618 4px, #6aa8ff 4px 5.5px, #0b1618 5.5px 9px, #4fd08a 9px 10.5px, #0b1618 10.5px 14px, #ff6b6b 14px 15.5px, #0b1618 15.5px)'],
+    wave: ['#b68cff', '#5d3f97', 'linear-gradient(160deg, #35235e, #191338)', '#fbf5ff', '#ff86b8', 'linear-gradient(140deg, #ff5fa2, #b68cff 50%, #6aa8ff)', '#b68cff8c', 'repeating-radial-gradient(circle at 0 0, #ff5fa2 0 1.5px, #2a1b58 2px 5px)'],
+  };
+  const deckBack = {};
+  function deckArt(id) {
+    if (deckBack[id]) return deckBack[id];
+    let q = '';
+    for (let f = 0; f < D_N; f++) {
+      const [defs, body] = D_ART[id](f), own = x => x.replace(/id="(\w)"/g, 'id="$1' + f + '"').replace(/url\(#(\w)\)/g, 'url(#$1' + f + ')');
+      q += '<svg x="' + f * D_W + '" width="' + D_W + '" height="' + D_H + '" viewBox="0 0 ' + D_W + ' ' + D_H + '"><defs>' + own(defs) + '</defs><rect width="60" height="' + D_H + '" fill="url(#b' + f + ')"/>' + own(body) + '</svg>';
+    }
+    return (deckBack[id] = 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + D_W * D_N + ' ' + D_H + '" preserveAspectRatio="none">' + q + '</svg>') + '") 0 0 / ' + D_N * 100 + '% 100%');
+  }
+  function deckDress(n, id) {
+    const l = D_LOOK[id] || D_LOOK.classic;
+    n.dataset.deck = D_LOOK[id] ? id : 'classic';
+    ['edge', 'side', 'card', 'ink', 'red', 'joker', 'rim', 'fan'].forEach((k, i) => n.style.setProperty('--d-' + k, l[i]));
+    n.style.setProperty('--d-back', deckArt(n.dataset.deck));
   }
 
   /* ================= What's my word? ================= */
@@ -166,6 +385,8 @@
       how: [['\u{1F92B}', 'Pick a secret word'], ['\u{1F5E3}\uFE0F', 'Describe it without saying it'], ['\u{1F44B}', 'Tap whoever guesses it']] },
     ludo: { name: 'Ludo', full: 'Ludo', icon: '\u{1F3B2}', c: '#ff6b6b', min: 2, max: 4, bots: 3,
       how: [['\u{1F3B2}', 'Roll. A 6 brings a piece out and rolls again'], ['\u{1F4A5}', 'Land on others to send them back'], ['\u2B50', 'Stars are safe. All home first wins']] },
+    jak: { name: 'Jakaroo', full: 'Jakaroo', icon: '\u{1F52E}', c: '#ffb35a', min: 2, max: 4, bots: 3,
+      how: [['\u{1F0CF}', 'Play a card to move a marble'], ['\u{1F4A5}', 'Land on others to send them back'], ['\u{1F3E0}', 'All home first wins']] },
     carioca: { name: 'Carioca', full: 'Carioca', icon: '\u{1F0CF}', c: '#4fd08a', min: 2, max: 4, bots: 2,
       how: [['\u{1F447}', 'Take a card, then drop one. Drag to move your cards'], ['\u{1F0CF}', 'Trio: 3 of a number. Run: 4 in a row, same suit'], ['\u{1F3C1}', 'Lay down, then add your other cards to any group. First with no cards wins the round']] }
   };
@@ -188,6 +409,57 @@
     grump: { hi: ['\u{1F624}I was sleeping', '\u{1F612}Let\u2019s get this over with'], six: ['\u{1F612}Took it long enough', '\u{1F624}Finally'], three: ['\u{1F621}Rigged!'], hit: ['\u{1F6AA}Out!', '\u{1F9B5}Move!', '\u{1F624}You were in my way'], ouch: ['\u{1F92C}Who does that?!', '\u{1F620}I will remember this', '\u{1F9FE}That goes on your list'], home: ['\u{1F612}About time'], down: ['\u{1F612}There. Your turn to suffer', '\u{1F624}Done. Happy?'], their: ['\u{1F624}Beginner\u2019s luck', '\u{1F644}Show-off'], took: ['\u{1F624}Give it back', '\u{1F928}I saw that'], slow: ['\u{1F50B}My battery is dying here', '\u23F0Hello?!'], win: ['\u{1F612}Obviously'], lose: ['\u{1F4E2}I want a recount'], back: ['\u{1F644}', '\u{1F44E}'] }
   };
   const CSS = `
+.tg-jk { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 6px; }
+.tg-jk.wide { flex-direction: row; justify-content: center; gap: 12px; }
+.tg-js { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; gap: 6px; }
+.tg-jb { position: relative; flex: none; width: var(--bs); height: var(--bs); border-radius: calc(var(--bs) * .07); background: radial-gradient(circle at 50% 42%, #7d4f2e, #56331d 62%, #3c2212); box-shadow: inset 0 0 0 2px #c08a5a55, inset 0 0 calc(var(--bs) * .06) #0008; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.tg-jb svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tg-jm { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transition: transform .085s linear; z-index: 3; }
+.tg-jm.fly { transition: transform .5s cubic-bezier(.3, 0, .2, 1); z-index: 7; }
+.tg-jm i { position: absolute; width: calc(var(--u) * 1.34); height: calc(var(--u) * 1.34); left: calc(var(--u) * -.67); top: calc(var(--u) * -.67); border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff 0 9%, #fff0 30%), radial-gradient(circle at 65% 74%, #fff7, #fff0 42%), radial-gradient(circle at 50% 50%, var(--pc) 52%, color-mix(in srgb, var(--pc) 55%, #000)); box-shadow: 0 calc(var(--u) * .1) calc(var(--u) * .22) #000a, inset 0 0 0 1px #fff5; }
+.tg-jm.can { z-index: 5; } .tg-jm.can i { animation: tgCan .6s ease-in-out infinite alternate; box-shadow: 0 0 0 calc(var(--u) * .2) #fff, 0 3px 8px #000a; }
+.tg-jm.sel i { box-shadow: 0 0 0 calc(var(--u) * .24) var(--mint), 0 3px 8px #000a; }
+.tg-jms i { position: absolute; z-index: 4; width: calc(var(--u) * 1.5); height: calc(var(--u) * 1.5); margin: calc(var(--u) * -.75) 0 0 calc(var(--u) * -.75); border-radius: 50%; box-sizing: border-box; border: calc(var(--u) * .18) solid #fff; background: var(--pc); color: #10131a; animation: tgCan .6s ease-in-out infinite alternate; font: 800 calc(var(--u) * .92)/calc(var(--u) * 1.12) var(--sans); text-align: center; pointer-events: none; }
+.tg-jp { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 4.6); height: calc(var(--u) * 6.16); margin: calc(var(--u) * -3.08) 0 0 calc(var(--u) * -2.3); display: grid; perspective: 600px; pointer-events: none; z-index: 2; }
+.tg-jp::before { content: ""; position: absolute; inset: calc(var(--u) * -1.1); border-radius: 50%; background: radial-gradient(closest-side, #ffb35a44, #ffb35a00); }
+.tg-jp .tg-c { --cw: calc(var(--u) * 4.6); grid-area: 1 / 1; transform: rotate(var(--rot, 0deg)); } .tg-jp .tg-c.none { background: none; box-shadow: inset 0 0 0 2px #fff3; }
+.tg-jf { position: absolute; width: 0; height: 0; display: grid; place-items: center; place-content: center; z-index: 2; pointer-events: none; }
+.tg-jf.up .tg-opp { flex-direction: column; } .tg-jf.up .tg-fan { margin: -6px 0 0; min-height: 0; }
+.tg-jf .tg-opp { transform: scale(var(--fs, .9)); }
+.tg-jf .tg-face { font-size: var(--fs-13); } .tg-jf .tg-face > i { right: -7px; bottom: -6px; padding: 0 2px; }
+.tg-jf.burn { z-index: 6; } .tg-jf.burn .tg-face { box-shadow: 0 0 0 3px #fff, 0 0 14px 6px #ff7a1a; animation: tgCan .6s ease-in-out infinite alternate; }
+.tg-jburn { position: absolute; z-index: 9; animation: tgBurn 1s ease-in both; } .tg-jburn .tg-c { --cw: 34px; display: block; } .tg-jburn i { position: absolute; left: 50%; top: 40%; translate: -50% -50%; font: 34px/1 var(--sans); animation: tgCan .16s linear infinite alternate; }
+@keyframes tgBurn { 0% { transform: scale(.4); opacity: 0; } 18% { transform: scale(1.25); opacity: 1; } 70% { transform: scale(1.1) rotate(-6deg); opacity: 1; } 100% { transform: translateY(-26px) scale(.5) rotate(12deg); opacity: 0; } }
+.tg-jx { position: absolute; z-index: 9; width: calc(var(--u) * 5); height: calc(var(--u) * 5); margin: calc(var(--u) * -2.5) 0 0 calc(var(--u) * -2.5); border-radius: 50%; background: radial-gradient(closest-side, #fff, #ffd25a 35%, #ff7a1a88 60%, #ff7a1a00); pointer-events: none; animation: tgBoom .44s ease-out both; }
+@keyframes tgBoom { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.15); opacity: 0; } }
+.tg-jsay { flex: none; min-height: 38px; display: flex; align-items: center; justify-content: center; text-align: center; font: 700 var(--fs-15)/1.2 var(--sans); padding: 0 4px; } .tg-jk.wide .tg-jsay { flex: 1 1 0; min-height: 30px; }
+.tg-jsay .tg-b { min-height: 38px; }
+.tg-jh { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-end; gap: 5px; min-height: calc(var(--cw) * 1.4); padding-top: 6px; } .tg-jk:not(.wide) .tg-jh { flex-wrap: nowrap; } .tg-jk.wide .tg-jh { min-height: calc(var(--cw) * 2.8 + 5px); }
+.tg-jc { --k: var(--cw); height: calc(var(--cw) * 1.34); } .tg-jc > b { position: absolute; left: 9%; top: 6%; display: flex; align-items: center; gap: calc(var(--cw) * .03); font: 800 calc(var(--cw) * .27)/1 var(--sans); } .tg-jc > b small { font-size: calc(var(--cw) * .24); }
+.tg-jc > i { width: 100%; margin-top: 24%; font: 400 calc(var(--cw) * .56)/1 var(--sans); text-align: center; } .tg-jc svg { position: static; display: block; width: 84%; height: auto; margin: 0 auto; fill: currentColor; font: 800 20px/1 var(--sans); } .tg-jc svg .l { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .tg-jc svg [stroke] { stroke: var(--d-red, #d0182b); }
+.tg-jh .tg-c { --cw: inherit; cursor: pointer; touch-action: manipulation; transition: transform .14s, opacity .2s; } .tg-jh .tg-c.dim { opacity: .42; } .tg-jh .tg-c.wait { cursor: default; } .tg-jh .tg-c.sel { transform: translateY(-7px); box-shadow: 0 0 0 3px var(--mint), 0 6px 12px #000a; }
+.tg-q { font-weight: 800; }
+/* ---- deck skins ---- */
+.tg-db { display: flex; align-items: center; justify-content: center; gap: 10px; } .tg-dk2 { display: flex; flex: none; } .tg-dk2 .tg-c { --cw: 22px; } .tg-dk2 .tg-c + .tg-c { margin-left: -9px; transform: rotate(9deg); } .tg-dk2 .tg-c:first-child { transform: rotate(-7deg); } .tg-dk2 .tg-c small { display: none; }
+.tg-decks { display: grid; grid-template-columns: repeat(3, auto); gap: 14px 18px; justify-content: center; }
+.tg-decks button { --cw: clamp(38px, min(14cqw, 12.5cqh), 104px); padding: 10px 10px 8px; border: 0; border-radius: 18px; background: var(--panel-2); color: var(--fg); display: grid; justify-items: center; gap: 9px; font: 700 var(--fs-13)/1.1 var(--sans); cursor: pointer; touch-action: manipulation; }
+.tg-decks button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--mint); }
+.tg-decks span { display: flex; } .tg-decks .tg-c { --cw: inherit; } .tg-decks .tg-c + .tg-c { margin-left: calc(var(--cw) * -.34); transform: rotate(8deg) translateY(4%); } .tg-decks .tg-c:first-child { transform: rotate(-6deg); }
+@container games (max-width: 340px) { .tg-decks { gap: 8px; } .tg-decks button { padding: 8px 8px 7px; font-size: var(--fs-12); gap: 7px; } }
+@container games (max-height: 340px) and (min-width: 400px) { .tg-decks { grid-template-columns: repeat(6, auto); gap: 7px; } .tg-decks button { --cw: clamp(28px, 6.8cqw, 60px); padding: 10px 5px 7px; font-size: var(--fs-11); } }
+@container games (max-width: 340px) { .tg-pick.tg-pick { gap: 4px; } .tg-pick.tg-pick button { padding: 4px 0; min-height: 48px; font-size: var(--fs-11); letter-spacing: 0; } .tg-jo .tg-b:not(.go) { min-height: 38px; padding: 0 10px; font-size: var(--fs-12); } .tg-jgrid.tg-jgrid { grid-template-columns: repeat(8, auto); gap: 4px; } .tg-jgrid.tg-jgrid .tg-c { --cw: 31px; } }
+.tg-sides { display: grid; grid-template-columns: minmax(0, 200px) auto minmax(0, 200px); justify-content: center; align-items: center; gap: 6px; width: 100%; padding-top: 6px; } .tg-sides > i { font: 800 var(--fs-13)/1 var(--sans); color: var(--muted); }
+.tg-sd { min-width: 0; padding: 8px 6px 6px; border-radius: 20px; box-shadow: inset 0 0 0 2px var(--line); } .tg-sd > span { display: block; margin-bottom: 7px; font: 700 var(--fs-12)/1.1 var(--sans); color: var(--muted); } .tg-sd > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.tg-sd .tg-seat { padding: 0; border-radius: max(calc(20px - 6px), 6px); } .tg-sd .tg-face { width: 42px; height: 42px; }
+.tg-pl2 { width: 100%; min-width: 0; padding: 13px 3px 10px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; display: flex; flex-direction: column; align-items: center; gap: 8px; } button.tg-pl2 { cursor: pointer; touch-action: manipulation; } button.tg-pl2:active { transform: scale(.95); }
+@container games (max-height: 340px) { .tg-mid:has(> .tg-sides) { gap: 3px; } .tg-sides { padding-top: 2px; } .tg-pl2.tg-pl2 { padding: 8px 3px 6px; } .tg-mid:has(> .tg-sides) .tg-big { font-size: var(--fs-18); } }
+.tg-pen { position: absolute; right: 0; top: 0; width: 32px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; } .tg-pen em { right: 3px; top: 3px; }
+.tg-sd .tg-seat.on { box-shadow: 0 0 0 3px var(--mint); transform: translateY(-4px); } .tg-sd .tg-seat.can { box-shadow: 0 0 0 3px var(--sun); animation: tgFit .7s ease-in-out infinite alternate; } @media (prefers-reduced-motion: reduce) { .tg-sd .tg-seat.can { animation: none; } }
+@media (max-height: 640px) { .tg-pl2 { padding: 9px 3px 7px; gap: 5px; } .tg-sd .tg-face { width: 36px; height: 36px; } .tg-sd > span { margin-bottom: 5px; } }
+.tg-jg { display: grid; gap: 10px; justify-items: center; width: 100%; } .tg-jgrid { display: grid; grid-template-columns: repeat(5, auto); gap: 8px; justify-content: center; } .tg-jgrid .tg-c { --cw: clamp(38px, min(14.5cqw, 10.6cqh), 96px); cursor: pointer; touch-action: manipulation; } .tg-jgrid [aria-pressed="true"] { box-shadow: 0 0 0 3px var(--mint); }
+.tg-jline { margin: 0; min-height: 2.5em; max-width: 380px; display: grid; place-items: center; text-align: center; font: 700 var(--fs-15)/1.25 var(--sans); }
+@container games (max-height: 340px) and (min-width: 400px) { .tg-jg { grid-template-columns: auto minmax(0, 1fr); align-items: center; } .tg-jgrid { grid-template-columns: repeat(8, auto); gap: 6px; } .tg-jgrid .tg-c { --cw: clamp(30px, min(7.4cqw, 13cqh), 60px); } }
+@media (prefers-reduced-motion: reduce) { .tg-jm.can i, .tg-jms i, .tg-jf.burn .tg-face, .tg-jburn, .tg-jburn i, .tg-jx, .tg-c.back { animation: none !important; } }
 .tg-face.drawn { background: none; } .tg-av { display: block; width: 100%; height: 100%; --c: var(--pc); }
 .tg-face.drawn .av { overflow: visible; }
 .tg-seats { display: grid; grid-template-columns: repeat(4, minmax(0, 92px)); justify-content: center; gap: 8px; width: 100%; padding-top: 6px; }
@@ -246,7 +518,7 @@ button.tg-who { cursor: pointer; min-height: 52px; border-radius: 26px; padding-
 .tg-time { flex: none; height: 8px; border-radius: 99px; background: var(--panel-2); overflow: hidden; }
 .tg-time i { display: block; height: 100%; width: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--mint), var(--sun)); transform-origin: left; }
 /* the picker of games, on top of the setup */
-.tg-pick { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.tg-pick { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .tg-pick button { min-height: 58px; padding: 6px 2px; border: 2px solid transparent; border-radius: 16px; background: var(--panel-2); color: var(--fg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; font: 700 var(--fs-13)/1.1 var(--sans); }
 .tg-pick i { font-style: normal; font-size: 22px; line-height: 1.1; }
 .tg-pick [aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, var(--panel-2)); }
@@ -301,13 +573,18 @@ body.typing .tg-hush { display: none; }
 .tg-meld { display: flex; padding: 3px; border: 0; border-radius: 9px; background: #0003; box-shadow: inset 0 -3px 0 var(--pc); padding-bottom: 6px; }
 .tg-meld.fit { background: #fff3; box-shadow: 0 0 0 3px var(--sun); cursor: pointer; animation: tgFit .7s ease-in-out infinite alternate; }
 @keyframes tgFit { to { box-shadow: 0 0 0 5px var(--sun); } }
-.tg-c { --cw: 48px; position: relative; flex: none; width: var(--cw); height: calc(var(--cw) * 1.34); padding: 0; border: 0; border-radius: calc(var(--cw) * .15); background: #fffdf6; color: #15181d; box-shadow: 0 0 0 1px #0004, 0 2px 4px #0006; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--cw) * .04); font: 800 calc(var(--cw) * .5)/1 var(--sans); letter-spacing: -.04em; }
+.tg-c { --cw: 48px; position: relative; flex: none; width: var(--cw); height: calc(var(--cw) * 1.34); padding: 0; border: 0; border-radius: calc(var(--cw) * .15); background: var(--d-card, #fffdf6); color: var(--d-ink, #15181d); box-shadow: 0 0 0 1px #0004, 0 2px 4px #0006; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--cw) * .04); font: 800 calc(var(--cw) * .5)/1 var(--sans); letter-spacing: -.04em; }
 .tg-c small { font: 400 calc(var(--cw) * .48)/1 var(--sans); letter-spacing: 0; }
-.tg-c.r { color: #d0182b; }
-.tg-c.j { background: linear-gradient(160deg, #ffe9a8, #ffb35a); color: #7a2b00; }
-.tg-c.back { background: repeating-radial-gradient(circle at 50% 50%, #7fb0f5 0 calc(var(--cw) * .035), #2a5fb0 calc(var(--cw) * .05) calc(var(--cw) * .13)); box-shadow: 0 0 0 1px #0004, inset 0 0 0 calc(var(--cw) * .07) #fffdf6; }
+.tg-c.r { color: var(--d-red, #d0182b); }
+.tg-c.j { background: var(--d-joker, linear-gradient(160deg, #ffe9a8, #ffb35a)); color: #4a1600; }
+.tg-c.back { background: var(--d-back, #2a5fb0); box-shadow: 0 0 0 1px #0004, inset 0 0 0 calc(var(--cw) * .07) var(--d-edge, #fffdf6); }
+.tg-c:not(.back):not(.none)::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1.5px var(--d-rim, #0000); pointer-events: none; }
+/* The pack moves with whoever talks. */
+body:not(.saver) [data-deck]:not([data-deck="classic"]) .tg-c.back.live, body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"]) .tg-bar .tg-c.back { animation: tgDeck .72s steps(6) infinite; }
+body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"]) .tg-bar .tg-c.back.lit { animation: tgDeck .72s steps(6) infinite, tgFit2 .7s ease-in-out infinite alternate; }
+@keyframes tgDeck { from { background-position: 0% 0; } to { background-position: 120% 0; } }
 /* The pack is as thick as what is left in it. */
-.tg-bar .tg-c.back { box-shadow: 0 0 0 1px #0004, inset 0 0 0 calc(var(--cw) * .07) #fffdf6, 0 calc(var(--th, 3) * 1px) 0 #d9d3c2, 0 calc(var(--th, 3) * 1px + 1px) 0 #0006, 0 calc(var(--th, 3) * 1px + 4px) 8px #0006; }
+.tg-bar .tg-c.back { box-shadow: 0 0 0 1px #0004, inset 0 0 0 calc(var(--cw) * .07) var(--d-edge, #fffdf6), 0 calc(var(--th, 3) * 1px) 0 var(--d-side, #d9d3c2), 0 calc(var(--th, 3) * 1px + 1px) 0 #0006, 0 calc(var(--th, 3) * 1px + 4px) 8px #0006; }
 /* What was dropped before lies under the open card, a little askew. */
 .tg-pile { position: relative; flex: none; display: grid; }
 .tg-pile > .tg-c { grid-area: 1 / 1; transform: rotate(var(--rot, 0deg)); }
@@ -317,7 +594,7 @@ body.typing .tg-hush { display: none; }
 .tg-fly { position: absolute; z-index: 30; pointer-events: none; width: var(--cw); height: calc(var(--cw) * 1.34); will-change: transform; font-style: normal; }
 .tg-fly > i { position: absolute; inset: 0; transform-style: preserve-3d; font-style: normal; }
 .tg-fly .tg-c { --cw: inherit; position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 0 0 1px #0004, 0 10px 18px #0009; }
-.tg-fly .tg-c.back { transform: rotateY(180deg); box-shadow: 0 0 0 1px #0004, inset 0 0 0 calc(var(--cw) * .07) #fffdf6, 0 10px 18px #0009; }
+.tg-fly .tg-c.back { transform: rotateY(180deg); box-shadow: 0 0 0 1px #0004, inset 0 0 0 calc(var(--cw) * .07) var(--d-edge, #fffdf6), 0 10px 18px #0009; }
 .tg-su { position: absolute; z-index: 27; pointer-events: none; font: 400 24px/1 var(--sans); color: var(--sun); margin: -12px; }
 .tg-su.r { color: #ff6b6b; }
 .tg-ban { position: absolute; z-index: 28; pointer-events: none; left: 50%; padding: 10px 20px; border-radius: 99px; white-space: nowrap; background: var(--pc); color: #10131a; font: 800 var(--fs-17)/1.1 var(--sans); box-shadow: 0 10px 30px #000a; }
@@ -337,7 +614,7 @@ body.typing .tg-hush { display: none; }
 .tg-felt { position: relative; isolation: isolate; overflow: hidden; border-radius: 16px; height: var(--dh); }
 .tg-felt .tg-fly { z-index: 2; } .tg-felt .tg-fly .tg-c { box-shadow: 0 0 0 1px #0004, 0 2px 4px #0006; }
 .tg-felt .tg-fly.lit .tg-c:not(.back) { box-shadow: 0 0 0 2px var(--sun), 0 2px 4px #0006; }
-.tg-felt .tg-fly.lit .tg-c.back { box-shadow: inset 0 0 0 calc(var(--cw) * .07) #fffdf6, 0 0 0 3px var(--sun); }
+.tg-felt .tg-fly.lit .tg-c.back { box-shadow: inset 0 0 0 calc(var(--cw) * .07) var(--d-edge, #fffdf6), 0 0 0 3px var(--sun); }
 .tg-tip { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%; background: #ffffffb0; box-shadow: 0 0 0 5px #ffffff38, 0 2px 8px #0008; z-index: 60; opacity: 0; }
 .tg-demo.side { max-width: none; grid-template-columns: minmax(0, 1fr) 150px; align-items: center; } .tg-demo.side .tg-felt { grid-row: 1 / 3; } .tg-demo.side .tg-cap { align-self: end; } .tg-demo.side .tg-dots { align-self: start; }
 .tg-cap { min-height: 2.5em; display: grid; place-items: center; margin: 0; font: 700 var(--fs-15)/1.25 var(--sans); text-align: center; text-wrap: balance; }
@@ -363,6 +640,13 @@ body.typing .tg-hush { display: none; }
 .tg-hand { border-radius: 14px; }
 .tg-hand.over, .tg-table.open { box-shadow: 0 0 0 3px color-mix(in srgb, var(--sun) 55%, transparent); }
 .tg-table.over { box-shadow: 0 0 0 4px var(--sun); }
+.tg-gh { flex: none; width: var(--mw, 26px); height: calc(var(--mw, 26px) * 1.34); box-sizing: border-box; margin: 0 3px; border: 2px dashed var(--sun); border-radius: calc(var(--mw, 26px) * .15); display: grid; place-items: center; color: var(--sun); font: 800 calc(var(--mw, 26px) * .5)/1 var(--sans); }
+.tight .tg-gh { width: 14px; margin: 0 1px; border-width: 1.5px; font-size: var(--fs-11); } .tight.tg-table { gap: 4px; padding: 3px 6px; }
+.tg-gh.jk { background: linear-gradient(160deg, #ffe08a, #ffb35a); color: #3b2305; border-style: solid; border-color: #fff8; align-content: center; } .tg-gh.jk small { font-size: .62em; line-height: 1; }
+.tg-hand .tg-c.put { opacity: .28; }
+.tg-meld .tg-c.swp { outline: 3px solid var(--mint); outline-offset: 1px; z-index: 1; animation: tgFit2 .7s ease-in-out infinite alternate; }
+.tg-as { position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; padding: 5px 10px; border-radius: 10px; background: var(--sun); color: #10131a; font: 800 var(--fs-17)/1 var(--sans); letter-spacing: 0; white-space: nowrap; box-shadow: 0 3px 10px #0009; }
+.tg-meld.over[data-side="lo"] { box-shadow: -7px 0 0 0 var(--sun), 0 0 0 3px var(--sun); } .tg-meld.over[data-side="hi"] { box-shadow: 7px 0 0 0 var(--sun), 0 0 0 3px var(--sun); }
 .tg-meld.over { background: #fff6; animation: none; box-shadow: 0 0 0 5px var(--sun); }
 .tg-bar .tg-c.over { transform: scale(1.14); }
 .tg-opp { flex: none; display: flex; align-items: center; }
@@ -370,7 +654,7 @@ body.typing .tg-hush { display: none; }
 .tg-opps { flex: none; display: flex; justify-content: space-around; gap: 6px; }
 /* Held like a hand of cards, tucked behind their circle. */
 .tg-fan { display: flex; align-items: center; margin-left: -7px; min-width: 16px; }
-.tg-fan i { flex: none; width: 16px; height: 23px; box-sizing: border-box; border: 1.5px solid #fffdf6; border-radius: 4px; background: radial-gradient(circle, #7fb0f5 0 1.5px, #2a5fb0 2px 3.5px, #7fb0f5 4px 4.6px, #2a5fb0 5px); box-shadow: -1px 0 2px #0007; }
+.tg-fan i { flex: none; width: 16px; height: 23px; box-sizing: border-box; border: 1.5px solid var(--d-edge, #fffdf6); border-radius: 4px; background: var(--d-fan, #2a5fb0); box-shadow: -1px 0 2px #0007; }
 .tg-fan i + i { margin-left: -7px; }
 .tg-fan i:nth-of-type(1) { transform: rotate(-10deg); } .tg-fan i:nth-of-type(2) { transform: rotate(-3deg); } .tg-fan i:nth-of-type(3) { transform: rotate(3deg); } .tg-fan i:nth-of-type(4) { transform: rotate(9deg) translateY(1px); } .tg-fan i:nth-of-type(5) { transform: rotate(15deg) translateY(3px); }
 .tg-fan em { margin-left: 8px; font: 800 var(--fs-14)/1 var(--sans); font-variant-numeric: tabular-nums; }
@@ -390,7 +674,7 @@ body.typing .tg-hush { display: none; }
 @container games (max-height: 300px) { .tg-side { width: 84px; } .tg-pl { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 9px; } .tg-pl .tg-face { width: 28px; height: 28px; } .tg-die { width: 54px; height: 54px; padding: 7px; } .tg-dsay { min-height: 0; } .tg-top { min-height: 32px; } .tg-x { height: 32px; } .tg-list { width: 100%; grid-template-columns: 1fr 1fr; } .tg-mid { gap: 5px; } .tg-b.wide { flex: 1 1 auto; } .tg-word { padding: 5px 18px; font-size: var(--fs-20); } }
 @container games (max-height: 300px) and (min-width: 400px) { .tg-how { max-width: none; grid-template-columns: repeat(3, minmax(0, 1fr)); } .tg-how div { padding: 4px 8px; line-height: 1.15; } .tg-pick button { flex-direction: row; min-height: 38px; } }
 @container games (min-width: 600px) { .tg-pick button { min-height: 76px; font-size: var(--fs-16); } .tg-pick i { font-size: 30px; } .tg-face { width: 40px; height: 40px; font-size: var(--fs-17); } .tg-top > b { font-size: var(--fs-20); } .tg-how div { font-size: var(--fs-16); padding: 12px 16px; } .tg-say { font-size: var(--fs-17); } }
-@media (prefers-reduced-motion: reduce) { .tg-tk.can i, .tg-face.beat, .tg-die, .tg-die.roll, .tg-meld.fit, .tg-c.lit, .tg-mask.no, .tg-mask.type b.cur { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tg-tk.can i, .tg-face.beat, .tg-die, .tg-die.roll, .tg-meld.fit, .tg-meld .tg-c.swp, .tg-c.lit, .tg-mask.no, .tg-mask.type b.cur { animation: none; } }
 `;
 
   const C_DRAW = 60000, C_PLAY = 100000; /* how long a person has, in Carioca */
@@ -404,7 +688,7 @@ body.typing .tg-hush { display: none; }
     /* Carioca's hand: `arr` once arranged by hand; `putAt` where a card being
        taken was dropped; `gone` a card just played, hidden until the host says
        so; `drag` the card under the finger, `owed` a redraw that waits for it. */
-    let arr = false, putAt = -1, gone = null, drag = null, owed = false, quiet = 0;
+    let arr = false, putAt = -1, gone = null, joke = null, back = -1, drag = null, owed = false, quiet = 0;
     /* Cards in motion: `air` what is flying, `late` a picture waiting for it to
        land, `moved` the state whose moves were shown, `landed` a card put down
        by finger (it is there already), `dropAt` where a taken card was let go,
@@ -416,7 +700,7 @@ body.typing .tg-hush { display: none; }
     const seen = new Map();
     /* Computer players: when one last spoke or made a sound, who dropped the open
        card, the one being changed (`edit`), who is talking now. */
-    let rxAt = 0, rxSnd = 0, dropBy = -1, slowT = 0, edit = '', layer = null, said = [];
+    let rxAt = 0, rxSnd = 0, dropBy = -1, slowT = 0, edit = '', side = '', layer = null, said = [];
     const talkTill = {};
     const css = el('style'); css.textContent = CSS; document.head.append(css);
 
@@ -424,7 +708,7 @@ body.typing .tg-hush { display: none; }
     const seatOf = id => S.seats.findIndex(s => s.id === id);
     const mine = () => seatOf(ctx.id);
     const nm = i => { const s = S.seats[i]; return !s ? '' : s.id === ctx.id ? 'You' : s.n; };
-    const colour = i => (S.g === 'ludo' && S.col ? L_COLS[S.col[i]] : COLORS[i % 8]);
+    const colour = i => ((S.g === 'ludo' || S.g === 'jak') && S.col ? L_COLS[S.col[i]] : COLORS[i % 8]);
     const turnSay = () => (S.turn === mine() ? 'Your turn' : nm(S.turn) + '\u2019s turn');
     const auto = i => { const s = S.seats[i]; return s.bot || (s.id !== ctx.id && s.away); };
     const later = (ms, fn) => { clearTimeout(T); const id = S.id; T = setTimeout(() => { if (S && S.id === id && host) fn(); }, ms); };
@@ -470,6 +754,12 @@ body.typing .tg-hush { display: none; }
       else if (e.e === 'down') { if (bot(n)) speak(n, 'down', -1, 1500); else speak(someBot(), 'their', n, 1700); }
       else if (e.e === 'sum') { if (n >= 0 && bot(n)) speak(n, 'win', -1, 1200); else speak(someBot(), 'lose', n, 1200); }
       else if (e.e === 'over') { if (bot(rank)) speak(rank, 'win', -1, 900); else speak(someBot(), 'lose', rank, 900); }
+      else if (e.e === 'jdeal') { if (S.top == null) speak(someBot(), 'hi', -1, 1500); }
+      else if (e.e === 'jplay') {
+        const m = e.m, ms = jMs(m) - 200, hs = (m.parts || []).flatMap(x => x.hit.map(y => y[0])).filter(s => s !== n), h = m.a === 'burn' ? m.to : m.sw ? m.sw[1][0] : hs.length ? hs[0] : -1;
+        if (h >= 0) { if (bot(n) && jFoe(jT(), n, h) && (!bot(h) || rnd(2))) speak(n, 'hit', h, ms); else speak(h, 'ouch', n, ms); }
+        else if (m.parts && m.parts.some(x => x.way[x.way.length - 1] > 75)) speak(n, 'home', -1, ms);
+      }
       /* Somebody takes their time. */
       if (S.ph === 'play' && !auto(S.turn) && ['roll', 'move', 'draw', 'play'].includes(S.st)) { const id = S.id; slowT = setTimeout(() => { if (S && S.id === id) speak(someBot(), 'slow', S.turn, 0); }, S.g === 'ludo' ? 14000 : 26000); }
     }
@@ -505,7 +795,9 @@ body.typing .tg-hush { display: none; }
       layer.append(t);
       /* Beside the face where there is room, never over the edge. */
       const w = t.offsetWidth, h = t.offsetHeight, low = p.bottom + h + 14 < innerHeight * 0.75;
-      t.style.left = Math.max(8, Math.min(innerWidth - w - 8, cx - w / 2)) + 'px';
+      /* On Jakaroo's board they stay on the board, off my cards. */
+      const bd = a.closest('.tg-jb'), bx = bd ? bd.getBoundingClientRect() : null, x0 = bx ? bx.left : 8, x1 = bx ? bx.right : innerWidth - 8;
+      t.style.left = Math.max(8, x0, Math.min(x1 - w, cx - w / 2)) + 'px';
       t.style.setProperty('--at', Math.max(16, Math.min(w - 16, cx - parseFloat(t.style.left))) + 'px'); t.classList.toggle('up', !low);
       t.style.top = (low ? p.bottom + 11 : p.top - h - 11) + 'px';
       t.animate(calm ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(' + (low ? -8 : 8) + 'px) scale(.8)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.3,1.5,.5,1)' });
@@ -516,16 +808,19 @@ body.typing .tg-hush { display: none; }
 
     /* ---- who the computers are: kept on the host's phone ---- */
     function bots() { const p = ctx.pref('girgir-bots', []); return BOTS.map((b, i) => { const x = Array.isArray(p) && p[i] && typeof p[i] === 'object' ? p[i] : {}; return { n: ctx.clean(String(x.n || '')).slice(0, 14) || b.n, m: TEMPERS[x.m] ? x.m : b.m, av: ctx.avClean(x.av || b.av) }; }); }
-    function addBot() {
+    /* `at`: into that seat, in place of who sat there. */
+    function addBot(at) {
       const l = bots(), used = S.seats.map(s => s.k), k = l.findIndex((b, i) => !used.includes(i));
-      if (k >= 0 && S.seats.length < G().max) S.seats.push(Object.assign({ id: 'bot' + k + rnd(1e6), bot: true, k }, l[k]));
+      if (k < 0) return;
+      const b = Object.assign({ id: 'bot' + k + rnd(1e6), bot: true, k }, l[k]);
+      if (at != null) S.seats[at] = b; else if (S.seats.length < G().max) S.seats.push(b);
     }
     function keepBot(s) { const l = bots(); l[s.k] = { n: s.n, m: s.m, av: s.av }; ctx.set('girgir-bots', l); }
     function share() {
       const h = {};
       S.seats.forEach((s, i) => {
         if (s.bot) return;
-        if (S.g === 'carioca' && secret && secret.hands) h[s.id] = secret.hands[i];
+        if ((S.g === 'carioca' || S.g === 'jak') && secret && secret.hands) h[s.id] = secret.hands[i];
         if (S.g === 'word' && secret && S.turn === i && S.ph === 'play') h[s.id] = { w: secret.w || '', o: secret.o || [] };
       });
       S.left = endAt ? Math.max(0, endAt - Date.now()) : 0;
@@ -535,8 +830,9 @@ body.typing .tg-hush { display: none; }
     function open(g) {
       stop();
       S = { g, id: Math.random().toString(36).slice(2, 10), by: ctx.id, ph: 'lobby', v: 0, seats: [{ id: ctx.id, n: ctx.me(), av: ctx.av() }], opt: opts(g) };
-      /* Nobody here to ask: the computers sit down by themselves. */
-      if (G().bots && !ctx.linked()) for (let i = 0; i < G().bots; i++) addBot();
+      /* Nobody here to ask: the computers sit down by themselves. Jakaroo opens full,
+         two against two (owner, 29 December); whoever joins takes a computer's seat. */
+      if (G().bots && (g === 'jak' || !ctx.linked())) for (let i = 0; i < G().bots; i++) addBot();
       host = true; secret = null; endAt = 0; lost = false;
       beat = setInterval(beatHost, 5000);
       ctx.state({ host: true, name: ctx.me(), ph: 'lobby' });
@@ -549,17 +845,18 @@ body.typing .tg-hush { display: none; }
       S.seats.forEach(s => { if (s.bot || s.id === ctx.id) return; const a = now - (seen.get(s.id) || now) > 21000; if (!!s.away !== a) { s.away = a; ch = true; } });
       if (ch) { push(null); if (S.ph === 'play' && auto(S.turn)) nudge(); } else share();
     }
-    function opts(g) { const o = ctx.pref('girgir-tables', {}) || {}; return g === 'ludo' ? { n: o.ln === 4 ? 4 : 2 } : g === 'carioca' ? { r: o.cr === 7 ? 7 : 3 } : { r: 2 }; }
+    function opts(g) { const o = ctx.pref('girgir-tables', {}) || {}; return g === 'ludo' ? { n: o.ln === 4 ? 4 : 2 } : g === 'jak' ? { n: o.jn === 4 ? 4 : 2, t: o.jt === 0 ? 0 : 1 } : g === 'carioca' ? { r: o.cr === 7 ? 7 : 3 } : { r: 2 }; }
     function begin() {
       if (!host || S.seats.length < G().min) return;
       S.ph = 'play';
       if (S.g === 'ludo') { S.col = lSeats(S.seats.length); S.tk = S.seats.map(() => Array.from({ length: S.opt.n }, (x, i) => (i ? -1 : 0))); S.turn = rnd(S.seats.length); S.die = 0; S.six = 0; S.st = 'roll'; push({ e: 'start' }); arm(); }
+      else if (S.g === 'jak') { const n = S.seats.length; S.col = lSeats(n); S.team = n === 4 && S.opt.t ? 1 : 0; S.tk = S.seats.map(() => Array.from({ length: S.opt.n }, (x, i) => (i ? -1 : 0))); S.d = rnd(n); S.top = null; secret = null; jDeal(); }
       else if (S.g === 'carioca') { S.seats.forEach(s => { s.p = 0; }); S.r = 0; S.d = rnd(S.seats.length); deal(); }
       else { S.seats.forEach(s => { s.p = 0; }); shuffle(S.seats); S.n = 0; S.of = S.seats.length * (S.seats.length < 3 ? 3 : 2); S.turn = -1; wordNext(); }
     }
     function finish(rank) { clearTimeout(T); endAt = 0; S.ph = 'over'; S.rank = rank; ctx.state({ ph: 'over' }); push({ e: 'over' }); }
     /* The one whose turn it is gets time, then the computer plays for them. */
-    function nudge() { if (S.g === 'ludo') arm(); else if (S.g === 'carioca') cArm(); else if (S.st === 'pick' || S.st === 'talk') wordNext(); }
+    function nudge() { if (S.g === 'ludo') arm(); else if (S.g === 'jak') jArm(); else if (S.g === 'carioca') cArm(); else if (S.st === 'pick' || S.st === 'talk') wordNext(); }
 
     /* ---- Ludo, the host's side ---- */
     function arm() {
@@ -589,6 +886,50 @@ body.typing .tg-hush { display: none; }
       later(ms, () => { if (d === 6 || hit.length || to === 56) { S.st = 'roll'; push({ e: 'again', why: hit.length ? 'hit' : to === 56 ? 'home' : 'six' }); arm(); } else lNext(); });
     }
 
+    /* ---- Jakaroo, the host's side ---- */
+    const jT = () => ({ tk: S.tk, col: S.col, team: S.team, cnt: S.cnt });
+    /* How long a move is seen, on every phone (`jShow`). */
+    const J_HOP = 90, J_FLY = 380;
+    const jMs = m => J_FLY + (m.parts || []).reduce((a, x) => a + x.way.length * J_HOP + (x.hit.length ? 520 : 160), 0) + (m.sw ? 760 : 0) + (m.a === 'burn' ? 1150 : 0) + 150;
+    function jCount() { S.cnt = secret.hands.map(h => h.length); }
+    function jDeal() {
+      const lots = J_DEAL[S.seats.length];
+      if (!secret || !secret.deck || secret.lot >= lots.length) { secret = { deck: shuffle(Array.from({ length: 52 }, (x, i) => i)), lot: 0 }; S.d = (S.d + 1) % S.seats.length; }
+      const n = lots[secret.lot++];
+      secret.hands = S.seats.map(() => secret.deck.splice(0, n));
+      S.turn = S.d; S.st = 'wait'; jCount();
+      push({ e: 'jdeal' });
+      later(1300, () => jTurn(S.d));
+    }
+    function jTurn(i) { S.turn = i; S.st = 'play'; push({ e: 'turn' }); jArm(); }
+    function jNext(from) {
+      const n = S.seats.length;
+      for (let k = 1; k <= n; k++) if (S.cnt[(from + k) % n]) return jTurn((from + k) % n);
+      jDeal();
+    }
+    function jArm() {
+      if (S.st === 'play') later(auto(S.turn) ? 700 + rnd(900) : J_TURN, () => { const b = jBest(jT(), S.turn, secret.hands[S.turn]); jAct(S.turn, b.m ? { a: 'play', c: b.c, m: b.m.id } : { a: 'toss', c: b.c }); });
+    }
+    function jAct(i, a) {
+      if (S.st !== 'play' || i !== S.turn) return;
+      const h = secret.hands[i], c = a.c | 0, T = jT(), at = h.indexOf(c);
+      if (at < 0) return;
+      const m = a.a === 'play' ? jMoves(T, i, c).find(x => x.id === a.m) : null;
+      /* A card is thrown only when none of them can be played. */
+      if (!m && (a.a !== 'toss' || h.some(x => jMoves(T, i, x).length))) return;
+      h.splice(at, 1); S.top = c; S.st = 'wait';
+      if (!m) { jCount(); push({ e: 'jtoss', s: i, c }); return later(J_FLY + 650, () => jNext(i)); }
+      S.tk = jApply(S.tk, m);
+      if (m.a === 'burn') { const o = secret.hands[m.to]; o.splice(rnd(o.length), 1); }
+      jCount(); push({ e: 'jplay', s: i, c, m });
+      const team = [i, jMate(T, i)];
+      if (team.every(s => jHome(S.tk[s]))) {
+        const far = tk => tk.reduce((v, p) => v + p + 1, 0), all = S.seats.map((s, k) => k).sort((x, y) => team.includes(y) - team.includes(x) || far(S.tk[y]) - far(S.tk[x]));
+        return later(jMs(m) + 700, () => finish(all.map((s, k) => ({ i: s, m: S.team ? (k < 2 ? 0 : 1) : k, t: S.tk[s].filter(p => p > 75).length + ' of ' + S.opt.n + ' home' }))));
+      }
+      later(jMs(m), () => jNext(m.skip ? m.to : i));
+    }
+
     /* ---- Carioca, the host's side ---- */
     function deal() {
       const deck = shuffle(Array.from({ length: 108 }, (x, i) => i));
@@ -614,7 +955,12 @@ body.typing .tg-hush { display: none; }
         return cAct(i, { a: 'draw', p: want ? 1 : 0 });
       }
       if (!S.down[i] && cSolve(h, S.r)) return cAct(i, { a: 'down' });
-      if (S.down[i] === 2 && h.length > 1) for (const c of h) { const m = S.melds.findIndex(x => cFits(x, c)); if (m >= 0) return cAct(i, { a: 'add', c, m }); }
+      if (S.down[i] === 2 && h.length > 1) {
+        /* The side where my next card would follow. */
+        const best = (m, c, go) => cSides(m, 52).find(w => { const q = Object.assign({}, m, { c: m.c.slice() }); go(q, w); return h.some(x => x !== c && cFits(q, x)); });
+        for (const c of h) { const m = S.melds.findIndex(x => cFits(x, c)); if (m >= 0) return cAct(i, { a: 'add', c, m, w: best(S.melds[m], c, (q, w) => cAdd(q, c, w)) }); }
+        for (const c of h) for (let m = 0; m < S.melds.length; m++) { const l = cSwaps(S.melds[m], c); if (l.length) return cAct(i, { a: 'swap', c, m, i: l[0], w: best(S.melds[m], c, (q, w) => cSwap(q, c, l[0], w)) }); }
+      }
       const w = h.slice().sort((a, b) => (S.down[i] ? cPts(b) - cPts(a) : cWaste(h, b, S.r) - cWaste(h, a, S.r)));
       cAct(i, { a: 'drop', c: w[0] });
     }
@@ -639,9 +985,15 @@ body.typing .tg-hush { display: none; }
         cCount(); push({ e: 'down', s: i }); cArm();
       } else if (a.a === 'add' && S.st === 'play' && S.down[i] === 2) {
         const m = S.melds[a.m];
-        if (!m || !h.includes(a.c) || !cAdd(m, a.c)) return;
+        if (!m || !h.includes(a.c) || !cAdd(m, a.c, a.w)) return;
         h.splice(h.indexOf(a.c), 1); if (!h.length) cLast(i);
         cCount(); push({ e: 'add', s: i, m: a.m }); cArm();
+      } else if (a.a === 'swap' && S.st === 'play' && S.down[i] === 2) {
+        /* The real card takes the joker's place, the joker goes to an end of the run. */
+        const m = S.melds[a.m];
+        if (!m || !h.includes(a.c) || !cSwap(m, a.c, a.i, a.w)) return;
+        h.splice(h.indexOf(a.c), 1); if (!h.length) cLast(i);
+        cCount(); push({ e: 'swap', s: i, m: a.m }); cArm();
       } else if (a.a === 'drop' && S.st === 'play' && h.includes(a.c)) {
         h.splice(h.indexOf(a.c), 1); S.pile.push(a.c); cCount();
         if (!h.length) { cLast(i); push({ e: 'drop', s: i }); return cArm(); }
@@ -723,6 +1075,7 @@ body.typing .tg-hush { display: none; }
       const i = seatOf(id);
       if (i < 0 || S.ph !== 'play' || !a) return;
       if (S.g === 'ludo') { if (a.a === 'roll') roll(i); else if (a.a === 'move' && S.st === 'move' && i === S.turn) move(a.i | 0); }
+      else if (S.g === 'jak') jAct(i, a);
       else if (S.g === 'carioca') { if (a.a === 'next' && S.st === 'sum' && id === ctx.id) { clearTimeout(T); cNext(); } else cAct(i, a); }
       else wAct(i, a);
     }
@@ -759,11 +1112,12 @@ body.typing .tg-hush { display: none; }
         seen.set(p, Date.now());
         const i = seatOf(p);
         if (m.k === 'join' && i < 0 && S.ph === 'lobby') {
-          const b = S.seats.length >= G().max ? S.seats.findIndex(x => x.bot) : -1;
-          if (b >= 0) S.seats.splice(b, 1);
-          if (S.seats.length < G().max && p) { S.seats.push({ id: p, n: ctx.clean(String(m.n || '')).slice(0, 24) || 'Someone', av: m.av ? ctx.avClean(m.av) : null }); push({ e: 'join' }); }
+          const full = S.seats.length >= G().max, h = seatOf(S.by), free = S.seats.map((x, k) => k).filter(k => S.seats[k].bot);
+          /* A full table: a computer gives up its seat, one against the host first. */
+          const b = !full ? S.seats.length : free.length ? (free.find(k => (k + h) % 2) ?? free[0]) : -1;
+          if (b >= 0 && p) { S.seats[b] = { id: p, n: ctx.clean(String(m.n || '')).slice(0, 24) || 'Someone', av: m.av ? ctx.avClean(m.av) : null }; push({ e: 'join' }); }
         } else if (m.k === 'bye' && i >= 0) {
-          if (S.ph === 'lobby') { S.seats.splice(i, 1); push(null); }
+          if (S.ph === 'lobby') { if (S.g === 'jak' && S.seats.length === 4) addBot(i); else S.seats.splice(i, 1); push(null); }
           else { S.seats[i].away = true; seen.set(p, -1e12); push(null); if (S.ph === 'play' && S.turn === i) nudge(); }
         } else if (i >= 0 && S.seats[i].away) { S.seats[i].away = false; push(null); }
         if (m.k === 'act') take(p, m.a);
@@ -776,11 +1130,11 @@ body.typing .tg-hush { display: none; }
     }
     function stop(quiet) {
       clearTimeout(T); clearInterval(beat); clearInterval(tickT); beat = 0;
-      clearTimeout(slowT); rxAt = 0; dropBy = -1; edit = ''; if (layer) layer.remove(); layer = null;
-      S = null; host = false; secret = null; endAt = 0; lost = false; sel = -1; order = []; fresh = -1; own = false; seenEv = -1; seen.clear();
+      clearTimeout(slowT); rxAt = 0; dropBy = -1; edit = ''; side = ''; if (layer) layer.remove(); layer = null;
+      S = null; host = false; secret = null; endAt = 0; lost = false; sel = -1; order = []; fresh = -1; own = false; seenEv = -1; jShown = -1; jFrom = null; jHelp = false; deckOpen = false; seen.clear();
       if (drag) drag.off();
       flush(); late = false; moved = ''; landed = null; dropAt = null; turnEnd = 0; clearInterval(clockT);
-      arr = false; putAt = -1; gone = null;
+      arr = false; putAt = -1; gone = null; joke = null;
       if (!quiet) { const b = ctx.box(), r = b && b.querySelector('.tg'); if (r) r.remove(); }
     }
     function leave() {
@@ -790,6 +1144,8 @@ body.typing .tg-hush { display: none; }
       stop(); ctx.state(null);
     }
 
+    /* Did seat i win, alone or with its team mate? */
+    const won = i => !!(S.rank && S.rank[0] && (S.rank[0].i === i || (S.team && S.rank[1] && S.rank[1].i === i)));
     /* ---- the new state lands: sound, feel, then the picture ---- */
     function took() {
       const e = S.ev || {}, me = mine(), fresh1 = seenEv !== S.v;
@@ -806,21 +1162,25 @@ body.typing .tg-hush { display: none; }
           if (e.e === 'deal') ctx.sound('riffle');
           else if (e.e === 'draw') ctx.sound('slide');
           else if (e.e === 'drop' || e.e === 'add') ctx.sound('slap');
+          else if (e.e === 'swap') ctx.sound('swap');
           else if (e.e === 'down') { ctx.sound('right', 2); ctx.toast(e.s === me ? 'You\u2019re down! Now empty your hand' : nm(e.s) + ' laid down'); }
         }
         if (S.g === 'carioca' && e.e) turnEnd = S.ph === 'play' && S.st !== 'sum' && S.st !== 'wait' ? Date.now() + (S.st === 'draw' ? C_DRAW : C_PLAY) : 0;
-        if (e.e === 'deal') ctx.feel([10, 50, 10, 50, 10]);
+        if (S.g === 'jak' && e.e) turnEnd = S.ph === 'play' && S.st === 'play' ? Date.now() + J_TURN : 0;
+        if (e.e === 'jdeal') { ctx.sound('riffle'); sel = -1; }
+        if (e.e === 'turn' && my && S.g === 'jak') ctx.sound('turn');
+        if (e.e === 'deal' || e.e === 'jdeal') ctx.feel([10, 50, 10, 50, 10]);
         if (e.e === 'sum') ctx.sound(e.s === me ? 'first' : 'up');
         else if (e.e === 'pick') ctx.sound('card');
         else if (e.e === 'talk') ctx.sound('start');
         else if (e.e === 'hint') ctx.sound('tick', 5);
         else if (e.e === 'try') { ctx.sound(e.s === me ? 'wrong' : 'lock'); if (e.s === me) ctx.feel([20, 40, 20]); }
         else if (e.e === 'shown') ctx.sound(e.s >= 0 ? 'right' : 'wrong', 3);
-        else if (e.e === 'over') { const w = S.rank && S.rank[0] && S.rank[0].i === me; ctx.sound(w ? 'first' : 'second'); if (w) { ctx.feel([30, 60, 30, 60, 90]); setTimeout(ctx.confetti, 60); } }
+        else if (e.e === 'over') { const w = won(me); ctx.sound(w ? 'first' : 'second'); if (w) { ctx.feel([30, 60, 30, 60, 90]); setTimeout(ctx.confetti, 60); } }
         if (my && (e.e === 'turn' || e.e === 'drop' || e.e === 'pick' || e.e === 'start')) ctx.feel([18, 60, 18]);
         if (S.g === 'carioca' && S.h && S.h[ctx.id]) {
           const h = S.h[ctx.id];
-          if (e.e === 'deal') { if (drag) drag.off(); order = []; sel = -1; fresh = -1; arr = false; putAt = -1; gone = null; }
+          if (e.e === 'deal') { if (drag) drag.off(); order = []; sel = -1; fresh = -1; arr = false; putAt = -1; gone = null; joke = null; }
           if (gone && !h.includes(gone.c)) gone = null;
           if (e.e === 'draw' && e.s === me) fresh = h.find(c => !order.includes(c));
           else if (e.e === 'drop' && e.s === me) fresh = -1;
@@ -856,16 +1216,35 @@ body.typing .tg-hush { display: none; }
       return b;
     }
 
+    /* Which deck: a small one on a key opens them all. Mine only, kept on this phone. */
+    let deckOpen = false;
+    const G_CARDS = g => g === 'jak' || g === 'carioca';
+    const deckId = () => { const d = ctx.pref('girgir-deck', ''); return D_LOOK[d] ? d : 'classic'; };
+    const twoCards = big => { const p = el('span', big ? '' : 'tg-dk2'); p.append(el('span', 'tg-c back'), card(13)); return p; };
+    function deckKey(go) { const b = el('button', 'tg-b tg-db', null, () => { ctx.feel(8); deckOpen = true; go(); }); b.append(twoCards(), el('span', '', 'Deck')); b.setAttribute('aria-label', 'Choose a deck, now ' + DECKS.find(d => d[0] === deckId())[1]); return b; }
+    function deckPage(w, go) {
+      const m = el('div', 'tg-mid'), g = el('div', 'tg-decks'), row = el('div', 'tg-row');
+      DECKS.forEach(([id, name]) => {
+        const b = el('button', '', null, () => { ctx.set('girgir-deck', id); ctx.feel(10); ctx.sound('flip'); deckDress(ctx.box(), id); [...g.children].forEach(n => { n.setAttribute('aria-pressed', String(n === b)); n.querySelector('.back').classList.toggle('live', n === b); }); });
+        const p = twoCards(true); deckDress(b, id); b.append(p, el('b', '', name));
+        b.setAttribute('aria-pressed', String(id === deckId())); p.firstChild.classList.toggle('live', id === deckId()); g.append(b);
+      });
+      m.append(g); row.append(el('button', 'tg-b go wide', 'Done', () => { deckOpen = false; ctx.feel(10); go(); })); w.append(m, row);
+    }
+
     /* The setup page of one of these games (the row of games is above it). */
     const G_BOTS = g => GAMES[g].bots;
     function setup(box, g) {
       const o = GAMES[g], w = el('div', 'tg'), m = el('div', 'tg-mid');
-      m.append(g === 'carioca' ? demo() : how(g));
+      if (G_CARDS(g)) { deckDress(ctx.box(), deckId()); if (deckOpen) { box.append(w); return deckPage(w, ctx.redraw); } }
+      m.append(g === 'carioca' ? demo() : g === 'jak' ? jGuide() : how(g));
       w.append(m);
-      const row = el('div', 'tg-row'), p = ctx.pref('girgir-tables', {}) || {};
+      const row = el('div', 'tg-row' + (g === 'jak' ? ' tg-jo' : '')), p = ctx.pref('girgir-tables', {}) || {};
       const opt = (label, ch) => row.append(el('button', 'tg-b', label, () => { ctx.set('girgir-tables', Object.assign({}, p, ch)); ctx.feel(6); ctx.redraw(); }));
       if (g === 'ludo') opt(p.ln === 4 ? '4 pieces \u00b7 long' : '2 pieces \u00b7 quick', { ln: p.ln === 4 ? 2 : 4 });
+      if (g === 'jak') { opt(p.jn === 4 ? '4 marbles \u00b7 long' : '2 marbles \u00b7 quick', { jn: p.jn === 4 ? 2 : 4 }); opt(p.jt === 0 ? 'Each alone' : '\u{1F91D} Teams of two', { jt: p.jt === 0 ? 1 : 0 }); }
       if (g === 'carioca') opt(p.cr === 7 ? '7 rounds \u00b7 long' : '3 rounds \u00b7 quick', { cr: p.cr === 7 ? 3 : 7 });
+      if (G_CARDS(g)) row.append(deckKey(ctx.redraw));
       const go = el('button', 'tg-b go wide', G_BOTS(g) && !ctx.linked() ? '\u25B6 Play with computers' : '\u25B6 Open the table', () => { ctx.feel(20); open(g); });
       row.append(go);
       w.append(row);
@@ -882,11 +1261,13 @@ body.typing .tg-hush { display: none; }
       late = false;
       box.dataset.ph = 'tg';
       box.style.setProperty('--gc', G().c);
+      if (G_CARDS(S.g)) deckDress(box, deckId());
       let r = box.querySelector(':scope > .tg');
       const still = S.g === 'word' && S.ph === 'play' && S.st === 'talk' && mine() >= 0; /* changes in place, so a keyboard stays open */
-      const key = S.id + S.ph + (S.g === 'ludo' && S.ph === 'play' ? '' : still ? 'talk' + S.n : S.v) + lost;
+      const live = (S.g === 'ludo' || S.g === 'jak') && S.ph === 'play'; /* changes in place */
+      const key = S.id + S.ph + (live ? '' : still ? 'talk' + S.n : S.v) + lost;
       if (r && still && box.children.length === 1 && r.dataset.key === key && r._word) return r._word();
-      if (r && box.children.length === 1 && r.dataset.key === key && S.g === 'ludo' && S.ph === 'play' && !lost && r._ludo) return r._ludo();
+      if (r && box.children.length === 1 && r.dataset.key === key && live && !lost && r._ludo) return r._ludo();
       /* Someone is typing their own word: leave the page alone. */
       const typing = r && r.querySelector('.tg-in');
       if (typing && document.activeElement === typing && S.st === 'pick' && S.ph === 'play') return;
@@ -902,17 +1283,21 @@ body.typing .tg-hush { display: none; }
         const m = el('div', 'tg-mid'); m.append(el('div', 'tg-ic', '\u{1F4F4}'), el('div', 'tg-big', 'The host\u2019s phone went quiet'), el('p', 'tg-say', 'It goes on by itself if they come back.')); r.append(top(G().full), m); return;
       }
       if (S.ph === 'lobby') return lobby(r);
+      if (S.ph === 'over' || !jHelp) deckOpen = false;
       if (S.ph === 'over') return over(r);
       if (mine() < 0) { const m = el('div', 'tg-mid'); m.append(el('div', 'tg-ic', G().icon), el('p', 'tg-say', 'They started without you. You can join the next one.')); r.append(top(G().full), m); return; }
-      if (S.g === 'ludo') ludo(r); else if (S.g === 'carioca') { carioca(r); moves(was, r); } else word(r);
+      if (S.g === 'ludo') ludo(r); else if (S.g === 'jak') jak(r); else if (S.g === 'carioca') { carioca(r); moves(was, r); } else word(r);
     }
     function lobby(r) {
       const m = el('div', 'tg-mid'), row = el('div', 'tg-row'), hostSeat = S.seats.findIndex(s => s.id === S.by), max = G().max;
       r.append(top(G().icon + ' ' + G().full));
       if (host && edit) { const i = S.seats.findIndex(s => s.id === edit); if (i >= 0) return editor(r, i); edit = ''; }
+      const again = () => { r.dataset.key = ''; draw(); };
+      if (deckOpen && G_CARDS(S.g)) return deckPage(r, again);
+      if (G_CARDS(S.g)) row.append(deckKey(again));
       /* The seats: people, computers (the host taps one to change it), and room for more. */
-      const who = el('div', 'tg-seats');
-      S.seats.forEach((s, i) => {
+      const teams = S.g === 'jak' && S.opt.t && S.seats.length === 4, who = teams ? sides() : el('div', 'tg-seats');
+      if (!teams) S.seats.forEach((s, i) => {
         const can = host && s.bot, c = el(can ? 'button' : 'span', 'tg-seat', null, can ? () => { ctx.feel(8); edit = s.id; draw(); } : null);
         c.append(face(i), el('b', '', nm(i)));
         if (can) { c.append(el('em', '', '\u270E')); c.setAttribute('aria-label', 'Change ' + s.n); }
@@ -924,7 +1309,9 @@ body.typing .tg-hush { display: none; }
       }
       if (host) {
         m.append(who);
-        if (ctx.linked() && S.seats.length < max) m.append(el('p', 'tg-say', 'Others can tap Join'));
+        const join = ctx.linked() && S.seats.filter(s => !s.bot).length < max ? 'Others can tap Join' : '';
+        if (teams) m.append(el('p', 'tg-say', side ? 'Now tap who to swap with' : (join ? join + '. ' : '') + 'Tap a player to switch sides'));
+        else if (join && S.seats.length < max) m.append(el('p', 'tg-say', join));
         const go = el('button', 'tg-b go wide', '\u25B6 Start', () => { ctx.feel(20); begin(); });
         go.disabled = S.seats.length < G().min; row.append(go);
       } else {
@@ -934,6 +1321,37 @@ body.typing .tg-hush { display: none; }
       }
       if (S.g === 'carioca') m.append(demo());
       r.append(m, row);
+      if (S.g === 'jak') {
+        const g = jGuide(); m.append(g); if (m.scrollHeight > m.clientHeight + 1) g.remove();
+      }
+    }
+    /* Two against two: the first plays with the third, sitting opposite. The host taps
+       a player, then one on the other side, and they change places. */
+    function sides() {
+      const w = el('div', 'tg-sides'), me = mine();
+      if (!S.seats.some(s => s.id === side)) side = '';
+      const from = side ? S.seats.findIndex(s => s.id === side) : -1;
+      [0, 1].forEach(t => {
+        const b = el('div', 'tg-sd'), l = el('div');
+        b.setAttribute('role', 'group');
+        b.append(el('span', '', me < 0 ? 'Team ' + (t + 1) : me % 2 === t ? 'Your team' : 'Other team'), l);
+        [t, t + 2].forEach(i => {
+          const s = S.seats[i], can = from >= 0 && from % 2 !== t, c = el('div', 'tg-seat' + (i === from ? ' on' : can ? ' can' : ''));
+          const k = el(host ? 'button' : 'span', 'tg-pl2', null, host ? () => {
+            ctx.feel(10);
+            if (can) { const x = S.seats[from]; S.seats[from] = s; S.seats[i] = x; side = ''; ctx.sound('swap'); return push(null); }
+            side = i === from ? '' : s.id; draw();
+          } : null);
+          k.append(face(i), el('b', '', nm(i)));
+          if (host) { k.setAttribute('aria-label', can ? 'Swap ' + nm(from) + ' with ' + nm(i) : nm(i) + ': switch sides'); k.setAttribute('aria-pressed', String(i === from)); }
+          c.append(k);
+          if (host && s.bot && from < 0) { const e = el('button', 'tg-pen', null, () => { ctx.feel(8); edit = s.id; draw(); }); e.append(el('em', '', '\u270E')); e.setAttribute('aria-label', 'Change ' + s.n); c.append(e); }
+          l.append(c);
+        });
+        w.append(b);
+        if (!t) w.append(el('i', '', 'vs'));
+      });
+      return w;
     }
     /* One computer: its face, name and temper. */
     function editor(r, i) {
@@ -957,9 +1375,9 @@ body.typing .tg-hush { display: none; }
     }
     function over(r) {
       const m = el('div', 'tg-mid'), l = el('div', 'tg-list'), row = el('div', 'tg-row'), me = mine();
-      (S.rank || []).forEach((x, k) => { if (!S.seats[x.i]) return; const d = el('div', k ? '' : 'w'); d.append(face(x.i), el('span', '', ['\u{1F947} ', '\u{1F948} ', '\u{1F949} '][k] ? ['\u{1F947} ', '\u{1F948} ', '\u{1F949} '][k] + nm(x.i) : nm(x.i)), el('em', '', x.t)); l.append(d); });
+      (S.rank || []).forEach((x, k) => { if (!S.seats[x.i]) return; const d = el('div', won(x.i) ? 'w' : ''); d.append(face(x.i), el('span', '', (['\u{1F947} ', '\u{1F948} ', '\u{1F949} '][x.m == null ? k : x.m] || '') + nm(x.i)), el('em', '', x.t)); l.append(d); });
       const w = S.rank && S.rank[0] ? S.rank[0].i : -1;
-      m.append(el('div', 'tg-big', w === me ? 'You win! \u{1F389}' : nm(w) + ' wins! \u{1F389}'), l);
+      m.append(el('div', 'tg-big', won(me) ? 'You win! \u{1F389}' : S.team && S.rank[1] ? nm(w) + ' and ' + nm(S.rank[1].i) + ' win! \u{1F389}' : nm(w) + ' wins! \u{1F389}'), l);
       if (host) row.append(el('button', 'tg-b go wide', '\u21BB Play again', () => {
         const keep = S.seats.filter(s => !s.away).map(s => ({ id: s.id, n: s.n, bot: s.bot, av: s.av, m: s.m, k: s.k })), g = S.g, id = S.id;
         S = { g, id, by: ctx.id, ph: 'lobby', v: S.v, seats: keep, opt: opts(g) }; secret = null; endAt = 0; ctx.state({ ph: 'lobby' });
@@ -1065,6 +1483,7 @@ body.typing .tg-hush { display: none; }
         if (drag || e.button || !e.isPrimary) return;
         const x0 = e.clientX, y0 = e.clientY, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
         let me = null, g = null, a = null, to = null;
+        const said = el('em', 'tg-as');
         const move = ev => {
           if (ev.pointerId !== e.pointerId) return;
           const dx = ev.clientX - x0, dy = ev.clientY - y0;
@@ -1086,6 +1505,9 @@ body.typing .tg-hush { display: none; }
           ev.preventDefault();
           g.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.12) rotate(' + Math.max(-7, Math.min(7, dx / 14)) + 'deg)';
           to = o.at(ev.clientX, ev.clientY, { x: a.left + a.width / 2 + dx, y: a.top + a.height / 2 + dy });
+          /* What it will be there, above the finger. */
+          const as = to && to.as || '';
+          if (as !== said.textContent) { said.textContent = as; if (as) { g.append(said); ctx.feel(6); } else said.remove(); }
         };
         const up = ev => {
           if (ev.pointerId !== e.pointerId) return;
@@ -1139,10 +1561,12 @@ body.typing .tg-hush { display: none; }
       if (!arr) order.sort((a, b) => (a === keep) - (b === keep) || key(a) - key(b));
       const table = el('div', 'tg-table' + (S.melds.length ? '' : ' say'));
       const plan = my && S.st === 'play' && !down ? cSolve(hand, S.r) : null, canAdd = my && S.st === 'play' && down === 2;
+      /* My card took a joker's place and the joker may go to either end: I say which. */
+      if (joke && !(canAdd && hand.includes(joke.c) && S.melds[joke.m] && cSwaps(S.melds[joke.m], joke.c).includes(joke.i))) joke = null;
       /* A card I just put on a group shows there at once. */
-      const melds = gone && S.melds[gone.m] ? S.melds.map((m, k) => { if (k !== gone.m) return m; const q = Object.assign({}, m, { c: m.c.slice() }); cAdd(q, gone.c); return q; }) : S.melds;
-      const fits = c => S.melds.some(m => cFits(m, c)), some = canAdd && hand.some(fits);
-      const say = !my || S.st === 'wait' ? '' : S.st === 'draw' ? 'Take a card: the pack or the last one dropped' : plan ? 'You have ' + cName(S.r) + '!' : sel >= 0 ? (canAdd && fits(sel) ? 'Now tap the glowing group' : canAdd ? 'It fits no group. Drop it' : 'Drop it to end your turn') : some ? 'Drag a glowing card to its group' : canAdd ? 'Nothing fits. Drag a card to the pile' : down === 1 && S.st === 'play' ? 'Drop a card. Next turn you can add to any group' : 'Drag the card you don\u2019t need to the pile';
+      const melds = joke ? S.melds.map((m, k) => (k === joke.m ? Object.assign({}, m, { c: m.c.map((x, i) => (i === joke.i ? joke.c : x)) }) : m)) : gone && S.melds[gone.m] ? S.melds.map((m, k) => { if (k !== gone.m) return m; const q = Object.assign({}, m, { c: m.c.slice() }); if (gone.a === 'swap') cSwap(q, gone.c, gone.i, gone.w); else cAdd(q, gone.c, gone.w); return q; }) : S.melds;
+      const fits = c => S.melds.some(m => cFits(m, c) || cSwaps(m, c).length), both = c => S.melds.some(m => cSides(m, c).length > 1), some = canAdd && hand.some(fits);
+      const say = !my || S.st === 'wait' ? '' : S.st === 'draw' ? 'Take a card: the pack or the last one dropped' : plan ? 'You have ' + cName(S.r) + '!' : joke ? 'Tap the end where the joker goes' : sel >= 0 ? (canAdd && fits(sel) ? (both(sel) ? 'Tap the side you want' : S.melds.some(m => cFits(m, sel)) ? 'Now tap the glowing group' : 'Tap the joker to take its place') : canAdd ? 'It fits no group. Drop it' : 'Drop it to end your turn') : some ? 'Drag a glowing card to its group' : canAdd ? 'Nothing fits. Drag a card to the pile' : down === 1 && S.st === 'play' ? 'Drop a card. Next turn you can add to any group' : 'Drag the card you don\u2019t need to the pile';
       if (!S.melds.length && say) table.append(el('p', '', say));
       /* One card size for the pack, the open card and a full hand. */
       const W = r.clientWidth, H = r.clientHeight || 400, big = W > 560, rows = W / H > 1.35 || order.length <= 7 ? 1 : 2;
@@ -1150,10 +1574,35 @@ body.typing .tg-hush { display: none; }
       const above = [...r.children].reduce((n, x) => n + x.offsetHeight + 8, 0), room = (H - above - 24 - 5 * (rows - 1) - (S.melds.length ? 62 : 44)) / 1.345 / (1 + rows);
       const base = Math.max(32, Math.min(big ? 96 : 74, (W - 25) / 6, H * 0.155, room));
       const laid = [];
+      /* What card c does at x on group k: the joker under the finger, or the nearer end. */
+      const whereOn = (n, k, c, x) => {
+        const m = S.melds[k], sd = cSides(m, c), sw = cSwaps(m, c), l = [...n.querySelectorAll('.tg-c')], b = n.getBoundingClientRect();
+        const hit = i => { const q = l[i].getBoundingClientRect(), nx = l[i + 1] && l[i + 1].getBoundingClientRect(); return x >= q.left - 2 && x <= (nx ? nx.left : q.right) + 2; };
+        const i = sw.find(hit);
+        if (sw.length && (i != null || !sd.length)) return { act: { a: 'swap', m: k, i: i != null ? i : sw[0], w: cSides(m, 52)[0] }, ask: cSides(m, 52).length > 1, as: '\u21C4 \u2605' };
+        const left = x > 0 && x < b.left + b.width / 2, w = m.k === 't' ? (left ? 'lo' : 'hi') : sd.length > 1 ? (left ? 'lo' : 'hi') : sd[0];
+        return { act: { a: 'add', m: k, w }, side: w, as: m.k === 'e' && (cJoker(c) || sd.length > 1) ? RANK[cIs(m, w === 'lo' ? -1 : m.c.length)] + SUIT[m.s] : '' };
+      };
+      /* I took my card back: the joker is where it was, with no flight. */
+      const undo = () => { if (joke) back = S.melds[joke.m].c[joke.i]; joke = null; };
+      /* A joker on the table says which card it is. */
+      const told = (m, c, i) => { const x = card(c); if (cJoker(c)) { x.firstChild.textContent = RANK[cIs(m, i)]; x.querySelector('small').textContent = '\u2605'; } return x; };
+      const ask = (c, a) => { joke = { c, m: a.m, i: a.i }; sel = -1; ctx.feel(14); };
+      const jokeTo = w => { const q = joke, j = S.melds[q.m].c[q.i]; joke = null; sent(q.c, { a: 'swap', c: q.c, m: q.m, i: q.i, w }, j); draw(); };
       melds.forEach((m, k) => {
-        const fit = canAdd && sel >= 0 && hand.includes(sel) && cFits(m, sel), g = el(fit ? 'button' : 'div', 'tg-meld' + (fit ? ' fit' : ''), null, fit ? () => { const c = sel; sel = -1; ctx.feel(12); act({ a: 'add', c, m: k }); } : null);
+        if (joke && joke.m === k) {
+          const g = el('button', 'tg-meld fit', null, e => { const b = g.getBoundingClientRect(); jokeTo(e.clientX && e.clientX < b.left + b.width / 2 ? 'lo' : 'hi'); });
+          const end = i => { const n = el('i', 'tg-gh jk', RANK[cIs(m, i)]); n.append(el('small', '', '\u2605')); return n; };
+          g.style.setProperty('--pc', colour(m.o)); g.setAttribute('aria-label', 'Where does the joker go? Left or right end');
+          g.append(end(-1)); laid.push({ el: g, o: m.o, c: m.c.map((c, i) => { const x = told(m, c, i); g.append(x); return [c, x]; }) }); g.append(end(m.c.length));
+          return table.append(g);
+        }
+        const on = canAdd && sel >= 0 && hand.includes(sel) && !gone && !joke, sd = on ? cSides(m, sel) : [], sw = on ? cSwaps(m, sel) : [], fit = sd.length + sw.length;
+        const g = el(fit ? 'button' : 'div', 'tg-meld' + (fit ? ' fit' : ''), null, fit ? e => { const c = sel, t = whereOn(g, k, c, e.clientX || 0); if (t.ask) { ask(c, t.act); return draw(); } sel = -1; ctx.feel(12); act(Object.assign({ c }, t.act)); } : null);
         g.style.setProperty('--pc', colour(m.o));
-        laid.push({ el: g, o: m.o, c: m.c.map(c => { const x = card(c); g.append(x); return [c, x]; }) });
+        laid.push({ el: g, o: m.o, c: m.c.map((c, i) => { const x = told(m, c, i); x.classList.toggle('swp', sw.includes(i)); g.append(x); return [c, x]; }) });
+        /* Two ends to choose from: a place at each, with what the card would be there. */
+        if (sd.length > 1) { const end = i => el('i', 'tg-gh', RANK[cIs(m, i)]); g.prepend(end(-1)); g.append(end(m.c.length)); }
         table.append(g);
       });
       /* Someone is down: laying down is not winning, so say what is (owner,
@@ -1185,17 +1634,20 @@ body.typing .tg-hush { display: none; }
       if (!one) hd.style.gridTemplateColumns = 'repeat(' + per + ', ' + cw + 'px)';
       const step = one && n > 1 ? Math.min(cw + 5, (W - cw - 4) / (n - 1)) : 0;
       order.forEach((c, i) => {
-        const k = card(c, 'button', () => { flush(); sel = sel === c ? -1 : c; ctx.feel(6); draw(); });
+        const k = card(c, 'button', () => { flush(); sel = sel === c || (joke && joke.c === c) ? -1 : c; undo(); ctx.feel(6); draw(); });
         k.style.setProperty('--cw', cw + 'px');
         if (one && i) k.style.marginLeft = step - cw + 'px';
         if (one && step < cw) { k.style.alignItems = 'flex-start'; k.style.paddingLeft = '4px'; k.style.boxSizing = 'border-box'; }
-        k.classList.toggle('sel', c === sel); k.classList.toggle('new', c === fresh); k.classList.toggle('fits', some && fits(c));
+        k.classList.toggle('sel', c === sel); k.classList.toggle('put', !!joke && joke.c === c); k.classList.toggle('new', c === fresh); k.classList.toggle('fits', some && fits(c));
         k.setAttribute('aria-pressed', String(c === sel));
         hd.append(k);
       });
       r.append(table, bar, hd);
+      /* A tap beside the group takes my card back. */
+      if (joke) table.addEventListener('click', e => { if (joke && !e.target.closest('.tg-meld')) { undo(); draw(); } });
       /* The groups on the table as large as they fit. */
       if (S.melds.length) for (let k = 11; k <= 17; k++) { table.style.setProperty('--mw', Math.max(22, Math.min(base * 0.8, W / k)) + 'px'); if (table.scrollHeight <= table.clientHeight + 1) break; }
+      if (table.scrollHeight > table.clientHeight + 1) table.classList.add('tight');
       /* ---- dragging ---- */
       const cards = [...hd.children], place = list => {
         const old = cards.map(k => k.getBoundingClientRect());
@@ -1209,7 +1661,7 @@ body.typing .tg-hush { display: none; }
       const mid = k => { const b = k.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; };
       const play = () => S.turn === me && S.st === 'play';
       /* The host has the last word; until it speaks the card stays off the hand. */
-      const sent = (c, a) => { const x = gone = { c, a: a.a, m: a.a === 'add' ? a.m : -1 }; landed = { c }; setTimeout(() => { if (gone === x) { gone = null; draw(); } }, 1500); ctx.feel(14); act(a); };
+      const sent = (c, a, j) => { const x = gone = { c, a: a.a, m: a.a === 'drop' ? -1 : a.m, w: a.w, i: a.i }; landed = { c: j != null ? j : c }; setTimeout(() => { if (gone === x) { gone = null; draw(); } }, 1500); ctx.feel(14); act(a); };
       cards.forEach((k, i0) => {
         const c = order[i0], rest = order.filter(x => x !== c);
         let slots = [], at = i0, top0 = 0, groups = [];
@@ -1217,10 +1669,11 @@ body.typing .tg-hush { display: none; }
         lift(k, r, {
           can: () => true,
           start: b => {
-            sel = -1; cards.forEach(x => x.classList.remove('sel'));
+            sel = -1; undo(); cards.forEach(x => { x.classList.remove('sel'); x.classList.remove('put'); });
             slots = cards.map(mid); top0 = hd.getBoundingClientRect().top - b.height * 0.3;
-            groups = canAdd ? [...table.querySelectorAll('.tg-meld')].map((n, m) => ({ n, m })).filter(x => cFits(S.melds[x.m], c)) : [];
-            r.querySelectorAll('.fit').forEach(x => x.classList.remove('fit'));
+            groups = canAdd ? [...table.querySelectorAll('.tg-meld')].map((n, m) => ({ n, m })).filter(x => cFits(S.melds[x.m], c) || cSwaps(S.melds[x.m], c).length) : [];
+            groups.forEach(x => { const sw = cSwaps(S.melds[x.m], c), l = x.n.querySelectorAll('.tg-c'); sw.forEach(i => l[i].classList.add('swp')); });
+            r.querySelectorAll('.fit').forEach(x => x.classList.remove('fit')); r.querySelectorAll('.tg-gh').forEach(x => x.remove()); r.querySelectorAll('.swp').forEach(x => x.classList.remove('swp'));
             groups.forEach(x => x.n.classList.add('fit'));
             if (my && S.st === 'play') { pile.classList.add('lit'); if (plan) table.classList.add('open'); }
           },
@@ -1232,7 +1685,9 @@ body.typing .tg-hush { display: none; }
                 if (plan) { mark(table); return { a: 'down', el: table }; }
                 const to = groups.length && groups.map(q => ({ q, d: Math.hypot(mid(q.n).x - x, mid(q.n).y - y) })).sort((a, b) => a.d - b.d)[0].q;
                 mark(to ? to.n : null);
-                return to ? { a: 'add', m: to.m, el: to.n } : null;
+                if (!to) return null;
+                const t = whereOn(to.n, to.m, c, x); to.n.dataset.side = t.side || '';
+                return { a: t.act.a, act: t.act, ask: t.ask, el: to.n, as: t.as };
               }
             }
             mark(null);
@@ -1243,7 +1698,7 @@ body.typing .tg-hush { display: none; }
           end: t => {
             if (t.a === 'put') { if (at !== i0) { const h = order.filter(x => x !== c); h.splice(at, 0, c); order = h; arr = true; if (fresh === c) fresh = -1; } return; }
             if (!play()) return;
-            if (t.a === 'down') { ctx.feel([20, 40, 20]); act({ a: 'down' }); } else sent(c, t.a === 'add' ? { a: 'add', c, m: t.m } : { a: 'drop', c });
+            if (t.a === 'down') { ctx.feel([20, 40, 20]); act({ a: 'down' }); } else if (t.ask) { ask(c, t.act); landed = { c }; } else sent(c, t.act ? Object.assign({ c }, t.act) : { a: 'drop', c });
           }
         });
       });
@@ -1384,6 +1839,7 @@ body.typing .tg-hush { display: none; }
       news.forEach((l, k) => {
         const m = q.laid[k];
         l.forEach(([c, n], j) => {
+          if (c === back) { back = -1; return; }
           const a = p.hand.get(c), b = spot(n), last = j === l.length - 1, whole = l.length === m.c.length;
           const land = () => { ctx.sound('slap', 1); if (last) { m.el.animate([{ boxShadow: '0 0 0 0 ' + colour(m.o), transform: 'scale(1)' }, { boxShadow: '0 0 0 6px ' + colour(m.o), transform: 'scale(1.07)', offset: 0.3 }, { boxShadow: '0 0 0 16px #0000', transform: 'scale(1)' }], { duration: 480, easing: 'ease-out' }); if (!whole) ctx.sound('tap'); } };
           if (landed && landed.c === c) { landed = null; land(); return; }
@@ -1391,6 +1847,8 @@ body.typing .tg-hush { display: none; }
           end = i * 75 + 400;
         });
       });
+      /* The joker that gave up its place goes to its end of the run. */
+      if (e.e === 'swap') q.laid.forEach(m => m.c.forEach(([c, n]) => { const a = p.table.get(c), b = a && cJoker(c) && spot(n); if (b && Math.hypot(a.x - b.x, a.y - b.y) > b.w * 0.6) fly(r, c, a, b, { from: true, to: true, hide: n, at: 180, ms: 460, up: 34, big: 0.25, sound: 'swap', land: () => ctx.sound('tap') }); }));
       if (e.e === 'down' && news.size) {
         const own = e.s === me;
         soon(r, end, () => {
@@ -1464,6 +1922,211 @@ body.typing .tg-hush { display: none; }
       setTimeout(tick, 0); clockT = setInterval(tick, 200);
     }
 
+    /* ---- Jakaroo ----
+       The board turns so that my marbles start at the bottom. Everything on it is
+       placed in units from its middle; `u` is one unit in pixels. */
+    const J_A = 10.54, J_V = 13.9;
+    const J_ARM = (() => { const a = J_A, o = [[-a - 2, a - 2], [-a - 1, a - 3], [-a, a - 4], [-a + 1, a - 5], [-a + 2, a - 6]]; for (let i = 0; i < 6; i++) o.push([3 - a, (a - 7) * (1 - i * 0.4)]); for (let i = 0; i < 5; i++) o.push([2 - a - i, 6 - a - i]); o[15] = [-a - 2, 2 - a]; o.push([-a - 1, 1 - a], [-a, -a], [1 - a, -a - 1]); return o; })();
+    const jTurnXY = ([x, y], n) => { for (n = ((n % 4) + 4) % 4; n > 0; n--) [x, y] = [-y, x]; return [x, y]; };
+    const jCol0 = () => (S.col && mine() >= 0 ? S.col[mine()] : 0);
+    const jHole = q => jTurnXY(J_ARM[q % 19], Math.floor(q / 19) + 3 - jCol0());
+    const jLane = (col, i) => jTurnXY([1 - J_A + i, 1 - J_A + i], col + 2 - jCol0());
+    const jSide = (col, x, y) => jTurnXY([x, y], col + 3 - jCol0());
+    const jYard = (col, k, n) => jSide(col, -10.6 + (n === 2 ? 0 : k < 2 ? -0.85 : 0.85), 2.25 + (k % 2 ? 0.85 : -0.85));
+    /* The faces: left and right they stand over their cards, or those would lie on the track. */
+    const jFace = i => ((S.col[i] + 3 - jCol0()) % 2 === 0 ? jSide(S.col[i], -11.3, -1.9) : jSide(S.col[i], -10.7, -2.3));
+    const jSpot = (s, k, p) => (p < 0 ? jYard(S.col[s], k, S.opt.n) : p > 75 ? jLane(S.col[s], p - 76) : jHole(jSq(S.col[s], p)));
+    function jBoard() {
+      const q = [], at = p => p[0].toFixed(2) + ' ' + p[1].toFixed(2), dot = (p, r, f, x) => q.push('<circle cx="' + p[0].toFixed(2) + '" cy="' + p[1].toFixed(2) + '" r="' + r + '" fill="' + f + '"' + (x || '') + '/>');
+      const ring = Array.from({ length: 76 }, (x, i) => 'L' + at(jHole(i))).join('').replace('L', 'M') + 'Z';
+      q.push('<path d="' + ring + '" fill="#4b2c1a"/><path d="' + ring + '" fill="none" stroke="#2a170c" stroke-width="1.95" stroke-linejoin="round"/><path d="' + ring + '" fill="none" stroke="#a87246" stroke-width="1.7" stroke-linejoin="round"/>');
+      for (let c = 0; c < 4; c++) {
+        const f = S.col.includes(c) ? L_COLS[c] : '#8a7462';
+        q.push('<path d="M' + at(jLane(c, 0)) + 'L' + at(jLane(c, 3)) + '" stroke="' + f + '" stroke-width="1.55" stroke-linecap="round" stroke-opacity=".92"/>');
+        for (let i = 0; i < 4; i++) dot(jLane(c, i), 0.52, '#0006');
+      }
+      for (let i = 0; i < 76; i++) { const p = jHole(i); if (i % 19) dot(p, 0.5, '#3a2113', ' stroke="#d9a878" stroke-width=".09"'); else { dot(p, 0.86, S.col.includes(i / 19) ? L_COLS[i / 19] : '#8a7462'); dot(p, 0.5, '#0007'); } }
+      S.col.forEach(c => { const n = S.opt.n, a = jSide(c, n === 2 ? -11.75 : -12.45, 0.4), b = jSide(c, n === 2 ? -9.45 : -8.75, 4.1); q.push('<rect x="' + Math.min(a[0], b[0]).toFixed(2) + '" y="' + Math.min(a[1], b[1]).toFixed(2) + '" width="' + Math.abs(a[0] - b[0]).toFixed(2) + '" height="' + Math.abs(a[1] - b[1]).toFixed(2) + '" rx="1.1" fill="' + L_COLS[c] + '" fill-opacity=".3" stroke="' + L_COLS[c] + '" stroke-width=".14"/>'); for (let k = 0; k < n; k++) dot(jYard(c, k, n), 0.5, '#0006'); });
+      return '<svg viewBox="' + [-J_V, -J_V, 2 * J_V, 2 * J_V].join(' ') + '" aria-hidden="true">' + q.join('') + '</svg>';
+    }
+    /* The cards say what they do, as a small drawing. */
+    function jIcon(c) {
+      const r = jRank(c), red = jRed(c), T = (x, y, s, t) => '<text x="' + x + '" y="' + y + '" font-size="' + s + '" text-anchor="middle">' + t + '</text>';
+      const out = '<path d="M11 3v8M7 8l4 4 4-4" class="l"/><circle cx="11" cy="22" r="6"/><path d="M29 5 19 35" class="l"/>', fire = (x, y, k) => '<path transform="translate(' + x + ' ' + y + ') scale(' + k + ')" fill="#f26a1b" d="M0-14c2 6 9 8 9 16a9 9 0 0 1-18 0c0-4 2-6 4-9 1 3 2 4 3 4 2-3 1-7 2-11Z"/>';
+      const g = r === 1 ? out + T(36, 29, 22, '1') : r === 13 ? out + T(37, 24, 17, '13') + '<path d="m29 29 4 4m0-4-4 4m6-4 4 4m0-4-4 4m6-4 4 4m0-4-4 4" class="l" stroke="#d0182b"/>'
+        : r === 4 ? T(33, 31, 32, '4') + '<path d="M22 12 12 20l10 8ZM12 12 2 20l10 8Z"/>'
+        : r === 5 ? T(24, 24, 26, '5') + ['#e24c4c', '#2fae69', '#e0ab1f', '#4b8be6'].map((f, i) => '<circle cx="' + (9 + i * 10) + '" cy="33" r="4" fill="' + f + '"/>').join('')
+        : r === 7 ? '<circle cx="14" cy="7" r="4.5"/><path d="M24 3v8m-4-4h8" class="l"/><circle cx="34" cy="7" r="4.5"/>' + T(24, 38, 28, '7')
+        : r === 10 ? fire(10, 18, 0.95) + '<path d="M27 5 19 35" class="l"/>' + T(35, 27, 18, '10')
+        : r === 11 && !red ? '<circle cx="12" cy="27" r="5.5"/><circle cx="36" cy="13" r="5.5"/><path d="M10 16C12 7 20 4 27 6m-4-4 4 4-4 4M38 24c-2 9-10 12-17 10m4 4-4-4 4-4" class="l"/>'
+        : r === 12 && red ? fire(24, 24, 1.35) : r > 10 ? T(24, 31, 30, r) : '';
+      return g ? '<svg viewBox="0 0 48 40" aria-hidden="true">' + g + '</svg>' : '';
+    }
+    const J_SAY = c => { const r = jRank(c); return r === 1 ? 'Bring a marble out, or move 1' : r === 4 ? 'Move 4 back' : r === 5 ? 'Move any marble 5, even theirs' : r === 7 ? 'Move 7, or share it between two marbles' : r === 10 ? 'Move 10, or burn the next player\u2019s card and skip them' : r === 11 && !jRed(c) ? 'Swap places with any marble' : r === 12 && jRed(c) ? 'Burn a card: tap a player' : r === 13 ? 'Bring a marble out, or move 13 and send back everyone on the way' : 'Move ' + r; };
+    function jCard(c, tag, fn) {
+      const k = el(tag || 'span', 'tg-c tg-jc' + (jRed(c) ? ' r' : ''), null, fn), n = el('b', '', RANK[jRank(c)]), i = el('i'), svg = jIcon(c);
+      n.append(el('small', '', SUIT[cSuit(c)]));
+      if (svg) i.innerHTML = svg; else i.textContent = SUIT[cSuit(c)];
+      k.append(n, i);
+      k.setAttribute('aria-label', RANK[jRank(c)] + ' of ' + ['spades', 'hearts', 'clubs', 'diamonds'][cSuit(c)] + ': ' + J_SAY(c));
+      return k;
+    }
+    /* What every card does: tap one to read it. */
+    let jAsk = 12;
+    function jGuide() {
+      const w = el('div', 'tg-jg'), g = el('div', 'tg-jgrid'), t = el('p', 'tg-jline');
+      const paint = () => { [...g.children].forEach(b => b.setAttribute('aria-pressed', String(b._c === jAsk))); t.textContent = J_SAY(jAsk); };
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 23, 11, 24, 12].forEach(c => { const b = jCard(c, 'button', () => { jAsk = c; ctx.feel(6); ctx.sound('tap'); paint(); }); b._c = c; g.append(b); });
+      paint(); w.append(g, t);
+      return w;
+    }
+    let jShown = -1, jFrom = null, jHelp = false, jOld = [];
+    /* What just happened, in a few words. */
+    function jTell(e) {
+      const me = mine(), who = e.s === me ? 'You' : nm(e.s), m = e.m, obj = s => (s === me ? 'you' : nm(s));
+      if (e.e === 'jtoss') return who + ' had no move';
+      if (e.e !== 'jplay') return '';
+      if (m.a === 'burn') { const l = m.to === me ? jOld.find(c => !((S.h && S.h[ctx.id]) || []).includes(c)) : null; return who + ' burned ' + (m.to !== me ? nm(m.to) + '\u2019s card' : l == null ? 'your card' : 'your ' + RANK[jRank(l)] + SUIT[cSuit(l)]); }
+      if (m.sw) return who + ' swapped with ' + obj(m.sw[1][0]);
+      const hit = [...new Set(m.parts.flatMap(x => x.hit.map(h => h[0])))];
+      if (hit.length) return who + ' sent ' + hit.map(s => (s === e.s ? (s === me ? 'your own' : 'their own') : obj(s))).join(' and ') + ' back!';
+      if (m.parts.some(x => x.way[x.way.length - 1] > 75)) return who + (e.s === me ? ' are' : ' is') + ' closer to home';
+      return '';
+    }
+    function jak(r) {
+      const W = r.clientWidth, H = r.clientHeight || 400, wide = W > H * 1.15, big = Math.min(W, H) > 560;
+      const jk = el('div', 'tg-jk' + (wide ? ' wide' : '')), bd = el('div', 'tg-jb'), side = el('div', 'tg-js'), say = el('div', 'tg-jsay'), hand = el('div', 'tg-jh');
+      const cw = Math.floor(wide ? Math.min(big ? 104 : 72, (W - H - 26) / 3, (H - 108) / 2 / 1.4) : Math.min(big ? 104 : 66, (W - 25) / 6, H * 0.115));
+      const head = top('Jakaroo', [el('button', 'tg-x tg-q', '?', () => { ctx.feel(8); jHelp = true; r.dataset.key = ''; draw(); })]);
+      head.querySelector('.tg-q').setAttribute('aria-label', 'What the cards do');
+      if (jHelp) {
+        const m = el('div', 'tg-mid'), row = el('div', 'tg-row');
+        const again = () => { r.dataset.key = ''; draw(); };
+        if (deckOpen) { deckPage(r, again); r._ludo = () => {}; return; }
+        m.append(jGuide()); row.append(deckKey(again), el('button', 'tg-b go wide', 'Back to the game', () => { jHelp = false; r.dataset.key = ''; draw(); }));
+        r.append(m, row); r._ludo = () => {};
+        return;
+      }
+      const bs = Math.floor(wide ? Math.min(H, W - 3 * cw - 24) : Math.min(W, H - 36 - 38 - cw * 1.4 - 28)), u = bs / (2 * J_V), z = p => [(p[0] + J_V) * u, (p[1] + J_V) * u];
+      jk.style.setProperty('--bs', bs + 'px'); jk.style.setProperty('--u', u + 'px'); jk.style.setProperty('--cw', cw + 'px'); jk.style.setProperty('--fs', Math.max(0.52, Math.min(1.7, u * 0.082)).toFixed(2));
+      bd.innerHTML = jBoard();
+      const fire = el('div', 'tg-jp'), seats = S.seats.map((s, i) => { const v = (S.col[i] + 3 - jCol0()) % 2 === 0, n = el('div', 'tg-jf' + (v ? ' up' : '')), [x, y] = z(jFace(i)); n.style.left = x + 'px'; n.style.top = y + 'px'; bd.append(n); return n; });
+      const marks = el('div', 'tg-jms'); bd.append(fire, marks);
+      const toks = S.tk.map((tk, s) => tk.map(() => { const t = el('div', 'tg-jm'); t.append(el('i')); t.style.setProperty('--pc', L_COLS[S.col[s]]); bd.append(t); return t; }));
+      const put = (t, p, sc) => { const [x, y] = z(p); t.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + (sc || 1) + ')'; };
+      const settle = () => S.tk.forEach((tk, s) => tk.forEach((p, k) => put(toks[s][k], jSpot(s, k, p))));
+      if (wide) { side.append(head, say, hand); jk.append(bd, side); } else { r.append(head); jk.append(bd, say, hand); }
+      r.append(jk);
+
+      /* What a finger can do now: [place, what happens], and what glows. */
+      let step = null, taps = [], sent = -1, busy = 0;
+      const play = m => { sent = S.v; const n = [...hand.children].find(x => x._c === sel); jFrom = n ? { c: sel, p: spot(n) } : null; const c = sel; sel = -1; step = null; ctx.feel(14); act({ a: 'play', c, m: m.id }); if (!host) ui(); };
+      const T = () => ({ tk: S.tk, col: S.col, team: S.team, cnt: S.cnt });
+      function ui() {
+        const me = mine(), my = S.turn === me && S.st === 'play' && sent !== S.v, cards = (S.h && S.h[ctx.id]) || [], w = jWho(T(), me), e = S.ev || {};
+        if (!cards.includes(sel)) { sel = -1; step = null; }
+        const can = new Map(cards.map(c => [c, my ? jMoves(T(), me, c) : []])), none = my && ![...can.values()].some(l => l.length), ms = my && sel >= 0 ? can.get(sel) : [];
+        taps = []; const glow = new Set(), spots = [], burn = new Set();
+        const tap = (p, fn) => taps.push([p, fn]), tok = (s, k, fn) => { glow.add(s + '.' + k); tap(jSpot(s, k, S.tk[s][k]), fn); }, mark = (p, fn, t) => { spots.push([p, t]); tap(p, fn); };
+        const at = (x, i) => jSpot(x.s, x.k, x.way[i]), seven = sel >= 0 && jRank(sel) === 7, swap = ms.length && ms[0].sw;
+        const own = seven ? [...new Set(ms.map(m => m.parts[0].k))] : swap ? [...new Set(ms.map(m => m.sw[0][1]))] : [];
+        if (!step && own.length === 1) step = { k: own[0] };
+        let line = '';
+        if (seven || swap) {
+          own.forEach(k => { if (!step || step.k !== k) tok(w, k, () => { step = { k }; ctx.feel(8); ui(); }); });
+          if (step) toks[w][step.k].classList.add('sel');
+        }
+        if (seven && step && !step.n) {
+          for (let n = 1; n <= 7; n++) { const m = ms.find(x => x.parts[0].k === step.k && x.parts[0].way.length === n); if (m) mark(at(m.parts[0], n - 1), () => { if (n === 7) return play(m); step = { k: step.k, n }; ctx.feel(8); ui(); }, n); }
+          line = 'How far?';
+        } else if (seven && step) {
+          taps = []; glow.clear();
+          const l = ms.filter(m => m.a === 'two' && m.parts[0].k === step.k && m.parts[0].way.length === step.n);
+          spots.push([at(l[0].parts[0], step.n - 1), step.n]);
+          l.forEach(m => { tok(w, m.parts[1].k, () => play(m)); mark(at(m.parts[1], 6 - step.n), () => play(m), 7 - step.n); });
+          tap(jSpot(w, step.k, S.tk[w][step.k]), () => { step = { k: step.k }; ui(); });
+          line = 'The other one moves ' + (7 - step.n);
+        } else if (swap && step) { ms.filter(m => m.sw[0][1] === step.k).forEach(m => tok(m.sw[1][0], m.sw[1][1], () => play(m))); line = 'Swap with which one?'; }
+        else if (!seven && !swap) ms.forEach(m => {
+          if (m.a === 'burn') { burn.add(m.to); tap(jFace(m.to), () => play(m)); }
+          else if (m.a === 'in') { S.tk[w].forEach((p, k) => { if (p < 0) tok(w, k, () => play(m)); }); mark(jHole(jSq(S.col[w], 0)), () => play(m)); }
+          else { const x = m.parts[0]; tok(x.s, x.k, () => play(m)); mark(at(x, x.way.length - 1), () => play(m)); }
+        });
+        toks.forEach((a, s) => a.forEach((t, k) => { t.classList.toggle('can', glow.has(s + '.' + k)); if (!step || s !== w || k !== step.k) t.classList.remove('sel'); }));
+        marks.textContent = '';
+        spots.forEach(([p, t]) => { const n = el('i', '', t || ''), [x, y] = z(p); n.style.left = x + 'px'; n.style.top = y + 'px'; n.style.setProperty('--pc', L_COLS[S.col[w]]); marks.append(n); });
+        /* Everyone: the face, their cards behind it, a hand for my team mate. */
+        seats.forEach((n, i) => {
+          const on = S.turn === i ? 'beat' : '', o = i === me ? el('span', 'tg-opp') : opp(i, 5);
+          if (i === me) o.append(face(i, null, on));
+          else if (S.team && i === jMate(T(), me)) o.firstChild.append(el('i', '', '\u{1F91D}'));
+          n.textContent = ''; n.append(o); n.classList.toggle('burn', burn.has(i));
+        });
+        hurry(S.st === 'play' && seats[S.turn] ? seats[S.turn].querySelector('.tg-face') : null, my);
+        hand.textContent = '';
+        cards.forEach(c => {
+          const ok = !my || none || can.get(c).length, b = jCard(c, 'button', () => { if (!my) return; ctx.feel(8); ctx.sound('tap'); sel = sel === c ? -1 : c; step = null; ui(); });
+          b._c = c; b.classList.toggle('dim', !ok); b.classList.toggle('sel', c === sel); b.classList.toggle('wait', !my); hand.append(b);
+        });
+        const help = w !== me, told = jTell(e);
+        if (!line) line = none ? (sel < 0 ? 'Nothing fits. Pick a card to throw' : '') : my ? (sel < 0 ? (told && e.s !== me ? told : help ? 'You\u2019re home! Help ' + nm(w) : 'Pick a card') : ms.length ? J_SAY(sel) : 'No marble can do that now') : told;
+        say.textContent = '';
+        if (none && sel >= 0) say.append(el('button', 'tg-b go', '\u{1F525} Throw it', () => { const c = sel, n = [...hand.children].find(x => x._c === c); jFrom = n ? { c, p: spot(n) } : null; sent = S.v; sel = -1; ctx.feel(14); act({ a: 'toss', c }); if (!host) ui(); }));
+        else say.append(el('span', '', line));
+        head.querySelector('b').textContent = my ? 'Your turn' : S.turn === me ? 'Jakaroo' : nm(S.turn) + '\u2019s turn';
+      }
+      bd.addEventListener('pointerdown', e => {
+        const b = bd.getBoundingClientRect(), x = (e.clientX - b.left) / u - J_V, y = (e.clientY - b.top) / u - J_V;
+        let best = null, d = Math.max(1.7, 26 / u);
+        taps.forEach(([p, fn]) => { const q = Math.hypot(p[0] - x, p[1] - y); if (q < d) { d = q; best = fn; } });
+        if (best) best(); else if (step && sel >= 0) { step = null; ui(); }
+      });
+      const drop = (c, up) => { const k = c == null ? el('span', 'tg-c none') : jCard(c); k.style.setProperty('--rot', tilt(c) * 2.4 + 'deg'); if (!up) { while (fire.children.length > 1) fire.firstChild.remove(); } fire.append(k); return k; };
+      /* The move, seen: the card flies in, then the marbles go. */
+      function show(e) {
+        const run = ++busy, ok = () => run === busy && r.isConnected && r._ludo, me = mine(), calm = still(), k = drop(e.c), q = spot(fire);
+        const from = jFrom && jFrom.c === e.c && e.s === me ? jFrom.p : spot(seats[e.s]);
+        jFrom = null;
+        if (!calm) k.animate([{ transform: 'translate(' + (from.x - q.x) + 'px,' + (from.y - q.y) + 'px) scale(' + (e.s === me ? cw / (4.6 * u) : 0.4) + ') rotateY(' + (e.s === me ? 0 : 180) + 'deg)' }, { transform: 'rotate(' + tilt(e.c) * 2.4 + 'deg) scale(1.12)', offset: 0.85 }, { transform: 'rotate(' + tilt(e.c) * 2.4 + 'deg)' }], { duration: J_FLY - 40, easing: 'cubic-bezier(.3,.6,.4,1)' });
+        const when = (ms, fn) => setTimeout(() => { if (ok()) fn(); }, ms);
+        when(calm ? 0 : J_FLY - 70, () => ctx.sound('slap'));
+        if (e.e === 'jtoss') return;
+        const m = e.m;
+        let t = J_FLY;
+        const back = ([s, j]) => { const h = toks[s][j]; h.classList.add('fly'); put(h, jSpot(s, j, -1)); setTimeout(() => h.classList.remove('fly'), 560); if (s === me) ctx.feel([30, 40, 50]); };
+        const boom = p => { const [x, y] = z(p), n = el('i', 'tg-jx'); n.style.left = x + 'px'; n.style.top = y + 'px'; bd.append(n); setTimeout(() => n.remove(), 460); if (!calm) bd.animate([{ translate: '0 0' }, { translate: '3px -2px' }, { translate: '-3px 2px' }, { translate: '0 0' }], 190); };
+        (m.parts || []).forEach(x => {
+          const n = toks[x.s][x.k];
+          x.way.forEach((p, i) => when(t + i * J_HOP, () => {
+            n.style.zIndex = 8; put(n, jSpot(x.s, x.k, p), i === x.way.length - 1 ? 1 : 1.18);
+            ctx.sound('marble', i);
+            const h = x.hit.filter(y => y[2] === i);
+            if (h.length) when(70, () => { boom(jSpot(x.s, x.k, p)); ctx.sound(h.some(y => y[0] === me) ? 'wrong' : 'buzz'); h.forEach(back); });
+          }));
+          t += x.way.length * J_HOP + (x.hit.length ? 520 : 160);
+          when(t - 60, () => { n.style.zIndex = ''; if (x.way[x.way.length - 1] > 75) { ctx.sound('right'); boom(jSpot(x.s, x.k, x.way[x.way.length - 1])); } });
+        });
+        if (m.sw) when(t, () => { ctx.sound('swap'); m.sw.forEach(([s, j, , to]) => { const n = toks[s][j]; n.classList.add('fly'); n.style.zIndex = 8; put(n, jSpot(s, j, to)); setTimeout(() => { n.classList.remove('fly'); n.style.zIndex = ''; }, 600); }); if (m.sw[1][0] === me) ctx.feel([20, 50, 20]); });
+        if (m.a === 'burn') when(t, () => { ctx.sound('burn'); const n = el('div', 'tg-jburn'); n.append(el('span', 'tg-c back'), el('i', '', '\u{1F525}')); seats[m.to].append(n); if (m.to === me) ctx.feel([20, 30, 20, 30, 60]); setTimeout(() => n.remove(), 1050); });
+        when(jMs(m) - 40, settle);
+      }
+      r._ludo = () => {
+        const e = S.ev || {}, now = jShown !== S.v;
+        jShown = S.v;
+        if (now) {
+          sent = -1;
+          if (e.e === 'jplay' || e.e === 'jtoss') show(e);
+          else { busy++; settle(); if (!fire.children.length && S.top != null) drop(S.top); }
+        }
+        ui();
+        if (now && e.e === 'jdeal' && !still()) [...hand.children].forEach((n, i) => n.animate([{ transform: 'translateY(' + -bs / 2 + 'px) scale(.5) rotate(40deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, delay: 260 + i * 110, easing: 'cubic-bezier(.2,.8,.4,1)', fill: 'backwards' }));
+        jOld = ((S.h && S.h[ctx.id]) || []).slice();
+      };
+      settle();
+      if (S.top != null && S.ev && S.ev.c !== S.top) drop(S.top);
+      r._ludo();
+    }
+
     /* ---- how to play, playing itself (owner, 28 December) ----
        One small round from the deal to the last card, in seven steps. `at(k)`
        says where every card is after step k; a step flies what changed. A tap
@@ -1472,7 +2135,7 @@ body.typing .tg-hush { display: none; }
     const D = (r, s) => s * 13 + r - 1, DJ = 52;
     const D_HAND = [D(9, 0), D(5, 3), D(13, 2), D(9, 1), DJ, D(8, 3), D(4, 3), D(2, 2), D(7, 3)], D_TAKE = D(9, 2), D_DROP = D(13, 2), D_ADD = D(8, 3), D_LAST = D(2, 2), D_TOP = D(12, 1);
     const D_TRIO = [D(9, 0), D(9, 1), D(9, 2)], D_RUN = [D(4, 3), D(5, 3), DJ, D(7, 3)];
-    const D_SAY = ['Everyone gets 12 cards', 'Take a card: from the pack or the open one', 'Then drop one you don\u2019t need', 'Trio: same number. Run: 4 in a row, one suit. \u2605 is any card', 'Got what the round asks? Lay it down', 'From your next turn, add cards to any group', 'First with no cards wins the round'];
+    const D_SAY = ['Everyone gets 12 cards', 'Take a card: from the pack or the open one', 'Then drop one you don\u2019t need', 'Trio: same number. Run: 4 in a row, one suit. \u2605 is any card', 'Got what the round asks? Lay it down', 'From your next turn, add cards to any group. In a run, the real card can take a \u2605\u2019s place', 'First with no cards wins the round'];
     const D_MS = [2300, 2700, 2700, 3900, 3000, 3000, 3200];
     function demo() {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return how('carioca');
@@ -1672,5 +2335,5 @@ body.typing .tg-hush { display: none; }
     return { open, msg, leave, heardRx, stop: () => stop(), draw, setup, active: () => !!S, busy: () => !!S && S.ph !== 'over' && (host || mine() >= 0), _state: () => S, _secret: () => secret, _push: push };
   }
 
-  root.GirGirTables = { create, GAMES, rules: { C_DRAW, C_PLAY, L_PATH, L_SAFE, lSquare, lWhere, lMoves, lHits, lSeats, lBest, C_ROUNDS, cSolve, cFits, cAdd, cRank, cSuit, cJoker, cPts, cName, cWaste, WLIST } };
+  root.GirGirTables = { create, GAMES, rules: { C_DRAW, C_PLAY, L_PATH, L_SAFE, lSquare, lWhere, lMoves, lHits, lSeats, lBest, C_ROUNDS, cSolve, cFits, cSides, cSwaps, cSwap, cIs, cAdd, cRank, cSuit, cJoker, cPts, cName, cWaste, WLIST, J_DEAL, jSq, jRel, jWay, jStep, jApply, jMoves, jBest, jHome, jMate, jWho, jOn, jRank, jRed } };
 })(typeof window === 'undefined' ? globalThis : window);

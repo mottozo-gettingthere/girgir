@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 122;
+const APP_VERSION = 123;
 const CODE_OF = 12;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -10161,7 +10161,7 @@ function tableLoad() {
   return tableLib;
 }
 /* The row that picks the game, on top of every setup page. */
-const TABLE_PICK = [['trivia', '\u{1F9E0}', 'Trivia', '#ff5fa2'], ['word', '\u{1F92B}', 'My word', '#b68cff'], ['ludo', '\u{1F3B2}', 'Ludo', '#ff6b6b'], ['carioca', '\u{1F0CF}', 'Carioca', '#4fd08a']];
+const TABLE_PICK = [['trivia', '\u{1F9E0}', 'Trivia', '#ff5fa2'], ['word', '\u{1F92B}', 'My word', '#b68cff'], ['ludo', '\u{1F3B2}', 'Ludo', '#ff6b6b'], ['jak', '\u{1F52E}', 'Jakaroo', '#ffb35a'], ['carioca', '\u{1F0CF}', 'Carioca', '#4fd08a']];
 function tablePick(box) {
   let at = prefGet('girgir-game', 'trivia');
   if (!TABLE_PICK.some(x => x[0] === at)) at = 'trivia';
@@ -10224,6 +10224,10 @@ function gameSound(kind, n) {
   else if (kind === 'deal1') { swish(0, 0.09, 0.2, 2400 * vary, 5200 * vary); paper(0.3, 2600 * vary, 0.035, 0.26, 0.07); }
   else if (kind === 'fan') for (let i = 0; i < Math.min(12, n || 6); i++) paper(i * 0.045, (2400 + i * 160) * vary, 0.03, 0.15);
   else if (kind === 'riffle') { for (let i = 0; i < 20; i++) paper(0.36 * Math.pow(i / 20, 0.8), 2500 + (i % 2) * 900 + i * 40, 0.022, 0.06 + i * 0.005); paper(0.4, 1500, 0.07, 0.26, 0.18); }
+  /* Jakaroo: glass on wood, a card on fire, two marbles changing places. */
+  else if (kind === 'marble') { tone('sine', (1900 + (n || 0) * 45) * vary, 0, 0.05, 0.13); tone('sine', 3300 * vary, 0, 0.025, 0.06); tone('sine', 260, 0, 0.035, 0.12); }
+  else if (kind === 'burn') { swish(0, 0.7, 0.3, 300, 2600); for (let i = 0; i < 12; i++) paper(0.08 + i * 0.06 + Math.random() * 0.04, 1200 + Math.random() * 3800, 0.02, 0.16); }
+  else if (kind === 'swap') { tone('sine', 420, 0, 0.3, 0.16, 980); tone('sine', 980, 0.12, 0.3, 0.13, 420); tone('sine', 2100, 0.44, 0.06, 0.12); }
   else if (kind === 'turn') { tone('triangle', 587, 0.16, 0.12, 0.13); tone('triangle', 880, 0.28, 0.22, 0.13); }
   else if (kind === 'buzz') { tone('triangle', 196, 0, 0.28, 0.32); tone('triangle', 147, 0.05, 0.26, 0.28); }
   else if (kind === 'win') { tone('triangle', 784, 0, 0.12, 0.2); tone('triangle', 1047, 0.12, 0.2, 0.2); }
@@ -18118,6 +18122,14 @@ setTimeout(agreeAsk, 0);
    check asks for it). Kinds: new, rework, fix, patch. `tour` only for big ones, 2 to 4
    slides: [drawing, title, one or two short sentences]. */
 var NEWS = [
+  { n: 123, c: 70, d: '2026-12-29', name: 'Jakaroo', items: [
+    ['new', 'Jakaroo: cards and marbles, two against two. Computers fill the empty seats'],
+    ['new', 'Tap a player before the start to switch teams'],
+    ['new', 'Deck designs for Jakaroo and Carioca. They move when someone talks'],
+    ['new', 'Carioca: put a joker on the left or right side of a run'],
+    ['new', 'Carioca: your real card can take a joker\u{2019}s place in a run'],
+    ['fix', 'Carioca: a joker on the table shows the card it stands for']
+  ] },
   { n: 122, c: 69, d: '2026-12-29', name: 'Photos that arrive', items: [
     ['fix', 'Photos, videos and sound get through: if the call drops, they wait and carry on'],
     ['fix', 'Typing on iPhone: the box stays above the keyboard'],

@@ -5,6 +5,13 @@ What went out and when.
 Notes moved word for word from `CLAUDE.md` on 27 December 2026. Each was true on
 its own date: where two disagree, the newer date wins, and the code beats both.
 
+## 1.23 / 0.70 (29 December)
+
+- Jakaroo with teams and computer players, deck skins, Carioca's jokers by side and the real joker
+  rule (`games.md`). Everyone at a table needs this version: an older phone does not know Jakaroo and
+  puts every joker on the right.
+- First reports to ask for: a whole Jakaroo game on real phones; dragging a joker to the left end.
+
 ## 1.22 / 0.69 (29 December)
 
 - Photos, sound and files that arrive (`friends-and-texts.md`); typing on an iPhone, SOS that asks,
