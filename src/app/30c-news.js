@@ -10,6 +10,14 @@
    check asks for it). Kinds: new, rework, fix, patch. `tour` only for big ones, 2 to 4
    slides: [drawing, title, one or two short sentences]. */
 var NEWS = [
+  { n: 123, c: 70, d: '2026-12-29', name: 'Jakaroo', items: [
+    ['new', 'Jakaroo: cards and marbles, two against two. Computers fill the empty seats'],
+    ['new', 'Tap a player before the start to switch teams'],
+    ['new', 'Deck designs for Jakaroo and Carioca. They move when someone talks'],
+    ['new', 'Carioca: put a joker on the left or right side of a run'],
+    ['new', 'Carioca: your real card can take a joker\u{2019}s place in a run'],
+    ['fix', 'Carioca: a joker on the table shows the card it stands for']
+  ] },
   { n: 122, c: 69, d: '2026-12-29', name: 'Photos that arrive', items: [
     ['fix', 'Photos, videos and sound get through: if the call drops, they wait and carry on'],
     ['fix', 'Typing on iPhone: the box stays above the keyboard'],

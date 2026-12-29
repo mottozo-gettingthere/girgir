@@ -58,6 +58,17 @@ its own date: where two disagree, the newer date wins, and the code beats both.
     most per group when laying down; the ace low or high, never round the
     corner; add to groups from your next turn; ace 15, joker 25, J Q K 10. No
     stealing out of turn. `rules` is exported for tests.
+  - **Jokers on the table (owner, 29 December: "I wanted to add joker to a left side
+    ... it auto added it to the right side and I missed the win"; released in 1.23 / 0.70).** A card
+    with two ends to choose from goes to the side it is dropped on (`cSides`, `whereOn`,
+    `w: 'lo' | 'hi'` in `add`; an older phone sends none and gets the right, as before): a tap
+    shows a dashed place at each end with its number, a drag says "4♣" above the finger. A joker on
+    the table shows what it stands for (`cIs`). **Swap, the real
+    Carioca rule** (pagat.com, denexa.com; owner, 29 December: "apply real carioca"): only in a run,
+    the real card takes the joker's place and the joker stays in that run at an end with room
+    (`cSwaps`, `cSwap`, `a: 'swap'` with `i` and `w`). Both ends free: the group shows a joker's place at
+    each and the player taps one (`joke`; a tap beside the group or on the hand takes the card back).
+    None in a trio. From the turn after laying down; the last card may go this way. Computers do it too.
   - **Carioca says how a round is won (owner, 28 December: "both laid down,
     nobody won").** Laying down is not winning: the table carries `.tg-goal`
     ("Empty your hand to win the round" and what to do now), the title counts
@@ -119,3 +130,42 @@ its own date: where two disagree, the newer date wins, and the code beats both.
 Ludo and Carioca (`vendor/tablegames.js`, `24-games.js`): empty seats can be played by the computer,
 with a name and a face you choose (`girgir-bots`). The host's phone plays for them. They throw
 emoji and short lines at what happens (`tg-em`, `tg-bub`). Tested alone and with two phones.
+
+## Jakaroo (owner, 29 December: "add jakaroo version of ludo, I have this", with a picture of the cards; released in 1.23 / 0.70)
+
+In `vendor/tablegames.js` (game id `jak`): rules `jMoves` / `jApply` / `jBest` (pure, exported in
+`rules`), host side `jDeal` / `jTurn` / `jAct`, picture `jak(r)`, card guide `jGuide`. 2-4 players,
+computers in any seat; four play as two teams (the 1st with the 3rd, opposite) or each alone.
+
+- **The lobby opens as 2 against 2 (owner, 29 December: "yes, with option to switch players sides").**
+  Three computers sit down at once, in a call too; whoever joins takes a computer's seat (one against
+  the host first), and a leaver's seat goes to a computer. `sides()` draws the two teams: the host taps
+  a player, then one on the other side, and they change places. ✎ on a computer changes or removes
+  it, for 2 or 3 players. With teams off, the plain row of seats.
+- **Places** count from a colour's own start hole: -1 waiting, 0 start, 1-75 round, 76-79 home (the
+  door is after 74). `jSq(colour, place)` is the hole on the board (19 a player, 76 in all).
+- **Cards**: A out or 1 · K out or 13, sending back all on the way · 4 back · 5 any marble · 7 may be
+  shared between two · 10 or burn the next player's card and skip them · black J swap · red J 11 ·
+  black Q 12 · red Q burn a card of a player you choose (**a guess from the picture's crossed card**).
+- **Mine, not from the picture**: a card is thrown only when none can be played, and just one (the rule
+  book throws the whole hand); a marble on its own start hole is a wall; no passing your own marble or
+  more than one other; first team or player with all home wins and the game stops.
+- Dealing: 5 5 5 5 6 for two, 4 4 4 5 for three, 4 4 5 for four, then a new deck and the next leader.
+- **The board stays put** while playing (`r._ludo`, as Ludo): `ui()` redraws only faces, hand and
+  marks; `show(e)` plays the move. The host waits `jMs(move)` before the next turn, so every phone
+  sees it whole. My colour is always at the bottom (`jCol0`).
+- Tested: 1200 computer games in all sizes ended with no illegal board; whole games by tapping on two
+  phones (two, three with a computer, teams with two); 320 x 568 to 820 x 1180 fit. Not on a phone yet.
+
+## Deck skins (owner, 29 December: "deck's skins, using our aesthetics from pulse and the holographic equaliser"; released in 1.23 / 0.70)
+
+`DECKS`, `D_ART`, `D_LOOK`, `deckDress` in `vendor/tablegames.js`, for Jakaroo and Carioca: Classic,
+Equalizer, Hologram, Ridge, Heartbeat, Waves. A skin is a back and a face (dark or foil).
+
+- `deckDress(node, id)` only sets `--d-*` variables on the games box; the card CSS reads them with the
+  classic look as fallback. A new skin = one entry in each of `DECKS`, `D_ART`, `D_LOOK`. A value that
+  uses `var(--cw)` cannot go in there: it is worked out on the box, where a card's width is not known.
+- A back is a strip of six SVG frames made in code. It stands still; Carioca's pack runs it while
+  somebody talks (`.pp.talking`), not with the battery saver or reduced motion.
+- Kept per phone (`girgir-deck`): each player sees their own deck, nothing is sent.
+- The Deck key is on the setup page, in the lobby (so guests have it) and on Jakaroo's ? page.
