@@ -90,8 +90,13 @@ public class PushPlugin extends Plugin {
 
     /** From WakeService: true if the page took it (GirGir on screen). */
     static boolean deliver(Map<String, String> d) {
+        return onScreen && tell(d);
+    }
+
+    /** To the page whether it is in front or not. */
+    static boolean tell(Map<String, String> d) {
         PushPlugin p = live;
-        if (p == null || !onScreen) return false;
+        if (p == null) return false;
         JSObject m = new JSObject();
         for (Map.Entry<String, String> e : d.entrySet()) m.put(e.getKey(), e.getValue());
         p.notifyListeners("message", m, true);

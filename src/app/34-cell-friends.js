@@ -148,6 +148,7 @@ async function friendInviteAsk(key, from) {
 /* Invite a friend from the start screen: a private link of two, opened now
    (waiting for them), and its invite sent. */
 async function friendInvite() {
+  if (!await asideEnd()) return;
   if (channelUp || pc || house) { toast('End this call first', 2500); return; }
   const open = friendsLoad().find(x => !x.sent && x.qr && !houseOthers(x).length);
   if (open) { friendInviteCard(open.key); return; }

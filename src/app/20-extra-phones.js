@@ -390,7 +390,7 @@ function afterGroupChange() {
 //#cell
   if (house) { updateHouseUi(); return; }
 //#both
-  if (!pc && !extras.length && channelUp && !ui.views.live.hidden) {
+  if (!pc && !extras.length && channelUp && liveUp()) {
 //#wifi
     ui.dropText.textContent = 'Everyone has left. Going on standby \u2014 point two phones at each other, or tap End.';
     ui.dropBar.hidden = false;
@@ -399,7 +399,7 @@ function afterGroupChange() {
 //#wifi
     clearTimeout(standbyTimer);
     standbyTimer = setTimeout(() => {
-      if (!pc && !extras.length && !ui.views.live.hidden) standby().catch(() => {});
+      if (!pc && !extras.length && liveUp()) standby().catch(() => {});
     }, 2500);
 //#cell
     referToWifi('Everyone has left. ' + DROP_HELP);

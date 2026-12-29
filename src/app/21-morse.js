@@ -30,13 +30,9 @@ window.addEventListener('popstate', () => {
   if (!guardArmed) return;
   guardArmed = false;
   if (!channelUp) return;
-  if (!ui.views.help.hidden) { show(helpReturn); armGuard(); return; }
-  if (adding) { cancelAdd(); armGuard(); return; }
-  if (window.confirm('Leave the channel? The link ends, and getting back means pairing again.')) {
-    hangUp();
-  } else {
-    armGuard();
-  }
+  armGuard();
+  /* The same steps as the app's; a web page cannot keep a call once it is left. */
+  if (!goBack()) asideEnd();
 });
 
 window.addEventListener('beforeunload', ev => {

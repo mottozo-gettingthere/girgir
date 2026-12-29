@@ -347,3 +347,6 @@ so iPhone checks are done on the Mac (simulator or the iPad).
   both ways, gone after End. **Not seen on a real device yet**: Bluetooth, the lock screen, a real phone call.
 - Ringing with GirGir closed on iPhone still needs the paid Apple account.
 - `backgroundColor` in `capacitor.config.json` ends the white flash at start.
+
+## Late and double updates (29 December)
+A download kept from an earlier check was installed although a newer build was out, so a second update followed. `installUpdate` always looks first now; checks every 5 minutes instead of 30, 1.5 s after opening; "Getting build N…" shows while it downloads.

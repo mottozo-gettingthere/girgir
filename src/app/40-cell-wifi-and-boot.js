@@ -106,7 +106,7 @@ const PAIR_WAIT_TEXT = () => 'Lost ' + (peerName || 'them') + ' for now. The cal
   'Switch to offline mode.';
 
 function referToWifi(text, now) {
-  if (ui.views.live.hidden && ui.views.code.hidden) return;
+  if (!liveUp() && ui.views.code.hidden) return;
   if (pairLive() && pair.linked && now !== true) {
     setPill('pairing', 'RELINKING');
     if (!pair.referTimer) {

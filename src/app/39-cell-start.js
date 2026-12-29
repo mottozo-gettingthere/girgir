@@ -431,7 +431,7 @@ function moreOpen() {
     ['\u{1F4F2}', 'New phone', 'Move or back up', () => moveOpen()]
   ].concat(inst ? [['\u{1F4F4}', 'Offline', 'Install the no internet mode', () => inst.click()]] : []));
 }
-if ($('btnAddPeople')) $('btnAddPeople').onclick = () => { if (channelUp || house) { toast('End this call first', 2500); return; } addOpen(); };
+if ($('btnAddPeople')) $('btnAddPeople').onclick = async () => { if (!await asideEnd()) return; if (channelUp || house) { toast('End this call first', 2500); return; } addOpen(); };
 if ($('btnMorePlus')) $('btnMorePlus').onclick = moreOpen;
 //#both
 if ($('homeBar')) {

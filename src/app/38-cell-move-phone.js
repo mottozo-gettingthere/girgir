@@ -17,7 +17,7 @@
    Nothing about a call, and nothing of this phone's own (ring address,
    updates, the log) travels. */
 var MOVE_RE = /(?<![A-Za-z0-9_-])M1[A-Za-z0-9_-]{22}(?![A-Za-z0-9_-])/;
-var MOVE_SKIP = /^girgir(-(push-token|push-hand|log|update-[a-z-]+|installed|v|app|links-[a-z-]+|bubble-asked|native-voice|beta|last)|5g-(installed|wifi-ok|ringask|last|autoup|carry|webpush))$/;
+var MOVE_SKIP = /^girgir(-(push-token|push-hand|log|update-[a-z-]+|installed|v|app|links-[a-z-]+|bubble-asked|native-voice|beta|last|18)|5g-(installed|wifi-ok|ringask|last|autoup|carry|webpush))$/;
 var MOVE_PART = 9000;
 var BACKUP_IT = 310000;
 var moveS = null;

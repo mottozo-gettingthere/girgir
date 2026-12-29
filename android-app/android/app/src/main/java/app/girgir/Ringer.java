@@ -127,7 +127,8 @@ public class Ringer {
         long sent = 0;
         try { sent = Long.parseLong(at); } catch (Exception e) { sent = System.currentTimeMillis(); at = String.valueOf(sent); }
         long left = RING_MS - Math.max(0, System.currentTimeMillis() - sent);
-        if (left < 2000) { missed(c, name, tag, id); return; }
+        /* Messages can overtake each other: the caller has already hung up. */
+        if (left < 2000 || isGone(c, id)) { missed(c, name, tag, id); return; }
         prefs(c).edit().putString("ring_tag", tag).putString("ring_id", id).putString("ring_at", at)
             .putString("ring_name", name).apply();
         if (!post(c, false)) return;
@@ -202,8 +203,17 @@ public class Ringer {
         RingActivity.closeAll();
     }
 
+    /** The caller took this ring back. */
+    static boolean isGone(Context c, String id) {
+        return id != null && !id.isEmpty() && (" " + prefs(c).getString("ring_gone", "") + " ").contains(" " + id + " ");
+    }
+
     /** The caller gave up (or 30 s passed on their side). */
     static void cancelled(Context c, String id) {
+        if (id != null && !id.isEmpty() && !isGone(c, id)) {
+            String old = prefs(c).getString("ring_gone", "");
+            prefs(c).edit().putString("ring_gone", (id + " " + old).substring(0, Math.min(400, id.length() + 1 + old.length()))).commit();
+        }
         if (!isRinging(c, id)) return;
         String name = prefs(c).getString("ring_name", "A friend");
         String tag = prefs(c).getString("ring_tag", "");

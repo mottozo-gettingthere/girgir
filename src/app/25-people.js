@@ -23,7 +23,8 @@ function myProfile() {
     ph: phoneBusy && prefGet('girgir-show-call', '0') === '1' ? 1 : 0,
     mu: mode === 'open' && openMuted ? 1 : 0,
     nf: nameFontOf({ me: true }),
-    av: avMine()
+    av: avMine(),
+    it: thMine()
   };
 }
 /* ----- Names in their own font, always fitting (owner, 28 December) -----
@@ -193,7 +194,8 @@ function takeProfile(m, id) {
     ph: m.ph === 1 ? 1 : 0,
     mu: m.mu === 1 ? 1 : 0,
     nf: nameFontInfo(m.nf).id,
-    av: avClean(m.av)
+    av: avClean(m.av),
+    it: thOk(m.it)
   };
   avKeep(id, profiles[id].av);
   const who = (circlePeople() || []).find(p => p.id === id), kept = nameFontsKept();
@@ -223,6 +225,8 @@ function circleBadges(d, p) {
     avBind(d, p);
   }
   if (!prof) return;
+  const it = thSeen(prof.it, avOf(p).k === 'face');
+  if (it) { thPut(d.querySelector('.pp-face'), it, d.style.getPropertyValue('--c')); d.setAttribute('aria-label', d.getAttribute('aria-label') + ', ' + THINGS[it][1].toLowerCase()); }
   const mk = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; return s; };
   if (prof.mood) d.append(mk('pp-mood', prof.mood));
   /* The voice and the instrument they picked, under the circle's left
@@ -316,6 +320,7 @@ function openProfile(on) {
     const at = Number(prefGet(STATUS_AT_KEY, '0')) || 0, left = STATUS_MS - (Date.now() - at);
     $('statusLeft').textContent = statusLive() ? 'Clears by itself in ' + (left > 3600000 ? Math.ceil(left / 3600000) + ' h' : Math.max(1, Math.ceil(left / 60000)) + ' min') + '.' : 'Clears by itself after 3 hours.';
   }
+  thKeyPaint();
   if ($('togFriendable')) {
     $('togFriendable').hidden = typeof friendTag !== 'function';
     $('togFriendable').setAttribute('aria-pressed', String(prefGet(FRIENDABLE_KEY, '1') === '1'));
@@ -383,11 +388,14 @@ function personShow(id) {
   const avp = (circlePeople() || []).find(p => p.id === id) || { id, name: d.dataset.name };
   avInto(face, avOf(avp), avp.name || '', nameFontOf(avp));
   face.style.setProperty('--c', d.style.getPropertyValue('--c') || '#4fb6a3');
+  const it = thSeen(prof.it, avOf(avp).k === 'face');
+  thPut(face, it, face.style.getPropertyValue('--c'));
   if (prof.mood) face.append(mk('i', 'pc-mood', prof.mood));
   const talking = d.classList.contains('talking'), away = d.classList.contains('away');
   top.append(face, mk('span', 'pc-state ' + (talking ? 'talk' : away ? 'away' : ''), talking ? '\u{1F399}\uFE0F Talking now' : away ? '\u{1F4A4} Away' : '\u25CF Linked'));
   body.append(top);
-  if (prof.status || !prof.bio) body.append(mk('p', 'pc-status' + (prof.status ? '' : ' empty'), prof.status ? '\u201C' + prof.status + '\u201D' : 'No status yet.'));
+  if (it) body.append(mk('p', 'pc-status', THINGS[it][1]));
+  if (prof.status || !(prof.bio || it)) body.append(mk('p', 'pc-status' + (prof.status ? '' : ' empty'), prof.status ? '\u201C' + prof.status + '\u201D' : 'No status yet.'));
   if (prof.bio) body.append(mk('p', 'pc-bio', prof.bio));
   const rows = [];
   if (prof.voice && prof.voice !== 'off') rows.push([voiceInfo(prof.voice).face, 'Voice: ' + voiceInfo(prof.voice).name]);

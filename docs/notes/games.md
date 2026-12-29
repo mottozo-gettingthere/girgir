@@ -169,3 +169,23 @@ Equalizer, Hologram, Ridge, Heartbeat, Waves. A skin is a back and a face (dark 
   somebody talks (`.pp.talking`), not with the battery saver or reduced motion.
 - Kept per phone (`girgir-deck`): each player sees their own deck, nothing is sent.
 - The Deck key is on the setup page, in the lobby (so guests have it) and on Jakaroo's ? page.
+
+## Carioca and tables, the first real games (29 December)
+- **More groups after laying down** is a house rule (Pagat: not allowed), so a switch, off by default: `opt.x`. `opt.j` (on by default) is swapping a joker in a run for the real card. Both sit on the setup page (`cx`, `cj` in `girgir-tables`), are the table's for everyone and bind the computers (`extras()`, `swaps()`). `down {g: [[cards]]}` carries the groups the player chose; `cMake(cards)` checks one (trio 3+, run 4+, one joker at most, joker first = low end). Once down, more trios and runs may follow in the same turn or later; ADDING to a group still waits for the next turn. Computers do it too (`cMine`: the ready group a card belongs to, no joker; its ends stay out when a ready trio needs them).
+- **Choosing:** a chosen group waits on the table with a dashed edge (`pre`) until the round has all it asks (`cLeft`), then all go down at once; a tap takes one back. "Lay down" fills in the rest by itself.
+- **Gathering:** hold a card 260 ms, slide over others (`team`, `gather`); back over the last but one lets it go; a card in the other row needs 140 ms (the finger only passes there on its way up). Let go in the hand: they stay together, picked (`bag`). Tapping cards that can still be a group picks several.
+- **Dragging:** a finger down now holds the picture (`press`): any redraw between the touch and the first movement used to cancel the drag. The whole bar row is the drop place; a pull of 30 px takes a card.
+- **One table:** `near` keeps the other tables in the call. Opening a game someone already has open sits down there (`sit`); two opened at once become one; a computer's seat is free to whoever joins, also in the middle of a game. The Join key shows on every games page.
+- A closed table is dropped from `near` also by whoever sat at it; before, Join could lead back to the dead table for 13 s.
+- **A set by itself (Rummikub, owner):** a card held about half a second brings its whole ready group to the finger (`come`, `auto`); staying on another card then starts a group of one's own. Sliding before that gathers by hand as before.
+- **Seats round the Carioca table (owner, 29 December):** me at the bottom, two = across, three = both sides, four = sides and across, in the order of play (`sideOf`). On a very small screen (under 330 high and 400 wide) they share one row, left to right.
+
+## A thing beside you: a status, and at the table (owner, 29 December)
+Twelve moving drawings in `src/app/25c-things.js` (`THINGS`, `thDraw`, `thPick`; look in `29-things.css`): coffee, Turkish tea, music, GirGir phone, doom scroll, yo-yo, spinner; and `TH_GROWN`: shisha, cocktail, beer, cigar, vape. The table gets them as `ctx.thing`.
+- **One choice everywhere:** Your circle -> Status, or a tap on your own seat or face in a game. It shows by your circle in the call, on your card, on the phone screen and at the table. Kept in `girgir-thing` {v, at}; gone after 3 hours like the written status (`thSync`, every 30 s).
+- Travels in the profile (`it`) and on the seat (`it`: with `join`, or `{t:'tg', k:'it'}` to the host). A computer's is on its edit page, kept in `girgir-bots`.
+- **Face avatars only** (`TH_HEAD`): music, shisha, cigar, vape sit on a mouth or head. With another avatar they are not offered and not drawn (`thSeen(v, face)`), and come back with a face.
+- **Smoke breaks:** 8 s of puffing, 12 s of rest (`th-on`, `th-off`, `th-rest`; a 20 s round).
+- **18+ window:** the five show only after "How old are you?". Kept: `girgir-18` = `{ok:1}` or `{no: time}`, never the age, never sent, and it does not move to a new phone. Under 18: asked again after a day at the earliest, and that phone does not see the others' five either. It is a question, not a proof of age.
+- Drawings go on where they were after a redraw (`--t`). Battery saver and reduced motion: a still picture.
+- `.tg-jb svg` styles every svg on Jakaroo's board: anything drawn there needs its own size rule.

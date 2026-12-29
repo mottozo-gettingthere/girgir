@@ -5,6 +5,15 @@ The call bar, the middle button, the channel band, circles, Pulse, layout.
 Notes moved word for word from `CLAUDE.md` on 27 December 2026. Each was true on
 its own date: where two disagree, the newer date wins, and the code beats both.
 
+
+## Back, one step at a time (owner, 29 December)
+`src/app/21b-back.js`, `goBack` in `01-start.js`, `native.js` `backButton`.
+- Any screen of a call -> Pulse -> the call screen -> question (Main page, the call stays on / Hang up). Main page during a call: Messages or Groups -> Calls -> question (Keep talking / Close GirGir). No call: Back twice within 2.5 s closes.
+- **Why:** the old question had a 7 s clock whose answer was "end the call and close", and a second Back gave that answer too. `backAsk` has no clock; Back, a tap outside and Stay change nothing.
+- **The main page over a call** (`callAside`, `body.aside`): the call goes on, `#callStrip` takes the place of the No internet / Internet switch (that switch would drop the call). Code that means "there is a call" asks `liveUp()`, not whether `viewLive` shows. Whatever would end the call from there asks first (`asideEnd`): another friend, Join, One call, Add, any link to another page.
+- Keep talking: straight out when the floating button is on, or was refused before; else its card once (`askBubble`). Never ends the call.
+- A ringing call: Back does nothing. A shown invite: Back asks before cancelling it. A browser tab in a call follows the same steps (`popstate`, `21-morse.js`).
+
 ## Call bar and Morse chart
 
 **Call bar and Morse chart (Wi-Fi 0.66, 5G 0.12).**

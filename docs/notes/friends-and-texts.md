@@ -267,3 +267,6 @@ its top edge ("PULSE · CHAT", `#stageTitle`).
     or group sheet opens after a hold, a tap on the name opens the group card,
     a double tap their card, the pop survives a redraw, 50 reactions in a
     moment show 20. `wifi2.mjs` (No internet page): the name's strip and burst.
+
+## The ring that went on after hanging up (29 December)
+Causes, all fixed: the ring and the stop went out side by side and could overtake each other (`ringStopSend` waits for the ring, retries, `keepalive`); a phone ringing in GirGir with the screen off never heard the stop (`PushPlugin.tell`); a ring that came after its stop rang for 30 s (`Ringer.isGone`, page `ringGone`); the pop-up went on when GirGir itself was done (`CallsPlugin.end` / `incoming`). Tested in the Android app in the emulator with imitated wake-ups.

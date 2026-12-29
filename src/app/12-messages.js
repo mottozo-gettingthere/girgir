@@ -590,7 +590,7 @@ function peerGone() {
   if (primaryLeftGroup()) return;
   stopHeartbeat();
   lastHeard = 0;
-  if (ui.views.live.hidden && ui.views.code.hidden) return;
+  if (!liveUp() && ui.views.code.hidden) return;
 //#wifi
   ui.dropText.textContent = (peerName || 'They') +
     ' left the channel. Going on standby \u2014 point the two phones at each other.';
@@ -631,7 +631,7 @@ async function attemptRecovery(force) {
     ui.dropBar.hidden = false;
     clearTimeout(standbyTimer);
     standbyTimer = setTimeout(() => {
-      if (!ui.views.live.hidden) standby().catch(() => {});
+      if (liveUp()) standby().catch(() => {});
     }, 4000);
 //#cell
     referToWifi(DROP_TEXT());

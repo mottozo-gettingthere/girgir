@@ -93,7 +93,8 @@ function tableLoad() {
           if (o.ph) game.phase = o.ph;
         },
         pref: (k, d) => { try { return JSON.parse(prefGet(k, '')) || d; } catch (e) { return d; } },
-        set: (k, v) => prefSet(k, JSON.stringify(v))
+        set: (k, v) => prefSet(k, JSON.stringify(v)),
+        thing: { ok: thOk, seen: thSeen, mine: thMine, draw: thDraw, pick: thPick, name: v => THINGS[v][0] }
       });
       ok(tables);
     };
@@ -115,6 +116,9 @@ function tablePick(box) {
     row.append(b);
   });
   box.append(row);
+  /* A game of another kind is on in this call: one tap to sit down. */
+  const j = tables && tables.others && tables.others(at);
+  if (j) box.append(j);
   return at;
 }
 function gamePrefs() {

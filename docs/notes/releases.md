@@ -5,6 +5,15 @@ What went out and when.
 Notes moved word for word from `CLAUDE.md` on 27 December 2026. Each was true on
 its own date: where two disagree, the newer date wins, and the code beats both.
 
+## 1.24 / 0.71 (29 December)
+
+- A thing beside you as a 3-hour status, with the 18+ window; Carioca's gathering, dragging, switches
+  and seats round the table; one table per call (`games.md`). The ring that stops
+  (`friends-and-texts.md`). One update at a time (`apps-and-updates.md`).
+- Back, one step at a time, and the main page with the call still on (`call-screen.md`).
+- First reports to ask for: hanging up while the other Android phone rings (both need this version);
+  joining a table with computers; gathering a set with a thumb.
+
 ## 1.23 / 0.70 (29 December)
 
 - Jakaroo with teams and computer players, deck skins, Carioca's jokers by side and the real joker

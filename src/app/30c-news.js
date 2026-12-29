@@ -10,6 +10,18 @@
    check asks for it). Kinds: new, rework, fix, patch. `tour` only for big ones, 2 to 4
    slides: [drawing, title, one or two short sentences]. */
 var NEWS = [
+  { n: 124, c: 71, d: '2026-12-29', name: 'Right now', items: [
+    ['rework', 'Back goes one step at a time and never ends a call without asking'],
+    ['new', 'Go to the main page and keep talking: a green strip takes you back to the call'],
+    ['new', 'Show what you are doing: coffee, Turkish tea, music, a yo-yo. In Your circle, Status'],
+    ['new', 'It shows in calls and at the game table, and clears by itself after 3 hours'],
+    ['new', 'Carioca: hold a card and its set comes to your finger. Drag cards from the pack too'],
+    ['new', 'Carioca: switches for more groups after laying down, and for swapping jokers'],
+    ['rework', 'Carioca: players sit around the table'],
+    ['fix', 'Join a friend\u{2019}s game in the same call, also in place of a computer'],
+    ['fix', 'Hanging up stops the ringing on the other phone'],
+    ['fix', 'Updates show up sooner, and no longer twice in a row']
+  ] },
   { n: 123, c: 70, d: '2026-12-29', name: 'Jakaroo', items: [
     ['new', 'Jakaroo: cards and marbles, two against two. Computers fill the empty seats'],
     ['new', 'Tap a player before the start to switch teams'],

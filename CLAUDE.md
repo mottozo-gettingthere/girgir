@@ -122,7 +122,7 @@ Rules between them:
 
 ## Start here
 
-- **Version in this checkout: 1.23 / 0.70** (No internet / Internet). One
+- **Version in this checkout: 1.24 / 0.71** (No internet / Internet). One
   version for everyone: no betas; the website and every phone get the same.
 - **One source for both pages: `src/`.** Never edit `app.js`, `styles.css`,
   `index.html` or their `cell/` twins: change `src/`, then `npm run build`,

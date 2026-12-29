@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 70;
+const APP_VERSION = 71;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -184,7 +184,10 @@ function save() {
 
 /* ---------------- small helpers ---------------- */
 
+/* The main page over a call that goes on (21b-back.js). */
+var callAside = false;
 function show(name) {
+  if (name === 'live') asideOff();
   Object.entries(ui.views).forEach(([k, v]) => { v.hidden = (k !== name); });
   /* Which screen is up, for the header (it is tighter in a call). */
   document.body.dataset.view = name;
@@ -198,10 +201,6 @@ function show(name) {
   if (ui.help) ui.help.hidden = false;
 }
 
-/* One step back: the top-left arrow, and Android's back button (through
-   android-app/native.js). Says whether there was anywhere to go back to;
-   on the start screen or in a call there is not, and the app then just
-   goes to the background (a call keeps going). */
 /* A card that asks once and goes by itself (0.99 / 0.46): a bar shows the
    time left; when it runs out, or the card is closed (×, a tap outside,
    Back), the default happens. Only one at a time. */
@@ -256,26 +255,12 @@ function timedCard(title, text, buttons, ms, def, slim) {
     t = setTimeout(() => me.done(def), ms);
   });
 }
-/* Android's Back with nothing left to close, during a call or a group
-   link (owner, 0.99 / 0.46): ask before going to the background. Keep
-   linked: native.js then asks about the floating button (or goes straight
-   on when it is already on). End, or nothing chosen, or skipped: the call
-   ends and Girgir closes, so nothing runs in the background unasked. */
 window.girgirTimed = (title, text, buttons, ms, def) => timedCard(title, text, buttons, ms, def);
 window.girgirEndCall = () => { try { hangUp(); } catch (e) { /* already ended */ } };
-window.girgirLeaveAsk = (keepLinked, quit) => {
-  const inCall = anyLinkOpen() || (typeof house !== 'undefined' && !!house);
-  if (!inCall) return false;
-  timedCard('Keep linked in the background?', 'Yes: the call carries on while you use other apps. If you do nothing, the call ends and Girgir closes.',
-    [{ label: 'Yes, keep linked', value: 'bg', primary: true }, { label: 'End the call and close', value: 'end' }], 7000, 'end')
-    .then(v => {
-      if (v === 'bg') keepLinked();
-      else { hangUp(); setTimeout(quit, 300); }
-    });
-  return true;
-};
-
+/* One step back: the top-left arrow, and Android's back button (through native.js). Says
+   whether there was anywhere to go. The steps in a call: 21b-back.js. */
 function goBack() {
+  if (backAskClose()) return true;
   /* Leaving without agreeing is leaving. */
   if (agreeUp()) return false;
   if ($('agree') && !$('agree').hidden) { $('agree').remove(); return true; }
@@ -302,6 +287,8 @@ function goBack() {
   if ($('callsSheet') && !$('callsSheet').hidden) { callsClose(); return true; }
   for (const id of ['friendQrSheet', 'personPlSheet', 'addSheet', 'moreSheet']) if ($(id) && !$(id).hidden) { $(id).hidden = true; return true; }
   if (phone && phone.st === 'end') { phoneClose(); return true; }
+  /* Someone is calling: Accept or Decline, Back is neither. */
+  if (phone && phone.st === 'in') return true;
   if ($('newsSheet') && !$('newsSheet').hidden) { $('newsSheet').hidden = true; return true; }
   if (ui.sheet && !ui.sheet.hidden) { ui.sheet.hidden = true; return true; }
   if ($('soundSheet') && !$('soundSheet').hidden) { $('soundSheet').hidden = true; return true; }
@@ -321,6 +308,11 @@ function goBack() {
   /* On the main page, Back goes to Calls first. */
   if (v === 'setup' && homeTab !== 'calls') { homeSet('calls'); return true; }
   if (v === 'drill') { closeDrill(); return true; }
+  if (v === 'code' && !adding) {
+    backAsk('Cancel this invite?', [['', 'invite', 'Keep waiting', 'The invite stays open'], ['go', 'close', 'Cancel it', 'It stops working', 1]], 'Stay here')
+      .then(x => { if (x && !ui.views.code.hidden) ui.cancel1.click(); });
+    return true;
+  }
   if (v === 'code') { ui.cancel1.click(); return true; }
   if (v === 'scan') { ui.cancel2.click(); return true; }
   if (v === 'landing' && ui.btnLandHome) { ui.btnLandHome.click(); return true; }
@@ -329,7 +321,10 @@ function goBack() {
   /* From any other screen of the call, Pulse first. */
   if (v === 'live' && channelUp && !pulseOn()) { setCleanMode('pulse', 'back'); return true; }
   /* From the tools, back to the phone screen. */
-  if (v === 'live' && phone && phone.min) return phoneMin(false);
+  if (v === 'live' && phone && phone.min && phoneMin(false)) return true;
+  if (v === 'live') { if (callOn()) backFromCall(); else show('setup'); return true; }
+  /* Nothing is running: twice closes, so one press too many does not. */
+  if (!callOn() && Date.now() - backTwice > 2500) { backTwice = Date.now(); toast('Press Back again to close', 2300); return true; }
   return false;
 }
 window.girgirBack = goBack;
@@ -3085,7 +3080,8 @@ function arcOpen(touch) {
   const nav = $('cdNav'), r = nav.getBoundingClientRect(), bar = $('cdBar').getBoundingClientRect();
   if (!r.width) return null;
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2, reel = barReel(), cur = pulseOn() ? 'pulse' : cleanMode;
-  const list = BAR_CENTRE.map(id => CMODES.find(m => m.id === id)), n = list.length;
+  /* Where you are already is not offered (owner, 29 December). */
+  const list = BAR_CENTRE.filter(id => id !== cur).map(id => CMODES.find(m => m.id === id)), n = list.length;
   const wrap = document.createElement('div');
   wrap.className = 'mode-arc bar-pick ' + (reel ? 'reel' : 'cards');
   wrap.setAttribute('role', 'listbox');
@@ -3095,7 +3091,7 @@ function arcOpen(touch) {
   const step = Math.min(reel ? 0 : 74, (Math.min(innerWidth, 480) - 84) / (n - 1)), half = step * (n - 1) / 2 + 40;
   const hx = Math.max(half + 2, Math.min(innerWidth - half - 2, cx)), hy = Math.max(92, cy - 132);
   if (!reel) wrap.style.setProperty('--cw', Math.min(72, step + 2) + 'px');
-  let off = Math.max(0, BAR_CENTRE.indexOf(cur)), hot = -1;
+  let off = reel ? (n - 1) / 2 : 0, hot = -1;
   const place = i => {
     if (!reel) {
       const d = i - (n - 1) / 2;
@@ -3196,7 +3192,7 @@ function arcOpen(touch) {
   nav.setAttribute('aria-expanded', 'true');
   if (reel) setHot(Math.round(off));
   wrap.tabIndex = -1;
-  (touch ? wrap : els[Math.max(0, BAR_CENTRE.indexOf(cur))]).focus({ preventScroll: true });
+  (touch ? wrap : els[0]).focus({ preventScroll: true });
   buzz(10);
   return wrap;
 }
@@ -5036,7 +5032,7 @@ function peerGone() {
   if (primaryLeftGroup()) return;
   stopHeartbeat();
   lastHeard = 0;
-  if (ui.views.live.hidden && ui.views.code.hidden) return;
+  if (!liveUp() && ui.views.code.hidden) return;
   setPill('lost', 'DROPPED');
   referToWifi((peerName || 'They') + ' left or lost signal. ' + DROP_HELP);
 }
@@ -7111,7 +7107,7 @@ function goLive() {
   /* Linked: from here the microphone is held for the whole channel when
      staying linked in the background, otherwise only while talking. */
   micPolicy();
-  if (!ui.views.live.hidden) return;
+  if (liveUp()) return;
   stopScanner();
   show('live');
   firstLinkTip();
@@ -7175,6 +7171,8 @@ async function requestWakeLock() {
 /* byThem: they ended it (their goodbye came through the meeting point), so
    there is no goodbye to send back. */
 function hangUp(byThem) {
+  /* Whatever ends the call also stops their phone ringing. */
+  if (ringOut) ringOutEnd('ended');
   hostRun++;
   if (house) { lastCallKeep(); houseStop(byThem !== true); }
   /* With a pairing the meeting point socket sleeps while the call is up, so
@@ -8081,7 +8079,7 @@ function afterGroupChange() {
   /* Everyone else gone: do what a two-phone link does when the other side
      leaves, rather than sit on a live screen talking to no one. */
   if (house) { updateHouseUi(); return; }
-  if (!pc && !extras.length && channelUp && !ui.views.live.hidden) {
+  if (!pc && !extras.length && channelUp && liveUp()) {
     setPill('lost', 'ALONE');
     referToWifi('Everyone has left. ' + DROP_HELP);
   }
@@ -8319,13 +8317,9 @@ window.addEventListener('popstate', () => {
   if (!guardArmed) return;
   guardArmed = false;
   if (!channelUp) return;
-  if (!ui.views.help.hidden) { show(helpReturn); armGuard(); return; }
-  if (adding) { cancelAdd(); armGuard(); return; }
-  if (window.confirm('Leave the channel? The link ends, and getting back means pairing again.')) {
-    hangUp();
-  } else {
-    armGuard();
-  }
+  armGuard();
+  /* The same steps as the app's; a web page cannot keep a call once it is left. */
+  if (!goBack()) asideEnd();
 });
 
 window.addEventListener('beforeunload', ev => {
@@ -9516,6 +9510,170 @@ function openCallKeyer(on, switching) {
   }
 }
 
+/* ----- Back, one step at a time (owner, 29 December) -----
+   Any screen of a call -> Pulse -> the call screen -> a question: the main page with the
+   call still on, or hang up. On the main page during a call: leave GirGir and keep
+   talking, or hang up and close. With no call: Back twice closes. Back on a question only
+   puts it away, so no number of presses ever ends a call. goBack is in 01-start.js.
+   `callAside`: the main page is up while the call goes on behind it. */
+var askedBack = null, backTwice = 0, asideT = 0;
+function callOn() {
+  return !!(channelUp || house || pc || ringOut);
+}
+/* For code that used "the call screen is up" to mean "there is a call". */
+function liveUp() { return !ui.views.live.hidden || callAside; }
+function callPeer() {
+  const g = bandGroup();
+  if (ringOut && ringByKey(ringOut.key)) return ringName(ringByKey(ringOut.key));
+  return g ? (g.kind === 'friend' ? g.peer || g.name || 'your friend' : g.name || 'your group') : peerName || '';
+}
+function callSay() {
+  const who = callPeer();
+  if (ringOut) return 'Calling ' + who;
+  return anyLinkOpen() ? 'On a call' + (who ? ' with ' + who : '') : 'Waiting for ' + (who || 'someone to join');
+}
+const BK_PHONE = 'M6 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3C10 21 3 14 3 7c0-2 1-4 3-4z';
+const BK_HANG = 'M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.6v-2.6a12 12 0 0 0-6.4 0v2.6l-3.6 1.6z';
+const bkOn = (x, y) => '<g transform="translate(' + x + ' ' + y + ')"><circle r="15" fill="#3ddcc4" stroke="#121a20" stroke-width="4"/><path transform="translate(-9 -9) scale(.75)" d="' + BK_PHONE + '" fill="#0a1113"/></g>';
+const BK_ART = {
+  home: '<path d="M22 42 50 17l28 25v32a5 5 0 0 1-5 5H27a5 5 0 0 1-5-5z" fill="#dfe8ec"/><path d="M14 46 50 13l36 33" fill="none" stroke="#6aa8ff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 79V58a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v21z" fill="#6aa8ff"/>' + bkOn(80, 72),
+  float: '<rect x="20" y="8" width="50" height="80" rx="10" fill="#0a0e11" stroke="#dfe8ec" stroke-width="5"/><g fill="#6aa8ff"><rect x="30" y="22" width="12" height="12" rx="3"/><rect x="48" y="22" width="12" height="12" rx="3" fill="#ffc94d"/><rect x="30" y="40" width="12" height="12" rx="3" fill="#ff7ab3"/><rect x="48" y="40" width="12" height="12" rx="3" fill="#b68cff"/></g><circle class="bk-wave" cx="72" cy="66" r="19" fill="none" stroke="#3ddcc4" stroke-width="3"/>' + bkOn(72, 66),
+  hang: '<circle cx="50" cy="48" r="36" fill="#d8392f"/><path transform="translate(23 20) scale(2.25)" d="' + BK_HANG + '" fill="#fff"/>',
+  close: '<rect x="25" y="8" width="50" height="80" rx="10" fill="#0a0e11" stroke="#dfe8ec" stroke-width="5"/><circle cx="50" cy="48" r="19" fill="#d8392f"/><path transform="translate(36.500 34) scale(1.12)" d="' + BK_HANG + '" fill="#fff"/>',
+  talk: '<circle cx="50" cy="48" r="36" fill="#3ddcc4"/><path transform="translate(26 24) scale(2)" d="' + BK_PHONE + '" fill="#0a1113"/>',
+  invite: '<rect x="14" y="24" width="72" height="50" rx="8" fill="#dfe8ec"/><path d="m18 30 32 24 32-24" fill="none" stroke="#6aa8ff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'
+};
+function backAskClose(v) {
+  const a = askedBack;
+  if (!a) return false;
+  askedBack = null;
+  a.el.remove();
+  a.done(v || '');
+  return true;
+}
+/* Two big pictures to pick from, and a way to stay. No clock runs, and everything but
+   the two pictures changes nothing. tiles: [value, drawing, title, line, red] */
+function backAsk(title, tiles, stay) {
+  backAskClose();
+  return new Promise(done => {
+    const w = musEl('div', 'sheet back-ask'), card = musEl('div', 'sheet-card'), row = musEl('div', 'bk-row'), no = musEl('button', 'bk-stay', stay);
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-label', title);
+    tiles.forEach(([v, art, t, s, red]) => {
+      const b = musEl('button', 'bk-tile' + (red ? ' red' : ''));
+      b.innerHTML = '<svg viewBox="0 0 100 96" aria-hidden="true">' + BK_ART[art] + '</svg>';
+      b.append(musEl('b', '', t), musEl('small', '', s));
+      b.onclick = () => { buzz(12); backAskClose(v); };
+      row.append(b);
+    });
+    no.onclick = () => backAskClose();
+    w.onclick = e => { if (e.target === w) backAskClose(); };
+    card.append(musEl('h2', '', title), row, no);
+    w.append(card);
+    document.body.append(w);
+    askedBack = { el: w, done };
+    no.focus({ preventScroll: true });
+  });
+}
+function backHang() {
+  glog('call', 'hung up from the question');
+  if (ringOut) ringOutEnd('cancelled');
+  hangUp();
+  if (phone && phone.st === 'out') phoneClose();
+}
+/* From the call screen. */
+function backFromCall() {
+  backAsk(callSay(), [
+    ['home', 'home', 'Main page', 'The call stays on'],
+    ['hang', 'hang', 'Hang up', 'End the call', 1]
+  ], 'Stay here').then(v => {
+    if (!v || !callOn()) return;
+    if (v === 'home') asideSet(); else backHang();
+  });
+}
+/* Android, from the main page (native.js): false when there is no call. */
+window.girgirLeaveAsk = (keepLinked, quit) => {
+  if (!callOn()) return false;
+  backAsk(callSay(), [
+    ['bg', 'float', 'Keep talking', 'Leave GirGir, the call stays on'],
+    ['end', 'close', 'Close GirGir', 'Hang up and close', 1]
+  ], 'Stay here').then(v => {
+    if (v === 'bg') keepLinked();
+    else if (v === 'end') { backHang(); setTimeout(quit, 300); }
+  });
+  return true;
+};
+/* Something on the main page that would end the call: ask first. */
+function asideEnd() {
+  if (!callAside || !callOn()) return Promise.resolve(true);
+  return backAsk(callSay(), [
+    ['', 'talk', 'Stay in the call', 'Nothing changes'],
+    ['go', 'hang', 'Hang up', 'Then go on', 1]
+  ], 'Cancel').then(v => { if (v === 'go') backHang(); return v === 'go'; });
+}
+function asideSet() {
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  show('setup');
+  callAside = true;
+  document.body.classList.add('aside');
+  let s = $('callStrip');
+  if (!s) {
+    s = musEl('div', 'cs');
+    s.id = 'callStrip';
+    s.innerHTML = '<button type="button" class="cs-go"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + BK_PHONE + '"/></svg></i><span><b></b><small></small></span></button><button type="button" class="cs-end" aria-label="Hang up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + BK_HANG + '"/></svg></button>';
+    s.firstChild.onclick = () => { buzz(10); asideBack(); };
+    s.lastChild.onclick = () => { buzz(8); backAsk('Hang up?', [['', 'talk', 'Keep talking', 'The call stays on'], ['go', 'hang', 'Hang up', 'End the call', 1]], 'Cancel').then(v => { if (v === 'go' && callOn()) backHang(); }); };
+    document.querySelector('#viewSetup .stack').prepend(s);
+  }
+  phonePaint();
+  updateHouseUi();
+  peopleRender();
+  clearInterval(asideT);
+  asideT = setInterval(asidePaint, 1000);
+  asidePaint();
+}
+/* The call again, on the screen it was left from. */
+function asideBack() {
+  show('live');
+  if (phone) phoneMin(false);
+  phonePaint();
+}
+function asideOff() {
+  if (!callAside) return;
+  callAside = false;
+  clearInterval(asideT);
+  document.body.classList.remove('aside');
+}
+function asidePaint() {
+  const s = $('callStrip');
+  if (!s || !callAside) return;
+  if (!callOn()) return asideOff();
+  const on = anyLinkOpen(), who = callPeer() || 'Your call';
+  let say = on ? 'On the call' : 'Waiting';
+  if (ringOut) say = 'Calling\u2026';
+  else if (phone && phone.st === 'talk') say = on && phone.since ? phoneClock(Date.now() - phone.since) : phone.was ? 'Reconnecting\u2026' : 'Waiting';
+  if (on && live) say += ' \u00b7 they hear you';
+  const set = (q, t) => { const e = s.querySelector(q); if (e.textContent !== t) e.textContent = t; };
+  set('b', who);
+  set('small', say + ' \u00b7 tap to go back');
+  s.classList.toggle('on', on);
+  s.firstChild.setAttribute('aria-label', 'Back to the call: ' + who);
+}
+document.addEventListener('girgir:channel', e => {
+  if (e.detail && e.detail.up) return;
+  asideOff();
+  /* The call it asked about is over. */
+  setTimeout(() => { if (askedBack && !callOn()) backAskClose(); }, 0);
+});
+/* Another page (No internet / Internet) would drop the call. */
+document.addEventListener('click', e => {
+  const a = callAside && e.target.closest && e.target.closest('a[href]');
+  if (!a || a.target === '_blank' || /^(#|mailto:|sms:|tel:)/.test(a.getAttribute('href'))) return;
+  e.preventDefault();
+  const to = a.href;
+  asideEnd().then(ok => { if (ok) setTimeout(() => { location.href = to; }, 250); });
+}, true);
 /* ---------------- storage ---------------- */
 
 async function renderStorage() {
@@ -9539,10 +9697,11 @@ async function clearData() {
 
 /* ---------------- input wiring ---------------- */
 
-ui.btnCreate.onclick = () => createChannel().catch(oops('The invite could not be made'));
+ui.btnCreate.onclick = async () => (await asideEnd()) && createChannel().catch(oops('The invite could not be made'));
 /* Join: in the app, an invite already copied from a chat is picked up
    straight away (reading the clipboard asks nothing there). */
 ui.btnJoin.onclick = async () => {
+  if (!await asideEnd()) return;
   /* An iPhone asks "Paste?" first; saying no opens the Join screen. */
   if (window.GIRGIR_NATIVE || (looksLikeIOS() && isStandalone())) {
     try {
@@ -11200,7 +11359,8 @@ function tableLoad() {
           if (o.ph) game.phase = o.ph;
         },
         pref: (k, d) => { try { return JSON.parse(prefGet(k, '')) || d; } catch (e) { return d; } },
-        set: (k, v) => prefSet(k, JSON.stringify(v))
+        set: (k, v) => prefSet(k, JSON.stringify(v)),
+        thing: { ok: thOk, seen: thSeen, mine: thMine, draw: thDraw, pick: thPick, name: v => THINGS[v][0] }
       });
       ok(tables);
     };
@@ -11222,6 +11382,9 @@ function tablePick(box) {
     row.append(b);
   });
   box.append(row);
+  /* A game of another kind is on in this call: one tap to sit down. */
+  const j = tables && tables.others && tables.others(at);
+  if (j) box.append(j);
   return at;
 }
 function gamePrefs() {
@@ -13229,7 +13392,8 @@ function myProfile() {
     ph: phoneBusy && prefGet('girgir-show-call', '0') === '1' ? 1 : 0,
     mu: mode === 'open' && openMuted ? 1 : 0,
     nf: nameFontOf({ me: true }),
-    av: avMine()
+    av: avMine(),
+    it: thMine()
   };
 }
 /* ----- Names in their own font, always fitting (owner, 28 December) -----
@@ -13399,7 +13563,8 @@ function takeProfile(m, id) {
     ph: m.ph === 1 ? 1 : 0,
     mu: m.mu === 1 ? 1 : 0,
     nf: nameFontInfo(m.nf).id,
-    av: avClean(m.av)
+    av: avClean(m.av),
+    it: thOk(m.it)
   };
   avKeep(id, profiles[id].av);
   const who = (circlePeople() || []).find(p => p.id === id), kept = nameFontsKept();
@@ -13429,6 +13594,8 @@ function circleBadges(d, p) {
     avBind(d, p);
   }
   if (!prof) return;
+  const it = thSeen(prof.it, avOf(p).k === 'face');
+  if (it) { thPut(d.querySelector('.pp-face'), it, d.style.getPropertyValue('--c')); d.setAttribute('aria-label', d.getAttribute('aria-label') + ', ' + THINGS[it][1].toLowerCase()); }
   const mk = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; return s; };
   if (prof.mood) d.append(mk('pp-mood', prof.mood));
   /* The voice and the instrument they picked, under the circle's left
@@ -13520,6 +13687,7 @@ function openProfile(on) {
     const at = Number(prefGet(STATUS_AT_KEY, '0')) || 0, left = STATUS_MS - (Date.now() - at);
     $('statusLeft').textContent = statusLive() ? 'Clears by itself in ' + (left > 3600000 ? Math.ceil(left / 3600000) + ' h' : Math.max(1, Math.ceil(left / 60000)) + ' min') + '.' : 'Clears by itself after 3 hours.';
   }
+  thKeyPaint();
   if ($('togFriendable')) {
     $('togFriendable').hidden = typeof friendTag !== 'function';
     $('togFriendable').setAttribute('aria-pressed', String(prefGet(FRIENDABLE_KEY, '1') === '1'));
@@ -13587,11 +13755,14 @@ function personShow(id) {
   const avp = (circlePeople() || []).find(p => p.id === id) || { id, name: d.dataset.name };
   avInto(face, avOf(avp), avp.name || '', nameFontOf(avp));
   face.style.setProperty('--c', d.style.getPropertyValue('--c') || '#4fb6a3');
+  const it = thSeen(prof.it, avOf(avp).k === 'face');
+  thPut(face, it, face.style.getPropertyValue('--c'));
   if (prof.mood) face.append(mk('i', 'pc-mood', prof.mood));
   const talking = d.classList.contains('talking'), away = d.classList.contains('away');
   top.append(face, mk('span', 'pc-state ' + (talking ? 'talk' : away ? 'away' : ''), talking ? '\u{1F399}\uFE0F Talking now' : away ? '\u{1F4A4} Away' : '\u25CF Linked'));
   body.append(top);
-  if (prof.status || !prof.bio) body.append(mk('p', 'pc-status' + (prof.status ? '' : ' empty'), prof.status ? '\u201C' + prof.status + '\u201D' : 'No status yet.'));
+  if (it) body.append(mk('p', 'pc-status', THINGS[it][1]));
+  if (prof.status || !(prof.bio || it)) body.append(mk('p', 'pc-status' + (prof.status ? '' : ' empty'), prof.status ? '\u201C' + prof.status + '\u201D' : 'No status yet.'));
   if (prof.bio) body.append(mk('p', 'pc-bio', prof.bio));
   const rows = [];
   if (prof.voice && prof.voice !== 'off') rows.push([voiceInfo(prof.voice).face, 'Voice: ' + voiceInfo(prof.voice).name]);
@@ -13805,6 +13976,7 @@ function avSet(o) {
   namePaint();
   renderGroup();
   sendProfile();
+  thSync();
 }
 function avPicker() {
   const box = $('avPanel'), me = avMine(), name = myName || 'You', nf = nameFontOf({ me: true });
@@ -13892,6 +14064,132 @@ setInterval(() => {
   s.parentNode.classList.toggle('talking', on);
   s.parentNode.style.setProperty('--lv', on ? (0.1 + Math.random() * 0.4).toFixed(2) : '0');
 }, 130);
+/* ----- A thing beside you (owner, 29 December) -----
+   Coffee, music, a yo-yo... a status you see: beside your avatar in the call and at the
+   game tables, gone after 3 hours like the written one. It travels in the profile (it)
+   and on the seat of a game. One drawing each, where a face is a circle of 33 round 0,0
+   and `c` is its colour, for the hands. Smokers puff for 8 seconds, then rest for 12
+   (th-on, th-off, th-rest). */
+const thSmoke = (x,y,r=6)=>[0,1,2].map(i=>`<circle class="o s" style="--x:${[7,-3,11][i]}px;--d:${-.95*i}s" cx="${x}" cy="${y}" r="${r}" fill="#dfe8ec"/>`).join('');
+const thHand = (x,y,c)=>`<circle cx="${x}" cy="${y}" r="7.5" fill="${c}" stroke="#0a0e11" stroke-width="2"/>`;
+const thSteam = (x, y, i) => `<path class="o" d="M${x} ${y}q-5-5 0-10t0-10" fill="none" stroke="#dfe8ec" stroke-width="3" stroke-linecap="round" style="animation:th-steam 2.6s infinite ease-out;--d:${i ? -1.3 : 0}s"/>`;
+var thIds = 0;
+const thPhone = (id,inner)=>`<clipPath id="${id}"><rect x="42" y="-15" width="29" height="50" rx="4"/></clipPath><rect x="38.500" y="-19" width="36" height="58" rx="7.500" fill="#e9eff1"/><rect x="42" y="-15" width="29" height="50" rx="4" fill="#0a0e11"/><g clip-path="url(#${id})">${inner}</g>`;
+const thPost = (y,c,e)=>`<g transform="translate(44.500 ${y})"><rect width="24" height="19" rx="3" fill="#22313a"/><circle cx="5" cy="5" r="2.500" fill="${c}"/><rect x="9.500" y="3.500" width="11" height="2.600" rx="1.300" fill="#7d9097"/><rect x="2.500" y="10" width="19" height="6.500" rx="2" fill="${c}"/></g>`;
+const THINGS = {
+  cigar: ['Cigar', 'Having a cigar', c => `<g style="transform-origin:11px 16px;animation:th-rest 20s infinite ease-in-out"><path d="M11 16 L54 7" stroke="#0a0e11" stroke-width="14" stroke-linecap="round"/><path d="M11 16 L54 7" stroke="#8a5128" stroke-width="10.500" stroke-linecap="round"/><path d="M14 13 L52 5" stroke="#b0713c" stroke-width="2.500" stroke-linecap="round"/><path d="M25 13.100 L31 11.800" stroke="#ffc94d" stroke-width="10.500"/><path d="M26.500 12.800 L29.500 12.100" stroke="#d6453d" stroke-width="5"/><path d="M53 7.200 L58 6.200" stroke="#ff7a2e" stroke-width="10.500"/><path style="animation:th-glow 1.500s infinite" d="M53 7.200 L58 6.200" stroke="#ffd34d" stroke-width="7"/><path d="M58 6.200 L63 5.100" stroke="#b9c3c6" stroke-width="10" stroke-linecap="round"/><g style="animation:th-off 20s infinite">${thHand(36,19,c)}</g></g><g style="animation:th-on 20s infinite">${thSmoke(65,-4)}</g>`],
+  shisha: ['Shisha', 'On a shisha', c => `<g style="animation:th-on 20s infinite"><path d="M60 14 C44 48 26 44 14 17" fill="none" stroke="#0a0e11" stroke-width="8"/><path d="M60 14 C44 48 26 44 14 17" fill="none" stroke="#d6453d" stroke-width="5"/><path d="M60 14 C44 48 26 44 14 17" fill="none" stroke="#ffc94d" stroke-width="5" stroke-dasharray="3 6"/></g><g style="animation:th-off 20s infinite"><path d="M60 14 C48 10 38 20 44 29 C49 37 38 42 34 33" fill="none" stroke="#0a0e11" stroke-width="8"/><path d="M60 14 C48 10 38 20 44 29 C49 37 38 42 34 33" fill="none" stroke="#d6453d" stroke-width="5"/><path d="M60 14 C48 10 38 20 44 29 C49 37 38 42 34 33" fill="none" stroke="#ffc94d" stroke-width="5" stroke-dasharray="3 6"/></g><rect x="60" y="-26" width="6" height="42" rx="2" fill="#ffc94d"/><circle cx="63" cy="-8" r="5.500" fill="#e9a92f"/><circle cx="63" cy="4" r="4.500" fill="#e9a92f"/><path d="M53 -34 h20 l-5 10 h-10z" fill="#b5532f"/><rect x="50" y="-37" width="26" height="4" rx="2" fill="#dfe8ec"/><rect x="54" y="-42" width="8" height="6" rx="1.500" fill="#ff6a2b"/><rect x="64" y="-42" width="8" height="6" rx="1.500" fill="#ff6a2b"/><g style="animation:th-glow 1.800s infinite"><rect x="55.500" y="-41" width="5" height="3" fill="#ffd34d"/><rect x="65.500" y="-41" width="5" height="3" fill="#ffd34d"/></g><path d="M57 14 h12 c0 7 12 9 12 20 c0 7 -5 9 -9 9 h-18 c-4 0 -9 -2 -9 -9 c0 -11 12 -13 12 -20z" fill="#2f7fd6" stroke="#0a0e11" stroke-width="2"/><path d="M46.500 31 h33 c1.500 8 -4 10 -8 10 h-17 c-4 0 -9.500 -2 -8 -10z" fill="#7fd0ff"/>${[[55,0],[63,.5],[70,1]].map(b=>`<circle cx="${b[0]}" cy="39" r="2.200" fill="#fff" style="--h:-9px;animation:th-bub 1.300s infinite;--d:${-b[1]}s"/>`).join('')}<g style="animation:th-on 20s infinite">${thSmoke(8,10,7)}</g>`],
+  cocktail: ['Cocktail', 'Having a cocktail', c => `<g class="o" style="transform-origin:40% 90%;animation:th-tip 4s infinite ease-in-out"><path d="M66 -30 L56 14" stroke="#ff5fa2" stroke-width="4" stroke-linecap="round"/><path d="M38 -13 L78 -13 L58 13z" fill="#cfeaf2" opacity=".35"/><path d="M42 -8 L74 -8 L58 13z" fill="#ff8a3d"/><path d="M48.500 1 L67.500 1 L58 13z" fill="#ff4f6d"/><path d="M38 -13 L78 -13 L58 13z M58 13 V35 M47 36 H69" fill="none" stroke="#eaf6fa" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="76" cy="-14" r="9" fill="#ffd34d" stroke="#f0a92a" stroke-width="2"/><path d="M76 -21 V-7 M69 -14 H83 M71 -19 L81 -9 M81 -19 L71 -9" stroke="#fff4c4" stroke-width="1.500"/><path d="M47 -9 L41 -30" stroke="#c98d52" stroke-width="2"/><path d="M27 -25 C31 -38 47 -42 55 -33z" fill="#b68cff"/><path d="M36.500 -27.700 C37 -36 42 -38 43 -37.700 C47 -37 47 -33 46 -30.500z" fill="#ffd9f0"/></g>${thHand(50,24,c)}`],
+  beer: ['Beer', 'Having a beer', c => `<g class="o" style="transform-origin:30% 90%;animation:th-tip 4.400s infinite ease-in-out"><path d="M71 -4 h6 c9 0 9 24 0 24 h-6" fill="none" stroke="#eaf6fa" stroke-width="5"/><rect x="43" y="-14" width="30" height="48" rx="6" fill="#ffb52e" stroke="#eaf6fa" stroke-width="3"/><path d="M51 0 V26 M58 0 V26 M65 0 V26" stroke="#ffd98a" stroke-width="2.500" stroke-linecap="round"/>${[[50,0],[58,.7],[66,1.300]].map(b=>`<circle cx="${b[0]}" cy="27" r="1.900" fill="#fff" style="--h:-32px;animation:th-bub 2s infinite;--d:${-b[1]}s"/>`).join('')}<path d="M40 -10 c-5 -8 3 -14 8 -11 c3 -7 13 -7 15 -1 c7 -4 15 3 11 10 c-1 4 -5 3 -6 3 v7 c0 4 -6 4 -6 0 v-6 h-16 c-3 0 -5 0 -6 -2z" fill="#fffdf6"/></g>${thHand(43,18,c)}`],
+  scroll: ['Doom scroll', 'Doom scrolling', c=>{const id='thi'+thIds++; return `<g transform="rotate(9 56 10)">${thPhone(id,`<g style="animation:th-feed 5s infinite cubic-bezier(.3,.9,.4,1)">${['#ff5fa2','#ffb35a','#6aa8ff','#4fd08a','#ff5fa2','#ffb35a','#6aa8ff'].map((k,i)=>thPost(-13+i*22,k)).join('')}</g>`)}<circle cx="71" cy="24" r="6.500" fill="${c}" stroke="#0a0e11" stroke-width="2" style="animation:th-thumb 5s infinite"/></g>${thHand(41,29,c)}`; }],
+  vape: ['Vape', 'Vaping', c => `<g style="transform-origin:11px 16px;animation:th-rest 20s infinite ease-in-out"><rect x="12" y="11" width="11" height="6" rx="2" fill="#0a0e11"/><rect x="20" y="7" width="33" height="14" rx="5" fill="#b68cff" stroke="#0a0e11" stroke-width="2"/><rect x="24" y="10" width="17" height="3" rx="1.500" fill="#e6d8ff"/><circle cx="47" cy="14" r="3" fill="#3dddc4" style="animation:th-suck 3.600s infinite"/>${thHand(36,24,c)}</g><g style="animation:th-on 20s infinite">${[[36,-12,12,0],[50,-16,15,.12],[64,-8,12,.22],[52,-2,12,.3]].map(k=>`<circle class="o" cx="${k[0]}" cy="${k[1]}" r="${k[2]}" fill="#e8f1f5" style="animation:th-cloud 3.600s infinite ease-out;--d:${-k[3]}s"/>`).join('')}</g>`],
+  girgir: ['GirGir phone', 'On GirGir', c=>{const id='thi'+thIds++; return `${[0,.8].map(d=>`<circle class="o" cx="56.500" cy="17" r="23" fill="none" stroke="#3dddc4" stroke-width="2.500" style="animation:th-wave 1.600s infinite ease-out;--d:${-d}s"/>`).join('')}<g transform="rotate(-6 56 10)">${thPhone(id,`<rect x="42" y="-15" width="29" height="50" fill="#0f1d20"/><rect x="45" y="-11" width="23" height="11" rx="4" fill="#17443f"/><circle cx="52" cy="-5.500" r="3" fill="#ff7a6b"/><circle cx="61" cy="-5.500" r="3" fill="#ffd34d"/><circle cx="56.500" cy="17" r="10.500" fill="#3dddc4"/><path d="M53.700 11.500 a2.800 2.800 0 0 1 5.600 0 v5 a2.800 2.800 0 0 1 -5.600 0z M51.500 16.500 a5 5 0 0 0 10 0 M56.500 21.500 v3" fill="none" stroke="#0a0e11" stroke-width="1.700" stroke-linecap="round"/>`)}</g>${thHand(42,30,c)}`; }],
+  yoyo: ['Yo-yo', 'Playing with a yo-yo', c => `<g><rect x="54.500" y="-17" width="2" height="44" fill="#eaf6fa" class="o" style="transform-origin:50% 0;animation:th-str 1.500s infinite ease-in-out"/><g style="animation:th-yo 1.500s infinite ease-in-out"><g class="o" style="animation:th-spin .5s infinite linear"><circle cx="55.500" cy="-9" r="13" fill="#ff4f6d" stroke="#0a0e11" stroke-width="2"/><path d="M55.500 -22 a13 13 0 0 1 0 26z" fill="#ffd34d"/><circle cx="55.500" cy="-9" r="5" fill="#fffdf6"/><circle cx="55.500" cy="-9" r="2" fill="#0a0e11"/></g></g></g><g style="animation:th-hand 1.500s infinite ease-in-out">${thHand(55.500,-24,c)}</g>`],
+  spinner: ['Spinner', 'Fidgeting', c => `${thHand(58,27,c)}<rect x="55" y="8" width="6" height="16" rx="3" fill="${c}"/><g class="o" style="animation:th-spin .9s infinite linear"><circle cx="58" cy="2" r="24" fill="#6aa8ff" opacity=".13"/>${[0,120,240].map((a,i)=>`<g transform="rotate(${a} 58 2)"><path d="M52 2 L51 -13 H65 L64 2z" fill="#2f7fd6"/><circle cx="58" cy="-14" r="9.500" fill="#2f7fd6"/><circle cx="58" cy="-14" r="5" fill="${['#ffd34d','#ff5fa2','#3dddc4'][i]}"/></g>`).join('')}<circle cx="58" cy="2" r="8" fill="#eaf6fa"/><circle cx="58" cy="2" r="3.500" fill="#8da0a8"/></g>`],
+  coffee: ['Coffee', 'Having a coffee', c => `<g class="o" style="transform-origin:20% 90%;animation:th-tip 6s infinite ease-in-out">${thSteam(51, -14)}${thSteam(62, -14, 1)}<path d="M71 3h5c9 0 9 19-1 19h-5" fill="none" stroke="#fffdf6" stroke-width="5"/><path d="M41-5h33v26q0 13-13 13h-7q-13 0-13-13z" fill="#fffdf6" stroke="#0a0e11" stroke-width="2"/><ellipse cx="57.5" cy="-5" rx="16.5" ry="5.5" fill="#fffdf6"/><ellipse cx="57.500" cy="-4.500" rx="13.500" ry="3.800" fill="#6b3f22"/><path d="M57.500 23l-6-6.500q-2.500-4 1.500-5.500 3-.5 4.500 2.500 1.500-3 4.500-2.500 4 1.500 1.500 5.500z" fill="#ff7a6b"/></g>${thHand(42, 21, c)}`],
+  tea: ['Turkish tea', 'Having a tea', c => `${thSteam(53, -20)}${thSteam(63, -20, 1)}<ellipse cx="58" cy="33" rx="24" ry="6.500" fill="#fffdf6" stroke="#0a0e11" stroke-width="2"/><ellipse cx="58" cy="32" rx="18" ry="4" fill="#e0483c"/><path d="M45.500-13h25c1 12-6 15-5 22 7 6 5 22-2 23h-11c-7-1-9-17-2-23 1-7-6-10-5-22z" fill="#dff3f7" fill-opacity=".45"/><path d="M46.300-6h23.400c-1 8-6 10-5 16 6 6 4 19-2 20h-9.400c-6-1-8-14-2-20 1-6-4-8-5-16z" fill="#c5381b"/><path d="M51 14q-3 6 0 12" fill="none" stroke="#ff9a6b" stroke-width="2.500" stroke-linecap="round"/><path d="M45.500-13h25c1 12-6 15-5 22 7 6 5 22-2 23h-11c-7-1-9-17-2-23 1-7-6-10-5-22z" fill="none" stroke="#f3fbfd" stroke-width="2.200" stroke-linejoin="round"/><path d="M45.700-9h24.600" stroke="#ffc94d" stroke-width="2"/><rect x="72" y="25" width="7" height="6" rx="1.200" fill="#fff" stroke="#c9d3d6"/>${thHand(38, 27, c)}`],
+  music: ['Music', 'Listening to music', () => `<g style="transform-origin:0 20px;animation:th-nod 1.1s infinite ease-in-out alternate"><path d="M-33-4a33 34 0 0 1 66 0" fill="none" stroke="#0a0e11" stroke-width="10"/><path d="M-33-4a33 34 0 0 1 66 0" fill="none" stroke="#b68cff" stroke-width="6"/><g fill="#8a5cf0" stroke="#0a0e11" stroke-width="2"><rect x="-41" y="-11" width="14" height="25" rx="7"/><rect x="27" y="-11" width="14" height="25" rx="7"/></g></g>${[['#ffd34d', 0, 48], ['#3dddc4', .9, 56], ['#ff5fa2', 1.8, 45]].map(n => `<g class="o" style="animation:th-note 2.7s infinite ease-out;--d:${-n[1]}s"><path d="M${n[2]} 2v-15l11-3v15" fill="none" stroke="${n[0]}" stroke-width="3.200" stroke-linejoin="round"/><circle cx="${n[2] - 3}" cy="3" r="4.200" fill="${n[0]}"/><circle cx="${n[2] + 8}" cy="0" r="4.200" fill="${n[0]}"/></g>`).join('')}`]
+};
+const TH_ORDER = ['coffee', 'tea', 'music', 'girgir', 'scroll', 'yoyo', 'spinner'], TH_GROWN = ['shisha', 'cocktail', 'beer', 'cigar', 'vape'];
+/* These sit on a mouth or a head, so they need a Face avatar. */
+const TH_HEAD = ['music', 'shisha', 'cigar', 'vape'];
+var thLast = '';
+function thOk(v) { return typeof v === 'string' && Object.prototype.hasOwnProperty.call(THINGS, v) ? v : ''; }
+/* Smoke and drink come after the age window. `girgir-18`: { ok: 1 }, or { no: when }.
+   The age itself is never kept or sent. */
+function thAge() { const a = avStore('girgir-18'); return a.ok === 1 ? 1 : Date.now() - a.no < 864e5 && Date.now() >= a.no ? -1 : 0; }
+/* What this phone shows of someone's: a phone whose owner said under 18 leaves those out. */
+function thSeen(v, face) { v = thOk(v); return !v || (!face && TH_HEAD.includes(v)) || (TH_GROWN.includes(v) && thAge() < 0) ? '' : v; }
+function thMine() {
+  const o = avStore('girgir-thing'), v = thOk(o.v);
+  return v && Date.now() - o.at < STATUS_MS && !(TH_GROWN.includes(v) && thAge() < 1) ? thSeen(v, avMine().k === 'face') : '';
+}
+/* `wide`: a face with it beside, for the picker; else tucked against the real face. */
+function thDraw(v, c, wide) {
+  const n = musEl('span', 'th'), how = v === 'music' ? '' : v === 'cigar' || v === 'vape' ? 'translate(2.2 3) scale(.8)' : 'translate(-10 4) scale(.8)';
+  n.setAttribute('aria-hidden', 'true');
+  /* A redraw goes on where the last one was. */
+  n.style.setProperty('--t', -(performance.now() / 1000).toFixed(2) + 's');
+  n.innerHTML = '<svg viewBox="' + (wide ? '-38 -50 128 100' : '-64 -50 128 100') + '">' + (wide ? '<circle r="33" fill="' + c + '"/><g fill="#10131a"><circle cx="-12" cy="-5" r="3.8"/><circle cx="9" cy="-5" r="3.8"/></g><path d="M-14 9Q-2 21 10 9" fill="none" stroke="#10131a" stroke-width="3.6" stroke-linecap="round"/><g>' : '<g transform="' + how + '">') + THINGS[v][2](c) + '</g></svg>';
+  return n;
+}
+function thPut(face, v, c) { if (v) { face.append(thDraw(v, c)); face.classList.add('has-th'); } }
+function thColor() { const c = avMine().c; return c >= 0 ? AV_COLORS[c] : RING_COLORS[0]; }
+/* Everyone hears of a change once: picked, run out, or the avatar changed. */
+function thSync(all) {
+  const v = thMine();
+  thKeyPaint();
+  if (v === thLast && !all) return;
+  thLast = v;
+  renderGroup();
+  sendProfile();
+  if (tables) tables.thing(v, all);
+}
+function thSet(v) { prefSet('girgir-thing', JSON.stringify({ v, at: Date.now() })); thSync(); }
+/* `o` for a computer player: title, color, face, now(), set(v). Nothing: my own. */
+function thPick(o) {
+  o = Object.assign({ title: 'Right now', color: thColor(), now: thMine, set: thSet, face: avMine().k === 'face' }, o);
+  holdPickClose();
+  const w = musEl('div', 'th-box'), g = musEl('div', 'th-grid'), head = musEl('div', 'th-head'), done = musEl('button', 'ae-done', 'Done');
+  const btn = (cls, fn) => { const b = musEl('button', cls); b.type = 'button'; b.onclick = fn; return b; };
+  const paint = () => {
+    const cur = thOk(o.now()), age = thAge(), all = TH_ORDER.concat(age > 0 ? TH_GROWN : []), fits = v => o.face || !TH_HEAD.includes(v), miss = all.filter(v => !fits(v));
+    g.textContent = '';
+    [''].concat(all.filter(fits)).forEach(v => {
+      const b = btn('', () => { buzz(10); o.set(v); paint(); });
+      b.append(v ? thDraw(v, o.color, true) : musEl('i', '', '\u2715'), musEl('span', '', v ? THINGS[v][0] : 'Nothing'));
+      b.setAttribute('aria-pressed', String(v === cur));
+      g.append(b);
+    });
+    if (!age) { const b = btn('grown', ask); b.append(musEl('i', '', '18+'), musEl('span', '', 'More')); b.setAttribute('aria-label', 'More, for 18 and over'); g.append(b); }
+    w.replaceChildren(head, g);
+    const say = (miss.length ? miss.map(v => THINGS[v][0]).join(', ').replace(/, ([^,]+)$/, ' and $1') + (miss.length > 1 ? ' need' : ' needs') + ' a Face avatar. ' : '') + (age < 0 ? 'The rest are for 18 and over.' : '');
+    if (say) w.append(musEl('p', '', say));
+  };
+  const ask = () => {
+    buzz(8);
+    const f = musEl('form', 'th-age'), inp = musEl('input', 'status-in'), no = musEl('p', 'no'), row = musEl('div', 'th-row'), lab = musEl('label', '', 'How old are you?'), back = btn('th-back', paint), yes = musEl('button', 'ae-done', 'Continue');
+    back.textContent = 'Back';
+    inp.id = 'thAge'; lab.htmlFor = 'thAge'; inp.inputMode = 'numeric'; inp.maxLength = 3; inp.autocomplete = 'off'; inp.enterKeyHint = 'done';
+    no.id = 'thAgeNo'; no.setAttribute('aria-live', 'polite'); inp.setAttribute('aria-describedby', 'thAgeNo');
+    inp.oninput = () => { no.textContent = ''; };
+    f.onsubmit = e => {
+      e.preventDefault();
+      /* Arabic and Persian digits count too. */
+      const s = inp.value.trim().replace(/[\u0660-\u0669\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) & 15)), n = /^\d{1,3}$/.test(s) ? +s : 0;
+      if (n < 1 || n > 120) { no.textContent = 'Type your age in numbers'; inp.focus(); return; }
+      inp.blur();
+      prefSet('girgir-18', JSON.stringify(n >= 18 ? { ok: 1 } : { no: Date.now() }));
+      buzz(10);
+      paint();
+      thSync(true);
+    };
+    row.append(back, yes);
+    f.append(lab, inp, no, row);
+    w.replaceChildren(f);
+    inp.focus();
+  };
+  done.type = 'button';
+  done.onclick = holdPickClose;
+  head.append(musEl('b', '', o.title), done);
+  w.setAttribute('role', 'dialog');
+  w.setAttribute('aria-label', o.title + ': pick a thing');
+  paint();
+  document.body.append(w);
+  holdPanel = w;
+}
+/* The key in Your circle, by the written status. */
+function thKeyPaint() {
+  const b = $('btnThing'), v = thMine();
+  if (!b) return;
+  const left = STATUS_MS - (Date.now() - avStore('girgir-thing').at);
+  b.textContent = '';
+  const t = musEl('span', 'th-say', v ? THINGS[v][1] : 'Add a coffee, music, a yo-yo\u2026');
+  if (v) { b.append(thDraw(v, thColor(), true)); t.append(musEl('small', '', left > 36e5 ? Math.ceil(left / 36e5) + ' h left' : Math.max(1, Math.ceil(left / 6e4)) + ' min left')); } else b.append(musEl('i', '', '+'));
+  b.append(t);
+}
+if ($('btnThing')) $('btnThing').onclick = () => { buzz(8); thPick(); };
+setInterval(() => thSync(), 30000);
 /* ----- songs: Ping music kept on this phone, by name ----- */
 const SONGS_KEY = 'girgir-songs';
 function songsLoad() { try { const l = JSON.parse(localStorage.getItem(SONGS_KEY) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
@@ -19290,6 +19588,18 @@ setTimeout(agreeAsk, 0);
    check asks for it). Kinds: new, rework, fix, patch. `tour` only for big ones, 2 to 4
    slides: [drawing, title, one or two short sentences]. */
 var NEWS = [
+  { n: 124, c: 71, d: '2026-12-29', name: 'Right now', items: [
+    ['rework', 'Back goes one step at a time and never ends a call without asking'],
+    ['new', 'Go to the main page and keep talking: a green strip takes you back to the call'],
+    ['new', 'Show what you are doing: coffee, Turkish tea, music, a yo-yo. In Your circle, Status'],
+    ['new', 'It shows in calls and at the game table, and clears by itself after 3 hours'],
+    ['new', 'Carioca: hold a card and its set comes to your finger. Drag cards from the pack too'],
+    ['new', 'Carioca: switches for more groups after laying down, and for swapping jokers'],
+    ['rework', 'Carioca: players sit around the table'],
+    ['fix', 'Join a friend\u{2019}s game in the same call, also in place of a computer'],
+    ['fix', 'Hanging up stops the ringing on the other phone'],
+    ['fix', 'Updates show up sooner, and no longer twice in a row']
+  ] },
   { n: 123, c: 70, d: '2026-12-29', name: 'Jakaroo', items: [
     ['new', 'Jakaroo: cards and marbles, two against two. Computers fill the empty seats'],
     ['new', 'Tap a player before the start to switch teams'],
@@ -20062,6 +20372,7 @@ function groupUse(key) {
   /* Going back to the call that was held clears the hold. */
   if (heldCall && heldCall.key === key) heldCall = null;
   if (cur && cur.key === key && (house || channelUp)) { show('live'); return; }
+  if (callAside) { asideEnd().then(ok => { if (ok) groupUse(key); }); return; }
   if (channelUp || pc || house) hangUp();
   g.pausedAt = 0;
   g.usedAt = Date.now();
@@ -21055,6 +21366,7 @@ async function friendInviteAsk(key, from) {
 /* Invite a friend from the start screen: a private link of two, opened now
    (waiting for them), and its invite sent. */
 async function friendInvite() {
+  if (!await asideEnd()) return;
   if (channelUp || pc || house) { toast('End this call first', 2500); return; }
   const open = friendsLoad().find(x => !x.sent && x.qr && !houseOthers(x).length);
   if (open) { friendInviteCard(open.key); return; }
@@ -21372,8 +21684,9 @@ async function wakeSend(g, k, id, b, only) {
   let ok = 0;
   await Promise.all(tos.map(async x => {
     try {
+      /* keepalive: it still goes out when GirGir is closed right after End. */
       const r = await fetch(RELAY_ENDPOINT.replace(/\/+$/, '') + '/ring', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(Object.assign({ to: x.to, k, t, id }, b ? { b } : {}))
       });
       if (r.ok) ok++;
@@ -21443,6 +21756,17 @@ function friendLinked(key) {
   const h = houseLoad();
   return !!(h && h.key === key && house && joinedExtras().length);
 }
+/* Tell their phone to stop ringing. Never ahead of the ring itself (they went
+   out side by side, and the phone that got "stop" first then rang for 30 s:
+   owner, 29 December), and again if it did not get through. */
+async function ringStopSend(r) {
+  const g = ringByKey(r.key), all = wakeTargets(g).length;
+  try { await Promise.race([r.ringing, new Promise(ok => setTimeout(ok, 4000))]); } catch (e) {}
+  for (const wait of [0, 1500, 4000]) {
+    if (wait) await new Promise(ok => setTimeout(ok, wait));
+    if (await wakeSend(g, 'cancel', r.id) >= all) return;
+  }
+}
 function ringOutEnd(why) {
   const r = ringOut;
   if (!r) return;
@@ -21462,7 +21786,7 @@ function ringOutEnd(why) {
     callRing(ringByKey(r.key) || { key: r.key, kind: 'friend', name: r.name }, 'out', why === 'declined' ? 'busy' : why === 'no answer' ? 'noanswer' : 'cancelled', r.id);
   }
   if (why !== 'answered' && why !== 'declined' && ringByKey(r.key)) {
-    wakeSend(ringByKey(r.key), 'cancel', r.id);
+    ringStopSend(r);
     lineSend(r.key, 'gone', r.id);
   }
 }
@@ -21489,6 +21813,7 @@ async function callSwitch(key) {
       : 'This call ends when ' + name + ' is rung.',
     btns, 12000, 'no', true);
   if (v !== 'hold' && v !== 'drop') return;
+  asideOff();
   heldCall = v === 'hold' ? { key: cur.key, name: curName } : null;
   glog('call', (v === 'hold' ? 'held ' + curName + ', ' : '') + 'calling ' + name);
   callFriend(key);
@@ -21498,6 +21823,11 @@ async function callFriend(key) {
   if (!g) return;
   const name = ringName(g);
   if (friendLinked(key)) { show('live'); phoneMin(false); return; }
+  /* From the main page, in a call: this same one, or ask before leaving it. */
+  if (callAside && callOn()) {
+    if ((ringOut && ringOut.key === key) || (house && (houseLoad() || {}).key === key)) asideBack(); else callSwitch(key);
+    return;
+  }
   /* They are ringing this phone right now: that is the answer. */
   if (ringIn && ringIn.key === key) { ringInDone('yes'); return; }
   if (navigator.onLine === false && !window.girgirLan) {
@@ -21513,6 +21843,7 @@ async function callFriend(key) {
   callDir = 'out';
   phoneRung = key;
   if (channelUp && house) callGoFree();
+  ringMine.add(id);
   const r = ringOut = { key, id, name, at: Date.now(), heard: false, picked: false, sent: 0 };
   phoneSet('out', key);
   phoneTone(true);
@@ -21525,8 +21856,11 @@ async function callFriend(key) {
     noAnswer(r);
   };
   r.timer = setTimeout(() => late(true), RING_OUT_MS);
-  if (window.girgirCalls) window.girgirCalls.outgoing(await wakeTag(g.key), id, name);
-  const sent = await wakeSend(ringByKey(key) || g, 'ring', id);
+  const tag = await wakeTag(g.key);
+  if (ringOut !== r) return; /* ended before it rang */
+  if (window.girgirCalls) window.girgirCalls.outgoing(tag, id, name);
+  r.ringing = wakeSend(ringByKey(key) || g, 'ring', id);
+  const sent = await r.ringing;
   r.sent = sent;
   if (ringOut === r) phonePaint();
 }
@@ -21589,6 +21923,7 @@ function ringInDone(v) {
 /* The caller gave up just as this phone answered: say so and close, not an
    empty call to wait in. */
 const ringGone = new Set();   // rings the caller has taken back
+const ringMine = new Set();   // rings this phone made
 var answeredRing = '';        // the ring this phone answered last
 function ringHungUp(g) {
   glog('call', 'they had hung up');
@@ -21602,6 +21937,8 @@ async function takeWake(g, m) {
   if (m.k === 'dial') { glog('call', 'shortcut'); callFriend(g.key); return; }
   const at = Number(m.at) || Date.now(), age = Date.now() - at;
   if (m.k === 'cancel') {
+    /* A wake-up does not say who sent it: a call this phone did not make was theirs. */
+    if (!m.by && id && !ringMine.has(id)) m.by = 'caller';
     if (m.by === 'caller') ringGone.add(id);
     if (ringIn && ringIn.id === id) { ringInDone('gone'); return; }
     if (m.by === 'caller' && id && answeredRing === id && phoneRung === g.key && !friendLinked(g.key)) { ringHungUp(g); return; }
@@ -21631,6 +21968,7 @@ async function takeWake(g, m) {
     return;
   }
   if (age > RING_MS) { ringMissed(g, id, at); return; }
+  if (ringGone.has(id)) { ringMissed(g, id, at); return; }
   if (ringSeen(id, true) || friendLinked(g.key)) return;
   /* Both rang each other at once: that is a call. */
   if (ringOut && ringOut.key === g.key) { lineSend(g.key, 'answer', id); return; }
@@ -21791,8 +22129,8 @@ function phonePaint() {
   const xs = joinedExtras();
   const who = fr || !xs.length ? [{ n: name, i: (g && g.icon) || '', c: personColor(p.key || name, g), talk: linked && !!(remoteLive || remoteTalkers().any), m: g && fr && !g.icon ? houseOthers(g)[0] : '' }]
     : xs.slice(0, 6).map(x => ({ n: x.name || 'Friend', i: '', c: personColor(x.member || x.name || 'x'), talk: !!x.live, m: x.member || '' }));
-  who.forEach(x => { x.v = avOfMember(x.m); if (x.v && x.v.k === 'photo') x.p = avPic(x.v.h).length; });
-  const faces = w.querySelector('.ph-faces'), sig = JSON.stringify(who.map(x => [x.n, x.i, x.c, x.m, x.v, x.p, nameFontsKept()[x.m]]));
+  who.forEach(x => { const c = (circlePeople() || []).find(e => !e.me && (x.m ? e.member === x.m : who.length === 1)), q = c && profiles[c.id]; x.v = avOfMember(x.m); x.it = q ? thSeen(q.it, !!x.v && x.v.k === 'face') : ''; if (x.v && x.v.k === 'photo') x.p = avPic(x.v.h).length; });
+  const faces = w.querySelector('.ph-faces'), sig = JSON.stringify(who.map(x => [x.n, x.i, x.c, x.m, x.v, x.p, x.it, nameFontsKept()[x.m]]));
   if (p.sig !== sig && !avHeld) {
     p.sig = sig;
     faces.innerHTML = '';
@@ -21803,6 +22141,7 @@ function phonePaint() {
       f.style.setProperty('--c', x.c);
       const b = document.createElement('b');
       if (x.v) avMember(b, x.m, x.v, x.n, true); else b.textContent = x.i || personInitial(x.n);
+      thPut(b, x.it, x.v && x.v.c >= 0 ? AV_COLORS[x.v.c] : x.c);
       f.append(b);
       /* A tap opens their card: mute, vote, friend. */
       const them = () => (circlePeople() || []).find(e => !e.me && (x.m ? e.member === x.m : who.length === 1));
@@ -21851,7 +22190,7 @@ function phonePaint() {
   press('phSpk', chips.length ? routeLoud() : !speakerOff, chips.length > 3 ? 'Sound' : 'Speaker');
   /* The same key as the bar's: held, it talks; tapped, the microphone stays on. */
   press('phPtt', live, muted ? 'Tap to unmute' : free ? 'Tap to stop' : live ? 'Talking' : replyTo ? 'Hold to reply' : 'Hold to talk');
-  w.hidden = p.min;
+  w.hidden = p.min || (callAside && (p.st === 'talk' || p.st === 'out'));
   /* The way back from the tools is the call bar's first key. */
   p.on = linked;
   paintEnd();
@@ -22999,7 +23338,7 @@ dmInit();
    Nothing about a call, and nothing of this phone's own (ring address,
    updates, the log) travels. */
 var MOVE_RE = /(?<![A-Za-z0-9_-])M1[A-Za-z0-9_-]{22}(?![A-Za-z0-9_-])/;
-var MOVE_SKIP = /^girgir(-(push-token|push-hand|log|update-[a-z-]+|installed|v|app|links-[a-z-]+|bubble-asked|native-voice|beta|last)|5g-(installed|wifi-ok|ringask|last|autoup|carry|webpush))$/;
+var MOVE_SKIP = /^girgir(-(push-token|push-hand|log|update-[a-z-]+|installed|v|app|links-[a-z-]+|bubble-asked|native-voice|beta|last|18)|5g-(installed|wifi-ok|ringask|last|autoup|carry|webpush))$/;
 var MOVE_PART = 9000;
 var BACKUP_IT = 310000;
 var moveS = null;
@@ -24217,7 +24556,7 @@ function moreOpen() {
     ['\u{1F4F2}', 'New phone', 'Move or back up', () => moveOpen()]
   ].concat(inst ? [['\u{1F4F4}', 'Offline', 'Install the no internet mode', () => inst.click()]] : []));
 }
-if ($('btnAddPeople')) $('btnAddPeople').onclick = () => { if (channelUp || house) { toast('End this call first', 2500); return; } addOpen(); };
+if ($('btnAddPeople')) $('btnAddPeople').onclick = async () => { if (!await asideEnd()) return; if (channelUp || house) { toast('End this call first', 2500); return; } addOpen(); };
 if ($('btnMorePlus')) $('btnMorePlus').onclick = moreOpen;
 if ($('homeBar')) {
   $('homeBar').addEventListener('click', e => {
@@ -24598,7 +24937,7 @@ const PAIR_WAIT_TEXT = () => 'Lost ' + (peerName || 'them') + ' for now. The cal
   'Switch to offline mode.';
 
 function referToWifi(text, now) {
-  if (ui.views.live.hidden && ui.views.code.hidden) return;
+  if (!liveUp() && ui.views.code.hidden) return;
   if (pairLive() && pair.linked && now !== true) {
     setPill('pairing', 'RELINKING');
     if (!pair.referTimer) {
