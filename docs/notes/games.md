@@ -193,3 +193,10 @@ Twelve moving drawings in `src/app/25c-things.js` (`THINGS`, `thDraw`, `thPick`;
 
 ## Back to the game
 The tab over Hold to talk (`call-screen.md`, "What is going on elsewhere"). `gameTurn()` says whose turn, the tables through `tables.turn()`; `tables.invite()` is a table with a free seat. A friend's new table no longer pulls anyone off another screen (`ctx.busy`): the tab says Join. A friend's quiz still opens by itself.
+
+## Turn timer (owner, 30 December: "add timer option in games like jakaroo, ludo and carioca"; not released)
+
+- Off by default. The ⏱️ key on the setup page and in the host's lobby goes through `T_SECS` (Ludo 10/20/30, Jakaroo 20/40/60, Carioca 30/60/90 s); one choice per game in `girgir-tables` (`s_<game>`), at the table in `opt.s`. Guests see it in the lobby.
+- One clock for the whole turn, the host's: `clock(ev)` sets `dueAt` on every `push`; what is left goes out as `S.due`, so every phone shows the same seconds (`turnEnd`, `hurry`, `.tg-sec`). In Ludo another roll is another turn. A roll or a card taken at the last moment leaves 4 s / 8 s to use it.
+- Out of time: 0.4 s of grace, then the old automatic move (`lBest`, `jBest`, `cAuto`), and "Time's up" from their face (`ev.late`).
+- Off keeps the long limits (45 s, 60 s, 60 + 100 s), only for someone who has gone; only their last 20 s show.

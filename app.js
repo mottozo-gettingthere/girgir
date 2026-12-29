@@ -19034,6 +19034,7 @@ var NEWS = [
     ['new', 'It shows in calls and at the game table, and clears by itself after 3 hours'],
     ['new', 'Carioca: hold a card and its set comes to your finger. Drag cards from the pack too'],
     ['new', 'Carioca: switches for more groups after laying down, and for swapping jokers'],
+    ['new', 'Ludo, Jakaroo and Carioca: a turn timer. Pick the seconds before you start. When time runs out, the game plays for you'],
     ['rework', 'Carioca: players sit around the table'],
     ['fix', 'Join a friend\u{2019}s game in the same call, also in place of a computer'],
     ['fix', 'Hanging up stops the ringing on the other phone'],

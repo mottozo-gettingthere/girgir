@@ -668,6 +668,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
 .tg-show .tg-c + .tg-c { margin-left: var(--st, -9px); }
 /* ---- the last seconds of a turn: a ring that runs out ---- */
 .tg-face.hurry::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; background: conic-gradient(var(--sun) calc(var(--left) * 1turn), #0000 0); -webkit-mask: radial-gradient(closest-side, #0000 calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(closest-side, #0000 calc(100% - 4px), #000 calc(100% - 3px)); }
+.tg-face .tg-sec { position: absolute; z-index: 3; left: 50%; top: -13px; translate: -50% 0; min-width: 24px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: var(--sun); color: #10131a; font: 800 var(--fs-12)/18px var(--sans); font-variant-numeric: tabular-nums; text-align: center; } .tg-top .tg-face .tg-sec { top: auto; bottom: -8px; } .tg-lu:not(.col) .tg-sec { left: -9px; top: 50%; translate: -50% -50%; } .tg-face.last .tg-sec { background: var(--bad); color: #fff; }
 .tg-face.hurry.last::after { background: conic-gradient(var(--bad) calc(var(--left) * 1turn), #0000 0); }
 /* ---- how to play, as a small game that plays itself ---- */
 .tg-demo { flex: none; width: 100%; max-width: 460px; margin: 0 auto; display: grid; gap: 8px; cursor: pointer; border: 0; padding: 0; background: none; color: var(--fg); font: inherit; -webkit-tap-highlight-color: transparent; }
@@ -699,6 +700,8 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
 .tg-c.held > .tg-c { --cw: inherit; position: absolute; inset: 0; transform-origin: 50% 100%; box-shadow: 0 0 0 1px #0004, -3px 0 8px #0006; }
 .tg-c.held.good, .tg-c.held.good > .tg-c { box-shadow: 0 0 0 3px var(--mint), 0 6px 14px #0008; }
 @container games (max-height: 300px) and (min-width: 400px) { .tg-ca { gap: 5px; } .tg-ca .tg-b:not(.wide) { min-height: 38px; padding: 0 9px; font-size: var(--fs-12); gap: 6px; } .tg-ca .tg-sw i { scale: .8; margin: 0 -3px; } }
+@container games (max-width: 340px) { .tg-ca { gap: 5px; } .tg-ca .tg-b:not(.wide) { min-height: 38px; padding: 0 8px; font-size: var(--fs-12); gap: 5px; } .tg-ca .tg-sw i { scale: .8; margin: 0 -3px; } }
+@container games (max-height: 340px) and (min-width: 400px) { .tg-jo { gap: 5px; } .tg-jo .tg-b:not(.wide) { min-height: 38px; padding: 0 9px; font-size: var(--fs-12); } }
 .tg-sw { display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
 .tg-sw i { flex: none; width: 34px; height: 20px; border-radius: 10px; background: rgba(255,255,255,.16); position: relative; transition: background .15s; }
 .tg-sw i::after { content: ''; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
@@ -755,6 +758,8 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
 `;
 
   const C_DRAW = 60000, C_PLAY = 100000; /* how long a person has, in Carioca */
+  /* The turn timer (owner, 30 December): seconds a turn, 0 = none, chosen for each game. */
+  const T_SECS = { ludo: [0, 10, 20, 30], jak: [0, 20, 40, 60], carioca: [0, 30, 60, 90] };
   const el = (tag, cls, text, fn) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; if (fn) { n.type = 'button'; n.onclick = fn; } return n; };
   const COLORS = ['#ff6b6b', '#4fd08a', '#ffd25a', '#6aa8ff', '#b68cff', '#ff8a4c', '#3ddcc4', '#ff5fa2'];
 
@@ -770,7 +775,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
        land, `moved` the state whose moves were shown, `landed` a card put down
        by finger (it is there already), `dropAt` where a taken card was let go,
        `turnEnd` when the computer takes this turn over. */
-    let air = [], late = false, moved = '', landed = null, dropAt = null, turnEnd = 0, clockT = 0, demoAt = 0, demoRuns = 0;
+    let air = [], late = false, moved = '', landed = null, dropAt = null, turnEnd = 0, clockT = 0, dueAt = 0, lateAt = 0, lateWho = -1, demoAt = 0, demoRuns = 0;
     /* `bag` cards gathered together, `pre` groups I chose that wait on the table for the rest. */
     let bag = [], pre = [], press = null;
     let sel = -1, order = [], byS = false, fresh = -1, own = false, seenEv = -1, anim = 0;
@@ -793,9 +798,27 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     const later = (ms, fn) => { clearTimeout(T); const id = S.id; T = setTimeout(() => { if (S && S.id === id && host) fn(); }, ms); };
 
     /* ---- the host tells everyone ---- */
+    /* When this turn ends. With a timer the whole turn has one end, whatever is done in it
+       (another roll is another turn); without one, each step starts the long limit again,
+       which is only there for someone who has gone. Everyone gets what is left (`due`). */
+    function clock(e) {
+      if (!T_SECS[S.g]) return;
+      if (S.ph !== 'play' || !['roll', 'move', 'draw', 'play'].includes(S.st) || auto(S.turn)) { dueAt = 0; return; }
+      const now = Date.now(), n = secs(), what = e && e.e;
+      if (!n) { if (what || !dueAt) dueAt = now + (S.g === 'ludo' ? 45000 : S.g === 'jak' ? J_TURN : S.st === 'draw' ? C_DRAW : C_PLAY); return; }
+      if (!dueAt || ['start', 'turn', 'again', 'deal', 'drop'].includes(what)) dueAt = now + n * 1000 + (what === 'deal' ? 3000 : 0);
+      /* Rolled or took a card at the last moment: still time to use it. */
+      else if (now < dueAt && (what === 'roll' || what === 'draw')) dueAt = Math.max(dueAt, now + (what === 'roll' ? 4000 : 8000));
+    }
+    const secs = () => (S && S.opt && T_SECS[S.g] && Number(S.opt.s)) || 0;
+    /* How long until the computer plays for them: a little late, as their last tap may be on its way. */
+    const wait = () => { const n = dueAt - Date.now(); return n > 0 ? n + 400 : 900; };
+    function ranOut() { if (secs() && !auto(S.turn) && lateAt !== dueAt) { lateAt = dueAt; lateWho = S.turn; } }
     function push(ev) {
       S.v++;
       S.ev = ev || null;
+      if (ev && lateWho >= 0) { ev.late = lateWho; lateWho = -1; }
+      clock(ev);
       share();
       took();
       if (ev) mood(ev);
@@ -937,6 +960,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         if (S.g === 'word' && secret && S.turn === i && S.ph === 'play') h[s.id] = { w: secret.w || '', o: secret.o || [] };
       });
       S.left = endAt ? Math.max(0, endAt - Date.now()) : 0;
+      S.due = dueAt ? Math.max(1, dueAt - Date.now()) : 0;
       S.h = h;
       ctx.send({ t: 'tg', k: 'st', id: S.id, s: S });
     }
@@ -965,7 +989,17 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
        `j`: a real card may take a joker's place in a run; the real rule, so on. */
     const extras = () => !!(S && S.opt && S.opt.x);
     const swaps = (m, c) => (S && S.opt && S.opt.j === 0 ? [] : cSwaps(m, c));
-    function opts(g) { const o = ctx.pref('girgir-tables', {}) || {}; return g === 'ludo' ? { n: o.ln === 4 ? 4 : 2 } : g === 'jak' ? { n: o.jn === 4 ? 4 : 2, t: o.jt === 0 ? 0 : 1 } : g === 'carioca' ? { r: o.cr === 7 ? 7 : 3, x: o.cx === 1 ? 1 : 0, j: o.cj === 0 ? 0 : 1 } : { r: 2 }; }
+    const secsOf = g => { const o = ctx.pref('girgir-tables', {}) || {}, l = T_SECS[g] || [0]; return l.includes(o['s_' + g]) ? o['s_' + g] : 0; };
+    const secsSay = n => '\u23F1\uFE0F ' + n + ' s a turn';
+    /* One tap: the next one. In the lobby (`go`) the host may still change it. */
+    function timerKey(g, go) {
+      const n = secsOf(g), l = T_SECS[g];
+      const b = el('button', 'tg-b', '\u23F1\uFE0F ' + (n ? n + ' s' : 'Off'), () => { ctx.set('girgir-tables', Object.assign({}, ctx.pref('girgir-tables', {}) || {}, { ['s_' + g]: l[(l.indexOf(n) + 1) % l.length] })); ctx.feel(6); go(); });
+      b.setAttribute('aria-label', 'Turn timer: ' + (n ? n + ' seconds' : 'off'));
+      return b;
+    }
+    function opts(g) { return Object.assign(opts0(g), T_SECS[g] ? { s: secsOf(g) } : {}); }
+    function opts0(g) { const o = ctx.pref('girgir-tables', {}) || {}; return g === 'ludo' ? { n: o.ln === 4 ? 4 : 2 } : g === 'jak' ? { n: o.jn === 4 ? 4 : 2, t: o.jt === 0 ? 0 : 1 } : g === 'carioca' ? { r: o.cr === 7 ? 7 : 3, x: o.cx === 1 ? 1 : 0, j: o.cj === 0 ? 0 : 1 } : { r: 2 }; }
     function begin() {
       if (!host || S.seats.length < G().min) return;
       S.ph = 'play';
@@ -980,8 +1014,8 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
 
     /* ---- Ludo, the host's side ---- */
     function arm() {
-      if (S.st === 'roll') later(auto(S.turn) ? 600 + rnd(700) : 45000, () => roll(S.turn));
-      else if (S.st === 'move') later(auto(S.turn) ? 550 + rnd(650) : 45000, () => move(lBest(S.tk, S.col, S.turn, S.die)));
+      if (S.st === 'roll') later(auto(S.turn) ? 600 + rnd(700) : wait(), () => { ranOut(); roll(S.turn); });
+      else if (S.st === 'move') later(auto(S.turn) ? 550 + rnd(650) : wait(), () => { ranOut(); move(lBest(S.tk, S.col, S.turn, S.die)); });
     }
     function lNext() { S.turn = (S.turn + 1) % S.seats.length; S.six = 0; S.st = 'roll'; S.can = []; push({ e: 'turn' }); arm(); }
     function roll(i) {
@@ -1028,7 +1062,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       jDeal();
     }
     function jArm() {
-      if (S.st === 'play') later(auto(S.turn) ? 700 + rnd(900) : J_TURN, () => { const b = jBest(jT(), S.turn, secret.hands[S.turn]); jAct(S.turn, b.m ? { a: 'play', c: b.c, m: b.m.id } : { a: 'toss', c: b.c }); });
+      if (S.st === 'play') later(auto(S.turn) ? 700 + rnd(900) : wait(), () => { ranOut(); const b = jBest(jT(), S.turn, secret.hands[S.turn]); jAct(S.turn, b.m ? { a: 'play', c: b.c, m: b.m.id } : { a: 'toss', c: b.c }); });
     }
     function jAct(i, a) {
       if (S.st !== 'play' || i !== S.turn) return;
@@ -1063,7 +1097,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     function cArm() {
       if (S.st === 'wait') return later(1300, () => cEnd(secret.last));
       const e = S.ev && S.ev.e;
-      later(!auto(S.turn) ? (S.st === 'draw' ? C_DRAW : C_PLAY) : e === 'deal' ? 3000 : e === 'down' ? 1900 : 900 + rnd(900), cAuto);
+      later(!auto(S.turn) ? wait() : e === 'deal' ? 3000 : e === 'down' ? 1900 : 900 + rnd(900), () => { ranOut(); cAuto(); });
     }
     /* The last card is seen landing, then the round is counted. */
     function cLast(i) { S.st = 'wait'; secret.last = i; }
@@ -1271,6 +1305,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         S = s; heard = Date.now(); lost = false;
         if (want === id && mine() >= 0) want = '';
         endAt = S.left ? Date.now() + S.left : 0;
+        turnEnd = S.due ? Date.now() + S.due : 0;
         ctx.state({ ph: S.ph });
         if (!same) took(); else if (was) draw();
       } else if (!S || S.id !== id) { if (shut && !S) ctx.redraw(); return; }
@@ -1304,7 +1339,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       clearTimeout(slowT); rxAt = 0; dropBy = -1; edit = ''; side = ''; if (layer) layer.remove(); layer = null;
       S = null; host = false; secret = null; endAt = 0; lost = false; sel = -1; bag = []; pre = []; order = []; fresh = -1; own = false; seenEv = -1; jShown = -1; jFrom = null; jHelp = false; deckOpen = false; seen.clear();
       if (drag) drag.off();
-      flush(); late = false; moved = ''; landed = null; dropAt = null; turnEnd = 0; clearInterval(clockT);
+      flush(); late = false; moved = ''; landed = null; dropAt = null; turnEnd = 0; dueAt = 0; lateWho = -1; clearInterval(clockT);
       arr = false; putAt = -1; gone = null; joke = null;
       if (!quiet) { const b = ctx.box(), r = b && b.querySelector('.tg'); if (r) r.remove(); }
     }
@@ -1321,6 +1356,8 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     function took() {
       const e = S.ev || {}, me = mine(), fresh1 = seenEv !== S.v;
       seenEv = S.v;
+      turnEnd = S.due ? Date.now() + S.due : 0;
+      if (fresh1 && e.late >= 0 && S.seats[e.late]) { const i = e.late; if (i === me) { ctx.sound('wrong'); ctx.feel([30, 50, 30]); } setTimeout(() => { if (S && S.ph === 'play') rxShow({ i, to: -1, r: '\u23F0', say: 'Time\u2019s up' }); }, 80); }
       if (fresh1 && (me >= 0 || S.ph === 'lobby')) {
         const my = S.turn === me && S.ph === 'play';
         if (e.e === 'open' || e.e === 'join') ctx.sound('join', S.seats.length);
@@ -1336,8 +1373,6 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
           else if (e.e === 'swap') ctx.sound('swap');
           else if (e.e === 'down') { ctx.sound('right', 2); if (!e.x) ctx.toast(e.s === me ? 'You\u2019re down! Now empty your hand' : nm(e.s) + ' laid down'); }
         }
-        if (S.g === 'carioca' && e.e) turnEnd = S.ph === 'play' && S.st !== 'sum' && S.st !== 'wait' ? Date.now() + (S.st === 'draw' ? C_DRAW : C_PLAY) : 0;
-        if (S.g === 'jak' && e.e) turnEnd = S.ph === 'play' && S.st === 'play' ? Date.now() + J_TURN : 0;
         if (e.e === 'jdeal') { ctx.sound('riffle'); sel = -1; }
         if (e.e === 'turn' && my && S.g === 'jak') ctx.sound('turn');
         if (e.e === 'deal' || e.e === 'jdeal') ctx.feel([10, 50, 10, 50, 10]);
@@ -1438,7 +1473,8 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       if (g === 'jak') { opt(p.jn === 4 ? '4 marbles \u00b7 long' : '2 marbles \u00b7 quick', { jn: p.jn === 4 ? 2 : 4 }); opt(p.jt === 0 ? 'Each alone' : '\u{1F91D} Teams of two', { jt: p.jt === 0 ? 1 : 0 }); }
       if (g === 'carioca') opt(p.cr === 7 ? '7 rounds \u00b7 long' : '3 rounds \u00b7 quick', { cr: p.cr === 7 ? 3 : 7 });
       if (g === 'carioca') { sw('Extra groups', 'New trios and runs after laying down', p.cx === 1, { cx: p.cx === 1 ? 0 : 1 }); sw('Swap jokers', 'A real card takes a joker\u2019s place in a run', p.cj !== 0, { cj: p.cj === 0 ? 1 : 0 }); }
-      if (G_CARDS(g)) row.append(deckKey(ctx.redraw));
+      if (g === 'carioca') row.firstChild.after(timerKey(g, ctx.redraw), deckKey(ctx.redraw));
+      else { if (T_SECS[g]) row.append(timerKey(g, ctx.redraw)); if (G_CARDS(g)) row.append(deckKey(ctx.redraw)); }
       const o1 = nearBy(g), go = o1 ? joinKey(o1) : el('button', 'tg-b go wide', G_BOTS(g) && !ctx.linked() ? '\u25B6 Play with computers' : '\u25B6 Open the table', () => { ctx.feel(20); open(g); });
       row.append(go);
       w.append(row);
@@ -1509,6 +1545,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       if (host && edit) { const i = S.seats.findIndex(s => s.id === edit); if (i >= 0) return editor(r, i); edit = ''; }
       const again = () => { r.dataset.key = ''; draw(); };
       if (deckOpen && G_CARDS(S.g)) return deckPage(r, again);
+      if (host && T_SECS[S.g]) row.append(timerKey(S.g, () => { S.opt.s = secsOf(S.g); push(null); }));
       if (G_CARDS(S.g)) row.append(deckKey(again));
       /* The seats: people, computers (the host taps one to change it), and room for more. */
       const teams = S.g === 'jak' && S.opt.t && S.seats.length === 4, who = teams ? sides() : el('div', 'tg-seats');
@@ -1532,6 +1569,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       } else {
         const inn = mine() >= 0, full = S.seats.filter(s => !s.bot).length >= max;
         m.append(el('div', 'tg-big', inn ? 'You\u2019re in!' : nm(hostSeat) + ' wants to play'), who, S.g === 'carioca' && !inn && !full ? '' : el('p', 'tg-say', inn ? 'Waiting for ' + nm(hostSeat) + ' to start' + (S.g === 'carioca' ? (extras() ? ' \u00b7 extra groups on' : '') + (S.opt.j === 0 ? ' \u00b7 no joker swaps' : '') : '') : full ? 'The table is full' : G().how[0][1]));
+        if (secs()) m.append(el('p', 'tg-say', secsSay(secs())));
         if (!inn && !full) row.append(el('button', 'tg-b go wide', '\u{1F44B} Join', () => { ctx.feel(20); ctx.send({ t: 'tg', k: 'join', id: S.id, p: ctx.id, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine() }); }));
       }
       if (S.g === 'carioca') m.append(demo());
@@ -1651,6 +1689,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         const e = S.ev || {}, me = mine(), my = S.turn === me;
         pl.textContent = '';
         S.seats.forEach((s, i) => pl.append(face(i, S.tk[i].filter(p => p === 56).length, S.turn === i)));
+        hurry(['roll', 'move'].includes(S.st) ? pl.children[S.turn] : null, my);
         const d = S.die || 5, on = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[d];
         [...die.children].forEach((x, i) => { x.style.visibility = on.includes(i) ? '' : 'hidden'; });
         const can = my && S.st === 'roll';
@@ -2246,20 +2285,22 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         if (d.classList.contains('w')) setTimeout(() => { if (d.isConnected) burst(r, spot(d.firstChild), S && S.won === mine() ? 14 : 7); }, at + 120);
       });
     }
-    /* A turn has a limit; its last 20 seconds show as a ring round the face. */
+    /* The turn's time as a ring round the face, with the seconds when there is a timer;
+       without one only the last 20 seconds of the long limit show. */
     function hurry(n, my) {
       clearInterval(clockT);
       if (!n || !turnEnd) return;
-      const all = 20000;
+      const n0 = secs(), all = n0 ? n0 * 1000 : 20000, num = n0 ? n.appendChild(el('small', 'tg-sec')) : null;
       let said = 6;
       const tick = () => {
         if (!n.isConnected && n._on) return clearInterval(clockT);
         n._on = 1;
-        const left = turnEnd - Date.now(), on = left < all && left > 0;
+        const left = turnEnd - Date.now(), on = left > 0 && (n0 || left < all);
         n.classList.toggle('hurry', on); n.classList.toggle('last', on && left < 6000);
-        n.style.setProperty('--left', Math.max(0, left / all).toFixed(3));
+        n.style.setProperty('--left', Math.max(0, Math.min(1, left / all)).toFixed(3));
         const s = Math.ceil(left / 1000);
-        if (my && on && s < said) { said = s; ctx.sound('tick', s); ctx.feel(8); }
+        if (num) num.textContent = Math.max(0, Math.min(s, n0));
+        if (my && on && s < said && s < 6) { said = s; ctx.sound('tick', s); ctx.feel(8); }
       };
       setTimeout(tick, 0); clockT = setInterval(tick, 200);
     }
@@ -2677,5 +2718,5 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     return { open, msg, leave, thing, others: g => { const o = !S && [...near.values()].find(x => x.s.g !== g && Date.now() - x.at < 13000 && room(x.s)); if (!o) return null; const b = joinKey(o); b.classList.add('near'); return b; }, heardRx, stop: () => stop(), draw, turn, invite, sit, setup, active: () => !!S, busy: () => !!S && S.ph !== 'over' && (host || mine() >= 0), _state: () => S, _secret: () => secret, _push: push };
   }
 
-  root.GirGirTables = { create, GAMES, rules: { C_DRAW, C_PLAY, L_PATH, L_SAFE, lSquare, lWhere, lMoves, lHits, lSeats, lBest, C_ROUNDS, cSolve, cFits, cSides, cSwaps, cSwap, cIs, cAdd, cRank, cSuit, cJoker, cPts, cName, cWaste, WLIST, J_DEAL, jSq, jRel, jWay, jStep, jApply, jMoves, jBest, jHome, jMate, jWho, jOn, jRank, jRed } };
+  root.GirGirTables = { create, GAMES, rules: { C_DRAW, C_PLAY, T_SECS, L_PATH, L_SAFE, lSquare, lWhere, lMoves, lHits, lSeats, lBest, C_ROUNDS, cSolve, cFits, cSides, cSwaps, cSwap, cIs, cAdd, cRank, cSuit, cJoker, cPts, cName, cWaste, WLIST, J_DEAL, jSq, jRel, jWay, jStep, jApply, jMoves, jBest, jHome, jMate, jWho, jOn, jRank, jRed } };
 })(typeof window === 'undefined' ? globalThis : window);
