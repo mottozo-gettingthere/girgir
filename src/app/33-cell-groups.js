@@ -446,8 +446,10 @@ function wakeSync() {
         const name = fr ? cleanName(g.peer || g.name) || 'A friend' : cleanHouseName(g.name || '') || 'Your group';
         /* A group's Decline answers nobody: one person declining must not
            stop the others' phones ringing. */
-        list.push({ tag: await wakeTag(g.key), name, to: fr ? wakeTargets(g).map(x => x.to) : [] });
-        if (fr && wakeTargets(g).length) cuts.push({ tag: list[list.length - 1].tag, name, at: g.usedAt || 0, color: g.color || '' });
+        list.push({ tag: await wakeTag(g.key), name, to: fr ? wakeTargets(g).map(x => x.to) : [], color: personColor(g.key, g) || '',
+          /* The key their texts are locked with: a notification shows the words and answers. */
+          dk: fr ? b64u(await sha256('girgir-house-key|' + g.key)) : '' });
+        if (fr && wakeTargets(g).length) cuts.push({ tag: list[list.length - 1].tag, name, at: g.usedAt || 0, color: personColor(g.key, g) || '' });
       }
       window.girgirPush.setFriends(list);
       /* Holding GirGir's icon: call the top three friends (owner). */

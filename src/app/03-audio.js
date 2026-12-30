@@ -3,6 +3,7 @@
 function audio() {
   /* Whatever makes a sound wakes a resting call. */
   if (napOn === 2) napTouch();
+  if (!channelUp) afterUse();
   if (!actx) {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return null;
@@ -788,6 +789,8 @@ function acquireMic() {
     if (phoneBusy) releaseMic();
     /* What Android said meanwhile about who records was skipped: look now. */
     else if (micYield) otherMicCheck();
+    /* Not wanted any more by the time it opened: closed again. */
+    setTimeout(afterMic, 0);
   });
   return micOpening;
 }

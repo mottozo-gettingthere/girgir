@@ -436,6 +436,7 @@ function tellLinked() {
 //#cell
   if (on) callTalkSeen();
 //#both
+  callNote();
   if (on === linkedTold) return;
   linkedTold = on;
   document.dispatchEvent(new CustomEvent('girgir:linked', { detail: { on } }));

@@ -217,7 +217,18 @@
       cap.addListener('CallService', 'phoneCall', d => {
         document.dispatchEvent(new CustomEvent('girgir:phonecall', { detail: { active: !!(d && d.active) } }));
       });
+      /* The call's own notification: what it shows, and its buttons. */
+      window.girgirCallSay = o => { if (up) call('CallService', 'say', o).catch(() => {}); };
+      cap.addListener('CallService', 'act', d => {
+        const a = d && d.a;
+        if (a === 'end') { if (window.girgirEndCall) window.girgirEndCall(); }
+        else document.dispatchEvent(new CustomEvent('girgir:callact', { detail: { a } }));
+      });
     } catch (e) {}
+    /* A page that has just opened has no call: whatever an earlier page left on goes off. */
+    service(false);
+    call('AudioRoute', 'call', { on: false }).catch(() => {});
+    call('AudioRoute', 'watchMic', { on: false }).catch(() => {});
   }
 
   if (android) {
@@ -576,7 +587,7 @@
     const onCell = /\/cell\//.test(location.pathname);
     const fire = m => {
       if (!m || !m.k) return;
-      if (!onCell && (m.k === 'ring' || m.k === 'dial' || (m.k === 'msg' && m.opened))) {
+      if (!onCell && ((m.k === 'ring' && m.t !== 'test') || m.k === 'dial' || (m.k === 'msg' && m.opened))) {
         const busy = document.body && document.body.dataset.view === 'live';
         if (m.opened || !busy) {
           try { localStorage.setItem(HAND, JSON.stringify(Object.assign({}, m, { handAt: Date.now() }))); } catch (e) {}
@@ -607,6 +618,13 @@
       /* Android's notification settings: 'app' or 'ring' (the ringtone). */
       settings: kind => (Push.settings ? Push.settings({ kind: kind || 'app' }) : Promise.reject(new Error('old app'))),
       /* Calls missed or declined while GirGir was closed (call history). */
+      ready: () => Push.ready(),
+      fix: k => Push.fix({ k }),
+      testRing: () => Push.testRing({ ms: 5000 }),
+      setMsg: sound => Push.setMsg({ sound }).catch(() => {}),
+      clear: (t, text) => Push.clear({ t, text: !!text }).catch(() => {}),
+      note: o => Push.note(o).catch(() => {}),
+      texts: () => Push.texts().then(r => (r && Array.isArray(r.list) ? r.list : []), () => []),
       calls: () => (Push.calls ? Push.calls().then(r => (r && Array.isArray(r.list) ? r.list : []), () => []) : Promise.resolve([]))
     };
     try {
@@ -615,6 +633,7 @@
     } catch (e) { /* storage blocked: Android keeps Glow */ }
     Push.addListener('token', r => tell(r && r.token));
     Push.addListener('message', fire);
+    Push.addListener('texts', () => document.dispatchEvent(new CustomEvent('girgir:texts')));
     Push.token().then(r => tell(r && r.token), () => {});
     const opened = () => Push.pending().then(fire, () => {});
     if (document.readyState === 'complete') setTimeout(opened, 800);

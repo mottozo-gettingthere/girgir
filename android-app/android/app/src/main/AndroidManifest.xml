@@ -67,6 +67,10 @@
         <receiver
             android:name=".RingDecline"
             android:exported="false" />
+        <!-- Mute, Speaker, Hang up and Reply on the notifications. -->
+        <receiver
+            android:name=".NoteActions"
+            android:exported="false" />
         <!-- After an update closes GirGir: reopen it (or a tap-to-open note). -->
         <receiver
             android:name=".UpdatedReceiver"

@@ -321,7 +321,7 @@ function soundLog(what) {
 let profSoonT = 0;
 function sendProfileSoon() {
   clearTimeout(profSoonT);
-  profSoonT = setTimeout(() => { if (typeof sendProfile === 'function') { sendProfile(); renderGroup(); } }, 300);
+  profSoonT = setTimeout(() => { if (typeof sendProfile === 'function') { sendProfile(); renderGroup(); callNote(); } }, 300);
 }
 let rebuilding = false, lastRebuild = 0;
 function audioRebuild(why, force) {

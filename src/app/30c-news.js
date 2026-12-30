@@ -10,6 +10,15 @@
    check asks for it). Kinds: new, rework, fix, patch. `tour` only for big ones, 2 to 4
    slides: [drawing, title, one or two short sentences]. */
 var NEWS = [
+  { n: 126, c: 73, d: '2026-12-30', name: 'Like a real call', items: [
+    ['new', 'Android: a call shows its time, Mute, speaker and Hang up in the phone\u2019s notifications, so you never have to open GirGir for them'],
+    ['new', 'Android: texts show their words in the notification. Reply or call from there, even with GirGir closed'],
+    ['new', 'Android: missed calls are counted per person, with Call back and Message'],
+    ['new', 'Android: Settings, Alerts tells you if calls can ring this phone, what is in the way, and rings a test'],
+    ['better', 'After a call, photo, film or voice note the camera, microphone and sound switch off, so the phone rests'],
+    ['fix', 'Leaving GirGir while filming or recording no longer leaves the camera or microphone on'],
+    ['fix', 'Android: hold the GirGir icon to call a friend works']
+  ] },
   { n: 125, c: 72, d: '2026-12-30', name: 'Glass marbles', items: [
     ['new', 'Jakaroo: a new wooden board, glass marbles with a shape inside, and homes to match. Tap Marble to choose yours: flame, leaf, star, swirl, heart, moon, flower or bolt'],
     ['new', 'Jakaroo teams: every seat shows what you can do. Take a computer\u{2019}s seat, ask a friend to swap, or leave yours'],

@@ -521,6 +521,7 @@ async function takeWake(g, m) {
   if (window.girgirCalls) window.girgirCalls.incoming(await wakeTag(g.key), id, name);
 }
 window.addEventListener('girgir:push', async ev => {
+  if (ev.detail && ev.detail.t === 'test') { toast('It rings \u2713', 2500); return; }
   const m = ev.detail || {};
   const g = await friendByWakeTag(String(m.t || ''));
   if (g) takeWake(g, m);

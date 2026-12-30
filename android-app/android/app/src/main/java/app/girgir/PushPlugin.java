@@ -5,10 +5,6 @@ import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
 import androidx.core.content.pm.ShortcutInfoCompat;
 import androidx.core.content.pm.ShortcutManagerCompat;
 import androidx.core.graphics.drawable.IconCompat;
@@ -33,7 +29,7 @@ import org.json.JSONObject;
  * Capacitor.Plugins.Push: this phone's wake-up address (the Firebase token)
  * and wake-ups for the page.
  *   token()            -> {token}
- *   setFriends({list}) list of {tag, name, to}: who a wake-up's tag means,
+ *   setFriends({list}) list of {tag, name, to, color, dk}: who a wake-up's tag means,
  *                      kept on the phone so a notification can say who it
  *                      is; to = their wake-up addresses (Decline answers)
  *   pending()          -> the wake-up GirGir was opened from, once, or {}
@@ -85,6 +81,8 @@ public class PushPlugin extends Plugin {
             if (key.startsWith("push_")) m.put(key.substring(5), String.valueOf(x.get(key)));
         }
         m.put("opened", true);
+        PushPlugin p = live;
+        if (p != null) p.seen(m.getString("t"), "msg".equals(m.getString("k")));
         return m;
     }
 
@@ -137,7 +135,7 @@ public class PushPlugin extends Plugin {
         JSArray list = call.getArray("list");
         SharedPreferences.Editor ed = WakeService.prefs(getContext()).edit();
         for (String key : WakeService.prefs(getContext()).getAll().keySet()) {
-            if (key.startsWith("f_") || key.startsWith("w_")) ed.remove(key);
+            if (key.startsWith("f_") || key.startsWith("w_") || key.startsWith("c_") || key.startsWith("d_")) ed.remove(key);
         }
         if (list != null) {
             for (int i = 0; i < list.length(); i++) {
@@ -146,6 +144,8 @@ public class PushPlugin extends Plugin {
                 String tag = f.optString("tag", ""), name = f.optString("name", "");
                 if (tag.length() > 0 && tag.length() <= 64 && name.length() > 0) {
                     ed.putString("f_" + tag, name.length() > 40 ? name.substring(0, 40) : name);
+                    if (f.optString("color", "").length() == 7) ed.putString("c_" + tag, f.optString("color"));
+                    if (f.optString("dk", "").length() > 0) ed.putString("d_" + tag, f.optString("dk"));
                     org.json.JSONArray to = f.optJSONArray("to");
                     if (to != null && to.length() > 0) ed.putString("w_" + tag, to.toString());
                 }
@@ -165,6 +165,7 @@ public class PushPlugin extends Plugin {
         call.resolve();
     }
 
+    @PluginMethod
     public void setShortcuts(PluginCall call) {
         JSArray list = call.getArray("list");
         List<ShortcutInfoCompat> out = new ArrayList<>();
@@ -184,8 +185,10 @@ public class PushPlugin extends Plugin {
                         .putExtra("push_t", tag);
                     out.add(new ShortcutInfoCompat.Builder(getContext(), "call_" + tag)
                         .setShortLabel(name)
-                        .setLongLabel("Call " + name)
-                        .setIcon(IconCompat.createWithAdaptiveBitmap(face(name, f.optString("color", ""))))
+                        .setLongLabel(name)
+                        .setIcon(IconCompat.createWithAdaptiveBitmap(Faces.circle(name, f.optString("color", ""), 0.6f)))
+                        .setPerson(Faces.person(name, f.optString("color", "")))
+                        .setLongLived(true)
                         .setIntent(in)
                         .build());
                 }
@@ -193,28 +196,6 @@ public class PushPlugin extends Plugin {
             ShortcutManagerCompat.setDynamicShortcuts(getContext(), out);
         } catch (Exception e) { /* launcher without shortcuts */ }
         call.resolve();
-    }
-
-    /** A round initial on GirGir's dark background, for a shortcut. */
-    private static Bitmap face(String name, String color) {
-        int size = 216;
-        Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(b);
-        c.drawColor(Color.parseColor("#0a1012"));
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        int col;
-        try { col = color != null && color.matches("#[0-9a-fA-F]{6}") ? Color.parseColor(color) : Color.parseColor("#f2a93b"); }
-        catch (Exception e) { col = Color.parseColor("#f2a93b"); }
-        p.setColor(col);
-        c.drawCircle(size / 2f, size / 2f, size * 0.30f, p);
-        p.setColor(Color.parseColor("#1a1204"));
-        p.setTextSize(size * 0.30f);
-        p.setFakeBoldText(true);
-        p.setTextAlign(Paint.Align.CENTER);
-        String ch = name.substring(0, name.offsetByCodePoints(0, 1)).toUpperCase();
-        Paint.FontMetrics fm = p.getFontMetrics();
-        c.drawText(ch, size / 2f, size / 2f - (fm.ascent + fm.descent) / 2f, p);
-        return b;
     }
 
     @PluginMethod
@@ -231,6 +212,99 @@ public class PushPlugin extends Plugin {
         JSObject o = new JSObject();
         o.put("list", Ringer.takeCallLog(getContext()));
         call.resolve(o);
+    }
+
+    /* ----- texts, and what the notifications still show ----- */
+
+    static void textsWaiting() {
+        PushPlugin p = live;
+        if (p != null) p.notifyListeners("texts", new JSObject());
+    }
+
+    /** What came or was answered in a notification, for the threads; taken once. */
+    @PluginMethod
+    public void texts(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("list", Texts.take(getContext()));
+        call.resolve(o);
+    }
+
+    /** A text that came over a call while GirGir is behind another app. */
+    @PluginMethod
+    public void note(PluginCall call) {
+        String tag = call.getString("t", ""), name = WakeService.nameFor(getContext(), tag);
+        if (name != null && !onScreen) Texts.note(getContext(), tag, name, call.getString("who", name), call.getString("id"), System.currentTimeMillis(), call.getString("s"), false);
+        call.resolve();
+    }
+
+    private void seen(String tag, boolean text) {
+        if (tag == null) return;
+        Ringer.clearMissed(getContext(), tag);
+        WakeService.clearPing(getContext(), tag);
+        if (text) Texts.clear(getContext(), tag);
+    }
+
+    /** Seen in GirGir: {t, text}: their missed calls and pings, and their texts if text. */
+    @PluginMethod
+    public void clear(PluginCall call) {
+        seen(call.getString("t"), Boolean.TRUE.equals(call.getBoolean("text", false)));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setMsg(PluginCall call) {
+        WakeService.prefs(getContext()).edit().putBoolean("msg_sound", Boolean.TRUE.equals(call.getBoolean("sound", false))).apply();
+        NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) WakeService.channels(getContext(), nm);
+        call.resolve();
+    }
+
+    /* ----- "Can this phone ring?" ----- */
+
+    /** Everything that can keep a call quiet: true = fine. */
+    @PluginMethod
+    public void ready(PluginCall call) {
+        Context c = getContext();
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        JSObject o = new JSObject();
+        boolean ring = true;
+        if (Build.VERSION.SDK_INT >= 26 && nm != null) {
+            android.app.NotificationChannel ch = nm.getNotificationChannel(Ringer.channel(c, nm));
+            ring = ch != null && ch.getImportance() >= NotificationManager.IMPORTANCE_HIGH && ch.getSound() != null;
+        }
+        android.app.ActivityManager am = (android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+        android.media.AudioManager au = (android.media.AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        o.put("notify", androidx.core.app.NotificationManagerCompat.from(c).areNotificationsEnabled());
+        o.put("ring", ring);
+        o.put("full", Build.VERSION.SDK_INT < 34 || nm == null || nm.canUseFullScreenIntent());
+        o.put("back", Build.VERSION.SDK_INT < 28 || am == null || !am.isBackgroundRestricted());
+        o.put("loud", au == null || (au.getRingerMode() == android.media.AudioManager.RINGER_MODE_NORMAL && au.getStreamVolume(android.media.AudioManager.STREAM_RING) > 0));
+        o.put("dnd", Build.VERSION.SDK_INT < 23 || nm == null || nm.getCurrentInterruptionFilter() <= NotificationManager.INTERRUPTION_FILTER_ALL);
+        o.put("address", WakeService.prefs(c).getString("token", null) != null);
+        call.resolve(o);
+    }
+
+    /** The phone's own screen where that one is put right. */
+    @PluginMethod
+    public void fix(PluginCall call) {
+        String k = call.getString("k", "");
+        Context c = getContext();
+        android.net.Uri me = android.net.Uri.parse("package:" + c.getPackageName());
+        Intent i;
+        if ("full".equals(k) && Build.VERSION.SDK_INT >= 34) i = new Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, me);
+        else if ("loud".equals(k)) i = new Intent(android.provider.Settings.ACTION_SOUND_SETTINGS);
+        else if ("dnd".equals(k)) i = new Intent("android.settings.ZEN_MODE_SETTINGS");
+        else i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { c.startActivity(i); call.resolve(); } catch (Exception e) { call.reject("No settings screen"); }
+    }
+
+    /** Rings this phone in a few seconds, as a friend's call would. */
+    @PluginMethod
+    public void testRing(PluginCall call) {
+        final Context c = getContext().getApplicationContext();
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> Ringer.test(c), Math.min(10000, call.getInt("ms", 5000)));
+        call.resolve();
     }
 
     @PluginMethod

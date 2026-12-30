@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
    updater only ever offers a build newer than the installed one, and a phone
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
-const APP_VERSION = 72;
+const APP_VERSION = 73;
 const CODE_OF = 56;
 
 /* Shown as 0.NN. The updater still compares the whole number, so a phone on
@@ -659,6 +659,7 @@ async function unpackDesc(code) {
 function audio() {
   /* Whatever makes a sound wakes a resting call. */
   if (napOn === 2) napTouch();
+  if (!channelUp) afterUse();
   if (!actx) {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return null;
@@ -1436,6 +1437,8 @@ function acquireMic() {
     if (phoneBusy) releaseMic();
     /* What Android said meanwhile about who records was skipped: look now. */
     else if (micYield) otherMicCheck();
+    /* Not wanted any more by the time it opened: closed again. */
+    setTimeout(afterMic, 0);
   });
   return micOpening;
 }
@@ -2533,7 +2536,7 @@ function soundLog(what) {
 let profSoonT = 0;
 function sendProfileSoon() {
   clearTimeout(profSoonT);
-  profSoonT = setTimeout(() => { if (typeof sendProfile === 'function') { sendProfile(); renderGroup(); } }, 300);
+  profSoonT = setTimeout(() => { if (typeof sendProfile === 'function') { sendProfile(); renderGroup(); callNote(); } }, 300);
 }
 let rebuilding = false, lastRebuild = 0;
 function audioRebuild(why, force) {
@@ -7634,6 +7637,7 @@ let linkedTold = null, linkedTimer = 0;
 function tellLinked() {
   const on = !!(primaryUp() || joinedExtras().length);
   if (on) callTalkSeen();
+  callNote();
   if (on === linkedTold) return;
   linkedTold = on;
   document.dispatchEvent(new CustomEvent('girgir:linked', { detail: { on } }));
@@ -10127,6 +10131,7 @@ function renderRoutes(st) {
   const box = $('outChips');
   if (!box || !st || !Array.isArray(st.devices)) return;
   routeNow = st;
+  callNote();
   box.hidden = false;
   if (ui.outRow) ui.outRow.hidden = true;
   box.innerHTML = '';
@@ -12577,6 +12582,7 @@ function takeText(m, who) {
   if (!s) return;
   /* A friend call's text is also their thread's (already there: no more). */
   if (m.id && !dmFromCall(m)) return;
+  noteFromCall(m, who, s);
   const you = atMe(s);
   chatAdd({ type: 'text', who, s, you });
   buzz(you ? [20, 60, 30] : 20);
@@ -12892,6 +12898,8 @@ function camClose() {
   c.w.remove();
   return true;
 }
+/* Off while the picture taken is looked at. */
+function camRest(c) { if (c.stream) c.stream.getTracks().forEach(t => t.stop()); c.stream = null; }
 /* The microphone copies a video used. */
 function camHush(c) { (c.ears || []).forEach(t => t.stop()); c.ears = []; }
 async function camStart(c) {
@@ -12918,7 +12926,7 @@ async function camOpen(want, got, only, instead) {
   time.hidden = true;
   const seg = mvEl('div', 'cm-seg'), shoot = mvEl('button', 'cm-shoot'), flip = mvEl('button', 'cm-flip', '\u{1F504}');
   flip.setAttribute('aria-label', 'Turn the camera around');
-  const c = camSt = { w, view, front: false, want, got, stream: null, rec: null, ears: [], clock: 0, url: '' };
+  const c = camSt = { w, view, only: !!only, front: false, want, got, stream: null, rec: null, ears: [], clock: 0, url: '' };
   const paint = () => {
     w.dataset.want = c.want;
     [...seg.children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === c.want)));
@@ -12988,12 +12996,13 @@ async function camFilm(c, time, paint) {
 }
 /* What came out: Send it, or once more. */
 function camShow(c, blob, ext) {
+  camRest(c);
   const video = ext !== 'jpg', el = mvEl(video ? 'video' : 'img', 'cm-shot');
   c.url = URL.createObjectURL(blob);
   if (video) { el.controls = true; el.playsInline = true; el.setAttribute('playsinline', ''); } else el.alt = 'Your photo';
   el.src = c.url;
   const row = mvEl('div', 'cm-ask'), again = mvEl('button', 'btn', 'Again'), send = mvEl('button', 'btn primary', 'Send');
-  again.onclick = () => { el.remove(); row.remove(); URL.revokeObjectURL(c.url); c.url = ''; c.w.classList.remove('shown'); };
+  again.onclick = () => { el.remove(); row.remove(); URL.revokeObjectURL(c.url); c.url = ''; c.w.classList.remove('shown'); camStart(c).catch(() => { camClose(); toast('The camera would not open', 3000); }); };
   send.onclick = () => {
     const d = new Date(), n = v => String(v).padStart(2, '0'), got = c.got;
     const f = new File([blob], 'GirGir ' + d.getFullYear() + '-' + n(d.getMonth() + 1) + '-' + n(d.getDate()) + ' ' + n(d.getHours()) + '.' + n(d.getMinutes()) + '.' + n(d.getSeconds()) + '.' + ext, { type: blob.type });
@@ -19426,7 +19435,7 @@ ui.togHalf.onclick = () => {
 
 function openSheet(on) {
   ui.sheet.hidden = !on;
-  if (on) setTabsMark();
+  if (on) { setTabsMark(); ringReadyLook(); }
 }
 
 /* ---- Settings in tabs (owner, 4 December) ----
@@ -19439,7 +19448,7 @@ var SET_TAB = 'you';
 var SET_TABS = {
   you: ['nameBox', 'nameNote', 'btnYourCircle', 'btnSosSet', 'togShowCall'],
   sound: ['togCallEar', 'ringPref', 'tonePref', 'vibePref', 'prefNote', 'togReplay', 'togHalf', 'togRoger'],
-  alerts: ['iosHead', 'togSysCall', 'pttHead', 'togBubble', 'pttKeyRow', 'linksRow'],
+  alerts: ['ringReady', 'togMsgSound', 'iosHead', 'togSysCall', 'pttHead', 'togBubble', 'pttKeyRow', 'linksRow'],
   data: ['togData', 'togRange', 'energyPref', 'togAwake', 'togBg'],
   tools: ['togEar', 'togCarKeys', 'togFollow', 'togBarReel', 'togLefty', 'togFullCall',
     'togPadShake', 'togPadWords', 'togTouchStrength', 'togFeelKeys'],
@@ -20228,6 +20237,15 @@ setTimeout(agreeAsk, 0);
    check asks for it). Kinds: new, rework, fix, patch. `tour` only for big ones, 2 to 4
    slides: [drawing, title, one or two short sentences]. */
 var NEWS = [
+  { n: 126, c: 73, d: '2026-12-30', name: 'Like a real call', items: [
+    ['new', 'Android: a call shows its time, Mute, speaker and Hang up in the phone\u2019s notifications, so you never have to open GirGir for them'],
+    ['new', 'Android: texts show their words in the notification. Reply or call from there, even with GirGir closed'],
+    ['new', 'Android: missed calls are counted per person, with Call back and Message'],
+    ['new', 'Android: Settings, Alerts tells you if calls can ring this phone, what is in the way, and rings a test'],
+    ['better', 'After a call, photo, film or voice note the camera, microphone and sound switch off, so the phone rests'],
+    ['fix', 'Leaving GirGir while filming or recording no longer leaves the camera or microphone on'],
+    ['fix', 'Android: hold the GirGir icon to call a friend works']
+  ] },
   { n: 125, c: 72, d: '2026-12-30', name: 'Glass marbles', items: [
     ['new', 'Jakaroo: a new wooden board, glass marbles with a shape inside, and homes to match. Tap Marble to choose yours: flame, leaf, star, swirl, heart, moon, flower or bolt'],
     ['new', 'Jakaroo teams: every seat shows what you can do. Take a computer\u{2019}s seat, ask a friend to swap, or leave yours'],
@@ -20709,6 +20727,175 @@ function napPaint() {
   $('energySay').textContent = L[napPref][1];
 }
 napPaint();
+
+/* ----- After use the phone is its own again (owner, 30 December: "they don't leave the
+   phone hanging when they finish ... phone goes back to normal") -----
+   Microphone: `acquireMic` looks again once whoever asked has had it, so one that opened
+   after the call had ended, or for a film, is closed. Camera: only while its picture is
+   the live one. Sound engine: a running one keeps the phone's sound hardware awake even
+   in silence, so with no call it sleeps soon after the last sound; `audio()` wakes it. */
+var AFTER_MS = 15000;
+var afterT = 0, scanAway = null;
+/* A sound was asked for (`audio()`), or a call ended. */
+function afterUse(ms) {
+  clearTimeout(afterT);
+  afterT = setTimeout(afterLook, ms || AFTER_MS);
+}
+function afterLook() {
+  if (!actx || actx.state !== 'running' || channelUp) return;
+  /* An iPhone may refuse to give the sound back without a tap. */
+  if (hasAudioSession()) return;
+  if (napBusy()) { afterUse(5000); return; }
+  actx.suspend().catch(() => {});
+  glog('sound', 'asleep, nothing plays');
+}
+function afterMic() {
+  if (!channelUp && !live && (document.body.dataset.view || 'setup') === 'setup') micPolicy();
+}
+document.addEventListener('girgir:channel', ev => {
+  if (ev.detail && ev.detail.up) return;
+  /* A photo already taken, or one for the emergency, stays. */
+  if (camSt && !camSt.url && !camSt.only) camClose();
+  setTimeout(afterMic, 0);
+  afterUse(3000);
+  /* No music card left behind in the phone's notifications. */
+  try { if ('mediaSession' in navigator) { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; } } catch (e) { /* not there */ }
+});
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) {
+    if (recSession) recStop();
+    if (mineRec) mineRecUp();
+    if (dmRec) dmRecStop(true);
+    /* The QR camera sleeps while another app is in front. */
+    if (scanning && scanStream) {
+      scanAway = { el: ui.cam.srcObject === scanStream ? ui.cam : ui.codeCam, epoch: camEpoch };
+      scanStream.getTracks().forEach(t => t.stop());
+    }
+    return;
+  }
+  const a = scanAway;
+  scanAway = null;
+  if (!a || a.epoch !== camEpoch || !scanning) return;
+  let s = null;
+  try { s = await navigator.mediaDevices.getUserMedia(camConstraints(camChoice)); } catch (e) { /* taken by another app */ }
+  if (a.epoch !== camEpoch || !scanning) { if (s) s.getTracks().forEach(t => t.stop()); return; }
+  if (!s) { stopScanner(); toast('The camera is busy. Scan again in a moment', 3500); return; }
+  scanStream = s;
+  a.el.srcObject = s;
+  a.el.play().catch(() => {});
+  keepFocusing(s, a.el);
+});
+
+/* ----- The phone's own notifications (Android app; owner, 30 December: "full call
+   functionality and full notification support") -----
+   The call: who it is with, its time, Mute, Speaker and Hang up (CallService.java draws it,
+   `girgir:callact` brings a button back). Told only when something changed. */
+var callNoteWas = '', callNoteAt = 0;
+function callNote() {
+  if (!window.girgirCallSay) return;
+  if (!channelUp) { callNoteWas = ''; callNoteAt = 0; return; }
+  const n = (primaryUp() ? 1 : 0) + joinedExtras().length;
+  if (!n) callNoteAt = 0; else if (!callNoteAt) callNoteAt = Date.now();
+  let name = $('chanName').textContent.trim(), color = '', loud = false, canRoute = false;
+  const h = house && houseLoad();
+  if (h) { name = ringName(h); color = personColor(h.key, h) || ''; }
+  else if (!name || name === 'CHANNEL') name = peerName || 'GirGir';
+  /* With a headset there is more to choose: that is in GirGir. */
+  canRoute = !!(routeNow && routeNow.devices.length && !routeNow.devices.some(d => !/^(speaker|earpiece)$/.test(d.kind)));
+  loud = canRoute && routeLoud();
+  const muted = micOff || (mode === 'open' && openMuted);
+  const o = { name, color, since: callNoteAt, canMute: mode === 'open' && !micOff, muted, canRoute, loud,
+    text: !n ? 'Waiting for someone to join' : (muted ? 'You are muted' : 'GirGir call') + (n > 1 ? ' \u00b7 ' + (n + 1) + ' people' : '') };
+  const s = JSON.stringify(o);
+  if (s === callNoteWas) return;
+  callNoteWas = s;
+  window.girgirCallSay(o);
+}
+document.addEventListener('girgir:callact', ev => {
+  const a = ev.detail && ev.detail.a;
+  if (!channelUp) return;
+  glog('note', a);
+  if (a === 'mute' && mode === 'open') { openMuted = !openMuted; setLive(!openMuted); updateTalk(); sendProfileSoon(); }
+  else if (a === 'speaker') callRoute(routeLoud() ? 'earpiece' : 'speaker');
+  setTimeout(callNote, 60);
+});
+
+/* ----- Settings > Alerts: can this phone ring? -----
+   One line when all is well; else one row for each thing in the way, with its button. */
+var RING_WHY = {
+  notify: ['\u{1F515}', 'Notifications are off', 'Turn on'],
+  ring: ['\u{1F507}', 'Calls are set to silent', 'Fix'],
+  full: ['\u{1F512}', 'A locked phone shows no call', 'Allow'],
+  back: ['\u{1FAAB}', 'Battery settings stop GirGir', 'Fix'],
+  address: ['\u{1F4F6}', 'Not connected for calls yet', ''],
+  loud: ['\u{1F4F3}', 'The phone is on silent', 'Sound'],
+  dnd: ['\u{1F319}', 'Do Not Disturb is on', 'Open']
+};
+var ringBad = [];
+function ringReadyLook() {
+  const P = window.girgirPush;
+  if (!P || !P.ready) return Promise.resolve();
+  return P.ready().then(r => { ringBad = Object.keys(RING_WHY).filter(k => r[k] === false); ringReadyPaint(); if (typeof peopleRender === 'function') peopleRender(); }, () => {});
+}
+function ringReadyPaint() {
+  const card = document.querySelector('#sheet .sheet-card');
+  if (!card) return;
+  let box = $('ringReady');
+  if (!box) {
+    box = musEl('div', 'rr');
+    box.id = 'ringReady';
+    $('setTabs').after(box);
+  }
+  box.innerHTML = '';
+  const hard = ringBad.some(k => k !== 'loud' && k !== 'dnd');
+  const top = musEl('div', 'rr-top' + (ringBad.length ? ' bad' : ''));
+  const t = musEl('button', 'btn small', 'Test');
+  t.type = 'button';
+  t.onclick = () => {
+    buzz(8);
+    t.disabled = true;
+    say.textContent = 'Rings in 5 seconds. Lock the phone to see it there';
+    window.girgirPush.testRing().catch(() => {});
+    setTimeout(ringReadyLook, 20000);
+  };
+  const w = musEl('span', 'rr-t');
+  const say = musEl('span', '', ringBad.length ? '' : 'Even closed or locked');
+  w.append(musEl('b', '', !ringBad.length ? 'Calls ring this phone' : hard ? 'Calls may not ring here' : 'Calls come in quietly now'), say);
+  top.append(musEl('i', '', ringBad.length ? '\u26A0\uFE0F' : '\u2713'), w, t);
+  box.append(top);
+  ringBad.forEach(k => {
+    const [ic, s, go] = RING_WHY[k], row = musEl('div', 'rr-row');
+    row.append(musEl('i', '', ic), musEl('span', 'rr-t', s));
+    if (go) {
+      const b = musEl('button', 'btn small primary', go);
+      b.type = 'button';
+      b.onclick = () => { buzz(8); ringFix(k); };
+      row.append(b);
+    }
+    box.append(row);
+  });
+}
+function ringFix(k) {
+  const P = window.girgirPush;
+  const go = k === 'notify' ? P.state().then(s => s === 'prompt' ? P.ask() : P.settings('app')) : k === 'ring' ? P.settings('ring') : P.fix(k);
+  go.then(ringReadyLook, () => toast('Open GirGir in the phone\u2019s Settings', 3500));
+}
+/* Texts: quiet unless chosen. */
+function msgSoundRow() {
+  if (!window.girgirPush || !window.girgirPush.setMsg || $('togMsgSound')) return;
+  const b = document.createElement('button');
+  b.className = 'sw';
+  b.id = 'togMsgSound';
+  b.innerHTML = '<span class="sw-text"><b>\u{1F4AC} Sound for texts</b><span>Off: a text shows quietly. On: it pops up with a sound.</span></span><span class="sw-knob" aria-hidden="true"></span>';
+  $('ringReady').after(b);
+  prefSwitch('togMsgSound', 'girgir-msg-sound', on => window.girgirPush.setMsg(on));
+  window.girgirPush.setMsg(prefGet('girgir-msg-sound', '0') === '1');
+}
+setTimeout(() => {
+  if (!window.girgirPush || !window.girgirPush.ready) return;
+  ringReadyLook().then(() => { ringReadyPaint(); msgSoundRow(); });
+}, 1200);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(ringReadyLook, 400); });
 /* ---------------- sharing codes ---------------- */
 
 /* A code travels as a link to this app with the code in the fragment. The
@@ -21537,8 +21724,10 @@ function wakeSync() {
         const name = fr ? cleanName(g.peer || g.name) || 'A friend' : cleanHouseName(g.name || '') || 'Your group';
         /* A group's Decline answers nobody: one person declining must not
            stop the others' phones ringing. */
-        list.push({ tag: await wakeTag(g.key), name, to: fr ? wakeTargets(g).map(x => x.to) : [] });
-        if (fr && wakeTargets(g).length) cuts.push({ tag: list[list.length - 1].tag, name, at: g.usedAt || 0, color: g.color || '' });
+        list.push({ tag: await wakeTag(g.key), name, to: fr ? wakeTargets(g).map(x => x.to) : [], color: personColor(g.key, g) || '',
+          /* The key their texts are locked with: a notification shows the words and answers. */
+          dk: fr ? b64u(await sha256('girgir-house-key|' + g.key)) : '' });
+        if (fr && wakeTargets(g).length) cuts.push({ tag: list[list.length - 1].tag, name, at: g.usedAt || 0, color: personColor(g.key, g) || '' });
       }
       window.girgirPush.setFriends(list);
       /* Holding GirGir's icon: call the top three friends (owner). */
@@ -22781,6 +22970,7 @@ async function takeWake(g, m) {
   if (window.girgirCalls) window.girgirCalls.incoming(await wakeTag(g.key), id, name);
 }
 window.addEventListener('girgir:push', async ev => {
+  if (ev.detail && ev.detail.t === 'test') { toast('It rings \u2713', 2500); return; }
   const m = ev.detail || {};
   const g = await friendByWakeTag(String(m.t || ''));
   if (g) takeWake(g, m);
@@ -23153,6 +23343,7 @@ function callsSeenFor(key) {
   let n = 0;
   for (const e of list) if (e.res === 'missed' && !e.seen && (!key || e.key === key)) { e.seen = true; n++; }
   if (n) callsKeep(list);
+  if (window.girgirPush && window.girgirPush.clear) (key ? [ringByKey(key)] : groupsLoad()).filter(Boolean).forEach(async g => window.girgirPush.clear(await wakeTag(g.key), false));
 }
 function callsBadge() {
   const b = $('btnCalls');
@@ -23423,7 +23614,7 @@ function dmGot(g, msgs, how) {
   if (!n) return 0;
   glog('dm', 'in ' + n + ' (' + how + ')');
   if (dmOpenKey === g.key && !document.hidden) dmReadNow(g.key);
-  else if (how !== 'call') {
+  else if (how !== 'call' && how !== 'app') {
     buzz(8);
     const last = msgs[msgs.length - 1];
     hapTell(friendName(g), clipText(cleanText(String(last.s || '')), 160, 400), { go: 'Reply', must: 1, page: 1, ic: 'text', run: () => dmOpen(g.key) });
@@ -23434,6 +23625,7 @@ function dmReadNow(key) {
   const o = dmAll(), t = o[key];
   if (!t) return;
   const top = t.m.filter(x => !x.me).reduce((a, x) => Math.max(a, x.at), 0);
+  if (window.girgirPush && window.girgirPush.clear) wakeTag(key).then(tag => window.girgirPush.clear(tag, true));
   if (top > (t.rd || 0)) { t.rd = top; dmSaveAll(o); const g = friendByKey(key); if (g && dmCanAway(g)) dmSync(g); }
 }
 /* What this phone says to the friend in the room. */
@@ -23586,9 +23778,36 @@ function dmFromCall(m) {
   const h = house && houseLoad();
   if (!h || h.kind !== 'friend' || typeof m.id !== 'string') return true;
   const n = dmGot(h, [{ id: m.id, at: m.at, s: m.s }], 'call');
-  if (n) dmReadNow(h.key);
+  if (n && !document.hidden) dmReadNow(h.key);
   return n > 0;
 }
+/* A text over the call while GirGir is behind another app: the phone shows it. */
+async function noteFromCall(m, who, s) {
+  const h = house && houseLoad(), P = window.girgirPush;
+  if (!h || !document.hidden || !P || !P.note) return;
+  P.note({ t: await wakeTag(h.key), id: typeof m.id === 'string' ? m.id : dmNewId(), who, s });
+}
+/* Texts that came, or were answered, in a notification (Texts.java). */
+async function textsFromApp() {
+  const P = window.girgirPush;
+  if (!P || !P.texts) return;
+  const by = new Map();
+  for (const x of await P.texts()) {
+    const g = await friendByWakeTag(String(x.t || ''));
+    if (!g || g.kind !== 'friend') continue;
+    if (x.me) { if (dmTake(g.key, [{ id: x.id, at: x.at, s: x.s, st: x.ok ? 's' : 'q' }], true)) by.set(g, 1); }
+    else if (dmGot(g, [x], 'app') && !by.has(g)) by.set(g, 0);
+  }
+  for (const [g, mine] of by) {
+    /* Answered is read. */
+    if (mine) { dmReadNow(g.key); if (dmLinked(g.key)) dmFlushCall(); }
+    dmSync(g, 4000);
+  }
+  if (by.size) { dmPaintSoon(); peopleRender(); }
+}
+document.addEventListener('girgir:texts', textsFromApp);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(textsFromApp, 500); });
+setTimeout(textsFromApp, 1300);
 /* Look in every friend's room now and then (texts that came while this
    phone was off or without wake-ups). */
 async function dmSweep(now) {
@@ -23613,7 +23832,7 @@ window.addEventListener('girgir:push', async ev => {
     const n = await unseal(await dmKeys(g.key), String(m.b));
     if (n && n.t === 'dm1') dmGot(g, [n], 'wake');
   }
-  if (m.opened) dmOpen(g.key);
+  if (m.opened) { await textsFromApp(); dmOpen(g.key); }
   dmSync(g, 4000);
 });
 
@@ -23764,7 +23983,17 @@ function dmOpen(key) {
   requestAnimationFrame(() => { const l = $('dmList'); if (l) l.scrollTop = l.scrollHeight; });
   glog('dm', 'opened');
 }
+function dmRecAsk(key, ms, go) {
+  if (document.hidden) {
+    const back = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', back); setTimeout(() => dmRecAsk(key, ms, go), 600); };
+    document.addEventListener('visibilitychange', back);
+    return;
+  }
+  const g = friendByKey(key);
+  if (g) timedCard('Send your voice note?', 'To ' + friendName(g) + ' \u00b7 ' + Math.max(1, Math.round(ms / 1000)) + ' s', [{ label: 'Send', value: 'send', primary: true }, { label: 'Throw away', value: 'no' }], 12000, 'no', true).then(k => { if (k === 'send') go(); });
+}
 function dmClose() {
+  if (dmRec) dmRecStop(true);
   const w = $('dmSheet');
   if (w) w.hidden = true;
   document.body.classList.remove('dm-on');
@@ -24003,6 +24232,8 @@ async function dmRecToggle() {
   g.connect(dest);
   const chunks = [];
   let mr;
+  /* The thread was left while the microphone opened. */
+  if (document.hidden || dmOpenKey !== key) { micTesting = false; setTimeout(micPolicy, 0); return; }
   try { mr = new MediaRecorder(dest.stream); } catch (e) { micTesting = false; setTimeout(micPolicy, 0); return; }
   mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   mr.start(500);
@@ -24017,7 +24248,9 @@ async function dmRecToggle() {
   b.textContent = '\u23F9 0:00';
   buzz(15);
 }
-function dmRecStop() {
+/* left: the thread or GirGir was left while it recorded. It stops there, and nothing is
+   sent without asking. */
+function dmRecStop(left) {
   const r = dmRec;
   dmRec = null;
   if (!r) return;
@@ -24031,7 +24264,8 @@ function dmRecStop() {
     setTimeout(micPolicy, 0);
     if (ms < 700 || !r.chunks.length) return;
     const blob = new Blob(r.chunks, { type: (r.mr.mimeType || 'audio/webm').split(';')[0] });
-    dmSendMedia(r.key, blob, 'Voice note.' + (/mp4|aac/.test(blob.type) ? 'm4a' : 'webm'));
+    const go = () => dmSendMedia(r.key, blob, 'Voice note.' + (/mp4|aac/.test(blob.type) ? 'm4a' : 'webm'));
+    if (left) dmRecAsk(r.key, ms, go); else go();
   };
   try { r.mr.stop(); } catch (e) { micTesting = false; }
 }
@@ -25177,7 +25411,8 @@ function peopleRender() {
   const page = homeTab === 'msgs' ? homeMsgs().map(x => x.g) : all.filter(g => (g.kind === 'friend') === (homeTab === 'calls'));
   const data = page.map(g => ({ key: g.key, fr: g.kind === 'friend', wait: !houseOthers(g).length, name: ringName(g), icon: g.icon || '', c: personColor(g.key, g), l: personLine(g), on: lineOn(g.key) || lineInCall(g.key) > 0 }))
     .filter(d => !q || d.name.toLowerCase().includes(q));
-  const ask = window.girgirPush && (ringOkState === 'prompt' || ringOkState === 'denied') ? ringOkState : '';
+  const ask = window.girgirPush && (ringOkState === 'prompt' || ringOkState === 'denied') ? ringOkState
+    : ringBad.some(k => k === 'ring' || k === 'full' || k === 'back') ? 'fix' : '';
   const msgs = homeTab === 'msgs' ? homeMsgs() : null;
   const recent = homeTab === 'calls' && !q ? callsGrouped(callsLoad()).slice(0, 8) : [];
   const sig = JSON.stringify([homeTab, data, ask, page.length > 7, q, recent, recent.map(e => callWhen(e.at)), msgs && msgs.map(m => [m.last && [m.last.id, callWhen(m.last.at)], m.n])]);
@@ -25201,8 +25436,9 @@ function peopleRender() {
   if (ask && homeTab === 'calls') {
     /* Without Android's permission a closed GirGir cannot ring. */
     const b = mk('button', 'pl-ask');
-    b.append(mk('span', 'pl-ask-ic', '\u{1F515}'), mk('b', null, 'Calls can\u2019t ring this phone'), mk('em', null, 'Turn on'));
+    b.append(mk('span', 'pl-ask-ic', '\u{1F515}'), mk('b', null, ask === 'fix' ? 'Calls may not ring this phone' : 'Calls can\u2019t ring this phone'), mk('em', null, ask === 'fix' ? 'See' : 'Turn on'));
     b.onclick = () => {
+      if (ask === 'fix') { SET_TAB = 'alerts'; openSheet(true); return; }
       const push = window.girgirPush;
       if (ask !== 'prompt' && push.web) { toast('Turn on GirGir in the phone\u2019s Settings, under Notifications', 5000); return; }
       (ask === 'prompt' ? push.ask() : push.settings('app')).then(() => ringStateCheck(), () => toast('Allow notifications for GirGir in Android settings', 4000));

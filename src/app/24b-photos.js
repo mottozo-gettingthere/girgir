@@ -129,6 +129,8 @@ function camClose() {
   c.w.remove();
   return true;
 }
+/* Off while the picture taken is looked at. */
+function camRest(c) { if (c.stream) c.stream.getTracks().forEach(t => t.stop()); c.stream = null; }
 /* The microphone copies a video used. */
 function camHush(c) { (c.ears || []).forEach(t => t.stop()); c.ears = []; }
 async function camStart(c) {
@@ -155,7 +157,7 @@ async function camOpen(want, got, only, instead) {
   time.hidden = true;
   const seg = mvEl('div', 'cm-seg'), shoot = mvEl('button', 'cm-shoot'), flip = mvEl('button', 'cm-flip', '\u{1F504}');
   flip.setAttribute('aria-label', 'Turn the camera around');
-  const c = camSt = { w, view, front: false, want, got, stream: null, rec: null, ears: [], clock: 0, url: '' };
+  const c = camSt = { w, view, only: !!only, front: false, want, got, stream: null, rec: null, ears: [], clock: 0, url: '' };
   const paint = () => {
     w.dataset.want = c.want;
     [...seg.children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === c.want)));
@@ -225,12 +227,13 @@ async function camFilm(c, time, paint) {
 }
 /* What came out: Send it, or once more. */
 function camShow(c, blob, ext) {
+  camRest(c);
   const video = ext !== 'jpg', el = mvEl(video ? 'video' : 'img', 'cm-shot');
   c.url = URL.createObjectURL(blob);
   if (video) { el.controls = true; el.playsInline = true; el.setAttribute('playsinline', ''); } else el.alt = 'Your photo';
   el.src = c.url;
   const row = mvEl('div', 'cm-ask'), again = mvEl('button', 'btn', 'Again'), send = mvEl('button', 'btn primary', 'Send');
-  again.onclick = () => { el.remove(); row.remove(); URL.revokeObjectURL(c.url); c.url = ''; c.w.classList.remove('shown'); };
+  again.onclick = () => { el.remove(); row.remove(); URL.revokeObjectURL(c.url); c.url = ''; c.w.classList.remove('shown'); camStart(c).catch(() => { camClose(); toast('The camera would not open', 3000); }); };
   send.onclick = () => {
     const d = new Date(), n = v => String(v).padStart(2, '0'), got = c.got;
     const f = new File([blob], 'GirGir ' + d.getFullYear() + '-' + n(d.getMonth() + 1) + '-' + n(d.getDate()) + ' ' + n(d.getHours()) + '.' + n(d.getMinutes()) + '.' + n(d.getSeconds()) + '.' + ext, { type: blob.type });

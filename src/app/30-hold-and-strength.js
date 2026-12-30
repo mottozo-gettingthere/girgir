@@ -678,7 +678,7 @@ ui.togHalf.onclick = () => {
 
 function openSheet(on) {
   ui.sheet.hidden = !on;
-  if (on) setTabsMark();
+  if (on) { setTabsMark(); ringReadyLook(); }
 }
 
 /* ---- Settings in tabs (owner, 4 December) ----
@@ -695,7 +695,7 @@ var SET_TABS = {
 //#cell
   sound: ['togCallEar', 'ringPref', 'tonePref', 'vibePref', 'prefNote', 'togReplay', 'togHalf', 'togRoger'],
 //#both
-  alerts: ['iosHead', 'togSysCall', 'pttHead', 'togBubble', 'pttKeyRow', 'linksRow'],
+  alerts: ['ringReady', 'togMsgSound', 'iosHead', 'togSysCall', 'pttHead', 'togBubble', 'pttKeyRow', 'linksRow'],
   data: ['togData', 'togRange', 'energyPref', 'togAwake', 'togBg'],
   tools: ['togEar', 'togCarKeys', 'togFollow', 'togBarReel', 'togLefty', 'togFullCall',
     'togPadShake', 'togPadWords', 'togTouchStrength', 'togFeelKeys'],

@@ -5578,3 +5578,14 @@ body.resting #restVeil { opacity: .5; visibility: visible; transition: opacity 1
 body.resting #viewLive *, body.resting #viewLive *::before, body.resting #viewLive *::after,
 body.resting #phone *, body.resting #phone *::before, body.resting #phone *::after { animation-play-state: paused !important; }
 #energyPref .note { margin: 0; }
+/* Settings > Alerts: can this phone ring? (30f-call-note.js) */
+.rr { flex: none; font-family: var(--sans); margin: 14px 0 4px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel-2); overflow: hidden; }
+.rr-top, .rr-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 60px; box-sizing: border-box; }
+.rr-row { border-top: 1px solid var(--line); }
+.rr i { flex: none; width: 26px; font-style: normal; font-size: var(--fs-18); text-align: center; }
+.rr-top:not(.bad) > i { color: var(--mint); font-weight: 800; }
+.rr-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-14); }
+.rr-t b { font-size: var(--fs-15); }
+.rr-t span { color: var(--muted); font-size: var(--fs-13); }
+.rr-t span:empty { display: none; }
+.rr .btn.small { flex: none; margin: 0; font-family: inherit; letter-spacing: 0; }

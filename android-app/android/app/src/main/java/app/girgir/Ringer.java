@@ -15,10 +15,6 @@ import android.net.Uri;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.Person;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -133,7 +129,7 @@ public class Ringer {
             .putString("ring_name", name).apply();
         if (!post(c, false)) return;
         /* Bluetooth, the car and a watch see the call too (CallLink). */
-        CallLink.incoming(c, tag, id, at, name, false);
+        if (!TEST.equals(tag)) CallLink.incoming(c, tag, id, at, name, false);
     }
 
     /** The ring's notification, from what show() kept; silent = no sound
@@ -159,9 +155,9 @@ public class Ringer {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION)
             .putExtra("t", tag).putExtra("id", id).putExtra("at", at).putExtra("name", name);
         PendingIntent fullPi = PendingIntent.getActivity(c, 3, full, flags);
-        Person caller = new Person.Builder().setName(name).setImportant(true).build();
+        Person caller = Faces.of(c, tag, name);
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, ch)
-            .setSmallIcon(c.getApplicationInfo().icon)
+            .setSmallIcon(R.drawable.ic_stat_call)
             .setContentTitle(name)
             .setContentText("GirGir call")
             .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -261,21 +257,46 @@ public class Ringer {
         return a;
     }
 
+    /** One a caller, counting; Call back and Message work from it. */
     static void missed(Context c, String name, String tag, String id) {
+        if (TEST.equals(tag)) return;
         logCall(c, "missed", tag, id, name);
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         WakeService.channels(c, nm);
-        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent pi = PendingIntent.getActivity(c, 4, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        int n = 1, code = 4000 + ((tag == null ? 0 : tag.hashCode()) & 0xffff), flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        if (Build.VERSION.SDK_INT >= 23) {
+            try {
+                for (android.service.notification.StatusBarNotification s : nm.getActiveNotifications()) {
+                    if (s.getId() != MISSED_NOTE || !missedTag(tag).equals(s.getTag())) continue;
+                    if (id != null && id.equals(s.getNotification().extras.getString("gg_id"))) return;
+                    n = s.getNotification().extras.getInt("gg_n", 1) + 1;
+                }
+            } catch (Exception ignored) { }
+        }
+        android.os.Bundle x = new android.os.Bundle();
+        x.putInt("gg_n", n);
+        x.putString("gg_id", id);
+        PendingIntent back = PendingIntent.getActivity(c, code + 0x10000, Texts.intent(c, "dial", tag), flags);
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, WakeService.CH_PING)
-            .setSmallIcon(c.getApplicationInfo().icon)
-            .setContentTitle("Missed GirGir call")
-            .setContentText(name)
+            .setSmallIcon(R.drawable.ic_stat_call)
+            .setColor(Faces.colour("#e5484d"))
+            .setLargeIcon(Faces.circle(name, prefs(c).getString("c_" + tag, null), 1f))
+            .setContentTitle(name)
+            .setContentText(n > 1 ? n + " missed calls" : "Missed call")
+            .setNumber(n)
             .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
-            .setContentIntent(pi)
+            .setContentIntent(PendingIntent.getActivity(c, code, Texts.intent(c, "see", tag), flags))
+            .addExtras(x)
+            .addAction(R.drawable.ic_note_call, "Call back", back)
             .setAutoCancel(true);
-        try { nm.notify(MISSED_NOTE, b.build()); } catch (SecurityException e) { /* not allowed */ }
+        if (Texts.friend(c, tag)) b.addAction(R.drawable.ic_note_text, "Message", PendingIntent.getActivity(c, code + 0x20000, Texts.intent(c, "msg", tag), flags));
+        try { nm.notify(missedTag(tag), MISSED_NOTE, b.build()); } catch (SecurityException e) { /* not allowed */ }
+    }
+    private static String missedTag(String tag) { return "missed:" + tag; }
+    static void clearMissed(Context c, String tag) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(missedTag(tag), MISSED_NOTE);
     }
 
     /** Answered (Accept on the pop-up opens GirGir directly, so nothing else
@@ -320,7 +341,7 @@ public class Ringer {
         }
         PendingIntent pi = PendingIntent.getActivity(c, 5, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_ON)
-            .setSmallIcon(c.getApplicationInfo().icon)
+            .setSmallIcon(R.drawable.ic_stat_call)
             .setContentTitle("GirGir call with " + (name == null ? "a friend" : name))
             .setContentText("Tap to talk")
             .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -340,33 +361,22 @@ public class Ringer {
     }
 
     static void decline(Context c, String tag, String id) {
+        if (TEST.equals(tag)) { stop(c); return; }
         logCall(c, "declined", tag, id, prefs(c).getString("ring_name", "A friend"));
         stop(c);
         CallLink.endRinging(c, id, android.telecom.DisconnectCause.REJECTED);
-        String saved = prefs(c).getString("w_" + tag, null);
-        if (saved == null || tag == null || id == null) return;
-        final String t = tag, i = id, list = saved;
-        new Thread(() -> {
-            try {
-                JSONArray tos = new JSONArray(list);
-                for (int n = 0; n < tos.length() && n < 4; n++) {
-                    JSONObject body = new JSONObject();
-                    body.put("to", tos.getString(n));
-                    body.put("k", "cancel");
-                    body.put("t", t);
-                    body.put("id", i);
-                    HttpURLConnection h = (HttpURLConnection) new URL(WAKE_URL).openConnection();
-                    h.setRequestMethod("POST");
-                    h.setConnectTimeout(8000);
-                    h.setReadTimeout(8000);
-                    h.setDoOutput(true);
-                    h.setRequestProperty("Content-Type", "application/json");
-                    h.setRequestProperty("Origin", "https://localhost");
-                    try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
-                    h.getResponseCode();
-                    h.disconnect();
-                }
-            } catch (Exception e) { /* offline: the caller times out after 30 s */ }
-        }).start();
+        final Context app = c.getApplicationContext();
+        /* Offline: the caller times out after 30 s. */
+        new Thread(() -> Wake.send(app, tag, "cancel", id, null)).start();
+    }
+
+    /* ----- "Can this phone ring?" (Settings): the real ring, with nobody calling ----- */
+    static final String TEST = "test";
+    static void test(Context c) {
+        java.util.HashMap<String, String> d = new java.util.HashMap<>();
+        d.put("t", TEST);
+        d.put("id", TEST + System.currentTimeMillis());
+        d.put("at", String.valueOf(System.currentTimeMillis() - RING_MS + 12000));
+        show(c, d, "GirGir test");
     }
 }

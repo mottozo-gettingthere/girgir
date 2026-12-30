@@ -83,9 +83,39 @@ public class CallServicePlugin extends Plugin {
         }
     }
 
+    private static CallServicePlugin live;
+
+    @Override
+    public void load() { live = this; }
+
+    /** The page is gone, and the call with it: nothing stays on for it. */
     @Override
     protected void handleOnDestroy() {
         stopWatching();
+        if (live != this) return;
+        live = null;
+        if (!CallService.running) return;
+        CallLink.end(getContext(), android.telecom.DisconnectCause.LOCAL);
+        getContext().stopService(new Intent(getContext(), CallService.class));
+    }
+
+    /** A button on the call's notification: mute, speaker or end. False: no page to hear it. */
+    static boolean act(String a) {
+        CallServicePlugin p = live;
+        if (p == null) return false;
+        JSObject o = new JSObject();
+        o.put("a", a);
+        p.notifyListeners("act", o);
+        return true;
+    }
+
+    /** Who the call is with and how it stands, for its notification. */
+    @PluginMethod
+    public void say(PluginCall call) {
+        CallService.say(call.getString("name", ""), call.getString("color"), call.getString("text", ""),
+            call.getLong("since", 0L), Boolean.TRUE.equals(call.getBoolean("canMute", false)), Boolean.TRUE.equals(call.getBoolean("muted", false)),
+            Boolean.TRUE.equals(call.getBoolean("canRoute", false)), Boolean.TRUE.equals(call.getBoolean("loud", false)));
+        call.resolve();
     }
 
     @PluginMethod

@@ -190,7 +190,8 @@ function peopleRender() {
   const page = homeTab === 'msgs' ? homeMsgs().map(x => x.g) : all.filter(g => (g.kind === 'friend') === (homeTab === 'calls'));
   const data = page.map(g => ({ key: g.key, fr: g.kind === 'friend', wait: !houseOthers(g).length, name: ringName(g), icon: g.icon || '', c: personColor(g.key, g), l: personLine(g), on: lineOn(g.key) || lineInCall(g.key) > 0 }))
     .filter(d => !q || d.name.toLowerCase().includes(q));
-  const ask = window.girgirPush && (ringOkState === 'prompt' || ringOkState === 'denied') ? ringOkState : '';
+  const ask = window.girgirPush && (ringOkState === 'prompt' || ringOkState === 'denied') ? ringOkState
+    : ringBad.some(k => k === 'ring' || k === 'full' || k === 'back') ? 'fix' : '';
   const msgs = homeTab === 'msgs' ? homeMsgs() : null;
   const recent = homeTab === 'calls' && !q ? callsGrouped(callsLoad()).slice(0, 8) : [];
   const sig = JSON.stringify([homeTab, data, ask, page.length > 7, q, recent, recent.map(e => callWhen(e.at)), msgs && msgs.map(m => [m.last && [m.last.id, callWhen(m.last.at)], m.n])]);
@@ -225,8 +226,9 @@ function peopleRender() {
   if (ask && homeTab === 'calls') {
     /* Without Android's permission a closed GirGir cannot ring. */
     const b = mk('button', 'pl-ask');
-    b.append(mk('span', 'pl-ask-ic', '\u{1F515}'), mk('b', null, 'Calls can\u2019t ring this phone'), mk('em', null, 'Turn on'));
+    b.append(mk('span', 'pl-ask-ic', '\u{1F515}'), mk('b', null, ask === 'fix' ? 'Calls may not ring this phone' : 'Calls can\u2019t ring this phone'), mk('em', null, ask === 'fix' ? 'See' : 'Turn on'));
     b.onclick = () => {
+      if (ask === 'fix') { SET_TAB = 'alerts'; openSheet(true); return; }
       const push = window.girgirPush;
       if (ask !== 'prompt' && push.web) { toast('Turn on GirGir in the phone\u2019s Settings, under Notifications', 5000); return; }
       (ask === 'prompt' ? push.ask() : push.settings('app')).then(() => ringStateCheck(), () => toast('Allow notifications for GirGir in Android settings', 4000));

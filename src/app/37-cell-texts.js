@@ -94,7 +94,7 @@ function dmGot(g, msgs, how) {
   if (!n) return 0;
   glog('dm', 'in ' + n + ' (' + how + ')');
   if (dmOpenKey === g.key && !document.hidden) dmReadNow(g.key);
-  else if (how !== 'call') {
+  else if (how !== 'call' && how !== 'app') {
     buzz(8);
     const last = msgs[msgs.length - 1];
     hapTell(friendName(g), clipText(cleanText(String(last.s || '')), 160, 400), { go: 'Reply', must: 1, page: 1, ic: 'text', run: () => dmOpen(g.key) });
@@ -105,6 +105,7 @@ function dmReadNow(key) {
   const o = dmAll(), t = o[key];
   if (!t) return;
   const top = t.m.filter(x => !x.me).reduce((a, x) => Math.max(a, x.at), 0);
+  if (window.girgirPush && window.girgirPush.clear) wakeTag(key).then(tag => window.girgirPush.clear(tag, true));
   if (top > (t.rd || 0)) { t.rd = top; dmSaveAll(o); const g = friendByKey(key); if (g && dmCanAway(g)) dmSync(g); }
 }
 /* What this phone says to the friend in the room. */
@@ -257,9 +258,36 @@ function dmFromCall(m) {
   const h = house && houseLoad();
   if (!h || h.kind !== 'friend' || typeof m.id !== 'string') return true;
   const n = dmGot(h, [{ id: m.id, at: m.at, s: m.s }], 'call');
-  if (n) dmReadNow(h.key);
+  if (n && !document.hidden) dmReadNow(h.key);
   return n > 0;
 }
+/* A text over the call while GirGir is behind another app: the phone shows it. */
+async function noteFromCall(m, who, s) {
+  const h = house && houseLoad(), P = window.girgirPush;
+  if (!h || !document.hidden || !P || !P.note) return;
+  P.note({ t: await wakeTag(h.key), id: typeof m.id === 'string' ? m.id : dmNewId(), who, s });
+}
+/* Texts that came, or were answered, in a notification (Texts.java). */
+async function textsFromApp() {
+  const P = window.girgirPush;
+  if (!P || !P.texts) return;
+  const by = new Map();
+  for (const x of await P.texts()) {
+    const g = await friendByWakeTag(String(x.t || ''));
+    if (!g || g.kind !== 'friend') continue;
+    if (x.me) { if (dmTake(g.key, [{ id: x.id, at: x.at, s: x.s, st: x.ok ? 's' : 'q' }], true)) by.set(g, 1); }
+    else if (dmGot(g, [x], 'app') && !by.has(g)) by.set(g, 0);
+  }
+  for (const [g, mine] of by) {
+    /* Answered is read. */
+    if (mine) { dmReadNow(g.key); if (dmLinked(g.key)) dmFlushCall(); }
+    dmSync(g, 4000);
+  }
+  if (by.size) { dmPaintSoon(); peopleRender(); }
+}
+document.addEventListener('girgir:texts', textsFromApp);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(textsFromApp, 500); });
+setTimeout(textsFromApp, 1300);
 /* Look in every friend's room now and then (texts that came while this
    phone was off or without wake-ups). */
 async function dmSweep(now) {
@@ -284,7 +312,7 @@ window.addEventListener('girgir:push', async ev => {
     const n = await unseal(await dmKeys(g.key), String(m.b));
     if (n && n.t === 'dm1') dmGot(g, [n], 'wake');
   }
-  if (m.opened) dmOpen(g.key);
+  if (m.opened) { await textsFromApp(); dmOpen(g.key); }
   dmSync(g, 4000);
 });
 
@@ -435,7 +463,17 @@ function dmOpen(key) {
   requestAnimationFrame(() => { const l = $('dmList'); if (l) l.scrollTop = l.scrollHeight; });
   glog('dm', 'opened');
 }
+function dmRecAsk(key, ms, go) {
+  if (document.hidden) {
+    const back = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', back); setTimeout(() => dmRecAsk(key, ms, go), 600); };
+    document.addEventListener('visibilitychange', back);
+    return;
+  }
+  const g = friendByKey(key);
+  if (g) timedCard('Send your voice note?', 'To ' + friendName(g) + ' \u00b7 ' + Math.max(1, Math.round(ms / 1000)) + ' s', [{ label: 'Send', value: 'send', primary: true }, { label: 'Throw away', value: 'no' }], 12000, 'no', true).then(k => { if (k === 'send') go(); });
+}
 function dmClose() {
+  if (dmRec) dmRecStop(true);
   const w = $('dmSheet');
   if (w) w.hidden = true;
   document.body.classList.remove('dm-on');
@@ -674,6 +712,8 @@ async function dmRecToggle() {
   g.connect(dest);
   const chunks = [];
   let mr;
+  /* The thread was left while the microphone opened. */
+  if (document.hidden || dmOpenKey !== key) { micTesting = false; setTimeout(micPolicy, 0); return; }
   try { mr = new MediaRecorder(dest.stream); } catch (e) { micTesting = false; setTimeout(micPolicy, 0); return; }
   mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   mr.start(500);
@@ -688,7 +728,9 @@ async function dmRecToggle() {
   b.textContent = '\u23F9 0:00';
   buzz(15);
 }
-function dmRecStop() {
+/* left: the thread or GirGir was left while it recorded. It stops there, and nothing is
+   sent without asking. */
+function dmRecStop(left) {
   const r = dmRec;
   dmRec = null;
   if (!r) return;
@@ -702,7 +744,8 @@ function dmRecStop() {
     setTimeout(micPolicy, 0);
     if (ms < 700 || !r.chunks.length) return;
     const blob = new Blob(r.chunks, { type: (r.mr.mimeType || 'audio/webm').split(';')[0] });
-    dmSendMedia(r.key, blob, 'Voice note.' + (/mp4|aac/.test(blob.type) ? 'm4a' : 'webm'));
+    const go = () => dmSendMedia(r.key, blob, 'Voice note.' + (/mp4|aac/.test(blob.type) ? 'm4a' : 'webm'));
+    if (left) dmRecAsk(r.key, ms, go); else go();
   };
   try { r.mr.stop(); } catch (e) { micTesting = false; }
 }

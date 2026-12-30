@@ -1271,6 +1271,7 @@ function takeText(m, who) {
 //#cell
   /* A friend call's text is also their thread's (already there: no more). */
   if (m.id && !dmFromCall(m)) return;
+  noteFromCall(m, who, s);
 //#both
   const you = atMe(s);
   chatAdd({ type: 'text', who, s, you });

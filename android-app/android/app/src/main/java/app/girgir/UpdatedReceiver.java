@@ -23,8 +23,8 @@ public class UpdatedReceiver extends BroadcastReceiver {
             if (nm == null) return;
             WakeService.channels(c, nm);
             PendingIntent pi = PendingIntent.getActivity(c, 7, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            nm.notify(4107, new NotificationCompat.Builder(c, WakeService.CH_MSG)
-                .setSmallIcon(c.getApplicationInfo().icon)
+            nm.notify(4107, new NotificationCompat.Builder(c, WakeService.msgChannel(c))
+                .setSmallIcon(R.drawable.ic_stat_call)
                 .setContentTitle("GirGir is updated")
                 .setContentText("Tap to open the new version")
                 .setContentIntent(pi)

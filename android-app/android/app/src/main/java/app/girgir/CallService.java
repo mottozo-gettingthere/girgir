@@ -59,23 +59,7 @@ public class CallService extends Service {
             try { nm.deleteNotificationChannel(OLD_CHANNEL_ID); } catch (Exception ignored) { }
         }
 
-        Intent open = new Intent(this, MainActivity.class);
-        open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-        PendingIntent tap = PendingIntent.getActivity(this, 0, open,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-
-        Notification n = new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_call)
-            .setContentTitle("Girgir")
-            .setContentText(text)
-            .setContentIntent(tap)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .build();
+        Notification n = build(this, text);
 
         try {
             int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
@@ -97,6 +81,47 @@ public class CallService extends Service {
     }
 
     private static CallService current;
+
+    /* What the page says about the call (callNote, src/app/30f-call-note.js), for the
+       notification: like the phone's own, with the time, Mute, Speaker and Hang up. */
+    private static String who = "", colour = null, said = "";
+    private static long since = 0;
+    private static boolean canMute, muted, canRoute, loud;
+
+    static void say(String name, String col, String text, long at, boolean cm, boolean m, boolean cr, boolean l) {
+        who = name; colour = col; said = text; since = at; canMute = cm; muted = m; canRoute = cr; loud = l;
+        CallService s = current;
+        if (s == null) return;
+        NotificationManager nm = (NotificationManager) s.getSystemService(Context.NOTIFICATION_SERVICE);
+        try { if (nm != null) nm.notify(NOTIFICATION_ID, build(s, said)); } catch (Exception ignored) { }
+    }
+
+    private static Notification build(Context c, String text) {
+        Intent open = new Intent(c, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        PendingIntent tap = PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent end = NoteActions.call(c, "end", 21);
+        boolean on = since > 0;
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_call)
+            .setContentTitle(who.isEmpty() ? "GirGir" : who)
+            .setContentText(said.isEmpty() ? text : said)
+            .setContentIntent(tap)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setColor(Faces.colour("#4fd6c0"))
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE);
+        /* Nobody there yet: a plain line, with a way out. */
+        if (!on) return b.setShowWhen(false).addAction(R.drawable.ic_note_call, "Hang up", end).build();
+        b.setUsesChronometer(true).setWhen(since).setShowWhen(true)
+            .setStyle(NotificationCompat.CallStyle.forOngoingCall(Faces.person(who, colour), end));
+        if (canMute) b.addAction(muted ? R.drawable.ic_note_micoff : R.drawable.ic_note_mic, muted ? "Unmute" : "Mute", NoteActions.call(c, "mute", 22));
+        if (canRoute) b.addAction(loud ? R.drawable.ic_note_loud : R.drawable.ic_note_ear, loud ? "Ear" : "Loud", NoteActions.call(c, "speaker", 23));
+        return b.build();
+    }
 
     /* A call that rests (src/app/30d-rest.js) lets the Wi-Fi radio sleep between
        packets; the link stays up on the processor lock alone. */
@@ -133,6 +158,7 @@ public class CallService extends Service {
     public void onDestroy() {
         running = false;
         current = null;
+        who = ""; colour = null; said = ""; since = 0; canMute = muted = canRoute = loud = false;
         try { if (wakeLock != null && wakeLock.isHeld()) wakeLock.release(); } catch (Exception ignored) { }
         try { if (wifiLock != null && wifiLock.isHeld()) wifiLock.release(); } catch (Exception ignored) { }
         wakeLock = null;

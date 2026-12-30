@@ -106,6 +106,7 @@ function callsSeenFor(key) {
   let n = 0;
   for (const e of list) if (e.res === 'missed' && !e.seen && (!key || e.key === key)) { e.seen = true; n++; }
   if (n) callsKeep(list);
+  if (window.girgirPush && window.girgirPush.clear) (key ? [ringByKey(key)] : groupsLoad()).filter(Boolean).forEach(async g => window.girgirPush.clear(await wakeTag(g.key), false));
 }
 function callsBadge() {
   const b = $('btnCalls');

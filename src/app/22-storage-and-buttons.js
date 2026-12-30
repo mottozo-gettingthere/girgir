@@ -443,6 +443,7 @@ function renderRoutes(st) {
   if (!box || !st || !Array.isArray(st.devices)) return;
 //#cell
   routeNow = st;
+  callNote();
 //#both
   box.hidden = false;
   if (ui.outRow) ui.outRow.hidden = true;

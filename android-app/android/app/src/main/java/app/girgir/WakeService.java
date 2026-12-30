@@ -31,6 +31,7 @@ public class WakeService extends FirebaseMessagingService {
     static final String CH_RING = "girgir_ring";
     static final String CH_PING = "girgir_ping";
     static final String CH_MSG = "girgir_msg";
+    static final String CH_MSG_ON = "girgir_msg_on";
     static final int NOTE_BASE = 4200;
 
     @Override
@@ -56,25 +57,29 @@ public class WakeService extends FirebaseMessagingService {
         if (nm == null) return;
         if (name == null) return; // not one of this phone's friends: ignore
         if ("ring".equals(k)) { Ringer.show(this, d, name); return; }
+        long at = System.currentTimeMillis();
+        try { at = Math.min(at, Long.parseLong(d.get("at"))); } catch (Exception ignored) { }
+        if ("msg".equals(k)) { Texts.came(this, tag, name, d.get("id"), d.get("b"), at); return; }
+        if (!"ping".equals(k)) return;
         channels(this, nm);
-        boolean ring = "ring".equals(k);
-        String text = ring ? name + " is calling" : "ping".equals(k) ? name + " pinged you" : "Message from " + name;
-        Intent open = new Intent(this, MainActivity.class)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        for (Map.Entry<String, String> e : d.entrySet()) open.putExtra("push_" + e.getKey(), e.getValue());
-        open.putExtra("push", true);
-        PendingIntent pi = PendingIntent.getActivity(this, noteId, open,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        NotificationCompat.Builder b = new NotificationCompat.Builder(this, ring ? CH_RING : "msg".equals(k) ? CH_MSG : CH_PING)
-            .setSmallIcon(getApplicationInfo().icon)
-            .setContentTitle("GirGir")
-            .setContentText(text)
-            .setContentIntent(pi)
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, CH_PING)
+            .setSmallIcon(R.drawable.ic_stat_call)
+            .setColor(Faces.colour("#f2a93b"))
+            .setLargeIcon(Faces.circle(name, prefs(this).getString("c_" + tag, null), 1f))
+            .setContentTitle(name)
+            .setContentText("Pinged you")
+            .setContentIntent(PendingIntent.getActivity(this, noteId, Texts.intent(this, "see", tag), flags))
+            .addAction(R.drawable.ic_note_call, "Call", PendingIntent.getActivity(this, noteId + 0x20000, Texts.intent(this, "dial", tag), flags))
             .setAutoCancel(true)
-            .setCategory(ring ? NotificationCompat.CATEGORY_CALL : NotificationCompat.CATEGORY_MESSAGE)
-            .setPriority("msg".equals(k) ? NotificationCompat.PRIORITY_LOW : NotificationCompat.PRIORITY_HIGH);
-        if (ring) b.setTimeoutAfter(30000);
-        try { nm.notify(noteId, b.build()); } catch (SecurityException e) { /* notifications not allowed */ }
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(NotificationCompat.PRIORITY_HIGH);
+        try { nm.notify("ping:" + tag, noteId, b.build()); } catch (SecurityException e) { /* notifications not allowed */ }
+    }
+
+    static void clearPing(Context c, String tag) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null && tag != null) nm.cancel("ping:" + tag, NOTE_BASE + (tag.hashCode() & 0xfff));
     }
 
     static SharedPreferences prefs(Context c) {
@@ -88,21 +93,23 @@ public class WakeService extends FirebaseMessagingService {
 
     static void channels(Context c, NotificationManager nm) {
         if (Build.VERSION.SDK_INT < 26) return;
-        if (nm.getNotificationChannel(CH_RING) == null) {
-            NotificationChannel ch = new NotificationChannel(CH_RING, "Calls", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("A friend calling you on GirGir");
-            nm.createNotificationChannel(ch);
-        }
+        nm.deleteNotificationChannel(CH_RING); // never used: calls have Ringer's
         if (nm.getNotificationChannel(CH_PING) == null) {
             NotificationChannel ch = new NotificationChannel(CH_PING, "Pings and messages", NotificationManager.IMPORTANCE_DEFAULT);
             ch.setDescription("Pings and messages from friends while GirGir is closed");
             nm.createNotificationChannel(ch);
         }
-        if (nm.getNotificationChannel(CH_MSG) == null) {
-            /* Texts: quiet. No sound, no pop-up over what you are doing. */
-            NotificationChannel ch = new NotificationChannel(CH_MSG, "Texts", NotificationManager.IMPORTANCE_LOW);
-            ch.setDescription("Texts from friends: shown quietly, no sound");
+        /* Texts: quiet unless sound was chosen in Settings. A channel's loudness is fixed
+           once made, so there are two, and only the chosen one is kept. */
+        boolean loud = msgSound(c);
+        nm.deleteNotificationChannel(loud ? CH_MSG : CH_MSG_ON);
+        if (nm.getNotificationChannel(msgChannel(c)) == null) {
+            NotificationChannel ch = new NotificationChannel(msgChannel(c), "Texts", loud ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_LOW);
+            ch.setDescription(loud ? "Texts from friends: with a sound" : "Texts from friends: shown quietly, no sound");
             nm.createNotificationChannel(ch);
         }
     }
+
+    static boolean msgSound(Context c) { return prefs(c).getBoolean("msg_sound", false); }
+    static String msgChannel(Context c) { return msgSound(c) ? CH_MSG_ON : CH_MSG; }
 }
