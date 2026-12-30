@@ -1,6 +1,8 @@
 /* ---------------- audio ---------------- */
 
 function audio() {
+  /* Whatever makes a sound wakes a resting call. */
+  if (napOn === 2) napTouch();
   if (!actx) {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return null;
@@ -820,6 +822,7 @@ let micMutedAt = 0, micRenewing = false, micYield = false, recCount = 0, recSile
    - no call: Free. Talking, REC and the microphone test always get it. */
 function micNeeded() {
   if (micOff || phoneBusy || micYield) return false;
+  if (napQuiet() && !live && !holdMicForBackground()) return false;
   return live || (channelUp && (!document.hidden || holdMicForBackground()));
 }
 function micPolicy() {

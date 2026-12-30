@@ -448,15 +448,15 @@ function extraJoined(x) {
    member it has not heard from in as long. */
 function startHubBeat() {
   if (hubTimer) return;
-  hubTimer = setInterval(() => {
+  hubTimer = napInt(() => {
     const now = Date.now();
     joinedExtras().forEach(x => {
       if (now - x.lastHeard > PEER_GONE_MS && !stillThere(x.pc, x.lastHeard)) { dropExtra(x, 'left the channel'); return; }
       sendTo(x, { t: 'hb', ts: performance.now() });
     });
-  }, 4000);
+  }, 4000, 10000);
 }
-function stopHubBeat() { clearInterval(hubTimer); hubTimer = 0; }
+function stopHubBeat() { napClr(hubTimer); hubTimer = 0; }
 
 /* ----- adding a person ----- */
 

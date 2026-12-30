@@ -31,10 +31,10 @@ const $ = id => document.getElementById(id);
    running 35 would never be offered a 12, so a revert shipped as 12 would
    reach nobody. The settings line says which code is actually running. */
 //#wifi
-const APP_VERSION = 124;
+const APP_VERSION = 125;
 const CODE_OF = 12;
 //#cell
-const APP_VERSION = 71;
+const APP_VERSION = 72;
 const CODE_OF = 56;
 //#both
 
@@ -448,6 +448,7 @@ function bandSay() {
   let say = word || 'NOT LINKED', is = '';
   if (ui.pill.dataset.state === 'linked' && anyLinkOpen()) say = 'CONNECTED' + (net ? ' \u{B7} ' + net.toUpperCase() : '');
   else if (ui.pill.dataset.state === 'linked' || word === 'WAITING' || word === 'ALONE') { say = bandFriend ? 'WAITING' : 'WAITING FOR OTHERS'; is = 'wait'; }
+  if (napOn && say.startsWith('CONNECTED')) say = '\u{1F319} RESTING';
   const all = bandName + '|' + say;
   if (tab.dataset.all === all && (tab.dataset.is || '') === is) return;
   tab.dataset.all = all;

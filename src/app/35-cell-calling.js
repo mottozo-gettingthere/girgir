@@ -620,15 +620,15 @@ function phoneSet(st, key, line, note) {
   if (old) clearTimeout(old.t);
   phone = { st, key: key || '', line: line || '', note: note || '', min: false, pn: (old && old.key === (key || '') && old.pn) || '', since: st === 'talk' && old && old.st === 'talk' && old.key === (key || '') ? old.since : 0, was: false, sig: '' };
   if (st === 'end') { const me = phone; me.t = setTimeout(() => { if (phone === me) phoneClose(); }, 15000); }
-  clearInterval(phoneTickT);
-  phoneTickT = setInterval(phonePaint, 400);
+  napClr(phoneTickT);
+  phoneTickT = napInt(phonePaint, 400, 1000);
   phonePaint();
   agreePaint();
 }
 function phoneClose() {
   if (phone) clearTimeout(phone.t);
   phone = null;
-  clearInterval(phoneTickT);
+  napClr(phoneTickT);
   phoneTone(false);
   if ($('phone')) $('phone').hidden = true;
   pulseWake();

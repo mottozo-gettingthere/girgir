@@ -10,6 +10,16 @@
    check asks for it). Kinds: new, rework, fix, patch. `tour` only for big ones, 2 to 4
    slides: [drawing, title, one or two short sentences]. */
 var NEWS = [
+  { n: 125, c: 72, d: '2026-12-30', name: 'Glass marbles', items: [
+    ['new', 'Jakaroo: a new wooden board, glass marbles with a shape inside, and homes to match. Tap Marble to choose yours: flame, leaf, star, swirl, heart, moon, flower or bolt'],
+    ['new', 'Jakaroo teams: every seat shows what you can do. Take a computer\u{2019}s seat, ask a friend to swap, or leave yours'],
+    ['new', 'Jakaroo: cards fly and turn over, marbles roll, knock each other away and bounce home, with the sound of glass on wood'],
+    ['new', 'Jakaroo: hold the board and it grows under your finger. The marble and where it goes light up. Slide to change your mind, let go to play'],
+    ['new', 'Jakaroo: a tap between two close holes makes the board bigger first, and waits for your next tap'],
+    ['new', 'Games: the speech bubble at the top turns the computers\u2019 reactions off or on, any time'],
+    ['new', 'Energy saving: a quiet call rests and wakes at a touch or a voice. Settings, Data: Off, Auto or Max'],
+    ['better', 'Calls with three or more people do much less work, so phones stay cooler']
+  ] },
   { n: 124, c: 71, d: '2026-12-29', name: 'Right now', items: [
     ['rework', 'Back goes one step at a time and never ends a call without asking'],
     ['new', 'Go to the main page and keep talking: a green strip takes you back to the call'],

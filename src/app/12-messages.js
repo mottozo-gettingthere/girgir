@@ -22,6 +22,7 @@ async function initBattery() {
 /* ---------------- control channel ---------------- */
 
 function sendCtl(obj) {
+  napNote(obj);
   if (dc && dc.readyState === 'open') {
     try { dc.send(JSON.stringify(obj)); return true; } catch (e) { /* channel closing, or too big for this browser */ }
   }
@@ -253,17 +254,17 @@ document.addEventListener('girgir:phonecall', ev => {
 function startHeartbeat() {
   stopHeartbeat();
   lastHeard = Date.now();
-  hbTimer = setInterval(() => {
+  hbTimer = napInt(() => {
     if (lastHeard && Date.now() - lastHeard > PEER_GONE_MS && !stillThere(pc, lastHeard)) { peerGone(); return; }
     sendCtl({ t: 'hb', ts: performance.now() });
     if (myBattery) sendCtl({ t: 'stat', batt: myBattery });
-  }, 4000);
-  statsTimer = setInterval(pollStats, 2000);
+  }, 4000, 10000);
+  statsTimer = napInt(pollStats, 2000, 15000);
   pollStats();
 }
 function stopHeartbeat() {
-  clearInterval(hbTimer);
-  clearInterval(statsTimer);
+  napClr(hbTimer);
+  napClr(statsTimer);
   hbTimer = statsTimer = 0;
   ui.bars.dataset.q = '0';
   ui.vLink.textContent = '—';

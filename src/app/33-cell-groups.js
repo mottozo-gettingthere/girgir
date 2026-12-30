@@ -827,7 +827,7 @@ async function houseStart(viaNow) {
       if (house !== hsNow || !ok) return;
       hsNow.lan = true;
       houseHere(null, true);
-      hsNow.hereTimer = setInterval(() => houseHere(null, true), HOUSE_LAN_HERE_MS);
+      hsNow.hereTimer = napInt(() => houseHere(null, true), HOUSE_LAN_HERE_MS, HOUSE_LAN_HERE_MS * 3);
       updateHouseUi();
     });
   }
@@ -859,7 +859,7 @@ function houseStop(sayBye) {
   hs.closed = true;
   clearTimeout(hs.retryTimer);
   clearInterval(hs.pingTimer);
-  clearInterval(hs.hereTimer);
+  napClr(hs.hereTimer);
   if (hs.lan && window.girgirLan) {
     const h = houseLoad();
     const stop = () => window.girgirLan.stop();

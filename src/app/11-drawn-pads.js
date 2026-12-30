@@ -217,15 +217,6 @@ prefSwitch('togData', 'girgir-datasaver', () => {
 });
 prefSwitch('togFullCall', 'girgir-full-call');
 prefSwitch('togShowCall', 'girgir-show-call', () => { if (typeof sendProfileSoon === 'function') sendProfileSoon(); });
-if ($('togSaver')) {
-  $('togSaver').setAttribute('aria-pressed', String(saverPref));
-  $('togSaver').onclick = () => {
-    saverPref = !saverPref;
-    prefSet('girgir-saver', saverPref ? '1' : '0');
-    $('togSaver').setAttribute('aria-pressed', String(saverPref));
-    saverCheck();
-  };
-}
 if ($('togClean')) {
   $('togClean').setAttribute('aria-pressed', String(cleanOn));
   $('togClean').onclick = () => {
@@ -237,6 +228,8 @@ if ($('togClean')) {
 }
 function healthCheck() {
   if (!channelUp || rebuilding) return;
+  /* Resting: the engine and the microphone are stopped on purpose. */
+  if (napDeep()) { saverCheck(); return; }
   paintMicChip();
   micMend();
   /* Someone's sound stopped by the phone (another app, a phone call). */
@@ -272,8 +265,8 @@ function healthCheck() {
   } else healthCheck.vDead = 0;
 }
 document.addEventListener('girgir:channel', ev => {
-  clearInterval(healthTimer);
-  if (ev.detail && ev.detail.up) healthTimer = setInterval(healthCheck, 2000);
+  napClr(healthTimer);
+  if (ev.detail && ev.detail.up) healthTimer = napInt(healthCheck, 2000, 10000);
 });
 /* A headset or Bluetooth coming or going changes the sound devices under
    the engine: rebuild it so nothing is left pointing at the old one. */
@@ -344,6 +337,7 @@ function updateTalk() {
 }
 
 function updateStatus() {
+  meterKick();
   if (typeof replayWatch === 'function') { replayWatch(); segWatch(); }
   if (typeof stageTalk === 'function') stageTalk();
   const s = ui.statusText;

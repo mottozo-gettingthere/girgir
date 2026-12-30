@@ -775,6 +775,11 @@
         <div class="chips" id="vibeChips" role="radiogroup" aria-label="Vibration strength"></div>
       </div>
       <p class="note pref-note" id="prefNote">Tap one to try it. Calls, pings and alarms sound and buzz like this on this phone.</p>
+      <div class="pref" id="energyPref">
+        <span class="k">&#127769; ENERGY SAVING</span>
+        <div class="chips" id="energyChips" role="radiogroup" aria-label="Energy saving"></div>
+        <p class="note" id="energySay"></p>
+      </div>
       <button class="sw" id="togHalf" aria-pressed="true">
         <span class="sw-text"><b>Mute others while I talk</b><span>Stops your voice echoing back from their speaker.</span><i>Works when you hold to talk. Off: you hear everyone all the time.</i></span>
         <span class="sw-knob" aria-hidden="true"></span>
@@ -835,12 +840,8 @@
         <span class="sw-text"><b>&#128222; Show when I&rsquo;m on a phone call</b><span>The others see a &#128222; on your circle while a phone call holds Girgir.</span></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
-      <button class="sw" id="togSaver" aria-pressed="true">
-        <span class="sw-text"><b>&#129707; Battery saver</b><span>After 10 minutes in a call, or on a low battery, the moving pictures stop. Sound stays.</span></span>
-        <span class="sw-knob" aria-hidden="true"></span>
-      </button>
       <button class="sw" id="togAwake" aria-pressed="true">
-        <span class="sw-text"><b>Keep screen on</b><span>Stops the screen sleeping while linked.</span><i>Android: turn off to carry it in a pocket, best in Hands-free. iPhone: keep it on.</i></span>
+        <span class="sw-text"><b>Keep screen on</b><span>While linked. In the Android app, Energy saving lets it sleep once a call rests.</span><i>Android: turn off to carry it in a pocket, best in Hands-free. iPhone: keep it on.</i></span>
         <span class="sw-knob" aria-hidden="true"></span>
       </button>
       <button class="sw" id="togRange" aria-pressed="false">
@@ -865,5 +866,6 @@
 
 <script src="../vendor/qrcode.js"></script>
 <script src="app.js"></script>
+<div id="restVeil" aria-hidden="true"></div>
 </body>
 </html>

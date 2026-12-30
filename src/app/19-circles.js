@@ -23,6 +23,7 @@ function anyLinkOpen() {
 }
 
 function sendTo(x, obj) {
+  napNote(obj);
   if (x.dc && x.dc.readyState === 'open') {
     try { x.dc.send(JSON.stringify(obj)); return true; } catch (e) { /* closing */ }
   }
@@ -165,9 +166,17 @@ function sendRoster() {
 }
 
 function startLevels() {
+//#cell
+  /* In a group every phone hears, and measures, everyone itself: these levels were
+     thrown away, ten a second to each person, and kept every radio awake (30 December). */
+  if (house) return;
+//#both
   if (lvTimer) return;
+  let said = true;
   lvTimer = setInterval(() => {
     if (!joinedExtras().length) { stopLevels(); return; }
+    if (!anyTalk() && !said) return;
+    said = anyTalk();
     const { lv, on } = hubLevels();
     const l = {};
     Object.keys(lv).forEach(k => { l[k] = Math.round(lv[k] * 100); });
@@ -432,13 +441,13 @@ function tellLinked() {
   document.dispatchEvent(new CustomEvent('girgir:linked', { detail: { on } }));
 }
 document.addEventListener('girgir:channel', ev => {
-  clearInterval(linkedTimer);
-  if (ev.detail && ev.detail.up) { linkedTimer = setInterval(tellLinked, 2000); tellLinked(); return; }
+  napClr(linkedTimer);
+  if (ev.detail && ev.detail.up) { linkedTimer = napInt(tellLinked, 2000, 10000); tellLinked(); return; }
   linkedTold = false;
   document.dispatchEvent(new CustomEvent('girgir:linked', { detail: { on: false } }));
 });
 
-/* Called from the meter loop, about sixty times a second. */
+/* Called from the meter loop (18-live.js), fifteen times a second while someone talks. */
 /* The tab below the middle key, where a swipe down goes to Pulse (owner, 28 December: "appear when needed or active, also make it
    dynamic to indicate active voice input"): up while this microphone is open or someone
    talks, amber for you and teal for them, its bars the real level, the newest in the
@@ -483,12 +492,16 @@ function updateRings() {
       lv = (lvMap[id] || 0) / 100;
       on = onSet.has(id);
     }
-    d.style.setProperty('--lv', lv.toFixed(2));
-    d.classList.toggle('talking', on);
+    /* Written only when it changes: each write redraws the circle. */
+    const v = on ? Math.round(lv * 20) / 20 : 0;
+    if (d._lv !== v) { d._lv = v; d.style.setProperty('--lv', v); }
+    if (d.classList.contains('talking') !== on) d.classList.toggle('talking', on);
     if (on) circleTalk(d);
     if (d.classList.contains('me')) meLv = lv; else if (on) { theyTalk = true; themLv = Math.max(themLv, lv); }
   });
   voiceTab(meLv, themLv, theyTalk);
+  /* An open microphone with something to hear is not a quiet call. */
+  if (meLv > 0.12 || themLv > 0.12) napTouch();
 }
 
 /* ----- Circles: the most important in one fixed row, the rest when the

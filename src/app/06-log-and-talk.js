@@ -9,14 +9,14 @@
    of people can use effects while the phone copes. */
 var loadLevel = 0, loadScore = 0, loadLag = 0, loadParts = [], loadLagT = 0, loadLagAt = 0;
 function loadLagProbe(on) {
-  clearInterval(loadLagT); loadLagT = 0;
+  napClr(loadLagT); loadLagT = 0;
   if (!on) return;
   loadLagAt = performance.now();
-  loadLagT = setInterval(() => {
+  loadLagT = napInt(() => {
     const n = performance.now(), d = Math.max(0, n - loadLagAt - 500);
     loadLagAt = n;
-    if (!document.hidden && d < 5000) loadLag = loadLag * 0.7 + d * 0.3;
-  }, 500);
+    if (!document.hidden && !napOn && d < 5000) loadLag = loadLag * 0.7 + d * 0.3;
+  }, 500, 5000);
 }
 function loadCheck() {
   const parts = [];
@@ -382,17 +382,18 @@ function deadAnalyser(an) {
   for (let i = 0; i < healthBuf.length; i++) if (healthBuf[i] !== 0) return false;
   return true;
 }
-/* Battery saver (Wi-Fi 0.99, 5G 0.46): after 10 minutes in a call, or on a
+/* The pictures' part of Energy saving (30d-rest.js; it was "Battery saver", Wi-Fi 0.99,
+   5G 0.46): while the call rests, always with Max; with Auto after 10 minutes in a call, or on a
    battery of 30% or less that is not charging, the moving pictures stop
    (Pulse's voice picture, the circles' level rings, glows); sound and the
-   buttons are untouched. Settings › Battery saver turns it off. Pulse's
+   buttons are untouched. Pulse's
    title says SAVER while it is on. */
-var saverPref = prefGet('girgir-saver', '1') === '1', saverOn = false, callStartedAt = 0;
+var saverOn = false, callStartedAt = 0;
 function saverCheck() {
   const low = myBattery && myBattery.lvl <= 30 && !myBattery.chg;
   if (channelUp && !callStartedAt) callStartedAt = Date.now();
   /* Red light: the decoration rests too, whatever the setting, until the phone keeps up. */
-  const on = channelUp && (gdHot() || (saverPref && ((callStartedAt && Date.now() - callStartedAt > 600000) || !!low)));
+  const on = channelUp && (napOn || gdHot() || napPref === 'on' || (napPref === 'auto' && ((callStartedAt && Date.now() - callStartedAt > 600000) || !!low)));
   if (on === saverOn) return;
   saverOn = on;
   document.body.classList.toggle('saver', on);

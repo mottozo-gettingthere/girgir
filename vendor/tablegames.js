@@ -390,6 +390,51 @@
     }
     return (deckBack[id] = 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + D_W * D_N + ' ' + D_H + '" preserveAspectRatio="none">' + q + '</svg>') + '") 0 0 / ' + D_N * 100 + '% 100%');
   }
+  /* ---- glass marbles (owner, 30 December: "transparent with interior shape inside and
+     pearly glows, selectable designs, each one unique") ----
+     Three pictures each: the glass, the pearl shape inside it (two crossed planes, so it
+     turns as a solid when the marble rolls) and the light on top, which never turns. */
+  const MB_HUE = [['#ffd0d2', '#f5405a', '#b01030', '#4a0214'], ['#d2ffe6', '#27c97d', '#077645', '#02301d'], ['#fff6cc', '#ffbf2b', '#bf7000', '#552b00'], ['#d6e8ff', '#478dff', '#1547c0', '#05164f']];
+  const MB_RAY = (n, a, b) => 'M' + Array.from({ length: n * 2 }, (x, i) => { const t = (i / n - 0.5) * Math.PI, d = i % 2 ? b : a; return (Math.cos(t) * d).toFixed(1) + ' ' + (Math.sin(t) * d).toFixed(1); }).join('L') + 'Z';
+  const MB_DOTS = (n, d, q) => Array.from({ length: n }, (x, i) => { const t = (i / n * 2 - 0.5) * Math.PI, X = Math.cos(t) * d, Y = Math.sin(t) * d; return 'M' + (X - q).toFixed(1) + ' ' + Y.toFixed(1) + 'a' + q + ' ' + q + ' 0 1 0 ' + 2 * q + ' 0a' + q + ' ' + q + ' 0 1 0 ' + -2 * q + ' 0Z'; }).join('');
+  /* id: name, the shape in a circle of about 28, and a line or dot cut into it. The first four are the colours' own. */
+  const MARBLES = {
+    flame: ['Flame', 'M3-32C7-17 22-9 22 9A22 22 0 0 1-22 9C-22-3-15-8-12-16C-8-9-6-6-3-5C3-13 1-22 3-32Z', '<path d="M1 6c3 5 7 7 7 13a8 8 0 0 1-16 0c0-6 7-7 9-13z"/>'],
+    leaf: ['Leaf', 'M-22 24C-34-12-6-31 28-29C31 6 12 34-22 24Z', '<path d="M-26 28 14-15" fill="none" class="k"/>'],
+    star: ['Star', MB_RAY(5, 31, 14), ''],
+    swirl: ['Swirl', 'M0-30A15 15 0 0 1 0 0A15 15 0 0 0 0 30A30 30 0 0 1 0-30Z', '<circle cy="-15" r="5"/>'],
+    heart: ['Heart', 'M0 28C-36 4-33-25-14-25C-5-25 0-18 0-12C0-18 5-25 14-25C33-25 36 4 0 28Z', ''],
+    moon: ['Moon', 'M10-28A29 29 0 1 0 10 28A31 31 0 0 1 10-28Z' + MB_DOTS(1, 0, 0.1), '<path/>'],
+    flower: ['Flower', MB_DOTS(5, 17, 12.5), '<circle r="8"/>'],
+    bolt: ['Bolt', 'M9-33-23 6H-3L-10 33 23-7H4Z', '']
+  };
+  MARBLES.moon[1] = MARBLES.moon[1].split('Z')[0] + 'Z'; MARBLES.moon[2] = '';
+  const MB_IDS = Object.keys(MARBLES), mbDone = {};
+  const mbUri = (d, b) => 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100"><defs>' + d + '</defs>' + b + '</svg>') + '")';
+  function mbArt(col, id) {
+    const k = col + id;
+    if (mbDone[k]) return mbDone[k];
+    const [li, mid, deep, dark] = MB_HUE[col], sh = MARBLES[id], st = (o, c, a) => '<stop offset="' + o + '" stop-color="' + c + '"' + (a == null ? '' : ' stop-opacity="' + a + '"') + '/>';
+    return (mbDone[k] = [
+      /* Glass: clear in the middle, deep at the rim, the light gathered low on the far side. */
+      mbUri('<radialGradient id="a" cx=".5" cy=".52" r=".5">' + st(0, mid, 0.62) + st(0.55, mid, 0.86) + st(0.82, deep, 0.96) + st(1, dark) + '</radialGradient><radialGradient id="c" cx=".68" cy=".76" r=".42">' + st(0, li, 0.95) + st(0.45, li, 0.35) + st(1, li, 0) + '</radialGradient>',
+        '<circle r="49" fill="url(#a)"/><circle r="47" fill="url(#c)"/>'),
+      mbUri('<linearGradient id="p" x1="0" y1="0" x2="1" y2="1">' + st(0, '#fff') + st(0.34, '#fffdf4') + st(0.56, '#ffdff2') + st(0.76, '#d3f4ff') + st(1, '#fff') + '</linearGradient>',
+        '<g stroke-linejoin="round" stroke-linecap="round"><path d="' + sh[1] + '" fill="' + dark + '" stroke="' + dark + '" stroke-width="11" opacity=".42"/><path d="' + sh[1] + '" fill="url(#p)" stroke="#fff" stroke-width="2"/><g fill="' + deep + '" stroke="' + deep + '" stroke-width="0">' + sh[2].replace('class="k"', 'stroke-width="4.5"') + '</g></g>'),
+      /* Pearl round the rim, a window's light at the top left, a glint low right. */
+      mbUri('<linearGradient id="r" x1="0" y1="0" x2="1" y2="1">' + st(0, '#fff', 0.9) + st(0.3, '#9ff5ff', 0.55) + st(0.52, '#ffb3ea', 0.5) + st(0.74, '#ffe9a3', 0.55) + st(1, '#fff', 0.8) + '</linearGradient><linearGradient id="h" x1="0" y1="0" x2="0" y2="1">' + st(0, '#fff', 0.95) + st(1, '#fff', 0.05) + '</linearGradient>',
+        '<circle r="45.5" fill="none" stroke="url(#r)" stroke-width="4"/><ellipse cx="-15" cy="-26" rx="20" ry="11.5" transform="rotate(-32 -15 -26)" fill="url(#h)"/><circle cx="-33" cy="-7" r="3.4" fill="#fff" opacity=".75"/><path d="M18 36A40 40 0 0 0 37 15" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".6"/>')
+    ]);
+  }
+  /* The layers of one marble, put into `n`. */
+  function mbMake(n, col, id) {
+    const a = mbArt(col, id), g = document.createElement('u'), b = document.createElement('b'), l = document.createElement('u');
+    g.className = 'tg-gm'; b.className = 'tg-gi'; l.className = 'tg-gl';
+    g.style.backgroundImage = a[0]; l.style.backgroundImage = a[2];
+    for (let i = 0; i < 2; i++) { const e = document.createElement('em'); e.style.backgroundImage = a[1]; b.append(e); }
+    n.append(g, b, l);
+    return n;
+  }
   function deckDress(n, id) {
     const l = D_LOOK[id] || D_LOOK.classic;
     n.dataset.deck = D_LOOK[id] ? id : 'classic';
@@ -472,32 +517,43 @@
 .tg-jk { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 6px; }
 .tg-jk.wide { flex-direction: row; justify-content: center; gap: 12px; }
 .tg-js { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; gap: 6px; }
-.tg-jb { position: relative; flex: none; width: var(--bs); height: var(--bs); border-radius: calc(var(--bs) * .07); background: radial-gradient(circle at 50% 42%, #7d4f2e, #56331d 62%, #3c2212); box-shadow: inset 0 0 0 2px #c08a5a55, inset 0 0 calc(var(--bs) * .06) #0008; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.tg-jb { position: relative; isolation: isolate; flex: none; margin: 5px; width: var(--bs); height: var(--bs); border-radius: calc(var(--bs) * .06); background: radial-gradient(circle at 34% 22%, #8d5a35, #683e23 48%, #43260f); touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.tg-jb::before { content: ""; position: absolute; z-index: -1; inset: -5px; border-radius: calc(var(--bs) * .06 + 5px); background: linear-gradient(145deg, #d79d68, #8e5730 22%, #5d3319 55%, #3a1d0c 82%, #6e4122); box-shadow: 0 1px 0 #ffd9a466 inset, 0 -1px 0 #0009 inset, 0 8px 20px #000a, 0 2px 4px #0009; }
+.tg-gm, .tg-gl, .tg-gi, .tg-gi em { position: absolute; inset: 0; display: block; background: center / 100% 100% no-repeat; } .tg-gi { transform-style: preserve-3d; -webkit-transform-style: preserve-3d; } .tg-gi em + em { transform: rotateY(90deg); }
+.tg-mbs { display: grid; grid-template-columns: repeat(4, auto); gap: 12px; justify-content: center; } .tg-mbs button { --m: clamp(40px, min(15cqw, 15cqh), 104px); padding: 12px 8px 9px; min-width: calc(var(--m) + 18px); border: 0; border-radius: 18px; background: var(--panel-2); color: var(--fg); display: grid; justify-items: center; gap: 9px; font: 700 var(--fs-13)/1.1 var(--sans); cursor: pointer; touch-action: manipulation; } .tg-mbs button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--mint); }
+.tg-mbs i, .tg-mk { position: relative; flex: none; width: var(--m); height: var(--m); border-radius: 50%; box-shadow: calc(var(--m) * .07) calc(var(--m) * .12) calc(var(--m) * .16) #000b; } .tg-mk { --m: 25px; }
+@container games (max-width: 340px) { .tg-row:has(> .tg-db + .tg-db) .tg-db > span:last-child { display: none; } .tg-mbs { gap: 7px; } .tg-mbs button { padding: 9px 4px 7px; font-size: var(--fs-12); } } @container games (max-height: 340px) and (min-width: 400px) { .tg-mbs { grid-template-columns: repeat(8, auto); gap: 6px; } .tg-mbs button { --m: clamp(30px, 7.4cqw, 60px); min-width: 0; padding: 10px 5px 7px; font-size: var(--fs-11); } }
+.tg-jz { position: absolute; inset: 0; transition: transform .16s cubic-bezier(.2, .8, .3, 1); } .tg-jb.zoom { clip-path: inset(var(--clip, 0px) round 26px); z-index: 20; } .tg-jb.zoom .tg-jz { background: inherit; border-radius: inherit; }
+.tg-jb .tg-jt { z-index: 3; pointer-events: none; fill: none; stroke: #fff; stroke-width: .3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: .02 .72; opacity: .6; } .tg-jb .tg-jt.on { stroke: var(--mint); stroke-width: .5; opacity: 1; }
+.tg-jb.pick .tg-jms i:not(.lit) { opacity: .35; } .tg-jb.pick .tg-jm.can:not(.lit) i { animation: none; box-shadow: none; } .tg-jb.pick .lit > i { animation: none; transform: scale(1.22); } .tg-jb.pick .tg-jm.lit > i { box-shadow: 0 0 0 calc(var(--u) * .26) var(--mint), 0 3px 8px #000a; } .tg-jb.pick .tg-jms .lit { border-color: var(--mint); animation: none; transform: scale(1.22); } .tg-jb.pick .tg-jf.lit .tg-face { animation: none; box-shadow: 0 0 0 4px var(--mint), 0 0 14px 6px #ff7a1a; }
 .tg-jb svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.tg-jm { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transition: transform .085s linear; z-index: 3; }
-.tg-jm.fly { transition: transform .5s cubic-bezier(.3, 0, .2, 1); z-index: 7; }
-.tg-jm i { position: absolute; width: calc(var(--u) * 1.34); height: calc(var(--u) * 1.34); left: calc(var(--u) * -.67); top: calc(var(--u) * -.67); border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff 0 9%, #fff0 30%), radial-gradient(circle at 65% 74%, #fff7, #fff0 42%), radial-gradient(circle at 50% 50%, var(--pc) 52%, color-mix(in srgb, var(--pc) 55%, #000)); box-shadow: 0 calc(var(--u) * .1) calc(var(--u) * .22) #000a, inset 0 0 0 1px #fff5; }
-.tg-jm.can { z-index: 5; } .tg-jm.can i { animation: tgCan .6s ease-in-out infinite alternate; box-shadow: 0 0 0 calc(var(--u) * .2) #fff, 0 3px 8px #000a; }
+.tg-jm { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transition: transform var(--hop, .1s) linear; z-index: 3; }
+.tg-jm i, .tg-jm s { position: absolute; width: calc(var(--u) * 1.38); height: calc(var(--u) * 1.38); left: calc(var(--u) * -.69); top: calc(var(--u) * -.69); border-radius: 50%; }
+.tg-jm s { translate: calc(var(--u) * .14) calc(var(--u) * .2); background: radial-gradient(closest-side, #000c 55%, #0000); }
+.tg-jm.can { z-index: 5; } .tg-jm.can i { animation: tgCan .6s ease-in-out infinite alternate; box-shadow: 0 0 0 calc(var(--u) * .17) #fff, 0 0 calc(var(--u) * .9) calc(var(--u) * .3) var(--pc); }
 .tg-jm.sel i { box-shadow: 0 0 0 calc(var(--u) * .24) var(--mint), 0 3px 8px #000a; }
-.tg-jms i { position: absolute; z-index: 4; width: calc(var(--u) * 1.5); height: calc(var(--u) * 1.5); margin: calc(var(--u) * -.75) 0 0 calc(var(--u) * -.75); border-radius: 50%; box-sizing: border-box; border: calc(var(--u) * .18) solid #fff; background: var(--pc); color: #10131a; animation: tgCan .6s ease-in-out infinite alternate; font: 800 calc(var(--u) * .92)/calc(var(--u) * 1.12) var(--sans); text-align: center; pointer-events: none; }
-.tg-jp { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 4.6); height: calc(var(--u) * 6.16); margin: calc(var(--u) * -3.08) 0 0 calc(var(--u) * -2.3); display: grid; perspective: 600px; pointer-events: none; z-index: 2; }
+.tg-jms i { position: absolute; z-index: 4; width: calc(var(--u) * 1.5); height: calc(var(--u) * 1.5); margin: calc(var(--u) * -.75) 0 0 calc(var(--u) * -.75); border-radius: 50%; box-sizing: border-box; border: calc(var(--u) * .17) solid #fff; background: var(--pc); color: #10131a; animation: tgCan .6s ease-in-out infinite alternate; font: 800 calc(var(--u) * .92)/calc(var(--u) * 1.12) var(--sans); text-align: center; pointer-events: none; }
+.tg-jms i:empty { background: color-mix(in srgb, var(--pc) 38%, #0000); box-shadow: inset 0 0 calc(var(--u) * .4) var(--pc), 0 0 calc(var(--u) * .7) var(--pc); }
+.tg-jp { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 4.6); height: calc(var(--u) * 6.16); margin: calc(var(--u) * -3.08) 0 0 calc(var(--u) * -2.3); display: grid; perspective: 700px; pointer-events: none; z-index: 2; } .tg-jp.up { z-index: 12; }
 .tg-jp::before { content: ""; position: absolute; inset: calc(var(--u) * -1.1); border-radius: 50%; background: radial-gradient(closest-side, #ffb35a44, #ffb35a00); }
-.tg-jp .tg-c { --cw: calc(var(--u) * 4.6); grid-area: 1 / 1; transform: rotate(var(--rot, 0deg)); } .tg-jp .tg-c.none { background: none; box-shadow: inset 0 0 0 2px #fff3; }
+.tg-j3 { grid-area: 1 / 1; position: relative; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--rot, 0deg)); } .tg-jp .tg-c { --cw: calc(var(--u) * 4.6); box-shadow: 0 0 0 .5px #0005, .5px 1px 0 var(--d-side, #d9d3c2), 1px 2.5px 4px #0008; } .tg-j3.air .tg-c { backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 0 0 .5px #0005; } .tg-j3 > .back { position: absolute; inset: 0; transform: rotateY(180deg); }
+.tg-js3 { grid-area: 1 / 1; border-radius: calc(var(--u) * .8); background: #000; filter: blur(6px); opacity: 0; } .tg-jp .tg-c.none { background: none; box-shadow: inset 0 0 0 2px #fff3; }
 .tg-jf { position: absolute; width: 0; height: 0; display: grid; place-items: center; place-content: center; z-index: 2; pointer-events: none; }
 .tg-jf.up .tg-opp { flex-direction: column; } .tg-jf.up .tg-fan { margin: -6px 0 0; min-height: 0; }
-.tg-jf .tg-opp { transform: scale(var(--fs, .9)); }
+.tg-jf .tg-opp { transform: scale(var(--fs, .9)); } .tg-jf:not(.up) .tg-fan.tg-fan.tg-fan { margin-left: -5px; }
 .tg-jf .tg-face { font-size: var(--fs-13); } .tg-jf .tg-face > i { right: -7px; bottom: -6px; padding: 0 2px; }
 .tg-jf.burn { z-index: 6; } .tg-jf.burn .tg-face { box-shadow: 0 0 0 3px #fff, 0 0 14px 6px #ff7a1a; animation: tgCan .6s ease-in-out infinite alternate; }
 .tg-jburn { position: absolute; z-index: 9; animation: tgBurn 1s ease-in both; } .tg-jburn .tg-c { --cw: 34px; display: block; } .tg-jburn i { position: absolute; left: 50%; top: 40%; translate: -50% -50%; font: 34px/1 var(--sans); animation: tgCan .16s linear infinite alternate; }
 @keyframes tgBurn { 0% { transform: scale(.4); opacity: 0; } 18% { transform: scale(1.25); opacity: 1; } 70% { transform: scale(1.1) rotate(-6deg); opacity: 1; } 100% { transform: translateY(-26px) scale(.5) rotate(12deg); opacity: 0; } }
-.tg-jx { position: absolute; z-index: 9; width: calc(var(--u) * 5); height: calc(var(--u) * 5); margin: calc(var(--u) * -2.5) 0 0 calc(var(--u) * -2.5); border-radius: 50%; background: radial-gradient(closest-side, #fff, #ffd25a 35%, #ff7a1a88 60%, #ff7a1a00); pointer-events: none; animation: tgBoom .44s ease-out both; }
+.tg-jx { position: absolute; z-index: 9; width: calc(var(--u) * 4); height: calc(var(--u) * 4); margin: calc(var(--u) * -2) 0 0 calc(var(--u) * -2); border-radius: 50%; background: radial-gradient(closest-side, #fff 10%, #fff0 42%), radial-gradient(closest-side, #fff0 68%, #fffc 82%, #fff0); pointer-events: none; animation: tgBoom .36s ease-out both; }
+.tg-jq { position: absolute; z-index: 9; width: calc(var(--u) * .3); height: calc(var(--u) * .3); margin: calc(var(--u) * -.15); background: linear-gradient(135deg, #fff, var(--pc)); border-radius: 30% 60% 20% 50%; pointer-events: none; }
 @keyframes tgBoom { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.15); opacity: 0; } }
 .tg-jsay { flex: none; min-height: 38px; display: flex; align-items: center; justify-content: center; text-align: center; font: 700 var(--fs-15)/1.2 var(--sans); padding: 0 4px; } .tg-jk.wide .tg-jsay { flex: 1 1 0; min-height: 30px; }
 .tg-jsay .tg-b { min-height: 38px; }
-.tg-jh { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-end; gap: 5px; min-height: calc(var(--cw) * 1.4); padding-top: 6px; } .tg-jk:not(.wide) .tg-jh { flex-wrap: nowrap; } .tg-jk.wide .tg-jh { min-height: calc(var(--cw) * 2.8 + 5px); }
+.tg-jh { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-end; gap: 5px; min-height: calc(var(--cw) * 1.4); padding: 6px 0 5px; } .tg-jk:not(.wide) .tg-jh { flex-wrap: nowrap; } .tg-jk.wide .tg-jh { min-height: calc(var(--cw) * 2.8 + 5px); }
 .tg-jc { --k: var(--cw); height: calc(var(--cw) * 1.34); } .tg-jc > b { position: absolute; left: 9%; top: 6%; display: flex; align-items: center; gap: calc(var(--cw) * .03); font: 800 calc(var(--cw) * .27)/1 var(--sans); } .tg-jc > b small { font-size: calc(var(--cw) * .24); }
 .tg-jc > i { width: 100%; margin-top: 24%; font: 400 calc(var(--cw) * .56)/1 var(--sans); text-align: center; } .tg-jc svg { position: static; display: block; width: 84%; height: auto; margin: 0 auto; fill: currentColor; font: 800 20px/1 var(--sans); } .tg-jc svg .l { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .tg-jc svg [stroke] { stroke: var(--d-red, #d0182b); }
-.tg-jh .tg-c { --cw: inherit; cursor: pointer; touch-action: manipulation; transition: transform .14s, opacity .2s; } .tg-jh .tg-c.dim { opacity: .42; } .tg-jh .tg-c.wait { cursor: default; } .tg-jh .tg-c.sel { transform: translateY(-7px); box-shadow: 0 0 0 3px var(--mint), 0 6px 12px #000a; }
+.tg-jh { perspective: 520px; } .tg-jh .tg-c { --cw: inherit; cursor: pointer; touch-action: manipulation; transform: translateY(var(--dip, 0px)) rotate(var(--fan, 0deg)); box-shadow: 0 0 0 .5px #0005, 0 1.5px 0 var(--d-side, #d9d3c2), 0 4px 7px #0007; transition: transform .14s, opacity .2s; } .tg-jh .tg-c:not(.wait):active { transform: translateY(1px) rotateX(9deg) scale(.96); } .tg-jh .tg-c.dim { opacity: .42; } .tg-jh .tg-c.wait { cursor: default; } .tg-jh .tg-c.sel { transform: translateY(-9px) rotateX(7deg) scale(1.05); box-shadow: 0 0 0 3px var(--mint), 0 4px 0 1px var(--d-side, #d9d3c2), 0 14px 16px #000b; }
 .tg-q { font-weight: 800; }
 /* ---- deck skins ---- */
 .tg-db { display: flex; align-items: center; justify-content: center; gap: 10px; } .tg-dk2 { display: flex; flex: none; } .tg-dk2 .tg-c { --cw: 22px; } .tg-dk2 .tg-c + .tg-c { margin-left: -9px; transform: rotate(9deg); } .tg-dk2 .tg-c:first-child { transform: rotate(-7deg); } .tg-dk2 .tg-c small { display: none; }
@@ -507,24 +563,28 @@
 .tg-decks span { display: flex; } .tg-decks .tg-c { --cw: inherit; } .tg-decks .tg-c + .tg-c { margin-left: calc(var(--cw) * -.34); transform: rotate(8deg) translateY(4%); } .tg-decks .tg-c:first-child { transform: rotate(-6deg); }
 @container games (max-width: 340px) { .tg-decks { gap: 8px; } .tg-decks button { padding: 8px 8px 7px; font-size: var(--fs-12); gap: 7px; } }
 @container games (max-height: 340px) and (min-width: 400px) { .tg-decks { grid-template-columns: repeat(6, auto); gap: 7px; } .tg-decks button { --cw: clamp(28px, 6.8cqw, 60px); padding: 10px 5px 7px; font-size: var(--fs-11); } }
-@container games (max-width: 340px) { .tg-pick.tg-pick { gap: 4px; } .tg-pick.tg-pick button { padding: 4px 0; min-height: 48px; font-size: var(--fs-11); letter-spacing: 0; } .tg-jo .tg-b:not(.go) { min-height: 38px; padding: 0 10px; font-size: var(--fs-12); } .tg-jgrid.tg-jgrid { grid-template-columns: repeat(8, auto); gap: 4px; } .tg-jgrid.tg-jgrid .tg-c { --cw: 31px; } }
+@container games (max-width: 340px) { .tg-pick.tg-pick { gap: 4px; } .tg-pick.tg-pick button { padding: 4px 0; min-height: 48px; font-size: var(--fs-11); letter-spacing: 0; } .tg-jo .tg-b:not(.go) { min-height: 38px; padding: 0 10px; font-size: var(--fs-12); } .tg-jgrid.tg-jgrid { grid-template-columns: repeat(8, auto); gap: 4px; } .tg-jgrid.tg-jgrid .tg-c { --cw: 27px; } }
 .tg-sides { display: grid; grid-template-columns: minmax(0, 200px) auto minmax(0, 200px); justify-content: center; align-items: center; gap: 6px; width: 100%; padding-top: 6px; } .tg-sides > i { font: 800 var(--fs-13)/1 var(--sans); color: var(--muted); }
 .tg-sd { min-width: 0; padding: 8px 6px 6px; border-radius: 20px; box-shadow: inset 0 0 0 2px var(--line); } .tg-sd > span { display: block; margin-bottom: 7px; font: 700 var(--fs-12)/1.1 var(--sans); color: var(--muted); } .tg-sd > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
 .tg-sd .tg-seat { padding: 0; border-radius: max(calc(20px - 6px), 6px); } .tg-sd .tg-face { width: 42px; height: 42px; }
-.tg-pl2 { width: 100%; min-width: 0; padding: 13px 3px 10px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; display: flex; flex-direction: column; align-items: center; gap: 8px; } button.tg-pl2 { cursor: pointer; touch-action: manipulation; } button.tg-pl2:active { transform: scale(.95); }
-@container games (max-height: 340px) { .tg-mid:has(> .tg-sides) { gap: 3px; } .tg-sides { padding-top: 2px; } .tg-pl2.tg-pl2 { padding: 8px 3px 6px; } .tg-mid:has(> .tg-sides) .tg-big { font-size: var(--fs-18); } }
+.tg-sd .tg-seat { padding: 13px 3px 5px; gap: 7px; } .tg-sd.us { box-shadow: inset 0 0 0 2px var(--mint); } .tg-sd.us > span { color: var(--mint); }
+.tg-sk { width: calc(100% - 4px); min-height: 40px; padding: 0 2px; border: 0; border-radius: max(calc(14px - 5px), 6px); background: var(--mint); color: #06201b; display: grid; place-items: center; font: 800 var(--fs-14)/1 var(--sans); } button.tg-sk { cursor: pointer; touch-action: manipulation; } button.tg-sk:active { transform: scale(.94); }
+.tg-sk.out { background: var(--bg); color: var(--fg); } .tg-sk.no { background: none; color: var(--muted); font-weight: 600; font-size: var(--fs-13); } .tg-seats .tg-sk { margin-bottom: -5px; }
+.tg-seat.asked { box-shadow: 0 0 0 3px var(--sun); } .tg-seat.asked .tg-face { animation: tgCan .6s ease-in-out infinite alternate; } @media (prefers-reduced-motion: reduce) { .tg-seat.asked .tg-face { animation: none; } }
+.tg-ask { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: 340px; padding: 10px; border-radius: 20px; background: var(--panel-2); } .tg-ask b { grid-column: 1 / -1; text-align: center; font: 700 var(--fs-15)/1.2 var(--sans); } .tg-ask .tg-b { min-height: 44px; border-radius: max(calc(20px - 10px), 6px); } .tg-ask .tg-b:not(.go) { background: var(--bg); }
+@container games (max-width: 340px) { .tg-sd .tg-sk.tg-sk { font-size: var(--fs-12); } .tg-sd .tg-sk.no.no { font-size: var(--fs-11); padding: 0; width: 100%; } }
+@container games (max-height: 340px) { .tg-mid > .tg-sides ~ .tg-say { display: none; } .tg-mid:has(> .tg-sides) { gap: 3px; } .tg-sides { padding-top: 2px; } .tg-sd .tg-seat.tg-seat { padding: 6px 3px 4px; gap: 4px; } .tg-mid:has(> .tg-sides) .tg-big { font-size: var(--fs-18); } }
 .tg-pen { position: absolute; right: 0; top: 0; width: 32px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; } .tg-pen em { right: 3px; top: 3px; }
-.tg-sd .tg-seat.on { box-shadow: 0 0 0 3px var(--mint); transform: translateY(-4px); } .tg-sd .tg-seat.can { box-shadow: 0 0 0 3px var(--sun); animation: tgFit .7s ease-in-out infinite alternate; } @media (prefers-reduced-motion: reduce) { .tg-sd .tg-seat.can { animation: none; } }
-@media (max-height: 640px) { .tg-pl2 { padding: 9px 3px 7px; gap: 5px; } .tg-sd .tg-face { width: 36px; height: 36px; } .tg-sd > span { margin-bottom: 5px; } }
-.tg-jg { display: grid; gap: 10px; justify-items: center; width: 100%; } .tg-jgrid { display: grid; grid-template-columns: repeat(5, auto); gap: 8px; justify-content: center; } .tg-jgrid .tg-c { --cw: clamp(38px, min(14.5cqw, 10.6cqh), 96px); cursor: pointer; touch-action: manipulation; } .tg-jgrid [aria-pressed="true"] { box-shadow: 0 0 0 3px var(--mint); }
+@media (max-height: 640px) { .tg-sd .tg-seat { padding: 8px 3px 4px; gap: 5px; } .tg-sd .tg-face { width: 36px; height: 36px; } .tg-sd > span { margin-bottom: 5px; } }
+.tg-jg { display: grid; gap: 10px; justify-items: center; width: 100%; } .tg-jgrid { display: grid; grid-template-columns: repeat(5, auto); gap: 8px; justify-content: center; } .tg-jgrid .tg-c { --cw: clamp(38px, min(14.5cqw, 9.4cqh), 96px); cursor: pointer; touch-action: manipulation; } .tg-jgrid [aria-pressed="true"] { box-shadow: 0 0 0 3px var(--mint); }
 .tg-jline { margin: 0; min-height: 2.5em; max-width: 380px; display: grid; place-items: center; text-align: center; font: 700 var(--fs-15)/1.25 var(--sans); }
 @container games (max-height: 340px) and (min-width: 400px) { .tg-jg { grid-template-columns: auto minmax(0, 1fr); align-items: center; } .tg-jgrid { grid-template-columns: repeat(8, auto); gap: 6px; } .tg-jgrid .tg-c { --cw: clamp(30px, min(7.4cqw, 13cqh), 60px); } }
-@media (prefers-reduced-motion: reduce) { .tg-jm.can i, .tg-jms i, .tg-jf.burn .tg-face, .tg-jburn, .tg-jburn i, .tg-jx, .tg-c.back { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .tg-jz { transition: none; } .tg-jm.can i, .tg-jms i, .tg-jf.burn .tg-face, .tg-jburn, .tg-jburn i, .tg-jx, .tg-c.back { animation: none !important; } }
 .tg-face.drawn { background: none; } .tg-av { display: block; width: 100%; height: 100%; --c: var(--pc); }
 .tg-face.drawn .av { overflow: visible; }
-.tg-seats { display: grid; grid-template-columns: repeat(4, minmax(0, 92px)); justify-content: center; gap: 8px; width: 100%; padding-top: 6px; }
+.tg-seats > * { flex: 0 0 min(92px, calc(25% - 6px)); } .tg-seats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; padding-top: 6px; }
 .tg-seat { position: relative; min-width: 0; padding: 14px 4px 10px; border: 0; border-radius: 18px; background: var(--panel-2); color: var(--fg); display: flex; flex-direction: column; align-items: center; gap: 9px; font: inherit; }
-button.tg-seat { cursor: pointer; touch-action: manipulation; } button.tg-seat:active { transform: scale(.96); }
+button.tg-seat { justify-content: flex-start; cursor: pointer; touch-action: manipulation; } button.tg-seat:active { transform: scale(.96); }
 .tg-seat .tg-face { width: 46px; height: 46px; font-size: var(--fs-20); }
 .tg-seat b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 var(--fs-13)/1.2 var(--sans); }
 .tg-seat em { position: absolute; right: 5px; top: 5px; width: 20px; height: 20px; border-radius: 50%; background: var(--bg); color: var(--white); font: 12px/20px var(--sans); text-align: center; }
@@ -553,6 +613,7 @@ button.tg-seat { cursor: pointer; touch-action: manipulation; } button.tg-seat:a
 .tg-face.off { filter: grayscale(.8); opacity: .6; }
 .tg-face i { position: absolute; right: -5px; bottom: -5px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: var(--bg); color: var(--white); font: 700 var(--fs-11)/18px var(--sans); text-align: center; }
 .tg-x { flex: none; min-width: 40px; height: 36px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); font: 600 var(--fs-14)/1 var(--sans); cursor: pointer; }
+.tg-hk { width: 40px; padding: 0; display: grid; place-items: center; } .tg-hk svg { width: 21px; height: 21px; fill: none; stroke: var(--mint); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .tg-hk .no { display: none; } .tg-hk.off svg { stroke: var(--muted); } .tg-hk.off .no { display: block; stroke: var(--rose); }
 .tg-x.sure { background: var(--bad); color: var(--white); }
 .tg-mid { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; text-align: center; }
 .tg-big { font: 800 var(--fs-28)/1.15 var(--sans); text-wrap: balance; }
@@ -784,7 +845,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     const seen = new Map();
     /* Computer players: when one last spoke or made a sound, who dropped the open
        card, the one being changed (`edit`), who is talking now. */
-    let rxAt = 0, rxSnd = 0, dropBy = -1, slowT = 0, edit = '', side = '', layer = null, said = [];
+    let rxAt = 0, rxSnd = 0, dropBy = -1, slowT = 0, edit = '', askT = 0, spots = null, layer = null, said = [];
     const talkTill = {};
     const css = el('style'); css.textContent = CSS; document.head.append(css);
 
@@ -833,7 +894,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       setTimeout(() => {
         if (!S || S.id !== id || !host || !bot(i)) return;
         const e = { t: 'tg', k: 'rx', id, i, r, say: x.slice(r.length), snd, to: to >= 0 && to !== i ? to : -1 };
-        ctx.send(e); rxShow(e);
+        ctx.send(e); if (!hushed()) rxShow(e);
       }, ms);
     }
     function speak(i, kind, to, ms) {
@@ -968,7 +1029,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       const o = nearBy(g);
       if (o) return sit(o.s.id);
       stop();
-      S = { g, id: Math.random().toString(36).slice(2, 10), by: ctx.id, ph: 'lobby', v: 0, seats: [{ id: ctx.id, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine() }], opt: opts(g) };
+      S = { g, id: Math.random().toString(36).slice(2, 10), by: ctx.id, ph: 'lobby', v: 0, seats: [{ id: ctx.id, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine(), mb: mbMine() }], opt: opts(g) };
       /* Nobody here to ask: the computers sit down by themselves. Jakaroo opens full,
          two against two (owner, 29 December); whoever joins takes a computer's seat. */
       if (G().bots && (g === 'jak' || !ctx.linked())) for (let i = 0; i < G().bots; i++) addBot();
@@ -1002,7 +1063,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     function opts0(g) { const o = ctx.pref('girgir-tables', {}) || {}; return g === 'ludo' ? { n: o.ln === 4 ? 4 : 2 } : g === 'jak' ? { n: o.jn === 4 ? 4 : 2, t: o.jt === 0 ? 0 : 1 } : g === 'carioca' ? { r: o.cr === 7 ? 7 : 3, x: o.cx === 1 ? 1 : 0, j: o.cj === 0 ? 0 : 1 } : { r: 2 }; }
     function begin() {
       if (!host || S.seats.length < G().min) return;
-      S.ph = 'play';
+      S.ph = 'play'; clearTimeout(askT); delete S.ask;
       if (S.g === 'ludo') { S.col = lSeats(S.seats.length); S.tk = S.seats.map(() => Array.from({ length: S.opt.n }, (x, i) => (i ? -1 : 0))); S.turn = rnd(S.seats.length); S.die = 0; S.six = 0; S.st = 'roll'; push({ e: 'start' }); arm(); }
       else if (S.g === 'jak') { const n = S.seats.length; S.col = lSeats(n); S.team = n === 4 && S.opt.t ? 1 : 0; S.tk = S.seats.map(() => Array.from({ length: S.opt.n }, (x, i) => (i ? -1 : 0))); S.d = rnd(n); S.top = null; secret = null; jDeal(); }
       else if (S.g === 'carioca') { S.seats.forEach(s => { s.p = 0; }); S.r = 0; S.d = rnd(S.seats.length); deal(); }
@@ -1043,7 +1104,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     /* ---- Jakaroo, the host's side ---- */
     const jT = () => ({ tk: S.tk, col: S.col, team: S.team, cnt: S.cnt });
     /* How long a move is seen, on every phone (`jShow`). */
-    const J_HOP = 90, J_FLY = 380;
+    const J_HOP = 105, J_FLY = 480;
     const jMs = m => J_FLY + (m.parts || []).reduce((a, x) => a + x.way.length * J_HOP + (x.hit.length ? 520 : 160), 0) + (m.sw ? 760 : 0) + (m.a === 'burn' ? 1150 : 0) + 150;
     function jCount() { S.cnt = secret.hands.map(h => h.length); }
     function jDeal() {
@@ -1264,7 +1325,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       if (S) { stop(true); ctx.state(null); }
       no = ''; want = id; clearTimeout(wantT); wantT = setTimeout(() => { want = ''; if (!S) ctx.redraw(); }, 6000);
       if (o.s.ph === 'lobby') adopt(o.s);
-      ctx.send({ t: 'tg', k: 'join', id, p: ctx.id, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine() });
+      ctx.send({ t: 'tg', k: 'join', id, p: ctx.id, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine(), mb: mbMine() });
       if (!S) ctx.redraw();
     }
     function adopt(s) {
@@ -1288,7 +1349,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         if (!s || !GAMES[s.g] || !Array.isArray(s.seats) || !s.seats.length || s.seats.length > 8) return;
         if (here && s.v < S.v) return;
         s.id = id;
-        s.seats = s.seats.map(x => ({ id: String(x.id || '').slice(0, 12), n: ctx.clean(String(x.n || '')).slice(0, 24) || 'Someone', p: Number(x.p) | 0, bot: !!x.bot, away: !!x.away, av: x.av ? ctx.avClean(x.av) : null, it: ctx.thing.ok(x.it) }));
+        s.seats = s.seats.map(x => ({ id: String(x.id || '').slice(0, 12), n: ctx.clean(String(x.n || '')).slice(0, 24) || 'Someone', p: Number(x.p) | 0, bot: !!x.bot, away: !!x.away, av: x.av ? ctx.avClean(x.av) : null, it: ctx.thing.ok(x.it), mb: mbOk(x.mb) }));
         if (!here) {
           noted(id, s);
           const inn = s.seats.some(x => x.id === ctx.id);
@@ -1310,7 +1371,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         if (!same) took(); else if (was) draw();
       } else if (!S || S.id !== id) { if (shut && !S) ctx.redraw(); return; }
       else if (m.k === 'rx') {
-        if (!host && S.seats[m.i | 0]) rxShow({ i: m.i | 0, to: S.seats[m.to] ? m.to : -1, r: ctx.clean(String(m.r || '')).slice(0, 8), say: ctx.clean(String(m.say || '')).slice(0, 48), snd: String(m.snd || '').slice(0, 8) });
+        if (!host && S.seats[m.i | 0] && !(bot(m.i | 0) && hushed())) rxShow({ i: m.i | 0, to: S.seats[m.to] ? m.to : -1, r: ctx.clean(String(m.r || '')).slice(0, 8), say: ctx.clean(String(m.say || '')).slice(0, 48), snd: String(m.snd || '').slice(0, 8) });
       } else if (m.k === 'end') { if (!host) { const o = S.seats.find(x => x.id === S.by); stop(); ctx.state(null); ctx.toast((o ? o.n : 'The host') + ' ended the game'); } }
       else if (host) {
         const p = String(m.p || '').slice(0, 12);
@@ -1319,13 +1380,18 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         if (m.k === 'join' && i < 0 && S.ph !== 'over') {
           const full = S.ph !== 'lobby' || S.seats.length >= G().max, h = seatOf(S.by), free = S.seats.map((x, k) => k).filter(k => S.seats[k].bot);
           /* A full table: a computer gives up its seat, one against the host first. */
-          const b = !full ? S.seats.length : free.length ? (free.find(k => (k + h) % 2) ?? free[0]) : -1;
-          if (b >= 0 && p) { S.seats[b] = { id: p, n: ctx.clean(String(m.n || '')).slice(0, 24) || 'Someone', av: m.av ? ctx.avClean(m.av) : null, it: ctx.thing.ok(m.it) }; if (S.ph === 'lobby') push({ e: 'join' }); else { push(null); ctx.sound('join', b); ctx.toast(S.seats[b].n + ' joined'); if (S.turn === b) nudge(); } }
+          const pick = S.ph === 'lobby' && S.seats[m.to] && S.seats[m.to].bot ? m.to | 0 : -1;
+          const b = pick >= 0 ? pick : !full ? S.seats.length : free.length ? (free.find(k => (k + h) % 2) ?? free[0]) : -1;
+          if (b >= 0 && p) { S.seats[b] = { id: p, n: ctx.clean(String(m.n || '')).slice(0, 24) || 'Someone', av: m.av ? ctx.avClean(m.av) : null, it: ctx.thing.ok(m.it), mb: mbOk(m.mb) }; if (S.ph === 'lobby') push({ e: 'join' }); else { push(null); ctx.sound('join', b); ctx.toast(S.seats[b].n + ' joined'); if (S.turn === b) nudge(); } }
         } else if (m.k === 'bye' && i >= 0) {
+          if (S.ask && (S.ask.a === p || S.ask.b === p)) { clearTimeout(askT); delete S.ask; }
           if (S.ph === 'lobby') { if (S.g === 'jak' && S.seats.length === 4) addBot(i); else S.seats.splice(i, 1); push(null); }
           else { S.seats[i].away = true; seen.set(p, -1e12); push(null); if (S.ph === 'play' && S.turn === i) nudge(); }
         } else if (i >= 0 && S.seats[i].away) { S.seats[i].away = false; push(null); }
         if (m.k === 'it' && i >= 0 && !S.seats[i].bot && (S.seats[i].it || '') !== ctx.thing.ok(m.it)) { S.seats[i].it = ctx.thing.ok(m.it); push(null); }
+        if (m.k === 'mb' && i >= 0 && !S.seats[i].bot && mbOk(m.mb) && S.seats[i].mb !== m.mb) { S.seats[i].mb = m.mb; push(null); }
+        if (m.k === 'seat') seatMove(p, m.to | 0, String(m.w || ''));
+        if (m.k === 'seatok') askAnswer(p, !!m.y);
         if (m.k === 'act') take(p, m.a);
       }
     }
@@ -1336,8 +1402,8 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     }
     function stop(quiet) {
       clearTimeout(T); clearInterval(beat); clearInterval(tickT); beat = 0;
-      clearTimeout(slowT); rxAt = 0; dropBy = -1; edit = ''; side = ''; if (layer) layer.remove(); layer = null;
-      S = null; host = false; secret = null; endAt = 0; lost = false; sel = -1; bag = []; pre = []; order = []; fresh = -1; own = false; seenEv = -1; jShown = -1; jFrom = null; jHelp = false; deckOpen = false; seen.clear();
+      clearTimeout(slowT); rxAt = 0; dropBy = -1; edit = ''; clearTimeout(askT); spots = null; if (layer) layer.remove(); layer = null;
+      S = null; host = false; secret = null; endAt = 0; lost = false; sel = -1; bag = []; pre = []; order = []; fresh = -1; own = false; seenEv = -1; jShown = -1; jFrom = null; jHelp = false; deckOpen = mbOpen = false; seen.clear();
       if (drag) drag.off();
       flush(); late = false; moved = ''; landed = null; dropAt = null; turnEnd = 0; dueAt = 0; lateWho = -1; clearInterval(clockT);
       arr = false; putAt = -1; gone = null; joke = null;
@@ -1361,6 +1427,9 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       if (fresh1 && (me >= 0 || S.ph === 'lobby')) {
         const my = S.turn === me && S.ph === 'play';
         if (e.e === 'open' || e.e === 'join') ctx.sound('join', S.seats.length);
+        else if (e.e === 'seat') ctx.sound('swap');
+        else if (e.e === 'ask') { if (S.ask && S.ask.b === ctx.id) { ctx.sound('turn'); ctx.feel([20, 60, 20]); } }
+        else if (e.e === 'stay') { if (e.a === ctx.id) ctx.toast(nm(seatOf(e.b)) + ' stays there'); }
         else if (e.e === 'start') ctx.sound('start');
         else if (e.e === 'roll') { ctx.sound('deal'); ctx.feel(e.no ? [20, 40, 20] : 18); }
         else if (e.e === 'move' && e.hit && e.hit.length) setTimeout(() => { ctx.sound(e.hit.some(x => x[0] === me) ? 'wrong' : 'buzz'); ctx.feel([30, 40, 50]); }, (e.to - Math.max(0, e.from)) * 120 + 60);
@@ -1434,7 +1503,21 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       x.setAttribute('aria-label', host ? 'End the game' : 'Leave the game');
       return x;
     }
-    function top(title, faces) { const t = el('div', 'tg-top'); t.append(el('b', '', title)); (faces || []).forEach(f => t.append(f)); t.append(closer()); return t; }
+    function top(title, faces) { const t = el('div', 'tg-top'); t.append(el('b', '', title)); (faces || []).forEach(f => t.append(f)); if (S && S.ph === 'play' && S.seats.some(s => s.bot)) t.append(hushKey()); t.append(closer()); return t; }
+    /* The computers' emoji, lines and sounds, off or on in one tap (owner, 30 December). This phone's own choice, kept. */
+    const hushed = () => ctx.pref('girgir-bot-hush', '') === 'on';
+    function hushKey() {
+      const b = el('button', 'tg-x tg-hk', null, () => {
+        const on = !hushed();
+        ctx.set('girgir-bot-hush', on ? 'on' : ''); ctx.feel(8); paint();
+        if (on && layer) { layer.remove(); layer = null; document.querySelectorAll('.tg-face.talking').forEach(n => n.classList.remove('talking')); }
+        ctx.toast(on ? 'Computers are quiet' : 'Computers react again');
+      });
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M9 8.6v.1M15 8.6v.1M8.6 11.6q3.4 2.8 6.8 0"/><path class="no" d="M3 22 21 2"/></svg>';
+      const paint = () => { const q = hushed(); b.classList.toggle('off', q); b.setAttribute('aria-label', 'Reactions from the computers'); b.setAttribute('aria-pressed', String(!q)); };
+      paint();
+      return b;
+    }
     function how(g) { const h = el('div', 'tg-how'); GAMES[g].how.forEach(x => { const d = el('div'); d.append(el('i', '', x[0]), el('span', '', x[1])); h.append(d); }); return h; }
     function timeBar(all) {
       const b = el('div', 'tg-time'), i = el('i'); b.append(i);
@@ -1444,7 +1527,33 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     }
 
     /* Which deck: a small one on a key opens them all. Mine only, kept on this phone. */
-    let deckOpen = false;
+    let deckOpen = false, mbOpen = false;
+    /* Which marble: mine is kept on this phone and goes with my seat (`mb`). Who chose none
+       has their colour's own, or the next free one if someone took that. */
+    const mbOk = v => (MARBLES[v] ? v : ''), mbMine = () => mbOk(ctx.pref('girgir-marble', ''));
+    function mbOf() {
+      const used = S.seats.map(s => mbOk(s.mb)), out = used.slice();
+      out.forEach((v, i) => { if (v) return; const own = MB_IDS[S.col[i]]; const f = used.includes(own) ? MB_IDS.slice(4).concat(MB_IDS).find(x => !used.includes(x)) || own : own; out[i] = f; used.push(f); });
+      return out;
+    }
+    const mbCol = () => { const i = S && S.g === 'jak' ? mine() : -1; return i < 0 ? 0 : (S.col || lSeats(S.seats.length))[i] || 0; };
+    const mbNow = () => mbMine() || MB_IDS[mbCol()];
+    function mbKey(go) { const b = el('button', 'tg-b tg-db', null, () => { ctx.feel(8); mbOpen = true; go(); }); b.append(mbMake(el('i', 'tg-mk'), mbCol(), mbNow()), el('span', '', 'Marble')); b.setAttribute('aria-label', 'Choose your marble, now ' + MARBLES[mbNow()][0]); return b; }
+    function mbPage(w, go) {
+      const m = el('div', 'tg-mid'), g = el('div', 'tg-mbs'), row = el('div', 'tg-row'), now = mbNow();
+      MB_IDS.forEach(id => {
+        const v = mbMake(el('i'), mbCol(), id), b = el('button', '', null, () => {
+          ctx.set('girgir-marble', id); ctx.feel(10); ctx.sound('set');
+          [...g.children].forEach(n => n.setAttribute('aria-pressed', String(n === b)));
+          /* It rolls once round. */
+          if (!still()) { v.querySelector('.tg-gi').animate([{ transform: 'rotate3d(-.35,1,0,0deg)' }, { transform: 'rotate3d(-.35,1,0,360deg)' }], { duration: 760, easing: 'cubic-bezier(.3,.1,.3,1)' }); v.animate([{ translate: '0 0' }, { translate: '0 -9px', offset: 0.35 }, { translate: '0 0', offset: 0.7 }, { translate: '0 -2px', offset: 0.83 }, { translate: '0 0' }], { duration: 520 }); }
+          const k = S ? mine() : -1;
+          if (k >= 0 && S.seats[k].mb !== id) { if (host) { S.seats[k].mb = id; setTimeout(() => { if (S && host) push(null); }, still() ? 0 : 780); } else ctx.send({ t: 'tg', k: 'mb', id: S.id, p: ctx.id, mb: id }); }
+        });
+        b.append(v, el('b', '', MARBLES[id][0])); b.setAttribute('aria-pressed', String(id === now)); g.append(b);
+      });
+      m.append(g); row.append(el('button', 'tg-b go wide', 'Done', () => { mbOpen = false; ctx.feel(10); go(); })); w.append(m, row);
+    }
     const G_CARDS = g => g === 'jak' || g === 'carioca';
     const deckId = () => { const d = ctx.pref('girgir-deck', ''); return D_LOOK[d] ? d : 'classic'; };
     const twoCards = big => { const p = el('span', big ? '' : 'tg-dk2'); p.append(el('span', 'tg-c back'), card(13)); return p; };
@@ -1463,7 +1572,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     const G_BOTS = g => GAMES[g].bots;
     function setup(box, g) {
       const o = GAMES[g], w = el('div', 'tg'), m = el('div', 'tg-mid');
-      if (G_CARDS(g)) { deckDress(ctx.box(), deckId()); if (deckOpen) { box.append(w); return deckPage(w, ctx.redraw); } }
+      if (G_CARDS(g)) { deckDress(ctx.box(), deckId()); if (deckOpen) { box.append(w); return deckPage(w, ctx.redraw); } if (mbOpen && g === 'jak') { box.append(w); return mbPage(w, ctx.redraw); } }
       m.append(g === 'carioca' ? demo() : g === 'jak' ? jGuide() : how(g));
       w.append(m);
       const row = el('div', 'tg-row' + (g === 'jak' ? ' tg-jo' : g === 'carioca' ? ' tg-ca' : '')), p = ctx.pref('girgir-tables', {}) || {};
@@ -1474,7 +1583,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       if (g === 'carioca') opt(p.cr === 7 ? '7 rounds \u00b7 long' : '3 rounds \u00b7 quick', { cr: p.cr === 7 ? 3 : 7 });
       if (g === 'carioca') { sw('Extra groups', 'New trios and runs after laying down', p.cx === 1, { cx: p.cx === 1 ? 0 : 1 }); sw('Swap jokers', 'A real card takes a joker\u2019s place in a run', p.cj !== 0, { cj: p.cj === 0 ? 1 : 0 }); }
       if (g === 'carioca') row.firstChild.after(timerKey(g, ctx.redraw), deckKey(ctx.redraw));
-      else { if (T_SECS[g]) row.append(timerKey(g, ctx.redraw)); if (G_CARDS(g)) row.append(deckKey(ctx.redraw)); }
+      else { if (T_SECS[g]) row.append(timerKey(g, ctx.redraw)); if (G_CARDS(g)) row.append(deckKey(ctx.redraw)); if (g === 'jak') row.append(mbKey(ctx.redraw)); }
       const o1 = nearBy(g), go = o1 ? joinKey(o1) : el('button', 'tg-b go wide', G_BOTS(g) && !ctx.linked() ? '\u25B6 Play with computers' : '\u25B6 Open the table', () => { ctx.feel(20); open(g); });
       row.append(go);
       w.append(row);
@@ -1516,7 +1625,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       let r = box.querySelector(':scope > .tg');
       const still = S.g === 'word' && S.ph === 'play' && S.st === 'talk' && mine() >= 0; /* changes in place, so a keyboard stays open */
       const live = (S.g === 'ludo' || S.g === 'jak') && S.ph === 'play'; /* changes in place */
-      const key = S.id + S.ph + (live ? '' : still ? 'talk' + S.n : S.v) + lost;
+      const key = S.id + S.ph + (live ? (S.g === 'jak' ? mbOf().join() : '') : still ? 'talk' + S.n : S.v) + lost;
       if (r && still && box.children.length === 1 && r.dataset.key === key && r._word) return r._word();
       if (r && box.children.length === 1 && r.dataset.key === key && live && !lost && r._ludo) return r._ludo();
       /* Someone is typing their own word: leave the page alone. */
@@ -1534,7 +1643,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         const m = el('div', 'tg-mid'); m.append(el('div', 'tg-ic', '\u{1F4F4}'), el('div', 'tg-big', 'The host\u2019s phone went quiet'), el('p', 'tg-say', 'It goes on by itself if they come back.')); r.append(top(G().full), m); return;
       }
       if (S.ph === 'lobby') return lobby(r);
-      if (S.ph === 'over' || !jHelp) deckOpen = false;
+      if (S.ph === 'over' || !jHelp) deckOpen = mbOpen = false;
       if (S.ph === 'over') return over(r);
       if (mine() < 0) { const m = el('div', 'tg-mid'); m.append(el('div', 'tg-ic', G().icon), el('p', 'tg-say', 'They started without you. You can join the next one.')); r.append(top(G().full), m); return; }
       if (S.g === 'ludo') ludo(r); else if (S.g === 'jak') jak(r); else if (S.g === 'carioca') { carioca(r); moves(was, r); } else word(r);
@@ -1545,66 +1654,113 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       if (host && edit) { const i = S.seats.findIndex(s => s.id === edit); if (i >= 0) return editor(r, i); edit = ''; }
       const again = () => { r.dataset.key = ''; draw(); };
       if (deckOpen && G_CARDS(S.g)) return deckPage(r, again);
+      if (mbOpen && S.g === 'jak') return mbPage(r, again);
       if (host && T_SECS[S.g]) row.append(timerKey(S.g, () => { S.opt.s = secsOf(S.g); push(null); }));
       if (G_CARDS(S.g)) row.append(deckKey(again));
+      if (S.g === 'jak' && mine() >= 0) row.append(mbKey(again));
       /* The seats: people, computers (the host taps one to change it), and room for more. */
       const teams = S.g === 'jak' && S.opt.t && S.seats.length === 4, who = teams ? sides() : el('div', 'tg-seats');
-      if (!teams) S.seats.forEach((s, i) => {
-        const own = i === mine(), can = own || (host && s.bot), c = el(can ? 'button' : 'span', 'tg-seat', null, own ? () => itemPick() : can ? () => { ctx.feel(8); edit = s.id; draw(); } : null);
-        c.append(face(i), el('b', '', nm(i)));
-        if (can) { c.append(el('em', '', '\u270E')); c.setAttribute('aria-label', own ? 'You: pick a thing' : 'Change ' + s.n); }
-        who.append(c);
-      });
+      if (!teams) S.seats.forEach((s, i) => who.append(seat(i, false)));
       if (host && G().bots) for (let i = S.seats.length; i < max; i++) {
         const c = el('button', 'tg-seat free', null, () => { ctx.feel(10); addBot(); push({ e: 'join' }); });
         c.append(el('span', 'tg-face', '+'), el('b', '', 'Add')); c.setAttribute('aria-label', 'Add a computer'); who.append(c);
       }
+      const said1 = S.ask && askSay(), mineAsk = said1 && S.ask.b === ctx.id, ask = mineAsk ? null : said1;
       if (host) {
         m.append(who);
-        const join = ctx.linked() && S.seats.filter(s => !s.bot).length < max ? 'Others can tap Join' : '';
-        if (teams) m.append(el('p', 'tg-say', side ? 'Now tap who to swap with' : (join ? join + '. ' : '') + 'Tap a player to switch sides'));
-        else if (join && S.seats.length < max) m.append(el('p', 'tg-say', join));
+        const join = ctx.linked() && S.seats.filter(s => !s.bot).length < max ? (teams ? 'Others can take a seat' : 'Others can tap Join') : '';
+        if (ask) m.append(ask);
+        else if (join && (teams || S.seats.length < max)) m.append(el('p', 'tg-say', join));
         const go = el('button', 'tg-b go wide', '\u25B6 Start', () => { ctx.feel(20); begin(); });
         go.disabled = S.seats.length < G().min; row.append(go);
       } else {
         const inn = mine() >= 0, full = S.seats.filter(s => !s.bot).length >= max;
-        m.append(el('div', 'tg-big', inn ? 'You\u2019re in!' : nm(hostSeat) + ' wants to play'), who, S.g === 'carioca' && !inn && !full ? '' : el('p', 'tg-say', inn ? 'Waiting for ' + nm(hostSeat) + ' to start' + (S.g === 'carioca' ? (extras() ? ' \u00b7 extra groups on' : '') + (S.opt.j === 0 ? ' \u00b7 no joker swaps' : '') : '') : full ? 'The table is full' : G().how[0][1]));
+        if (!mineAsk) m.append(el('div', 'tg-big', inn ? 'You\u2019re in!' : teams && !full ? 'Pick a seat' : nm(hostSeat) + ' wants to play')); m.append(who, ask || (teams && !inn && !full) ? ask || '' : S.g === 'carioca' && !inn && !full ? '' : el('p', 'tg-say', inn ? 'Waiting for ' + nm(hostSeat) + ' to start' + (S.g === 'carioca' ? (extras() ? ' \u00b7 extra groups on' : '') + (S.opt.j === 0 ? ' \u00b7 no joker swaps' : '') : '') : full ? 'The table is full' : G().how[0][1]));
         if (secs()) m.append(el('p', 'tg-say', secsSay(secs())));
-        if (!inn && !full) row.append(el('button', 'tg-b go wide', '\u{1F44B} Join', () => { ctx.feel(20); ctx.send({ t: 'tg', k: 'join', id: S.id, p: ctx.id, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine() }); }));
+        if (!inn && !full && !teams) row.append(el('button', 'tg-b go wide', '\u{1F44B} Join', () => { ctx.feel(20); seatTake(-1); }));
       }
       if (S.g === 'carioca') m.append(demo());
+      /* Somebody asks for my seat: that comes first, in place of the keys. */
+      if (mineAsk) row.replaceChildren(said1);
       r.append(m, row);
       if (S.g === 'jak') {
         const g = jGuide(); m.append(g); if (m.scrollHeight > m.clientHeight + 1) g.remove();
       }
+      slide(who);
     }
-    /* Two against two: the first plays with the third, sitting opposite. The host taps
-       a player, then one on the other side, and they change places. */
+    /* ---- the seats (owner, 30 December: "slots with options next to them, take slot,
+       leave slot"). Each seat says what may be done with it: a computer's is taken at
+       once, a person's is asked for (`S.ask`), your own is left. ---- */
+    function seatTake(to) {
+      if (to >= 0 && host) return seatMove(ctx.id, to, S.seats[to].id);
+      ctx.send(mine() >= 0 ? { t: 'tg', k: 'seat', id: S.id, p: ctx.id, to, w: S.seats[to].id } : { t: 'tg', k: 'join', id: S.id, p: ctx.id, to, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine(), mb: mbMine() });
+    }
+    /* The host's side. `w`: who sat there when it was tapped; anyone else by now, nothing happens. */
+    function seatMove(p, to, w) {
+      const i = seatOf(p), o = S.seats[to];
+      if (S.ph !== 'lobby' || i < 0 || !o || o.id !== w || i === to) return;
+      if (o.bot || o.away) return seatSwap(i, to);
+      if (S.ask) return S.ask.a === p && S.ask.b === w ? askEnd() : undefined;
+      S.ask = { a: p, b: w };
+      clearTimeout(askT); askT = setTimeout(() => { if (S && host && S.ask) askEnd(); }, 15000);
+      push({ e: 'ask' });
+    }
+    function seatSwap(i, k) { const x = S.seats[i]; S.seats[i] = S.seats[k]; S.seats[k] = x; clearTimeout(askT); delete S.ask; push({ e: 'seat' }); }
+    function askEnd(no) { clearTimeout(askT); const a = S.ask; delete S.ask; push(no ? { e: 'stay', a: a.a, b: a.b } : null); }
+    function askAnswer(p, yes) {
+      if (S.ph !== 'lobby' || !S.ask || S.ask.b !== p) return;
+      const i = seatOf(S.ask.a), k = seatOf(p);
+      if (yes && i >= 0 && k >= 0) seatSwap(i, k); else askEnd(true);
+    }
+    function askSay() {
+      const a = seatOf(S.ask.a), b = seatOf(S.ask.b), me = mine();
+      if (a < 0 || b < 0) return null;
+      if (me !== b) return el('p', 'tg-say', me === a ? 'Asking ' + nm(b) + ' to swap' : nm(a) + ' asks ' + nm(b) + ' to swap');
+      const w = el('div', 'tg-ask'), say = yes => () => { ctx.feel(12); if (host) askAnswer(ctx.id, yes); else ctx.send({ t: 'tg', k: 'seatok', id: S.id, p: ctx.id, y: yes ? 1 : 0 }); };
+      w.setAttribute('role', 'alert');
+      w.append(el('b', '', nm(a) + ' wants to swap seats with you'), el('button', 'tg-b', 'Stay', say(false)), el('button', 'tg-b go', 'Swap', say(true)));
+      return w;
+    }
+    /* One seat: who sits there, and its one key. */
+    function seat(i, teams) {
+      const s = S.seats[i], me = mine(), own = i === me, mate = teams && me >= 0 && !own && me % 2 === i % 2, a = S.ask;
+      const c = el('div', 'tg-seat' + (own ? ' own' : '') + (a && (a.a === s.id || a.b === s.id) ? ' asked' : ''));
+      c.dataset.id = s.id;
+      c.append(face(i), el('b', '', nm(i)));
+      let k = null, say = '';
+      if (own) { if (!host) k = ['Leave', 'Leave this seat', () => ctx.send({ t: 'tg', k: 'bye', id: S.id, p: ctx.id })]; else if (teams) say = 'Host'; }
+      else if (mate) say = 'Partner';
+      else if (s.bot && (teams || me < 0)) k = ['Take', 'Take ' + s.n + '\u2019s seat', () => seatTake(i)];
+      else if (teams && me >= 0) {
+        if (a && a.a === ctx.id && a.b === s.id) k = ['Cancel', 'Stop asking ' + s.n, () => seatTake(i)];
+        else if (!a) k = ['Swap', 'Ask ' + s.n + ' to swap seats', () => seatTake(i)];
+      } else if (teams && s.id === S.by) say = 'Host';
+      if (k) { const b = el('button', 'tg-sk' + (own || k[0] === 'Cancel' ? ' out' : ''), k[0], () => { ctx.feel(12); k[2](); }); b.setAttribute('aria-label', k[1]); c.append(b); }
+      else if (say || teams) c.append(el('span', 'tg-sk no', say));
+      if (own || (host && s.bot)) { const e = el('button', 'tg-pen', null, () => { if (own) return itemPick(); ctx.feel(8); edit = s.id; draw(); }); e.append(el('em', '', '\u270E')); e.setAttribute('aria-label', own ? 'You: pick a thing' : 'Change ' + s.n); c.append(e); }
+      return c;
+    }
+    /* Two against two: the first plays with the third, sitting opposite. */
     function sides() {
       const w = el('div', 'tg-sides'), me = mine();
-      if (!S.seats.some(s => s.id === side)) side = '';
-      const from = side ? S.seats.findIndex(s => s.id === side) : -1;
       [0, 1].forEach(t => {
-        const b = el('div', 'tg-sd'), l = el('div');
+        const b = el('div', 'tg-sd' + (me >= 0 && me % 2 === t ? ' us' : '')), l = el('div');
         b.setAttribute('role', 'group');
         b.append(el('span', '', me < 0 ? 'Team ' + (t + 1) : me % 2 === t ? 'Your team' : 'Other team'), l);
-        [t, t + 2].forEach(i => {
-          const s = S.seats[i], can = from >= 0 && from % 2 !== t, c = el('div', 'tg-seat' + (i === from ? ' on' : can ? ' can' : ''));
-          const k = el(host ? 'button' : 'span', 'tg-pl2', null, host ? () => {
-            ctx.feel(10);
-            if (can) { const x = S.seats[from]; S.seats[from] = s; S.seats[i] = x; side = ''; ctx.sound('swap'); return push(null); }
-            side = i === from ? '' : s.id; draw();
-          } : null);
-          k.append(face(i), el('b', '', nm(i)));
-          if (host) { k.setAttribute('aria-label', can ? 'Swap ' + nm(from) + ' with ' + nm(i) : nm(i) + ': switch sides'); k.setAttribute('aria-pressed', String(i === from)); }
-          c.append(k);
-          if ((i === me || (host && s.bot)) && from < 0) { const e = el('button', 'tg-pen', null, () => { if (i === me) return itemPick(); ctx.feel(8); edit = s.id; draw(); }); e.append(el('em', '', '\u270E')); e.setAttribute('aria-label', i === me ? 'You: pick a thing' : 'Change ' + s.n); c.append(e); }
-          l.append(c);
-        });
+        [t, t + 2].forEach(i => l.append(seat(i, true)));
         w.append(b);
         if (!t) w.append(el('i', '', 'vs'));
       });
       return w;
+    }
+    /* Whoever changed seats walks over to the new one. */
+    function slide(w) {
+      const was = spots; spots = new Map();
+      w.querySelectorAll('.tg-seat[data-id]').forEach(c => {
+        const f = c.querySelector('.tg-face'), n = f.getBoundingClientRect(), o = was && was.get(c.dataset.id), x = o ? o[0] - n.left : 0, y = o ? o[1] - n.top : 0;
+        spots.set(c.dataset.id, [n.left, n.top]);
+        if (was && !still() && (!o || Math.abs(x) + Math.abs(y) > 8)) { f.style.zIndex = 5; f.animate(o ? [{ transform: 'translate(' + x + 'px,' + y + 'px)' }, { transform: 'translate(' + x / 2 + 'px,' + (y / 2 - 26) + 'px) scale(1.18)', offset: .5 }, { transform: 'none' }] : [{ transform: 'scale(0)' }, { transform: 'scale(1.15)', offset: .7 }, { transform: 'none' }], { duration: o ? 460 : 300, easing: 'cubic-bezier(.3,.7,.3,1)' }).onfinish = () => { f.style.zIndex = ''; }; }
+      });
     }
     /* One computer: its face, name and temper. */
     function editor(r, i) {
@@ -1636,7 +1792,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       const w = S.rank && S.rank[0] ? S.rank[0].i : -1;
       m.append(el('div', 'tg-big', won(me) ? 'You win! \u{1F389}' : S.team && S.rank[1] ? nm(w) + ' and ' + nm(S.rank[1].i) + ' win! \u{1F389}' : nm(w) + ' wins! \u{1F389}'), l);
       if (host) row.append(el('button', 'tg-b go wide', '\u21BB Play again', () => {
-        const keep = S.seats.filter(s => !s.away).map(s => ({ id: s.id, n: s.n, bot: s.bot, av: s.av, it: s.it, m: s.m, k: s.k })), g = S.g, id = S.id;
+        const keep = S.seats.filter(s => !s.away).map(s => ({ id: s.id, n: s.n, bot: s.bot, av: s.av, it: s.it, mb: s.mb, m: s.m, k: s.k })), g = S.g, id = S.id;
         S = { g, id, by: ctx.id, ph: 'lobby', v: S.v, seats: keep, opt: opts(g) }; secret = null; endAt = 0; ctx.state({ ph: 'lobby' });
         if (keep.length >= G().min) begin(); else push({ e: 'open' });
       })); else row.append(el('p', 'tg-say', 'Waiting for ' + nm(seatOf(S.by)) + ' to play again'));
@@ -2317,19 +2473,49 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     const jSide = (col, x, y) => jTurnXY([x, y], col + 3 - jCol0());
     const jYard = (col, k, n) => jSide(col, -10.6 + (n === 2 ? 0 : k < 2 ? -0.85 : 0.85), 2.25 + (k % 2 ? 0.85 : -0.85));
     /* The faces: left and right they stand over their cards, or those would lie on the track. */
-    const jFace = i => ((S.col[i] + 3 - jCol0()) % 2 === 0 ? jSide(S.col[i], -11.3, -1.9) : jSide(S.col[i], -10.7, -2.3));
+    const jFace = i => ((S.col[i] + 3 - jCol0()) % 2 === 0 ? jSide(S.col[i], -11.3, -1.9) : jSide(S.col[i], -10.7, -2.75));
     const jSpot = (s, k, p) => (p < 0 ? jYard(S.col[s], k, S.opt.n) : p > 75 ? jLane(S.col[s], p - 76) : jHole(jSq(S.col[s], p)));
+    /* Walnut with a grain, a track let into it, brass lines, enamel for the colours.
+       The light comes from the top left, as on the marbles. */
     function jBoard() {
-      const q = [], at = p => p[0].toFixed(2) + ' ' + p[1].toFixed(2), dot = (p, r, f, x) => q.push('<circle cx="' + p[0].toFixed(2) + '" cy="' + p[1].toFixed(2) + '" r="' + r + '" fill="' + f + '"' + (x || '') + '/>');
-      const ring = Array.from({ length: 76 }, (x, i) => 'L' + at(jHole(i))).join('').replace('L', 'M') + 'Z';
-      q.push('<path d="' + ring + '" fill="#4b2c1a"/><path d="' + ring + '" fill="none" stroke="#2a170c" stroke-width="1.95" stroke-linejoin="round"/><path d="' + ring + '" fill="none" stroke="#a87246" stroke-width="1.7" stroke-linejoin="round"/>');
+      const q = [], n2 = v => v.toFixed(2), at = p => n2(p[0]) + ' ' + n2(p[1]), use = (id, p, k) => q.push('<use href="#jb-' + id + '" x="' + n2(p[0]) + '" y="' + n2(p[1]) + '"' + (k || '') + '/>');
+      const ring = Array.from({ length: 76 }, (x, i) => 'L' + at(jHole(i))).join('').replace('L', 'M') + 'Z', skin = mbOf();
+      const lg = (id, l) => '<linearGradient id="jb-' + id + '" x1="0" y1="0" x2="1" y2="1">' + l.map(([o, c]) => '<stop offset="' + o + '" stop-color="' + c + '"/>').join('') + '</linearGradient>';
+      const HUE = c => (S.col.includes(c) ? MB_HUE[c] : ['#e2c9a4', '#a98a66', '#6d5236', '#33220f']);
+      q.push('<defs>' + lg('br', [[0, '#fff0c4'], [0.3, '#d9a550'], [0.55, '#8a5a20'], [0.8, '#e8c07a'], [1, '#a8742f']]) + lg('tr', [[0, '#e0ab74'], [0.5, '#c08850'], [1, '#93602f']])
+        + '<radialGradient id="jb-in" cx=".4" cy=".34" r=".75"><stop offset="0" stop-color="#6b3f23"/><stop offset=".6" stop-color="#4a2814"/><stop offset="1" stop-color="#2f170a"/></radialGradient><radialGradient id="jb-ho" cx=".62" cy=".68" r=".7"><stop offset="0" stop-color="#6e4223"/><stop offset=".5" stop-color="#38200f"/><stop offset="1" stop-color="#140902"/></radialGradient>'
+        + [0, 1, 2, 3].map(c => lg('e' + c, [[0, HUE(c)[1]], [0.5, HUE(c)[2]], [1, HUE(c)[2]]])).join('')
+        + '<g id="jb-h"><circle r=".56" fill="#2a1306" fill-opacity=".45"/><circle r=".5" fill="url(#jb-ho)"/><path d="M.5.12A.52.52 0 0 1 .12.5" fill="none" stroke="#ffe3b8" stroke-opacity=".75" stroke-width=".08" stroke-linecap="round"/></g>'
+        + '<g id="jb-ro"><circle r=".8" fill="#2a1206" fill-opacity=".55"/><circle r=".78" fill="none" stroke="url(#jb-br)" stroke-width=".09"/><path d="' + 'M0-.62 .14-.14 .62 0 .14 .14 0 .62-.14 .14-.62 0-.14-.14Z' + '" fill="url(#jb-br)"/><path transform="rotate(45)" d="M0-.42 .1-.1 .42 0 .1 .1 0 .42-.1 .1-.42 0-.1-.1Z" fill="url(#jb-br)"/></g><clipPath id="jb-cl"><rect x="-13.6" y="-13.6" width="27.2" height="27.2" rx="1.45"/></clipPath></defs>');
+      /* The grain: long lines that bend together round a knot. */
+      let g = '';
+      for (let i = 0; i < 26; i++) { const y = -14.5 + i * 1.16, b = 1.3 * Math.exp(-((y - 5) * (y - 5)) / 18) * (y < 5 ? -1 : 1), w = Math.sin(i * 2.7) * 0.35; g += '<path d="M-14 ' + n2(y + w) + 'C-8 ' + n2(y - w) + ' -5 ' + n2(y + b + w) + ' 1 ' + n2(y + b) + 'S9 ' + n2(y - w) + ' 14 ' + n2(y + w * 1.4) + '" stroke-width="' + n2(0.07 + (i * 7 % 5) * 0.05) + '" stroke="' + (i % 3 ? '#1f0d04' : '#ffce96') + '" stroke-opacity="' + (i % 3 ? 0.24 : 0.12) + '"/>'; }
+      q.push('<g clip-path="url(#jb-cl)" fill="none">' + g + '</g><rect x="-13.62" y="-13.62" width="27.24" height="27.24" rx="1.45" fill="none" stroke="#1c0c03" stroke-width=".2" stroke-opacity=".7"/><rect x="-13.6" y="-13.6" width="27.2" height="27.2" rx="1.45" fill="none" stroke="url(#jb-br)" stroke-width=".1"/>');
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(p => use('ro', [p[0] * 12.35, p[1] * 12.35]));
+      /* The middle: sunk a little, a star of brass let into it. */
+      const sq = 'M0-6.1 1.79-4.31 4.31-4.31 4.31-1.79 6.1 0 4.31 1.79 4.31 4.31 1.79 4.31 0 6.1-1.79 4.31-4.31 4.31-4.31 1.79-6.1 0-4.31-1.79-4.31-4.31-1.79-4.31Z';
+      q.push('<path d="' + ring + '" fill="url(#jb-in)"/><g fill="none" stroke-linejoin="round"><path d="' + sq + '" stroke="#1c0c03" stroke-opacity=".6" stroke-width=".3" transform="translate(.05 .08)"/><path d="' + sq + '" stroke="url(#jb-br)" stroke-width=".13"/><path d="' + sq + '" transform="scale(.9)" stroke="url(#jb-br)" stroke-width=".05" stroke-opacity=".8"/></g>');
+      const groove = (d, w, fill, cap) => q.push('<g fill="none" stroke-linejoin="round"' + (cap ? ' stroke-linecap="round"' : '') + '><path d="' + d + '" stroke="#120602" stroke-opacity=".5" stroke-width="' + (w + 0.42) + '" transform="translate(.12 .2)"/><path d="' + d + '" stroke="#241005" stroke-width="' + (w + 0.24) + '"/><path d="' + d + '" stroke="#ffe0b0" stroke-opacity=".75" stroke-width="' + w + '" transform="translate(-.03 -.05)"/><path d="' + d + '" stroke="' + fill + '" stroke-width="' + (w - 0.07) + '" transform="translate(.02 .03)"/></g>');
+      groove(ring, 1.68, 'url(#jb-tr)');
+      const motif = (c, p, k, o, f) => { const i = S.col.indexOf(c); if (i >= 0) q.push('<path d="' + MARBLES[skin[i]][1] + '" transform="translate(' + at(p) + ') scale(' + k + ')" fill="' + HUE(c)[f || 0] + '" fill-opacity="' + o + '"/>'); };
       for (let c = 0; c < 4; c++) {
-        const f = S.col.includes(c) ? L_COLS[c] : '#8a7462';
-        q.push('<path d="M' + at(jLane(c, 0)) + 'L' + at(jLane(c, 3)) + '" stroke="' + f + '" stroke-width="1.55" stroke-linecap="round" stroke-opacity=".92"/>');
-        for (let i = 0; i < 4; i++) dot(jLane(c, i), 0.52, '#0006');
+        const a = jLane(c, 0), b = jLane(c, 3);
+        groove('M' + at(a) + 'L' + at(b), 1.6, HUE(c)[2], 1);
+        q.push('<path d="M' + at(a) + 'L' + at(b) + '" fill="none" stroke="' + HUE(c)[1] + '" stroke-opacity=".55" stroke-width="1.1" stroke-linecap="round" transform="translate(-.12 -.16)"/>');
+        for (let i = 0; i < 4; i++) { use('h', jLane(c, i)); motif(c, jLane(c, i), 0.0112, 0.34); }
       }
-      for (let i = 0; i < 76; i++) { const p = jHole(i); if (i % 19) dot(p, 0.5, '#3a2113', ' stroke="#d9a878" stroke-width=".09"'); else { dot(p, 0.86, S.col.includes(i / 19) ? L_COLS[i / 19] : '#8a7462'); dot(p, 0.5, '#0007'); } }
-      S.col.forEach(c => { const n = S.opt.n, a = jSide(c, n === 2 ? -11.75 : -12.45, 0.4), b = jSide(c, n === 2 ? -9.45 : -8.75, 4.1); q.push('<rect x="' + Math.min(a[0], b[0]).toFixed(2) + '" y="' + Math.min(a[1], b[1]).toFixed(2) + '" width="' + Math.abs(a[0] - b[0]).toFixed(2) + '" height="' + Math.abs(a[1] - b[1]).toFixed(2) + '" rx="1.1" fill="' + L_COLS[c] + '" fill-opacity=".3" stroke="' + L_COLS[c] + '" stroke-width=".14"/>'); for (let k = 0; k < n; k++) dot(jYard(c, k, n), 0.5, '#0006'); });
+      for (let i = 0; i < 76; i++) {
+        const p = jHole(i), c = i / 19;
+        if (i % 19) { use('h', p); continue; }
+        q.push('<g transform="translate(' + at(p) + ')"><circle cx=".08" cy=".14" r="1" fill="#120602" fill-opacity=".5"/><circle r=".95" fill="url(#jb-br)"/><circle r=".83" fill="url(#jb-e' + c + ')"/></g>'); use('h', p); motif(c, p, 0.0112, 0.5);
+      }
+      /* Each player's home: an enamel tray with their own shape in every seat. */
+      S.col.forEach(c => {
+        const n = S.opt.n, a = jSide(c, n === 2 ? -11.75 : -12.45, 0.4), b = jSide(c, n === 2 ? -9.45 : -8.75, 4.1), x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]), w = Math.abs(a[0] - b[0]), h = Math.abs(a[1] - b[1]);
+        const box = (d, f, k) => '<rect x="' + n2(x + d) + '" y="' + n2(y + d) + '" width="' + n2(w - 2 * d) + '" height="' + n2(h - 2 * d) + '" rx="' + n2(1.15 - d) + '" fill="' + f + '"' + (k || '') + '/>';
+        q.push('<g transform="translate(.12 .2)">' + box(-0.08, '#120602', ' fill-opacity=".55"') + '</g>' + box(0, 'url(#jb-br)') + box(0.13, HUE(c)[3]) + box(0.19, 'url(#jb-e' + c + ')') + '<path d="M' + n2(x + 0.42) + ' ' + n2(y + 1.1) + 'Q' + n2(x + 0.42) + ' ' + n2(y + 0.42) + ' ' + n2(x + 1.1) + ' ' + n2(y + 0.42) + 'H' + n2(x + w - 1) + '" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width=".09" stroke-linecap="round"/>');
+        for (let k = 0; k < n; k++) { const p = jYard(c, k, n); q.push('<circle cx="' + n2(p[0]) + '" cy="' + n2(p[1]) + '" r=".7" fill="' + HUE(c)[3] + '" stroke="url(#jb-br)" stroke-width=".08"/>'); motif(c, p, 0.0165, 0.62, 1); }
+      });
       return '<svg viewBox="' + [-J_V, -J_V, 2 * J_V, 2 * J_V].join(' ') + '" aria-hidden="true">' + q.join('') + '</svg>';
     }
     /* The cards say what they do, as a small drawing. */
@@ -2385,24 +2571,42 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       if (jHelp) {
         const m = el('div', 'tg-mid'), row = el('div', 'tg-row');
         const again = () => { r.dataset.key = ''; draw(); };
-        if (deckOpen) { deckPage(r, again); r._ludo = () => {}; return; }
-        m.append(jGuide()); row.append(deckKey(again), el('button', 'tg-b go wide', 'Back to the game', () => { jHelp = false; r.dataset.key = ''; draw(); }));
+        if (deckOpen || mbOpen) { (deckOpen ? deckPage : mbPage)(r, again); r._ludo = () => {}; return; }
+        m.append(jGuide()); row.append(deckKey(again), mbKey(again), el('button', 'tg-b go wide', 'Back to the game', () => { jHelp = false; r.dataset.key = ''; draw(); }));
         r.append(m, row); r._ludo = () => {};
         return;
       }
-      const bs = Math.floor(wide ? Math.min(H, W - 3 * cw - 24) : Math.min(W, H - 36 - 38 - cw * 1.4 - 28)), u = bs / (2 * J_V), z = p => [(p[0] + J_V) * u, (p[1] + J_V) * u];
+      const bs = Math.floor(wide ? Math.min(H - 12, W - 3 * cw - 34) : Math.min(W - 12, H - 36 - 38 - cw * 1.4 - 39)), u = bs / (2 * J_V), z = p => [(p[0] + J_V) * u, (p[1] + J_V) * u];
       jk.style.setProperty('--bs', bs + 'px'); jk.style.setProperty('--u', u + 'px'); jk.style.setProperty('--cw', cw + 'px'); jk.style.setProperty('--fs', Math.max(0.52, Math.min(1.7, u * 0.082)).toFixed(2));
-      bd.innerHTML = jBoard();
-      const fire = el('div', 'tg-jp'), seats = S.seats.map((s, i) => { const v = (S.col[i] + 3 - jCol0()) % 2 === 0, n = el('div', 'tg-jf' + (v ? ' up' : '')), [x, y] = z(jFace(i)); n.style.left = x + 'px'; n.style.top = y + 'px'; bd.append(n); return n; });
-      const marks = el('div', 'tg-jms'); bd.append(fire, marks);
-      const toks = S.tk.map((tk, s) => tk.map(() => { const t = el('div', 'tg-jm'); t.append(el('i')); t.style.setProperty('--pc', L_COLS[S.col[s]]); bd.append(t); return t; }));
-      const put = (t, p, sc) => { const [x, y] = z(p); t.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + (sc || 1) + ')'; };
+      /* Everything on the board is in `zl`, which grows under a finger that chooses. */
+      const zl = el('div', 'tg-jz'); zl.innerHTML = jBoard(); bd.append(zl);
+      const trail = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); trail.setAttribute('viewBox', [-J_V, -J_V, 2 * J_V, 2 * J_V].join(' ')); trail.setAttribute('class', 'tg-jt'); trail.setAttribute('aria-hidden', 'true');
+      const fire = el('div', 'tg-jp'), seats = S.seats.map((s, i) => { const v = (S.col[i] + 3 - jCol0()) % 2 === 0, n = el('div', 'tg-jf' + (v ? ' up' : '')), [x, y] = z(jFace(i)); n.style.left = x + 'px'; n.style.top = y + 'px'; zl.append(n); return n; });
+      const marks = el('div', 'tg-jms'); zl.append(fire, trail, marks);
+      const skin = mbOf(), toks = S.tk.map((tk, s) => tk.map(() => { const t = el('div', 'tg-jm'); t.append(el('s'), mbMake(el('i'), S.col[s], skin[s])); t.style.setProperty('--pc', L_COLS[S.col[s]]); zl.append(t); return t; }));
+      const put = (t, p) => { const [x, y] = z(p); t._at = [x, y]; t.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)'; };
+      /* One marble goes to a place in `ms`, as a ball of glass: off the wood by `hs` ([when,
+         how high in units]), its shadow leaving it, what is inside turning with the way it rolls. */
+      function roll(t, p, ms, hs, spin) {
+        const a = t._at || z(p), b = z(p), dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy), i = t.querySelector('i'), sh = t.querySelector('s'), gi = t.querySelector('.tg-gi');
+        t.style.setProperty('--hop', ms + 'ms'); put(t, p);
+        if (still()) return;
+        const time = hs[hs.length - 1][0] || ms, k = (f, h) => ({ offset: f, easing: h ? 'cubic-bezier(.5,0,.9,.6)' : 'cubic-bezier(.1,.4,.5,1)' });
+        i.animate(hs.map(([f, h]) => Object.assign(k(f / time, h), { transform: 'translateY(' + (-h * u).toFixed(1) + 'px) scale(' + (1 + h * 0.13).toFixed(3) + ')' })), { duration: time });
+        sh.animate(hs.map(([f, h]) => Object.assign(k(f / time, h), { transform: 'translate(' + (h * u * 0.45).toFixed(1) + 'px,' + (h * u * 0.35).toFixed(1) + 'px) scale(' + (1 + h * 0.2).toFixed(2) + ')', opacity: 1 / (1 + h * 0.6) })), { duration: time });
+        if (d < 1) return;
+        if (spin) { gi.animate([{ transform: 'rotate3d(' + -dy + ',' + dx + ',0,0deg)' }, { transform: 'rotate3d(' + -dy + ',' + dx + ',0,' + spin + 'deg)' }], { duration: time, easing: 'cubic-bezier(.2,.5,.4,1)' }); return; }
+        t._m = new DOMMatrix().rotateAxisAngle(-dy, dx, 0, Math.min(150, d / (0.69 * u) * 57.3)).multiply(t._m || new DOMMatrix());
+        gi.style.transition = 'transform ' + ms + 'ms linear'; gi.style.transform = t._m.toString();
+      }
+      /* It comes to rest: a last small rock, its shape facing us again. */
+      const rest = t => { if (!t._m) return; t._m = null; const gi = t.querySelector('.tg-gi'); gi.style.transition = 'transform .5s cubic-bezier(.3,1.35,.5,1)'; gi.style.transform = 'matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)'; };
       const settle = () => S.tk.forEach((tk, s) => tk.forEach((p, k) => put(toks[s][k], jSpot(s, k, p))));
       if (wide) { side.append(head, say, hand); jk.append(bd, side); } else { r.append(head); jk.append(bd, say, hand); }
       r.append(jk);
 
       /* What a finger can do now: [place, what happens], and what glows. */
-      let step = null, taps = [], sent = -1, busy = 0;
+      let step = null, taps = [], sent = -1, busy = 0, rose = -1;
       const play = m => { sent = S.v; const n = [...hand.children].find(x => x._c === sel); jFrom = n ? { c: sel, p: spot(n) } : null; const c = sel; sel = -1; step = null; ctx.feel(14); act({ a: 'play', c, m: m.id }); if (!host) ui(); };
       const T = () => ({ tk: S.tk, col: S.col, team: S.team, cnt: S.cnt });
       function ui() {
@@ -2410,34 +2614,38 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         if (!cards.includes(sel)) { sel = -1; step = null; }
         const can = new Map(cards.map(c => [c, my ? jMoves(T(), me, c) : []])), none = my && ![...can.values()].some(l => l.length), ms = my && sel >= 0 ? can.get(sel) : [];
         taps = []; const glow = new Set(), spots = [], burn = new Set();
-        const tap = (p, fn) => taps.push([p, fn]), tok = (s, k, fn) => { glow.add(s + '.' + k); tap(jSpot(s, k, S.tk[s][k]), fn); }, mark = (p, fn, t) => { spots.push([p, t]); tap(p, fn); };
+        /* `id`: the same for the two ends of one choice. `o`: the move, for its trail, and the player it burns. */
+        const tap = (p, fn, id, o) => taps.push(Object.assign({ p, fn, id }, o)), tok = (s, k, fn, id, o) => { glow.add(s + '.' + k); tap(jSpot(s, k, S.tk[s][k]), fn, id, Object.assign({ tk: s + '.' + k }, o)); }, mark = (p, fn, t, id, o) => { spots.push([p, t, id]); tap(p, fn, id, o); };
         const at = (x, i) => jSpot(x.s, x.k, x.way[i]), seven = sel >= 0 && jRank(sel) === 7, swap = ms.length && ms[0].sw;
         const own = seven ? [...new Set(ms.map(m => m.parts[0].k))] : swap ? [...new Set(ms.map(m => m.sw[0][1]))] : [];
         if (!step && own.length === 1) step = { k: own[0] };
         let line = '';
         if (seven || swap) {
-          own.forEach(k => { if (!step || step.k !== k) tok(w, k, () => { step = { k }; ctx.feel(8); ui(); }); });
+          own.forEach(k => { if (!step || step.k !== k) tok(w, k, () => { step = { k }; ctx.feel(8); ui(); }, 'k' + k); });
           if (step) toks[w][step.k].classList.add('sel');
         }
         if (seven && step && !step.n) {
-          for (let n = 1; n <= 7; n++) { const m = ms.find(x => x.parts[0].k === step.k && x.parts[0].way.length === n); if (m) mark(at(m.parts[0], n - 1), () => { if (n === 7) return play(m); step = { k: step.k, n }; ctx.feel(8); ui(); }, n); }
+          for (let n = 1; n <= 7; n++) { const m = ms.find(x => x.parts[0].k === step.k && x.parts[0].way.length === n); if (m) mark(at(m.parts[0], n - 1), () => { if (n === 7) return play(m); step = { k: step.k, n }; ctx.feel(8); ui(); }, n, 'n' + n, { way: [m.parts[0]] }); }
           line = 'How far?';
         } else if (seven && step) {
           taps = []; glow.clear();
           const l = ms.filter(m => m.a === 'two' && m.parts[0].k === step.k && m.parts[0].way.length === step.n);
           spots.push([at(l[0].parts[0], step.n - 1), step.n]);
-          l.forEach(m => { tok(w, m.parts[1].k, () => play(m)); mark(at(m.parts[1], 6 - step.n), () => play(m), 7 - step.n); });
-          tap(jSpot(w, step.k, S.tk[w][step.k]), () => { step = { k: step.k }; ui(); });
+          l.forEach(m => { const o = { way: [m.parts[1]] }; tok(w, m.parts[1].k, () => play(m), m.id, o); mark(at(m.parts[1], 6 - step.n), () => play(m), 7 - step.n, m.id, o); });
+          tap(jSpot(w, step.k, S.tk[w][step.k]), () => { step = { k: step.k }; ui(); }, 'x');
           line = 'The other one moves ' + (7 - step.n);
-        } else if (swap && step) { ms.filter(m => m.sw[0][1] === step.k).forEach(m => tok(m.sw[1][0], m.sw[1][1], () => play(m))); line = 'Swap with which one?'; }
+        } else if (swap && step) { ms.filter(m => m.sw[0][1] === step.k).forEach(m => tok(m.sw[1][0], m.sw[1][1], () => play(m), m.id)); line = 'Swap with which one?'; }
         else if (!seven && !swap) ms.forEach(m => {
-          if (m.a === 'burn') { burn.add(m.to); tap(jFace(m.to), () => play(m)); }
-          else if (m.a === 'in') { S.tk[w].forEach((p, k) => { if (p < 0) tok(w, k, () => play(m)); }); mark(jHole(jSq(S.col[w], 0)), () => play(m)); }
-          else { const x = m.parts[0]; tok(x.s, x.k, () => play(m)); mark(at(x, x.way.length - 1), () => play(m)); }
+          if (m.a === 'burn') { burn.add(m.to); tap(jFace(m.to), () => play(m), m.id, { to: m.to }); }
+          else if (m.a === 'in') { S.tk[w].forEach((p, k) => { if (p < 0) tok(w, k, () => play(m), m.id); }); mark(jHole(jSq(S.col[w], 0)), () => play(m), '', m.id); }
+          else { const x = m.parts[0], o = { way: m.parts }; tok(x.s, x.k, () => play(m), m.id, o); mark(at(x, x.way.length - 1), () => play(m), '', m.id, o); }
         });
         toks.forEach((a, s) => a.forEach((t, k) => { t.classList.toggle('can', glow.has(s + '.' + k)); if (!step || s !== w || k !== step.k) t.classList.remove('sel'); }));
         marks.textContent = '';
-        spots.forEach(([p, t]) => { const n = el('i', '', t || ''), [x, y] = z(p); n.style.left = x + 'px'; n.style.top = y + 'px'; n.style.setProperty('--pc', L_COLS[S.col[w]]); marks.append(n); });
+        spots.forEach(([p, t, id]) => { const n = el('i', '', t || ''), [x, y] = z(p); n.style.left = x + 'px'; n.style.top = y + 'px'; n.style.setProperty('--pc', L_COLS[S.col[w]]); n._id = id; marks.append(n); });
+        /* Nothing to choose any more, or something else: the whole board again. */
+        if (!taps.length && zoomed) { over(); zoom(null); }
+        light(press && press.z ? near(press) : null);
         /* Everyone: the face, their cards behind it, a hand for my team mate. */
         seats.forEach((n, i) => {
           const on = S.turn === i ? 'beat' : '', o = i === me ? el('span', 'tg-opp') : opp(i, 5);
@@ -2446,11 +2654,22 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
           n.textContent = ''; n.append(o); n.classList.toggle('burn', burn.has(i));
         });
         hurry(S.st === 'play' && seats[S.turn] ? seats[S.turn].querySelector('.tg-face') : null, my);
+        const was = new Map([...hand.children].map(n => [n._c, n.offsetLeft]));
         hand.textContent = '';
-        cards.forEach(c => {
+        cards.forEach((c, i) => {
           const ok = !my || none || can.get(c).length, b = jCard(c, 'button', () => { if (!my) return; ctx.feel(8); ctx.sound('tap'); sel = sel === c ? -1 : c; step = null; ui(); });
-          b._c = c; b.classList.toggle('dim', !ok); b.classList.toggle('sel', c === sel); b.classList.toggle('wait', !my); hand.append(b);
+          b._c = c; b.classList.toggle('dim', !ok); b.classList.toggle('sel', c === sel); b.classList.toggle('wait', !my);
+          if (!wide) { const f = i - (cards.length - 1) / 2; b.style.setProperty('--fan', f * 2.2 + 'deg'); b.style.setProperty('--dip', (f * f * 1.1).toFixed(1) + 'px'); }
+          hand.append(b);
         });
+        /* A card rises when chosen; the others close up when one has gone. */
+        if (!still()) [...hand.children].forEach(n => {
+          const x = was.has(n._c) ? was.get(n._c) - n.offsetLeft : 0;
+          if (n._c === sel && rose !== sel) n.animate([{ transform: 'none' }, { transform: 'translateY(-14px) rotateX(16deg) scale(1.08)', offset: 0.55 }, { transform: 'translateY(-9px) rotateX(7deg) scale(1.05)' }], { duration: 230, easing: 'ease-out' });
+          else if (n._c === rose && rose !== sel) n.animate([{ transform: 'translateY(-9px) scale(1.05)' }, { transform: 'translateY(var(--dip, 0px)) rotate(var(--fan, 0deg))' }], { duration: 170, easing: 'ease-in' });
+          if (x) n.animate([{ translate: x + 'px 0' }, { translate: '0 0' }], { duration: 260, easing: 'cubic-bezier(.3,1.3,.5,1)' });
+        });
+        rose = sel;
         const help = w !== me, told = jTell(e);
         if (!line) line = none ? (sel < 0 ? 'Nothing fits. Pick a card to throw' : '') : my ? (sel < 0 ? (told && e.s !== me ? told : help ? 'You\u2019re home! Help ' + nm(w) : 'Pick a card') : ms.length ? J_SAY(sel) : 'No marble can do that now') : told;
         say.textContent = '';
@@ -2458,40 +2677,156 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         else say.append(el('span', '', line));
         head.querySelector('b').textContent = my ? 'Your turn' : S.turn === me ? 'Jakaroo' : nm(S.turn) + '\u2019s turn';
       }
+      /* Choosing on the board (owner, 30 December: "zoom in a little bit so you don't
+         select an unwanted slot"). Held or slid: the board grows under the finger, the
+         marble and where it goes light up with the way between them, letting go plays,
+         letting go of nothing plays nothing. A quick tap plays when it can only mean one
+         thing; between two close ones the board grows and waits for the next tap. */
+      let press = null, zoomed = null, lit = null;
+      const Z = Math.max(1.35, Math.min(2.2, 26 / u));
+      const inner = e => { const b = bd.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+      /* From the finger to a place on the board, however it is grown. */
+      const under = ([x, y]) => (zoomed ? [(x - zoomed[0]) / Z + zoomed[0], (y - zoomed[1]) / Z + zoomed[1]] : [x, y]).map(v => v / u - J_V);
+      function near(q) {
+        const [x, y] = under([q.x, q.y]), max = zoomed ? 34 / (u * Z) : Math.max(1.7, 26 / u);
+        let best = null, d = max;
+        taps.forEach(t => { const v = Math.hypot(t.p[0] - x, t.p[1] - y); if (v < d) { d = v; best = t; } });
+        if (q.up && best && !zoomed) q.two = taps.some(t => t.id !== best.id && (Math.hypot(t.p[0] - x, t.p[1] - y) - d) * u < 16);
+        return best;
+      }
+      function zoom(at) {
+        if (at ? zoomed : !zoomed) return;
+        zoomed = at; clearTimeout(bd._t);
+        if (at) {
+          /* It spills over its frame as far as there is room, corners rounded. */
+          const b = bd.getBoundingClientRect(), g = ctx.box().getBoundingClientRect(), m = v => -Math.max(0, Math.min(44, v)) + 'px';
+          bd.style.setProperty('--clip', [m(b.top - g.top), m(g.right - b.right), m(g.bottom - b.bottom), m(b.left - g.left)].join(' '));
+          zl.style.transformOrigin = at[0] + 'px ' + at[1] + 'px'; bd.classList.add('zoom');
+        } else bd._t = setTimeout(() => bd.classList.remove('zoom'), 190);
+        zl.style.transform = at ? 'scale(' + Z.toFixed(3) + ')' : '';
+      }
+      const line = x => { const a = [jSpot(x.s, x.k, S.tk[x.s][x.k])].concat(x.way.map(p => jSpot(x.s, x.k, p))).map(p => p.map(v => v.toFixed(2)).join(' ')).join('L'); return '<path d="M' + a + '"/>'; };
+      /* The way of what the finger is on; with nothing under it and few to choose from, all, faintly. */
+      function light(t) {
+        const all = [...new Map(taps.filter(x => x.way).map(x => [x.id, x])).values()], few = !t && !step && all.length < 5 ? all : [];
+        trail.innerHTML = (t && t.way ? [t] : few).map(x => x.way.map(line).join('')).join('');
+        trail.classList.toggle('on', !!(t && t.way));
+        bd.classList.toggle('pick', !!t);
+        const ids = t ? taps.filter(x => x.id === t.id) : [];
+        toks.forEach((a, s) => a.forEach((n, k) => n.classList.toggle('lit', ids.some(x => x.tk === s + '.' + k))));
+        [...marks.children].forEach(n => n.classList.toggle('lit', !!t && n._id === t.id));
+        seats.forEach((n, i) => n.classList.toggle('lit', !!t && t.to === i));
+        if (t && press && (!lit || lit.id !== t.id)) { ctx.feel(7); ctx.sound('pick'); }
+        lit = t;
+      }
+      const grow = () => { if (!press || press.z) return; press.z = 1; zoom([press.x, press.y]); light(near(press)); };
+      const over = () => { if (press) clearTimeout(press.t); press = null; };
       bd.addEventListener('pointerdown', e => {
-        const b = bd.getBoundingClientRect(), x = (e.clientX - b.left) / u - J_V, y = (e.clientY - b.top) / u - J_V;
-        let best = null, d = Math.max(1.7, 26 / u);
-        taps.forEach(([p, fn]) => { const q = Math.hypot(p[0] - x, p[1] - y); if (q < d) { d = q; best = fn; } });
-        if (best) best(); else if (step && sel >= 0) { step = null; ui(); }
+        if (press || !e.isPrimary || !taps.length) return;
+        const [x, y] = inner(e);
+        /* My own face still opens my things. */
+        if (!zoomed && e.target.closest('.tg-face.me') && !near({ x, y })) return;
+        press = { id: e.pointerId, x, y, x0: x, y0: y, z: zoomed ? 1 : 0 };
+        try { bd.setPointerCapture(e.pointerId); } catch (_) {}
+        if (press.z) light(near(press)); else press.t = setTimeout(grow, 150);
       });
-      const drop = (c, up) => { const k = c == null ? el('span', 'tg-c none') : jCard(c); k.style.setProperty('--rot', tilt(c) * 2.4 + 'deg'); if (!up) { while (fire.children.length > 1) fire.firstChild.remove(); } fire.append(k); return k; };
+      bd.addEventListener('pointermove', e => {
+        if (!press || e.pointerId !== press.id) return;
+        const was = [press.x, press.y], to = inner(e);
+        [press.x, press.y] = to;
+        /* Near an edge the board comes along, so its last holes are in reach. */
+        if (press.z && zoomed) {
+          const o = zoomed.map((v, i) => { const d = to[i] - was[i]; return (to[i] < 64 && d < 0) || (to[i] > bs - 64 && d > 0) ? Math.max(0, Math.min(bs, v + d * 1.6)) : v; });
+          if (o[0] !== zoomed[0] || o[1] !== zoomed[1]) { zoomed = o; zl.style.transformOrigin = o[0] + 'px ' + o[1] + 'px'; }
+        }
+        if (press.z) light(near(press)); else if (Math.hypot(press.x - press.x0, press.y - press.y0) > 9) grow();
+      });
+      bd.addEventListener('pointerup', e => {
+        if (!press || e.pointerId !== press.id) return;
+        const q = press; over();
+        [q.x, q.y] = inner(e); q.up = 1;
+        const t = near(q);
+        if (!q.z && t && q.two) { zoom([q.x, q.y]); light(null); ctx.feel(8); return; }
+        const was = zoomed, v = S.v, c = sel; zoom(null); light(null);
+        if (!t) { if (!was && step && sel >= 0) { step = null; ui(); } return; }
+        /* The board is whole again before the card flies to it. */
+        if (!was) return t.fn();
+        taps = []; ctx.feel(8);
+        setTimeout(() => { if (r.isConnected && S && S.v === v && sel === c) t.fn(); else if (r.isConnected && S) ui(); }, still() ? 0 : 170);
+      });
+      bd.addEventListener('pointercancel', () => { if (press) { over(); zoom(null); light(null); } });
+      bd.addEventListener('contextmenu', e => e.preventDefault());
+      /* The pile: the last few lie as they fell. */
+      const drop = c => {
+        const k = el('span', 'tg-j3'); k.append(c == null ? el('span', 'tg-c none') : jCard(c));
+        k.style.setProperty('--rot', tilt(c) * 4.2 + 'deg'); k.style.setProperty('--dx', ((c * 29) % 7 - 3) * u * 0.11 + 'px'); k.style.setProperty('--dy', ((c * 17) % 7 - 3) * u * 0.09 + 'px');
+        while (fire.children.length > 4) fire.firstChild.remove();
+        fire.append(k); return k;
+      };
+      /* A card thrown: up off the hand, turning over, down on the pile, a short slide. */
+      function throwCard(k, c, from, own) {
+        const b = el('span', 'tg-c back'), sh = el('span', 'tg-js3'), q = spot(bd), x = from.x - q.x, y = from.y - q.y, end = 'translate(var(--dx),var(--dy))', rz = tilt(c) * 4.2, n = own ? cw / (4.6 * u) : 0.42, side = x < 0 ? -1 : 1;
+        k.classList.add('air'); k.append(b); fire.classList.add('up'); fire.insertBefore(sh, k);
+        const f = (px, py, pz, rx, ry, r2, sc) => end + ' translate3d(' + px + 'px,' + py + 'px,' + pz + 'px) rotateX(' + rx + 'deg) rotateY(' + ry + 'deg) rotateZ(' + r2 + 'deg) scale(' + sc + ')';
+        const o = { duration: J_FLY + 90, fill: 'backwards' }, back = own ? 0 : 180 * side;
+        k.animate([{ transform: f(x, y, 0, 0, back, own ? 0 : 30 * side, n), easing: 'cubic-bezier(.2,.6,.5,1)' }, { transform: f(x * 0.42, y * 0.42, 130, own ? 34 : 20, back * 0.45, rz - 50 * side, (n + 1) / 2), offset: 0.45, easing: 'cubic-bezier(.5,0,.8,.5)' }, { transform: f(-x * 0.035, -y * 0.035, 0, 0, 0, rz + 7 * side, 1), offset: 0.84, easing: 'ease-out' }, { transform: f(0, 0, 0, 0, 0, rz, 1) }], o);
+        sh.animate([{ transform: 'translate(' + x + 'px,' + y + 'px) scale(' + n + ')', opacity: 0.3 }, { transform: 'translate(' + (x * 0.42 + 16) + 'px,' + (y * 0.42 + 26) + 'px) scale(1.05)', opacity: 0.22, offset: 0.45 }, { transform: 'none', opacity: 0.5, offset: 0.84 }, { transform: 'none', opacity: 0 }], o);
+        const done = () => { k.classList.remove('air'); b.remove(); sh.remove(); fire.classList.remove('up'); };
+        setTimeout(done, J_FLY + 90);
+        /* The cards under it give a little. */
+        setTimeout(() => [...fire.querySelectorAll('.tg-j3')].slice(0, -1).forEach((n, i) => n.animate([{ translate: '0 0' }, { translate: (-side * (1 + i)) + 'px 1px', rotate: -side + 'deg' }, { translate: '0 0' }], { duration: 170 })), J_FLY - 10);
+      }
       /* The move, seen: the card flies in, then the marbles go. */
       function show(e) {
-        const run = ++busy, ok = () => run === busy && r.isConnected && r._ludo, me = mine(), calm = still(), k = drop(e.c), q = spot(fire);
+        const run = ++busy, ok = () => run === busy && r.isConnected && r._ludo, me = mine(), calm = still(), k = drop(e.c);
         const from = jFrom && jFrom.c === e.c && e.s === me ? jFrom.p : spot(seats[e.s]);
         jFrom = null;
-        if (!calm) k.animate([{ transform: 'translate(' + (from.x - q.x) + 'px,' + (from.y - q.y) + 'px) scale(' + (e.s === me ? cw / (4.6 * u) : 0.4) + ') rotateY(' + (e.s === me ? 0 : 180) + 'deg)' }, { transform: 'rotate(' + tilt(e.c) * 2.4 + 'deg) scale(1.12)', offset: 0.85 }, { transform: 'rotate(' + tilt(e.c) * 2.4 + 'deg)' }], { duration: J_FLY - 40, easing: 'cubic-bezier(.3,.6,.4,1)' });
+        if (!calm) { throwCard(k, e.c, from, e.s === me); ctx.sound('slide'); }
         const when = (ms, fn) => setTimeout(() => { if (ok()) fn(); }, ms);
-        when(calm ? 0 : J_FLY - 70, () => ctx.sound('slap'));
+        when(calm ? 0 : J_FLY - 10, () => { ctx.sound('slap'); if (e.s === me) ctx.feel(12); });
         if (e.e === 'jtoss') return;
         const m = e.m;
-        let t = J_FLY;
-        const back = ([s, j]) => { const h = toks[s][j]; h.classList.add('fly'); put(h, jSpot(s, j, -1)); setTimeout(() => h.classList.remove('fly'), 560); if (s === me) ctx.feel([30, 40, 50]); };
-        const boom = p => { const [x, y] = z(p), n = el('i', 'tg-jx'); n.style.left = x + 'px'; n.style.top = y + 'px'; bd.append(n); setTimeout(() => n.remove(), 460); if (!calm) bd.animate([{ translate: '0 0' }, { translate: '3px -2px' }, { translate: '-3px 2px' }, { translate: '0 0' }], 190); };
+        let t = J_FLY + 20;
+        /* Knocked away: it flies up, comes down in its own home and bounces out. */
+        const back = ([s, j]) => {
+          const h = toks[s][j];
+          h.style.zIndex = 9; roll(h, jSpot(s, j, -1), 360, [[0, 0], [170, 3.4], [360, 0], [450, 1], [540, 0], [585, 0.25], [630, 0]], 900);
+          [360, 540, 630].forEach((ms, i) => setTimeout(() => { if (r.isConnected) ctx.sound('bounce', i); }, ms));
+          setTimeout(() => { h.style.zIndex = ''; }, 640);
+          if (s === me) ctx.feel([30, 40, 50]);
+        };
+        const boom = (p, c) => {
+          const [x, y] = z(p), at = n => { n.style.left = x + 'px'; n.style.top = y + 'px'; zl.append(n); return n; }, n = at(el('i', 'tg-jx')); setTimeout(() => n.remove(), 380);
+          if (calm) return;
+          for (let i = 0; i < 7; i++) { const g = at(el('i', 'tg-jq')), w = i * 0.9 + 0.3, d = u * (1.6 + (i % 3) * 0.7); g.style.setProperty('--pc', L_COLS[c]); g.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(' + Math.cos(w) * d + 'px,' + (Math.sin(w) * d - u * 0.6) + 'px) rotate(' + i * 90 + 'deg)', opacity: 1, offset: 0.6 }, { transform: 'translate(' + Math.cos(w) * d * 1.15 + 'px,' + (Math.sin(w) * d + u * 0.5) + 'px) rotate(' + i * 140 + 'deg) scale(.4)', opacity: 0 }], { duration: 430, easing: 'ease-out' }).onfinish = () => g.remove(); }
+        };
+        const knock = () => { if (!calm) bd.animate([{ translate: '0 0' }, { translate: '2px -1px' }, { translate: '-2px 1px' }, { translate: '0 0' }], 150); };
         (m.parts || []).forEach(x => {
-          const n = toks[x.s][x.k];
+          const n = toks[x.s][x.k], own = x.s === me || e.s === me, L = x.way.length;
           x.way.forEach((p, i) => when(t + i * J_HOP, () => {
-            n.style.zIndex = 8; put(n, jSpot(x.s, x.k, p), i === x.way.length - 1 ? 1 : 1.18);
-            ctx.sound('marble', i);
+            const end = i === L - 1, to = jSpot(x.s, x.k, p), q = z(to), far = n._at && Math.hypot(q[0] - n._at[0], q[1] - n._at[1]) > 2.4 * u, ms = far ? 190 : J_HOP;
+            if (!i) ctx.sound('pick');
+            n.style.zIndex = 8;
+            roll(n, to, ms, far ? [[0, 0], [95, 2.2], [190, 0], [235, 0.3], [280, 0]] : end ? [[0, 0], [ms * 0.5, 0.75], [ms, 0], [ms + 45, 0.22], [ms + 90, 0]] : [[0, 0], [ms * 0.5, 0.42], [ms, 0]]);
             const h = x.hit.filter(y => y[2] === i);
-            if (h.length) when(70, () => { boom(jSpot(x.s, x.k, p)); ctx.sound(h.some(y => y[0] === me) ? 'wrong' : 'buzz'); h.forEach(back); });
+            when(ms, () => {
+              if (h.length) { ctx.sound('clack'); knock(); h.forEach(y => { boom(to, S.col[y[0]]); back(y); }); if (h.some(y => y[0] === me)) setTimeout(() => ctx.sound('wrong'), 200); }
+              else ctx.sound(end ? 'set' : 'marble', i);
+              if (own) ctx.feel(h.length ? 26 : end ? 12 : 4);
+              if (end) rest(n);
+            });
           }));
-          t += x.way.length * J_HOP + (x.hit.length ? 520 : 160);
-          when(t - 60, () => { n.style.zIndex = ''; if (x.way[x.way.length - 1] > 75) { ctx.sound('right'); boom(jSpot(x.s, x.k, x.way[x.way.length - 1])); } });
+          t += L * J_HOP + (x.hit.length ? 520 : 160);
+          when(t - 30, () => { n.style.zIndex = ''; const p = x.way[L - 1]; if (p > 75) { ctx.sound('home'); boom(jSpot(x.s, x.k, p), S.col[x.s]); } });
         });
-        if (m.sw) when(t, () => { ctx.sound('swap'); m.sw.forEach(([s, j, , to]) => { const n = toks[s][j]; n.classList.add('fly'); n.style.zIndex = 8; put(n, jSpot(s, j, to)); setTimeout(() => { n.classList.remove('fly'); n.style.zIndex = ''; }, 600); }); if (m.sw[1][0] === me) ctx.feel([20, 50, 20]); });
+        if (m.sw) when(t, () => {
+          ctx.sound('pick');
+          m.sw.forEach(([s, j, , to], i) => { const n = toks[s][j]; n.style.zIndex = 8 + i; roll(n, jSpot(s, j, to), 480, [[0, 0], [240, i ? 1.5 : 3.2], [480, 0], [540, 0.3], [600, 0]], 720); setTimeout(() => { n.style.zIndex = ''; }, 610); });
+          when(480, () => { ctx.sound('set'); setTimeout(() => ctx.sound('set'), 55); });
+          if (m.sw[1][0] === me) ctx.feel([20, 50, 20]);
+        });
         if (m.a === 'burn') when(t, () => { ctx.sound('burn'); const n = el('div', 'tg-jburn'); n.append(el('span', 'tg-c back'), el('i', '', '\u{1F525}')); seats[m.to].append(n); if (m.to === me) ctx.feel([20, 30, 20, 30, 60]); setTimeout(() => n.remove(), 1050); });
-        when(jMs(m) - 40, settle);
+        when(jMs(m) - 20, settle);
       }
       r._ludo = () => {
         const e = S.ev || {}, now = jShown !== S.v;
@@ -2502,7 +2837,14 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
           else { busy++; settle(); if (!fire.children.length && S.top != null) drop(S.top); }
         }
         ui();
-        if (now && e.e === 'jdeal' && !still()) [...hand.children].forEach((n, i) => n.animate([{ transform: 'translateY(' + -bs / 2 + 'px) scale(.5) rotate(40deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, delay: 260 + i * 110, easing: 'cubic-bezier(.2,.8,.4,1)', fill: 'backwards' }));
+        /* Dealt: each card comes off the middle face down and turns over in the hand. */
+        if (now && e.e === 'jdeal' && !still()) [...hand.children].forEach((n, i) => {
+          const b = el('span', 'tg-c back'), h = spot(n), q = spot(bd), at = 260 + i * 130, o = { duration: 420, delay: at, fill: 'backwards' };
+          b.style.cssText = 'position:absolute;inset:0;z-index:3'; n.append(b);
+          n.animate([{ transform: 'translate(' + (q.x - h.x) + 'px,' + (q.y - h.y) + 'px) rotate(' + (150 + i * 20) + 'deg) scale(.6)', opacity: 0, easing: 'cubic-bezier(.2,.7,.4,1)' }, { opacity: 1, offset: 0.08 }, { transform: 'translateY(-10px) rotateY(0deg) scale(1.06)', offset: 0.58, easing: 'ease-in' }, { transform: 'translateY(-12px) rotateY(90deg) scale(1.08)', offset: 0.78, easing: 'ease-out' }, { transform: 'translateY(var(--dip, 0px)) rotate(var(--fan, 0deg))' }], o);
+          b.animate([{ opacity: 1 }, { opacity: 1, offset: 0.78 }, { opacity: 0, offset: 0.785 }, { opacity: 0 }], o).onfinish = () => b.remove();
+          setTimeout(() => b.remove(), at + 440);
+        });
         jOld = ((S.h && S.h[ctx.id]) || []).slice();
       };
       settle();
@@ -2714,7 +3056,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     }
 
     let sizeT = 0;
-    addEventListener('resize', () => { clearTimeout(sizeT); sizeT = setTimeout(() => { if (!S) return; const b = ctx.box(), r = b && b.querySelector('.tg'); if (r && r._word) return; if (r) r.dataset.key = ''; draw(); }, 120); });
+    addEventListener('resize', () => { spots = null; clearTimeout(sizeT); sizeT = setTimeout(() => { if (!S) return; const b = ctx.box(), r = b && b.querySelector('.tg'); if (r && r._word) return; if (r) r.dataset.key = ''; draw(); }, 120); });
     return { open, msg, leave, thing, others: g => { const o = !S && [...near.values()].find(x => x.s.g !== g && Date.now() - x.at < 13000 && room(x.s)); if (!o) return null; const b = joinKey(o); b.classList.add('near'); return b; }, heardRx, stop: () => stop(), draw, turn, invite, sit, setup, active: () => !!S, busy: () => !!S && S.ph !== 'over' && (host || mine() >= 0), _state: () => S, _secret: () => secret, _push: push };
   }
 

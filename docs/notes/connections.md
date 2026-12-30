@@ -277,3 +277,36 @@ an app from the App Store / TestFlight could). What GirGir does about it:
   Closing that needs a new key for the group after each removal.
 - Measured (`tools/phones.mjs`, 3 phones, 4x slowed CPU, 1600 messages a second): longest
   pause 72 ms; without the guard the page died, and at 320 a second a press took 9 s.
+
+## Energy saving and phones that got warm (30 December; Wi-Fi 1.25, 5G 0.72)
+
+A family member's phone got warm in a call with two friends, and couples keep a call up all day.
+Measured in Chrome, three phones on Pulse, nobody talking: 13 % of a processor, 60 redraws a
+second and 20 messages a second from each phone. The causes, fixed for everyone:
+- `startLevels` sent every voice level to everyone ten times a second, also in a group, where
+  each phone measures the others itself and threw them away. Now only a phone that others link
+  through sends them, and only while someone talks.
+- `startMeters` ran sixty times a second all call long. Now fifteen while someone talks, twice a
+  second otherwise, nothing off screen (`meterKick` starts it at once). `--lv` is written only
+  when it changes.
+- `bandSweep` moved `left`, which laid the call screen out again on every frame: now `transform`.
+  **Never animate `left`, `top`, `width` or `height` in a loop.** `ce-run` stops after 10 s.
+- After: 2 % quiet, about 10 % with one talking, 15 % with all three (was 28 %).
+
+**A quiet call rests** (`src/app/30d-rest.js`, "nap" in the code). Settings > Data > Energy
+saving: Off, Auto (2 quiet minutes; 45 s on a battery of 30 % or less), Max (20 s, no moving
+pictures). `girgir-energy`; it replaces the Battery saver switch (`girgir-saver` off = Off).
+- `napOn` 2, nobody's microphone open: the microphone, sound engine, players and the silent
+  voice stream (`encodings[0].active`) stop, and the Android app lets the screen go dark and drops
+  its Wi-Fi lock (`CallService.rest`). `napOn` 1, a microphone is open: only the pictures and checks
+  rest. It never closes an open hands-free microphone: silently not hearing a baby is worse.
+- Any touch, any message but the phones' own (`NAP_IDLE`), and anything that calls `audio()` wakes
+  it. **A new message the phones send by themselves belongs in `NAP_IDLE`, or calls never rest.**
+- Repeating work in a call uses `napInt(fn, ms, slowMs)` / `napClr`, not `setInterval`.
+- iPhone and iPad (`hasAudioSession`) only slow down: they may refuse to give the sound back.
+- The website keeps its microphone (muted) at rest: "Stay linked" needs it to stay alive.
+- Waking takes 0.2 to 1.5 s, so the start of the first word can be lost.
+- Not done: the link itself still checks in about once a second, which keeps a mobile radio
+  awake. A deeper standby would drop the link and dial again through the call server (1-2 s).
+- Testing in the Android app: a connected debugger (Chrome DevTools) itself keeps the screen on.
+  Disconnect it before looking for `KEEP_SCREEN_ON`.

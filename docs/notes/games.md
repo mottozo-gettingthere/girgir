@@ -140,8 +140,11 @@ computers in any seat; four play as two teams (the 1st with the 3rd, opposite) o
 
 - **The lobby opens as 2 against 2 (owner, 29 December: "yes, with option to switch players sides").**
   Three computers sit down at once, in a call too; whoever joins takes a computer's seat (one against
-  the host first), and a leaver's seat goes to a computer. `sides()` draws the two teams: the host taps
-  a player, then one on the other side, and they change places. ✎ on a computer changes or removes
+  the host first), and a leaver's seat goes to a computer. `sides()` draws the two teams of seats,
+  each with one key (`seat`, owner, 30 December): **Take** a computer's seat (at once), **Swap** with
+  someone on the other team (`S.ask`: they answer Swap or Stay, 15 s), **Leave** your own (you stay and
+  look on). The host's seat has no Leave (✕ closes the table); your own side says Partner. Messages
+  `seat` {to, w}, `seatok` {y}, and `join` with `to`. ✎ on a computer changes or removes
   it, for 2 or 3 players. With teams off, the plain row of seats.
 - **Places** count from a colour's own start hole: -1 waiting, 0 start, 1-75 round, 76-79 home (the
   door is after 74). `jSq(colour, place)` is the hole on the board (19 a player, 76 in all).
@@ -157,6 +160,26 @@ computers in any seat; four play as two teams (the 1st with the 3rd, opposite) o
   sees it whole. My colour is always at the bottom (`jCol0`).
 - Tested: 1200 computer games in all sizes ended with no illegal board; whole games by tapping on two
   phones (two, three with a computer, teams with two); 320 x 568 to 820 x 1180 fit. Not on a phone yet.
+
+## Jakaroo's look and movement (owner, 30 December: polished board, glass marbles to choose, real movement; not released)
+
+- **Board** (`jBoard`): one SVG, light from the top left; `groove()` cuts the track and lanes, `jb-` ids. The frame is `.tg-jb::before` (5 px outside, so `bs` leaves 12 px). An empty home seat shows the player's shape dark, never light: light ones looked like marbles.
+- **Marbles** (`MARBLES`, 8; `mbArt(colour, id)` = glass, shape, light as cached data URIs; `mbMake`). The shape sits on two crossed planes, so it turns as a solid. `seat.mb` travels like `it` (`girgir-marble`, message `mb`); `mbOf()` gives who chose none their colour's own, or a free one: the first four are the colours' own.
+- **Movement:** `roll(t, place, ms, heights, spin)` moves one marble with its shadow and turns the glass by the distance; `rest` faces it to us again. `throwCard` is the card's flight. `J_HOP` 105, `J_FLY` 480: the host's clock (`jMs`) uses them, change both together.
+- **Sounds** (`24-games.js`): `pick marble set bounce clack home`, from `glass()` and `wood()`.
+- Test trap: holding the computers still by dropping timers also stops the marbles; let timers go before a move is watched.
+
+## Quiet computers (owner, 30 December: "how to turn bots interactions mid game"; not released)
+
+- `hushKey` in `top()`, only while playing with a computer: a speech bubble, struck out when off. `girgir-bot-hush` = 'on', this phone only and kept; what people throw still shows. The host's phone still sends them, so each phone chooses for itself.
+
+## Choosing on the Jakaroo board (owner, 30 December: "zoom in a little bit so you don't miss select an unwanted slot"; not released)
+
+- Holes are 9 to 16 px apart on phones. `taps` = `{ p, fn, id, tk, way, to }`; the same `id` at both ends of one choice.
+- Held 150 ms or slid 9 px: `zoom` grows `.tg-jz` (everything on the board) 1.35 to 2.2 times round the finger, `near` picks within 34 px, `light` shows marble, way (`.tg-jt`) and destination; letting go plays, letting go of nothing does not. Sliding towards an edge brings the board along. It spills up to 44 px over its frame (`--clip`).
+- A quick tap plays at once unless another choice is less than 16 px further off: then the board grows and waits for the next tap.
+- With under 5 moves every way shows faintly before touching. The board is whole again (170 ms) before the card flies.
+- Test trap: a card's own marbles never pass each other, so for two close choices use a 5 and someone else's marble.
 
 ## Deck skins (owner, 29 December: "deck's skins, using our aesthetics from pulse and the holographic equaliser"; released in 1.23 / 0.70)
 

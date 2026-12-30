@@ -162,8 +162,8 @@ function statusClean(s) { return String(s || '').replace(/[\u0000-\u001f\u007f]+
 let profTimer = 0;
 function sendProfile() { if (anyLinkOpen()) sendAll(Object.assign({ t: 'prof' }, myProfile())); }
 document.addEventListener('girgir:channel', ev => {
-  clearInterval(profTimer);
-  if (ev.detail && ev.detail.up) { profTimer = setInterval(sendProfile, 20000); setTimeout(sendProfile, 1500); }
+  napClr(profTimer);
+  if (ev.detail && ev.detail.up) { profTimer = napInt(sendProfile, 20000, 120000); setTimeout(sendProfile, 1500); }
 });
 function primaryCircleId(m) {
   if (m && m.from) {
