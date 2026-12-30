@@ -19033,6 +19033,7 @@ setTimeout(agreeAsk, 0);
 var NEWS = [
   { n: 125, c: 72, d: '2026-12-30', name: 'Glass marbles', items: [
     ['new', 'Jakaroo: a new wooden board, glass marbles with a shape inside, and homes to match. Tap Marble to choose yours: flame, leaf, star, swirl, heart, moon, flower or bolt'],
+    ['new', 'Jakaroo teams: every seat shows what you can do. Take a computer\u{2019}s seat, ask a friend to swap, or leave yours'],
     ['new', 'Jakaroo: cards fly and turn over, marbles roll, knock each other away and bounce home, with the sound of glass on wood'],
     ['new', 'Jakaroo: hold the board and it grows under your finger. The marble and where it goes light up. Slide to change your mind, let go to play'],
     ['new', 'Jakaroo: a tap between two close holes makes the board bigger first, and waits for your next tap'],

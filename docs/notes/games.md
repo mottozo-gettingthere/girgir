@@ -140,8 +140,11 @@ computers in any seat; four play as two teams (the 1st with the 3rd, opposite) o
 
 - **The lobby opens as 2 against 2 (owner, 29 December: "yes, with option to switch players sides").**
   Three computers sit down at once, in a call too; whoever joins takes a computer's seat (one against
-  the host first), and a leaver's seat goes to a computer. `sides()` draws the two teams: the host taps
-  a player, then one on the other side, and they change places. ✎ on a computer changes or removes
+  the host first), and a leaver's seat goes to a computer. `sides()` draws the two teams of seats,
+  each with one key (`seat`, owner, 30 December): **Take** a computer's seat (at once), **Swap** with
+  someone on the other team (`S.ask`: they answer Swap or Stay, 15 s), **Leave** your own (you stay and
+  look on). The host's seat has no Leave (✕ closes the table); your own side says Partner. Messages
+  `seat` {to, w}, `seatok` {y}, and `join` with `to`. ✎ on a computer changes or removes
   it, for 2 or 3 players. With teams off, the plain row of seats.
 - **Places** count from a colour's own start hole: -1 waiting, 0 start, 1-75 round, 76-79 home (the
   door is after 74). `jSq(colour, place)` is the hole on the board (19 a player, 76 in all).

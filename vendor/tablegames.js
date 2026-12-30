@@ -567,20 +567,24 @@
 .tg-sides { display: grid; grid-template-columns: minmax(0, 200px) auto minmax(0, 200px); justify-content: center; align-items: center; gap: 6px; width: 100%; padding-top: 6px; } .tg-sides > i { font: 800 var(--fs-13)/1 var(--sans); color: var(--muted); }
 .tg-sd { min-width: 0; padding: 8px 6px 6px; border-radius: 20px; box-shadow: inset 0 0 0 2px var(--line); } .tg-sd > span { display: block; margin-bottom: 7px; font: 700 var(--fs-12)/1.1 var(--sans); color: var(--muted); } .tg-sd > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
 .tg-sd .tg-seat { padding: 0; border-radius: max(calc(20px - 6px), 6px); } .tg-sd .tg-face { width: 42px; height: 42px; }
-.tg-pl2 { width: 100%; min-width: 0; padding: 13px 3px 10px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; display: flex; flex-direction: column; align-items: center; gap: 8px; } button.tg-pl2 { cursor: pointer; touch-action: manipulation; } button.tg-pl2:active { transform: scale(.95); }
-@container games (max-height: 340px) { .tg-mid:has(> .tg-sides) { gap: 3px; } .tg-sides { padding-top: 2px; } .tg-pl2.tg-pl2 { padding: 8px 3px 6px; } .tg-mid:has(> .tg-sides) .tg-big { font-size: var(--fs-18); } }
+.tg-sd .tg-seat { padding: 13px 3px 5px; gap: 7px; } .tg-sd.us { box-shadow: inset 0 0 0 2px var(--mint); } .tg-sd.us > span { color: var(--mint); }
+.tg-sk { width: calc(100% - 4px); min-height: 40px; padding: 0 2px; border: 0; border-radius: max(calc(14px - 5px), 6px); background: var(--mint); color: #06201b; display: grid; place-items: center; font: 800 var(--fs-14)/1 var(--sans); } button.tg-sk { cursor: pointer; touch-action: manipulation; } button.tg-sk:active { transform: scale(.94); }
+.tg-sk.out { background: var(--bg); color: var(--fg); } .tg-sk.no { background: none; color: var(--muted); font-weight: 600; font-size: var(--fs-13); } .tg-seats .tg-sk { margin-bottom: -5px; }
+.tg-seat.asked { box-shadow: 0 0 0 3px var(--sun); } .tg-seat.asked .tg-face { animation: tgCan .6s ease-in-out infinite alternate; } @media (prefers-reduced-motion: reduce) { .tg-seat.asked .tg-face { animation: none; } }
+.tg-ask { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: 340px; padding: 10px; border-radius: 20px; background: var(--panel-2); } .tg-ask b { grid-column: 1 / -1; text-align: center; font: 700 var(--fs-15)/1.2 var(--sans); } .tg-ask .tg-b { min-height: 44px; border-radius: max(calc(20px - 10px), 6px); } .tg-ask .tg-b:not(.go) { background: var(--bg); }
+@container games (max-width: 340px) { .tg-sd .tg-sk.tg-sk { font-size: var(--fs-12); } .tg-sd .tg-sk.no.no { font-size: var(--fs-11); padding: 0; width: 100%; } }
+@container games (max-height: 340px) { .tg-mid > .tg-sides ~ .tg-say { display: none; } .tg-mid:has(> .tg-sides) { gap: 3px; } .tg-sides { padding-top: 2px; } .tg-sd .tg-seat.tg-seat { padding: 6px 3px 4px; gap: 4px; } .tg-mid:has(> .tg-sides) .tg-big { font-size: var(--fs-18); } }
 .tg-pen { position: absolute; right: 0; top: 0; width: 32px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; } .tg-pen em { right: 3px; top: 3px; }
-.tg-sd .tg-seat.on { box-shadow: 0 0 0 3px var(--mint); transform: translateY(-4px); } .tg-sd .tg-seat.can { box-shadow: 0 0 0 3px var(--sun); animation: tgFit .7s ease-in-out infinite alternate; } @media (prefers-reduced-motion: reduce) { .tg-sd .tg-seat.can { animation: none; } }
-@media (max-height: 640px) { .tg-pl2 { padding: 9px 3px 7px; gap: 5px; } .tg-sd .tg-face { width: 36px; height: 36px; } .tg-sd > span { margin-bottom: 5px; } }
+@media (max-height: 640px) { .tg-sd .tg-seat { padding: 8px 3px 4px; gap: 5px; } .tg-sd .tg-face { width: 36px; height: 36px; } .tg-sd > span { margin-bottom: 5px; } }
 .tg-jg { display: grid; gap: 10px; justify-items: center; width: 100%; } .tg-jgrid { display: grid; grid-template-columns: repeat(5, auto); gap: 8px; justify-content: center; } .tg-jgrid .tg-c { --cw: clamp(38px, min(14.5cqw, 9.4cqh), 96px); cursor: pointer; touch-action: manipulation; } .tg-jgrid [aria-pressed="true"] { box-shadow: 0 0 0 3px var(--mint); }
 .tg-jline { margin: 0; min-height: 2.5em; max-width: 380px; display: grid; place-items: center; text-align: center; font: 700 var(--fs-15)/1.25 var(--sans); }
 @container games (max-height: 340px) and (min-width: 400px) { .tg-jg { grid-template-columns: auto minmax(0, 1fr); align-items: center; } .tg-jgrid { grid-template-columns: repeat(8, auto); gap: 6px; } .tg-jgrid .tg-c { --cw: clamp(30px, min(7.4cqw, 13cqh), 60px); } }
 @media (prefers-reduced-motion: reduce) { .tg-jz { transition: none; } .tg-jm.can i, .tg-jms i, .tg-jf.burn .tg-face, .tg-jburn, .tg-jburn i, .tg-jx, .tg-c.back { animation: none !important; } }
 .tg-face.drawn { background: none; } .tg-av { display: block; width: 100%; height: 100%; --c: var(--pc); }
 .tg-face.drawn .av { overflow: visible; }
-.tg-seats { display: grid; grid-template-columns: repeat(4, minmax(0, 92px)); justify-content: center; gap: 8px; width: 100%; padding-top: 6px; }
+.tg-seats > * { flex: 0 0 min(92px, calc(25% - 6px)); } .tg-seats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; padding-top: 6px; }
 .tg-seat { position: relative; min-width: 0; padding: 14px 4px 10px; border: 0; border-radius: 18px; background: var(--panel-2); color: var(--fg); display: flex; flex-direction: column; align-items: center; gap: 9px; font: inherit; }
-button.tg-seat { cursor: pointer; touch-action: manipulation; } button.tg-seat:active { transform: scale(.96); }
+button.tg-seat { justify-content: flex-start; cursor: pointer; touch-action: manipulation; } button.tg-seat:active { transform: scale(.96); }
 .tg-seat .tg-face { width: 46px; height: 46px; font-size: var(--fs-20); }
 .tg-seat b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 var(--fs-13)/1.2 var(--sans); }
 .tg-seat em { position: absolute; right: 5px; top: 5px; width: 20px; height: 20px; border-radius: 50%; background: var(--bg); color: var(--white); font: 12px/20px var(--sans); text-align: center; }
@@ -841,7 +845,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     const seen = new Map();
     /* Computer players: when one last spoke or made a sound, who dropped the open
        card, the one being changed (`edit`), who is talking now. */
-    let rxAt = 0, rxSnd = 0, dropBy = -1, slowT = 0, edit = '', side = '', layer = null, said = [];
+    let rxAt = 0, rxSnd = 0, dropBy = -1, slowT = 0, edit = '', askT = 0, spots = null, layer = null, said = [];
     const talkTill = {};
     const css = el('style'); css.textContent = CSS; document.head.append(css);
 
@@ -1059,7 +1063,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     function opts0(g) { const o = ctx.pref('girgir-tables', {}) || {}; return g === 'ludo' ? { n: o.ln === 4 ? 4 : 2 } : g === 'jak' ? { n: o.jn === 4 ? 4 : 2, t: o.jt === 0 ? 0 : 1 } : g === 'carioca' ? { r: o.cr === 7 ? 7 : 3, x: o.cx === 1 ? 1 : 0, j: o.cj === 0 ? 0 : 1 } : { r: 2 }; }
     function begin() {
       if (!host || S.seats.length < G().min) return;
-      S.ph = 'play';
+      S.ph = 'play'; clearTimeout(askT); delete S.ask;
       if (S.g === 'ludo') { S.col = lSeats(S.seats.length); S.tk = S.seats.map(() => Array.from({ length: S.opt.n }, (x, i) => (i ? -1 : 0))); S.turn = rnd(S.seats.length); S.die = 0; S.six = 0; S.st = 'roll'; push({ e: 'start' }); arm(); }
       else if (S.g === 'jak') { const n = S.seats.length; S.col = lSeats(n); S.team = n === 4 && S.opt.t ? 1 : 0; S.tk = S.seats.map(() => Array.from({ length: S.opt.n }, (x, i) => (i ? -1 : 0))); S.d = rnd(n); S.top = null; secret = null; jDeal(); }
       else if (S.g === 'carioca') { S.seats.forEach(s => { s.p = 0; }); S.r = 0; S.d = rnd(S.seats.length); deal(); }
@@ -1376,14 +1380,18 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         if (m.k === 'join' && i < 0 && S.ph !== 'over') {
           const full = S.ph !== 'lobby' || S.seats.length >= G().max, h = seatOf(S.by), free = S.seats.map((x, k) => k).filter(k => S.seats[k].bot);
           /* A full table: a computer gives up its seat, one against the host first. */
-          const b = !full ? S.seats.length : free.length ? (free.find(k => (k + h) % 2) ?? free[0]) : -1;
+          const pick = S.ph === 'lobby' && S.seats[m.to] && S.seats[m.to].bot ? m.to | 0 : -1;
+          const b = pick >= 0 ? pick : !full ? S.seats.length : free.length ? (free.find(k => (k + h) % 2) ?? free[0]) : -1;
           if (b >= 0 && p) { S.seats[b] = { id: p, n: ctx.clean(String(m.n || '')).slice(0, 24) || 'Someone', av: m.av ? ctx.avClean(m.av) : null, it: ctx.thing.ok(m.it), mb: mbOk(m.mb) }; if (S.ph === 'lobby') push({ e: 'join' }); else { push(null); ctx.sound('join', b); ctx.toast(S.seats[b].n + ' joined'); if (S.turn === b) nudge(); } }
         } else if (m.k === 'bye' && i >= 0) {
+          if (S.ask && (S.ask.a === p || S.ask.b === p)) { clearTimeout(askT); delete S.ask; }
           if (S.ph === 'lobby') { if (S.g === 'jak' && S.seats.length === 4) addBot(i); else S.seats.splice(i, 1); push(null); }
           else { S.seats[i].away = true; seen.set(p, -1e12); push(null); if (S.ph === 'play' && S.turn === i) nudge(); }
         } else if (i >= 0 && S.seats[i].away) { S.seats[i].away = false; push(null); }
         if (m.k === 'it' && i >= 0 && !S.seats[i].bot && (S.seats[i].it || '') !== ctx.thing.ok(m.it)) { S.seats[i].it = ctx.thing.ok(m.it); push(null); }
         if (m.k === 'mb' && i >= 0 && !S.seats[i].bot && mbOk(m.mb) && S.seats[i].mb !== m.mb) { S.seats[i].mb = m.mb; push(null); }
+        if (m.k === 'seat') seatMove(p, m.to | 0, String(m.w || ''));
+        if (m.k === 'seatok') askAnswer(p, !!m.y);
         if (m.k === 'act') take(p, m.a);
       }
     }
@@ -1394,7 +1402,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     }
     function stop(quiet) {
       clearTimeout(T); clearInterval(beat); clearInterval(tickT); beat = 0;
-      clearTimeout(slowT); rxAt = 0; dropBy = -1; edit = ''; side = ''; if (layer) layer.remove(); layer = null;
+      clearTimeout(slowT); rxAt = 0; dropBy = -1; edit = ''; clearTimeout(askT); spots = null; if (layer) layer.remove(); layer = null;
       S = null; host = false; secret = null; endAt = 0; lost = false; sel = -1; bag = []; pre = []; order = []; fresh = -1; own = false; seenEv = -1; jShown = -1; jFrom = null; jHelp = false; deckOpen = mbOpen = false; seen.clear();
       if (drag) drag.off();
       flush(); late = false; moved = ''; landed = null; dropAt = null; turnEnd = 0; dueAt = 0; lateWho = -1; clearInterval(clockT);
@@ -1419,6 +1427,9 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       if (fresh1 && (me >= 0 || S.ph === 'lobby')) {
         const my = S.turn === me && S.ph === 'play';
         if (e.e === 'open' || e.e === 'join') ctx.sound('join', S.seats.length);
+        else if (e.e === 'seat') ctx.sound('swap');
+        else if (e.e === 'ask') { if (S.ask && S.ask.b === ctx.id) { ctx.sound('turn'); ctx.feel([20, 60, 20]); } }
+        else if (e.e === 'stay') { if (e.a === ctx.id) ctx.toast(nm(seatOf(e.b)) + ' stays there'); }
         else if (e.e === 'start') ctx.sound('start');
         else if (e.e === 'roll') { ctx.sound('deal'); ctx.feel(e.no ? [20, 40, 20] : 18); }
         else if (e.e === 'move' && e.hit && e.hit.length) setTimeout(() => { ctx.sound(e.hit.some(x => x[0] === me) ? 'wrong' : 'buzz'); ctx.feel([30, 40, 50]); }, (e.to - Math.max(0, e.from)) * 120 + 60);
@@ -1649,62 +1660,107 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       if (S.g === 'jak' && mine() >= 0) row.append(mbKey(again));
       /* The seats: people, computers (the host taps one to change it), and room for more. */
       const teams = S.g === 'jak' && S.opt.t && S.seats.length === 4, who = teams ? sides() : el('div', 'tg-seats');
-      if (!teams) S.seats.forEach((s, i) => {
-        const own = i === mine(), can = own || (host && s.bot), c = el(can ? 'button' : 'span', 'tg-seat', null, own ? () => itemPick() : can ? () => { ctx.feel(8); edit = s.id; draw(); } : null);
-        c.append(face(i), el('b', '', nm(i)));
-        if (can) { c.append(el('em', '', '\u270E')); c.setAttribute('aria-label', own ? 'You: pick a thing' : 'Change ' + s.n); }
-        who.append(c);
-      });
+      if (!teams) S.seats.forEach((s, i) => who.append(seat(i, false)));
       if (host && G().bots) for (let i = S.seats.length; i < max; i++) {
         const c = el('button', 'tg-seat free', null, () => { ctx.feel(10); addBot(); push({ e: 'join' }); });
         c.append(el('span', 'tg-face', '+'), el('b', '', 'Add')); c.setAttribute('aria-label', 'Add a computer'); who.append(c);
       }
+      const said1 = S.ask && askSay(), mineAsk = said1 && S.ask.b === ctx.id, ask = mineAsk ? null : said1;
       if (host) {
         m.append(who);
-        const join = ctx.linked() && S.seats.filter(s => !s.bot).length < max ? 'Others can tap Join' : '';
-        if (teams) m.append(el('p', 'tg-say', side ? 'Now tap who to swap with' : (join ? join + '. ' : '') + 'Tap a player to switch sides'));
-        else if (join && S.seats.length < max) m.append(el('p', 'tg-say', join));
+        const join = ctx.linked() && S.seats.filter(s => !s.bot).length < max ? (teams ? 'Others can take a seat' : 'Others can tap Join') : '';
+        if (ask) m.append(ask);
+        else if (join && (teams || S.seats.length < max)) m.append(el('p', 'tg-say', join));
         const go = el('button', 'tg-b go wide', '\u25B6 Start', () => { ctx.feel(20); begin(); });
         go.disabled = S.seats.length < G().min; row.append(go);
       } else {
         const inn = mine() >= 0, full = S.seats.filter(s => !s.bot).length >= max;
-        m.append(el('div', 'tg-big', inn ? 'You\u2019re in!' : nm(hostSeat) + ' wants to play'), who, S.g === 'carioca' && !inn && !full ? '' : el('p', 'tg-say', inn ? 'Waiting for ' + nm(hostSeat) + ' to start' + (S.g === 'carioca' ? (extras() ? ' \u00b7 extra groups on' : '') + (S.opt.j === 0 ? ' \u00b7 no joker swaps' : '') : '') : full ? 'The table is full' : G().how[0][1]));
+        if (!mineAsk) m.append(el('div', 'tg-big', inn ? 'You\u2019re in!' : teams && !full ? 'Pick a seat' : nm(hostSeat) + ' wants to play')); m.append(who, ask || (teams && !inn && !full) ? ask || '' : S.g === 'carioca' && !inn && !full ? '' : el('p', 'tg-say', inn ? 'Waiting for ' + nm(hostSeat) + ' to start' + (S.g === 'carioca' ? (extras() ? ' \u00b7 extra groups on' : '') + (S.opt.j === 0 ? ' \u00b7 no joker swaps' : '') : '') : full ? 'The table is full' : G().how[0][1]));
         if (secs()) m.append(el('p', 'tg-say', secsSay(secs())));
-        if (!inn && !full) row.append(el('button', 'tg-b go wide', '\u{1F44B} Join', () => { ctx.feel(20); ctx.send({ t: 'tg', k: 'join', id: S.id, p: ctx.id, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine(), mb: mbMine() }); }));
+        if (!inn && !full && !teams) row.append(el('button', 'tg-b go wide', '\u{1F44B} Join', () => { ctx.feel(20); seatTake(-1); }));
       }
       if (S.g === 'carioca') m.append(demo());
+      /* Somebody asks for my seat: that comes first, in place of the keys. */
+      if (mineAsk) row.replaceChildren(said1);
       r.append(m, row);
       if (S.g === 'jak') {
         const g = jGuide(); m.append(g); if (m.scrollHeight > m.clientHeight + 1) g.remove();
       }
+      slide(who);
     }
-    /* Two against two: the first plays with the third, sitting opposite. The host taps
-       a player, then one on the other side, and they change places. */
+    /* ---- the seats (owner, 30 December: "slots with options next to them, take slot,
+       leave slot"). Each seat says what may be done with it: a computer's is taken at
+       once, a person's is asked for (`S.ask`), your own is left. ---- */
+    function seatTake(to) {
+      if (to >= 0 && host) return seatMove(ctx.id, to, S.seats[to].id);
+      ctx.send(mine() >= 0 ? { t: 'tg', k: 'seat', id: S.id, p: ctx.id, to, w: S.seats[to].id } : { t: 'tg', k: 'join', id: S.id, p: ctx.id, to, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine(), mb: mbMine() });
+    }
+    /* The host's side. `w`: who sat there when it was tapped; anyone else by now, nothing happens. */
+    function seatMove(p, to, w) {
+      const i = seatOf(p), o = S.seats[to];
+      if (S.ph !== 'lobby' || i < 0 || !o || o.id !== w || i === to) return;
+      if (o.bot || o.away) return seatSwap(i, to);
+      if (S.ask) return S.ask.a === p && S.ask.b === w ? askEnd() : undefined;
+      S.ask = { a: p, b: w };
+      clearTimeout(askT); askT = setTimeout(() => { if (S && host && S.ask) askEnd(); }, 15000);
+      push({ e: 'ask' });
+    }
+    function seatSwap(i, k) { const x = S.seats[i]; S.seats[i] = S.seats[k]; S.seats[k] = x; clearTimeout(askT); delete S.ask; push({ e: 'seat' }); }
+    function askEnd(no) { clearTimeout(askT); const a = S.ask; delete S.ask; push(no ? { e: 'stay', a: a.a, b: a.b } : null); }
+    function askAnswer(p, yes) {
+      if (S.ph !== 'lobby' || !S.ask || S.ask.b !== p) return;
+      const i = seatOf(S.ask.a), k = seatOf(p);
+      if (yes && i >= 0 && k >= 0) seatSwap(i, k); else askEnd(true);
+    }
+    function askSay() {
+      const a = seatOf(S.ask.a), b = seatOf(S.ask.b), me = mine();
+      if (a < 0 || b < 0) return null;
+      if (me !== b) return el('p', 'tg-say', me === a ? 'Asking ' + nm(b) + ' to swap' : nm(a) + ' asks ' + nm(b) + ' to swap');
+      const w = el('div', 'tg-ask'), say = yes => () => { ctx.feel(12); if (host) askAnswer(ctx.id, yes); else ctx.send({ t: 'tg', k: 'seatok', id: S.id, p: ctx.id, y: yes ? 1 : 0 }); };
+      w.setAttribute('role', 'alert');
+      w.append(el('b', '', nm(a) + ' wants to swap seats with you'), el('button', 'tg-b', 'Stay', say(false)), el('button', 'tg-b go', 'Swap', say(true)));
+      return w;
+    }
+    /* One seat: who sits there, and its one key. */
+    function seat(i, teams) {
+      const s = S.seats[i], me = mine(), own = i === me, mate = teams && me >= 0 && !own && me % 2 === i % 2, a = S.ask;
+      const c = el('div', 'tg-seat' + (own ? ' own' : '') + (a && (a.a === s.id || a.b === s.id) ? ' asked' : ''));
+      c.dataset.id = s.id;
+      c.append(face(i), el('b', '', nm(i)));
+      let k = null, say = '';
+      if (own) { if (!host) k = ['Leave', 'Leave this seat', () => ctx.send({ t: 'tg', k: 'bye', id: S.id, p: ctx.id })]; else if (teams) say = 'Host'; }
+      else if (mate) say = 'Partner';
+      else if (s.bot && (teams || me < 0)) k = ['Take', 'Take ' + s.n + '\u2019s seat', () => seatTake(i)];
+      else if (teams && me >= 0) {
+        if (a && a.a === ctx.id && a.b === s.id) k = ['Cancel', 'Stop asking ' + s.n, () => seatTake(i)];
+        else if (!a) k = ['Swap', 'Ask ' + s.n + ' to swap seats', () => seatTake(i)];
+      } else if (teams && s.id === S.by) say = 'Host';
+      if (k) { const b = el('button', 'tg-sk' + (own || k[0] === 'Cancel' ? ' out' : ''), k[0], () => { ctx.feel(12); k[2](); }); b.setAttribute('aria-label', k[1]); c.append(b); }
+      else if (say || teams) c.append(el('span', 'tg-sk no', say));
+      if (own || (host && s.bot)) { const e = el('button', 'tg-pen', null, () => { if (own) return itemPick(); ctx.feel(8); edit = s.id; draw(); }); e.append(el('em', '', '\u270E')); e.setAttribute('aria-label', own ? 'You: pick a thing' : 'Change ' + s.n); c.append(e); }
+      return c;
+    }
+    /* Two against two: the first plays with the third, sitting opposite. */
     function sides() {
       const w = el('div', 'tg-sides'), me = mine();
-      if (!S.seats.some(s => s.id === side)) side = '';
-      const from = side ? S.seats.findIndex(s => s.id === side) : -1;
       [0, 1].forEach(t => {
-        const b = el('div', 'tg-sd'), l = el('div');
+        const b = el('div', 'tg-sd' + (me >= 0 && me % 2 === t ? ' us' : '')), l = el('div');
         b.setAttribute('role', 'group');
         b.append(el('span', '', me < 0 ? 'Team ' + (t + 1) : me % 2 === t ? 'Your team' : 'Other team'), l);
-        [t, t + 2].forEach(i => {
-          const s = S.seats[i], can = from >= 0 && from % 2 !== t, c = el('div', 'tg-seat' + (i === from ? ' on' : can ? ' can' : ''));
-          const k = el(host ? 'button' : 'span', 'tg-pl2', null, host ? () => {
-            ctx.feel(10);
-            if (can) { const x = S.seats[from]; S.seats[from] = s; S.seats[i] = x; side = ''; ctx.sound('swap'); return push(null); }
-            side = i === from ? '' : s.id; draw();
-          } : null);
-          k.append(face(i), el('b', '', nm(i)));
-          if (host) { k.setAttribute('aria-label', can ? 'Swap ' + nm(from) + ' with ' + nm(i) : nm(i) + ': switch sides'); k.setAttribute('aria-pressed', String(i === from)); }
-          c.append(k);
-          if ((i === me || (host && s.bot)) && from < 0) { const e = el('button', 'tg-pen', null, () => { if (i === me) return itemPick(); ctx.feel(8); edit = s.id; draw(); }); e.append(el('em', '', '\u270E')); e.setAttribute('aria-label', i === me ? 'You: pick a thing' : 'Change ' + s.n); c.append(e); }
-          l.append(c);
-        });
+        [t, t + 2].forEach(i => l.append(seat(i, true)));
         w.append(b);
         if (!t) w.append(el('i', '', 'vs'));
       });
       return w;
+    }
+    /* Whoever changed seats walks over to the new one. */
+    function slide(w) {
+      const was = spots; spots = new Map();
+      w.querySelectorAll('.tg-seat[data-id]').forEach(c => {
+        const f = c.querySelector('.tg-face'), n = f.getBoundingClientRect(), o = was && was.get(c.dataset.id), x = o ? o[0] - n.left : 0, y = o ? o[1] - n.top : 0;
+        spots.set(c.dataset.id, [n.left, n.top]);
+        if (was && !still() && (!o || Math.abs(x) + Math.abs(y) > 8)) { f.style.zIndex = 5; f.animate(o ? [{ transform: 'translate(' + x + 'px,' + y + 'px)' }, { transform: 'translate(' + x / 2 + 'px,' + (y / 2 - 26) + 'px) scale(1.18)', offset: .5 }, { transform: 'none' }] : [{ transform: 'scale(0)' }, { transform: 'scale(1.15)', offset: .7 }, { transform: 'none' }], { duration: o ? 460 : 300, easing: 'cubic-bezier(.3,.7,.3,1)' }).onfinish = () => { f.style.zIndex = ''; }; }
+      });
     }
     /* One computer: its face, name and temper. */
     function editor(r, i) {
@@ -3000,7 +3056,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     }
 
     let sizeT = 0;
-    addEventListener('resize', () => { clearTimeout(sizeT); sizeT = setTimeout(() => { if (!S) return; const b = ctx.box(), r = b && b.querySelector('.tg'); if (r && r._word) return; if (r) r.dataset.key = ''; draw(); }, 120); });
+    addEventListener('resize', () => { spots = null; clearTimeout(sizeT); sizeT = setTimeout(() => { if (!S) return; const b = ctx.box(), r = b && b.querySelector('.tg'); if (r && r._word) return; if (r) r.dataset.key = ''; draw(); }, 120); });
     return { open, msg, leave, thing, others: g => { const o = !S && [...near.values()].find(x => x.s.g !== g && Date.now() - x.at < 13000 && room(x.s)); if (!o) return null; const b = joinKey(o); b.classList.add('near'); return b; }, heardRx, stop: () => stop(), draw, turn, invite, sit, setup, active: () => !!S, busy: () => !!S && S.ph !== 'over' && (host || mine() >= 0), _state: () => S, _secret: () => secret, _push: push };
   }
 
