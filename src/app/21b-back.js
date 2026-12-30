@@ -133,8 +133,8 @@ function asideSet() {
   updateHouseUi();
   peopleRender();
 //#both
-  clearInterval(asideT);
-  asideT = setInterval(asidePaint, 1000);
+  napClr(asideT);
+  asideT = napInt(asidePaint, 1000, 5000);
   asidePaint();
 }
 /* The call again, on the screen it was left from. */
@@ -148,7 +148,7 @@ function asideBack() {
 function asideOff() {
   if (!callAside) return;
   callAside = false;
-  clearInterval(asideT);
+  napClr(asideT);
   document.body.classList.remove('aside');
   hapPaint();
 }

@@ -344,6 +344,7 @@ function bandSay() {
   let say = word || 'NOT LINKED', is = '';
   if (ui.pill.dataset.state === 'linked' && anyLinkOpen()) say = 'CONNECTED' + (net ? ' \u{B7} ' + net.toUpperCase() : '');
   else if (ui.pill.dataset.state === 'linked' || word === 'WAITING' || word === 'ALONE') { say = bandFriend ? 'WAITING' : 'WAITING FOR OTHERS'; is = 'wait'; }
+  if (napOn && say.startsWith('CONNECTED')) say = '\u{1F319} RESTING';
   const all = bandName + '|' + say;
   if (tab.dataset.all === all && (tab.dataset.is || '') === is) return;
   tab.dataset.all = all;
@@ -558,6 +559,8 @@ async function unpackDesc(code) {
 /* ---------------- audio ---------------- */
 
 function audio() {
+  /* Whatever makes a sound wakes a resting call. */
+  if (napOn === 2) napTouch();
   if (!actx) {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return null;
@@ -1367,6 +1370,7 @@ let micMutedAt = 0, micRenewing = false, micYield = false, recCount = 0, recSile
    - no call: Free. Talking, REC and the microphone test always get it. */
 function micNeeded() {
   if (micOff || phoneBusy || micYield) return false;
+  if (napQuiet() && !live && !holdMicForBackground()) return false;
   return live || (channelUp && (!document.hidden || holdMicForBackground()));
 }
 function micPolicy() {
@@ -1999,14 +2003,14 @@ function fxReset() { fxForce = false; voiceBufDeep = false; fxBlock = ''; fxBad 
    of people can use effects while the phone copes. */
 var loadLevel = 0, loadScore = 0, loadLag = 0, loadParts = [], loadLagT = 0, loadLagAt = 0;
 function loadLagProbe(on) {
-  clearInterval(loadLagT); loadLagT = 0;
+  napClr(loadLagT); loadLagT = 0;
   if (!on) return;
   loadLagAt = performance.now();
-  loadLagT = setInterval(() => {
+  loadLagT = napInt(() => {
     const n = performance.now(), d = Math.max(0, n - loadLagAt - 500);
     loadLagAt = n;
-    if (!document.hidden && d < 5000) loadLag = loadLag * 0.7 + d * 0.3;
-  }, 500);
+    if (!document.hidden && !napOn && d < 5000) loadLag = loadLag * 0.7 + d * 0.3;
+  }, 500, 5000);
 }
 function loadCheck() {
   const parts = [];
@@ -2369,17 +2373,18 @@ function deadAnalyser(an) {
   for (let i = 0; i < healthBuf.length; i++) if (healthBuf[i] !== 0) return false;
   return true;
 }
-/* Battery saver (Wi-Fi 0.99, 5G 0.46): after 10 minutes in a call, or on a
+/* The pictures' part of Energy saving (30d-rest.js; it was "Battery saver", Wi-Fi 0.99,
+   5G 0.46): while the call rests, always with Max; with Auto after 10 minutes in a call, or on a
    battery of 30% or less that is not charging, the moving pictures stop
    (Pulse's voice picture, the circles' level rings, glows); sound and the
-   buttons are untouched. Settings › Battery saver turns it off. Pulse's
+   buttons are untouched. Pulse's
    title says SAVER while it is on. */
-var saverPref = prefGet('girgir-saver', '1') === '1', saverOn = false, callStartedAt = 0;
+var saverOn = false, callStartedAt = 0;
 function saverCheck() {
   const low = myBattery && myBattery.lvl <= 30 && !myBattery.chg;
   if (channelUp && !callStartedAt) callStartedAt = Date.now();
   /* Red light: the decoration rests too, whatever the setting, until the phone keeps up. */
-  const on = channelUp && (gdHot() || (saverPref && ((callStartedAt && Date.now() - callStartedAt > 600000) || !!low)));
+  const on = channelUp && (napOn || gdHot() || napPref === 'on' || (napPref === 'auto' && ((callStartedAt && Date.now() - callStartedAt > 600000) || !!low)));
   if (on === saverOn) return;
   saverOn = on;
   document.body.classList.toggle('saver', on);
@@ -4031,15 +4036,6 @@ prefSwitch('togData', 'girgir-datasaver', () => {
 });
 prefSwitch('togFullCall', 'girgir-full-call');
 prefSwitch('togShowCall', 'girgir-show-call', () => { if (typeof sendProfileSoon === 'function') sendProfileSoon(); });
-if ($('togSaver')) {
-  $('togSaver').setAttribute('aria-pressed', String(saverPref));
-  $('togSaver').onclick = () => {
-    saverPref = !saverPref;
-    prefSet('girgir-saver', saverPref ? '1' : '0');
-    $('togSaver').setAttribute('aria-pressed', String(saverPref));
-    saverCheck();
-  };
-}
 if ($('togClean')) {
   $('togClean').setAttribute('aria-pressed', String(cleanOn));
   $('togClean').onclick = () => {
@@ -4051,6 +4047,8 @@ if ($('togClean')) {
 }
 function healthCheck() {
   if (!channelUp || rebuilding) return;
+  /* Resting: the engine and the microphone are stopped on purpose. */
+  if (napDeep()) { saverCheck(); return; }
   paintMicChip();
   micMend();
   /* Someone's sound stopped by the phone (another app, a phone call). */
@@ -4086,8 +4084,8 @@ function healthCheck() {
   } else healthCheck.vDead = 0;
 }
 document.addEventListener('girgir:channel', ev => {
-  clearInterval(healthTimer);
-  if (ev.detail && ev.detail.up) healthTimer = setInterval(healthCheck, 2000);
+  napClr(healthTimer);
+  if (ev.detail && ev.detail.up) healthTimer = napInt(healthCheck, 2000, 10000);
 });
 /* A headset or Bluetooth coming or going changes the sound devices under
    the engine: rebuild it so nothing is left pointing at the old one. */
@@ -4158,6 +4156,7 @@ function updateTalk() {
 }
 
 function updateStatus() {
+  meterKick();
   if (typeof replayWatch === 'function') { replayWatch(); segWatch(); }
   if (typeof stageTalk === 'function') stageTalk();
   const s = ui.statusText;
@@ -4206,6 +4205,7 @@ async function initBattery() {
 /* ---------------- control channel ---------------- */
 
 function sendCtl(obj) {
+  napNote(obj);
   if (dc && dc.readyState === 'open') {
     try { dc.send(JSON.stringify(obj)); return true; } catch (e) { /* channel closing, or too big for this browser */ }
   }
@@ -4413,17 +4413,17 @@ document.addEventListener('girgir:phonecall', ev => {
 function startHeartbeat() {
   stopHeartbeat();
   lastHeard = Date.now();
-  hbTimer = setInterval(() => {
+  hbTimer = napInt(() => {
     if (lastHeard && Date.now() - lastHeard > PEER_GONE_MS && !stillThere(pc, lastHeard)) { peerGone(); return; }
     sendCtl({ t: 'hb', ts: performance.now() });
     if (myBattery) sendCtl({ t: 'stat', batt: myBattery });
-  }, 4000);
-  statsTimer = setInterval(pollStats, 2000);
+  }, 4000, 10000);
+  statsTimer = napInt(pollStats, 2000, 15000);
   pollStats();
 }
 function stopHeartbeat() {
-  clearInterval(hbTimer);
-  clearInterval(statsTimer);
+  napClr(hbTimer);
+  napClr(statsTimer);
   hbTimer = statsTimer = 0;
   ui.bars.dataset.q = '0';
   ui.vLink.textContent = '—';
@@ -5229,6 +5229,7 @@ function gdIn(link, raw, run) {
   let m;
   try { m = JSON.parse(raw); } catch (e) { return; }
   if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+  napNote(m);
   const id = gdLinkId(link);
   if (link !== 'p' && link.out && m.t !== 'sos') return;
   /* In a group everyone is linked directly, so nobody speaks in another's name. */
@@ -6209,38 +6210,35 @@ function levelOf(analyser, buf) {
   return Math.sqrt(sum / buf.length);
 }
 
-let meterRaf = 0;
-function startMeters() {
-  const bufA = new Uint8Array(256), bufB = new Uint8Array(256);
-  const step = () => {
-    if (!ui.views.live.hidden) try {
-      if (micAnalyser) {
-        const l = live ? levelOf(micAnalyser, bufA) : 0;
-        ui.meterYou.style.width = Math.min(100, l * 320) + '%';
-      }
-      if (remoteAnalyser) {
-        const l = levelOf(remoteAnalyser, bufB);
-        ui.meterThem.style.width = Math.min(100, l * 320) + '%';
-      }
-    } catch (e) { /* keep going */ }
-    /* Battery saver: the circles' rings move four times a second, not sixty. */
-    if (!ui.views.live.hidden && (!saverOn || performance.now() - (step.last || 0) > 250)) {
-      step.last = performance.now();
-      try { updateRings(); } catch (e) { /* one bad frame must not stop the circles */ }
-    }
-    meterRaf = requestAnimationFrame(step);
-  };
-  cancelAnimationFrame(meterRaf);
-  meterRaf = requestAnimationFrame(step);
+/* The circles' rings. Fifteen pictures a second while someone talks, a look twice a second
+   otherwise, nothing off screen: it ran sixty times a second all call long, which is
+   what warmed the phone (30 December). `meterKick`: somebody started or stopped. */
+let meterT = 0, meterOn = false;
+function anyTalk() { return !!(live || remoteLive || extras.some(x => x.live) || onSet.size); }
+function meterStep() {
+  clearTimeout(meterT);
+  if (!meterOn) return;
+  if (!ui.views.live.hidden && !document.hidden) { try { updateRings(); } catch (e) { /* one bad frame must not stop the circles */ } }
+  meterT = setTimeout(meterStep, document.hidden || napOn === 2 ? 2000 : !anyTalk() ? 500 : saverOn ? 250 : 66);
 }
+function meterKick() { if (meterOn) { clearTimeout(meterT); meterT = setTimeout(meterStep, 0); } }
+document.addEventListener('visibilitychange', meterKick);
+function startMeters() { meterOn = true; meterStep(); }
 
+/* One at a time, and given back at once if the call ended or went to rest meanwhile. */
+let wakeAsk = false;
+function wakeWant() { return keepAwake && channelUp && !(napDeep() && appKeepsAlive); }
 async function requestWakeLock() {
+  if (wakeAsk || wakeLock || !navigator.wakeLock || !wakeWant()) return;
+  wakeAsk = true;
   try {
-    if (keepAwake && navigator.wakeLock && !wakeLock) {
-      wakeLock = await navigator.wakeLock.request('screen');
-      wakeLock.addEventListener('release', () => { wakeLock = null; });
-    }
+    const lock = await navigator.wakeLock.request('screen');
+    if (wakeWant()) {
+      wakeLock = lock;
+      lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; });
+    } else lock.release().catch(() => {});
   } catch (e) { /* denied or unsupported */ }
+  wakeAsk = false;
 }
 
 function hangUp() {
@@ -6250,7 +6248,7 @@ function hangUp() {
   stopHeartbeat();
   stopScanner();
   clearTimeout(standbyTimer);
-  cancelAnimationFrame(meterRaf);
+  meterOn = false; clearTimeout(meterT);
   if (dc) { try { dc.close(); } catch (e) {} dc = null; }
   if (pc) { try { pc.close(); } catch (e) {} pc = null; }
   setLongRange(false, false);
@@ -6303,6 +6301,7 @@ function anyLinkOpen() {
 }
 
 function sendTo(x, obj) {
+  napNote(obj);
   if (x.dc && x.dc.readyState === 'open') {
     try { x.dc.send(JSON.stringify(obj)); return true; } catch (e) { /* closing */ }
   }
@@ -6430,8 +6429,11 @@ function sendRoster() {
 
 function startLevels() {
   if (lvTimer) return;
+  let said = true;
   lvTimer = setInterval(() => {
     if (!joinedExtras().length) { stopLevels(); return; }
+    if (!anyTalk() && !said) return;
+    said = anyTalk();
     const { lv, on } = hubLevels();
     const l = {};
     Object.keys(lv).forEach(k => { l[k] = Math.round(lv[k] * 100); });
@@ -6680,13 +6682,13 @@ function tellLinked() {
   document.dispatchEvent(new CustomEvent('girgir:linked', { detail: { on } }));
 }
 document.addEventListener('girgir:channel', ev => {
-  clearInterval(linkedTimer);
-  if (ev.detail && ev.detail.up) { linkedTimer = setInterval(tellLinked, 2000); tellLinked(); return; }
+  napClr(linkedTimer);
+  if (ev.detail && ev.detail.up) { linkedTimer = napInt(tellLinked, 2000, 10000); tellLinked(); return; }
   linkedTold = false;
   document.dispatchEvent(new CustomEvent('girgir:linked', { detail: { on: false } }));
 });
 
-/* Called from the meter loop, about sixty times a second. */
+/* Called from the meter loop (18-live.js), fifteen times a second while someone talks. */
 /* The tab below the middle key, where a swipe down goes to Pulse (owner, 28 December: "appear when needed or active, also make it
    dynamic to indicate active voice input"): up while this microphone is open or someone
    talks, amber for you and teal for them, its bars the real level, the newest in the
@@ -6731,12 +6733,16 @@ function updateRings() {
       lv = (lvMap[id] || 0) / 100;
       on = onSet.has(id);
     }
-    d.style.setProperty('--lv', lv.toFixed(2));
-    d.classList.toggle('talking', on);
+    /* Written only when it changes: each write redraws the circle. */
+    const v = on ? Math.round(lv * 20) / 20 : 0;
+    if (d._lv !== v) { d._lv = v; d.style.setProperty('--lv', v); }
+    if (d.classList.contains('talking') !== on) d.classList.toggle('talking', on);
     if (on) circleTalk(d);
     if (d.classList.contains('me')) meLv = lv; else if (on) { theyTalk = true; themLv = Math.max(themLv, lv); }
   });
   voiceTab(meLv, themLv, theyTalk);
+  /* An open microphone with something to hear is not a quiet call. */
+  if (meLv > 0.12 || themLv > 0.12) napTouch();
 }
 
 /* ----- Circles: the most important in one fixed row, the rest when the
@@ -7194,15 +7200,15 @@ function extraJoined(x) {
    member it has not heard from in as long. */
 function startHubBeat() {
   if (hubTimer) return;
-  hubTimer = setInterval(() => {
+  hubTimer = napInt(() => {
     const now = Date.now();
     joinedExtras().forEach(x => {
       if (now - x.lastHeard > PEER_GONE_MS && !stillThere(x.pc, x.lastHeard)) { dropExtra(x, 'left the channel'); return; }
       sendTo(x, { t: 'hb', ts: performance.now() });
     });
-  }, 4000);
+  }, 4000, 10000);
 }
-function stopHubBeat() { clearInterval(hubTimer); hubTimer = 0; }
+function stopHubBeat() { napClr(hubTimer); hubTimer = 0; }
 
 /* ----- adding a person ----- */
 
@@ -8694,8 +8700,8 @@ function asideSet() {
     document.querySelector('#viewSetup .stack').prepend(s);
   }
   homeRender();
-  clearInterval(asideT);
-  asideT = setInterval(asidePaint, 1000);
+  napClr(asideT);
+  asideT = napInt(asidePaint, 1000, 5000);
   asidePaint();
 }
 /* The call again, on the screen it was left from. */
@@ -8705,7 +8711,7 @@ function asideBack() {
 function asideOff() {
   if (!callAside) return;
   callAside = false;
-  clearInterval(asideT);
+  napClr(asideT);
   document.body.classList.remove('aside');
   hapPaint();
 }
@@ -12955,8 +12961,8 @@ function statusClean(s) { return String(s || '').replace(/[\u0000-\u001f\u007f]+
 let profTimer = 0;
 function sendProfile() { if (anyLinkOpen()) sendAll(Object.assign({ t: 'prof' }, myProfile())); }
 document.addEventListener('girgir:channel', ev => {
-  clearInterval(profTimer);
-  if (ev.detail && ev.detail.up) { profTimer = setInterval(sendProfile, 20000); setTimeout(sendProfile, 1500); }
+  napClr(profTimer);
+  if (ev.detail && ev.detail.up) { profTimer = napInt(sendProfile, 20000, 120000); setTimeout(sendProfile, 1500); }
 });
 function primaryCircleId(m) {
   if (m && m.from) {
@@ -18296,7 +18302,7 @@ var SET_TABS = {
   you: ['nameBox', 'nameNote', 'btnYourCircle', 'btnSosSet', 'togShowCall'],
   sound: ['ringPref', 'tonePref', 'vibePref', 'prefNote', 'togReplay', 'togHalf', 'togRoger'],
   alerts: ['iosHead', 'togSysCall', 'pttHead', 'togBubble', 'pttKeyRow', 'linksRow'],
-  data: ['togData', 'togRange', 'togSaver', 'togAwake', 'togBg'],
+  data: ['togData', 'togRange', 'energyPref', 'togAwake', 'togBg'],
   tools: ['togEar', 'togCarKeys', 'togFollow', 'togBarReel', 'togLefty', 'togFullCall',
     'togPadShake', 'togPadWords', 'togTouchStrength', 'togFeelKeys'],
   more: ['togNativeVoice', 'togDmAway', 'btnDmExport', 'btnMove', 'btnNews', 'btnRules']
@@ -19037,7 +19043,9 @@ var NEWS = [
     ['new', 'Jakaroo: cards fly and turn over, marbles roll, knock each other away and bounce home, with the sound of glass on wood'],
     ['new', 'Jakaroo: hold the board and it grows under your finger. The marble and where it goes light up. Slide to change your mind, let go to play'],
     ['new', 'Jakaroo: a tap between two close holes makes the board bigger first, and waits for your next tap'],
-    ['new', 'Games: the speech bubble at the top turns the computers\u2019 reactions off or on, any time']
+    ['new', 'Games: the speech bubble at the top turns the computers\u2019 reactions off or on, any time'],
+    ['new', 'Energy saving: a quiet call rests and wakes at a touch or a voice. Settings, Data: Off, Auto or Max'],
+    ['better', 'Calls with three or more people do much less work, so phones stay cooler']
   ] },
   { n: 124, c: 71, d: '2026-12-29', name: 'Right now', items: [
     ['rework', 'Back goes one step at a time and never ends a call without asking'],
@@ -19371,6 +19379,142 @@ function newsOpen() {
   };
   setTimeout(tell, asked ? 300 : 1500);
 })();
+/* ----- Energy saving: a quiet call rests (owner, 30 December: "couples who keep connection
+   up all time ... keep some services till activity arises"; and friends' phones got warm) -----
+   The link stays up; what serves nobody stops until something happens. A touch, a press on
+   Talk, a voice or any message wakes it (`napWake`).
+   1  somebody's microphone is open but it is quiet: the pictures stop, the checks slow down.
+   2  nobody's is: also the microphone, the sound engine, the silent voice stream and the
+      loudspeakers' streams stop, and in the Android app the screen may go dark.
+   An iPhone never goes past the slow checks: it may refuse to give the sound back.
+   Settings > Energy saving: Off, Auto (after 2 quiet minutes) or Max (after 20 seconds). */
+var NAP_MS = { auto: 120000, on: 20000 };
+/* What the phones tell each other by themselves: nobody did anything. */
+var NAP_IDLE = new Set(['hb', 'hbr', 'stat', 'prof', 'lv', 'roster', 'range', 'sig', 'name']);
+var napPref = prefGet('girgir-energy', prefGet('girgir-saver', '1') === '0' ? 'off' : 'auto');
+var napOn = 0, napAt = Date.now(), napT = 0, napClocks = new Map(), napGame = '', napSends = 0;
+if (napPref !== 'off' && napPref !== 'on') napPref = 'auto';
+
+/* A clock that ticks slower while the call rests. `napClr` stops it. */
+function napInt(fn, ms, slow) {
+  const c = { fn, ms, slow, id: 0 };
+  c.id = setInterval(fn, napOn ? slow : ms);
+  napClocks.set(c, 1);
+  return c;
+}
+function napClr(c) { if (c && c.fn) { clearInterval(c.id); napClocks.delete(c); } else clearInterval(c); }
+function napClockSet() { napClocks.forEach((v, c) => { clearInterval(c.id); c.id = setInterval(c.fn, napOn ? c.slow : c.ms); }); }
+
+/* A message came or went. */
+function napNote(m) {
+  if (!m || NAP_IDLE.has(m.t)) return;
+  /* An open game table repeats itself every 5 seconds. */
+  if (m.t === 'tg' && m.k === 'hi') return;
+  if (m.t === 'tg' && m.k === 'st') { const k = m.id + '/' + (m.s && m.s.v); if (k === napGame) return; napGame = k; }
+  napTouch();
+}
+function napTouch() { napAt = Date.now(); if (napOn) napWake(); }
+['pointerdown', 'pointerup', 'keydown', 'input', 'wheel'].forEach(k => window.addEventListener(k, napTouch, { capture: true, passive: true }));
+document.addEventListener('visibilitychange', napTouch);
+document.addEventListener('girgir:linked', napTouch);
+document.addEventListener('girgir:phonecall', napTouch);
+
+/* Something of ours is running: nothing rests. */
+function napBusy() {
+  if (phoneBusy || micTesting || recSession || musMic || mineRec || songRun || metroOn || loopS.run || replayingClip || mediaOut.length || sosMine || sosOthers.size) return true;
+  return false;
+}
+function napWait() { return napPref === 'auto' && myBattery && myBattery.lvl <= 30 && !myBattery.chg ? 45000 : NAP_MS[napPref]; }
+function napCheck() {
+  if (!channelUp || napPref === 'off') { if (napOn) napWake(); return; }
+  const lv = anyTalk() ? 1 : 2;
+  if (napOn) { if (napOn !== lv) napWake(); return; }
+  if (Date.now() - napAt < napWait() || napBusy()) return;
+  napGo(lv);
+}
+document.addEventListener('girgir:channel', ev => {
+  clearInterval(napT);
+  napAt = Date.now();
+  if (ev.detail && ev.detail.up) napT = setInterval(napCheck, 5000);
+  else if (napOn) napWake();
+});
+
+function napDeep() { return napOn === 2 && !hasAudioSession(); }
+/* A web page is kept alive by its microphone and its sound: only the app may drop them off screen. */
+function napQuiet() { return napDeep() && !window.girgirNativeVoice && (appKeepsAlive || !document.hidden); }
+function napGo(lv) {
+  napOn = lv;
+  document.body.classList.add('resting');
+  napClockSet();
+  saverCheck();
+  if (napDeep()) {
+    napSend(false);
+    if (napQuiet()) {
+      voiceEls().forEach(e => { try { e.pause(); } catch (x) {} });
+      micPolicy();
+      if (actx && actx.state === 'running') actx.suspend().catch(() => {});
+    }
+    /* The app's call goes on with the screen dark; a web page's might not. */
+    if (appKeepsAlive && wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+  }
+  bandSay();
+  glog('energy', lv === 2 ? 'resting' : 'resting, a microphone is open');
+  document.dispatchEvent(new CustomEvent('girgir:rest', { detail: { on: napDeep() } }));
+}
+function napWake() {
+  if (!napOn) return;
+  napOn = 0; napAt = Date.now();
+  document.body.classList.remove('resting');
+  /* What is heard comes first. */
+  if (channelUp) { voicesPlay(); napSend(true); audio(); }
+  napClockSet();
+  saverCheck();
+  if (channelUp) { micPolicy(); if (!document.hidden) requestWakeLock(); }
+  meterKick();
+  bandSay();
+  glog('energy', 'awake');
+  document.dispatchEvent(new CustomEvent('girgir:rest', { detail: { on: false } }));
+}
+function napPcs() { return [pc].concat(extras.map(x => x.pc)).filter(p => p && p.connectionState !== 'closed'); }
+/* The voice stream to each phone, on or off. On is tried until it is so: a stream left
+   off would be a voice nobody hears. */
+async function napSend(on) {
+  const run = ++napSends;
+  for (let n = 0; n < 12 && run === napSends; n++) {
+    let left = 0;
+    for (const p of napPcs()) for (const s of p.getSenders()) {
+      if ((s.track && s.track.kind !== 'audio') || !s.getParameters) continue;
+      try {
+        const prm = s.getParameters(), e = prm.encodings && prm.encodings[0];
+        if (!e || (e.active !== false) === on) continue;
+        e.active = on;
+        await s.setParameters(prm);
+      } catch (e) { left++; }
+    }
+    if (!left) return;
+    await new Promise(r => setTimeout(r, 60));
+  }
+}
+function napSet(v) {
+  napPref = v; prefSet('girgir-energy', v);
+  glog('setting', 'girgir-energy ' + v);
+  napTouch(); napPaint(); saverCheck();
+}
+function napPaint() {
+  const row = $('energyChips');
+  if (!row) return;
+  const L = { off: ['Off', 'Everything stays ready all the time.'], auto: ['Auto', 'After 2 quiet minutes the call rests. A touch or a voice wakes it.'], on: ['Max', 'Rests after 20 seconds, with no moving pictures. The first word can come a moment late.'] };
+  row.innerHTML = '';
+  Object.keys(L).forEach(k => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.textContent = L[k][0];
+    b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(k === napPref));
+    b.onclick = () => { buzz(6); napSet(k); };
+    row.append(b);
+  });
+  $('energySay').textContent = L[napPref][1];
+}
+napPaint();
 /* ---------------- boot ---------------- */
 
 purgeStoredData();

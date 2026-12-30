@@ -3281,8 +3281,8 @@ body[data-view="live"]:has(#viewLive) { grid-template-rows: minmax(0, 1fr); }
 #viewLive .band-bg i:nth-child(2) { animation-delay: 2.3s; }
 #viewLive .band-bg i:nth-child(3) { animation-delay: 4.6s; }
 #viewLive .band-bg b {
-  position: absolute; top: 0; bottom: 0; left: -40%; width: 40%;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bc1) 9%, transparent), transparent);
+  position: absolute; top: 0; bottom: 0; left: 0; width: 100%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bc1) 9%, transparent) 20%, transparent 40%);
   animation: bandSweep 6s linear infinite;
 }
 #viewLive .people-box:has(.pp.talking) .band-bg i { animation: bandWave 2.4s ease-out infinite; }
@@ -3291,7 +3291,9 @@ body[data-view="live"]:has(#viewLive) { grid-template-rows: minmax(0, 1fr); }
 #viewLive .people-box:has(.pp.talking) { box-shadow: 0 0 28px color-mix(in srgb, var(--bc1) 22%, transparent), inset 0 0 22px color-mix(in srgb, var(--bc1) 10%, transparent); }
 @keyframes bandWaveSoft { 0% { transform: scale(0.3); opacity: 0; } 25% { opacity: 0.18; } 100% { transform: scale(1.6); opacity: 0; } }
 @keyframes bandWave { 0% { transform: scale(0.25); opacity: 0; } 15% { opacity: 0.5; } 100% { transform: scale(1.9); opacity: 0; } }
-@keyframes bandSweep { to { left: 120%; } }
+/* Moved by transform: `left` laid the whole call screen out again 60 times a second. The bar is
+   as wide as the band, its light only in the first part, so 100% is the band's own width. */
+@keyframes bandSweep { from { transform: translateX(-40%); } to { transform: translateX(120%); } }
 #viewLive .people-box.band-off { border-style: dashed; border-color: #2a3639; box-shadow: none; }
 #viewLive .people-box.band-off .band-bg { filter: saturate(0.15) brightness(0.8); }
 #viewLive .people-box.band-off .band-bg i, #viewLive .people-box.band-off .band-bg b { display: none; }
@@ -4927,7 +4929,8 @@ body.bar-l .cd-bar .cb2 svg { width: 28px; height: 28px; }
 .cd-bar .cd-endwrap .cb2.end:not(.back) svg { width: 58px; max-width: 86%; height: auto; max-height: 82%; }
 .cd-bar .cd-endwrap #cdEnd:not(.back) svg { width: 44px; }
 .ce-ch { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.ce-ch path { animation: ce-run 2.4s ease-in-out infinite; }
+/* Ten seconds, then still: drawn sixty times a second as long as it runs. */
+.ce-ch path { animation: ce-run 2.4s ease-in-out 4; }
 .ce-ch path:nth-child(2) { animation-delay: .16s; } .ce-ch path:nth-child(3) { animation-delay: .32s; }
 @keyframes ce-run { 0%, 45%, 100% { opacity: .5; } 20% { opacity: 1; } }
 .cd-bar[data-look="reel"] .cb2.end.back { box-shadow: inset 0 0 0 2px var(--line); }
@@ -6027,3 +6030,9 @@ body.bar-half .cd-pulse.cd-pulse { transform: translateY(-30px); visibility: hid
 
 @media (prefers-reduced-motion: reduce) { .pp.hap-on .pp-face { animation: none; } .pp.hap-on .pp-face { box-shadow: 0 0 0 3px var(--hk); } .cd-bar, .cd-endwrap, .cb2, .cd-nav, .cd-talk { transition: none; } }
 body.saver .pp.hap-on .pp-face { animation: none; } body.saver .pp.hap-on .pp-face { box-shadow: 0 0 0 3px var(--hk); }
+/* A call that rests (30d-rest.js): dimmed, nothing moves. The first touch wakes it and works. */
+#restVeil { position: fixed; inset: 0; z-index: 9990; pointer-events: none; background: #000; opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+body.resting #restVeil { opacity: .5; visibility: visible; transition: opacity 1.2s; }
+body.resting #viewLive *, body.resting #viewLive *::before, body.resting #viewLive *::after,
+body.resting #phone *, body.resting #phone *::before, body.resting #phone *::after { animation-play-state: paused !important; }
+#energyPref .note { margin: 0; }

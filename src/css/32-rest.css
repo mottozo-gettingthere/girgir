@@ -1,0 +1,6 @@
+/* A call that rests (30d-rest.js): dimmed, nothing moves. The first touch wakes it and works. */
+#restVeil { position: fixed; inset: 0; z-index: 9990; pointer-events: none; background: #000; opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+body.resting #restVeil { opacity: .5; visibility: visible; transition: opacity 1.2s; }
+body.resting #viewLive *, body.resting #viewLive *::before, body.resting #viewLive *::after,
+body.resting #phone *, body.resting #phone *::before, body.resting #phone *::after { animation-play-state: paused !important; }
+#energyPref .note { margin: 0; }

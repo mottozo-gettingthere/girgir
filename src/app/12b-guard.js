@@ -56,6 +56,7 @@ function gdIn(link, raw, run) {
   let m;
   try { m = JSON.parse(raw); } catch (e) { return; }
   if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+  napNote(m);
   const id = gdLinkId(link);
   if (link !== 'p' && link.out && m.t !== 'sos') return;
   /* In a group everyone is linked directly, so nobody speaks in another's name. */

@@ -19,7 +19,7 @@ function chromium() {
   process.exit(2);
 }
 
-export async function phones({ width = 412, height = 800, page: path = '/cell/index.html', more = [], fresh = false, news = false } = {}) {
+export async function phones({ width = 412, height = 800, page: path = '/cell/index.html', more = [], fresh = false, news = false, app = false } = {}) {
   const site = await serve();
   const browser = await chromium().launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   const all = [], errors = [];
@@ -36,6 +36,8 @@ export async function phones({ width = 412, height = 800, page: path = '/cell/in
       if (!localStorage.getItem('girgir-name')) localStorage.setItem('girgir-name', who);
       localStorage.setItem('girgir-tour', 'done');
     }, name);
+    /* `app`: as in the Android app, which keeps the call alive without the microphone. */
+    if (app) await page.addInitScript(() => { window.GIRGIR_KEEPS_ALIVE = true; });
     /* `fresh`: a phone that has not agreed to the rules yet. */
     if (!fresh) await page.addInitScript(() => localStorage.setItem('girgir-agreed', '{"v":99}'));
     /* `news`: leave What's new (src/app/30c-news.js) to come up after an update. */

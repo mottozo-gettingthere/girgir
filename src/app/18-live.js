@@ -92,38 +92,35 @@ function levelOf(analyser, buf) {
   return Math.sqrt(sum / buf.length);
 }
 
-let meterRaf = 0;
-function startMeters() {
-  const bufA = new Uint8Array(256), bufB = new Uint8Array(256);
-  const step = () => {
-    if (!ui.views.live.hidden) try {
-      if (micAnalyser) {
-        const l = live ? levelOf(micAnalyser, bufA) : 0;
-        ui.meterYou.style.width = Math.min(100, l * 320) + '%';
-      }
-      if (remoteAnalyser) {
-        const l = levelOf(remoteAnalyser, bufB);
-        ui.meterThem.style.width = Math.min(100, l * 320) + '%';
-      }
-    } catch (e) { /* keep going */ }
-    /* Battery saver: the circles' rings move four times a second, not sixty. */
-    if (!ui.views.live.hidden && (!saverOn || performance.now() - (step.last || 0) > 250)) {
-      step.last = performance.now();
-      try { updateRings(); } catch (e) { /* one bad frame must not stop the circles */ }
-    }
-    meterRaf = requestAnimationFrame(step);
-  };
-  cancelAnimationFrame(meterRaf);
-  meterRaf = requestAnimationFrame(step);
+/* The circles' rings. Fifteen pictures a second while someone talks, a look twice a second
+   otherwise, nothing off screen: it ran sixty times a second all call long, which is
+   what warmed the phone (30 December). `meterKick`: somebody started or stopped. */
+let meterT = 0, meterOn = false;
+function anyTalk() { return !!(live || remoteLive || extras.some(x => x.live) || onSet.size); }
+function meterStep() {
+  clearTimeout(meterT);
+  if (!meterOn) return;
+  if (!ui.views.live.hidden && !document.hidden) { try { updateRings(); } catch (e) { /* one bad frame must not stop the circles */ } }
+  meterT = setTimeout(meterStep, document.hidden || napOn === 2 ? 2000 : !anyTalk() ? 500 : saverOn ? 250 : 66);
 }
+function meterKick() { if (meterOn) { clearTimeout(meterT); meterT = setTimeout(meterStep, 0); } }
+document.addEventListener('visibilitychange', meterKick);
+function startMeters() { meterOn = true; meterStep(); }
 
+/* One at a time, and given back at once if the call ended or went to rest meanwhile. */
+let wakeAsk = false;
+function wakeWant() { return keepAwake && channelUp && !(napDeep() && appKeepsAlive); }
 async function requestWakeLock() {
+  if (wakeAsk || wakeLock || !navigator.wakeLock || !wakeWant()) return;
+  wakeAsk = true;
   try {
-    if (keepAwake && navigator.wakeLock && !wakeLock) {
-      wakeLock = await navigator.wakeLock.request('screen');
-      wakeLock.addEventListener('release', () => { wakeLock = null; });
-    }
+    const lock = await navigator.wakeLock.request('screen');
+    if (wakeWant()) {
+      wakeLock = lock;
+      lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; });
+    } else lock.release().catch(() => {});
   } catch (e) { /* denied or unsupported */ }
+  wakeAsk = false;
 }
 
 //#wifi
@@ -148,7 +145,7 @@ function hangUp(byThem) {
   stopHeartbeat();
   stopScanner();
   clearTimeout(standbyTimer);
-  cancelAnimationFrame(meterRaf);
+  meterOn = false; clearTimeout(meterT);
   if (dc) { try { dc.close(); } catch (e) {} dc = null; }
   if (pc) { try { pc.close(); } catch (e) {} pc = null; }
 //#wifi

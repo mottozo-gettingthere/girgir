@@ -89,10 +89,23 @@ public class CallService extends Service {
         }
 
         running = true;
+        current = this;
         holdLocks();
         // Not sticky: if Android kills Girgir, the call is gone with the page,
         // so there is nothing for a restarted service to keep alive.
         return START_NOT_STICKY;
+    }
+
+    private static CallService current;
+
+    /* A call that rests (src/app/30d-rest.js) lets the Wi-Fi radio sleep between
+       packets; the link stays up on the processor lock alone. */
+    static void rest(boolean on) {
+        CallService s = current;
+        if (s == null) return;
+        if (!on) { s.holdLocks(); return; }
+        try { if (s.wifiLock != null && s.wifiLock.isHeld()) s.wifiLock.release(); } catch (Exception ignored) { }
+        s.wifiLock = null;
     }
 
     private void holdLocks() {
@@ -119,6 +132,7 @@ public class CallService extends Service {
     @Override
     public void onDestroy() {
         running = false;
+        current = null;
         try { if (wakeLock != null && wakeLock.isHeld()) wakeLock.release(); } catch (Exception ignored) { }
         try { if (wifiLock != null && wifiLock.isHeld()) wifiLock.release(); } catch (Exception ignored) { }
         wakeLock = null;

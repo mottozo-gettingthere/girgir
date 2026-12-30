@@ -33,7 +33,8 @@ public class CallServicePlugin extends Plugin {
      * ends. Android's audio mode says so without any extra permission; it
      * is read every 1.5 s, only during a Girgir call.
      */
-    private static final long WATCH_MS = 1500;
+    private static final long WATCH_MS = 1500, WATCH_REST_MS = 5000;
+    private boolean resting = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean watching = false;
     private boolean phoneBusy = false;
@@ -41,7 +42,7 @@ public class CallServicePlugin extends Plugin {
         @Override
         public void run() {
             checkPhoneCall();
-            if (watching) handler.postDelayed(this, WATCH_MS);
+            if (watching) handler.postDelayed(this, resting ? WATCH_REST_MS : WATCH_MS);
         }
     };
 
@@ -65,6 +66,7 @@ public class CallServicePlugin extends Plugin {
     }
 
     private void startWatching() {
+        resting = false;
         if (watching) return;
         watching = true;
         handler.post(watch);
@@ -106,6 +108,20 @@ public class CallServicePlugin extends Plugin {
             return;
         }
         startWatching();
+        call.resolve();
+    }
+
+    /** The call rests, or is awake again. */
+    @PluginMethod
+    public void rest(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        CallService.rest(on);
+        handler.post(() -> {
+            resting = on;
+            if (on || !watching) return;
+            handler.removeCallbacks(watch);
+            handler.post(watch);
+        });
         call.resolve();
     }
 

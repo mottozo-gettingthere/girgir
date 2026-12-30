@@ -59,8 +59,8 @@ body[data-view="live"]:has(#viewLive) { grid-template-rows: minmax(0, 1fr); }
 #viewLive .band-bg i:nth-child(2) { animation-delay: 2.3s; }
 #viewLive .band-bg i:nth-child(3) { animation-delay: 4.6s; }
 #viewLive .band-bg b {
-  position: absolute; top: 0; bottom: 0; left: -40%; width: 40%;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bc1) 9%, transparent), transparent);
+  position: absolute; top: 0; bottom: 0; left: 0; width: 100%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bc1) 9%, transparent) 20%, transparent 40%);
   animation: bandSweep 6s linear infinite;
 }
 #viewLive .people-box:has(.pp.talking) .band-bg i { animation: bandWave 2.4s ease-out infinite; }
@@ -69,7 +69,9 @@ body[data-view="live"]:has(#viewLive) { grid-template-rows: minmax(0, 1fr); }
 #viewLive .people-box:has(.pp.talking) { box-shadow: 0 0 28px color-mix(in srgb, var(--bc1) 22%, transparent), inset 0 0 22px color-mix(in srgb, var(--bc1) 10%, transparent); }
 @keyframes bandWaveSoft { 0% { transform: scale(0.3); opacity: 0; } 25% { opacity: 0.18; } 100% { transform: scale(1.6); opacity: 0; } }
 @keyframes bandWave { 0% { transform: scale(0.25); opacity: 0; } 15% { opacity: 0.5; } 100% { transform: scale(1.9); opacity: 0; } }
-@keyframes bandSweep { to { left: 120%; } }
+/* Moved by transform: `left` laid the whole call screen out again 60 times a second. The bar is
+   as wide as the band, its light only in the first part, so 100% is the band's own width. */
+@keyframes bandSweep { from { transform: translateX(-40%); } to { transform: translateX(120%); } }
 #viewLive .people-box.band-off { border-style: dashed; border-color: #2a3639; box-shadow: none; }
 #viewLive .people-box.band-off .band-bg { filter: saturate(0.15) brightness(0.8); }
 #viewLive .people-box.band-off .band-bg i, #viewLive .people-box.band-off .band-bg b { display: none; }

@@ -207,6 +207,9 @@
   });
   window.addEventListener('pagehide', () => { if (up) { up = false; service(false); } linked = false; pttFollow(false); });
 
+  /* A quiet call rests (30d-rest.js): Android's side of it lets go too. */
+  if (android) document.addEventListener('girgir:rest', ev => { if (up) call('CallService', 'rest', { on: !!(ev.detail && ev.detail.on) }).catch(() => {}); });
+
   /* A phone call (ringing or talking) while in a Girgir call: the page
      pauses Girgir until it ends. The call service watches for it. */
   if (android) {

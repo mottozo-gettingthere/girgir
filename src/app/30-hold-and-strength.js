@@ -696,7 +696,7 @@ var SET_TABS = {
   sound: ['togCallEar', 'ringPref', 'tonePref', 'vibePref', 'prefNote', 'togReplay', 'togHalf', 'togRoger'],
 //#both
   alerts: ['iosHead', 'togSysCall', 'pttHead', 'togBubble', 'pttKeyRow', 'linksRow'],
-  data: ['togData', 'togRange', 'togSaver', 'togAwake', 'togBg'],
+  data: ['togData', 'togRange', 'energyPref', 'togAwake', 'togBg'],
   tools: ['togEar', 'togCarKeys', 'togFollow', 'togBarReel', 'togLefty', 'togFullCall',
     'togPadShake', 'togPadWords', 'togTouchStrength', 'togFeelKeys'],
   more: ['togNativeVoice', 'togDmAway', 'btnDmExport', 'btnMove', 'btnNews', 'btnRules']

@@ -243,8 +243,8 @@ async function checkLocalRoute() {
   setLocalOnly(all);
 }
 document.addEventListener('girgir:channel', ev => {
-  clearInterval(localTimer);
-  if (ev.detail && ev.detail.up) { localTimer = setInterval(checkLocalRoute, 5000); return; }
+  napClr(localTimer);
+  if (ev.detail && ev.detail.up) { localTimer = napInt(checkLocalRoute, 5000, 60000); return; }
   setLocalOnly(false);
 });
 

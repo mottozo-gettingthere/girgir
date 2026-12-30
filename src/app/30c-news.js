@@ -16,7 +16,9 @@ var NEWS = [
     ['new', 'Jakaroo: cards fly and turn over, marbles roll, knock each other away and bounce home, with the sound of glass on wood'],
     ['new', 'Jakaroo: hold the board and it grows under your finger. The marble and where it goes light up. Slide to change your mind, let go to play'],
     ['new', 'Jakaroo: a tap between two close holes makes the board bigger first, and waits for your next tap'],
-    ['new', 'Games: the speech bubble at the top turns the computers\u2019 reactions off or on, any time']
+    ['new', 'Games: the speech bubble at the top turns the computers\u2019 reactions off or on, any time'],
+    ['new', 'Energy saving: a quiet call rests and wakes at a touch or a voice. Settings, Data: Off, Auto or Max'],
+    ['better', 'Calls with three or more people do much less work, so phones stay cooler']
   ] },
   { n: 124, c: 71, d: '2026-12-29', name: 'Right now', items: [
     ['rework', 'Back goes one step at a time and never ends a call without asking'],
