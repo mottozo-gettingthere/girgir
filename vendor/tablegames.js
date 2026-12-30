@@ -472,7 +472,10 @@
 .tg-jk { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 6px; }
 .tg-jk.wide { flex-direction: row; justify-content: center; gap: 12px; }
 .tg-js { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; gap: 6px; }
-.tg-jb { position: relative; flex: none; width: var(--bs); height: var(--bs); border-radius: calc(var(--bs) * .07); background: radial-gradient(circle at 50% 42%, #7d4f2e, #56331d 62%, #3c2212); box-shadow: inset 0 0 0 2px #c08a5a55, inset 0 0 calc(var(--bs) * .06) #0008; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.tg-jb { position: relative; flex: none; width: var(--bs); height: var(--bs); border-radius: calc(var(--bs) * .07); background: radial-gradient(circle at 50% 42%, #7d4f2e, #56331d 62%, #3c2212); box-shadow: inset 0 0 0 2px #c08a5a55, inset 0 0 calc(var(--bs) * .06) #0008; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.tg-jz { position: absolute; inset: 0; transition: transform .16s cubic-bezier(.2, .8, .3, 1); } .tg-jb.zoom { clip-path: inset(var(--clip, 0px) round 26px); z-index: 20; } .tg-jb.zoom .tg-jz { background: inherit; border-radius: inherit; }
+.tg-jb .tg-jt { z-index: 3; pointer-events: none; fill: none; stroke: #fff; stroke-width: .3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: .02 .72; opacity: .6; } .tg-jb .tg-jt.on { stroke: var(--mint); stroke-width: .5; opacity: 1; }
+.tg-jb.pick .tg-jms i:not(.lit) { opacity: .35; } .tg-jb.pick .tg-jm.can:not(.lit) i { animation: none; box-shadow: none; } .tg-jb.pick .lit > i { animation: none; transform: scale(1.22); } .tg-jb.pick .tg-jm.lit > i { box-shadow: 0 0 0 calc(var(--u) * .26) var(--mint), 0 3px 8px #000a; } .tg-jb.pick .tg-jms .lit { border-color: var(--mint); animation: none; transform: scale(1.22); } .tg-jb.pick .tg-jf.lit .tg-face { animation: none; box-shadow: 0 0 0 4px var(--mint), 0 0 14px 6px #ff7a1a; }
 .tg-jb svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .tg-jm { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transition: transform .085s linear; z-index: 3; }
 .tg-jm.fly { transition: transform .5s cubic-bezier(.3, 0, .2, 1); z-index: 7; }
@@ -519,7 +522,7 @@
 .tg-jg { display: grid; gap: 10px; justify-items: center; width: 100%; } .tg-jgrid { display: grid; grid-template-columns: repeat(5, auto); gap: 8px; justify-content: center; } .tg-jgrid .tg-c { --cw: clamp(38px, min(14.5cqw, 10.6cqh), 96px); cursor: pointer; touch-action: manipulation; } .tg-jgrid [aria-pressed="true"] { box-shadow: 0 0 0 3px var(--mint); }
 .tg-jline { margin: 0; min-height: 2.5em; max-width: 380px; display: grid; place-items: center; text-align: center; font: 700 var(--fs-15)/1.25 var(--sans); }
 @container games (max-height: 340px) and (min-width: 400px) { .tg-jg { grid-template-columns: auto minmax(0, 1fr); align-items: center; } .tg-jgrid { grid-template-columns: repeat(8, auto); gap: 6px; } .tg-jgrid .tg-c { --cw: clamp(30px, min(7.4cqw, 13cqh), 60px); } }
-@media (prefers-reduced-motion: reduce) { .tg-jm.can i, .tg-jms i, .tg-jf.burn .tg-face, .tg-jburn, .tg-jburn i, .tg-jx, .tg-c.back { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .tg-jz { transition: none; } .tg-jm.can i, .tg-jms i, .tg-jf.burn .tg-face, .tg-jburn, .tg-jburn i, .tg-jx, .tg-c.back { animation: none !important; } }
 .tg-face.drawn { background: none; } .tg-av { display: block; width: 100%; height: 100%; --c: var(--pc); }
 .tg-face.drawn .av { overflow: visible; }
 .tg-seats { display: grid; grid-template-columns: repeat(4, minmax(0, 92px)); justify-content: center; gap: 8px; width: 100%; padding-top: 6px; }
@@ -2392,10 +2395,12 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       }
       const bs = Math.floor(wide ? Math.min(H, W - 3 * cw - 24) : Math.min(W, H - 36 - 38 - cw * 1.4 - 28)), u = bs / (2 * J_V), z = p => [(p[0] + J_V) * u, (p[1] + J_V) * u];
       jk.style.setProperty('--bs', bs + 'px'); jk.style.setProperty('--u', u + 'px'); jk.style.setProperty('--cw', cw + 'px'); jk.style.setProperty('--fs', Math.max(0.52, Math.min(1.7, u * 0.082)).toFixed(2));
-      bd.innerHTML = jBoard();
-      const fire = el('div', 'tg-jp'), seats = S.seats.map((s, i) => { const v = (S.col[i] + 3 - jCol0()) % 2 === 0, n = el('div', 'tg-jf' + (v ? ' up' : '')), [x, y] = z(jFace(i)); n.style.left = x + 'px'; n.style.top = y + 'px'; bd.append(n); return n; });
-      const marks = el('div', 'tg-jms'); bd.append(fire, marks);
-      const toks = S.tk.map((tk, s) => tk.map(() => { const t = el('div', 'tg-jm'); t.append(el('i')); t.style.setProperty('--pc', L_COLS[S.col[s]]); bd.append(t); return t; }));
+      /* Everything on the board is in `zl`, which grows under a finger that chooses. */
+      const zl = el('div', 'tg-jz'); zl.innerHTML = jBoard(); bd.append(zl);
+      const trail = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); trail.setAttribute('viewBox', [-J_V, -J_V, 2 * J_V, 2 * J_V].join(' ')); trail.setAttribute('class', 'tg-jt'); trail.setAttribute('aria-hidden', 'true');
+      const fire = el('div', 'tg-jp'), seats = S.seats.map((s, i) => { const v = (S.col[i] + 3 - jCol0()) % 2 === 0, n = el('div', 'tg-jf' + (v ? ' up' : '')), [x, y] = z(jFace(i)); n.style.left = x + 'px'; n.style.top = y + 'px'; zl.append(n); return n; });
+      const marks = el('div', 'tg-jms'); zl.append(fire, trail, marks);
+      const toks = S.tk.map((tk, s) => tk.map(() => { const t = el('div', 'tg-jm'); t.append(el('i')); t.style.setProperty('--pc', L_COLS[S.col[s]]); zl.append(t); return t; }));
       const put = (t, p, sc) => { const [x, y] = z(p); t.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + (sc || 1) + ')'; };
       const settle = () => S.tk.forEach((tk, s) => tk.forEach((p, k) => put(toks[s][k], jSpot(s, k, p))));
       if (wide) { side.append(head, say, hand); jk.append(bd, side); } else { r.append(head); jk.append(bd, say, hand); }
@@ -2410,34 +2415,38 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         if (!cards.includes(sel)) { sel = -1; step = null; }
         const can = new Map(cards.map(c => [c, my ? jMoves(T(), me, c) : []])), none = my && ![...can.values()].some(l => l.length), ms = my && sel >= 0 ? can.get(sel) : [];
         taps = []; const glow = new Set(), spots = [], burn = new Set();
-        const tap = (p, fn) => taps.push([p, fn]), tok = (s, k, fn) => { glow.add(s + '.' + k); tap(jSpot(s, k, S.tk[s][k]), fn); }, mark = (p, fn, t) => { spots.push([p, t]); tap(p, fn); };
+        /* `id`: the same for the two ends of one choice. `o`: the move, for its trail, and the player it burns. */
+        const tap = (p, fn, id, o) => taps.push(Object.assign({ p, fn, id }, o)), tok = (s, k, fn, id, o) => { glow.add(s + '.' + k); tap(jSpot(s, k, S.tk[s][k]), fn, id, Object.assign({ tk: s + '.' + k }, o)); }, mark = (p, fn, t, id, o) => { spots.push([p, t, id]); tap(p, fn, id, o); };
         const at = (x, i) => jSpot(x.s, x.k, x.way[i]), seven = sel >= 0 && jRank(sel) === 7, swap = ms.length && ms[0].sw;
         const own = seven ? [...new Set(ms.map(m => m.parts[0].k))] : swap ? [...new Set(ms.map(m => m.sw[0][1]))] : [];
         if (!step && own.length === 1) step = { k: own[0] };
         let line = '';
         if (seven || swap) {
-          own.forEach(k => { if (!step || step.k !== k) tok(w, k, () => { step = { k }; ctx.feel(8); ui(); }); });
+          own.forEach(k => { if (!step || step.k !== k) tok(w, k, () => { step = { k }; ctx.feel(8); ui(); }, 'k' + k); });
           if (step) toks[w][step.k].classList.add('sel');
         }
         if (seven && step && !step.n) {
-          for (let n = 1; n <= 7; n++) { const m = ms.find(x => x.parts[0].k === step.k && x.parts[0].way.length === n); if (m) mark(at(m.parts[0], n - 1), () => { if (n === 7) return play(m); step = { k: step.k, n }; ctx.feel(8); ui(); }, n); }
+          for (let n = 1; n <= 7; n++) { const m = ms.find(x => x.parts[0].k === step.k && x.parts[0].way.length === n); if (m) mark(at(m.parts[0], n - 1), () => { if (n === 7) return play(m); step = { k: step.k, n }; ctx.feel(8); ui(); }, n, 'n' + n, { way: [m.parts[0]] }); }
           line = 'How far?';
         } else if (seven && step) {
           taps = []; glow.clear();
           const l = ms.filter(m => m.a === 'two' && m.parts[0].k === step.k && m.parts[0].way.length === step.n);
           spots.push([at(l[0].parts[0], step.n - 1), step.n]);
-          l.forEach(m => { tok(w, m.parts[1].k, () => play(m)); mark(at(m.parts[1], 6 - step.n), () => play(m), 7 - step.n); });
-          tap(jSpot(w, step.k, S.tk[w][step.k]), () => { step = { k: step.k }; ui(); });
+          l.forEach(m => { const o = { way: [m.parts[1]] }; tok(w, m.parts[1].k, () => play(m), m.id, o); mark(at(m.parts[1], 6 - step.n), () => play(m), 7 - step.n, m.id, o); });
+          tap(jSpot(w, step.k, S.tk[w][step.k]), () => { step = { k: step.k }; ui(); }, 'x');
           line = 'The other one moves ' + (7 - step.n);
-        } else if (swap && step) { ms.filter(m => m.sw[0][1] === step.k).forEach(m => tok(m.sw[1][0], m.sw[1][1], () => play(m))); line = 'Swap with which one?'; }
+        } else if (swap && step) { ms.filter(m => m.sw[0][1] === step.k).forEach(m => tok(m.sw[1][0], m.sw[1][1], () => play(m), m.id)); line = 'Swap with which one?'; }
         else if (!seven && !swap) ms.forEach(m => {
-          if (m.a === 'burn') { burn.add(m.to); tap(jFace(m.to), () => play(m)); }
-          else if (m.a === 'in') { S.tk[w].forEach((p, k) => { if (p < 0) tok(w, k, () => play(m)); }); mark(jHole(jSq(S.col[w], 0)), () => play(m)); }
-          else { const x = m.parts[0]; tok(x.s, x.k, () => play(m)); mark(at(x, x.way.length - 1), () => play(m)); }
+          if (m.a === 'burn') { burn.add(m.to); tap(jFace(m.to), () => play(m), m.id, { to: m.to }); }
+          else if (m.a === 'in') { S.tk[w].forEach((p, k) => { if (p < 0) tok(w, k, () => play(m), m.id); }); mark(jHole(jSq(S.col[w], 0)), () => play(m), '', m.id); }
+          else { const x = m.parts[0], o = { way: m.parts }; tok(x.s, x.k, () => play(m), m.id, o); mark(at(x, x.way.length - 1), () => play(m), '', m.id, o); }
         });
         toks.forEach((a, s) => a.forEach((t, k) => { t.classList.toggle('can', glow.has(s + '.' + k)); if (!step || s !== w || k !== step.k) t.classList.remove('sel'); }));
         marks.textContent = '';
-        spots.forEach(([p, t]) => { const n = el('i', '', t || ''), [x, y] = z(p); n.style.left = x + 'px'; n.style.top = y + 'px'; n.style.setProperty('--pc', L_COLS[S.col[w]]); marks.append(n); });
+        spots.forEach(([p, t, id]) => { const n = el('i', '', t || ''), [x, y] = z(p); n.style.left = x + 'px'; n.style.top = y + 'px'; n.style.setProperty('--pc', L_COLS[S.col[w]]); n._id = id; marks.append(n); });
+        /* Nothing to choose any more, or something else: the whole board again. */
+        if (!taps.length && zoomed) { over(); zoom(null); }
+        light(press && press.z ? near(press) : null);
         /* Everyone: the face, their cards behind it, a hand for my team mate. */
         seats.forEach((n, i) => {
           const on = S.turn === i ? 'beat' : '', o = i === me ? el('span', 'tg-opp') : opp(i, 5);
@@ -2458,16 +2467,89 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         else say.append(el('span', '', line));
         head.querySelector('b').textContent = my ? 'Your turn' : S.turn === me ? 'Jakaroo' : nm(S.turn) + '\u2019s turn';
       }
+      /* Choosing on the board (owner, 30 December: "zoom in a little bit so you don't
+         select an unwanted slot"). Held or slid: the board grows under the finger, the
+         marble and where it goes light up with the way between them, letting go plays,
+         letting go of nothing plays nothing. A quick tap plays when it can only mean one
+         thing; between two close ones the board grows and waits for the next tap. */
+      let press = null, zoomed = null, lit = null;
+      const Z = Math.max(1.35, Math.min(2.2, 26 / u));
+      const inner = e => { const b = bd.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+      /* From the finger to a place on the board, however it is grown. */
+      const under = ([x, y]) => (zoomed ? [(x - zoomed[0]) / Z + zoomed[0], (y - zoomed[1]) / Z + zoomed[1]] : [x, y]).map(v => v / u - J_V);
+      function near(q) {
+        const [x, y] = under([q.x, q.y]), max = zoomed ? 34 / (u * Z) : Math.max(1.7, 26 / u);
+        let best = null, d = max;
+        taps.forEach(t => { const v = Math.hypot(t.p[0] - x, t.p[1] - y); if (v < d) { d = v; best = t; } });
+        if (q.up && best && !zoomed) q.two = taps.some(t => t.id !== best.id && (Math.hypot(t.p[0] - x, t.p[1] - y) - d) * u < 16);
+        return best;
+      }
+      function zoom(at) {
+        if (at ? zoomed : !zoomed) return;
+        zoomed = at; clearTimeout(bd._t);
+        if (at) {
+          /* It spills over its frame as far as there is room, corners rounded. */
+          const b = bd.getBoundingClientRect(), g = ctx.box().getBoundingClientRect(), m = v => -Math.max(0, Math.min(44, v)) + 'px';
+          bd.style.setProperty('--clip', [m(b.top - g.top), m(g.right - b.right), m(g.bottom - b.bottom), m(b.left - g.left)].join(' '));
+          zl.style.transformOrigin = at[0] + 'px ' + at[1] + 'px'; bd.classList.add('zoom');
+        } else bd._t = setTimeout(() => bd.classList.remove('zoom'), 190);
+        zl.style.transform = at ? 'scale(' + Z.toFixed(3) + ')' : '';
+      }
+      const line = x => { const a = [jSpot(x.s, x.k, S.tk[x.s][x.k])].concat(x.way.map(p => jSpot(x.s, x.k, p))).map(p => p.map(v => v.toFixed(2)).join(' ')).join('L'); return '<path d="M' + a + '"/>'; };
+      /* The way of what the finger is on; with nothing under it and few to choose from, all, faintly. */
+      function light(t) {
+        const all = [...new Map(taps.filter(x => x.way).map(x => [x.id, x])).values()], few = !t && !step && all.length < 5 ? all : [];
+        trail.innerHTML = (t && t.way ? [t] : few).map(x => x.way.map(line).join('')).join('');
+        trail.classList.toggle('on', !!(t && t.way));
+        bd.classList.toggle('pick', !!t);
+        const ids = t ? taps.filter(x => x.id === t.id) : [];
+        toks.forEach((a, s) => a.forEach((n, k) => n.classList.toggle('lit', ids.some(x => x.tk === s + '.' + k))));
+        [...marks.children].forEach(n => n.classList.toggle('lit', !!t && n._id === t.id));
+        seats.forEach((n, i) => n.classList.toggle('lit', !!t && t.to === i));
+        if (t && press && (!lit || lit.id !== t.id)) ctx.feel(7);
+        lit = t;
+      }
+      const grow = () => { if (!press || press.z) return; press.z = 1; zoom([press.x, press.y]); light(near(press)); };
+      const over = () => { if (press) clearTimeout(press.t); press = null; };
       bd.addEventListener('pointerdown', e => {
-        const b = bd.getBoundingClientRect(), x = (e.clientX - b.left) / u - J_V, y = (e.clientY - b.top) / u - J_V;
-        let best = null, d = Math.max(1.7, 26 / u);
-        taps.forEach(([p, fn]) => { const q = Math.hypot(p[0] - x, p[1] - y); if (q < d) { d = q; best = fn; } });
-        if (best) best(); else if (step && sel >= 0) { step = null; ui(); }
+        if (press || !e.isPrimary || !taps.length) return;
+        const [x, y] = inner(e);
+        /* My own face still opens my things. */
+        if (!zoomed && e.target.closest('.tg-face.me') && !near({ x, y })) return;
+        press = { id: e.pointerId, x, y, x0: x, y0: y, z: zoomed ? 1 : 0 };
+        try { bd.setPointerCapture(e.pointerId); } catch (_) {}
+        if (press.z) light(near(press)); else press.t = setTimeout(grow, 150);
       });
+      bd.addEventListener('pointermove', e => {
+        if (!press || e.pointerId !== press.id) return;
+        const was = [press.x, press.y], to = inner(e);
+        [press.x, press.y] = to;
+        /* Near an edge the board comes along, so its last holes are in reach. */
+        if (press.z && zoomed) {
+          const o = zoomed.map((v, i) => { const d = to[i] - was[i]; return (to[i] < 64 && d < 0) || (to[i] > bs - 64 && d > 0) ? Math.max(0, Math.min(bs, v + d * 1.6)) : v; });
+          if (o[0] !== zoomed[0] || o[1] !== zoomed[1]) { zoomed = o; zl.style.transformOrigin = o[0] + 'px ' + o[1] + 'px'; }
+        }
+        if (press.z) light(near(press)); else if (Math.hypot(press.x - press.x0, press.y - press.y0) > 9) grow();
+      });
+      bd.addEventListener('pointerup', e => {
+        if (!press || e.pointerId !== press.id) return;
+        const q = press; over();
+        [q.x, q.y] = inner(e); q.up = 1;
+        const t = near(q);
+        if (!q.z && t && q.two) { zoom([q.x, q.y]); light(null); ctx.feel(8); return; }
+        const was = zoomed, v = S.v, c = sel; zoom(null); light(null);
+        if (!t) { if (!was && step && sel >= 0) { step = null; ui(); } return; }
+        /* The board is whole again before the card flies to it. */
+        if (!was) return t.fn();
+        taps = []; ctx.feel(8);
+        setTimeout(() => { if (r.isConnected && S && S.v === v && sel === c) t.fn(); else if (r.isConnected && S) ui(); }, still() ? 0 : 170);
+      });
+      bd.addEventListener('pointercancel', () => { if (press) { over(); zoom(null); light(null); } });
+      bd.addEventListener('contextmenu', e => e.preventDefault());
       const drop = (c, up) => { const k = c == null ? el('span', 'tg-c none') : jCard(c); k.style.setProperty('--rot', tilt(c) * 2.4 + 'deg'); if (!up) { while (fire.children.length > 1) fire.firstChild.remove(); } fire.append(k); return k; };
       /* The move, seen: the card flies in, then the marbles go. */
       function show(e) {
-        const run = ++busy, ok = () => run === busy && r.isConnected && r._ludo, me = mine(), calm = still(), k = drop(e.c), q = spot(fire);
+        const run = ++busy, ok = () => run === busy && r.isConnected && r._ludo, me = mine(), calm = still(), k = drop(e.c), q = spot(bd);
         const from = jFrom && jFrom.c === e.c && e.s === me ? jFrom.p : spot(seats[e.s]);
         jFrom = null;
         if (!calm) k.animate([{ transform: 'translate(' + (from.x - q.x) + 'px,' + (from.y - q.y) + 'px) scale(' + (e.s === me ? cw / (4.6 * u) : 0.4) + ') rotateY(' + (e.s === me ? 0 : 180) + 'deg)' }, { transform: 'rotate(' + tilt(e.c) * 2.4 + 'deg) scale(1.12)', offset: 0.85 }, { transform: 'rotate(' + tilt(e.c) * 2.4 + 'deg)' }], { duration: J_FLY - 40, easing: 'cubic-bezier(.3,.6,.4,1)' });
@@ -2477,7 +2559,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         const m = e.m;
         let t = J_FLY;
         const back = ([s, j]) => { const h = toks[s][j]; h.classList.add('fly'); put(h, jSpot(s, j, -1)); setTimeout(() => h.classList.remove('fly'), 560); if (s === me) ctx.feel([30, 40, 50]); };
-        const boom = p => { const [x, y] = z(p), n = el('i', 'tg-jx'); n.style.left = x + 'px'; n.style.top = y + 'px'; bd.append(n); setTimeout(() => n.remove(), 460); if (!calm) bd.animate([{ translate: '0 0' }, { translate: '3px -2px' }, { translate: '-3px 2px' }, { translate: '0 0' }], 190); };
+        const boom = p => { const [x, y] = z(p), n = el('i', 'tg-jx'); n.style.left = x + 'px'; n.style.top = y + 'px'; zl.append(n); setTimeout(() => n.remove(), 460); if (!calm) bd.animate([{ translate: '0 0' }, { translate: '3px -2px' }, { translate: '-3px 2px' }, { translate: '0 0' }], 190); };
         (m.parts || []).forEach(x => {
           const n = toks[x.s][x.k];
           x.way.forEach((p, i) => when(t + i * J_HOP, () => {

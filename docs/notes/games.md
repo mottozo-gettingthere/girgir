@@ -158,6 +158,14 @@ computers in any seat; four play as two teams (the 1st with the 3rd, opposite) o
 - Tested: 1200 computer games in all sizes ended with no illegal board; whole games by tapping on two
   phones (two, three with a computer, teams with two); 320 x 568 to 820 x 1180 fit. Not on a phone yet.
 
+## Choosing on the Jakaroo board (owner, 30 December: "zoom in a little bit so you don't miss select an unwanted slot"; not released)
+
+- Holes are 9 to 16 px apart on phones. `taps` = `{ p, fn, id, tk, way, to }`; the same `id` at both ends of one choice.
+- Held 150 ms or slid 9 px: `zoom` grows `.tg-jz` (everything on the board) 1.35 to 2.2 times round the finger, `near` picks within 34 px, `light` shows marble, way (`.tg-jt`) and destination; letting go plays, letting go of nothing does not. Sliding towards an edge brings the board along. It spills up to 44 px over its frame (`--clip`).
+- A quick tap plays at once unless another choice is less than 16 px further off: then the board grows and waits for the next tap.
+- With under 5 moves every way shows faintly before touching. The board is whole again (170 ms) before the card flies.
+- Test trap: a card's own marbles never pass each other, so for two close choices use a 5 and someone else's marble.
+
 ## Deck skins (owner, 29 December: "deck's skins, using our aesthetics from pulse and the holographic equaliser"; released in 1.23 / 0.70)
 
 `DECKS`, `D_ART`, `D_LOOK`, `deckDress` in `vendor/tablegames.js`, for Jakaroo and Carioca: Classic,
