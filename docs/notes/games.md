@@ -158,6 +158,14 @@ computers in any seat; four play as two teams (the 1st with the 3rd, opposite) o
 - Tested: 1200 computer games in all sizes ended with no illegal board; whole games by tapping on two
   phones (two, three with a computer, teams with two); 320 x 568 to 820 x 1180 fit. Not on a phone yet.
 
+## Jakaroo's look and movement (owner, 30 December: polished board, glass marbles to choose, real movement; not released)
+
+- **Board** (`jBoard`): one SVG, light from the top left; `groove()` cuts the track and lanes, `jb-` ids. The frame is `.tg-jb::before` (5 px outside, so `bs` leaves 12 px). An empty home seat shows the player's shape dark, never light: light ones looked like marbles.
+- **Marbles** (`MARBLES`, 8; `mbArt(colour, id)` = glass, shape, light as cached data URIs; `mbMake`). The shape sits on two crossed planes, so it turns as a solid. `seat.mb` travels like `it` (`girgir-marble`, message `mb`); `mbOf()` gives who chose none their colour's own, or a free one: the first four are the colours' own.
+- **Movement:** `roll(t, place, ms, heights, spin)` moves one marble with its shadow and turns the glass by the distance; `rest` faces it to us again. `throwCard` is the card's flight. `J_HOP` 105, `J_FLY` 480: the host's clock (`jMs`) uses them, change both together.
+- **Sounds** (`24-games.js`): `pick marble set bounce clack home`, from `glass()` and `wood()`.
+- Test trap: holding the computers still by dropping timers also stops the marbles; let timers go before a move is watched.
+
 ## Quiet computers (owner, 30 December: "how to turn bots interactions mid game"; not released)
 
 - `hushKey` in `top()`, only while playing with a computer: a speech bubble, struck out when off. `girgir-bot-hush` = 'on', this phone only and kept; what people throw still shows. The host's phone still sends them, so each phone chooses for itself.

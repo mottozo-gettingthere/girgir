@@ -390,6 +390,51 @@
     }
     return (deckBack[id] = 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + D_W * D_N + ' ' + D_H + '" preserveAspectRatio="none">' + q + '</svg>') + '") 0 0 / ' + D_N * 100 + '% 100%');
   }
+  /* ---- glass marbles (owner, 30 December: "transparent with interior shape inside and
+     pearly glows, selectable designs, each one unique") ----
+     Three pictures each: the glass, the pearl shape inside it (two crossed planes, so it
+     turns as a solid when the marble rolls) and the light on top, which never turns. */
+  const MB_HUE = [['#ffd0d2', '#f5405a', '#b01030', '#4a0214'], ['#d2ffe6', '#27c97d', '#077645', '#02301d'], ['#fff6cc', '#ffbf2b', '#bf7000', '#552b00'], ['#d6e8ff', '#478dff', '#1547c0', '#05164f']];
+  const MB_RAY = (n, a, b) => 'M' + Array.from({ length: n * 2 }, (x, i) => { const t = (i / n - 0.5) * Math.PI, d = i % 2 ? b : a; return (Math.cos(t) * d).toFixed(1) + ' ' + (Math.sin(t) * d).toFixed(1); }).join('L') + 'Z';
+  const MB_DOTS = (n, d, q) => Array.from({ length: n }, (x, i) => { const t = (i / n * 2 - 0.5) * Math.PI, X = Math.cos(t) * d, Y = Math.sin(t) * d; return 'M' + (X - q).toFixed(1) + ' ' + Y.toFixed(1) + 'a' + q + ' ' + q + ' 0 1 0 ' + 2 * q + ' 0a' + q + ' ' + q + ' 0 1 0 ' + -2 * q + ' 0Z'; }).join('');
+  /* id: name, the shape in a circle of about 28, and a line or dot cut into it. The first four are the colours' own. */
+  const MARBLES = {
+    flame: ['Flame', 'M3-32C7-17 22-9 22 9A22 22 0 0 1-22 9C-22-3-15-8-12-16C-8-9-6-6-3-5C3-13 1-22 3-32Z', '<path d="M1 6c3 5 7 7 7 13a8 8 0 0 1-16 0c0-6 7-7 9-13z"/>'],
+    leaf: ['Leaf', 'M-22 24C-34-12-6-31 28-29C31 6 12 34-22 24Z', '<path d="M-26 28 14-15" fill="none" class="k"/>'],
+    star: ['Star', MB_RAY(5, 31, 14), ''],
+    swirl: ['Swirl', 'M0-30A15 15 0 0 1 0 0A15 15 0 0 0 0 30A30 30 0 0 1 0-30Z', '<circle cy="-15" r="5"/>'],
+    heart: ['Heart', 'M0 28C-36 4-33-25-14-25C-5-25 0-18 0-12C0-18 5-25 14-25C33-25 36 4 0 28Z', ''],
+    moon: ['Moon', 'M10-28A29 29 0 1 0 10 28A31 31 0 0 1 10-28Z' + MB_DOTS(1, 0, 0.1), '<path/>'],
+    flower: ['Flower', MB_DOTS(5, 17, 12.5), '<circle r="8"/>'],
+    bolt: ['Bolt', 'M9-33-23 6H-3L-10 33 23-7H4Z', '']
+  };
+  MARBLES.moon[1] = MARBLES.moon[1].split('Z')[0] + 'Z'; MARBLES.moon[2] = '';
+  const MB_IDS = Object.keys(MARBLES), mbDone = {};
+  const mbUri = (d, b) => 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100"><defs>' + d + '</defs>' + b + '</svg>') + '")';
+  function mbArt(col, id) {
+    const k = col + id;
+    if (mbDone[k]) return mbDone[k];
+    const [li, mid, deep, dark] = MB_HUE[col], sh = MARBLES[id], st = (o, c, a) => '<stop offset="' + o + '" stop-color="' + c + '"' + (a == null ? '' : ' stop-opacity="' + a + '"') + '/>';
+    return (mbDone[k] = [
+      /* Glass: clear in the middle, deep at the rim, the light gathered low on the far side. */
+      mbUri('<radialGradient id="a" cx=".5" cy=".52" r=".5">' + st(0, mid, 0.62) + st(0.55, mid, 0.86) + st(0.82, deep, 0.96) + st(1, dark) + '</radialGradient><radialGradient id="c" cx=".68" cy=".76" r=".42">' + st(0, li, 0.95) + st(0.45, li, 0.35) + st(1, li, 0) + '</radialGradient>',
+        '<circle r="49" fill="url(#a)"/><circle r="47" fill="url(#c)"/>'),
+      mbUri('<linearGradient id="p" x1="0" y1="0" x2="1" y2="1">' + st(0, '#fff') + st(0.34, '#fffdf4') + st(0.56, '#ffdff2') + st(0.76, '#d3f4ff') + st(1, '#fff') + '</linearGradient>',
+        '<g stroke-linejoin="round" stroke-linecap="round"><path d="' + sh[1] + '" fill="' + dark + '" stroke="' + dark + '" stroke-width="11" opacity=".42"/><path d="' + sh[1] + '" fill="url(#p)" stroke="#fff" stroke-width="2"/><g fill="' + deep + '" stroke="' + deep + '" stroke-width="0">' + sh[2].replace('class="k"', 'stroke-width="4.5"') + '</g></g>'),
+      /* Pearl round the rim, a window's light at the top left, a glint low right. */
+      mbUri('<linearGradient id="r" x1="0" y1="0" x2="1" y2="1">' + st(0, '#fff', 0.9) + st(0.3, '#9ff5ff', 0.55) + st(0.52, '#ffb3ea', 0.5) + st(0.74, '#ffe9a3', 0.55) + st(1, '#fff', 0.8) + '</linearGradient><linearGradient id="h" x1="0" y1="0" x2="0" y2="1">' + st(0, '#fff', 0.95) + st(1, '#fff', 0.05) + '</linearGradient>',
+        '<circle r="45.5" fill="none" stroke="url(#r)" stroke-width="4"/><ellipse cx="-15" cy="-26" rx="20" ry="11.5" transform="rotate(-32 -15 -26)" fill="url(#h)"/><circle cx="-33" cy="-7" r="3.4" fill="#fff" opacity=".75"/><path d="M18 36A40 40 0 0 0 37 15" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".6"/>')
+    ]);
+  }
+  /* The layers of one marble, put into `n`. */
+  function mbMake(n, col, id) {
+    const a = mbArt(col, id), g = document.createElement('u'), b = document.createElement('b'), l = document.createElement('u');
+    g.className = 'tg-gm'; b.className = 'tg-gi'; l.className = 'tg-gl';
+    g.style.backgroundImage = a[0]; l.style.backgroundImage = a[2];
+    for (let i = 0; i < 2; i++) { const e = document.createElement('em'); e.style.backgroundImage = a[1]; b.append(e); }
+    n.append(g, b, l);
+    return n;
+  }
   function deckDress(n, id) {
     const l = D_LOOK[id] || D_LOOK.classic;
     n.dataset.deck = D_LOOK[id] ? id : 'classic';
@@ -472,35 +517,43 @@
 .tg-jk { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 6px; }
 .tg-jk.wide { flex-direction: row; justify-content: center; gap: 12px; }
 .tg-js { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; gap: 6px; }
-.tg-jb { position: relative; flex: none; width: var(--bs); height: var(--bs); border-radius: calc(var(--bs) * .07); background: radial-gradient(circle at 50% 42%, #7d4f2e, #56331d 62%, #3c2212); box-shadow: inset 0 0 0 2px #c08a5a55, inset 0 0 calc(var(--bs) * .06) #0008; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.tg-jb { position: relative; isolation: isolate; flex: none; margin: 5px; width: var(--bs); height: var(--bs); border-radius: calc(var(--bs) * .06); background: radial-gradient(circle at 34% 22%, #8d5a35, #683e23 48%, #43260f); touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.tg-jb::before { content: ""; position: absolute; z-index: -1; inset: -5px; border-radius: calc(var(--bs) * .06 + 5px); background: linear-gradient(145deg, #d79d68, #8e5730 22%, #5d3319 55%, #3a1d0c 82%, #6e4122); box-shadow: 0 1px 0 #ffd9a466 inset, 0 -1px 0 #0009 inset, 0 8px 20px #000a, 0 2px 4px #0009; }
+.tg-gm, .tg-gl, .tg-gi, .tg-gi em { position: absolute; inset: 0; display: block; background: center / 100% 100% no-repeat; } .tg-gi { transform-style: preserve-3d; -webkit-transform-style: preserve-3d; } .tg-gi em + em { transform: rotateY(90deg); }
+.tg-mbs { display: grid; grid-template-columns: repeat(4, auto); gap: 12px; justify-content: center; } .tg-mbs button { --m: clamp(40px, min(15cqw, 15cqh), 104px); padding: 12px 8px 9px; min-width: calc(var(--m) + 18px); border: 0; border-radius: 18px; background: var(--panel-2); color: var(--fg); display: grid; justify-items: center; gap: 9px; font: 700 var(--fs-13)/1.1 var(--sans); cursor: pointer; touch-action: manipulation; } .tg-mbs button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--mint); }
+.tg-mbs i, .tg-mk { position: relative; flex: none; width: var(--m); height: var(--m); border-radius: 50%; box-shadow: calc(var(--m) * .07) calc(var(--m) * .12) calc(var(--m) * .16) #000b; } .tg-mk { --m: 25px; }
+@container games (max-width: 340px) { .tg-row:has(> .tg-db + .tg-db) .tg-db > span:last-child { display: none; } .tg-mbs { gap: 7px; } .tg-mbs button { padding: 9px 4px 7px; font-size: var(--fs-12); } } @container games (max-height: 340px) and (min-width: 400px) { .tg-mbs { grid-template-columns: repeat(8, auto); gap: 6px; } .tg-mbs button { --m: clamp(30px, 7.4cqw, 60px); min-width: 0; padding: 10px 5px 7px; font-size: var(--fs-11); } }
 .tg-jz { position: absolute; inset: 0; transition: transform .16s cubic-bezier(.2, .8, .3, 1); } .tg-jb.zoom { clip-path: inset(var(--clip, 0px) round 26px); z-index: 20; } .tg-jb.zoom .tg-jz { background: inherit; border-radius: inherit; }
 .tg-jb .tg-jt { z-index: 3; pointer-events: none; fill: none; stroke: #fff; stroke-width: .3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: .02 .72; opacity: .6; } .tg-jb .tg-jt.on { stroke: var(--mint); stroke-width: .5; opacity: 1; }
 .tg-jb.pick .tg-jms i:not(.lit) { opacity: .35; } .tg-jb.pick .tg-jm.can:not(.lit) i { animation: none; box-shadow: none; } .tg-jb.pick .lit > i { animation: none; transform: scale(1.22); } .tg-jb.pick .tg-jm.lit > i { box-shadow: 0 0 0 calc(var(--u) * .26) var(--mint), 0 3px 8px #000a; } .tg-jb.pick .tg-jms .lit { border-color: var(--mint); animation: none; transform: scale(1.22); } .tg-jb.pick .tg-jf.lit .tg-face { animation: none; box-shadow: 0 0 0 4px var(--mint), 0 0 14px 6px #ff7a1a; }
 .tg-jb svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.tg-jm { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transition: transform .085s linear; z-index: 3; }
-.tg-jm.fly { transition: transform .5s cubic-bezier(.3, 0, .2, 1); z-index: 7; }
-.tg-jm i { position: absolute; width: calc(var(--u) * 1.34); height: calc(var(--u) * 1.34); left: calc(var(--u) * -.67); top: calc(var(--u) * -.67); border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff 0 9%, #fff0 30%), radial-gradient(circle at 65% 74%, #fff7, #fff0 42%), radial-gradient(circle at 50% 50%, var(--pc) 52%, color-mix(in srgb, var(--pc) 55%, #000)); box-shadow: 0 calc(var(--u) * .1) calc(var(--u) * .22) #000a, inset 0 0 0 1px #fff5; }
-.tg-jm.can { z-index: 5; } .tg-jm.can i { animation: tgCan .6s ease-in-out infinite alternate; box-shadow: 0 0 0 calc(var(--u) * .2) #fff, 0 3px 8px #000a; }
+.tg-jm { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transition: transform var(--hop, .1s) linear; z-index: 3; }
+.tg-jm i, .tg-jm s { position: absolute; width: calc(var(--u) * 1.38); height: calc(var(--u) * 1.38); left: calc(var(--u) * -.69); top: calc(var(--u) * -.69); border-radius: 50%; }
+.tg-jm s { translate: calc(var(--u) * .14) calc(var(--u) * .2); background: radial-gradient(closest-side, #000c 55%, #0000); }
+.tg-jm.can { z-index: 5; } .tg-jm.can i { animation: tgCan .6s ease-in-out infinite alternate; box-shadow: 0 0 0 calc(var(--u) * .17) #fff, 0 0 calc(var(--u) * .9) calc(var(--u) * .3) var(--pc); }
 .tg-jm.sel i { box-shadow: 0 0 0 calc(var(--u) * .24) var(--mint), 0 3px 8px #000a; }
-.tg-jms i { position: absolute; z-index: 4; width: calc(var(--u) * 1.5); height: calc(var(--u) * 1.5); margin: calc(var(--u) * -.75) 0 0 calc(var(--u) * -.75); border-radius: 50%; box-sizing: border-box; border: calc(var(--u) * .18) solid #fff; background: var(--pc); color: #10131a; animation: tgCan .6s ease-in-out infinite alternate; font: 800 calc(var(--u) * .92)/calc(var(--u) * 1.12) var(--sans); text-align: center; pointer-events: none; }
-.tg-jp { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 4.6); height: calc(var(--u) * 6.16); margin: calc(var(--u) * -3.08) 0 0 calc(var(--u) * -2.3); display: grid; perspective: 600px; pointer-events: none; z-index: 2; }
+.tg-jms i { position: absolute; z-index: 4; width: calc(var(--u) * 1.5); height: calc(var(--u) * 1.5); margin: calc(var(--u) * -.75) 0 0 calc(var(--u) * -.75); border-radius: 50%; box-sizing: border-box; border: calc(var(--u) * .17) solid #fff; background: var(--pc); color: #10131a; animation: tgCan .6s ease-in-out infinite alternate; font: 800 calc(var(--u) * .92)/calc(var(--u) * 1.12) var(--sans); text-align: center; pointer-events: none; }
+.tg-jms i:empty { background: color-mix(in srgb, var(--pc) 38%, #0000); box-shadow: inset 0 0 calc(var(--u) * .4) var(--pc), 0 0 calc(var(--u) * .7) var(--pc); }
+.tg-jp { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 4.6); height: calc(var(--u) * 6.16); margin: calc(var(--u) * -3.08) 0 0 calc(var(--u) * -2.3); display: grid; perspective: 700px; pointer-events: none; z-index: 2; } .tg-jp.up { z-index: 12; }
 .tg-jp::before { content: ""; position: absolute; inset: calc(var(--u) * -1.1); border-radius: 50%; background: radial-gradient(closest-side, #ffb35a44, #ffb35a00); }
-.tg-jp .tg-c { --cw: calc(var(--u) * 4.6); grid-area: 1 / 1; transform: rotate(var(--rot, 0deg)); } .tg-jp .tg-c.none { background: none; box-shadow: inset 0 0 0 2px #fff3; }
+.tg-j3 { grid-area: 1 / 1; position: relative; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--rot, 0deg)); } .tg-jp .tg-c { --cw: calc(var(--u) * 4.6); box-shadow: 0 0 0 .5px #0005, .5px 1px 0 var(--d-side, #d9d3c2), 1px 2.5px 4px #0008; } .tg-j3.air .tg-c { backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 0 0 .5px #0005; } .tg-j3 > .back { position: absolute; inset: 0; transform: rotateY(180deg); }
+.tg-js3 { grid-area: 1 / 1; border-radius: calc(var(--u) * .8); background: #000; filter: blur(6px); opacity: 0; } .tg-jp .tg-c.none { background: none; box-shadow: inset 0 0 0 2px #fff3; }
 .tg-jf { position: absolute; width: 0; height: 0; display: grid; place-items: center; place-content: center; z-index: 2; pointer-events: none; }
 .tg-jf.up .tg-opp { flex-direction: column; } .tg-jf.up .tg-fan { margin: -6px 0 0; min-height: 0; }
-.tg-jf .tg-opp { transform: scale(var(--fs, .9)); }
+.tg-jf .tg-opp { transform: scale(var(--fs, .9)); } .tg-jf:not(.up) .tg-fan.tg-fan.tg-fan { margin-left: -5px; }
 .tg-jf .tg-face { font-size: var(--fs-13); } .tg-jf .tg-face > i { right: -7px; bottom: -6px; padding: 0 2px; }
 .tg-jf.burn { z-index: 6; } .tg-jf.burn .tg-face { box-shadow: 0 0 0 3px #fff, 0 0 14px 6px #ff7a1a; animation: tgCan .6s ease-in-out infinite alternate; }
 .tg-jburn { position: absolute; z-index: 9; animation: tgBurn 1s ease-in both; } .tg-jburn .tg-c { --cw: 34px; display: block; } .tg-jburn i { position: absolute; left: 50%; top: 40%; translate: -50% -50%; font: 34px/1 var(--sans); animation: tgCan .16s linear infinite alternate; }
 @keyframes tgBurn { 0% { transform: scale(.4); opacity: 0; } 18% { transform: scale(1.25); opacity: 1; } 70% { transform: scale(1.1) rotate(-6deg); opacity: 1; } 100% { transform: translateY(-26px) scale(.5) rotate(12deg); opacity: 0; } }
-.tg-jx { position: absolute; z-index: 9; width: calc(var(--u) * 5); height: calc(var(--u) * 5); margin: calc(var(--u) * -2.5) 0 0 calc(var(--u) * -2.5); border-radius: 50%; background: radial-gradient(closest-side, #fff, #ffd25a 35%, #ff7a1a88 60%, #ff7a1a00); pointer-events: none; animation: tgBoom .44s ease-out both; }
+.tg-jx { position: absolute; z-index: 9; width: calc(var(--u) * 4); height: calc(var(--u) * 4); margin: calc(var(--u) * -2) 0 0 calc(var(--u) * -2); border-radius: 50%; background: radial-gradient(closest-side, #fff 10%, #fff0 42%), radial-gradient(closest-side, #fff0 68%, #fffc 82%, #fff0); pointer-events: none; animation: tgBoom .36s ease-out both; }
+.tg-jq { position: absolute; z-index: 9; width: calc(var(--u) * .3); height: calc(var(--u) * .3); margin: calc(var(--u) * -.15); background: linear-gradient(135deg, #fff, var(--pc)); border-radius: 30% 60% 20% 50%; pointer-events: none; }
 @keyframes tgBoom { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.15); opacity: 0; } }
 .tg-jsay { flex: none; min-height: 38px; display: flex; align-items: center; justify-content: center; text-align: center; font: 700 var(--fs-15)/1.2 var(--sans); padding: 0 4px; } .tg-jk.wide .tg-jsay { flex: 1 1 0; min-height: 30px; }
 .tg-jsay .tg-b { min-height: 38px; }
-.tg-jh { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-end; gap: 5px; min-height: calc(var(--cw) * 1.4); padding-top: 6px; } .tg-jk:not(.wide) .tg-jh { flex-wrap: nowrap; } .tg-jk.wide .tg-jh { min-height: calc(var(--cw) * 2.8 + 5px); }
+.tg-jh { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-end; gap: 5px; min-height: calc(var(--cw) * 1.4); padding: 6px 0 5px; } .tg-jk:not(.wide) .tg-jh { flex-wrap: nowrap; } .tg-jk.wide .tg-jh { min-height: calc(var(--cw) * 2.8 + 5px); }
 .tg-jc { --k: var(--cw); height: calc(var(--cw) * 1.34); } .tg-jc > b { position: absolute; left: 9%; top: 6%; display: flex; align-items: center; gap: calc(var(--cw) * .03); font: 800 calc(var(--cw) * .27)/1 var(--sans); } .tg-jc > b small { font-size: calc(var(--cw) * .24); }
 .tg-jc > i { width: 100%; margin-top: 24%; font: 400 calc(var(--cw) * .56)/1 var(--sans); text-align: center; } .tg-jc svg { position: static; display: block; width: 84%; height: auto; margin: 0 auto; fill: currentColor; font: 800 20px/1 var(--sans); } .tg-jc svg .l { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .tg-jc svg [stroke] { stroke: var(--d-red, #d0182b); }
-.tg-jh .tg-c { --cw: inherit; cursor: pointer; touch-action: manipulation; transition: transform .14s, opacity .2s; } .tg-jh .tg-c.dim { opacity: .42; } .tg-jh .tg-c.wait { cursor: default; } .tg-jh .tg-c.sel { transform: translateY(-7px); box-shadow: 0 0 0 3px var(--mint), 0 6px 12px #000a; }
+.tg-jh { perspective: 520px; } .tg-jh .tg-c { --cw: inherit; cursor: pointer; touch-action: manipulation; transform: translateY(var(--dip, 0px)) rotate(var(--fan, 0deg)); box-shadow: 0 0 0 .5px #0005, 0 1.5px 0 var(--d-side, #d9d3c2), 0 4px 7px #0007; transition: transform .14s, opacity .2s; } .tg-jh .tg-c:not(.wait):active { transform: translateY(1px) rotateX(9deg) scale(.96); } .tg-jh .tg-c.dim { opacity: .42; } .tg-jh .tg-c.wait { cursor: default; } .tg-jh .tg-c.sel { transform: translateY(-9px) rotateX(7deg) scale(1.05); box-shadow: 0 0 0 3px var(--mint), 0 4px 0 1px var(--d-side, #d9d3c2), 0 14px 16px #000b; }
 .tg-q { font-weight: 800; }
 /* ---- deck skins ---- */
 .tg-db { display: flex; align-items: center; justify-content: center; gap: 10px; } .tg-dk2 { display: flex; flex: none; } .tg-dk2 .tg-c { --cw: 22px; } .tg-dk2 .tg-c + .tg-c { margin-left: -9px; transform: rotate(9deg); } .tg-dk2 .tg-c:first-child { transform: rotate(-7deg); } .tg-dk2 .tg-c small { display: none; }
@@ -510,7 +563,7 @@
 .tg-decks span { display: flex; } .tg-decks .tg-c { --cw: inherit; } .tg-decks .tg-c + .tg-c { margin-left: calc(var(--cw) * -.34); transform: rotate(8deg) translateY(4%); } .tg-decks .tg-c:first-child { transform: rotate(-6deg); }
 @container games (max-width: 340px) { .tg-decks { gap: 8px; } .tg-decks button { padding: 8px 8px 7px; font-size: var(--fs-12); gap: 7px; } }
 @container games (max-height: 340px) and (min-width: 400px) { .tg-decks { grid-template-columns: repeat(6, auto); gap: 7px; } .tg-decks button { --cw: clamp(28px, 6.8cqw, 60px); padding: 10px 5px 7px; font-size: var(--fs-11); } }
-@container games (max-width: 340px) { .tg-pick.tg-pick { gap: 4px; } .tg-pick.tg-pick button { padding: 4px 0; min-height: 48px; font-size: var(--fs-11); letter-spacing: 0; } .tg-jo .tg-b:not(.go) { min-height: 38px; padding: 0 10px; font-size: var(--fs-12); } .tg-jgrid.tg-jgrid { grid-template-columns: repeat(8, auto); gap: 4px; } .tg-jgrid.tg-jgrid .tg-c { --cw: 31px; } }
+@container games (max-width: 340px) { .tg-pick.tg-pick { gap: 4px; } .tg-pick.tg-pick button { padding: 4px 0; min-height: 48px; font-size: var(--fs-11); letter-spacing: 0; } .tg-jo .tg-b:not(.go) { min-height: 38px; padding: 0 10px; font-size: var(--fs-12); } .tg-jgrid.tg-jgrid { grid-template-columns: repeat(8, auto); gap: 4px; } .tg-jgrid.tg-jgrid .tg-c { --cw: 27px; } }
 .tg-sides { display: grid; grid-template-columns: minmax(0, 200px) auto minmax(0, 200px); justify-content: center; align-items: center; gap: 6px; width: 100%; padding-top: 6px; } .tg-sides > i { font: 800 var(--fs-13)/1 var(--sans); color: var(--muted); }
 .tg-sd { min-width: 0; padding: 8px 6px 6px; border-radius: 20px; box-shadow: inset 0 0 0 2px var(--line); } .tg-sd > span { display: block; margin-bottom: 7px; font: 700 var(--fs-12)/1.1 var(--sans); color: var(--muted); } .tg-sd > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
 .tg-sd .tg-seat { padding: 0; border-radius: max(calc(20px - 6px), 6px); } .tg-sd .tg-face { width: 42px; height: 42px; }
@@ -519,7 +572,7 @@
 .tg-pen { position: absolute; right: 0; top: 0; width: 32px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; } .tg-pen em { right: 3px; top: 3px; }
 .tg-sd .tg-seat.on { box-shadow: 0 0 0 3px var(--mint); transform: translateY(-4px); } .tg-sd .tg-seat.can { box-shadow: 0 0 0 3px var(--sun); animation: tgFit .7s ease-in-out infinite alternate; } @media (prefers-reduced-motion: reduce) { .tg-sd .tg-seat.can { animation: none; } }
 @media (max-height: 640px) { .tg-pl2 { padding: 9px 3px 7px; gap: 5px; } .tg-sd .tg-face { width: 36px; height: 36px; } .tg-sd > span { margin-bottom: 5px; } }
-.tg-jg { display: grid; gap: 10px; justify-items: center; width: 100%; } .tg-jgrid { display: grid; grid-template-columns: repeat(5, auto); gap: 8px; justify-content: center; } .tg-jgrid .tg-c { --cw: clamp(38px, min(14.5cqw, 10.6cqh), 96px); cursor: pointer; touch-action: manipulation; } .tg-jgrid [aria-pressed="true"] { box-shadow: 0 0 0 3px var(--mint); }
+.tg-jg { display: grid; gap: 10px; justify-items: center; width: 100%; } .tg-jgrid { display: grid; grid-template-columns: repeat(5, auto); gap: 8px; justify-content: center; } .tg-jgrid .tg-c { --cw: clamp(38px, min(14.5cqw, 9.4cqh), 96px); cursor: pointer; touch-action: manipulation; } .tg-jgrid [aria-pressed="true"] { box-shadow: 0 0 0 3px var(--mint); }
 .tg-jline { margin: 0; min-height: 2.5em; max-width: 380px; display: grid; place-items: center; text-align: center; font: 700 var(--fs-15)/1.25 var(--sans); }
 @container games (max-height: 340px) and (min-width: 400px) { .tg-jg { grid-template-columns: auto minmax(0, 1fr); align-items: center; } .tg-jgrid { grid-template-columns: repeat(8, auto); gap: 6px; } .tg-jgrid .tg-c { --cw: clamp(30px, min(7.4cqw, 13cqh), 60px); } }
 @media (prefers-reduced-motion: reduce) { .tg-jz { transition: none; } .tg-jm.can i, .tg-jms i, .tg-jf.burn .tg-face, .tg-jburn, .tg-jburn i, .tg-jx, .tg-c.back { animation: none !important; } }
@@ -972,7 +1025,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       const o = nearBy(g);
       if (o) return sit(o.s.id);
       stop();
-      S = { g, id: Math.random().toString(36).slice(2, 10), by: ctx.id, ph: 'lobby', v: 0, seats: [{ id: ctx.id, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine() }], opt: opts(g) };
+      S = { g, id: Math.random().toString(36).slice(2, 10), by: ctx.id, ph: 'lobby', v: 0, seats: [{ id: ctx.id, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine(), mb: mbMine() }], opt: opts(g) };
       /* Nobody here to ask: the computers sit down by themselves. Jakaroo opens full,
          two against two (owner, 29 December); whoever joins takes a computer's seat. */
       if (G().bots && (g === 'jak' || !ctx.linked())) for (let i = 0; i < G().bots; i++) addBot();
@@ -1047,7 +1100,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     /* ---- Jakaroo, the host's side ---- */
     const jT = () => ({ tk: S.tk, col: S.col, team: S.team, cnt: S.cnt });
     /* How long a move is seen, on every phone (`jShow`). */
-    const J_HOP = 90, J_FLY = 380;
+    const J_HOP = 105, J_FLY = 480;
     const jMs = m => J_FLY + (m.parts || []).reduce((a, x) => a + x.way.length * J_HOP + (x.hit.length ? 520 : 160), 0) + (m.sw ? 760 : 0) + (m.a === 'burn' ? 1150 : 0) + 150;
     function jCount() { S.cnt = secret.hands.map(h => h.length); }
     function jDeal() {
@@ -1268,7 +1321,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       if (S) { stop(true); ctx.state(null); }
       no = ''; want = id; clearTimeout(wantT); wantT = setTimeout(() => { want = ''; if (!S) ctx.redraw(); }, 6000);
       if (o.s.ph === 'lobby') adopt(o.s);
-      ctx.send({ t: 'tg', k: 'join', id, p: ctx.id, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine() });
+      ctx.send({ t: 'tg', k: 'join', id, p: ctx.id, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine(), mb: mbMine() });
       if (!S) ctx.redraw();
     }
     function adopt(s) {
@@ -1292,7 +1345,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         if (!s || !GAMES[s.g] || !Array.isArray(s.seats) || !s.seats.length || s.seats.length > 8) return;
         if (here && s.v < S.v) return;
         s.id = id;
-        s.seats = s.seats.map(x => ({ id: String(x.id || '').slice(0, 12), n: ctx.clean(String(x.n || '')).slice(0, 24) || 'Someone', p: Number(x.p) | 0, bot: !!x.bot, away: !!x.away, av: x.av ? ctx.avClean(x.av) : null, it: ctx.thing.ok(x.it) }));
+        s.seats = s.seats.map(x => ({ id: String(x.id || '').slice(0, 12), n: ctx.clean(String(x.n || '')).slice(0, 24) || 'Someone', p: Number(x.p) | 0, bot: !!x.bot, away: !!x.away, av: x.av ? ctx.avClean(x.av) : null, it: ctx.thing.ok(x.it), mb: mbOk(x.mb) }));
         if (!here) {
           noted(id, s);
           const inn = s.seats.some(x => x.id === ctx.id);
@@ -1324,12 +1377,13 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
           const full = S.ph !== 'lobby' || S.seats.length >= G().max, h = seatOf(S.by), free = S.seats.map((x, k) => k).filter(k => S.seats[k].bot);
           /* A full table: a computer gives up its seat, one against the host first. */
           const b = !full ? S.seats.length : free.length ? (free.find(k => (k + h) % 2) ?? free[0]) : -1;
-          if (b >= 0 && p) { S.seats[b] = { id: p, n: ctx.clean(String(m.n || '')).slice(0, 24) || 'Someone', av: m.av ? ctx.avClean(m.av) : null, it: ctx.thing.ok(m.it) }; if (S.ph === 'lobby') push({ e: 'join' }); else { push(null); ctx.sound('join', b); ctx.toast(S.seats[b].n + ' joined'); if (S.turn === b) nudge(); } }
+          if (b >= 0 && p) { S.seats[b] = { id: p, n: ctx.clean(String(m.n || '')).slice(0, 24) || 'Someone', av: m.av ? ctx.avClean(m.av) : null, it: ctx.thing.ok(m.it), mb: mbOk(m.mb) }; if (S.ph === 'lobby') push({ e: 'join' }); else { push(null); ctx.sound('join', b); ctx.toast(S.seats[b].n + ' joined'); if (S.turn === b) nudge(); } }
         } else if (m.k === 'bye' && i >= 0) {
           if (S.ph === 'lobby') { if (S.g === 'jak' && S.seats.length === 4) addBot(i); else S.seats.splice(i, 1); push(null); }
           else { S.seats[i].away = true; seen.set(p, -1e12); push(null); if (S.ph === 'play' && S.turn === i) nudge(); }
         } else if (i >= 0 && S.seats[i].away) { S.seats[i].away = false; push(null); }
         if (m.k === 'it' && i >= 0 && !S.seats[i].bot && (S.seats[i].it || '') !== ctx.thing.ok(m.it)) { S.seats[i].it = ctx.thing.ok(m.it); push(null); }
+        if (m.k === 'mb' && i >= 0 && !S.seats[i].bot && mbOk(m.mb) && S.seats[i].mb !== m.mb) { S.seats[i].mb = m.mb; push(null); }
         if (m.k === 'act') take(p, m.a);
       }
     }
@@ -1341,7 +1395,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     function stop(quiet) {
       clearTimeout(T); clearInterval(beat); clearInterval(tickT); beat = 0;
       clearTimeout(slowT); rxAt = 0; dropBy = -1; edit = ''; side = ''; if (layer) layer.remove(); layer = null;
-      S = null; host = false; secret = null; endAt = 0; lost = false; sel = -1; bag = []; pre = []; order = []; fresh = -1; own = false; seenEv = -1; jShown = -1; jFrom = null; jHelp = false; deckOpen = false; seen.clear();
+      S = null; host = false; secret = null; endAt = 0; lost = false; sel = -1; bag = []; pre = []; order = []; fresh = -1; own = false; seenEv = -1; jShown = -1; jFrom = null; jHelp = false; deckOpen = mbOpen = false; seen.clear();
       if (drag) drag.off();
       flush(); late = false; moved = ''; landed = null; dropAt = null; turnEnd = 0; dueAt = 0; lateWho = -1; clearInterval(clockT);
       arr = false; putAt = -1; gone = null; joke = null;
@@ -1462,7 +1516,33 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     }
 
     /* Which deck: a small one on a key opens them all. Mine only, kept on this phone. */
-    let deckOpen = false;
+    let deckOpen = false, mbOpen = false;
+    /* Which marble: mine is kept on this phone and goes with my seat (`mb`). Who chose none
+       has their colour's own, or the next free one if someone took that. */
+    const mbOk = v => (MARBLES[v] ? v : ''), mbMine = () => mbOk(ctx.pref('girgir-marble', ''));
+    function mbOf() {
+      const used = S.seats.map(s => mbOk(s.mb)), out = used.slice();
+      out.forEach((v, i) => { if (v) return; const own = MB_IDS[S.col[i]]; const f = used.includes(own) ? MB_IDS.slice(4).concat(MB_IDS).find(x => !used.includes(x)) || own : own; out[i] = f; used.push(f); });
+      return out;
+    }
+    const mbCol = () => { const i = S && S.g === 'jak' ? mine() : -1; return i < 0 ? 0 : (S.col || lSeats(S.seats.length))[i] || 0; };
+    const mbNow = () => mbMine() || MB_IDS[mbCol()];
+    function mbKey(go) { const b = el('button', 'tg-b tg-db', null, () => { ctx.feel(8); mbOpen = true; go(); }); b.append(mbMake(el('i', 'tg-mk'), mbCol(), mbNow()), el('span', '', 'Marble')); b.setAttribute('aria-label', 'Choose your marble, now ' + MARBLES[mbNow()][0]); return b; }
+    function mbPage(w, go) {
+      const m = el('div', 'tg-mid'), g = el('div', 'tg-mbs'), row = el('div', 'tg-row'), now = mbNow();
+      MB_IDS.forEach(id => {
+        const v = mbMake(el('i'), mbCol(), id), b = el('button', '', null, () => {
+          ctx.set('girgir-marble', id); ctx.feel(10); ctx.sound('set');
+          [...g.children].forEach(n => n.setAttribute('aria-pressed', String(n === b)));
+          /* It rolls once round. */
+          if (!still()) { v.querySelector('.tg-gi').animate([{ transform: 'rotate3d(-.35,1,0,0deg)' }, { transform: 'rotate3d(-.35,1,0,360deg)' }], { duration: 760, easing: 'cubic-bezier(.3,.1,.3,1)' }); v.animate([{ translate: '0 0' }, { translate: '0 -9px', offset: 0.35 }, { translate: '0 0', offset: 0.7 }, { translate: '0 -2px', offset: 0.83 }, { translate: '0 0' }], { duration: 520 }); }
+          const k = S ? mine() : -1;
+          if (k >= 0 && S.seats[k].mb !== id) { if (host) { S.seats[k].mb = id; setTimeout(() => { if (S && host) push(null); }, still() ? 0 : 780); } else ctx.send({ t: 'tg', k: 'mb', id: S.id, p: ctx.id, mb: id }); }
+        });
+        b.append(v, el('b', '', MARBLES[id][0])); b.setAttribute('aria-pressed', String(id === now)); g.append(b);
+      });
+      m.append(g); row.append(el('button', 'tg-b go wide', 'Done', () => { mbOpen = false; ctx.feel(10); go(); })); w.append(m, row);
+    }
     const G_CARDS = g => g === 'jak' || g === 'carioca';
     const deckId = () => { const d = ctx.pref('girgir-deck', ''); return D_LOOK[d] ? d : 'classic'; };
     const twoCards = big => { const p = el('span', big ? '' : 'tg-dk2'); p.append(el('span', 'tg-c back'), card(13)); return p; };
@@ -1481,7 +1561,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     const G_BOTS = g => GAMES[g].bots;
     function setup(box, g) {
       const o = GAMES[g], w = el('div', 'tg'), m = el('div', 'tg-mid');
-      if (G_CARDS(g)) { deckDress(ctx.box(), deckId()); if (deckOpen) { box.append(w); return deckPage(w, ctx.redraw); } }
+      if (G_CARDS(g)) { deckDress(ctx.box(), deckId()); if (deckOpen) { box.append(w); return deckPage(w, ctx.redraw); } if (mbOpen && g === 'jak') { box.append(w); return mbPage(w, ctx.redraw); } }
       m.append(g === 'carioca' ? demo() : g === 'jak' ? jGuide() : how(g));
       w.append(m);
       const row = el('div', 'tg-row' + (g === 'jak' ? ' tg-jo' : g === 'carioca' ? ' tg-ca' : '')), p = ctx.pref('girgir-tables', {}) || {};
@@ -1492,7 +1572,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       if (g === 'carioca') opt(p.cr === 7 ? '7 rounds \u00b7 long' : '3 rounds \u00b7 quick', { cr: p.cr === 7 ? 3 : 7 });
       if (g === 'carioca') { sw('Extra groups', 'New trios and runs after laying down', p.cx === 1, { cx: p.cx === 1 ? 0 : 1 }); sw('Swap jokers', 'A real card takes a joker\u2019s place in a run', p.cj !== 0, { cj: p.cj === 0 ? 1 : 0 }); }
       if (g === 'carioca') row.firstChild.after(timerKey(g, ctx.redraw), deckKey(ctx.redraw));
-      else { if (T_SECS[g]) row.append(timerKey(g, ctx.redraw)); if (G_CARDS(g)) row.append(deckKey(ctx.redraw)); }
+      else { if (T_SECS[g]) row.append(timerKey(g, ctx.redraw)); if (G_CARDS(g)) row.append(deckKey(ctx.redraw)); if (g === 'jak') row.append(mbKey(ctx.redraw)); }
       const o1 = nearBy(g), go = o1 ? joinKey(o1) : el('button', 'tg-b go wide', G_BOTS(g) && !ctx.linked() ? '\u25B6 Play with computers' : '\u25B6 Open the table', () => { ctx.feel(20); open(g); });
       row.append(go);
       w.append(row);
@@ -1534,7 +1614,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       let r = box.querySelector(':scope > .tg');
       const still = S.g === 'word' && S.ph === 'play' && S.st === 'talk' && mine() >= 0; /* changes in place, so a keyboard stays open */
       const live = (S.g === 'ludo' || S.g === 'jak') && S.ph === 'play'; /* changes in place */
-      const key = S.id + S.ph + (live ? '' : still ? 'talk' + S.n : S.v) + lost;
+      const key = S.id + S.ph + (live ? (S.g === 'jak' ? mbOf().join() : '') : still ? 'talk' + S.n : S.v) + lost;
       if (r && still && box.children.length === 1 && r.dataset.key === key && r._word) return r._word();
       if (r && box.children.length === 1 && r.dataset.key === key && live && !lost && r._ludo) return r._ludo();
       /* Someone is typing their own word: leave the page alone. */
@@ -1552,7 +1632,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         const m = el('div', 'tg-mid'); m.append(el('div', 'tg-ic', '\u{1F4F4}'), el('div', 'tg-big', 'The host\u2019s phone went quiet'), el('p', 'tg-say', 'It goes on by itself if they come back.')); r.append(top(G().full), m); return;
       }
       if (S.ph === 'lobby') return lobby(r);
-      if (S.ph === 'over' || !jHelp) deckOpen = false;
+      if (S.ph === 'over' || !jHelp) deckOpen = mbOpen = false;
       if (S.ph === 'over') return over(r);
       if (mine() < 0) { const m = el('div', 'tg-mid'); m.append(el('div', 'tg-ic', G().icon), el('p', 'tg-say', 'They started without you. You can join the next one.')); r.append(top(G().full), m); return; }
       if (S.g === 'ludo') ludo(r); else if (S.g === 'jak') jak(r); else if (S.g === 'carioca') { carioca(r); moves(was, r); } else word(r);
@@ -1563,8 +1643,10 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       if (host && edit) { const i = S.seats.findIndex(s => s.id === edit); if (i >= 0) return editor(r, i); edit = ''; }
       const again = () => { r.dataset.key = ''; draw(); };
       if (deckOpen && G_CARDS(S.g)) return deckPage(r, again);
+      if (mbOpen && S.g === 'jak') return mbPage(r, again);
       if (host && T_SECS[S.g]) row.append(timerKey(S.g, () => { S.opt.s = secsOf(S.g); push(null); }));
       if (G_CARDS(S.g)) row.append(deckKey(again));
+      if (S.g === 'jak' && mine() >= 0) row.append(mbKey(again));
       /* The seats: people, computers (the host taps one to change it), and room for more. */
       const teams = S.g === 'jak' && S.opt.t && S.seats.length === 4, who = teams ? sides() : el('div', 'tg-seats');
       if (!teams) S.seats.forEach((s, i) => {
@@ -1588,7 +1670,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         const inn = mine() >= 0, full = S.seats.filter(s => !s.bot).length >= max;
         m.append(el('div', 'tg-big', inn ? 'You\u2019re in!' : nm(hostSeat) + ' wants to play'), who, S.g === 'carioca' && !inn && !full ? '' : el('p', 'tg-say', inn ? 'Waiting for ' + nm(hostSeat) + ' to start' + (S.g === 'carioca' ? (extras() ? ' \u00b7 extra groups on' : '') + (S.opt.j === 0 ? ' \u00b7 no joker swaps' : '') : '') : full ? 'The table is full' : G().how[0][1]));
         if (secs()) m.append(el('p', 'tg-say', secsSay(secs())));
-        if (!inn && !full) row.append(el('button', 'tg-b go wide', '\u{1F44B} Join', () => { ctx.feel(20); ctx.send({ t: 'tg', k: 'join', id: S.id, p: ctx.id, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine() }); }));
+        if (!inn && !full) row.append(el('button', 'tg-b go wide', '\u{1F44B} Join', () => { ctx.feel(20); ctx.send({ t: 'tg', k: 'join', id: S.id, p: ctx.id, n: ctx.me(), av: ctx.av(), it: ctx.thing.mine(), mb: mbMine() }); }));
       }
       if (S.g === 'carioca') m.append(demo());
       r.append(m, row);
@@ -1654,7 +1736,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       const w = S.rank && S.rank[0] ? S.rank[0].i : -1;
       m.append(el('div', 'tg-big', won(me) ? 'You win! \u{1F389}' : S.team && S.rank[1] ? nm(w) + ' and ' + nm(S.rank[1].i) + ' win! \u{1F389}' : nm(w) + ' wins! \u{1F389}'), l);
       if (host) row.append(el('button', 'tg-b go wide', '\u21BB Play again', () => {
-        const keep = S.seats.filter(s => !s.away).map(s => ({ id: s.id, n: s.n, bot: s.bot, av: s.av, it: s.it, m: s.m, k: s.k })), g = S.g, id = S.id;
+        const keep = S.seats.filter(s => !s.away).map(s => ({ id: s.id, n: s.n, bot: s.bot, av: s.av, it: s.it, mb: s.mb, m: s.m, k: s.k })), g = S.g, id = S.id;
         S = { g, id, by: ctx.id, ph: 'lobby', v: S.v, seats: keep, opt: opts(g) }; secret = null; endAt = 0; ctx.state({ ph: 'lobby' });
         if (keep.length >= G().min) begin(); else push({ e: 'open' });
       })); else row.append(el('p', 'tg-say', 'Waiting for ' + nm(seatOf(S.by)) + ' to play again'));
@@ -2335,19 +2417,49 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
     const jSide = (col, x, y) => jTurnXY([x, y], col + 3 - jCol0());
     const jYard = (col, k, n) => jSide(col, -10.6 + (n === 2 ? 0 : k < 2 ? -0.85 : 0.85), 2.25 + (k % 2 ? 0.85 : -0.85));
     /* The faces: left and right they stand over their cards, or those would lie on the track. */
-    const jFace = i => ((S.col[i] + 3 - jCol0()) % 2 === 0 ? jSide(S.col[i], -11.3, -1.9) : jSide(S.col[i], -10.7, -2.3));
+    const jFace = i => ((S.col[i] + 3 - jCol0()) % 2 === 0 ? jSide(S.col[i], -11.3, -1.9) : jSide(S.col[i], -10.7, -2.75));
     const jSpot = (s, k, p) => (p < 0 ? jYard(S.col[s], k, S.opt.n) : p > 75 ? jLane(S.col[s], p - 76) : jHole(jSq(S.col[s], p)));
+    /* Walnut with a grain, a track let into it, brass lines, enamel for the colours.
+       The light comes from the top left, as on the marbles. */
     function jBoard() {
-      const q = [], at = p => p[0].toFixed(2) + ' ' + p[1].toFixed(2), dot = (p, r, f, x) => q.push('<circle cx="' + p[0].toFixed(2) + '" cy="' + p[1].toFixed(2) + '" r="' + r + '" fill="' + f + '"' + (x || '') + '/>');
-      const ring = Array.from({ length: 76 }, (x, i) => 'L' + at(jHole(i))).join('').replace('L', 'M') + 'Z';
-      q.push('<path d="' + ring + '" fill="#4b2c1a"/><path d="' + ring + '" fill="none" stroke="#2a170c" stroke-width="1.95" stroke-linejoin="round"/><path d="' + ring + '" fill="none" stroke="#a87246" stroke-width="1.7" stroke-linejoin="round"/>');
+      const q = [], n2 = v => v.toFixed(2), at = p => n2(p[0]) + ' ' + n2(p[1]), use = (id, p, k) => q.push('<use href="#jb-' + id + '" x="' + n2(p[0]) + '" y="' + n2(p[1]) + '"' + (k || '') + '/>');
+      const ring = Array.from({ length: 76 }, (x, i) => 'L' + at(jHole(i))).join('').replace('L', 'M') + 'Z', skin = mbOf();
+      const lg = (id, l) => '<linearGradient id="jb-' + id + '" x1="0" y1="0" x2="1" y2="1">' + l.map(([o, c]) => '<stop offset="' + o + '" stop-color="' + c + '"/>').join('') + '</linearGradient>';
+      const HUE = c => (S.col.includes(c) ? MB_HUE[c] : ['#e2c9a4', '#a98a66', '#6d5236', '#33220f']);
+      q.push('<defs>' + lg('br', [[0, '#fff0c4'], [0.3, '#d9a550'], [0.55, '#8a5a20'], [0.8, '#e8c07a'], [1, '#a8742f']]) + lg('tr', [[0, '#e0ab74'], [0.5, '#c08850'], [1, '#93602f']])
+        + '<radialGradient id="jb-in" cx=".4" cy=".34" r=".75"><stop offset="0" stop-color="#6b3f23"/><stop offset=".6" stop-color="#4a2814"/><stop offset="1" stop-color="#2f170a"/></radialGradient><radialGradient id="jb-ho" cx=".62" cy=".68" r=".7"><stop offset="0" stop-color="#6e4223"/><stop offset=".5" stop-color="#38200f"/><stop offset="1" stop-color="#140902"/></radialGradient>'
+        + [0, 1, 2, 3].map(c => lg('e' + c, [[0, HUE(c)[1]], [0.5, HUE(c)[2]], [1, HUE(c)[2]]])).join('')
+        + '<g id="jb-h"><circle r=".56" fill="#2a1306" fill-opacity=".45"/><circle r=".5" fill="url(#jb-ho)"/><path d="M.5.12A.52.52 0 0 1 .12.5" fill="none" stroke="#ffe3b8" stroke-opacity=".75" stroke-width=".08" stroke-linecap="round"/></g>'
+        + '<g id="jb-ro"><circle r=".8" fill="#2a1206" fill-opacity=".55"/><circle r=".78" fill="none" stroke="url(#jb-br)" stroke-width=".09"/><path d="' + 'M0-.62 .14-.14 .62 0 .14 .14 0 .62-.14 .14-.62 0-.14-.14Z' + '" fill="url(#jb-br)"/><path transform="rotate(45)" d="M0-.42 .1-.1 .42 0 .1 .1 0 .42-.1 .1-.42 0-.1-.1Z" fill="url(#jb-br)"/></g><clipPath id="jb-cl"><rect x="-13.6" y="-13.6" width="27.2" height="27.2" rx="1.45"/></clipPath></defs>');
+      /* The grain: long lines that bend together round a knot. */
+      let g = '';
+      for (let i = 0; i < 26; i++) { const y = -14.5 + i * 1.16, b = 1.3 * Math.exp(-((y - 5) * (y - 5)) / 18) * (y < 5 ? -1 : 1), w = Math.sin(i * 2.7) * 0.35; g += '<path d="M-14 ' + n2(y + w) + 'C-8 ' + n2(y - w) + ' -5 ' + n2(y + b + w) + ' 1 ' + n2(y + b) + 'S9 ' + n2(y - w) + ' 14 ' + n2(y + w * 1.4) + '" stroke-width="' + n2(0.07 + (i * 7 % 5) * 0.05) + '" stroke="' + (i % 3 ? '#1f0d04' : '#ffce96') + '" stroke-opacity="' + (i % 3 ? 0.24 : 0.12) + '"/>'; }
+      q.push('<g clip-path="url(#jb-cl)" fill="none">' + g + '</g><rect x="-13.62" y="-13.62" width="27.24" height="27.24" rx="1.45" fill="none" stroke="#1c0c03" stroke-width=".2" stroke-opacity=".7"/><rect x="-13.6" y="-13.6" width="27.2" height="27.2" rx="1.45" fill="none" stroke="url(#jb-br)" stroke-width=".1"/>');
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(p => use('ro', [p[0] * 12.35, p[1] * 12.35]));
+      /* The middle: sunk a little, a star of brass let into it. */
+      const sq = 'M0-6.1 1.79-4.31 4.31-4.31 4.31-1.79 6.1 0 4.31 1.79 4.31 4.31 1.79 4.31 0 6.1-1.79 4.31-4.31 4.31-4.31 1.79-6.1 0-4.31-1.79-4.31-4.31-1.79-4.31Z';
+      q.push('<path d="' + ring + '" fill="url(#jb-in)"/><g fill="none" stroke-linejoin="round"><path d="' + sq + '" stroke="#1c0c03" stroke-opacity=".6" stroke-width=".3" transform="translate(.05 .08)"/><path d="' + sq + '" stroke="url(#jb-br)" stroke-width=".13"/><path d="' + sq + '" transform="scale(.9)" stroke="url(#jb-br)" stroke-width=".05" stroke-opacity=".8"/></g>');
+      const groove = (d, w, fill, cap) => q.push('<g fill="none" stroke-linejoin="round"' + (cap ? ' stroke-linecap="round"' : '') + '><path d="' + d + '" stroke="#120602" stroke-opacity=".5" stroke-width="' + (w + 0.42) + '" transform="translate(.12 .2)"/><path d="' + d + '" stroke="#241005" stroke-width="' + (w + 0.24) + '"/><path d="' + d + '" stroke="#ffe0b0" stroke-opacity=".75" stroke-width="' + w + '" transform="translate(-.03 -.05)"/><path d="' + d + '" stroke="' + fill + '" stroke-width="' + (w - 0.07) + '" transform="translate(.02 .03)"/></g>');
+      groove(ring, 1.68, 'url(#jb-tr)');
+      const motif = (c, p, k, o, f) => { const i = S.col.indexOf(c); if (i >= 0) q.push('<path d="' + MARBLES[skin[i]][1] + '" transform="translate(' + at(p) + ') scale(' + k + ')" fill="' + HUE(c)[f || 0] + '" fill-opacity="' + o + '"/>'); };
       for (let c = 0; c < 4; c++) {
-        const f = S.col.includes(c) ? L_COLS[c] : '#8a7462';
-        q.push('<path d="M' + at(jLane(c, 0)) + 'L' + at(jLane(c, 3)) + '" stroke="' + f + '" stroke-width="1.55" stroke-linecap="round" stroke-opacity=".92"/>');
-        for (let i = 0; i < 4; i++) dot(jLane(c, i), 0.52, '#0006');
+        const a = jLane(c, 0), b = jLane(c, 3);
+        groove('M' + at(a) + 'L' + at(b), 1.6, HUE(c)[2], 1);
+        q.push('<path d="M' + at(a) + 'L' + at(b) + '" fill="none" stroke="' + HUE(c)[1] + '" stroke-opacity=".55" stroke-width="1.1" stroke-linecap="round" transform="translate(-.12 -.16)"/>');
+        for (let i = 0; i < 4; i++) { use('h', jLane(c, i)); motif(c, jLane(c, i), 0.0112, 0.34); }
       }
-      for (let i = 0; i < 76; i++) { const p = jHole(i); if (i % 19) dot(p, 0.5, '#3a2113', ' stroke="#d9a878" stroke-width=".09"'); else { dot(p, 0.86, S.col.includes(i / 19) ? L_COLS[i / 19] : '#8a7462'); dot(p, 0.5, '#0007'); } }
-      S.col.forEach(c => { const n = S.opt.n, a = jSide(c, n === 2 ? -11.75 : -12.45, 0.4), b = jSide(c, n === 2 ? -9.45 : -8.75, 4.1); q.push('<rect x="' + Math.min(a[0], b[0]).toFixed(2) + '" y="' + Math.min(a[1], b[1]).toFixed(2) + '" width="' + Math.abs(a[0] - b[0]).toFixed(2) + '" height="' + Math.abs(a[1] - b[1]).toFixed(2) + '" rx="1.1" fill="' + L_COLS[c] + '" fill-opacity=".3" stroke="' + L_COLS[c] + '" stroke-width=".14"/>'); for (let k = 0; k < n; k++) dot(jYard(c, k, n), 0.5, '#0006'); });
+      for (let i = 0; i < 76; i++) {
+        const p = jHole(i), c = i / 19;
+        if (i % 19) { use('h', p); continue; }
+        q.push('<g transform="translate(' + at(p) + ')"><circle cx=".08" cy=".14" r="1" fill="#120602" fill-opacity=".5"/><circle r=".95" fill="url(#jb-br)"/><circle r=".83" fill="url(#jb-e' + c + ')"/></g>'); use('h', p); motif(c, p, 0.0112, 0.5);
+      }
+      /* Each player's home: an enamel tray with their own shape in every seat. */
+      S.col.forEach(c => {
+        const n = S.opt.n, a = jSide(c, n === 2 ? -11.75 : -12.45, 0.4), b = jSide(c, n === 2 ? -9.45 : -8.75, 4.1), x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]), w = Math.abs(a[0] - b[0]), h = Math.abs(a[1] - b[1]);
+        const box = (d, f, k) => '<rect x="' + n2(x + d) + '" y="' + n2(y + d) + '" width="' + n2(w - 2 * d) + '" height="' + n2(h - 2 * d) + '" rx="' + n2(1.15 - d) + '" fill="' + f + '"' + (k || '') + '/>';
+        q.push('<g transform="translate(.12 .2)">' + box(-0.08, '#120602', ' fill-opacity=".55"') + '</g>' + box(0, 'url(#jb-br)') + box(0.13, HUE(c)[3]) + box(0.19, 'url(#jb-e' + c + ')') + '<path d="M' + n2(x + 0.42) + ' ' + n2(y + 1.1) + 'Q' + n2(x + 0.42) + ' ' + n2(y + 0.42) + ' ' + n2(x + 1.1) + ' ' + n2(y + 0.42) + 'H' + n2(x + w - 1) + '" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width=".09" stroke-linecap="round"/>');
+        for (let k = 0; k < n; k++) { const p = jYard(c, k, n); q.push('<circle cx="' + n2(p[0]) + '" cy="' + n2(p[1]) + '" r=".7" fill="' + HUE(c)[3] + '" stroke="url(#jb-br)" stroke-width=".08"/>'); motif(c, p, 0.0165, 0.62, 1); }
+      });
       return '<svg viewBox="' + [-J_V, -J_V, 2 * J_V, 2 * J_V].join(' ') + '" aria-hidden="true">' + q.join('') + '</svg>';
     }
     /* The cards say what they do, as a small drawing. */
@@ -2403,26 +2515,42 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       if (jHelp) {
         const m = el('div', 'tg-mid'), row = el('div', 'tg-row');
         const again = () => { r.dataset.key = ''; draw(); };
-        if (deckOpen) { deckPage(r, again); r._ludo = () => {}; return; }
-        m.append(jGuide()); row.append(deckKey(again), el('button', 'tg-b go wide', 'Back to the game', () => { jHelp = false; r.dataset.key = ''; draw(); }));
+        if (deckOpen || mbOpen) { (deckOpen ? deckPage : mbPage)(r, again); r._ludo = () => {}; return; }
+        m.append(jGuide()); row.append(deckKey(again), mbKey(again), el('button', 'tg-b go wide', 'Back to the game', () => { jHelp = false; r.dataset.key = ''; draw(); }));
         r.append(m, row); r._ludo = () => {};
         return;
       }
-      const bs = Math.floor(wide ? Math.min(H, W - 3 * cw - 24) : Math.min(W, H - 36 - 38 - cw * 1.4 - 28)), u = bs / (2 * J_V), z = p => [(p[0] + J_V) * u, (p[1] + J_V) * u];
+      const bs = Math.floor(wide ? Math.min(H - 12, W - 3 * cw - 34) : Math.min(W - 12, H - 36 - 38 - cw * 1.4 - 39)), u = bs / (2 * J_V), z = p => [(p[0] + J_V) * u, (p[1] + J_V) * u];
       jk.style.setProperty('--bs', bs + 'px'); jk.style.setProperty('--u', u + 'px'); jk.style.setProperty('--cw', cw + 'px'); jk.style.setProperty('--fs', Math.max(0.52, Math.min(1.7, u * 0.082)).toFixed(2));
       /* Everything on the board is in `zl`, which grows under a finger that chooses. */
       const zl = el('div', 'tg-jz'); zl.innerHTML = jBoard(); bd.append(zl);
       const trail = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); trail.setAttribute('viewBox', [-J_V, -J_V, 2 * J_V, 2 * J_V].join(' ')); trail.setAttribute('class', 'tg-jt'); trail.setAttribute('aria-hidden', 'true');
       const fire = el('div', 'tg-jp'), seats = S.seats.map((s, i) => { const v = (S.col[i] + 3 - jCol0()) % 2 === 0, n = el('div', 'tg-jf' + (v ? ' up' : '')), [x, y] = z(jFace(i)); n.style.left = x + 'px'; n.style.top = y + 'px'; zl.append(n); return n; });
       const marks = el('div', 'tg-jms'); zl.append(fire, trail, marks);
-      const toks = S.tk.map((tk, s) => tk.map(() => { const t = el('div', 'tg-jm'); t.append(el('i')); t.style.setProperty('--pc', L_COLS[S.col[s]]); zl.append(t); return t; }));
-      const put = (t, p, sc) => { const [x, y] = z(p); t.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + (sc || 1) + ')'; };
+      const skin = mbOf(), toks = S.tk.map((tk, s) => tk.map(() => { const t = el('div', 'tg-jm'); t.append(el('s'), mbMake(el('i'), S.col[s], skin[s])); t.style.setProperty('--pc', L_COLS[S.col[s]]); zl.append(t); return t; }));
+      const put = (t, p) => { const [x, y] = z(p); t._at = [x, y]; t.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)'; };
+      /* One marble goes to a place in `ms`, as a ball of glass: off the wood by `hs` ([when,
+         how high in units]), its shadow leaving it, what is inside turning with the way it rolls. */
+      function roll(t, p, ms, hs, spin) {
+        const a = t._at || z(p), b = z(p), dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy), i = t.querySelector('i'), sh = t.querySelector('s'), gi = t.querySelector('.tg-gi');
+        t.style.setProperty('--hop', ms + 'ms'); put(t, p);
+        if (still()) return;
+        const time = hs[hs.length - 1][0] || ms, k = (f, h) => ({ offset: f, easing: h ? 'cubic-bezier(.5,0,.9,.6)' : 'cubic-bezier(.1,.4,.5,1)' });
+        i.animate(hs.map(([f, h]) => Object.assign(k(f / time, h), { transform: 'translateY(' + (-h * u).toFixed(1) + 'px) scale(' + (1 + h * 0.13).toFixed(3) + ')' })), { duration: time });
+        sh.animate(hs.map(([f, h]) => Object.assign(k(f / time, h), { transform: 'translate(' + (h * u * 0.45).toFixed(1) + 'px,' + (h * u * 0.35).toFixed(1) + 'px) scale(' + (1 + h * 0.2).toFixed(2) + ')', opacity: 1 / (1 + h * 0.6) })), { duration: time });
+        if (d < 1) return;
+        if (spin) { gi.animate([{ transform: 'rotate3d(' + -dy + ',' + dx + ',0,0deg)' }, { transform: 'rotate3d(' + -dy + ',' + dx + ',0,' + spin + 'deg)' }], { duration: time, easing: 'cubic-bezier(.2,.5,.4,1)' }); return; }
+        t._m = new DOMMatrix().rotateAxisAngle(-dy, dx, 0, Math.min(150, d / (0.69 * u) * 57.3)).multiply(t._m || new DOMMatrix());
+        gi.style.transition = 'transform ' + ms + 'ms linear'; gi.style.transform = t._m.toString();
+      }
+      /* It comes to rest: a last small rock, its shape facing us again. */
+      const rest = t => { if (!t._m) return; t._m = null; const gi = t.querySelector('.tg-gi'); gi.style.transition = 'transform .5s cubic-bezier(.3,1.35,.5,1)'; gi.style.transform = 'matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)'; };
       const settle = () => S.tk.forEach((tk, s) => tk.forEach((p, k) => put(toks[s][k], jSpot(s, k, p))));
       if (wide) { side.append(head, say, hand); jk.append(bd, side); } else { r.append(head); jk.append(bd, say, hand); }
       r.append(jk);
 
       /* What a finger can do now: [place, what happens], and what glows. */
-      let step = null, taps = [], sent = -1, busy = 0;
+      let step = null, taps = [], sent = -1, busy = 0, rose = -1;
       const play = m => { sent = S.v; const n = [...hand.children].find(x => x._c === sel); jFrom = n ? { c: sel, p: spot(n) } : null; const c = sel; sel = -1; step = null; ctx.feel(14); act({ a: 'play', c, m: m.id }); if (!host) ui(); };
       const T = () => ({ tk: S.tk, col: S.col, team: S.team, cnt: S.cnt });
       function ui() {
@@ -2470,11 +2598,22 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
           n.textContent = ''; n.append(o); n.classList.toggle('burn', burn.has(i));
         });
         hurry(S.st === 'play' && seats[S.turn] ? seats[S.turn].querySelector('.tg-face') : null, my);
+        const was = new Map([...hand.children].map(n => [n._c, n.offsetLeft]));
         hand.textContent = '';
-        cards.forEach(c => {
+        cards.forEach((c, i) => {
           const ok = !my || none || can.get(c).length, b = jCard(c, 'button', () => { if (!my) return; ctx.feel(8); ctx.sound('tap'); sel = sel === c ? -1 : c; step = null; ui(); });
-          b._c = c; b.classList.toggle('dim', !ok); b.classList.toggle('sel', c === sel); b.classList.toggle('wait', !my); hand.append(b);
+          b._c = c; b.classList.toggle('dim', !ok); b.classList.toggle('sel', c === sel); b.classList.toggle('wait', !my);
+          if (!wide) { const f = i - (cards.length - 1) / 2; b.style.setProperty('--fan', f * 2.2 + 'deg'); b.style.setProperty('--dip', (f * f * 1.1).toFixed(1) + 'px'); }
+          hand.append(b);
         });
+        /* A card rises when chosen; the others close up when one has gone. */
+        if (!still()) [...hand.children].forEach(n => {
+          const x = was.has(n._c) ? was.get(n._c) - n.offsetLeft : 0;
+          if (n._c === sel && rose !== sel) n.animate([{ transform: 'none' }, { transform: 'translateY(-14px) rotateX(16deg) scale(1.08)', offset: 0.55 }, { transform: 'translateY(-9px) rotateX(7deg) scale(1.05)' }], { duration: 230, easing: 'ease-out' });
+          else if (n._c === rose && rose !== sel) n.animate([{ transform: 'translateY(-9px) scale(1.05)' }, { transform: 'translateY(var(--dip, 0px)) rotate(var(--fan, 0deg))' }], { duration: 170, easing: 'ease-in' });
+          if (x) n.animate([{ translate: x + 'px 0' }, { translate: '0 0' }], { duration: 260, easing: 'cubic-bezier(.3,1.3,.5,1)' });
+        });
+        rose = sel;
         const help = w !== me, told = jTell(e);
         if (!line) line = none ? (sel < 0 ? 'Nothing fits. Pick a card to throw' : '') : my ? (sel < 0 ? (told && e.s !== me ? told : help ? 'You\u2019re home! Help ' + nm(w) : 'Pick a card') : ms.length ? J_SAY(sel) : 'No marble can do that now') : told;
         say.textContent = '';
@@ -2521,7 +2660,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         toks.forEach((a, s) => a.forEach((n, k) => n.classList.toggle('lit', ids.some(x => x.tk === s + '.' + k))));
         [...marks.children].forEach(n => n.classList.toggle('lit', !!t && n._id === t.id));
         seats.forEach((n, i) => n.classList.toggle('lit', !!t && t.to === i));
-        if (t && press && (!lit || lit.id !== t.id)) ctx.feel(7);
+        if (t && press && (!lit || lit.id !== t.id)) { ctx.feel(7); ctx.sound('pick'); }
         lit = t;
       }
       const grow = () => { if (!press || press.z) return; press.z = 1; zoom([press.x, press.y]); light(near(press)); };
@@ -2561,34 +2700,77 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       });
       bd.addEventListener('pointercancel', () => { if (press) { over(); zoom(null); light(null); } });
       bd.addEventListener('contextmenu', e => e.preventDefault());
-      const drop = (c, up) => { const k = c == null ? el('span', 'tg-c none') : jCard(c); k.style.setProperty('--rot', tilt(c) * 2.4 + 'deg'); if (!up) { while (fire.children.length > 1) fire.firstChild.remove(); } fire.append(k); return k; };
+      /* The pile: the last few lie as they fell. */
+      const drop = c => {
+        const k = el('span', 'tg-j3'); k.append(c == null ? el('span', 'tg-c none') : jCard(c));
+        k.style.setProperty('--rot', tilt(c) * 4.2 + 'deg'); k.style.setProperty('--dx', ((c * 29) % 7 - 3) * u * 0.11 + 'px'); k.style.setProperty('--dy', ((c * 17) % 7 - 3) * u * 0.09 + 'px');
+        while (fire.children.length > 4) fire.firstChild.remove();
+        fire.append(k); return k;
+      };
+      /* A card thrown: up off the hand, turning over, down on the pile, a short slide. */
+      function throwCard(k, c, from, own) {
+        const b = el('span', 'tg-c back'), sh = el('span', 'tg-js3'), q = spot(bd), x = from.x - q.x, y = from.y - q.y, end = 'translate(var(--dx),var(--dy))', rz = tilt(c) * 4.2, n = own ? cw / (4.6 * u) : 0.42, side = x < 0 ? -1 : 1;
+        k.classList.add('air'); k.append(b); fire.classList.add('up'); fire.insertBefore(sh, k);
+        const f = (px, py, pz, rx, ry, r2, sc) => end + ' translate3d(' + px + 'px,' + py + 'px,' + pz + 'px) rotateX(' + rx + 'deg) rotateY(' + ry + 'deg) rotateZ(' + r2 + 'deg) scale(' + sc + ')';
+        const o = { duration: J_FLY + 90, fill: 'backwards' }, back = own ? 0 : 180 * side;
+        k.animate([{ transform: f(x, y, 0, 0, back, own ? 0 : 30 * side, n), easing: 'cubic-bezier(.2,.6,.5,1)' }, { transform: f(x * 0.42, y * 0.42, 130, own ? 34 : 20, back * 0.45, rz - 50 * side, (n + 1) / 2), offset: 0.45, easing: 'cubic-bezier(.5,0,.8,.5)' }, { transform: f(-x * 0.035, -y * 0.035, 0, 0, 0, rz + 7 * side, 1), offset: 0.84, easing: 'ease-out' }, { transform: f(0, 0, 0, 0, 0, rz, 1) }], o);
+        sh.animate([{ transform: 'translate(' + x + 'px,' + y + 'px) scale(' + n + ')', opacity: 0.3 }, { transform: 'translate(' + (x * 0.42 + 16) + 'px,' + (y * 0.42 + 26) + 'px) scale(1.05)', opacity: 0.22, offset: 0.45 }, { transform: 'none', opacity: 0.5, offset: 0.84 }, { transform: 'none', opacity: 0 }], o);
+        const done = () => { k.classList.remove('air'); b.remove(); sh.remove(); fire.classList.remove('up'); };
+        setTimeout(done, J_FLY + 90);
+        /* The cards under it give a little. */
+        setTimeout(() => [...fire.querySelectorAll('.tg-j3')].slice(0, -1).forEach((n, i) => n.animate([{ translate: '0 0' }, { translate: (-side * (1 + i)) + 'px 1px', rotate: -side + 'deg' }, { translate: '0 0' }], { duration: 170 })), J_FLY - 10);
+      }
       /* The move, seen: the card flies in, then the marbles go. */
       function show(e) {
-        const run = ++busy, ok = () => run === busy && r.isConnected && r._ludo, me = mine(), calm = still(), k = drop(e.c), q = spot(bd);
+        const run = ++busy, ok = () => run === busy && r.isConnected && r._ludo, me = mine(), calm = still(), k = drop(e.c);
         const from = jFrom && jFrom.c === e.c && e.s === me ? jFrom.p : spot(seats[e.s]);
         jFrom = null;
-        if (!calm) k.animate([{ transform: 'translate(' + (from.x - q.x) + 'px,' + (from.y - q.y) + 'px) scale(' + (e.s === me ? cw / (4.6 * u) : 0.4) + ') rotateY(' + (e.s === me ? 0 : 180) + 'deg)' }, { transform: 'rotate(' + tilt(e.c) * 2.4 + 'deg) scale(1.12)', offset: 0.85 }, { transform: 'rotate(' + tilt(e.c) * 2.4 + 'deg)' }], { duration: J_FLY - 40, easing: 'cubic-bezier(.3,.6,.4,1)' });
+        if (!calm) { throwCard(k, e.c, from, e.s === me); ctx.sound('slide'); }
         const when = (ms, fn) => setTimeout(() => { if (ok()) fn(); }, ms);
-        when(calm ? 0 : J_FLY - 70, () => ctx.sound('slap'));
+        when(calm ? 0 : J_FLY - 10, () => { ctx.sound('slap'); if (e.s === me) ctx.feel(12); });
         if (e.e === 'jtoss') return;
         const m = e.m;
-        let t = J_FLY;
-        const back = ([s, j]) => { const h = toks[s][j]; h.classList.add('fly'); put(h, jSpot(s, j, -1)); setTimeout(() => h.classList.remove('fly'), 560); if (s === me) ctx.feel([30, 40, 50]); };
-        const boom = p => { const [x, y] = z(p), n = el('i', 'tg-jx'); n.style.left = x + 'px'; n.style.top = y + 'px'; zl.append(n); setTimeout(() => n.remove(), 460); if (!calm) bd.animate([{ translate: '0 0' }, { translate: '3px -2px' }, { translate: '-3px 2px' }, { translate: '0 0' }], 190); };
+        let t = J_FLY + 20;
+        /* Knocked away: it flies up, comes down in its own home and bounces out. */
+        const back = ([s, j]) => {
+          const h = toks[s][j];
+          h.style.zIndex = 9; roll(h, jSpot(s, j, -1), 360, [[0, 0], [170, 3.4], [360, 0], [450, 1], [540, 0], [585, 0.25], [630, 0]], 900);
+          [360, 540, 630].forEach((ms, i) => setTimeout(() => { if (r.isConnected) ctx.sound('bounce', i); }, ms));
+          setTimeout(() => { h.style.zIndex = ''; }, 640);
+          if (s === me) ctx.feel([30, 40, 50]);
+        };
+        const boom = (p, c) => {
+          const [x, y] = z(p), at = n => { n.style.left = x + 'px'; n.style.top = y + 'px'; zl.append(n); return n; }, n = at(el('i', 'tg-jx')); setTimeout(() => n.remove(), 380);
+          if (calm) return;
+          for (let i = 0; i < 7; i++) { const g = at(el('i', 'tg-jq')), w = i * 0.9 + 0.3, d = u * (1.6 + (i % 3) * 0.7); g.style.setProperty('--pc', L_COLS[c]); g.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(' + Math.cos(w) * d + 'px,' + (Math.sin(w) * d - u * 0.6) + 'px) rotate(' + i * 90 + 'deg)', opacity: 1, offset: 0.6 }, { transform: 'translate(' + Math.cos(w) * d * 1.15 + 'px,' + (Math.sin(w) * d + u * 0.5) + 'px) rotate(' + i * 140 + 'deg) scale(.4)', opacity: 0 }], { duration: 430, easing: 'ease-out' }).onfinish = () => g.remove(); }
+        };
+        const knock = () => { if (!calm) bd.animate([{ translate: '0 0' }, { translate: '2px -1px' }, { translate: '-2px 1px' }, { translate: '0 0' }], 150); };
         (m.parts || []).forEach(x => {
-          const n = toks[x.s][x.k];
+          const n = toks[x.s][x.k], own = x.s === me || e.s === me, L = x.way.length;
           x.way.forEach((p, i) => when(t + i * J_HOP, () => {
-            n.style.zIndex = 8; put(n, jSpot(x.s, x.k, p), i === x.way.length - 1 ? 1 : 1.18);
-            ctx.sound('marble', i);
+            const end = i === L - 1, to = jSpot(x.s, x.k, p), q = z(to), far = n._at && Math.hypot(q[0] - n._at[0], q[1] - n._at[1]) > 2.4 * u, ms = far ? 190 : J_HOP;
+            if (!i) ctx.sound('pick');
+            n.style.zIndex = 8;
+            roll(n, to, ms, far ? [[0, 0], [95, 2.2], [190, 0], [235, 0.3], [280, 0]] : end ? [[0, 0], [ms * 0.5, 0.75], [ms, 0], [ms + 45, 0.22], [ms + 90, 0]] : [[0, 0], [ms * 0.5, 0.42], [ms, 0]]);
             const h = x.hit.filter(y => y[2] === i);
-            if (h.length) when(70, () => { boom(jSpot(x.s, x.k, p)); ctx.sound(h.some(y => y[0] === me) ? 'wrong' : 'buzz'); h.forEach(back); });
+            when(ms, () => {
+              if (h.length) { ctx.sound('clack'); knock(); h.forEach(y => { boom(to, S.col[y[0]]); back(y); }); if (h.some(y => y[0] === me)) setTimeout(() => ctx.sound('wrong'), 200); }
+              else ctx.sound(end ? 'set' : 'marble', i);
+              if (own) ctx.feel(h.length ? 26 : end ? 12 : 4);
+              if (end) rest(n);
+            });
           }));
-          t += x.way.length * J_HOP + (x.hit.length ? 520 : 160);
-          when(t - 60, () => { n.style.zIndex = ''; if (x.way[x.way.length - 1] > 75) { ctx.sound('right'); boom(jSpot(x.s, x.k, x.way[x.way.length - 1])); } });
+          t += L * J_HOP + (x.hit.length ? 520 : 160);
+          when(t - 30, () => { n.style.zIndex = ''; const p = x.way[L - 1]; if (p > 75) { ctx.sound('home'); boom(jSpot(x.s, x.k, p), S.col[x.s]); } });
         });
-        if (m.sw) when(t, () => { ctx.sound('swap'); m.sw.forEach(([s, j, , to]) => { const n = toks[s][j]; n.classList.add('fly'); n.style.zIndex = 8; put(n, jSpot(s, j, to)); setTimeout(() => { n.classList.remove('fly'); n.style.zIndex = ''; }, 600); }); if (m.sw[1][0] === me) ctx.feel([20, 50, 20]); });
+        if (m.sw) when(t, () => {
+          ctx.sound('pick');
+          m.sw.forEach(([s, j, , to], i) => { const n = toks[s][j]; n.style.zIndex = 8 + i; roll(n, jSpot(s, j, to), 480, [[0, 0], [240, i ? 1.5 : 3.2], [480, 0], [540, 0.3], [600, 0]], 720); setTimeout(() => { n.style.zIndex = ''; }, 610); });
+          when(480, () => { ctx.sound('set'); setTimeout(() => ctx.sound('set'), 55); });
+          if (m.sw[1][0] === me) ctx.feel([20, 50, 20]);
+        });
         if (m.a === 'burn') when(t, () => { ctx.sound('burn'); const n = el('div', 'tg-jburn'); n.append(el('span', 'tg-c back'), el('i', '', '\u{1F525}')); seats[m.to].append(n); if (m.to === me) ctx.feel([20, 30, 20, 30, 60]); setTimeout(() => n.remove(), 1050); });
-        when(jMs(m) - 40, settle);
+        when(jMs(m) - 20, settle);
       }
       r._ludo = () => {
         const e = S.ev || {}, now = jShown !== S.v;
@@ -2599,7 +2781,14 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
           else { busy++; settle(); if (!fire.children.length && S.top != null) drop(S.top); }
         }
         ui();
-        if (now && e.e === 'jdeal' && !still()) [...hand.children].forEach((n, i) => n.animate([{ transform: 'translateY(' + -bs / 2 + 'px) scale(.5) rotate(40deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, delay: 260 + i * 110, easing: 'cubic-bezier(.2,.8,.4,1)', fill: 'backwards' }));
+        /* Dealt: each card comes off the middle face down and turns over in the hand. */
+        if (now && e.e === 'jdeal' && !still()) [...hand.children].forEach((n, i) => {
+          const b = el('span', 'tg-c back'), h = spot(n), q = spot(bd), at = 260 + i * 130, o = { duration: 420, delay: at, fill: 'backwards' };
+          b.style.cssText = 'position:absolute;inset:0;z-index:3'; n.append(b);
+          n.animate([{ transform: 'translate(' + (q.x - h.x) + 'px,' + (q.y - h.y) + 'px) rotate(' + (150 + i * 20) + 'deg) scale(.6)', opacity: 0, easing: 'cubic-bezier(.2,.7,.4,1)' }, { opacity: 1, offset: 0.08 }, { transform: 'translateY(-10px) rotateY(0deg) scale(1.06)', offset: 0.58, easing: 'ease-in' }, { transform: 'translateY(-12px) rotateY(90deg) scale(1.08)', offset: 0.78, easing: 'ease-out' }, { transform: 'translateY(var(--dip, 0px)) rotate(var(--fan, 0deg))' }], o);
+          b.animate([{ opacity: 1 }, { opacity: 1, offset: 0.78 }, { opacity: 0, offset: 0.785 }, { opacity: 0 }], o).onfinish = () => b.remove();
+          setTimeout(() => b.remove(), at + 440);
+        });
         jOld = ((S.h && S.h[ctx.id]) || []).slice();
       };
       settle();

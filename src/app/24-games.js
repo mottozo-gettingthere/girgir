@@ -162,6 +162,15 @@ function gameSound(kind, n) {
     if (body) tone('sine', 170, at, 0.07, body, 80);
   };
   const vary = 0.9 + Math.random() * 0.2;
+  /* A marble: glass rings high and uneven and stops at once, the board under it answers low. */
+  const ring = (f, at, dur, amp, to) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(f, t + at); if (to) o.frequency.exponentialRampToValueAtTime(to, t + at + dur);
+    g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(amp, t + at + 0.0015); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+    o.connect(g).connect(ctx.destination); o.start(t + at); o.stop(t + at + dur + 0.02);
+  };
+  const glass = (at, f, amp) => { f *= vary; ring(f, at, 0.07, amp); ring(f * 1.62, at, 0.04, amp * 0.6); ring(f * 2.41, at, 0.022, amp * 0.4); };
+  const wood = (at, amp) => { ring(250 * vary, at, 0.07, amp, 150); ring(610 * vary, at, 0.03, amp * 0.5); };
   /* The cards of vendor/tablegames.js. */
   if (kind === 'slide') swish(0, 0.17, 0.42, 1500 * vary, 4200 * vary);
   else if (kind === 'flip') { paper(0, 3400 * vary, 0.035, 0.34); paper(0.045, 2100 * vary, 0.05, 0.22); }
@@ -171,7 +180,12 @@ function gameSound(kind, n) {
   else if (kind === 'fan') for (let i = 0; i < Math.min(12, n || 6); i++) paper(i * 0.045, (2400 + i * 160) * vary, 0.03, 0.15);
   else if (kind === 'riffle') { for (let i = 0; i < 20; i++) paper(0.36 * Math.pow(i / 20, 0.8), 2500 + (i % 2) * 900 + i * 40, 0.022, 0.06 + i * 0.005); paper(0.4, 1500, 0.07, 0.26, 0.18); }
   /* Jakaroo: glass on wood, a card on fire, two marbles changing places. */
-  else if (kind === 'marble') { tone('sine', (1900 + (n || 0) * 45) * vary, 0, 0.05, 0.13); tone('sine', 3300 * vary, 0, 0.025, 0.06); tone('sine', 260, 0, 0.035, 0.12); }
+  else if (kind === 'marble') { glass(0, 2700 + (n || 0) * 30, 0.1); wood(0, 0.13); }
+  else if (kind === 'pick') glass(0, 3500, 0.07);
+  else if (kind === 'set') { glass(0, 2300, 0.12); wood(0, 0.22); glass(0.055, 2350, 0.06); wood(0.055, 0.09); glass(0.095, 2400, 0.03); }
+  else if (kind === 'bounce') { glass(0, 2500 + (n || 0) * 120, 0.14 / (1 + (n || 0))); wood(0, 0.24 / (1 + (n || 0))); }
+  else if (kind === 'clack') { glass(0, 3100, 0.19); glass(0.014, 3900, 0.13); wood(0, 0.2); paper(0, 5200, 0.02, 0.18); }
+  else if (kind === 'home') { glass(0, 2300, 0.14); wood(0, 0.2); [1568, 2093, 2637, 3136].forEach((f, i) => tone('sine', f, 0.05 + i * 0.075, 0.5, 0.075)); }
   else if (kind === 'burn') { swish(0, 0.7, 0.3, 300, 2600); for (let i = 0; i < 12; i++) paper(0.08 + i * 0.06 + Math.random() * 0.04, 1200 + Math.random() * 3800, 0.02, 0.16); }
   else if (kind === 'swap') { tone('sine', 420, 0, 0.3, 0.16, 980); tone('sine', 980, 0.12, 0.3, 0.13, 420); tone('sine', 2100, 0.44, 0.06, 0.12); }
   else if (kind === 'turn') { tone('triangle', 587, 0.16, 0.12, 0.13); tone('triangle', 880, 0.28, 0.22, 0.13); }
