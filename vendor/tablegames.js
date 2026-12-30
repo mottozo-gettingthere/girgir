@@ -556,6 +556,7 @@ button.tg-seat { cursor: pointer; touch-action: manipulation; } button.tg-seat:a
 .tg-face.off { filter: grayscale(.8); opacity: .6; }
 .tg-face i { position: absolute; right: -5px; bottom: -5px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: var(--bg); color: var(--white); font: 700 var(--fs-11)/18px var(--sans); text-align: center; }
 .tg-x { flex: none; min-width: 40px; height: 36px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); font: 600 var(--fs-14)/1 var(--sans); cursor: pointer; }
+.tg-hk { width: 40px; padding: 0; display: grid; place-items: center; } .tg-hk svg { width: 21px; height: 21px; fill: none; stroke: var(--mint); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .tg-hk .no { display: none; } .tg-hk.off svg { stroke: var(--muted); } .tg-hk.off .no { display: block; stroke: var(--rose); }
 .tg-x.sure { background: var(--bad); color: var(--white); }
 .tg-mid { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; text-align: center; }
 .tg-big { font: 800 var(--fs-28)/1.15 var(--sans); text-wrap: balance; }
@@ -836,7 +837,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       setTimeout(() => {
         if (!S || S.id !== id || !host || !bot(i)) return;
         const e = { t: 'tg', k: 'rx', id, i, r, say: x.slice(r.length), snd, to: to >= 0 && to !== i ? to : -1 };
-        ctx.send(e); rxShow(e);
+        ctx.send(e); if (!hushed()) rxShow(e);
       }, ms);
     }
     function speak(i, kind, to, ms) {
@@ -1313,7 +1314,7 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
         if (!same) took(); else if (was) draw();
       } else if (!S || S.id !== id) { if (shut && !S) ctx.redraw(); return; }
       else if (m.k === 'rx') {
-        if (!host && S.seats[m.i | 0]) rxShow({ i: m.i | 0, to: S.seats[m.to] ? m.to : -1, r: ctx.clean(String(m.r || '')).slice(0, 8), say: ctx.clean(String(m.say || '')).slice(0, 48), snd: String(m.snd || '').slice(0, 8) });
+        if (!host && S.seats[m.i | 0] && !(bot(m.i | 0) && hushed())) rxShow({ i: m.i | 0, to: S.seats[m.to] ? m.to : -1, r: ctx.clean(String(m.r || '')).slice(0, 8), say: ctx.clean(String(m.say || '')).slice(0, 48), snd: String(m.snd || '').slice(0, 8) });
       } else if (m.k === 'end') { if (!host) { const o = S.seats.find(x => x.id === S.by); stop(); ctx.state(null); ctx.toast((o ? o.n : 'The host') + ' ended the game'); } }
       else if (host) {
         const p = String(m.p || '').slice(0, 12);
@@ -1437,7 +1438,21 @@ body:not(.saver) #viewLive:has(.pp.talking) [data-deck]:not([data-deck="classic"
       x.setAttribute('aria-label', host ? 'End the game' : 'Leave the game');
       return x;
     }
-    function top(title, faces) { const t = el('div', 'tg-top'); t.append(el('b', '', title)); (faces || []).forEach(f => t.append(f)); t.append(closer()); return t; }
+    function top(title, faces) { const t = el('div', 'tg-top'); t.append(el('b', '', title)); (faces || []).forEach(f => t.append(f)); if (S && S.ph === 'play' && S.seats.some(s => s.bot)) t.append(hushKey()); t.append(closer()); return t; }
+    /* The computers' emoji, lines and sounds, off or on in one tap (owner, 30 December). This phone's own choice, kept. */
+    const hushed = () => ctx.pref('girgir-bot-hush', '') === 'on';
+    function hushKey() {
+      const b = el('button', 'tg-x tg-hk', null, () => {
+        const on = !hushed();
+        ctx.set('girgir-bot-hush', on ? 'on' : ''); ctx.feel(8); paint();
+        if (on && layer) { layer.remove(); layer = null; document.querySelectorAll('.tg-face.talking').forEach(n => n.classList.remove('talking')); }
+        ctx.toast(on ? 'Computers are quiet' : 'Computers react again');
+      });
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M9 8.6v.1M15 8.6v.1M8.6 11.6q3.4 2.8 6.8 0"/><path class="no" d="M3 22 21 2"/></svg>';
+      const paint = () => { const q = hushed(); b.classList.toggle('off', q); b.setAttribute('aria-label', 'Reactions from the computers'); b.setAttribute('aria-pressed', String(!q)); };
+      paint();
+      return b;
+    }
     function how(g) { const h = el('div', 'tg-how'); GAMES[g].how.forEach(x => { const d = el('div'); d.append(el('i', '', x[0]), el('span', '', x[1])); h.append(d); }); return h; }
     function timeBar(all) {
       const b = el('div', 'tg-time'), i = el('i'); b.append(i);

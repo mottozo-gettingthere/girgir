@@ -158,6 +158,10 @@ computers in any seat; four play as two teams (the 1st with the 3rd, opposite) o
 - Tested: 1200 computer games in all sizes ended with no illegal board; whole games by tapping on two
   phones (two, three with a computer, teams with two); 320 x 568 to 820 x 1180 fit. Not on a phone yet.
 
+## Quiet computers (owner, 30 December: "how to turn bots interactions mid game"; not released)
+
+- `hushKey` in `top()`, only while playing with a computer: a speech bubble, struck out when off. `girgir-bot-hush` = 'on', this phone only and kept; what people throw still shows. The host's phone still sends them, so each phone chooses for itself.
+
 ## Choosing on the Jakaroo board (owner, 30 December: "zoom in a little bit so you don't miss select an unwanted slot"; not released)
 
 - Holes are 9 to 16 px apart on phones. `taps` = `{ p, fn, id, tk, way, to }`; the same `id` at both ends of one choice.

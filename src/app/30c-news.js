@@ -12,7 +12,8 @@
 var NEWS = [
   { n: 125, c: 72, d: '2026-12-30', name: 'Sure fingers', items: [
     ['new', 'Jakaroo: hold the board and it grows under your finger. The marble and where it goes light up. Slide to change your mind, let go to play'],
-    ['new', 'Jakaroo: a tap between two close holes makes the board bigger first, and waits for your next tap']
+    ['new', 'Jakaroo: a tap between two close holes makes the board bigger first, and waits for your next tap'],
+    ['new', 'Games: the speech bubble at the top turns the computers\u2019 reactions off or on, any time']
   ] },
   { n: 124, c: 71, d: '2026-12-29', name: 'Right now', items: [
     ['rework', 'Back goes one step at a time and never ends a call without asking'],
