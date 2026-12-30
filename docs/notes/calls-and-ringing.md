@@ -337,3 +337,46 @@ its own date: where two disagree, the newer date wins, and the code beats both.
   a call, a saved signature falls back to Glow, the choice kept by the No
   internet page, no overflow at 412 and 360. Not yet: a ring on a real phone
   (a beta), the caller hearing a ringback, more tones.
+
+## Like a real call: the phone's notifications (owner, 30 December: "full call functionality and full notification support"; Wi-Fi 1.26, 5G 0.73, not released)
+
+Android app. One rule: the page says, Android draws. Nothing here works in a browser.
+- **The call's notification** (`CallService.build`): the friend's or group's name and colour,
+  the time since someone joined (`CallStyle.forOngoingCall`, a chronometer), Mute / Unmute
+  (Open mode only), Loud / Ear (only when the choice is speaker or earpiece; with a headset the
+  choice stays in GirGir) and Hang up. Before anyone joins: "Waiting for someone to join" and
+  Hang up. The page tells it with `callNote()` (`src/app/30f-call-note.js`, through
+  `girgirCallSay` → `CallServicePlugin.say`), only when something changed; it is called from
+  `tellLinked`, `sendProfileSoon` and `renderRoutes`. A button goes `NoteActions` →
+  `CallServicePlugin.act` → `girgir:callact` on the page. If the page is gone, Hang up still
+  ends it, and a page that closes takes its call with it (`CallServicePlugin`, `CallLink.end`).
+- **Texts** (`Texts.java`): the notification shows who wrote and the words, with Reply and Call,
+  also with GirGir closed. The page hands over each friend's text key (`dk` in `wakeSync`) so
+  Android can open the words; on a lock screen that hides details, only who. A reply written in
+  the notification goes through the Worker (`Wake.send`), or waits for the page;
+  `textsFromApp` brings both into the threads. A text over a call while GirGir is behind
+  another app shows there too (`noteFromCall`). Quiet by default; Settings > Alerts > Sound
+  for texts (`girgir-msg-sound`) switches to a channel with sound (`girgir_msg_on`; Android
+  fixes a channel's loudness, so only the chosen one is kept).
+- **Missed calls**: one notification per person, counting ("3 missed calls"), with Call back
+  and, for a friend, Message (`Ringer.missed`). Seeing the call history clears them
+  (`callsSeenFor` → `girgirPush.clear`). A Ping shows the name and a Call key.
+- **Faces** (`Faces.java`): the person's initial on their own colour for every GirGir
+  notification and for the icon's shortcuts; the small icon is GirGir's call mark.
+- **Can this phone ring?** Settings > Alerts starts with one line (`ringReadyLook`,
+  `girgirPush.ready`): "Calls ring this phone", or a row for each thing in the way
+  (`RING_WHY`: notifications off, calls silenced, no full-screen permission, battery settings,
+  not connected for calls yet, phone on silent, Do Not Disturb), each with its button. Test
+  rings the real ring with nobody calling (`Ringer.test`, tag `test`; the page answers
+  "It rings ✓"). The Calls tab says "Calls may not ring this phone" with See when one of the
+  hard ones is in the way.
+- **After use the phone is its own again** (owner: "phone goes back to normal";
+  `src/app/30e-after.js`): with no call, the sound engine sleeps 15 s after the last sound
+  (3 s after a call ends; `audio()` wakes it); a microphone that opened after it was no longer
+  wanted closes (`afterMic`); the camera stops while a photo just taken is looked at
+  (`camRest`) and closes when the call ends; leaving GirGir stops a recording, a voice note,
+  a film and the QR camera. Ending the call also clears the music card.
+- Android shows "GirGir" as the app's name; hold the icon to call one of the top friends.
+- Tested on the Android emulator on the Mac (30 December): ringing with GirGir closed and
+  locked, declined, given up and answered; the text notification with the friend's name, Reply
+  and Call; missed calls; the camera and microphone let go. Not yet on a real phone.

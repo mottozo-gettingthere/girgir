@@ -5,6 +5,17 @@ What went out and when.
 Notes moved word for word from `CLAUDE.md` on 27 December 2026. Each was true on
 its own date: where two disagree, the newer date wins, and the code beats both.
 
+## 1.26 / 0.73 (30 December, not released)
+
+- Android calls and texts like the phone's own: the call in the notifications with its time,
+  Mute, speaker and Hang up; texts with their words, Reply and Call; missed calls counted per
+  person with Call back and Message; Settings > Alerts says whether calls can ring this phone and
+  rings a test (`calls-and-ringing.md`, "Like a real call").
+- After a call, photo, film or voice note the camera, microphone and sound engine stop; leaving
+  GirGir mid-recording no longer leaves them on (`calls-and-ringing.md`).
+- First reports to ask for: a call that rings a locked real phone with GirGir closed; Reply from a
+  text's notification; Mute and Hang up from the call's notification; the Test ring.
+
 ## 1.24 / 0.71 (29 December)
 
 - A thing beside you as a 3-hour status, with the 18+ window; Carioca's gathering, dragging, switches

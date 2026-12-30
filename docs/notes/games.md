@@ -168,6 +168,7 @@ computers in any seat; four play as two teams (the 1st with the 3rd, opposite) o
 - **Movement:** `roll(t, place, ms, heights, spin)` moves one marble with its shadow and turns the glass by the distance; `rest` faces it to us again. `throwCard` is the card's flight. `J_HOP` 105, `J_FLY` 480: the host's clock (`jMs`) uses them, change both together.
 - **Sounds** (`24-games.js`): `pick marble set bounce clack home`, from `glass()` and `wood()`.
 - Test trap: holding the computers still by dropping timers also stops the marbles; let timers go before a move is watched.
+- Test trap (30 December): two phones at Jakaroo also seat two computers (2 against 2, dealer by chance), so a test must not expect one of the two phones to have the turn; check `S.turn` against all four seats.
 
 ## Quiet computers (owner, 30 December: "how to turn bots interactions mid game"; not released)
 
